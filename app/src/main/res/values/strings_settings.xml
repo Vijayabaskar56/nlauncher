@@ -13,7 +13,7 @@
     <string name="settings_section_manage">Manage</string>
 
     <!-- Appearance -->
-    <string name="settings_mode">Appearance</string>
+    <string name="settings_mode">Mode</string>
     <string name="settings_mode_system">System</string>
     <string name="settings_mode_light">Light</string>
     <string name="settings_mode_dark">Dark</string>

@@ -53,6 +53,9 @@ private const val PERCENT = 100
 private const val TEXT_SCALE_STEP = 0.05f
 private val ShapeSampleSize = 40.dp
 private val ShapeOptionPadding = 4.dp
+
+/** Narrower than the padding above and below, so "Rounded" fits under its sample on a 411dp screen. */
+private val ShapeOptionSidePadding = 1.dp
 private val ShapeOptionSpacing = 6.dp
 private val SelectedShapeBorderWidth = 2.dp
 
@@ -384,7 +387,7 @@ private fun IconShapeOption(shape: IconShape, selected: Boolean, onClick: () -> 
             .then(selectionBorder)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .semantics(mergeDescendants = true) {}
-            .padding(ShapeOptionPadding),
+            .padding(horizontal = ShapeOptionSidePadding, vertical = ShapeOptionPadding),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(ShapeOptionSpacing),
     ) {
