@@ -1,10 +1,12 @@
 package com.vijayabaskar.nlauncher.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import com.vijayabaskar.nlauncher.settings.FontChoice
 import com.vijayabaskar.nlauncher.settings.LayoutDensity
@@ -55,6 +57,53 @@ internal fun typographyFor(font: FontChoice, textScale: Float): LauncherTypograp
         accessory = style(ACCESSORY_TEXT_SP),
         body = style(BODY_TEXT_SP),
         heading = style(HEADING_TEXT_SP, FontWeight.SemiBold),
+    )
+}
+
+/**
+ * Material's type scale with the chosen font and text scale, so text inside Material components
+ * (button labels, field text) follows the same settings as the launcher's own styles.
+ */
+internal fun materialTypographyFor(font: FontChoice, textScale: Float): Typography {
+    val family = fontFamilyFor(font)
+    val base = Typography()
+    fun TextStyle.adapted(): TextStyle = copy(
+        fontFamily = family,
+        fontSize = if (fontSize.isSpecified) fontSize * textScale else fontSize,
+        lineHeight = if (lineHeight.isSpecified) lineHeight * textScale else lineHeight,
+    )
+
+    return Typography(
+        displayLarge = base.displayLarge.adapted(),
+        displayMedium = base.displayMedium.adapted(),
+        displaySmall = base.displaySmall.adapted(),
+        headlineLarge = base.headlineLarge.adapted(),
+        headlineMedium = base.headlineMedium.adapted(),
+        headlineSmall = base.headlineSmall.adapted(),
+        titleLarge = base.titleLarge.adapted(),
+        titleMedium = base.titleMedium.adapted(),
+        titleSmall = base.titleSmall.adapted(),
+        bodyLarge = base.bodyLarge.adapted(),
+        bodyMedium = base.bodyMedium.adapted(),
+        bodySmall = base.bodySmall.adapted(),
+        labelLarge = base.labelLarge.adapted(),
+        labelMedium = base.labelMedium.adapted(),
+        labelSmall = base.labelSmall.adapted(),
+        displayLargeEmphasized = base.displayLargeEmphasized.adapted(),
+        displayMediumEmphasized = base.displayMediumEmphasized.adapted(),
+        displaySmallEmphasized = base.displaySmallEmphasized.adapted(),
+        headlineLargeEmphasized = base.headlineLargeEmphasized.adapted(),
+        headlineMediumEmphasized = base.headlineMediumEmphasized.adapted(),
+        headlineSmallEmphasized = base.headlineSmallEmphasized.adapted(),
+        titleLargeEmphasized = base.titleLargeEmphasized.adapted(),
+        titleMediumEmphasized = base.titleMediumEmphasized.adapted(),
+        titleSmallEmphasized = base.titleSmallEmphasized.adapted(),
+        bodyLargeEmphasized = base.bodyLargeEmphasized.adapted(),
+        bodyMediumEmphasized = base.bodyMediumEmphasized.adapted(),
+        bodySmallEmphasized = base.bodySmallEmphasized.adapted(),
+        labelLargeEmphasized = base.labelLargeEmphasized.adapted(),
+        labelMediumEmphasized = base.labelMediumEmphasized.adapted(),
+        labelSmallEmphasized = base.labelSmallEmphasized.adapted(),
     )
 }
 

@@ -1,6 +1,8 @@
 package com.vijayabaskar.nlauncher.theme
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Typography
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -94,6 +96,22 @@ class LayoutTokensTest {
         for ((original, larger) in base.zip(scaled)) {
             assertEquals(original.fontSize.value * 1.2f, larger.fontSize.value, 0.001f)
             assertEquals(original.fontWeight, larger.fontWeight)
+        }
+    }
+
+    @Test
+    fun materialTypeScaleFollowsFontAndTextScale() {
+        val base = Typography()
+        val adapted = materialTypographyFor(FontChoice.Serif, 1.2f)
+        val styleGetters = Typography::class.java.methods
+            .filter { method -> method.parameterCount == 0 && method.returnType == TextStyle::class.java }
+
+        assertTrue("found ${styleGetters.size} styles", styleGetters.size >= 30)
+        for (getter in styleGetters) {
+            val original = getter.invoke(base) as TextStyle
+            val style = getter.invoke(adapted) as TextStyle
+            assertEquals(getter.name, FontFamily.Serif, style.fontFamily)
+            assertEquals(getter.name, original.fontSize.value * 1.2f, style.fontSize.value, 0.001f)
         }
     }
 

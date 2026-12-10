@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -56,9 +57,17 @@ fun NLauncherTheme(
     }
     val tokens = remember(palette, settings, isDark) { resolveTokens(palette, settings, isDark) }
     val materialColors = remember(tokens.colors) { tokens.colors.toMaterialColorScheme() }
+    val materialTypography = remember(settings.font, settings.textScale) {
+        materialTypographyFor(settings.font, clampedTextScale(settings.textScale))
+    }
 
-    CompositionLocalProvider(LocalLauncherTokens provides tokens) {
-        MaterialTheme(colorScheme = materialColors, content = content)
+    MaterialTheme(colorScheme = materialColors, typography = materialTypography) {
+        // MaterialTheme leaves content colour at its black default; only Surface sets it.
+        CompositionLocalProvider(
+            LocalLauncherTokens provides tokens,
+            LocalContentColor provides tokens.colors.text,
+            content = content,
+        )
     }
 }
 
@@ -133,18 +142,19 @@ fun resolveTokens(palette: PaletteColors, settings: ThemeSettings, isDark: Boole
     val backgroundOpacity = settings.backgroundOpacity
         .coerceInOrDefault(0f, 1f, ThemeSettings.DEFAULT_BACKGROUND_OPACITY)
     val cornerRadiusDp = settings.cornerRadiusDp.coerceIn(0, ThemeSettings.MAX_CORNER_RADIUS_DP)
-    val textScale = settings.textScale
-        .coerceInOrDefault(ThemeSettings.MIN_TEXT_SCALE, ThemeSettings.MAX_TEXT_SCALE, DEFAULT_TEXT_SCALE)
 
     return LauncherTokens(
         colors = deriveColors(palette, backgroundOpacity, isDark),
         shapes = shapesFor(cornerRadiusDp),
-        typography = typographyFor(settings.font, textScale),
+        typography = typographyFor(settings.font, clampedTextScale(settings.textScale)),
         metrics = metricsFor(settings.density),
     )
 }
 
 private const val DEFAULT_TEXT_SCALE = 1f
+
+private fun clampedTextScale(textScale: Float): Float =
+    textScale.coerceInOrDefault(ThemeSettings.MIN_TEXT_SCALE, ThemeSettings.MAX_TEXT_SCALE, DEFAULT_TEXT_SCALE)
 
 /** A settings file edited by hand can hold NaN, which [coerceIn] would pass straight through. */
 private fun Float.coerceInOrDefault(minimum: Float, maximum: Float, default: Float): Float =
