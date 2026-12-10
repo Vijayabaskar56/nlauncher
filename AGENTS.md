@@ -26,6 +26,23 @@ Run before calling a change done:
   adb -s <serial> shell cmd package set-home-activity com.google.android.apps.nexuslauncher/.NexusLauncherActivity
   ```
 
+## Hot reload
+
+Compose HotSwan pushes a saved edit into the running debug app and keeps its state. Use it as the
+loop for UI work; the gate still decides when a change is done.
+
+```sh
+hotswan run --device <emulator serial>      # build, install, launch
+hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` reloads on every save
+```
+
+- Pass `--device` on every command. `run` installs through `installDebug`, and `--device` is what
+  pins it to one serial.
+- A reload landed only when it reports `APPLIED` (exit 0). On `RESTART_REQUIRED` (exit 4), run
+  `hotswan run` again.
+- Each reload writes before, after and diff screenshots under `.hotswan/runs/`; read `compare.png`
+  to see what the edit changed.
+
 ## Code layout
 
 - `apps/` reads installed apps and icons from `LauncherApps`. `search/` ranks results.
@@ -37,6 +54,9 @@ Run before calling a change done:
 
 - AGP, Kotlin and the Gradle wrapper move together. Check AGP's release notes for the Gradle and
   Kotlin versions it supports before bumping any one of them.
+- HotSwan's Gradle plugin (`hotswan` in the version catalog) and the `hotswan` CLI must be the same
+  version. To bump, change the catalog and reinstall the CLI:
+  `curl -fsSL https://hotswan.dev/install.sh | sh -s -- --version <version>`.
 - The Compose BOM sets the minimum `compileSdk` (37.1 today). If a build asks for a platform that
   is missing, install it with `android sdk install platforms/android-<version>`.
 
