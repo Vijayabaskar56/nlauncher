@@ -189,21 +189,24 @@ class IconPackParserTest {
                 </icons>
                 """,
             ),
-        ) { reference -> (reference as? DrawableReference.Name)?.name }
+        )
 
         assertEquals(
-            mapOf("com.coloros.files" to "files_foreground", "com.example.camera" to "camera_foreground"),
+            mapOf(
+                "com.coloros.files" to DrawableReference.Name("files_foreground"),
+                "com.example.camera" to DrawableReference.Name("camera_foreground"),
+            ),
             glyphs,
         )
     }
 
     @Test
-    fun grayscaleMapPassesCompiledReferencesToTheResolver() {
+    fun grayscaleMapKeepsCompiledReferencesUnresolved() {
         val glyphs = IconPackParser.parseGrayscaleMap(
             xml("""<icons><icon drawable="@2131230900" package="com.example"/></icons>"""),
-        ) { reference -> if (reference == DrawableReference.ResourceId(2131230900)) "resolved" else null }
+        )
 
-        assertEquals(mapOf("com.example" to "resolved"), glyphs)
+        assertEquals(mapOf("com.example" to DrawableReference.ResourceId(2131230900)), glyphs)
     }
 
     @Test

@@ -15,7 +15,7 @@ class PackIndexTest {
             ),
             calendarPrefixes = mapOf(calendarComponent to "themed_icon_calendar_"),
         ),
-        glyphsByPackage = mapOf("org.example" to "example_foreground"),
+        glyphsByPackage = lazyOf(mapOf("org.example" to DrawableReference.Name("example_foreground"))),
         isThemedPack = true,
     )
     private val someDay = LocalDate.of(2026, 12, 10)
@@ -49,7 +49,7 @@ class PackIndexTest {
 
     @Test
     fun glyphsAreLookedUpByPackage() {
-        assertEquals("example_foreground", index.glyphFor("org.example"))
+        assertEquals(DrawableReference.Name("example_foreground"), index.glyphFor("org.example"))
         assertNull(index.glyphFor("org.other"))
     }
 
@@ -57,7 +57,7 @@ class PackIndexTest {
     fun pickerPrefersTheDrawableListAndFallsBackToTheAppfilter() {
         val appFilter = AppFilter(componentDrawables = mapOf("a/a.A" to "alpha", "b/b.B" to "beta", "c/c.C" to "alpha"))
 
-        assertEquals(listOf("listed"), PackIndex(appFilter, pickerList = listOf("listed")).pickerDrawables)
+        assertEquals(listOf("listed"), PackIndex(appFilter, pickerList = lazyOf(listOf("listed"))).pickerDrawables)
         assertEquals(listOf("alpha", "beta"), PackIndex(appFilter).pickerDrawables)
     }
 

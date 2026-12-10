@@ -46,6 +46,12 @@ internal class LoadedPack(
         return orNullOnFailure { loadDrawable(resources, id, targetPx) }
     }
 
+    /** The pack's monochrome glyph for every activity of [appPackage]. Null when it maps none. */
+    fun glyph(appPackage: String, targetPx: Int): Drawable? {
+        val name = index.glyphFor(appPackage)?.let(resources::drawableName) ?: return null
+        return drawable(name, targetPx)
+    }
+
     fun bitmapDrawable(bitmap: Bitmap): Drawable = BitmapDrawable(resources, bitmap)
 }
 
@@ -57,16 +63,23 @@ internal fun loadPack(packageManager: PackageManager, packageName: String): Load
         return null
     }
     val appFilter = readPackXml(resources, packageName, APPFILTER, IconPackParser::parseAppFilter) ?: AppFilter()
-    val drawableList = readPackXml(resources, packageName, DRAWABLE_LIST, IconPackParser::parseDrawableList).orEmpty()
     val grayscaleMapId = resources.getIdentifier(GRAYSCALE_MAP, XML_TYPE, packageName)
-    val glyphs = if (grayscaleMapId == 0) {
-        emptyMap()
-    } else {
-        readResourceXml(resources, grayscaleMapId) { parser ->
-            IconPackParser.parseGrayscaleMap(parser) { reference -> resources.drawableName(reference) }
-        }.orEmpty()
-    }
-    val index = PackIndex(appFilter, drawableList, glyphs, isThemedPack = grayscaleMapId != 0)
+    // The first icon needs only the appfilter. The other two files are as large again on a big
+    // pack (Lawnicons: 10,000 and 14,000 entries), so each waits for its first reader.
+    val index = PackIndex(
+        appFilter = appFilter,
+        pickerList = lazy {
+            readPackXml(resources, packageName, DRAWABLE_LIST, IconPackParser::parseDrawableList).orEmpty()
+        },
+        glyphsByPackage = lazy {
+            if (grayscaleMapId == 0) {
+                emptyMap()
+            } else {
+                readResourceXml(resources, grayscaleMapId, IconPackParser::parseGrayscaleMap).orEmpty()
+            }
+        },
+        isThemedPack = grayscaleMapId != 0,
+    )
     return LoadedPack(packageName, resources, index)
 }
 

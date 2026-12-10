@@ -225,7 +225,7 @@ class LauncherIconSource(
         // A themed pack also maps whole packages to a glyph, which catches activities its appfilter
         // does not name. Those glyphs only make sense tinted, so they apply only to themed icons.
         if (!style.settings.themedIcons) return null
-        val glyph = pack.index.glyphFor(app.component.packageName)?.let { pack.drawable(it, sizePx) } ?: return null
+        val glyph = pack.glyph(app.component.packageName, sizePx) ?: return null
         return orNullOnFailure { IconPainter.glyphArt(glyph, style) }
     }
 

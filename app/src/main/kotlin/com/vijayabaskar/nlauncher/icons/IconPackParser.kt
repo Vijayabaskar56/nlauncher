@@ -102,15 +102,16 @@ internal object IconPackParser {
 
     /**
      * A themed pack's `grayscale_icon_map.xml`: one monochrome glyph per package, for apps that ship
-     * no monochrome layer. [resolve] turns a reference into a drawable name, or null to skip it.
+     * no monochrome layer. References stay unresolved: a large pack maps thousands of packages, and
+     * looking each one up in the pack's resources costs seconds for glyphs nobody draws.
      */
-    fun parseGrayscaleMap(parser: XmlPullParser, resolve: (DrawableReference) -> String?): Map<String, String> {
-        val glyphs = LinkedHashMap<String, String>()
+    fun parseGrayscaleMap(parser: XmlPullParser): Map<String, DrawableReference> {
+        val glyphs = LinkedHashMap<String, DrawableReference>()
         forEachStartTag(parser) {
             if (parser.name == "icon") {
                 val packageName = parser.attribute("package")?.trim()
-                val drawable = parseDrawableReference(parser.attribute(ATTRIBUTE_DRAWABLE))?.let(resolve)
-                if (!packageName.isNullOrEmpty() && !drawable.isNullOrEmpty()) glyphs.putIfAbsent(packageName, drawable)
+                val drawable = parseDrawableReference(parser.attribute(ATTRIBUTE_DRAWABLE))
+                if (!packageName.isNullOrEmpty() && drawable != null) glyphs.putIfAbsent(packageName, drawable)
             }
         }
         return glyphs

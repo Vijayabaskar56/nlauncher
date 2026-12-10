@@ -15,9 +15,13 @@ internal sealed interface PackEntry {
 /** Everything parsed from one pack, answering which drawable an app gets. */
 internal class PackIndex(
     val appFilter: AppFilter = AppFilter(),
-    private val pickerList: List<String> = emptyList(),
-    /** Monochrome glyph names by package name, from `grayscale_icon_map.xml`. */
-    private val glyphsByPackage: Map<String, String> = emptyMap(),
+    /** The pack's `drawable.xml` list. Lazy because only the icon picker reads it. */
+    private val pickerList: Lazy<List<String>> = lazyOf(emptyList()),
+    /**
+     * Monochrome glyphs by package name, from `grayscale_icon_map.xml`. Lazy because only a themed
+     * icon for an app the appfilter does not name reads it.
+     */
+    private val glyphsByPackage: Lazy<Map<String, DrawableReference>> = lazyOf(emptyMap()),
     /**
      * The pack ships `grayscale_icon_map.xml`, so its icons are monochrome glyphs meant to be tinted,
      * even where a drawable has no monochrome layer (which Android only reads from 13 on).
@@ -36,11 +40,11 @@ internal class PackIndex(
         return appFilter.componentDrawables[key]?.let(PackEntry::Static)
     }
 
-    fun glyphFor(packageName: String): String? = glyphsByPackage[packageName]
+    fun glyphFor(packageName: String): DrawableReference? = glyphsByPackage.value[packageName]
 
     /** What the icon picker offers: the pack's own `drawable.xml` list, else every appfilter drawable. */
     val pickerDrawables: List<String>
-        get() = pickerList.ifEmpty { appFilter.drawables }
+        get() = pickerList.value.ifEmpty { appFilter.drawables }
 }
 
 /** Picks one of several images by [appId], so the same app always gets the same one. */
