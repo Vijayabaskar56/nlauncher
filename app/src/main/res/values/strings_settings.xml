@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_title">Settings</string>
+    <string name="settings_back">Back</string>
+
+    <!-- Sections -->
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_palettes">Palettes</string>
+    <string name="settings_section_custom_palettes">Custom palettes</string>
+    <string name="settings_section_panel">Panel</string>
+    <string name="settings_section_text">Text and layout</string>
+    <string name="settings_section_icons">Icons</string>
+    <string name="settings_section_reset">Reset</string>
+    <string name="settings_section_manage">Manage</string>
+
+    <!-- Appearance -->
+    <string name="settings_mode">Appearance</string>
+    <string name="settings_mode_system">System</string>
+    <string name="settings_mode_light">Light</string>
+    <string name="settings_mode_dark">Dark</string>
+    <string name="settings_palette_dark">Palette for dark</string>
+    <string name="settings_palette_light">Palette for light</string>
+    <string name="settings_palette_duplicate">Duplicate</string>
+    <string name="settings_palette_duplicate_description">Duplicate %1$s to edit its colours</string>
+    <string name="settings_palette_edit">Edit</string>
+    <string name="settings_palette_edit_description">Edit %1$s</string>
+    <string name="settings_palette_copy_name">%1$s copy</string>
+    <!-- Sample text drawn in a palette's text colour on its card. -->
+    <string name="settings_palette_sample">Aa</string>
+    <string name="settings_palette_needs_android_12">Needs Android 12</string>
+
+    <!-- Built-in palette names -->
+    <string name="settings_palette_name_dark">Dark</string>
+    <string name="settings_palette_name_light">Light</string>
+    <string name="settings_palette_name_black">Black</string>
+    <string name="settings_palette_name_wallpaper">Wallpaper</string>
+
+    <!-- Custom palettes -->
+    <string name="settings_custom_palettes_empty">Duplicate a palette above to make your own.</string>
+    <string name="settings_custom_palette_for_dark">For dark appearance</string>
+    <string name="settings_custom_palette_for_light">For light appearance</string>
+    <string name="settings_custom_palette_in_use">In use</string>
+    <string name="settings_import_palette">Import from clipboard</string>
+    <string name="settings_import_palette_description">Paste a palette someone shared as JSON</string>
+    <string name="settings_import_palette_done">Imported %1$s</string>
+    <string name="settings_import_palette_invalid">The clipboard has no palette in it</string>
+
+    <!-- Palette editor -->
+    <string name="settings_palette_editor_name">Name</string>
+    <string name="settings_palette_editor_colors">Colours</string>
+    <string name="settings_palette_editor_use_dark">Use for dark appearance</string>
+    <string name="settings_palette_editor_use_light">Use for light appearance</string>
+    <string name="settings_palette_editor_share">Copy as JSON</string>
+    <string name="settings_palette_editor_share_description">Paste it anywhere to share this palette</string>
+    <!-- Label of the clipboard entry; some keyboards and clipboard managers show it. -->
+    <string name="settings_palette_clip_label">NLauncher palette</string>
+    <string name="settings_palette_editor_copied">Palette copied</string>
+    <string name="settings_palette_editor_delete">Delete palette</string>
+    <string name="settings_palette_editor_delete_title">Delete %1$s?</string>
+    <string name="settings_palette_editor_delete_message">If it is in use, the built-in palette takes its place.</string>
+    <string name="settings_palette_editor_edit_color">Edit %1$s, %2$s</string>
+    <string name="settings_palette_preview_description">Preview of the palette</string>
+    <string name="settings_palette_preview_search">Search apps</string>
+    <string name="settings_palette_preview_selected_row">Selected app</string>
+    <string name="settings_palette_preview_row">Another app</string>
+
+    <!-- Palette colour roles -->
+    <string name="settings_role_background">Background</string>
+    <string name="settings_role_background_secondary">Secondary background</string>
+    <string name="settings_role_text">Text</string>
+    <string name="settings_role_selection">Selection</string>
+    <string name="settings_role_accent">Accent</string>
+    <string name="settings_role_red">Red</string>
+    <string name="settings_role_orange">Orange</string>
+    <string name="settings_role_yellow">Yellow</string>
+    <string name="settings_role_green">Green</string>
+    <string name="settings_role_blue">Blue</string>
+    <string name="settings_role_purple">Purple</string>
+    <string name="settings_role_magenta">Magenta</string>
+
+    <!-- Colour picker -->
+    <string name="settings_color_hex">Hex colour</string>
+    <string name="settings_color_hex_hint">#RRGGBB</string>
+    <string name="settings_color_hex_invalid">Use six hex digits, like #FF6363</string>
+    <string name="settings_color_square">Saturation and brightness</string>
+    <string name="settings_color_square_state">Saturation %1$d percent, brightness %2$d percent</string>
+    <string name="settings_color_more_saturation">More saturated</string>
+    <string name="settings_color_less_saturation">Less saturated</string>
+    <string name="settings_color_brighter">Brighter</string>
+    <string name="settings_color_darker">Darker</string>
+    <string name="settings_color_hue">Hue</string>
+    <string name="settings_color_hue_state">%1$d degrees</string>
+
+    <!-- Panel -->
+    <string name="settings_background_opacity">Background opacity</string>
+    <string name="settings_background_opacity_description">How much of the wallpaper the panel hides</string>
+    <string name="settings_wallpaper_blur">Wallpaper blur</string>
+    <string name="settings_wallpaper_blur_unsupported">Needs Android 12 or later</string>
+    <string name="settings_corner_radius">Corner radius</string>
+    <string name="settings_value_percent">%1$d%%</string>
+    <string name="settings_value_percent_spoken">%1$d percent</string>
+    <string name="settings_value_dp">%1$d dp</string>
+    <string name="settings_value_dp_spoken">%1$d density pixels</string>
+    <string name="settings_value_off">Off</string>
+
+    <!-- Text and layout -->
+    <string name="settings_density">Density</string>
+    <string name="settings_density_compact">Compact</string>
+    <string name="settings_density_comfortable">Comfortable</string>
+    <string name="settings_density_spacious">Spacious</string>
+    <string name="settings_font">Font</string>
+    <string name="settings_font_system">System</string>
+    <string name="settings_font_monospace">Monospace</string>
+    <string name="settings_font_serif">Serif</string>
+    <string name="settings_text_scale">Text size</string>
+
+    <!-- Icons -->
+    <string name="settings_icon_pack">Icon pack</string>
+    <string name="settings_icon_pack_none">App icons</string>
+    <string name="settings_icon_pack_none_description">Each app\'s own icon</string>
+    <string name="settings_icon_pack_empty">No icon pack is installed</string>
+    <string name="settings_icon_pack_missing">Not installed any more</string>
+    <string name="settings_themed_icons">Themed icons</string>
+    <string name="settings_themed_icons_description">Tint icons with the palette when the app supports it</string>
+    <string name="settings_icon_shape">Icon shape</string>
+    <string name="settings_icon_shape_system">System</string>
+    <string name="settings_icon_shape_system_sample">Auto</string>
+    <string name="settings_icon_shape_circle">Circle</string>
+    <string name="settings_icon_shape_squircle">Squircle</string>
+    <string name="settings_icon_shape_rounded_square">Rounded</string>
+    <string name="settings_icon_shape_square">Square</string>
+
+    <!-- Reset -->
+    <string name="settings_reset_appearance">Reset appearance</string>
+    <string name="settings_reset_appearance_title">Reset appearance?</string>
+    <string name="settings_reset_appearance_message">Palettes, opacity, blur, corners, density, font and text size go back to their defaults. Your custom palettes are kept.</string>
+    <string name="settings_reset_icons">Reset icons</string>
+    <string name="settings_reset_icons_title">Reset icons?</string>
+    <string name="settings_reset_icons_message">Icon pack, themed icons and icon shape go back to their defaults. Icons you set for single apps are kept.</string>
+    <string name="settings_reset_confirm">Reset</string>
+    <string name="settings_delete_confirm">Delete</string>
+    <string name="settings_cancel">Cancel</string>
+</resources>
