@@ -15,8 +15,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,8 +53,10 @@ internal fun Separator(modifier: Modifier = Modifier) {
 }
 
 /**
- * A bitmap loaded off the main thread. It reloads when [key] changes and shows an empty square of
- * [size] until it arrives, so rows keep their layout while icons stream in.
+ * A bitmap loaded off the main thread. It reloads when [key] changes and keeps showing the bitmap
+ * it has until the next one arrives, so a change that reloads every icon at once (an app installed,
+ * an override saved, a new day) does not blink the whole list. Before the first bitmap it is an
+ * empty square of [size], so rows keep their layout.
  */
 @Composable
 internal fun AsyncIcon(
@@ -61,8 +66,9 @@ internal fun AsyncIcon(
     modifier: Modifier = Modifier,
 ) {
     val sizePx = with(LocalDensity.current) { size.roundToPx() }
-    val bitmap by produceState<ImageBitmap?>(initialValue = null, key, sizePx) {
-        value = load(sizePx)
+    var bitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(key, sizePx) {
+        bitmap = load(sizePx)
     }
 
     Box(modifier = modifier.size(size)) {
