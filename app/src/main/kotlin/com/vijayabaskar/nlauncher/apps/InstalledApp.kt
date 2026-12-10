@@ -1,0 +1,16 @@
+package com.vijayabaskar.nlauncher.apps
+
+import android.content.ComponentName
+import android.os.UserHandle
+
+/** One launchable activity. The same app installed in a work profile is a separate entry. */
+data class InstalledApp(
+    val component: ComponentName,
+    val user: UserHandle,
+    /** The user's serial number, which stays the same across reboots, unlike the handle. */
+    val userSerial: Long,
+    val label: String,
+) {
+    /** Stable across restarts, so stored settings can refer to an app by it. */
+    val id: String = "${component.flattenToShortString()}@$userSerial"
+}

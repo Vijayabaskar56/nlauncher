@@ -1,0 +1,283 @@
+package com.vijayabaskar.nlauncher.ui.settings
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.dp
+import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.settings.Hsv
+import com.vijayabaskar.nlauncher.settings.MAX_HUE_DEGREES
+import com.vijayabaskar.nlauncher.settings.hsvToArgb
+import com.vijayabaskar.nlauncher.settings.parseHexColor
+import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import kotlin.math.roundToInt
+
+private const val PERCENT = 100
+private const val ACCESSIBILITY_STEP = 0.05f
+private const val HUE_STOPS = 7
+private val SquareThumbSize = 20.dp
+private val ThumbStrokeWidth = 2.dp
+private val HueTrackHeight = 16.dp
+private val HueThumbSize = 24.dp
+// The track is thin, but the touch area is the full minimum target height.
+private val HueSliderHeight = 48.dp
+private const val HEX_PREFIX = "#"
+private const val HEX_DIGITS = 6
+private const val HEX_RADIX = 16
+private const val HEX_FIELD_MAX_LENGTH = HEX_PREFIX.length + HEX_DIGITS
+
+/**
+ * The square where x is saturation and y is brightness, at the current hue. A drag reports each
+ * move through [onChange] for the live preview and calls [onChangeFinished] once on release.
+ */
+@Composable
+internal fun SaturationValueSquare(
+    hsv: Hsv,
+    onChange: (Hsv) -> Unit,
+    onChangeFinished: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val latestHsv by rememberUpdatedState(hsv)
+    val latestOnChange by rememberUpdatedState(onChange)
+    val latestOnChangeFinished by rememberUpdatedState(onChangeFinished)
+    val hueColor = Color(hsvToArgb(Hsv(hsv.hue, 1f, 1f)))
+    val label = stringResource(R.string.settings_color_square)
+    val state = stringResource(
+        R.string.settings_color_square_state,
+        (hsv.saturation * PERCENT).roundToInt(),
+        (hsv.value * PERCENT).roundToInt(),
+    )
+    // Dragging a point is not possible with a screen reader, so it gets steps in each direction instead.
+    val actions = listOf(
+        stringResource(R.string.settings_color_more_saturation) to Hsv(hsv.hue, hsv.saturation + ACCESSIBILITY_STEP, hsv.value),
+        stringResource(R.string.settings_color_less_saturation) to Hsv(hsv.hue, hsv.saturation - ACCESSIBILITY_STEP, hsv.value),
+        stringResource(R.string.settings_color_brighter) to Hsv(hsv.hue, hsv.saturation, hsv.value + ACCESSIBILITY_STEP),
+        stringResource(R.string.settings_color_darker) to Hsv(hsv.hue, hsv.saturation, hsv.value - ACCESSIBILITY_STEP),
+    ).map { (actionLabel, target) ->
+        CustomAccessibilityAction(actionLabel) {
+            latestOnChange(target.clamped())
+            latestOnChangeFinished()
+            true
+        }
+    }
+    val thumbColor = LauncherTheme.colors.text
+    val thumbOutline = LauncherTheme.colors.background
+
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .clip(LauncherTheme.shapes.field)
+            .semantics {
+                contentDescription = label
+                stateDescription = state
+                customActions = actions
+            }
+            .pointerInput(Unit) {
+                fun hsvAt(position: Offset) = Hsv(
+                    hue = latestHsv.hue,
+                    saturation = (position.x / size.width).coerceIn(0f, 1f),
+                    value = 1f - (position.y / size.height).coerceIn(0f, 1f),
+                )
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    down.consume()
+                    latestOnChange(hsvAt(down.position))
+                    drag(down.id) { change ->
+                        change.consume()
+                        latestOnChange(hsvAt(change.position))
+                    }
+                    latestOnChangeFinished()
+                }
+            },
+    ) {
+        drawRect(Brush.horizontalGradient(listOf(Color.White, hueColor)))
+        drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
+
+        val center = Offset(hsv.saturation * size.width, (1f - hsv.value) * size.height)
+        val radius = SquareThumbSize.toPx() / 2
+        drawCircle(color = thumbOutline, radius = radius + ThumbStrokeWidth.toPx(), center = center, style = Stroke(ThumbStrokeWidth.toPx()))
+        drawCircle(color = thumbColor, radius = radius, center = center, style = Stroke(ThumbStrokeWidth.toPx()))
+    }
+}
+
+private fun Hsv.clamped() = Hsv(hue, saturation.coerceIn(0f, 1f), value.coerceIn(0f, 1f))
+
+/**
+ * A hue slider over a rainbow track. Drawn by hand because Material's slider track is a fixed
+ * two-colour bar. Same reporting rule as [SaturationValueSquare].
+ */
+@Composable
+internal fun HueSlider(
+    hue: Float,
+    onChange: (Float) -> Unit,
+    onChangeFinished: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val latestOnChange by rememberUpdatedState(onChange)
+    val latestOnChangeFinished by rememberUpdatedState(onChangeFinished)
+    val label = stringResource(R.string.settings_color_hue)
+    val state = stringResource(R.string.settings_color_hue_state, hue.roundToInt())
+    val rainbow = List(HUE_STOPS) { index ->
+        Color(hsvToArgb(Hsv(MAX_HUE_DEGREES * index / (HUE_STOPS - 1), 1f, 1f)))
+    }
+    val thumbFill = Color(hsvToArgb(Hsv(hue, 1f, 1f)))
+    val thumbBorder = LauncherTheme.colors.text
+    val hueRange = 0f..MAX_HUE_DEGREES
+
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(HueSliderHeight)
+            .semantics {
+                contentDescription = label
+                stateDescription = state
+                progressBarRangeInfo = ProgressBarRangeInfo(current = hue, range = hueRange)
+                setProgress { target ->
+                    latestOnChange(target.coerceIn(hueRange))
+                    latestOnChangeFinished()
+                    true
+                }
+            }
+            .pointerInput(Unit) {
+                val inset = HueThumbSize.toPx() / 2
+                fun hueAt(position: Offset): Float {
+                    val fraction = (position.x - inset) / (size.width - 2 * inset)
+                    return fraction.coerceIn(0f, 1f) * MAX_HUE_DEGREES
+                }
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    down.consume()
+                    latestOnChange(hueAt(down.position))
+                    drag(down.id) { change ->
+                        change.consume()
+                        latestOnChange(hueAt(change.position))
+                    }
+                    latestOnChangeFinished()
+                }
+            },
+    ) {
+        val thumbRadius = HueThumbSize.toPx() / 2
+        val trackHeight = HueTrackHeight.toPx()
+        val trackWidth = size.width - 2 * thumbRadius
+        drawRoundRect(
+            brush = Brush.horizontalGradient(rainbow, startX = thumbRadius, endX = thumbRadius + trackWidth),
+            topLeft = Offset(thumbRadius, (size.height - trackHeight) / 2),
+            size = Size(trackWidth, trackHeight),
+            cornerRadius = CornerRadius(trackHeight / 2),
+        )
+        val center = Offset(thumbRadius + trackWidth * hue / MAX_HUE_DEGREES, size.height / 2)
+        drawCircle(color = thumbFill, radius = thumbRadius, center = center)
+        drawCircle(color = thumbBorder, radius = thumbRadius, center = center, style = Stroke(ThumbStrokeWidth.toPx()))
+    }
+}
+
+/**
+ * A field for `#RRGGBB`. The caller owns the text, so a drag elsewhere can rewrite it while the
+ * field is not being typed in.
+ */
+@Composable
+internal fun HexColorField(
+    text: String,
+    onTextChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LauncherTheme.colors
+    val focusManager = LocalFocusManager.current
+    // Half-typed text is not an error yet; only flag text that is long enough or has a wrong character.
+    val digits = text.removePrefix(HEX_PREFIX)
+    val showError = parseHexColor(text) == null &&
+        (digits.length >= HEX_DIGITS || digits.any { char -> char.digitToIntOrNull(HEX_RADIX) == null })
+    OutlinedTextField(
+        value = text,
+        onValueChange = { newText -> onTextChange(newText.take(HEX_FIELD_MAX_LENGTH)) },
+        modifier = modifier.fillMaxWidth(),
+        label = { Text(stringResource(R.string.settings_color_hex), style = LauncherTheme.typography.subtitle) },
+        placeholder = { Text(stringResource(R.string.settings_color_hex_hint), style = LauncherTheme.typography.body) },
+        supportingText = if (showError) {
+            { Text(stringResource(R.string.settings_color_hex_invalid), style = LauncherTheme.typography.subtitle) }
+        } else {
+            null
+        },
+        isError = showError,
+        singleLine = true,
+        textStyle = LauncherTheme.typography.body,
+        shape = LauncherTheme.shapes.field,
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.Characters,
+            autoCorrectEnabled = false,
+            imeAction = ImeAction.Done,
+        ),
+        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedBorderColor = colors.accent,
+            unfocusedBorderColor = colors.separator,
+            focusedLabelColor = colors.accent,
+            unfocusedLabelColor = colors.textSecondary,
+            cursorColor = colors.accent,
+            focusedTextColor = colors.text,
+            unfocusedTextColor = colors.text,
+            errorBorderColor = colors.red,
+            errorLabelColor = colors.red,
+            errorSupportingTextColor = colors.red,
+            errorCursorColor = colors.red,
+            errorTextColor = colors.text,
+        ),
+    )
+}
+
+/** The hex field comes first so it sits high on the page, clear of the keyboard it opens. */
+@Composable
+internal fun ColorPickerControls(
+    hsv: Hsv,
+    hexText: String,
+    onHsvChange: (Hsv) -> Unit,
+    onHexTextChange: (String) -> Unit,
+    onGestureFinished: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(LauncherTheme.metrics.rowIconGap)) {
+        HexColorField(text = hexText, onTextChange = onHexTextChange)
+        SaturationValueSquare(hsv = hsv, onChange = onHsvChange, onChangeFinished = onGestureFinished)
+        HueSlider(
+            hue = hsv.hue,
+            onChange = { hue -> onHsvChange(hsv.copy(hue = hue)) },
+            onChangeFinished = onGestureFinished,
+        )
+    }
+}

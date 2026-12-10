@@ -1,0 +1,96 @@
+package com.vijayabaskar.nlauncher.settings
+
+import android.content.Context
+import android.util.Log
+import androidx.datastore.core.CorruptionException
+import androidx.datastore.core.DataStore
+import androidx.datastore.core.DataStoreFactory
+import androidx.datastore.core.Serializer
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.dataStoreFile
+import java.io.File
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+
+private const val SETTINGS_FILE_NAME = "launcher_settings.json"
+private const val LOG_TAG = "SettingsRepository"
+
+/**
+ * Stores [LauncherSettings] in one JSON file. Get the process-wide instance with [getInstance]:
+ * DataStore refuses a second instance on the same file.
+ */
+class DataStoreSettingsRepository internal constructor(
+    private val dataStore: DataStore<LauncherSettings>,
+) : SettingsRepository {
+
+    // This is the Home app, so a read error must degrade to defaults rather than crash on every start.
+    override val settings: Flow<LauncherSettings> = dataStore.data.catch { error ->
+        if (error !is IOException) throw error
+        Log.w(LOG_TAG, "Settings could not be read; showing defaults", error)
+        emit(LauncherSettings())
+    }
+
+    override suspend fun update(transform: (LauncherSettings) -> LauncherSettings) {
+        try {
+            dataStore.updateData { current -> transform(current).sanitized() }
+        } catch (error: IOException) {
+            // A full or read-only disk loses this one change; crashing the launcher would lose more.
+            Log.w(LOG_TAG, "Settings could not be written", error)
+        }
+    }
+
+    companion object {
+        @Volatile
+        private var instance: DataStoreSettingsRepository? = null
+
+        fun getInstance(context: Context): DataStoreSettingsRepository =
+            instance ?: synchronized(this) {
+                // DataStore keeps produceFile for the life of the process, so it must not hold an Activity.
+                val appContext = context.applicationContext
+                instance ?: DataStoreSettingsRepository(
+                    createSettingsDataStore(
+                        scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
+                        produceFile = { appContext.dataStoreFile(SETTINGS_FILE_NAME) },
+                    ),
+                ).also { created -> instance = created }
+            }
+    }
+}
+
+/** Creates a DataStore for settings. Call it once per file per process; [DataStoreSettingsRepository.getInstance] does. */
+internal fun createSettingsDataStore(scope: CoroutineScope, produceFile: () -> File): DataStore<LauncherSettings> =
+    DataStoreFactory.create(
+        serializer = LauncherSettingsSerializer,
+        corruptionHandler = ReplaceFileCorruptionHandler { LauncherSettings() },
+        scope = scope,
+        produceFile = produceFile,
+    )
+
+internal object LauncherSettingsSerializer : Serializer<LauncherSettings> {
+    override val defaultValue: LauncherSettings = LauncherSettings()
+
+    override suspend fun readFrom(input: InputStream): LauncherSettings {
+        val text = try {
+            input.readBytes().decodeToString(throwOnInvalidSequence = true)
+        } catch (error: CharacterCodingException) {
+            throw CorruptionException("Settings file is not UTF-8", error)
+        }
+        return try {
+            SettingsJson.decode(text)
+        } catch (error: Exception) {
+            // CorruptionException is what makes DataStore replace the file with defaults. Anything
+            // else thrown here would reach the settings flow and crash the launcher on every start.
+            throw CorruptionException("Settings file is unreadable", error)
+        }
+    }
+
+    override suspend fun writeTo(t: LauncherSettings, output: OutputStream) {
+        output.write(SettingsJson.encode(t).encodeToByteArray())
+    }
+}

@@ -1,0 +1,162 @@
+package com.vijayabaskar.nlauncher.settings
+
+import androidx.datastore.core.CorruptionException
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+
+class LauncherSettingsSerializerTest {
+    private val samplePalette = CustomPalette(
+        id = "custom:one",
+        name = "Ocean",
+        isDark = true,
+        colors = PaletteColors(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12),
+    )
+
+    private val customised = LauncherSettings(
+        theme = ThemeSettings(
+            mode = ThemeMode.Dark,
+            darkPaletteId = samplePalette.id,
+            customPalettes = listOf(samplePalette),
+            backgroundOpacity = 0.5f,
+            wallpaperBlurDp = 12,
+            cornerRadiusDp = 20,
+            density = LayoutDensity.Compact,
+            font = FontChoice.Monospace,
+            textScale = 1.1f,
+        ),
+        icons = IconSettings(iconPackPackage = "com.example.pack", themedIcons = true, shape = IconShape.Squircle),
+        appOverrides = mapOf("app/one" to AppOverride(label = "One", icon = IconRef("com.example.pack", "one"))),
+    )
+
+    private fun read(text: String): LauncherSettings = readBytes(text.encodeToByteArray())
+
+    private fun readBytes(bytes: ByteArray): LauncherSettings = runBlocking {
+        LauncherSettingsSerializer.readFrom(ByteArrayInputStream(bytes))
+    }
+
+    @Test
+    fun roundTripKeepsEveryField() = runTest {
+        val output = ByteArrayOutputStream()
+        LauncherSettingsSerializer.writeTo(customised, output)
+
+        val readBack = LauncherSettingsSerializer.readFrom(ByteArrayInputStream(output.toByteArray()))
+
+        assertEquals(customised, readBack)
+    }
+
+    @Test
+    fun emptyFileReadsAsDefaults() {
+        assertEquals(LauncherSettings(), read(""))
+    }
+
+    @Test
+    fun emptyObjectReadsAsDefaults() {
+        assertEquals(LauncherSettings(), read("{}"))
+    }
+
+    @Test
+    fun missingFieldsTakeDefaults() {
+        val olderFile = """{"theme":{"mode":"Dark"},"icons":{}}"""
+
+        val settings = read(olderFile)
+
+        assertEquals(LauncherSettings(theme = ThemeSettings(mode = ThemeMode.Dark)), settings)
+    }
+
+    @Test
+    fun unknownKeysAreIgnored() {
+        val newerFile = """
+            {"theme":{"mode":"Light","glassEffect":true},"icons":{"shape":"Circle","badge":{"on":1}},
+             "widgets":[1,2,3]}
+        """.trimIndent()
+
+        val settings = read(newerFile)
+
+        assertEquals(ThemeMode.Light, settings.theme.mode)
+        assertEquals(IconShape.Circle, settings.icons.shape)
+    }
+
+    @Test
+    fun unknownThemeModeTakesDefaultAndKeepsTheRest() {
+        val settings = read("""{"theme":{"mode":"Sepia","cornerRadiusDp":20}}""")
+
+        assertEquals(ThemeMode.System, settings.theme.mode)
+        assertEquals(20, settings.theme.cornerRadiusDp)
+    }
+
+    @Test
+    fun unknownDensityTakesDefault() {
+        assertEquals(LayoutDensity.Comfortable, read("""{"theme":{"density":"Huge"}}""").theme.density)
+    }
+
+    @Test
+    fun unknownFontTakesDefault() {
+        assertEquals(FontChoice.System, read("""{"theme":{"font":"Handwriting"}}""").theme.font)
+    }
+
+    @Test
+    fun unknownIconShapeTakesDefaultAndKeepsTheRest() {
+        val settings = read("""{"icons":{"shape":"Hexagon","themedIcons":true}}""")
+
+        assertEquals(IconShape.System, settings.icons.shape)
+        assertEquals(true, settings.icons.themedIcons)
+    }
+
+    @Test
+    fun oneBrokenCustomPaletteDoesNotCostTheOthersOrOtherSettings() {
+        val goodPalette = SettingsJson.json.encodeToString(CustomPalette.serializer(), samplePalette)
+        val text = """
+            {"theme":{"mode":"Dark","customPalettes":[$goodPalette,{"id":"custom:two","name":"Half"}]},
+             "icons":{"themedIcons":true}}
+        """.trimIndent()
+
+        val settings = read(text)
+
+        assertEquals(listOf(samplePalette), settings.theme.customPalettes)
+        assertEquals(ThemeMode.Dark, settings.theme.mode)
+        assertEquals(true, settings.icons.themedIcons)
+    }
+
+    @Test
+    fun fieldWithWrongTypeTakesDefaultAndKeepsTheRest() {
+        val settings = read("""{"theme":{"backgroundOpacity":"lots","mode":"Light"},"appOverrides":{"a":{"label":"A"},"b":7}}""")
+
+        assertEquals(ThemeSettings.DEFAULT_BACKGROUND_OPACITY, settings.theme.backgroundOpacity)
+        assertEquals(ThemeMode.Light, settings.theme.mode)
+        assertEquals(mapOf("a" to AppOverride(label = "A")), settings.appOverrides)
+    }
+
+    @Test
+    fun outOfRangeNumbersAreClamped() {
+        val settings = read("""{"theme":{"backgroundOpacity":4,"wallpaperBlurDp":-3,"cornerRadiusDp":500,"textScale":0.1}}""")
+
+        assertEquals(1f, settings.theme.backgroundOpacity)
+        assertEquals(0, settings.theme.wallpaperBlurDp)
+        assertEquals(ThemeSettings.MAX_CORNER_RADIUS_DP, settings.theme.cornerRadiusDp)
+        assertEquals(ThemeSettings.MIN_TEXT_SCALE, settings.theme.textScale)
+    }
+
+    @Test
+    fun corruptBytesAreACorruption() {
+        val garbage = byteArrayOf(0xFF.toByte(), 0xFE.toByte(), 0x00, 0x13, 0x7B)
+
+        assertThrows(CorruptionException::class.java) {
+            readBytes(garbage)
+        }
+    }
+
+    @Test
+    fun truncatedJsonIsACorruption() {
+        assertThrows(CorruptionException::class.java) { read("""{"theme":{"mode":"Da""") }
+    }
+
+    @Test
+    fun jsonThatIsNotAnObjectIsACorruption() {
+        assertThrows(CorruptionException::class.java) { read("[1,2,3]") }
+    }
+}

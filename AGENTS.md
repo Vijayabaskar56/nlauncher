@@ -1,0 +1,71 @@
+# NLauncher
+
+A search-first Android launcher: a full Home-screen replacement where typing is the main way to
+reach anything. Kotlin and Jetpack Compose, one `app` module.
+
+## Gate
+
+Run before calling a change done:
+
+```sh
+./gradlew :app:testDebugUnitTest :app:assembleDebug
+```
+
+## Running on a device
+
+- Install by serial, on the emulator: `adb -s <emulator serial> install -r app/build/outputs/apk/debug/app-debug.apk`.
+  `installDebug` and the `connected*` tasks install on every attached device, including the
+  owner's personal phone.
+- The debug build's id is `com.vijayabaskar.nlauncher.debug`. It has a launcher icon, so open it
+  like any app to check a UI change.
+- To check Home-button behaviour, make it the Home app, then hand the role back when done; the
+  emulator is shared with other projects:
+
+  ```sh
+  adb -s <serial> shell cmd package set-home-activity com.vijayabaskar.nlauncher.debug/com.vijayabaskar.nlauncher.LauncherActivity
+  adb -s <serial> shell cmd package set-home-activity com.google.android.apps.nexuslauncher/.NexusLauncherActivity
+  ```
+
+## Hot reload
+
+Compose HotSwan pushes a saved edit into the running debug app and keeps its state. Use it as the
+loop for UI work; the gate still decides when a change is done.
+
+```sh
+hotswan run --device <emulator serial>      # build, install, launch
+hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` reloads on every save
+```
+
+- Pass `--device` on every command. `run` installs through `installDebug`, and `--device` is what
+  pins it to one serial.
+- A reload landed only when it reports `APPLIED` (exit 0). On `RESTART_REQUIRED` (exit 4), run
+  `hotswan run` again.
+- Each reload writes before, after and diff screenshots under `.hotswan/runs/`; read `compare.png`
+  to see what the edit changed.
+- Rendered icons are cached on disk under the app's `cache/icons` and `cache/picker-icons`, keyed
+  by the installed APK. A reload that changes how icons are drawn keeps the old files, so clear
+  them and restart the app:
+  `adb -s <serial> shell run-as com.vijayabaskar.nlauncher.debug rm -r cache/icons cache/picker-icons cache/icon-pickers`.
+
+## Code layout
+
+- `apps/` reads installed apps and icons from `LauncherApps`. `search/` ranks results.
+  `ui/` holds the Compose screens and view model.
+- Ranking in `search/` is plain Kotlin with no Android imports, so it runs in JVM unit tests under
+  `app/src/test`. Write the test first when changing how results rank.
+
+## Versions
+
+- AGP, Kotlin and the Gradle wrapper move together. Check AGP's release notes for the Gradle and
+  Kotlin versions it supports before bumping any one of them.
+- HotSwan's Gradle plugin (`hotswan` in the version catalog) and the `hotswan` CLI must be the same
+  version. To bump, change the catalog and reinstall the CLI:
+  `curl -fsSL https://hotswan.dev/install.sh | sh -s -- --version <version>`.
+- The Compose BOM sets the minimum `compileSdk` (37.1 today). If a build asks for a platform that
+  is missing, install it with `android sdk install platforms/android-<version>`.
+
+## Reference
+
+`~/work/references/Kvaesitso` is an open-source search-focused launcher on the same stack. It is
+GPL-3.0: read it to learn which Android APIs a feature needs and how its build is set up, then
+write this project's code fresh.
