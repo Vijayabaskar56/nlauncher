@@ -6,6 +6,7 @@ import android.content.pm.LauncherApps
 import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
+import android.os.UserManager
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -23,6 +24,7 @@ private const val ICON_CACHE_ENTRIES = 256
 
 class AppRepository(context: Context) {
     private val launcherApps: LauncherApps = context.getSystemService(LauncherApps::class.java)
+    private val userManager: UserManager = context.getSystemService(UserManager::class.java)
     private val ownPackageName: String = context.packageName
     private val iconCache = LruCache<String, ImageBitmap>(ICON_CACHE_ENTRIES)
 
@@ -79,10 +81,12 @@ class AppRepository(context: Context) {
         iconCache.evictAll()
         return launcherApps.profiles
             .flatMap { user ->
+                val userSerial = userManager.getSerialNumberForUser(user)
                 launcherApps.getActivityList(null, user).map { activity ->
                     InstalledApp(
                         component = activity.componentName,
                         user = user,
+                        userSerial = userSerial,
                         label = activity.label.toString(),
                     )
                 }

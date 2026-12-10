@@ -7,7 +7,10 @@ import android.os.UserHandle
 data class InstalledApp(
     val component: ComponentName,
     val user: UserHandle,
+    /** The user's serial number, which stays the same across reboots, unlike the handle. */
+    val userSerial: Long,
     val label: String,
 ) {
-    val id: String = "${component.flattenToShortString()}@${user.hashCode()}"
+    /** Stable across restarts, so stored settings can refer to an app by it. */
+    val id: String = "${component.flattenToShortString()}@$userSerial"
 }
