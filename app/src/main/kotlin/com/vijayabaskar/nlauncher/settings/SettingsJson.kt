@@ -1,0 +1,93 @@
+package com.vijayabaskar.nlauncher.settings
+
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+
+private const val THEME_KEY = "theme"
+private const val ICONS_KEY = "icons"
+private const val APP_OVERRIDES_KEY = "appOverrides"
+private const val CUSTOM_PALETTES_KEY = "customPalettes"
+
+/** Thrown when stored text is not a settings document at all, so nothing in it can be kept. */
+class UnreadableSettingsException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/**
+ * Reads and writes [LauncherSettings] as JSON. Reading keeps every part of a document it can read
+ * and uses defaults for the rest, so a file from an older or newer build never costs the user the
+ * settings that are still valid.
+ */
+object SettingsJson {
+    val json = Json {
+        ignoreUnknownKeys = true
+        // Turns an enum value this build does not know, or a null where a value belongs, into the default.
+        coerceInputValues = true
+        encodeDefaults = true
+    }
+
+    fun encode(settings: LauncherSettings): String = json.encodeToString(LauncherSettings.serializer(), settings)
+
+    /** Empty text is a document nobody has written yet, so it reads as defaults. */
+    fun decode(text: String): LauncherSettings {
+        if (text.isBlank()) return LauncherSettings()
+
+        val root = try {
+            json.parseToJsonElement(text)
+        } catch (error: SerializationException) {
+            throw UnreadableSettingsException("Settings are not JSON", error)
+        }
+        if (root !is JsonObject) throw UnreadableSettingsException("Settings are not a JSON object")
+
+        val settings = decodeOrNull(LauncherSettings.serializer(), root) ?: salvageSettings(root)
+        return settings.sanitized()
+    }
+
+    private fun salvageSettings(root: JsonObject): LauncherSettings {
+        val theme = (root[THEME_KEY] as? JsonObject)?.let(::salvageTheme) ?: ThemeSettings()
+        val icons = (root[ICONS_KEY] as? JsonObject)
+            ?.let { iconsObject -> salvageFields(iconsObject, IconSettings.serializer()) }
+            ?: IconSettings()
+        val overrides = (root[APP_OVERRIDES_KEY] as? JsonObject)
+            ?.mapNotNull { (appId, value) -> decodeOrNull(AppOverride.serializer(), value)?.let { appId to it } }
+            ?.toMap()
+            .orEmpty()
+        return LauncherSettings(theme = theme, icons = icons, appOverrides = overrides)
+    }
+
+    private fun salvageTheme(themeObject: JsonObject): ThemeSettings {
+        val palettes = (themeObject[CUSTOM_PALETTES_KEY] as? JsonArray)
+            ?.mapNotNull { element -> decodeOrNull(CustomPalette.serializer(), element) }
+            .orEmpty()
+        val otherFields = JsonObject(themeObject - CUSTOM_PALETTES_KEY)
+        return salvageFields(otherFields, ThemeSettings.serializer()).copy(customPalettes = palettes)
+    }
+
+    /** Keeps each field that reads on its own. Only valid for classes whose every field has a default. */
+    private fun <T> salvageFields(source: JsonObject, serializer: KSerializer<T>): T {
+        val readable = source.filter { (key, value) -> decodeOrNull(serializer, JsonObject(mapOf(key to value))) != null }
+        return json.decodeFromJsonElement(serializer, JsonObject(readable))
+    }
+
+    private fun <T> decodeOrNull(serializer: KSerializer<T>, element: JsonElement): T? = try {
+        json.decodeFromJsonElement(serializer, element)
+    } catch (_: SerializationException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+}
+
+/** Pulls every number back into the range the screens and theme were built for. */
+fun LauncherSettings.sanitized(): LauncherSettings = copy(theme = theme.sanitized())
+
+private fun ThemeSettings.sanitized(): ThemeSettings = copy(
+    backgroundOpacity = backgroundOpacity.finiteOr(ThemeSettings.DEFAULT_BACKGROUND_OPACITY).coerceIn(0f, 1f),
+    wallpaperBlurDp = wallpaperBlurDp.coerceIn(0, ThemeSettings.MAX_WALLPAPER_BLUR_DP),
+    cornerRadiusDp = cornerRadiusDp.coerceIn(0, ThemeSettings.MAX_CORNER_RADIUS_DP),
+    textScale = textScale.finiteOr(1f).coerceIn(ThemeSettings.MIN_TEXT_SCALE, ThemeSettings.MAX_TEXT_SCALE),
+)
+
+private fun Float.finiteOr(fallback: Float): Float = if (isFinite()) this else fallback
