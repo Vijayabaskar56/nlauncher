@@ -1,0 +1,504 @@
+package com.vijayabaskar.nlauncher.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.hintText
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.apps.InstalledApp
+import com.vijayabaskar.nlauncher.icons.IconPack
+import com.vijayabaskar.nlauncher.settings.AppOverride
+import com.vijayabaskar.nlauncher.settings.IconRef
+import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private val SheetPadding = 16.dp
+private val SectionGap = 12.dp
+private val PreviewIconSize = 48.dp
+private val FieldHeight = 48.dp
+private val GridCellSize = 56.dp
+private val GridIconSize = 40.dp
+private val GridMaxHeight = 320.dp
+private val SelectedBorderWidth = 2.dp
+private val SelectedBadgeSize = 16.dp
+private val SelectedBadgeGlyphSize = 12.dp
+private val ChipGap = 8.dp
+private val ButtonGap = 8.dp
+
+/**
+ * Lets the user rename [app] and pick a replacement icon from an installed pack. [app] must carry
+ * the app's own label, not the overridden one, so the sheet can tell a rename from no change.
+ * Save reports the normalised override through [onSave], null when nothing differs from the app;
+ * Reset reports null. Either way the sheet then hides and calls [onDismiss].
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AppCustomizeSheet(
+    app: InstalledApp,
+    override: AppOverride?,
+    iconPacks: List<IconPack>,
+    loadAppIcon: suspend (InstalledApp, Int) -> ImageBitmap?,
+    packIcons: suspend (packPackage: String) -> List<IconRef>,
+    loadPackIcon: suspend (IconRef, Int) -> ImageBitmap?,
+    onSave: (AppOverride?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val colors = LauncherTheme.colors
+    // No half-open stop: the grid and the Save button both need the full height.
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
+    val scope = rememberCoroutineScope()
+
+    var name by rememberSaveable(app.id) { mutableStateOf(override?.label ?: app.label) }
+    var chosenIcon by remember(app.id) { mutableStateOf(override?.icon) }
+
+    fun finish(result: AppOverride?) {
+        onSave(result)
+        scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = LauncherTheme.shapes.panel,
+        containerColor = colors.backgroundSecondary,
+        contentColor = colors.text,
+        tonalElevation = SheetTonalElevation,
+        scrimColor = colors.background.copy(alpha = SCRIM_ALPHA),
+        dragHandle = { DragHandle() },
+    ) {
+        Column(modifier = Modifier.padding(horizontal = SheetPadding).padding(bottom = SheetPadding)) {
+            Text(
+                text = stringResource(R.string.customize_title),
+                style = LauncherTheme.typography.heading,
+                color = colors.text,
+                modifier = Modifier.semantics { heading() },
+            )
+            Spacer(modifier = Modifier.height(SectionGap))
+            SheetSectionHeader(stringResource(R.string.customize_name_label))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val previewIcon = chosenIcon
+                AsyncIcon(
+                    key = previewIcon ?: app.id,
+                    size = PreviewIconSize,
+                    load = { sizePx ->
+                        if (previewIcon != null) loadPackIcon(previewIcon, sizePx) else loadAppIcon(app, sizePx)
+                    },
+                )
+                Spacer(modifier = Modifier.width(SectionGap))
+                SheetTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    placeholder = app.label,
+                    accessibilityLabel = stringResource(R.string.customize_name_label),
+                    imeAction = ImeAction.Done,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Spacer(modifier = Modifier.height(SectionGap))
+            if (iconPacks.isEmpty()) {
+                SheetSectionHeader(stringResource(R.string.customize_icon_label))
+                Text(
+                    text = stringResource(R.string.customize_no_icon_packs),
+                    style = LauncherTheme.typography.body,
+                    color = colors.textSecondary,
+                )
+            } else {
+                IconPicker(
+                    app = app,
+                    loadAppIcon = loadAppIcon,
+                    iconPacks = iconPacks,
+                    chosenIcon = chosenIcon,
+                    onChoose = { chosenIcon = it },
+                    packIcons = packIcons,
+                    loadPackIcon = loadPackIcon,
+                )
+            }
+            Spacer(modifier = Modifier.height(SectionGap))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(ButtonGap, Alignment.End),
+            ) {
+                SheetButton(
+                    text = stringResource(R.string.customize_reset),
+                    isPrimary = false,
+                    onClick = { finish(null) },
+                )
+                SheetButton(
+                    text = stringResource(R.string.customize_save),
+                    isPrimary = true,
+                    onClick = { finish(normalizedOverride(app.label, name, chosenIcon)) },
+                )
+            }
+        }
+    }
+}
+
+private const val SCRIM_ALPHA = 0.5f
+
+/** Material tints raised surfaces with its primary colour; the sheet keeps the theme's own fill. */
+private val SheetTonalElevation = 0.dp
+private val DragHandleWidth = 32.dp
+private val DragHandleHeight = 4.dp
+
+@Composable
+private fun DragHandle() {
+    Box(
+        modifier = Modifier
+            .padding(vertical = SectionGap)
+            .size(width = DragHandleWidth, height = DragHandleHeight)
+            .clip(CircleShape)
+            .background(LauncherTheme.colors.textTertiary),
+    )
+}
+
+@Composable
+private fun SheetSectionHeader(title: String, modifier: Modifier = Modifier) {
+    Text(
+        text = title,
+        style = LauncherTheme.typography.section,
+        color = LauncherTheme.colors.textSecondary,
+        modifier = modifier
+            .padding(bottom = ChipGap)
+            .semantics { heading() },
+    )
+}
+
+@Composable
+private fun ColumnScope.IconPicker(
+    app: InstalledApp,
+    loadAppIcon: suspend (InstalledApp, Int) -> ImageBitmap?,
+    iconPacks: List<IconPack>,
+    chosenIcon: IconRef?,
+    onChoose: (IconRef?) -> Unit,
+    packIcons: suspend (packPackage: String) -> List<IconRef>,
+    loadPackIcon: suspend (IconRef, Int) -> ImageBitmap?,
+) {
+    val colors = LauncherTheme.colors
+    val initialPack = iconPacks.firstOrNull { it.packageName == chosenIcon?.packPackage } ?: iconPacks.first()
+    var selectedPackage by rememberSaveable { mutableStateOf(initialPack.packageName) }
+    var filter by rememberSaveable { mutableStateOf("") }
+
+    // Null while the pack is being read, so a slow pack shows a loading line, not "no matches".
+    val allIcons by produceState<List<IconRef>?>(initialValue = null, selectedPackage) {
+        value = null
+        value = packIcons(selectedPackage)
+    }
+    val shownIcons by produceState<List<IconRef>?>(initialValue = null, allIcons, filter) {
+        val icons = allIcons
+        if (icons == null) {
+            value = null
+            return@produceState
+        }
+        // A pack can hold more than ten thousand drawables; filtering them stays off the main thread.
+        value = withContext(Dispatchers.Default) { filterPackIcons(icons, filter) }
+    }
+
+    SheetSectionHeader(stringResource(R.string.customize_icon_label))
+    PackChips(
+        iconPacks = iconPacks,
+        selectedPackage = selectedPackage,
+        onSelect = { selectedPackage = it },
+    )
+    Spacer(modifier = Modifier.height(ChipGap))
+    SheetTextField(
+        value = filter,
+        onValueChange = { filter = it },
+        placeholder = stringResource(R.string.customize_filter_placeholder),
+        accessibilityLabel = stringResource(R.string.customize_filter_label),
+        imeAction = ImeAction.Search,
+        clearLabel = stringResource(R.string.customize_clear_filter),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Spacer(modifier = Modifier.height(ChipGap))
+
+    val icons = shownIcons
+    // The grid gives up height to the keyboard first, so the filter and buttons stay in view.
+    val gridModifier = Modifier.fillMaxWidth().heightIn(max = GridMaxHeight).weight(1f, fill = false)
+    when {
+        icons == null -> PickerMessage(stringResource(R.string.customize_loading_icons))
+        icons.isEmpty() -> PickerMessage(stringResource(R.string.customize_no_matching_icons, filter.trim()))
+        else -> {
+            val gridState = rememberLazyGridState()
+            LaunchedEffect(selectedPackage, filter) { gridState.scrollToItem(0) }
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(GridCellSize),
+                state = gridState,
+                modifier = gridModifier
+                    .clip(LauncherTheme.shapes.field)
+                    .background(colors.background)
+                    .selectableGroup(),
+            ) {
+                // The app's own icon leads the grid, so going back to it is one more choice, marked like the rest.
+                item(key = APP_ICON_CELL_KEY) {
+                    IconCell(
+                        label = stringResource(R.string.customize_use_app_icon),
+                        isSelected = chosenIcon == null,
+                        onClick = { onChoose(null) },
+                        iconKey = app.id,
+                        loadIcon = { sizePx -> loadAppIcon(app, sizePx) },
+                    )
+                }
+                items(icons, key = { icon -> "${icon.packPackage}/${icon.drawableName}" }) { icon ->
+                    IconCell(
+                        label = icon.drawableName.replace('_', ' '),
+                        isSelected = icon == chosenIcon,
+                        onClick = { onChoose(icon) },
+                        iconKey = icon,
+                        loadIcon = { sizePx -> loadPackIcon(icon, sizePx) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PickerMessage(text: String) {
+    Text(
+        text = text,
+        style = LauncherTheme.typography.body,
+        color = LauncherTheme.colors.textSecondary,
+        modifier = Modifier.fillMaxWidth().padding(vertical = SectionGap),
+    )
+}
+
+@Composable
+private fun PackChips(
+    iconPacks: List<IconPack>,
+    selectedPackage: String,
+    onSelect: (String) -> Unit,
+) {
+    val colors = LauncherTheme.colors
+    val packGroupLabel = stringResource(R.string.customize_icon_pack_label)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .semantics { contentDescription = packGroupLabel }
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(ChipGap),
+    ) {
+        iconPacks.forEach { pack ->
+            val isSelected = pack.packageName == selectedPackage
+            Box(
+                modifier = Modifier
+                    .heightIn(min = MinTouchTarget)
+                    .clip(LauncherTheme.shapes.chip)
+                    .background(if (isSelected) colors.accent else colors.background)
+                    .selectable(
+                        selected = isSelected,
+                        interactionSource = null,
+                        indication = selectionIndication(),
+                        role = Role.RadioButton,
+                        onClick = { onSelect(pack.packageName) },
+                    )
+                    .padding(horizontal = SectionGap),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = pack.label,
+                    style = LauncherTheme.typography.subtitle,
+                    color = if (isSelected) colors.onAccent else colors.text,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+private const val APP_ICON_CELL_KEY = "app-icon"
+
+@Composable
+private fun IconCell(
+    label: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    iconKey: Any,
+    loadIcon: suspend (sizePx: Int) -> ImageBitmap?,
+) {
+    val colors = LauncherTheme.colors
+    Box(
+        modifier = Modifier
+            .size(GridCellSize)
+            .clip(LauncherTheme.shapes.row)
+            .then(
+                if (isSelected) {
+                    Modifier
+                        .background(colors.selection)
+                        .border(SelectedBorderWidth, colors.accent, LauncherTheme.shapes.row)
+                } else {
+                    Modifier
+                },
+            )
+            .selectable(
+                selected = isSelected,
+                interactionSource = null,
+                indication = selectionIndication(),
+                role = Role.RadioButton,
+                onClick = onClick,
+            )
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        AsyncIcon(key = iconKey, size = GridIconSize, load = loadIcon)
+        if (isSelected) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(SelectedBorderWidth)
+                    .size(SelectedBadgeSize)
+                    .clip(CircleShape)
+                    .background(colors.accent),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = LauncherGlyphs.Check,
+                    contentDescription = null,
+                    tint = colors.onAccent,
+                    modifier = Modifier.size(SelectedBadgeGlyphSize),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SheetTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    accessibilityLabel: String,
+    imeAction: ImeAction,
+    modifier: Modifier = Modifier,
+    clearLabel: String? = null,
+) {
+    val colors = LauncherTheme.colors
+    val textStyle: TextStyle = LauncherTheme.typography.body
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier
+            .height(FieldHeight)
+            .semantics { hintText = accessibilityLabel },
+        singleLine = true,
+        textStyle = textStyle.copy(color = colors.text),
+        cursorBrush = SolidColor(colors.accent),
+        keyboardOptions = KeyboardOptions(imeAction = imeAction),
+        decorationBox = { innerTextField ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(LauncherTheme.shapes.field)
+                    .background(colors.background)
+                    .padding(start = SectionGap),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (value.isEmpty()) {
+                        Text(
+                            text = placeholder,
+                            style = textStyle,
+                            color = colors.textTertiary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            // The field announces its label as a hint; this visible copy would be read twice.
+                            modifier = Modifier.clearAndSetSemantics {},
+                        )
+                    }
+                    innerTextField()
+                }
+                if (clearLabel != null && value.isNotEmpty()) {
+                    GlyphButton(glyph = LauncherGlyphs.Clear, contentDescription = clearLabel, onClick = { onValueChange("") })
+                } else {
+                    Spacer(modifier = Modifier.width(SectionGap))
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun SheetButton(text: String, isPrimary: Boolean, onClick: () -> Unit) {
+    val colors = LauncherTheme.colors
+    Box(
+        modifier = Modifier
+            .heightIn(min = MinTouchTarget)
+            .clip(LauncherTheme.shapes.field)
+            .then(if (isPrimary) Modifier.background(colors.accent) else Modifier)
+            .clickable(
+                interactionSource = null,
+                // The selection fill would hide the accent, so the primary button darkens instead.
+                indication = if (isPrimary) FillIndication(colors.separator) else selectionIndication(),
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = SheetPadding),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = LauncherTheme.typography.title,
+            color = if (isPrimary) colors.onAccent else colors.text,
+            maxLines = 1,
+        )
+    }
+}
