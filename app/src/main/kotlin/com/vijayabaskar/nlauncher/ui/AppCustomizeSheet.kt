@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,6 +22,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -47,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -65,8 +68,10 @@ import com.vijayabaskar.nlauncher.settings.AppOverride
 import com.vijayabaskar.nlauncher.settings.IconRef
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 private val SheetPadding = 16.dp
 private val SectionGap = 12.dp
@@ -93,9 +98,13 @@ fun AppCustomizeSheet(
     app: InstalledApp,
     override: AppOverride?,
     iconPacks: List<IconPack>,
+    /** The pack the picker opens on when [override] names none: the one the launcher draws with. */
+    preferredPack: String?,
     loadAppIcon: suspend (InstalledApp, Int) -> ImageBitmap?,
+    cachedAppIcon: (InstalledApp, Int) -> ImageBitmap?,
     packIcons: suspend (packPackage: String) -> List<IconRef>,
     loadPackIcon: suspend (IconRef, Int) -> ImageBitmap?,
+    cachedPackIcon: (IconRef, Int) -> ImageBitmap?,
     onSave: (AppOverride?) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -142,6 +151,9 @@ fun AppCustomizeSheet(
                     load = { sizePx ->
                         if (previewIcon != null) loadPackIcon(previewIcon, sizePx) else loadAppIcon(app, sizePx)
                     },
+                    cached = { sizePx ->
+                        if (previewIcon != null) cachedPackIcon(previewIcon, sizePx) else cachedAppIcon(app, sizePx)
+                    },
                 )
                 Spacer(modifier = Modifier.width(SectionGap))
                 SheetTextField(
@@ -165,11 +177,14 @@ fun AppCustomizeSheet(
                 IconPicker(
                     app = app,
                     loadAppIcon = loadAppIcon,
+                    cachedAppIcon = cachedAppIcon,
                     iconPacks = iconPacks,
+                    preferredPack = preferredPack,
                     chosenIcon = chosenIcon,
                     onChoose = { chosenIcon = it },
                     packIcons = packIcons,
                     loadPackIcon = loadPackIcon,
+                    cachedPackIcon = cachedPackIcon,
                 )
             }
             Spacer(modifier = Modifier.height(SectionGap))
@@ -222,18 +237,24 @@ private fun SheetSectionHeader(title: String, modifier: Modifier = Modifier) {
     )
 }
 
+@OptIn(ExperimentalFoundationApi::class) // The grid's cache window.
 @Composable
 private fun ColumnScope.IconPicker(
     app: InstalledApp,
     loadAppIcon: suspend (InstalledApp, Int) -> ImageBitmap?,
+    cachedAppIcon: (InstalledApp, Int) -> ImageBitmap?,
     iconPacks: List<IconPack>,
+    preferredPack: String?,
     chosenIcon: IconRef?,
     onChoose: (IconRef?) -> Unit,
     packIcons: suspend (packPackage: String) -> List<IconRef>,
     loadPackIcon: suspend (IconRef, Int) -> ImageBitmap?,
+    cachedPackIcon: (IconRef, Int) -> ImageBitmap?,
 ) {
     val colors = LauncherTheme.colors
-    val initialPack = iconPacks.firstOrNull { it.packageName == chosenIcon?.packPackage } ?: iconPacks.first()
+    val initialPack = iconPacks.firstOrNull { it.packageName == chosenIcon?.packPackage }
+        ?: iconPacks.firstOrNull { it.packageName == preferredPack }
+        ?: iconPacks.first()
     var selectedPackage by rememberSaveable { mutableStateOf(initialPack.packageName) }
     var filter by rememberSaveable { mutableStateOf("") }
 
@@ -242,6 +263,7 @@ private fun ColumnScope.IconPicker(
         value = null
         value = packIcons(selectedPackage)
     }
+    val gridIconPx = with(LocalDensity.current) { GridIconSize.roundToPx() }
     val shownIcons by produceState<List<IconRef>?>(initialValue = null, allIcons, filter) {
         val icons = allIcons
         if (icons == null) {
@@ -249,7 +271,14 @@ private fun ColumnScope.IconPicker(
             return@produceState
         }
         // A pack can hold more than ten thousand drawables; filtering them stays off the main thread.
-        value = withContext(Dispatchers.Default) { filterPackIcons(icons, filter) }
+        val matching = withContext(Dispatchers.Default) { filterPackIcons(icons, filter) }
+        // The grid appears with its first screen drawn, unless that takes longer than a glance.
+        withTimeoutOrNull(FIRST_SCREEN_WAIT_MS) {
+            coroutineScope {
+                matching.take(FIRST_SCREEN_CELLS).forEach { icon -> launch { loadPackIcon(icon, gridIconPx) } }
+            }
+        }
+        value = matching
     }
 
     SheetSectionHeader(stringResource(R.string.customize_icon_label))
@@ -277,7 +306,9 @@ private fun ColumnScope.IconPicker(
         icons == null -> PickerMessage(stringResource(R.string.customize_loading_icons))
         icons.isEmpty() -> PickerMessage(stringResource(R.string.customize_no_matching_icons, filter.trim()))
         else -> {
-            val gridState = rememberLazyGridState()
+            // Cells a screen ahead are composed and drawn before they scroll in, so their icons
+            // have that long to load.
+            val gridState = rememberLazyGridState(cacheWindow = PickerCacheWindow)
             LaunchedEffect(selectedPackage, filter) { gridState.scrollToItem(0) }
             LazyVerticalGrid(
                 columns = GridCells.Adaptive(GridCellSize),
@@ -295,6 +326,7 @@ private fun ColumnScope.IconPicker(
                         onClick = { onChoose(null) },
                         iconKey = app.id,
                         loadIcon = { sizePx -> loadAppIcon(app, sizePx) },
+                        cachedIcon = { sizePx -> cachedAppIcon(app, sizePx) },
                     )
                 }
                 items(icons, key = { icon -> "${icon.packPackage}/${icon.drawableName}" }) { icon ->
@@ -304,6 +336,7 @@ private fun ColumnScope.IconPicker(
                         onClick = { onChoose(icon) },
                         iconKey = icon,
                         loadIcon = { sizePx -> loadPackIcon(icon, sizePx) },
+                        cachedIcon = { sizePx -> cachedPackIcon(icon, sizePx) },
                     )
                 }
             }
@@ -367,6 +400,13 @@ private fun PackChips(
 
 private const val APP_ICON_CELL_KEY = "app-icon"
 
+/** A full grid at its tallest on a wide phone: seven columns by six rows. */
+private const val FIRST_SCREEN_CELLS = 42
+private const val FIRST_SCREEN_WAIT_MS = 250L
+
+@OptIn(ExperimentalFoundationApi::class)
+private val PickerCacheWindow = LazyLayoutCacheWindow(ahead = GridMaxHeight, behind = GridMaxHeight / 2)
+
 @Composable
 private fun IconCell(
     label: String,
@@ -374,6 +414,7 @@ private fun IconCell(
     onClick: () -> Unit,
     iconKey: Any,
     loadIcon: suspend (sizePx: Int) -> ImageBitmap?,
+    cachedIcon: (sizePx: Int) -> ImageBitmap?,
 ) {
     val colors = LauncherTheme.colors
     Box(
@@ -399,7 +440,7 @@ private fun IconCell(
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        AsyncIcon(key = iconKey, size = GridIconSize, load = loadIcon)
+        AsyncIcon(key = iconKey, size = GridIconSize, load = loadIcon, cached = cachedIcon)
         if (isSelected) {
             Box(
                 modifier = Modifier

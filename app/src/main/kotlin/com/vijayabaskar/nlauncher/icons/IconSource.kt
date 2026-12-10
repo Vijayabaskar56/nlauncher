@@ -40,9 +40,18 @@ interface IconSource {
      */
     suspend fun loadIcon(app: InstalledApp, sizePx: Int, style: IconStyle, override: IconRef? = null): ImageBitmap?
 
+    /**
+     * The icon [loadIcon] would return, if it is already in memory. Cheap enough to call while
+     * composing, so a row that scrolls in can draw its icon in its first frame.
+     */
+    fun cachedIcon(app: InstalledApp, sizePx: Int, style: IconStyle, override: IconRef? = null): ImageBitmap?
+
     /** Every drawable [packPackage] offers, for the icon picker. Empty when the pack is gone. */
     suspend fun packIcons(packPackage: String): List<IconRef>
 
     /** One drawable from a pack, drawn as the pack ships it. Null when it no longer exists. */
     suspend fun loadPackIcon(icon: IconRef, sizePx: Int): ImageBitmap?
+
+    /** The icon [loadPackIcon] would return, if it is already in memory. */
+    fun cachedPackIcon(icon: IconRef, sizePx: Int): ImageBitmap?
 }

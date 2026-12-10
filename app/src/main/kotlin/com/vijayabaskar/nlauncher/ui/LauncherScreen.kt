@@ -30,6 +30,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,6 +64,18 @@ private val KeycapGlyphSize = 14.dp
 private val ItemGap = 8.dp
 
 /**
+ * Where result rows get their icons: a memory lookup cheap enough to call while composing, the
+ * icon a row showed last, and a load for a miss. Build one per icon style, so rows can skip
+ * recomposing when nothing about their icon changed.
+ */
+@Immutable
+class RowIcons(
+    val cached: (InstalledApp, sizePx: Int) -> ImageBitmap?,
+    val lastShown: (InstalledApp) -> ImageBitmap?,
+    val load: suspend (InstalledApp, sizePx: Int) -> ImageBitmap?,
+)
+
+/**
  * The launcher's only screen: a search field over a list of apps, laid out like a command palette.
  * The top result is the one the keyboard's Go action and the Open button launch; it is drawn
  * highlighted once the user types.
@@ -73,7 +86,7 @@ fun LauncherScreen(
     results: List<InstalledApp>,
     onQueryChange: (String) -> Unit,
     onLaunch: (InstalledApp) -> Unit,
-    loadIcon: suspend (InstalledApp, Int) -> ImageBitmap?,
+    icons: RowIcons,
     iconStyleKey: Any?,
     onOpenSettings: () -> Unit,
     onCustomizeApp: (InstalledApp) -> Unit,
@@ -108,7 +121,7 @@ fun LauncherScreen(
                         highlighted = highlighted,
                         onLaunch = onLaunch,
                         onCustomizeApp = onCustomizeApp,
-                        loadIcon = loadIcon,
+                        icons = icons,
                         iconStyleKey = iconStyleKey,
                     )
                 }
@@ -192,7 +205,7 @@ private fun ResultList(
     highlighted: InstalledApp?,
     onLaunch: (InstalledApp) -> Unit,
     onCustomizeApp: (InstalledApp) -> Unit,
-    loadIcon: suspend (InstalledApp, Int) -> ImageBitmap?,
+    icons: RowIcons,
     iconStyleKey: Any?,
 ) {
     val listState = rememberLazyListState()
@@ -217,7 +230,7 @@ private fun ResultList(
                 isHighlighted = app == highlighted,
                 onLaunch = onLaunch,
                 onCustomizeApp = onCustomizeApp,
-                loadIcon = loadIcon,
+                icons = icons,
                 iconStyleKey = iconStyleKey,
                 modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null),
             )
@@ -251,7 +264,7 @@ private fun ResultRow(
     isHighlighted: Boolean,
     onLaunch: (InstalledApp) -> Unit,
     onCustomizeApp: (InstalledApp) -> Unit,
-    loadIcon: suspend (InstalledApp, Int) -> ImageBitmap?,
+    icons: RowIcons,
     iconStyleKey: Any?,
     modifier: Modifier = Modifier,
 ) {
@@ -291,7 +304,9 @@ private fun ResultRow(
         AsyncIcon(
             key = Pair(app.id, iconStyleKey),
             size = metrics.rowIconSize,
-            load = { sizePx -> loadIcon(app, sizePx) },
+            load = { sizePx -> icons.load(app, sizePx) },
+            cached = { sizePx -> icons.cached(app, sizePx) },
+            lastShown = { icons.lastShown(app) },
         )
         Spacer(modifier = Modifier.width(metrics.rowIconGap))
         Text(

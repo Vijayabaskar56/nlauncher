@@ -18,12 +18,11 @@ class IconCacheTest {
         sizePx = 144,
         style = style,
         override = null,
-        calendarDay = null,
     )
 
     @Test
     fun keysBuiltFromEqualPartsAreEqual() {
-        val same = AppIconKey("org.example/org.example.Home@0", "org.example", 144, style.copy(), null, null)
+        val same = AppIconKey("org.example/org.example.Home@0", "org.example", 144, style.copy(), null)
 
         assertEquals(key, same)
         assertEquals(key.hashCode(), same.hashCode())
@@ -41,11 +40,9 @@ class IconCacheTest {
             key.copy(style = style.copy(themedForegroundArgb = 0xFF000000.toInt())),
             key.copy(style = style.copy(themedBackgroundArgb = 0xFFFFFFFF.toInt())),
             key.copy(override = IconRef("app.lawnchair.lawnicons", "chrome")),
-            key.copy(calendarDay = 10),
         )
 
         for (variant in variants) assertNotEquals(variant.toString(), key, variant)
-        assertNotEquals(key.copy(calendarDay = 10), key.copy(calendarDay = 11))
     }
 
     @Test

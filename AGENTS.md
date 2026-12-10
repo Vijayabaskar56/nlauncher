@@ -42,6 +42,10 @@ hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` r
   `hotswan run` again.
 - Each reload writes before, after and diff screenshots under `.hotswan/runs/`; read `compare.png`
   to see what the edit changed.
+- Rendered icons are cached on disk under the app's `cache/icons` and `cache/picker-icons`, keyed
+  by the installed APK. A reload that changes how icons are drawn keeps the old files, so clear
+  them and restart the app:
+  `adb -s <serial> shell run-as com.vijayabaskar.nlauncher.debug rm -r cache/icons cache/picker-icons cache/icon-pickers`.
 
 ## Code layout
 

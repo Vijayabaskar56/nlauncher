@@ -53,10 +53,12 @@ internal fun Separator(modifier: Modifier = Modifier) {
 }
 
 /**
- * A bitmap loaded off the main thread. It reloads when [key] changes and keeps showing the bitmap
- * it has until the next one arrives, so a change that reloads every icon at once (an app installed,
- * an override saved, a new day) does not blink the whole list. Before the first bitmap it is an
- * empty square of [size], so rows keep their layout.
+ * An icon that draws from memory when it can and loads off the main thread when it cannot.
+ *
+ * [cached] is read on every composition, so an icon already in memory is in the first frame,
+ * however fast the list scrolls. On a miss it loads, and until the load lands it keeps whatever
+ * it showed before, then [lastShown]: a style change or an app update swaps icons in place instead
+ * of blanking them. Only an icon never drawn before is an empty square of [size].
  */
 @Composable
 internal fun AsyncIcon(
@@ -64,17 +66,22 @@ internal fun AsyncIcon(
     size: Dp,
     load: suspend (sizePx: Int) -> ImageBitmap?,
     modifier: Modifier = Modifier,
+    cached: (sizePx: Int) -> ImageBitmap? = { null },
+    lastShown: () -> ImageBitmap? = { null },
 ) {
     val sizePx = with(LocalDensity.current) { size.roundToPx() }
-    var bitmap by remember { mutableStateOf<ImageBitmap?>(null) }
+    val hit = cached(sizePx)
+    var loaded by remember { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(key, sizePx) {
-        bitmap = load(sizePx)
+        // A hit is recorded too, so the next miss keeps this icon rather than an older one.
+        loaded = cached(sizePx) ?: load(sizePx)
     }
+    val shown = hit ?: loaded ?: lastShown()
 
     Box(modifier = modifier.size(size)) {
         // Every caller names the icon in a label beside it or in its own semantics.
-        bitmap?.let { loaded ->
-            Image(bitmap = loaded, contentDescription = null, modifier = Modifier.fillMaxSize())
+        shown?.let { bitmap ->
+            Image(bitmap = bitmap, contentDescription = null, modifier = Modifier.fillMaxSize())
         }
     }
 }

@@ -7,9 +7,11 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vijayabaskar.nlauncher.icons.IconStyle
 import com.vijayabaskar.nlauncher.settings.AppOverride
@@ -21,6 +23,7 @@ import com.vijayabaskar.nlauncher.theme.WallpaperBlurEffect
 import com.vijayabaskar.nlauncher.ui.AppCustomizeSheet
 import com.vijayabaskar.nlauncher.ui.LauncherScreen
 import com.vijayabaskar.nlauncher.ui.LauncherViewModel
+import com.vijayabaskar.nlauncher.ui.RowIcons
 import com.vijayabaskar.nlauncher.ui.settings.SettingsScreen
 
 class LauncherActivity : ComponentActivity() {
@@ -94,13 +97,28 @@ private fun Launcher(viewModel: LauncherViewModel, settings: LauncherSettings) {
         appListGeneration = viewModel.appListGeneration,
         iconDay = viewModel.iconDay,
     )
+    val rowIcons = remember(viewModel, iconStyle) {
+        RowIcons(
+            cached = { app, sizePx -> viewModel.cachedIcon(app, sizePx, iconStyle) },
+            lastShown = viewModel::lastShownIcon,
+            load = { app, sizePx -> viewModel.loadIcon(app, sizePx, iconStyle) },
+        )
+    }
+
+    // Draws every row's icon ahead of the list, at the size the rows ask for. A new key cancels the
+    // old warm-up and starts again; icons already drawn come straight from the cache.
+    val apps by viewModel.apps.collectAsStateWithLifecycle()
+    val rowIconSizePx = with(LocalDensity.current) { LauncherTheme.metrics.rowIconSize.roundToPx() }
+    LaunchedEffect(apps, rowIconSizePx, iconReloadKey) {
+        viewModel.warmIcons(apps, rowIconSizePx, iconStyle)
+    }
 
     LauncherScreen(
         query = viewModel.query,
         results = results,
         onQueryChange = viewModel::onQueryChange,
         onLaunch = viewModel::launch,
-        loadIcon = { app, sizePx -> viewModel.loadIcon(app, sizePx, iconStyle) },
+        icons = rowIcons,
         iconStyleKey = iconReloadKey,
         onOpenSettings = viewModel::openSettings,
         onCustomizeApp = viewModel::startCustomizing,
@@ -112,9 +130,12 @@ private fun Launcher(viewModel: LauncherViewModel, settings: LauncherSettings) {
             app = app,
             override = settings.appOverrides[app.id],
             iconPacks = iconPacks,
+            preferredPack = settings.icons.iconPackPackage,
             loadAppIcon = { customizedApp, sizePx -> viewModel.loadOwnIcon(customizedApp, sizePx, iconStyle) },
+            cachedAppIcon = { customizedApp, sizePx -> viewModel.cachedOwnIcon(customizedApp, sizePx, iconStyle) },
             packIcons = viewModel::packIcons,
             loadPackIcon = viewModel::loadPackIcon,
+            cachedPackIcon = viewModel::cachedPackIcon,
             onSave = { override -> viewModel.saveOverride(app, override) },
             onDismiss = viewModel::stopCustomizing,
         )

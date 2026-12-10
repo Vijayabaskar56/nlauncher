@@ -8,14 +8,17 @@ internal sealed interface IconCacheKey {
     fun dependsOn(packageName: String): Boolean
 }
 
+/**
+ * One icon request. It holds only what the caller knows, so the cache can be read while composing,
+ * before the icon pack is loaded. A pack's calendar icon also depends on the day; the cache stores
+ * that day beside the bitmap and treats a stale one as a miss.
+ */
 internal data class AppIconKey(
     val appId: String,
     val appPackage: String,
     val sizePx: Int,
     val style: IconStyle,
     val override: IconRef?,
-    /** Set for a pack's calendar icon, whose drawable changes with the day. */
-    val calendarDay: Int?,
 ) : IconCacheKey {
     override fun dependsOn(packageName: String): Boolean =
         packageName == appPackage ||

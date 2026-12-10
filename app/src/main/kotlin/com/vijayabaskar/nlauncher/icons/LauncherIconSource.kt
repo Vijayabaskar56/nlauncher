@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
 import android.os.Build
@@ -20,9 +21,13 @@ import androidx.core.content.ContextCompat
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.settings.IconRef
 import com.vijayabaskar.nlauncher.settings.IconShape
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.currentCoroutineContext
@@ -33,9 +38,12 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.time.Clock
 import java.time.LocalDate
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
@@ -46,10 +54,35 @@ private val ICON_PACK_ACTIONS = listOf(
     "com.gau.go.launcherex.theme",
 )
 
-/** The cache may hold this fraction of the heap: about 400 icons at 144px on a 256 MB heap. */
-private const val CACHE_HEAP_DIVISOR = 8
+/** App icons may hold this fraction of the heap: about 800 row icons at 32dp on a 256 MB heap. */
+private const val APP_CACHE_HEAP_DIVISOR = 8
+
+/** Picker icons get their own, smaller share, so browsing a pack never evicts the app list's icons. */
+private const val PICKER_CACHE_HEAP_DIVISOR = 16
+
+/** Icons drawn at once. More threads mostly queue on the same AssetManager lock. */
+private const val RENDER_PARALLELISM = 4
+/** Room for a few styles of every app's row icon. */
+private const val ICON_DISK_MAX_BYTES = 48L * 1024 * 1024
+
+/** Room for every icon of a pack the size of Lawnicons, at a few kilobytes each as PNG. */
+private const val PICKER_ICON_DISK_MAX_BYTES = 64L * 1024 * 1024
+private const val ICON_DIRECTORY = "icons"
+private const val PICKER_ICON_DIRECTORY = "picker-icons"
+private const val PICKER_LIST_DIRECTORY = "icon-pickers"
 private const val PACKAGE_EVENT_BUFFER = 64
 private const val EVENT_THREAD_NAME = "icon-package-events"
+
+/** A bitmap ready to draw, with the day it is valid for when it is a calendar icon. */
+private class CachedIcon(
+    val bitmap: Bitmap,
+    /** The day of the month a calendar icon shows; null for every other icon. */
+    val calendarDay: Int?,
+) {
+    val image: ImageBitmap = bitmap.asImageBitmap()
+
+    fun isCurrentOn(dayOfMonth: Int): Boolean = calendarDay == null || calendarDay == dayOfMonth
+}
 
 /**
  * The launcher's [IconSource]. Create one per process: it listens for package changes from
@@ -66,9 +99,37 @@ class LauncherIconSource(
     private val launcherApps: LauncherApps = appContext.getSystemService(LauncherApps::class.java)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val packs = PackStore(scope) { packageName -> loadPack(packageManager, packageName) }
-    private val cache = ByteBoundedLruCache<IconCacheKey, Bitmap>(
-        maxBytes = Runtime.getRuntime().maxMemory() / CACHE_HEAP_DIVISOR,
-    ) { bitmap -> bitmap.allocationByteCount.toLong() }
+
+    // Separate lanes, so opening the picker during the list's warm-up does not wait behind it.
+    private val appRenderer = Dispatchers.IO.limitedParallelism(RENDER_PARALLELISM)
+    private val pickerRenderer = Dispatchers.IO.limitedParallelism(RENDER_PARALLELISM)
+
+    private val appIcons = ByteBoundedLruCache<AppIconKey, CachedIcon>(
+        maxBytes = Runtime.getRuntime().maxMemory() / APP_CACHE_HEAP_DIVISOR,
+    ) { icon -> icon.bitmap.allocationByteCount.toLong() }
+    private val pickerIcons = ByteBoundedLruCache<PackIconKey, CachedIcon>(
+        maxBytes = Runtime.getRuntime().maxMemory() / PICKER_CACHE_HEAP_DIVISOR,
+    ) { icon -> icon.bitmap.allocationByteCount.toLong() }
+
+    /** Each pack's picker list once read, so the picker opens at once the second time. */
+    private val pickerLists = ConcurrentHashMap<String, List<IconRef>>()
+
+    /** Loads in progress, so a row and the warm-up asking for the same icon draw it once. */
+    private val appLoads = ConcurrentHashMap<AppIconKey, Deferred<CachedIcon?>>()
+    private val disk = run {
+        val buildFolder = IconDiskKeys.buildFolder(appContext.applicationInfo.sourceDir)
+        IconDiskCache(
+            iconDirectory = File(File(appContext.cacheDir, ICON_DIRECTORY), buildFolder),
+            iconMaxBytes = ICON_DISK_MAX_BYTES,
+            pickerIconDirectory = File(File(appContext.cacheDir, PICKER_ICON_DIRECTORY), buildFolder),
+            pickerIconMaxBytes = PICKER_ICON_DISK_MAX_BYTES,
+            pickerListDirectory = File(appContext.cacheDir, PICKER_LIST_DIRECTORY),
+        )
+    }
+
+    /** APK paths by "package@user serial", read once per package until it changes. */
+    private val appVersions = ConcurrentHashMap<String, String>()
+    private val packVersions = ConcurrentHashMap<String, String>()
 
     /** Bumped on every package change, so a load that straddles one does not cache what it drew. */
     private val packageGeneration = AtomicLong()
@@ -121,6 +182,7 @@ class LauncherIconSource(
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         launcherApps.registerCallback(launcherAppsCallback, eventHandler)
+        scope.launch { disk.trim() }
     }
 
     override val iconPacks: Flow<List<IconPack>> = packageChanges
@@ -130,25 +192,38 @@ class LauncherIconSource(
         .map { queryIconPacks() }
         .flowOn(Dispatchers.IO)
 
+    override fun cachedIcon(app: InstalledApp, sizePx: Int, style: IconStyle, override: IconRef?): ImageBitmap? =
+        appIcons.get(appIconKey(app, sizePx, style, override))?.takeIf { it.isCurrentOn(today().dayOfMonth) }?.image
+
     override suspend fun loadIcon(app: InstalledApp, sizePx: Int, style: IconStyle, override: IconRef?): ImageBitmap? {
         if (sizePx <= 0) return null
-        val bitmap = withContext(Dispatchers.IO) { orNullOnFailure { appBitmap(app, sizePx, style, override) } }
-        return bitmap?.asImageBitmap()
+        val key = appIconKey(app, sizePx, style, override)
+        appIcons.get(key)?.takeIf { it.isCurrentOn(today().dayOfMonth) }?.let { return it.image }
+        return sharedLoad(key) { orNullOnFailure { produceAppIcon(app, key) } }?.image
     }
 
-    override suspend fun packIcons(packPackage: String): List<IconRef> = withContext(Dispatchers.IO) {
-        orNullOnFailure {
-            packs.get(packPackage)?.pickerDrawables?.map { name -> IconRef(packPackage, name) }
-        }.orEmpty()
+    override suspend fun packIcons(packPackage: String): List<IconRef> {
+        pickerLists[packPackage]?.let { return it }
+        return withContext(Dispatchers.IO) {
+            val generation = packageGeneration.get()
+            val icons = orNullOnFailure { pickerNames(packPackage)?.map { name -> IconRef(packPackage, name) } }
+                ?: return@withContext emptyList()
+            synchronized(pickerLists) {
+                if (packageGeneration.get() == generation) pickerLists[packPackage] = icons
+            }
+            icons
+        }
     }
+
+    override fun cachedPackIcon(icon: IconRef, sizePx: Int): ImageBitmap? = pickerIcons.get(PackIconKey(icon, sizePx))?.image
 
     override suspend fun loadPackIcon(icon: IconRef, sizePx: Int): ImageBitmap? {
         if (sizePx <= 0) return null
-        val bitmap = withContext(Dispatchers.IO) { orNullOnFailure { packIconBitmap(icon, sizePx) } }
-        return bitmap?.asImageBitmap()
+        cachedPackIcon(icon, sizePx)?.let { return it }
+        return withContext(pickerRenderer) { orNullOnFailure { packIcon(icon, sizePx) } }?.image
     }
 
-    /** Stops listening for package changes and abandons pack loads in flight. */
+    /** Stops listening for package changes and abandons loads in flight. */
     override fun close() {
         if (!closed.compareAndSet(false, true)) return
         appContext.unregisterReceiver(packageReceiver)
@@ -161,28 +236,107 @@ class LauncherIconSource(
         // Order matters: a load that read the old pack either sees the new generation before it
         // caches, or caches first and is swept by removeIf, which runs after the bump.
         packs.invalidate(packageName)
+        packVersions.remove(packageName)
+        appVersions.keys.removeIf { key -> key.startsWith("$packageName@") }
         packageGeneration.incrementAndGet()
-        cache.removeIf { key -> key.dependsOn(packageName) }
+        synchronized(pickerLists) { pickerLists.remove(packageName) }
+        appIcons.removeIf { key -> key.dependsOn(packageName) }
+        pickerIcons.removeIf { key -> key.dependsOn(packageName) }
         packageChanges.tryEmit(packageName)
     }
 
-    private suspend fun appBitmap(app: InstalledApp, sizePx: Int, style: IconStyle, override: IconRef?): Bitmap? {
+    private fun today(): LocalDate = LocalDate.now(clock)
+
+    private fun appIconKey(app: InstalledApp, sizePx: Int, style: IconStyle, override: IconRef?) =
+        AppIconKey(app.id, app.component.packageName, sizePx, style, override)
+
+    /**
+     * Runs [produce] once for every caller asking for [key] at the same time. The load runs in
+     * [scope], so a row scrolled away stops waiting without cancelling it for the warm-up.
+     */
+    private suspend fun sharedLoad(key: AppIconKey, produce: suspend () -> CachedIcon?): CachedIcon? {
+        val created = scope.async(appRenderer, CoroutineStart.LAZY) { produce() }
+        val running = appLoads.putIfAbsent(key, created)
+        val pending = if (running != null) {
+            created.cancel()
+            running
+        } else {
+            created.invokeOnCompletion { appLoads.remove(key, created) }
+            created.start()
+            created
+        }
+        return try {
+            pending.await()
+        } catch (cancelled: CancellationException) {
+            currentCoroutineContext().ensureActive()
+            null
+        }
+    }
+
+    private suspend fun produceAppIcon(app: InstalledApp, key: AppIconKey): CachedIcon? {
         val generation = packageGeneration.get()
-        val pack = style.settings.iconPackPackage?.let { packs.get(it) }
-        val today = LocalDate.now(clock)
-        val entry = pack?.index?.entryFor(app.component.packageName, app.component.className, today)
-        val key = AppIconKey(
-            appId = app.id,
-            appPackage = app.component.packageName,
-            sizePx = sizePx,
-            style = style,
-            override = override,
-            calendarDay = (entry as? PackEntry.Calendar)?.dayOfMonth,
+        val today = today()
+        val diskName = diskName(app, key)
+        val stored = diskName?.let(disk::readIcon)?.takeIf { it.calendarDay == null || it.calendarDay == today.dayOfMonth }
+        val icon = if (stored != null) {
+            CachedIcon(stored.toBitmap(), stored.calendarDay)
+        } else {
+            val (bitmap, calendarDay) = renderAppIcon(app, key, today) ?: return null
+            if (diskName != null && packageGeneration.get() == generation) {
+                bitmap.toStoredIcon(calendarDay)?.let { disk.writeIcon(diskName, it) }
+            }
+            CachedIcon(bitmap, calendarDay)
+        }
+        // Starts the upload to the GPU now, so the first frame that shows the icon does not pay for it.
+        icon.bitmap.prepareToDraw()
+        appIcons.putIf(key, icon) { packageGeneration.get() == generation }
+        return icon
+    }
+
+    /** Null when a version cannot be read, which leaves that icon out of the disk cache. */
+    private fun diskName(app: InstalledApp, key: AppIconKey): String? {
+        val appVersion = appVersion(app) ?: return null
+        val packVersion = key.style.settings.iconPackPackage?.let { pack -> packVersion(pack) ?: return null }
+        val overrideVersion = key.override?.let { override -> packVersion(override.packPackage) ?: return null }
+        return IconDiskKeys.appIcon(key, IconSourceVersions(appVersion, packVersion, overrideVersion), environment())
+    }
+
+    private fun environment(): IconEnvironment {
+        val configuration = appContext.resources.configuration
+        return IconEnvironment(
+            launcherBuild = appContext.applicationInfo.sourceDir,
+            systemBuild = Build.FINGERPRINT,
+            densityDpi = configuration.densityDpi,
+            isNight = configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES,
         )
-        cache.get(key)?.let { return it }
+    }
+
+    private fun appVersion(app: InstalledApp): String? {
+        val key = "${app.component.packageName}@${app.userSerial}"
+        appVersions[key]?.let { return it }
+        val version = orNullOnFailure {
+            launcherApps.getApplicationInfo(app.component.packageName, 0, app.user)?.sourceDir
+        } ?: return null
+        appVersions[key] = version
+        return version
+    }
+
+    private fun packVersion(packPackage: String): String? {
+        packVersions[packPackage]?.let { return it }
+        val version = orNullOnFailure { packageManager.getApplicationInfo(packPackage, 0).sourceDir } ?: return null
+        packVersions[packPackage] = version
+        return version
+    }
+
+    /** The drawn icon and, for a pack's calendar icon, the day it shows. */
+    private suspend fun renderAppIcon(app: InstalledApp, key: AppIconKey, today: LocalDate): Pair<Bitmap, Int?>? {
+        val style = key.style
+        val sizePx = key.sizePx
+        val pack = style.settings.iconPackPackage?.let { packs.get(it) }
+        val entry = pack?.index?.entryFor(app.component.packageName, app.component.className, today)
 
         // A pack drawable can also fail while drawing, so each step is drawn before the next is tried.
-        val drawn = overrideArt(override, sizePx, style)?.let { renderOrNull(it, sizePx, style) }
+        val drawn = overrideArt(key.override, sizePx, style)?.let { renderOrNull(it, sizePx, style) }
             ?: packArt(app, pack, entry, sizePx, style)?.let { renderOrNull(it, sizePx, style) }
             ?: ownArt(app, pack, sizePx, style)?.let { renderOrNull(it, sizePx, style) }
             ?: return null
@@ -191,8 +345,7 @@ class LauncherIconSource(
         } else {
             orNullOnFailure { IconPainter.badged(drawn, app.user, packageManager, appContext.resources) } ?: drawn
         }
-        cache.putIf(key, bitmap) { packageGeneration.get() == generation }
-        return bitmap
+        return bitmap to (entry as? PackEntry.Calendar)?.dayOfMonth
     }
 
     private suspend fun renderOrNull(art: IconArt, sizePx: Int, style: IconStyle): Bitmap? {
@@ -200,15 +353,42 @@ class LauncherIconSource(
         return orNullOnFailure { IconPainter.render(art, sizePx, style.settings.shape) }
     }
 
-    private suspend fun packIconBitmap(icon: IconRef, sizePx: Int): Bitmap? {
+    /**
+     * A picker cell's icon, from disk when it was drawn before. Reading a small PNG back is several
+     * times faster than inflating a pack's vector drawable, so a second browse keeps up with a fling.
+     */
+    private suspend fun packIcon(icon: IconRef, sizePx: Int): CachedIcon? {
         val generation = packageGeneration.get()
         val key = PackIconKey(icon, sizePx)
-        cache.get(key)?.let { return it }
-        val drawable = packs.get(icon.packPackage)?.drawable(icon.drawableName, sizePx) ?: return null
-        currentCoroutineContext().ensureActive()
-        val bitmap = IconPainter.render(drawable.toArt(), sizePx, IconShape.System)
-        cache.putIf(key, bitmap) { packageGeneration.get() == generation }
-        return bitmap
+        val diskName = packVersion(icon.packPackage)?.let { version ->
+            IconDiskKeys.packIcon(icon, sizePx, version, environment())
+        }
+        val bitmap = diskName?.let(disk::readPickerIcon) ?: run {
+            val drawable = packs.get(icon.packPackage)?.drawable(icon.drawableName, sizePx) ?: return null
+            currentCoroutineContext().ensureActive()
+            val drawn = IconPainter.render(drawable.toArt(), sizePx, IconShape.System)
+            if (diskName != null && packageGeneration.get() == generation) disk.writePickerIcon(diskName, drawn)
+            drawn
+        }
+        val cached = CachedIcon(bitmap, calendarDay = null)
+        cached.bitmap.prepareToDraw()
+        pickerIcons.putIf(key, cached) { packageGeneration.get() == generation }
+        return cached
+    }
+
+    /**
+     * The picker's drawables, from disk when this version of the pack was listed before. Listing
+     * means checking that every name exists, which takes seconds on a pack of ten thousand.
+     */
+    private suspend fun pickerNames(packPackage: String): List<String>? {
+        val fileName = packVersion(packPackage)?.let { version ->
+            IconDiskKeys.pickerList(packPackage, version, appContext.applicationInfo.sourceDir)
+        }
+        fileName?.let(disk::readPickerList)?.let { return it }
+        val generation = packageGeneration.get()
+        val names = packs.get(packPackage)?.pickerDrawables ?: return null
+        if (fileName != null && packageGeneration.get() == generation) disk.writePickerList(packPackage, fileName, names)
+        return names
     }
 
     private suspend fun overrideArt(override: IconRef?, sizePx: Int, style: IconStyle): IconArt? {
