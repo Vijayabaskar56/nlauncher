@@ -42,7 +42,10 @@ fun WallpaperBlurEffect(radiusDp: Int) {
             window.setBlurBehind(0)
         }
     }
-    SideEffect { window.setBlurBehind(if (blurEnabled) radiusPx else 0) }
+    // Read here, not inside the effect: a state read in a SideEffect does not recompose this
+    // function, and the listener reports the switch only after the first composition.
+    val appliedRadiusPx = if (blurEnabled) radiusPx else 0
+    SideEffect { window.setBlurBehind(appliedRadiusPx) }
 }
 
 /**
