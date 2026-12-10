@@ -6,8 +6,9 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import com.vijayabaskar.nlauncher.settings.IconShape
 
-private const val SQUIRCLE_CORNER_PERCENT = 32
-private const val ROUNDED_SQUARE_CORNER_PERCENT = 22
+// Shared with IconGeometry, which fits legacy icons inside these outlines.
+internal const val SQUIRCLE_CORNER_PERCENT = 32
+internal const val ROUNDED_SQUARE_CORNER_PERCENT = 22
 
 /**
  * The outline an icon is clipped to. Null for [IconShape.System], which keeps the device's own
