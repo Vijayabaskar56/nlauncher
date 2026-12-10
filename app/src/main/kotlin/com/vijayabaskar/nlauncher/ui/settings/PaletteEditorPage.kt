@@ -169,7 +169,7 @@ private fun PaletteNameField(paletteId: String, name: String, onRename: (String)
             if (cleaned.isNotEmpty()) onRename(cleaned)
         },
         modifier = Modifier.fillMaxWidth(),
-        label = { Text(stringResource(R.string.settings_palette_editor_name)) },
+        label = { Text(stringResource(R.string.settings_palette_editor_name), style = LauncherTheme.typography.subtitle) },
         singleLine = true,
         textStyle = LauncherTheme.typography.body,
         shape = LauncherTheme.shapes.field,

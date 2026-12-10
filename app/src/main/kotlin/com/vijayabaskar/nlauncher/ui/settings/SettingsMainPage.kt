@@ -355,17 +355,22 @@ private fun IconShapePicker(selected: IconShape, onSelect: (IconShape) -> Unit) 
                 .fillMaxWidth()
                 .selectableGroup()
                 .semantics { contentDescription = label },
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(ShapeOptionSpacing),
         ) {
             IconShape.entries.forEach { shape ->
-                IconShapeOption(shape = shape, selected = shape == selected, onClick = { onSelect(shape) })
+                IconShapeOption(
+                    shape = shape,
+                    selected = shape == selected,
+                    onClick = { onSelect(shape) },
+                    modifier = Modifier.weight(1f),
+                )
             }
         }
     }
 }
 
 @Composable
-private fun IconShapeOption(shape: IconShape, selected: Boolean, onClick: () -> Unit) {
+private fun IconShapeOption(shape: IconShape, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = LauncherTheme.colors
     val optionShape = LauncherTheme.shapes.row
     val selectionBorder = if (selected) {
@@ -374,7 +379,7 @@ private fun IconShapeOption(shape: IconShape, selected: Boolean, onClick: () -> 
         Modifier
     }
     Column(
-        modifier = Modifier
+        modifier = modifier
             .clip(optionShape)
             .then(selectionBorder)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)

@@ -227,9 +227,13 @@ internal fun HexColorField(
         value = text,
         onValueChange = { newText -> onTextChange(newText.take(HEX_FIELD_MAX_LENGTH)) },
         modifier = modifier.fillMaxWidth(),
-        label = { Text(stringResource(R.string.settings_color_hex)) },
-        placeholder = { Text(stringResource(R.string.settings_color_hex_hint)) },
-        supportingText = if (showError) ({ Text(stringResource(R.string.settings_color_hex_invalid)) }) else null,
+        label = { Text(stringResource(R.string.settings_color_hex), style = LauncherTheme.typography.subtitle) },
+        placeholder = { Text(stringResource(R.string.settings_color_hex_hint), style = LauncherTheme.typography.body) },
+        supportingText = if (showError) {
+            { Text(stringResource(R.string.settings_color_hex_invalid), style = LauncherTheme.typography.subtitle) }
+        } else {
+            null
+        },
         isError = showError,
         singleLine = true,
         textStyle = LauncherTheme.typography.body,

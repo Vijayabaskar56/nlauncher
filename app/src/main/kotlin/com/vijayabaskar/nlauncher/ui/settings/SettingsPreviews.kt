@@ -22,6 +22,7 @@ import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 private const val PREVIEW_WIDTH_DP = 411
 private const val PREVIEW_HEIGHT_DP = 2400
 private const val EDITOR_HEIGHT_DP = 1400
+private const val OPAQUE = 1f
 
 private val previewDarkPalette = CustomPalette(
     id = "custom:preview-dark",
@@ -64,11 +65,19 @@ private fun SettingsScreenPreview(mode: ThemeMode) {
     }
 }
 
+/** The same opaque page colour the settings screen uses, so these previews match it. */
+@Composable
+private fun PreviewPage(content: @Composable () -> Unit) {
+    Box(modifier = Modifier.fillMaxSize().background(LauncherTheme.colors.background.copy(alpha = OPAQUE))) {
+        content()
+    }
+}
+
 @Composable
 private fun PaletteEditorPreview(mode: ThemeMode, palette: CustomPalette) {
     val settings = previewSettings(mode)
     NLauncherTheme(settings.theme) {
-        Box(modifier = Modifier.fillMaxSize().background(LauncherTheme.colors.background)) {
+        PreviewPage {
             Column {
                 SettingsTopBar(title = palette.name, onBack = {})
                 PaletteEditorPage(
@@ -115,7 +124,7 @@ private fun PaletteEditorLightPreview() = PaletteEditorPreview(ThemeMode.Light, 
 private fun ColorEditorDarkPreview() {
     val settings = previewSettings(ThemeMode.Dark)
     NLauncherTheme(settings.theme) {
-        Box(modifier = Modifier.fillMaxSize().background(LauncherTheme.colors.background)) {
+        PreviewPage {
             ColorEditorPage(palette = previewDarkPalette, role = PaletteRole.Accent, onColorChange = {})
         }
     }
@@ -126,7 +135,7 @@ private fun ColorEditorDarkPreview() {
 private fun ColorEditorLightPreview() {
     val settings = previewSettings(ThemeMode.Light)
     NLauncherTheme(settings.theme) {
-        Box(modifier = Modifier.fillMaxSize().background(LauncherTheme.colors.background)) {
+        PreviewPage {
             ColorEditorPage(palette = previewLightPalette, role = PaletteRole.Accent, onColorChange = {})
         }
     }

@@ -51,10 +51,12 @@ class DataStoreSettingsRepository internal constructor(
 
         fun getInstance(context: Context): DataStoreSettingsRepository =
             instance ?: synchronized(this) {
+                // DataStore keeps produceFile for the life of the process, so it must not hold an Activity.
+                val appContext = context.applicationContext
                 instance ?: DataStoreSettingsRepository(
                     createSettingsDataStore(
                         scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
-                        produceFile = { context.applicationContext.dataStoreFile(SETTINGS_FILE_NAME) },
+                        produceFile = { appContext.dataStoreFile(SETTINGS_FILE_NAME) },
                     ),
                 ).also { created -> instance = created }
             }

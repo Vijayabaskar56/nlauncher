@@ -5,7 +5,6 @@
 
     <!-- Sections -->
     <string name="settings_section_appearance">Appearance</string>
-    <string name="settings_section_palettes">Palettes</string>
     <string name="settings_section_custom_palettes">Custom palettes</string>
     <string name="settings_section_panel">Panel</string>
     <string name="settings_section_text">Text and layout</string>

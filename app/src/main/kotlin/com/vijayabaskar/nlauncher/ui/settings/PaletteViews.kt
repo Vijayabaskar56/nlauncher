@@ -157,7 +157,11 @@ internal fun PalettePickerRow(
                 onClick = { onDuplicate(selected) },
                 modifier = Modifier.semantics { contentDescription = duplicateDescription },
             ) {
-                Text(text = stringResource(R.string.settings_palette_duplicate), color = LauncherTheme.colors.accent)
+                Text(
+                    text = stringResource(R.string.settings_palette_duplicate),
+                    style = LauncherTheme.typography.title,
+                    color = LauncherTheme.colors.accent,
+                )
             }
             if (selected.isCustom) {
                 val editDescription = stringResource(R.string.settings_palette_edit_description, selected.name)
@@ -165,7 +169,11 @@ internal fun PalettePickerRow(
                     onClick = { onEdit(selected.id) },
                     modifier = Modifier.semantics { contentDescription = editDescription },
                 ) {
-                    Text(text = stringResource(R.string.settings_palette_edit), color = LauncherTheme.colors.accent)
+                    Text(
+                        text = stringResource(R.string.settings_palette_edit),
+                        style = LauncherTheme.typography.title,
+                        color = LauncherTheme.colors.accent,
+                    )
                 }
             }
         }

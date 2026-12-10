@@ -388,12 +388,20 @@ internal fun ConfirmDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
             TextButton(onClick = onConfirm) {
-                Text(text = confirmLabel, color = if (destructive) colors.red else colors.accent)
+                Text(
+                    text = confirmLabel,
+                    style = LauncherTheme.typography.title,
+                    color = if (destructive) colors.red else colors.accent,
+                )
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.settings_cancel), color = colors.textSecondary)
+                Text(
+                    text = stringResource(R.string.settings_cancel),
+                    style = LauncherTheme.typography.title,
+                    color = colors.textSecondary,
+                )
             }
         },
         title = { Text(text = title, style = LauncherTheme.typography.heading) },
