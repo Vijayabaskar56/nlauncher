@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -165,6 +166,8 @@ private fun WidgetAction(text: String, spoken: String, onClick: () -> Unit, enab
     ) {
         Text(
             text = text,
+            // The button speaks [spoken], which names the widget; the bare verb would repeat it.
+            modifier = Modifier.clearAndSetSemantics {},
             style = LauncherTheme.typography.accessory,
             color = when {
                 !enabled -> colors.textTertiary

@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Bundle
+import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
 import android.util.SizeF
@@ -151,10 +152,12 @@ class WidgetHost(private val activity: Activity) {
     fun reconcile(stored: List<PlacedWidget>, pendingIds: Set<Int>): ReconcileOutcome {
         val hostIds = appWidgetHost.appWidgetIds.toSet()
         val boundProviders = hostIds.mapNotNull { id -> infoFor(id)?.let { info -> id to info.provider.flattenToString() } }.toMap()
-        // Personal profile first, so a provider in two profiles rebinds to the personal one.
-        val installed = userManager.userProfiles
+        // A stored widget names no profile, so a provider in two profiles rebinds to the personal one.
+        val installed = linkedMapOf<String, AppWidgetProviderInfo>()
+        userManager.userProfiles
+            .sortedByDescending { user -> user == Process.myUserHandle() }
             .flatMap { user -> manager.getInstalledProvidersForProfile(user) }
-            .associateBy { info -> info.provider.flattenToString() }
+            .forEach { info -> installed.putIfAbsent(info.provider.flattenToString(), info) }
         val plan = reconcileWidgets(stored, HostWidgets(hostIds, boundProviders, installed.keys), pendingIds)
         plan.idsToDelete.forEach(::deleteWidget)
 
