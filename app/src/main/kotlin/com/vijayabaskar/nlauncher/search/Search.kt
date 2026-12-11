@@ -128,19 +128,15 @@ private fun SearchCandidate<*>.matchWords(words: List<String>, phrase: String): 
     for (word in words) {
         val labelMatch = label.match(word)
         var bestScore = labelMatch?.let { match -> matchScore(match.matchClass) } ?: Double.NEGATIVE_INFINITY
-        var matchedByLabel = labelMatch != null
         if (labelMatch?.matchClass != MatchClass.LabelPrefix) {
             for (alias in foldedAliases) {
                 val aliasMatch = alias.match(word) ?: continue
-                val aliasScore = matchScore(aliasMatch.matchClass) - ALIAS_PENALTY
-                if (aliasScore > bestScore) {
-                    bestScore = aliasScore
-                    matchedByLabel = false
-                }
+                bestScore = maxOf(bestScore, matchScore(aliasMatch.matchClass) - ALIAS_PENALTY)
             }
         }
         if (bestScore == Double.NEGATIVE_INFINITY) return null
-        if (matchedByLabel && labelMatch != null) labelMatch.foldedRanges.forEach(foldedHighlights::add)
+        // The label is highlighted wherever it matched, even when an alias matched better, so a tagged row still shows why it is there.
+        labelMatch?.foldedRanges?.forEach(foldedHighlights::add)
         worstScore = minOf(worstScore, bestScore)
     }
     return WordsMatch(worstScore, label.highlightsFor(foldedHighlights))
@@ -206,7 +202,10 @@ private fun queryRelation(typed: String, remembered: String): Double {
     if (typed == remembered) return 1.0
     val shorter = minOf(typed.length, remembered.length)
     val longer = maxOf(typed.length, remembered.length)
-    val isRelated = shorter >= MIN_RELATED_QUERY_LENGTH && (typed.startsWith(remembered) || remembered.startsWith(typed))
-    if (!isRelated) return 0.0
+    // Typing less than a remembered query is always related, even at the first letter. Typing more
+    // than a very short remembered one is not, or its picks would spread to everything after it.
+    val typedLess = remembered.startsWith(typed)
+    val typedMore = typed.startsWith(remembered) && remembered.length >= MIN_RELATED_QUERY_LENGTH
+    if (!typedLess && !typedMore) return 0.0
     return RELATED_QUERY_WEIGHT * shorter / longer
 }

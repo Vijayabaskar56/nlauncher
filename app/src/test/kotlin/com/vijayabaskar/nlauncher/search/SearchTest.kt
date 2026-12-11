@@ -163,6 +163,13 @@ class SearchTest {
     }
 
     @Test
+    fun theLabelIsHighlightedEvenWhenAnAliasMatchedBetter() {
+        val tagged = candidate("Google Maps", aliases = listOf("maps"))
+
+        assertEquals(listOf("Ma"), search(listOf(tagged), "ma", UsageHistory(), NOW).single().labelHighlights.map { "Google Maps".substring(it) })
+    }
+
+    @Test
     fun wordsOfAQueryMayMatchTheLabelAndAnAlias() {
         val setting = candidate("Brightness", aliases = listOf("screen", "display"))
 
@@ -323,6 +330,13 @@ class SearchTest {
         val usage = UsageHistory().launching("Wheel", query = "wh")
 
         assertEquals("Wheel", find(candidates("Wheat", "Wheel"), "whe", usage).first())
+    }
+
+    @Test
+    fun aPickForALongerQueryHelpsFromTheFirstLetter() {
+        val usage = UsageHistory().launching("Wheat").launching("Wheel", query = "wh")
+
+        assertEquals("Wheel", find(candidates("Wheat", "Wheel"), "w", usage).first())
     }
 
     @Test
