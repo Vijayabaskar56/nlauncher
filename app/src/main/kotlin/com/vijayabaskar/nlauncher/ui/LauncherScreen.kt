@@ -35,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
@@ -47,12 +48,15 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.hintText
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
-import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 
 /** Gap between a result row's fill and the screen edge. */
@@ -70,34 +74,35 @@ private val ItemGap = 8.dp
  */
 @Immutable
 class RowIcons(
-    val cached: (InstalledApp, sizePx: Int) -> ImageBitmap?,
-    val lastShown: (InstalledApp) -> ImageBitmap?,
-    val load: suspend (InstalledApp, sizePx: Int) -> ImageBitmap?,
+    val cached: (LauncherResult, sizePx: Int) -> ImageBitmap?,
+    val lastShown: (LauncherResult) -> ImageBitmap?,
+    val load: suspend (LauncherResult, sizePx: Int) -> ImageBitmap?,
 )
 
 /**
- * The launcher's only screen: a search field over a list of apps, laid out like a command palette.
- * The top result is the one the keyboard's Go action and the Open button launch; it is drawn
- * highlighted once the user types.
+ * The launcher's only screen: a search field over a list of apps, shortcuts and settings, laid
+ * out like a command palette. The top result is the one the keyboard's Go action and the Open
+ * button launch; it is drawn highlighted once the user types.
  */
 @Composable
 fun LauncherScreen(
     query: String,
-    results: List<InstalledApp>,
+    sections: List<ResultSection>,
     onQueryChange: (String) -> Unit,
-    onLaunch: (InstalledApp) -> Unit,
+    onLaunch: (LauncherResult) -> Unit,
     icons: RowIcons,
     iconStyleKey: Any?,
     onOpenSettings: () -> Unit,
-    onCustomizeApp: (InstalledApp) -> Unit,
+    onShowActions: (LauncherResult) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // Home is the bottom of the back stack: back resets the search instead of closing the launcher.
     BackHandler { onQueryChange("") }
 
-    val launchTarget = launchTarget(results)
-    val highlighted = highlightedResult(query, results)
-    val showNoResults = results.isEmpty() && query.isNotBlank()
+    val topResults = sections.firstOrNull()?.results.orEmpty()
+    val launchTarget = launchTarget(topResults)
+    val highlighted = highlightedResult(query, topResults)
+    val showNoResults = sections.isEmpty() && query.isNotBlank()
 
     Box(
         modifier = modifier
@@ -117,10 +122,10 @@ fun LauncherScreen(
                 } else {
                     ResultList(
                         query = query,
-                        results = results,
+                        sections = sections,
                         highlighted = highlighted,
                         onLaunch = onLaunch,
-                        onCustomizeApp = onCustomizeApp,
+                        onShowActions = onShowActions,
                         icons = icons,
                         iconStyleKey = iconStyleKey,
                     )
@@ -201,10 +206,10 @@ private fun SearchField(
 @Composable
 private fun ResultList(
     query: String,
-    results: List<InstalledApp>,
-    highlighted: InstalledApp?,
-    onLaunch: (InstalledApp) -> Unit,
-    onCustomizeApp: (InstalledApp) -> Unit,
+    sections: List<ResultSection>,
+    highlighted: LauncherResult?,
+    onLaunch: (LauncherResult) -> Unit,
+    onShowActions: (LauncherResult) -> Unit,
     icons: RowIcons,
     iconStyleKey: Any?,
 ) {
@@ -212,33 +217,43 @@ private fun ResultList(
     // A new query reorders the list; the best match must be in view, not wherever the user had scrolled.
     LaunchedEffect(query) { listState.scrollToItem(0) }
 
-    val sectionTitle = stringResource(
-        if (query.isBlank()) R.string.launcher_section_applications else R.string.launcher_section_results,
-    )
-
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = RowInset, vertical = RowInset),
     ) {
-        item(key = SECTION_HEADER_KEY, contentType = SECTION_HEADER_KEY) {
-            SectionHeader(title = sectionTitle)
-        }
-        items(results, key = { app -> app.id }, contentType = { RESULT_ROW_CONTENT_TYPE }) { app ->
-            ResultRow(
-                app = app,
-                isHighlighted = app == highlighted,
-                onLaunch = onLaunch,
-                onCustomizeApp = onCustomizeApp,
-                icons = icons,
-                iconStyleKey = iconStyleKey,
-                modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null),
-            )
+        sections.forEach { section ->
+            item(key = section.kind, contentType = SECTION_HEADER_CONTENT_TYPE) {
+                SectionHeader(title = stringResource(sectionTitle(section.kind)))
+            }
+            // A favourite is also in the full list, so a row's key names its section as well.
+            items(
+                items = section.results,
+                key = { result -> "${section.kind.name}:${result.id}" },
+                contentType = { RESULT_ROW_CONTENT_TYPE },
+            ) { result ->
+                ResultRow(
+                    result = result,
+                    isHighlighted = result == highlighted,
+                    onLaunch = onLaunch,
+                    onShowActions = onShowActions,
+                    icons = icons,
+                    iconStyleKey = iconStyleKey,
+                    modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null),
+                )
+            }
         }
     }
 }
 
-private const val SECTION_HEADER_KEY = "section-header"
+private fun sectionTitle(kind: ResultSectionKind): Int = when (kind) {
+    ResultSectionKind.Favorites -> R.string.launcher_section_favorites
+    ResultSectionKind.Suggested -> R.string.launcher_section_suggested
+    ResultSectionKind.Applications -> R.string.launcher_section_applications
+    ResultSectionKind.Results -> R.string.launcher_section_results
+}
+
+private const val SECTION_HEADER_CONTENT_TYPE = "section-header"
 private const val RESULT_ROW_CONTENT_TYPE = "result-row"
 
 @Composable
@@ -260,17 +275,17 @@ private fun SectionHeader(title: String) {
 
 @Composable
 private fun ResultRow(
-    app: InstalledApp,
+    result: LauncherResult,
     isHighlighted: Boolean,
-    onLaunch: (InstalledApp) -> Unit,
-    onCustomizeApp: (InstalledApp) -> Unit,
+    onLaunch: (LauncherResult) -> Unit,
+    onShowActions: (LauncherResult) -> Unit,
     icons: RowIcons,
     iconStyleKey: Any?,
     modifier: Modifier = Modifier,
 ) {
     val colors = LauncherTheme.colors
     val metrics = LauncherTheme.metrics
-    val customizeLabel = stringResource(R.string.launcher_customize_app)
+    val actionsLabel = stringResource(R.string.launcher_show_actions)
     val openLabel = stringResource(R.string.launcher_open)
 
     Row(
@@ -284,16 +299,16 @@ private fun ResultRow(
                 indication = selectionIndication(),
                 role = Role.Button,
                 onClickLabel = openLabel,
-                onLongClickLabel = customizeLabel,
-                onLongClick = { onCustomizeApp(app) },
-                onClick = { onLaunch(app) },
+                onLongClickLabel = actionsLabel,
+                onLongClick = { onShowActions(result) },
+                onClick = { onLaunch(result) },
             )
             .semantics {
                 // Only the Go target is marked; "not selected" on every other row would be noise.
                 if (isHighlighted) selected = true
                 customActions = listOf(
-                    CustomAccessibilityAction(customizeLabel) {
-                        onCustomizeApp(app)
+                    CustomAccessibilityAction(actionsLabel) {
+                        onShowActions(result)
                         true
                     },
                 )
@@ -301,29 +316,67 @@ private fun ResultRow(
             .padding(horizontal = metrics.rowHorizontalPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AsyncIcon(
-            key = Pair(app.id, iconStyleKey),
-            size = metrics.rowIconSize,
-            load = { sizePx -> icons.load(app, sizePx) },
-            cached = { sizePx -> icons.cached(app, sizePx) },
-            lastShown = { icons.lastShown(app) },
-        )
+        if (result is SettingResult) {
+            SettingRowIcon(setting = result.setting, size = metrics.rowIconSize)
+        } else {
+            AsyncIcon(
+                key = Pair(result.id, iconStyleKey),
+                size = metrics.rowIconSize,
+                load = { sizePx -> icons.load(result, sizePx) },
+                cached = { sizePx -> icons.cached(result, sizePx) },
+                lastShown = { icons.lastShown(result) },
+            )
+        }
         Spacer(modifier = Modifier.width(metrics.rowIconGap))
-        Text(
-            text = app.label,
-            style = LauncherTheme.typography.title,
-            color = colors.text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
+        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = highlightedTitle(result.title, result.titleHighlights, colors.accent),
+                style = LauncherTheme.typography.title,
+                color = colors.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            result.subtitle?.let { subtitle ->
+                Spacer(modifier = Modifier.width(ItemGap))
+                Text(
+                    text = subtitle,
+                    style = LauncherTheme.typography.subtitle,
+                    color = colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
+        }
         Spacer(modifier = Modifier.width(ItemGap))
         Text(
-            text = stringResource(R.string.launcher_kind_application),
+            text = stringResource(kindLabel(result)),
             style = LauncherTheme.typography.accessory,
             color = colors.textSecondary,
             maxLines = 1,
         )
+    }
+}
+
+private fun kindLabel(result: LauncherResult): Int = when (result) {
+    is AppResult -> R.string.launcher_kind_application
+    is ShortcutResult -> R.string.launcher_kind_shortcut
+    is SettingResult -> R.string.launcher_kind_setting
+}
+
+/** [title] with the parts the query matched picked out in [highlightColor]. */
+private fun highlightedTitle(title: String, highlights: List<IntRange>, highlightColor: Color): AnnotatedString {
+    if (highlights.isEmpty()) return AnnotatedString(title)
+    return buildAnnotatedString {
+        append(title)
+        val highlightStyle = SpanStyle(color = highlightColor, fontWeight = FontWeight.SemiBold)
+        highlights.forEach { range ->
+            // A range past the end would throw; the title can differ from the label the ranges were made for.
+            val start = range.first.coerceIn(0, title.length)
+            val end = (range.last + 1).coerceIn(start, title.length)
+            addStyle(highlightStyle, start, end)
+        }
     }
 }
 
@@ -340,8 +393,8 @@ private fun NoResults(query: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun ActionBar(
-    launchTarget: InstalledApp?,
-    onLaunch: (InstalledApp) -> Unit,
+    launchTarget: LauncherResult?,
+    onLaunch: (LauncherResult) -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     Row(
@@ -358,21 +411,21 @@ private fun ActionBar(
             onClick = onOpenSettings,
         )
         // Nothing is shown when nothing would open, so the bar never offers a dead button.
-        launchTarget?.let { app ->
-            OpenAction(app = app, onLaunch = onLaunch, modifier = Modifier.weight(1f, fill = false))
+        launchTarget?.let { result ->
+            OpenAction(result = result, onLaunch = onLaunch, modifier = Modifier.weight(1f, fill = false))
         }
     }
 }
 
 @Composable
 private fun OpenAction(
-    app: InstalledApp,
-    onLaunch: (InstalledApp) -> Unit,
+    result: LauncherResult,
+    onLaunch: (LauncherResult) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LauncherTheme.colors
     val metrics = LauncherTheme.metrics
-    val description = stringResource(R.string.launcher_open_app, app.label)
+    val description = stringResource(R.string.launcher_open_app, result.title)
 
     Row(
         modifier = modifier
@@ -383,7 +436,7 @@ private fun OpenAction(
                 interactionSource = null,
                 indication = selectionIndication(),
                 role = Role.Button,
-                onClick = { onLaunch(app) },
+                onClick = { onLaunch(result) },
             )
             .clearAndSetSemantics { contentDescription = description }
             .padding(horizontal = metrics.rowHorizontalPadding),
@@ -397,7 +450,7 @@ private fun OpenAction(
         )
         Spacer(modifier = Modifier.width(ItemGap))
         Text(
-            text = app.label,
+            text = result.title,
             style = LauncherTheme.typography.accessory,
             color = colors.textSecondary,
             maxLines = 1,

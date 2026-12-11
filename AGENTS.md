@@ -49,8 +49,11 @@ hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` r
 
 ## Code layout
 
-- `apps/` reads installed apps and icons from `LauncherApps`. `search/` ranks results.
-  `ui/` holds the Compose screens and view model.
+- `apps/` reads installed apps and their shortcuts from `LauncherApps`. `search/` ranks results
+  and holds the usage history's rules. `usage/` stores that history. `settingsearch/` lists the
+  settings pages search can open. `ui/` holds the Compose screens and view model.
+- The list shows `LauncherResult`s (an app, a shortcut or a setting) in `ResultSection`s. The view
+  model turns each kind into a `SearchCandidate` and `search()` ranks them together.
 - Ranking in `search/` is plain Kotlin with no Android imports, so it runs in JVM unit tests under
   `app/src/test`. Write the test first when changing how results rank.
 

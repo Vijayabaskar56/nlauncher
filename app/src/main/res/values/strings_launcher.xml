@@ -1,17 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Launcher screen -->
-    <string name="launcher_search_placeholder">Search apps…</string>
-    <string name="launcher_search_label">Search apps</string>
+    <string name="launcher_search_placeholder">Search apps and settings…</string>
+    <string name="launcher_search_label">Search apps and settings</string>
     <string name="launcher_clear_query">Clear search</string>
+    <string name="launcher_section_favorites">Favourites</string>
+    <string name="launcher_section_suggested">Suggested</string>
     <string name="launcher_section_applications">Applications</string>
     <string name="launcher_section_results">Results</string>
     <string name="launcher_kind_application">Application</string>
-    <string name="launcher_no_results">No apps match “%1$s”</string>
+    <string name="launcher_kind_shortcut">Shortcut</string>
+    <string name="launcher_kind_setting">Setting</string>
+    <string name="launcher_no_results">Nothing matches “%1$s”</string>
     <string name="launcher_settings">Settings</string>
     <string name="launcher_open">Open</string>
     <string name="launcher_open_app">Open %1$s</string>
-    <string name="launcher_customize_app">Customise</string>
+    <string name="launcher_show_actions">Actions</string>
 
     <!-- Customise sheet -->
     <string name="customize_title">Customise app</string>

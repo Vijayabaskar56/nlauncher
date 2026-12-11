@@ -2,6 +2,8 @@ package com.vijayabaskar.nlauncher.settings
 
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -11,6 +13,11 @@ private const val THEME_KEY = "theme"
 private const val ICONS_KEY = "icons"
 private const val APP_OVERRIDES_KEY = "appOverrides"
 private const val CUSTOM_PALETTES_KEY = "customPalettes"
+private const val FAVORITE_APPS_KEY = "favoriteApps"
+private const val HIDDEN_APPS_KEY = "hiddenApps"
+private const val APP_TAGS_KEY = "appTags"
+
+private val appIdList = ListSerializer(String.serializer())
 
 /** Thrown when stored text is not a settings document at all, so nothing in it can be kept. */
 class UnreadableSettingsException(message: String, cause: Throwable? = null) : Exception(message, cause)
@@ -54,7 +61,20 @@ object SettingsJson {
             ?.mapNotNull { (appId, value) -> decodeOrNull(AppOverride.serializer(), value)?.let { appId to it } }
             ?.toMap()
             .orEmpty()
-        return LauncherSettings(theme = theme, icons = icons, appOverrides = overrides)
+        val favorites = root[FAVORITE_APPS_KEY]?.let { element -> decodeOrNull(appIdList, element) }.orEmpty()
+        val hidden = root[HIDDEN_APPS_KEY]?.let { element -> decodeOrNull(appIdList, element) }.orEmpty()
+        val tags = (root[APP_TAGS_KEY] as? JsonObject)
+            ?.mapNotNull { (appId, value) -> decodeOrNull(appIdList, value)?.let { appId to it } }
+            ?.toMap()
+            .orEmpty()
+        return LauncherSettings(
+            theme = theme,
+            icons = icons,
+            appOverrides = overrides,
+            favoriteApps = favorites,
+            hiddenApps = hidden.toSet(),
+            appTags = tags,
+        )
     }
 
     private fun salvageTheme(themeObject: JsonObject): ThemeSettings {
@@ -81,7 +101,14 @@ object SettingsJson {
 }
 
 /** Pulls every number back into the range the screens and theme were built for. */
-fun LauncherSettings.sanitized(): LauncherSettings = copy(theme = theme.sanitized())
+fun LauncherSettings.sanitized(): LauncherSettings = copy(
+    theme = theme.sanitized(),
+    // A list key must be unique, and a favourite listed twice would be drawn twice.
+    favoriteApps = favoriteApps.distinct(),
+    appTags = appTags
+        .mapValues { (_, tags) -> tags.map(String::trim).filter(String::isNotEmpty).distinct() }
+        .filterValues { tags -> tags.isNotEmpty() },
+)
 
 private fun ThemeSettings.sanitized(): ThemeSettings = copy(
     backgroundOpacity = backgroundOpacity.finiteOr(ThemeSettings.DEFAULT_BACKGROUND_OPACITY).coerceIn(0f, 1f),

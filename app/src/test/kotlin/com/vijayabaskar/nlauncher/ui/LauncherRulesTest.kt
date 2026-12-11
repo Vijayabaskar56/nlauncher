@@ -22,6 +22,33 @@ class LauncherRulesTest {
     }
 
     @Test
+    fun homeGroups_keepFavouritesInStarredOrder() {
+        val groups = homeGroups(listOf("Camera", "Chrome", "Maps"), { it }, listOf("Maps", "Camera"), emptyList(), suggestedLimit = 4)
+
+        assertEquals(listOf("Maps", "Camera"), groups.favorites)
+    }
+
+    @Test
+    fun homeGroups_suggestMostUsedAppsThatAreNotFavourites() {
+        val groups = homeGroups(
+            items = listOf("Camera", "Chrome", "Clock", "Maps"),
+            idOf = { it },
+            favoriteIds = listOf("Maps"),
+            mostUsedIds = listOf("Maps", "Clock", "setting:wifi", "Chrome", "Camera"),
+            suggestedLimit = 2,
+        )
+
+        assertEquals(listOf("Clock", "Chrome"), groups.suggested)
+    }
+
+    @Test
+    fun homeGroups_skipAppsThatAreNoLongerListed() {
+        val groups = homeGroups(listOf("Camera"), { it }, listOf("Gone", "Camera"), listOf("Gone"), suggestedLimit = 4)
+
+        assertEquals(HomeGroups(favorites = listOf("Camera"), suggested = emptyList()), groups)
+    }
+
+    @Test
     fun highlightedResult_isNullForABlankQuery() {
         assertNull(highlightedResult("  ", listOf("Camera", "Chrome")))
     }

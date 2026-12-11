@@ -23,6 +23,7 @@ import com.vijayabaskar.nlauncher.theme.WallpaperBlurEffect
 import com.vijayabaskar.nlauncher.ui.AppCustomizeSheet
 import com.vijayabaskar.nlauncher.ui.LauncherScreen
 import com.vijayabaskar.nlauncher.ui.LauncherViewModel
+import com.vijayabaskar.nlauncher.ui.ResultActionPanel
 import com.vijayabaskar.nlauncher.ui.RowIcons
 import com.vijayabaskar.nlauncher.ui.settings.SettingsScreen
 
@@ -42,6 +43,7 @@ class LauncherActivity : ComponentActivity() {
                     SettingsScreen(
                         settings = settings,
                         iconPacks = iconPacks,
+                        initialSection = viewModel.settingsSection,
                         onSettingsChange = viewModel::updateSettings,
                         onBack = viewModel::closeSettings,
                     )
@@ -56,12 +58,14 @@ class LauncherActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         viewModel.refreshIconDay()
+        viewModel.refreshShortcuts()
     }
 
     // Home pressed while the launcher is already in front arrives here, not in onCreate.
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         viewModel.clearQuery()
+        viewModel.dismissActions()
         viewModel.stopCustomizing()
         viewModel.closeSettings()
     }
@@ -82,7 +86,7 @@ private data class IconReloadKey(
 
 @Composable
 private fun Launcher(viewModel: LauncherViewModel, settings: LauncherSettings) {
-    val results by viewModel.results.collectAsStateWithLifecycle()
+    val sections by viewModel.sections.collectAsStateWithLifecycle()
     val colors = LauncherTheme.colors
     val iconStyle = remember(settings.icons, colors) {
         IconStyle(
@@ -99,9 +103,9 @@ private fun Launcher(viewModel: LauncherViewModel, settings: LauncherSettings) {
     )
     val rowIcons = remember(viewModel, iconStyle) {
         RowIcons(
-            cached = { app, sizePx -> viewModel.cachedIcon(app, sizePx, iconStyle) },
-            lastShown = viewModel::lastShownIcon,
-            load = { app, sizePx -> viewModel.loadIcon(app, sizePx, iconStyle) },
+            cached = { result, sizePx -> viewModel.cachedRowIcon(result, sizePx, iconStyle) },
+            lastShown = viewModel::lastShownRowIcon,
+            load = { result, sizePx -> viewModel.loadRowIcon(result, sizePx, iconStyle) },
         )
     }
 
@@ -115,14 +119,22 @@ private fun Launcher(viewModel: LauncherViewModel, settings: LauncherSettings) {
 
     LauncherScreen(
         query = viewModel.query,
-        results = results,
+        sections = sections,
         onQueryChange = viewModel::onQueryChange,
         onLaunch = viewModel::launch,
         icons = rowIcons,
         iconStyleKey = iconReloadKey,
-        onOpenSettings = viewModel::openSettings,
-        onCustomizeApp = viewModel::startCustomizing,
+        onOpenSettings = { viewModel.openSettings() },
+        onShowActions = viewModel::showActions,
     )
+
+    viewModel.actionTarget?.let { target ->
+        ResultActionPanel(
+            result = target,
+            onCustomize = viewModel::startCustomizing,
+            onDismiss = viewModel::dismissActions,
+        )
+    }
 
     viewModel.customizingApp?.let { app ->
         val iconPacks by viewModel.iconPacks.collectAsStateWithLifecycle()

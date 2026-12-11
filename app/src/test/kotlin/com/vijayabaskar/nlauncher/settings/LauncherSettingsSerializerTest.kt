@@ -31,6 +31,9 @@ class LauncherSettingsSerializerTest {
         ),
         icons = IconSettings(iconPackPackage = "com.example.pack", themedIcons = true, shape = IconShape.Squircle),
         appOverrides = mapOf("app/one" to AppOverride(label = "One", icon = IconRef("com.example.pack", "one"))),
+        favoriteApps = listOf("app/two", "app/one"),
+        hiddenApps = setOf("app/three"),
+        appTags = mapOf("app/one" to listOf("work", "chat")),
     )
 
     private fun read(text: String): LauncherSettings = readBytes(text.encodeToByteArray())
@@ -129,6 +132,25 @@ class LauncherSettingsSerializerTest {
         assertEquals(ThemeSettings.DEFAULT_BACKGROUND_OPACITY, settings.theme.backgroundOpacity)
         assertEquals(ThemeMode.Light, settings.theme.mode)
         assertEquals(mapOf("a" to AppOverride(label = "A")), settings.appOverrides)
+    }
+
+    @Test
+    fun appMarksSurviveABrokenFieldElsewhere() {
+        val settings = read(
+            """{"theme":{"backgroundOpacity":"lots"},"favoriteApps":["a","b"],"hiddenApps":["c"],"appTags":{"a":["work"],"b":7}}""",
+        )
+
+        assertEquals(listOf("a", "b"), settings.favoriteApps)
+        assertEquals(setOf("c"), settings.hiddenApps)
+        assertEquals(mapOf("a" to listOf("work")), settings.appTags)
+    }
+
+    @Test
+    fun repeatedFavouritesAndBlankTagsAreDropped() {
+        val settings = read("""{"favoriteApps":["a","b","a"],"appTags":{"a":[" work ","","work"],"b":[" "]}}""")
+
+        assertEquals(listOf("a", "b"), settings.favoriteApps)
+        assertEquals(mapOf("a" to listOf("work")), settings.appTags)
     }
 
     @Test

@@ -11,16 +11,27 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.vijayabaskar.nlauncher.apps.AppRepository
+import com.vijayabaskar.nlauncher.apps.AppShortcut
 import com.vijayabaskar.nlauncher.apps.InstalledApp
+import com.vijayabaskar.nlauncher.apps.ShortcutRepository
 import com.vijayabaskar.nlauncher.icons.IconPack
 import com.vijayabaskar.nlauncher.icons.IconStyle
 import com.vijayabaskar.nlauncher.icons.LauncherIconSource
-import com.vijayabaskar.nlauncher.search.searchByLabel
+import com.vijayabaskar.nlauncher.search.SearchCandidate
+import com.vijayabaskar.nlauncher.search.UsageHistory
+import com.vijayabaskar.nlauncher.search.mostUsed
+import com.vijayabaskar.nlauncher.search.recordingLaunch
+import com.vijayabaskar.nlauncher.search.search
 import com.vijayabaskar.nlauncher.settings.AppOverride
 import com.vijayabaskar.nlauncher.settings.DataStoreSettingsRepository
 import com.vijayabaskar.nlauncher.settings.IconRef
 import com.vijayabaskar.nlauncher.settings.LauncherSettings
 import com.vijayabaskar.nlauncher.settings.SettingsRepository
+import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
+import com.vijayabaskar.nlauncher.settingsearch.SettingTarget
+import com.vijayabaskar.nlauncher.settingsearch.SettingsCatalog
+import com.vijayabaskar.nlauncher.usage.DataStoreUsageRepository
+import com.vijayabaskar.nlauncher.usage.UsageRepository
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -31,6 +42,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -46,12 +58,26 @@ private const val WARM_WORKERS = 4
 private const val FIRST_SCREEN_ROWS = 24
 private const val FIRST_SCREEN_WAIT_MS = 250L
 
+/** Rows in the Suggested section. */
+private const val SUGGESTED_APPS = 4
+
+/** Most-used ids read to fill Suggested; more than it shows, since shortcuts, settings and favourites are skipped. */
+private const val MOST_USED_SCAN = 64
+
+private const val APP_KIND_ORDER = 0
+private const val SHORTCUT_KIND_ORDER = 1
+private const val SETTING_KIND_ORDER = 2
+
 class LauncherViewModel(application: Application) : AndroidViewModel(application) {
     private val appRepository = AppRepository(application)
     private val settingsRepository: SettingsRepository = DataStoreSettingsRepository.getInstance(application)
 
-    // Listens for package changes until closed, so it lives exactly as long as this view model.
+    private val usageRepository: UsageRepository = DataStoreUsageRepository.getInstance(application)
+    private val settingsCatalog = SettingsCatalog(application)
+
+    // These listen for package changes until closed, so they live exactly as long as this view model.
     private val iconSource = LauncherIconSource(application)
+    private val shortcutRepository = ShortcutRepository(application)
 
     /** Counts app list reloads. An updated app can ship a new icon, so screens reload icons when it moves. */
     var appListGeneration by mutableIntStateOf(0)
@@ -78,6 +104,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     var isSettingsOpen by mutableStateOf(false)
         private set
 
+    /** The part of the settings screen to open at; null opens it at the top. */
+    var settingsSection by mutableStateOf<LauncherSettingsSection?>(null)
+        private set
+
+    /** The row whose actions are shown; null while the action panel is closed. */
+    var actionTarget by mutableStateOf<LauncherResult?>(null)
+        private set
+
     /** The app being customised, carrying its own label rather than the overridden one. */
     var customizingApp by mutableStateOf<InstalledApp?>(null)
         private set
@@ -86,17 +120,41 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         .map { currentSettings -> currentSettings?.appOverrides.orEmpty() }
         .distinctUntilChanged()
 
-    /** Every app as the list shows it with no query: renamed apps carry their new label and order. */
-    val apps: StateFlow<List<InstalledApp>> = combine(installedApps, appOverrides) { installed, overrides ->
+    /** Every installed app, hidden ones included, carrying the label the user gave it. */
+    val allApps: StateFlow<List<InstalledApp>> = combine(installedApps, appOverrides) { installed, overrides ->
         installed.withOverriddenLabels(overrides)
     }
-        .onEach { list -> drawFirstScreen(list) }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), emptyList())
 
-    val results: StateFlow<List<InstalledApp>> =
-        combine(apps, snapshotFlow { query }) { allApps, currentQuery ->
-            searchByLabel(allApps, currentQuery, InstalledApp::label)
+    private val hiddenApps = settings
+        .map { currentSettings -> currentSettings?.hiddenApps.orEmpty() }
+        .distinctUntilChanged()
+
+    /** The apps the list and search show: every app the user has not hidden. */
+    val apps: StateFlow<List<InstalledApp>> = combine(allApps, hiddenApps) { all, hidden ->
+        if (hidden.isEmpty()) all else all.filterNot { app -> app.id in hidden }
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), emptyList())
+
+    private val appMarks = settings
+        .map { currentSettings -> AppMarks(currentSettings?.favoriteApps.orEmpty(), currentSettings?.appTags.orEmpty()) }
+        .distinctUntilChanged()
+
+    /** Null until the stored history is read, so the list is never built without it and then reordered. */
+    private val usage: StateFlow<UsageHistory?> = usageRepository.history
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** The list, top to bottom: favourites, suggestions and every app while nothing is typed, then the matches. */
+    val sections: StateFlow<List<ResultSection>> =
+        combine(apps, shortcutRepository.shortcuts, appMarks, usage.filterNotNull(), snapshotFlow { query }) {
+                visibleApps, shortcuts, marks, history, currentQuery ->
+            if (currentQuery.isBlank()) {
+                homeSections(visibleApps, marks, history).also { home -> drawFirstScreen(home) }
+            } else {
+                matchSections(visibleApps, shortcuts, marks, history, currentQuery)
+            }
         }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), emptyList())
@@ -119,16 +177,63 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         query = ""
     }
 
-    fun launch(app: InstalledApp) {
-        appRepository.launch(app)
+    /** Opens [result] and remembers that the user picked it for what they typed. */
+    fun launch(result: LauncherResult) {
+        val typed = query
+        when (result) {
+            is AppResult -> appRepository.launch(result.app)
+            is ShortcutResult -> shortcutRepository.launch(result.shortcut)
+            is SettingResult -> when (val target = result.setting.target) {
+                is SettingTarget.System -> settingsCatalog.open(target)
+                is SettingTarget.Launcher -> openSettings(target.section)
+            }
+        }
+        viewModelScope.launch {
+            usageRepository.update { history -> history.recordingLaunch(result.id, typed, System.currentTimeMillis()) }
+        }
     }
 
-    fun openSettings() {
+    fun openSettings(section: LauncherSettingsSection? = null) {
+        settingsSection = section
         isSettingsOpen = true
     }
 
     fun closeSettings() {
         isSettingsOpen = false
+        settingsSection = null
+    }
+
+    fun showActions(result: LauncherResult) {
+        actionTarget = result
+    }
+
+    fun dismissActions() {
+        actionTarget = null
+    }
+
+    /** Call when the launcher comes to the front: the Home role, and with it the shortcuts, may have changed. */
+    fun refreshShortcuts() {
+        shortcutRepository.refresh()
+    }
+
+    fun setFavorite(app: InstalledApp, isFavorite: Boolean) {
+        updateSettings { current ->
+            val favorites = if (isFavorite) current.favoriteApps - app.id + app.id else current.favoriteApps - app.id
+            current.copy(favoriteApps = favorites)
+        }
+    }
+
+    fun setHidden(app: InstalledApp, isHidden: Boolean) {
+        updateSettings { current ->
+            current.copy(hiddenApps = if (isHidden) current.hiddenApps + app.id else current.hiddenApps - app.id)
+        }
+    }
+
+    /** Stores the user's tags for [app]; an empty list removes them. */
+    fun setTags(app: InstalledApp, tags: List<String>) {
+        updateSettings { current ->
+            current.copy(appTags = if (tags.isEmpty()) current.appTags - app.id else current.appTags + (app.id to tags))
+        }
     }
 
     fun updateSettings(transform: (LauncherSettings) -> LauncherSettings) {
@@ -166,6 +271,27 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** The icon [app]'s row showed last, in whatever style was current then. */
     fun lastShownIcon(app: InstalledApp): ImageBitmap? = shownIcons[app.id]
 
+    /** The icon a row shows. A setting's row draws a glyph instead, so it has none. */
+    suspend fun loadRowIcon(result: LauncherResult, sizePx: Int, style: IconStyle): ImageBitmap? = when (result) {
+        is AppResult -> loadIcon(result.app, sizePx, style)
+        is ShortcutResult -> shortcutRepository.loadIcon(result.shortcut, sizePx)
+        is SettingResult -> null
+    }
+
+    /** [loadRowIcon]'s result if it is in memory; cheap enough to call while composing. */
+    fun cachedRowIcon(result: LauncherResult, sizePx: Int, style: IconStyle): ImageBitmap? = when (result) {
+        is AppResult -> cachedIcon(result.app, sizePx, style)
+        is ShortcutResult -> shortcutRepository.cachedIcon(result.shortcut, sizePx)
+        is SettingResult -> null
+    }
+
+    /** What a row shows while its own icon loads. A shortcut borrows its app's icon, so its row is never blank. */
+    fun lastShownRowIcon(result: LauncherResult): ImageBitmap? = when (result) {
+        is AppResult -> lastShownIcon(result.app)
+        is ShortcutResult -> result.app?.let(::lastShownIcon)
+        is SettingResult -> null
+    }
+
     /**
      * Draws every app's row icon ahead of time, in list order, so a row has its icon before it
      * scrolls into view. Then it lists the chosen pack's icons, so the icon picker opens at once.
@@ -178,12 +304,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (apps.isEmpty()) return
         val ids = apps.mapTo(HashSet()) { app -> app.id }
         shownIcons.keys.retainAll(ids)
+        // Favourites and suggestions sit above the alphabetical list, so their icons are drawn first.
+        val leading = sections.value.firstScreenApps().filter { app -> app.id in ids }
+        val inListOrder = (leading + apps).distinctBy { app -> app.id }
         val next = AtomicInteger()
         coroutineScope {
             repeat(WARM_WORKERS) {
                 launch {
                     while (true) {
-                        val app = apps.getOrNull(next.getAndIncrement()) ?: break
+                        val app = inListOrder.getOrNull(next.getAndIncrement()) ?: break
                         loadIcon(app, sizePx, style)
                     }
                 }
@@ -207,25 +336,108 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     private fun replacementIcon(app: InstalledApp): IconRef? = settings.value?.appOverrides?.get(app.id)?.icon
 
+    private fun homeSections(apps: List<InstalledApp>, marks: AppMarks, history: UsageHistory): List<ResultSection> {
+        val groups = homeGroups(
+            items = apps,
+            idOf = InstalledApp::id,
+            favoriteIds = marks.favorites,
+            mostUsedIds = history.mostUsed(System.currentTimeMillis(), MOST_USED_SCAN),
+            suggestedLimit = SUGGESTED_APPS,
+        )
+        return listOf(
+            ResultSection(ResultSectionKind.Favorites, groups.favorites.map(::AppResult)),
+            ResultSection(ResultSectionKind.Suggested, groups.suggested.map(::AppResult)),
+            ResultSection(ResultSectionKind.Applications, apps.map(::AppResult)),
+        ).filter { section -> section.results.isNotEmpty() }
+    }
+
+    private fun matchSections(
+        apps: List<InstalledApp>,
+        shortcuts: List<AppShortcut>,
+        marks: AppMarks,
+        history: UsageHistory,
+        query: String,
+    ): List<ResultSection> {
+        val appsByPackage = apps.groupBy { app -> app.component.packageName to app.userSerial }
+        val appCandidates = apps.map { app ->
+            SearchCandidate<LauncherResult>(
+                item = AppResult(app),
+                id = app.id,
+                label = app.label,
+                aliases = marks.tags[app.id].orEmpty(),
+                kindOrder = APP_KIND_ORDER,
+            )
+        }
+        // A shortcut whose app is hidden or gone has no owner in the visible list, so it is left out too.
+        val shortcutCandidates = shortcuts.mapNotNull { shortcut ->
+            val owners = appsByPackage[shortcut.packageName to shortcut.userSerial] ?: return@mapNotNull null
+            val owner = owners.firstOrNull { app -> app.component == shortcut.activity } ?: owners.first()
+            SearchCandidate<LauncherResult>(
+                item = ShortcutResult(shortcut, owner),
+                id = shortcut.id,
+                label = shortcut.label,
+                kindOrder = SHORTCUT_KIND_ORDER,
+            )
+        }
+        val settingCandidates = settingsCatalog.destinations.map { setting ->
+            SearchCandidate<LauncherResult>(
+                item = SettingResult(setting),
+                id = setting.id,
+                label = setting.title,
+                aliases = setting.keywords,
+                kindOrder = SETTING_KIND_ORDER,
+            )
+        }
+        val matches = search(
+            candidates = appCandidates + shortcutCandidates + settingCandidates,
+            query = query,
+            usage = history,
+            nowMs = System.currentTimeMillis(),
+        )
+        if (matches.isEmpty()) return emptyList()
+        return listOf(
+            ResultSection(ResultSectionKind.Results, matches.map { match -> match.item.withHighlights(match.labelHighlights) }),
+        )
+    }
+
     /**
-     * Holds a new app list back until its first screen of icons is in memory, for at most
+     * Holds a new list back until its first screen of icons is in memory, for at most
      * [FIRST_SCREEN_WAIT_MS], so rows appear with their icons instead of filling in a moment later.
      * From the disk cache that takes a few frames; with nothing cached it gives up and shows the rows.
      */
-    private suspend fun drawFirstScreen(apps: List<InstalledApp>) {
+    private suspend fun drawFirstScreen(sections: List<ResultSection>) {
         val request = rowIconRequest ?: return
         withTimeoutOrNull(FIRST_SCREEN_WAIT_MS) {
             coroutineScope {
-                apps.take(FIRST_SCREEN_ROWS).forEach { app -> launch { loadIcon(app, request.sizePx, request.style) } }
+                sections.firstScreenApps().forEach { app -> launch { loadIcon(app, request.sizePx, request.style) } }
             }
         }
     }
 
     private class RowIconRequest(val sizePx: Int, val style: IconStyle)
 
+    /** What the user marked apps with, read from settings as one value so the list rebuilds once per change. */
+    private data class AppMarks(val favorites: List<String>, val tags: Map<String, List<String>>)
+
     override fun onCleared() {
         iconSource.close()
+        shortcutRepository.close()
     }
+}
+
+/** The apps in the rows a phone shows before any scrolling, top to bottom. */
+private fun List<ResultSection>.firstScreenApps(): List<InstalledApp> =
+    asSequence()
+        .flatMap { section -> section.results }
+        .filterIsInstance<AppResult>()
+        .map { result -> result.app }
+        .take(FIRST_SCREEN_ROWS)
+        .toList()
+
+private fun LauncherResult.withHighlights(highlights: List<IntRange>): LauncherResult = when (this) {
+    is AppResult -> copy(titleHighlights = highlights)
+    is ShortcutResult -> copy(titleHighlights = highlights)
+    is SettingResult -> copy(titleHighlights = highlights)
 }
 
 private fun List<InstalledApp>.withOverriddenLabels(overrides: Map<String, AppOverride>): List<InstalledApp> {

@@ -45,6 +45,7 @@ import com.vijayabaskar.nlauncher.settings.paletteIdFor
 import com.vijayabaskar.nlauncher.settings.renameCustomPalette
 import com.vijayabaskar.nlauncher.settings.selectPalette
 import com.vijayabaskar.nlauncher.settings.setCustomPaletteColor
+import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import kotlinx.coroutines.launch
 
@@ -56,7 +57,7 @@ private enum class SettingsPage { Main, PaletteEditor, ColorEditor }
  * Every launcher setting. It shows [settings] and reports each change through [onSettingsChange];
  * hosted inside `NLauncherTheme(settings.theme)`, each change restyles this screen at once. Its own
  * pages (palette editor, colour picker) are local state: Back goes up one page, and from the top
- * page calls [onBack].
+ * page calls [onBack]. [initialSection] is the part search asked for; null opens at the top.
  */
 @Composable
 fun SettingsScreen(
@@ -65,6 +66,7 @@ fun SettingsScreen(
     onSettingsChange: (transform: (LauncherSettings) -> LauncherSettings) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    initialSection: LauncherSettingsSection? = null,
 ) {
     var editorPaletteId by rememberSaveable { mutableStateOf<String?>(null) }
     var editorRoleName by rememberSaveable { mutableStateOf<String?>(null) }

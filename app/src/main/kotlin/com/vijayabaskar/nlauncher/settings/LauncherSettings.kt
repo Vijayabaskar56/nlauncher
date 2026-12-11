@@ -12,6 +12,12 @@ data class LauncherSettings(
     val icons: IconSettings = IconSettings(),
     /** Keyed by `InstalledApp.id`. */
     val appOverrides: Map<String, AppOverride> = emptyMap(),
+    /** `InstalledApp.id`s in the order the user starred them. They lead the list while nothing is typed. */
+    val favoriteApps: List<String> = emptyList(),
+    /** `InstalledApp.id`s kept out of the list and out of search. */
+    val hiddenApps: Set<String> = emptySet(),
+    /** The user's own words for an app, keyed by `InstalledApp.id`. Typing one finds the app. */
+    val appTags: Map<String, List<String>> = emptyMap(),
 )
 
 @Serializable
