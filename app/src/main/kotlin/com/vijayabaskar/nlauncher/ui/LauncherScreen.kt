@@ -61,10 +61,12 @@ import com.vijayabaskar.nlauncher.commands.Calculation
 import com.vijayabaskar.nlauncher.commands.Conversion
 import com.vijayabaskar.nlauncher.commands.OpenLink
 import com.vijayabaskar.nlauncher.commands.WebSearch
+import com.vijayabaskar.nlauncher.settings.GestureAction
 import com.vijayabaskar.nlauncher.settings.HomeGesture
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.ui.home.HomeItem
 import com.vijayabaskar.nlauncher.ui.home.IconBadge
+import com.vijayabaskar.nlauncher.ui.home.gestureAccessibilityActions
 import com.vijayabaskar.nlauncher.ui.home.homeGestures
 
 /** Gap between a result row's fill and the screen edge. */
@@ -108,6 +110,8 @@ fun LauncherScreen(
     /** How many notifications a row's app is showing; 0 draws no badge. */
     badgeCount: (LauncherResult) -> Int = { 0 },
     onGesture: (HomeGesture) -> Unit = {},
+    /** The gestures that do something, with what they do. Those missing here get no detector. */
+    gestureActions: Map<HomeGesture, GestureAction> = emptyMap(),
 ) {
     // Home is the bottom of the back stack: back resets the search instead of closing the launcher.
     BackHandler { onQueryChange("") }
@@ -138,7 +142,9 @@ fun LauncherScreen(
                 icons = icons,
                 iconStyleKey = iconStyleKey,
                 badgeCount = badgeCount,
-                modifier = Modifier.weight(1f).fillMaxWidth().homeGestures(onGesture),
+                gestureActions = gestureActions,
+                onGesture = onGesture,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
             )
             Separator()
             ActionBar(launchTarget = launchTarget, onLaunch = onLaunch, onOpenSettings = onOpenSettings)
@@ -223,6 +229,8 @@ private fun ResultList(
     icons: RowIcons,
     iconStyleKey: Any?,
     badgeCount: (LauncherResult) -> Int,
+    gestureActions: Map<HomeGesture, GestureAction>,
+    onGesture: (HomeGesture) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
@@ -238,7 +246,12 @@ private fun ResultList(
 
     LazyColumn(
         state = listState,
-        modifier = modifier,
+        modifier = modifier.homeGestures(
+            gestures = gestureActions.keys,
+            isAtTop = { !listState.canScrollBackward },
+            accessibilityActions = gestureAccessibilityActions(gestureActions, onGesture),
+            onGesture = onGesture,
+        ),
         contentPadding = PaddingValues(horizontal = RowInset, vertical = RowInset),
     ) {
         // Home belongs to the resting screen; a typed query is about its results.
