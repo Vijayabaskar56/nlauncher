@@ -26,6 +26,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -75,6 +76,8 @@ internal fun SettingsMainPage(
     onOpenPalette: (paletteId: String) -> Unit,
     onImportPalette: () -> Unit,
     modifier: Modifier = Modifier,
+    hiddenAppCount: Int = 0,
+    onOpenHiddenApps: () -> Unit = {},
 ) {
     var pendingReset by rememberSaveable { mutableStateOf<PendingReset?>(null) }
 
@@ -93,6 +96,7 @@ internal fun SettingsMainPage(
         PanelSection(theme = settings.theme, onThemeChange = onThemeChange)
         TextSection(theme = settings.theme, onThemeChange = onThemeChange)
         IconsSection(icons = settings.icons, iconPacks = iconPacks, onIconsChange = onIconsChange)
+        AppsSection(hiddenAppCount = hiddenAppCount, onOpenHiddenApps = onOpenHiddenApps)
         SettingsSection(title = stringResource(R.string.settings_section_reset)) {
             NavigationRow(
                 label = stringResource(R.string.settings_reset_appearance),
@@ -342,6 +346,21 @@ private fun IconsSection(
         IconShapePicker(
             selected = icons.shape,
             onSelect = { shape -> onIconsChange { current -> current.copy(shape = shape) } },
+        )
+    }
+}
+
+@Composable
+private fun AppsSection(hiddenAppCount: Int, onOpenHiddenApps: () -> Unit) {
+    SettingsSection(title = stringResource(R.string.hidden_apps_section)) {
+        NavigationRow(
+            label = stringResource(R.string.hidden_apps_title),
+            description = if (hiddenAppCount == 0) {
+                stringResource(R.string.hidden_apps_none)
+            } else {
+                pluralStringResource(R.plurals.hidden_apps_count, hiddenAppCount, hiddenAppCount)
+            },
+            onClick = onOpenHiddenApps,
         )
     }
 }

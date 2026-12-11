@@ -1,0 +1,250 @@
+package com.vijayabaskar.nlauncher.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.hintText
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.theme.LauncherTheme
+
+private val EditorPadding = 16.dp
+private val EditorGap = 12.dp
+private val ChipGap = 8.dp
+private val ChipTextPadding = 12.dp
+private val FieldHeight = 48.dp
+private val ButtonGap = 8.dp
+
+/**
+ * Edits an app's tags: the current ones as removable chips and a field that adds more. A comma or
+ * the keyboard's Done ends a tag; Save also keeps whatever is still in the field, so typing one tag
+ * and tapping Save never loses it. Every tag follows [cleanTags]. Takes plain inputs, so previews
+ * can draw it.
+ */
+@Composable
+internal fun TagEditorContent(
+    appLabel: String,
+    initialTags: List<String>,
+    onSave: (List<String>) -> Unit,
+    onCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+    focusFieldOnOpen: Boolean = true,
+) {
+    val colors = LauncherTheme.colors
+    var tags by rememberSaveable { mutableStateOf(cleanTags(initialTags)) }
+    var draft by rememberSaveable { mutableStateOf("") }
+    val focusRequester = remember { FocusRequester() }
+
+    fun commitDraft() {
+        val input = addTypedTags(tags, draft, commitAll = true)
+        tags = input.tags
+        draft = input.remainder
+    }
+
+    if (focusFieldOnOpen) {
+        LaunchedEffect(Unit) { focusRequester.requestFocus() }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = EditorPadding)
+            .padding(bottom = EditorPadding),
+    ) {
+        Text(
+            text = stringResource(R.string.tags_title, appLabel),
+            style = LauncherTheme.typography.heading,
+            color = colors.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            text = stringResource(R.string.tags_description),
+            style = LauncherTheme.typography.subtitle,
+            color = colors.textSecondary,
+        )
+        Spacer(modifier = Modifier.height(EditorGap))
+        if (tags.isEmpty()) {
+            Text(
+                text = stringResource(R.string.tags_empty),
+                style = LauncherTheme.typography.body,
+                color = colors.textTertiary,
+            )
+        } else {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(ChipGap),
+                verticalArrangement = Arrangement.spacedBy(ChipGap),
+            ) {
+                tags.forEach { tag ->
+                    TagChip(tag = tag, onRemove = { tags = tags - tag })
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(EditorGap))
+        TagField(
+            value = draft,
+            onValueChange = { typed ->
+                val input = addTypedTags(tags, typed, commitAll = false)
+                tags = input.tags
+                draft = input.remainder
+            },
+            onDone = ::commitDraft,
+            modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+        )
+        Spacer(modifier = Modifier.height(EditorGap))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(ButtonGap, Alignment.End),
+        ) {
+            EditorButton(text = stringResource(R.string.tags_cancel), isPrimary = false, onClick = onCancel)
+            EditorButton(
+                text = stringResource(R.string.tags_save),
+                isPrimary = true,
+                onClick = { onSave(addTypedTags(tags, draft, commitAll = true).tags) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun TagChip(tag: String, onRemove: () -> Unit) {
+    val colors = LauncherTheme.colors
+    Row(
+        modifier = Modifier
+            .heightIn(min = MinTouchTarget)
+            .clip(LauncherTheme.shapes.chip)
+            .background(colors.background),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = tag,
+            style = LauncherTheme.typography.subtitle,
+            color = colors.text,
+            maxLines = 1,
+            modifier = Modifier.padding(start = ChipTextPadding),
+        )
+        GlyphButton(
+            glyph = LauncherGlyphs.Clear,
+            contentDescription = stringResource(R.string.tags_remove, tag),
+            onClick = onRemove,
+        )
+    }
+}
+
+@Composable
+private fun TagField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LauncherTheme.colors
+    val textStyle = LauncherTheme.typography.body
+    val fieldLabel = stringResource(R.string.tags_field_label)
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier
+            .height(FieldHeight)
+            .semantics { hintText = fieldLabel },
+        singleLine = true,
+        textStyle = textStyle.copy(color = colors.text),
+        cursorBrush = SolidColor(colors.accent),
+        // Done adds the tag and keeps the keyboard up, so several can be typed in a row.
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
+        decorationBox = { innerTextField ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(LauncherTheme.shapes.field)
+                    .background(colors.background)
+                    .padding(start = EditorGap),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (value.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.tags_field_placeholder),
+                            style = textStyle,
+                            color = colors.textTertiary,
+                            maxLines = 1,
+                            // The field announces its label as a hint; this visible copy would be read twice.
+                            modifier = Modifier.clearAndSetSemantics {},
+                        )
+                    }
+                    innerTextField()
+                }
+                if (value.isNotBlank()) {
+                    GlyphButton(glyph = ActionGlyphs.Add, contentDescription = stringResource(R.string.tags_add), onClick = onDone)
+                } else {
+                    Spacer(modifier = Modifier.width(EditorGap))
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun EditorButton(text: String, isPrimary: Boolean, onClick: () -> Unit) {
+    val colors = LauncherTheme.colors
+    Box(
+        modifier = Modifier
+            .heightIn(min = MinTouchTarget)
+            .clip(LauncherTheme.shapes.field)
+            .then(if (isPrimary) Modifier.background(colors.accent) else Modifier)
+            .clickable(
+                interactionSource = null,
+                // The selection fill would hide the accent, so the primary button darkens instead.
+                indication = if (isPrimary) FillIndication(colors.separator) else selectionIndication(),
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = EditorPadding),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            style = LauncherTheme.typography.title,
+            color = if (isPrimary) colors.onAccent else colors.text,
+            maxLines = 1,
+        )
+    }
+}

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Action panel -->
+    <string name="action_panel_label">Actions for %1$s</string>
+    <string name="action_open">Open</string>
+    <string name="action_add_favourite">Add to favourites</string>
+    <string name="action_remove_favourite">Remove from favourites</string>
+    <string name="action_edit_tags">Edit tags</string>
+    <string name="action_customise">Customise</string>
+    <string name="action_hide">Hide</string>
+    <string name="action_hide_description">Find hidden apps in Settings › Hidden apps</string>
+    <string name="action_app_info">App info</string>
+    <string name="action_uninstall">Uninstall</string>
+    <string name="action_uninstall_updates">Uninstall updates</string>
+    <string name="action_app_info_failed">Couldn’t open app info</string>
+    <string name="action_uninstall_failed">Couldn’t start the uninstall</string>
+
+    <!-- Tag editor -->
+    <string name="tags_title">Tags for %1$s</string>
+    <string name="tags_description">Typing a tag in search finds the app.</string>
+    <string name="tags_empty">No tags yet</string>
+    <string name="tags_field_placeholder">Add a tag…</string>
+    <string name="tags_field_label">New tag. Separate tags with commas.</string>
+    <string name="tags_add">Add tag</string>
+    <string name="tags_remove">Remove tag %1$s</string>
+    <string name="tags_cancel">Cancel</string>
+    <string name="tags_save">Save</string>
+
+    <!-- Hidden apps in settings -->
+    <string name="hidden_apps_section">Apps</string>
+    <string name="hidden_apps_title">Hidden apps</string>
+    <string name="hidden_apps_none">None hidden</string>
+    <plurals name="hidden_apps_count">
+        <item quantity="one">%1$d app hidden</item>
+        <item quantity="other">%1$d apps hidden</item>
+    </plurals>
+    <string name="hidden_apps_empty">No hidden apps. Long press an app in the list and choose Hide to keep it out of the list and search.</string>
+    <string name="hidden_apps_unhide">Unhide</string>
+    <string name="hidden_apps_unhide_app">Unhide %1$s</string>
+</resources>

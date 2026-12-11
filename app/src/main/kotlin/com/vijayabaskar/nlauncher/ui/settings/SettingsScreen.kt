@@ -51,13 +51,14 @@ import kotlinx.coroutines.launch
 
 private const val OPAQUE = 1f
 
-private enum class SettingsPage { Main, PaletteEditor, ColorEditor }
+private enum class SettingsPage { Main, PaletteEditor, ColorEditor, HiddenApps }
 
 /**
  * Every launcher setting. It shows [settings] and reports each change through [onSettingsChange];
  * hosted inside `NLauncherTheme(settings.theme)`, each change restyles this screen at once. Its own
  * pages (palette editor, colour picker) are local state: Back goes up one page, and from the top
  * page calls [onBack]. [initialSection] is the part search asked for; null opens at the top.
+ * [hiddenApps] fills the Hidden apps page; settings reads no app list of its own.
  */
 @Composable
 fun SettingsScreen(
@@ -67,9 +68,11 @@ fun SettingsScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     initialSection: LauncherSettingsSection? = null,
+    hiddenApps: HiddenApps = HiddenApps.None,
 ) {
     var editorPaletteId by rememberSaveable { mutableStateOf<String?>(null) }
     var editorRoleName by rememberSaveable { mutableStateOf<String?>(null) }
+    var isHiddenAppsOpen by rememberSaveable { mutableStateOf(false) }
     // A palette just created is shown before the store reports it back, so opening it never flashes the main page.
     var createdPalette by remember { mutableStateOf<CustomPalette?>(null) }
 
@@ -80,6 +83,7 @@ fun SettingsScreen(
     val editedRole = editorRoleName?.let { roleName -> PaletteRole.entries.firstOrNull { role -> role.name == roleName } }
     // Derived from settings, so a palette that disappears (deleted, reset elsewhere) drops back to the main page.
     val page = when {
+        isHiddenAppsOpen -> SettingsPage.HiddenApps
         editedPalette == null -> SettingsPage.Main
         editedRole == null -> SettingsPage.PaletteEditor
         else -> SettingsPage.ColorEditor
@@ -89,6 +93,7 @@ fun SettingsScreen(
         when (page) {
             SettingsPage.ColorEditor -> editorRoleName = null
             SettingsPage.PaletteEditor -> editorPaletteId = null
+            SettingsPage.HiddenApps -> isHiddenAppsOpen = false
             SettingsPage.Main -> onBack()
         }
     }
@@ -151,6 +156,7 @@ fun SettingsScreen(
         SettingsPage.Main -> stringResource(R.string.settings_title)
         SettingsPage.PaletteEditor -> editedPalette?.name.orEmpty()
         SettingsPage.ColorEditor -> editedRole?.let { role -> paletteRoleName(role) }.orEmpty()
+        SettingsPage.HiddenApps -> stringResource(R.string.hidden_apps_title)
     }
 
     Scaffold(
@@ -202,6 +208,8 @@ fun SettingsScreen(
                 },
                 onOpenPalette = ::openPalette,
                 onImportPalette = ::importPalette,
+                hiddenAppCount = hiddenApps.apps.size,
+                onOpenHiddenApps = { isHiddenAppsOpen = true },
                 modifier = pageModifier,
             )
             SettingsPage.PaletteEditor -> {
@@ -230,6 +238,7 @@ fun SettingsScreen(
                     modifier = pageModifier,
                 )
             }
+            SettingsPage.HiddenApps -> HiddenAppsPage(hiddenApps = hiddenApps, modifier = pageModifier)
         }
     }
 }

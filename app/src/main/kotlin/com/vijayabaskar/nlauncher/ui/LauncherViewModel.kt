@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.vijayabaskar.nlauncher.apps.AppRepository
+import com.vijayabaskar.nlauncher.apps.AppSystemFlags
 import com.vijayabaskar.nlauncher.apps.AppShortcut
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.apps.ShortcutRepository
@@ -243,6 +244,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             current.copy(appTags = if (tags.isEmpty()) current.appTags - app.id else current.appTags + (app.id to tags))
         }
     }
+
+    /** Opens the system's details page for [app]; false when the system refused. */
+    fun openAppInfo(app: InstalledApp): Boolean = appRepository.openAppInfo(app)
+
+    /** Asks the system to uninstall [app]; false when it could not be asked. */
+    fun uninstall(app: InstalledApp): Boolean = appRepository.uninstall(app)
+
+    suspend fun systemFlags(app: InstalledApp): AppSystemFlags? = appRepository.systemFlags(app)
 
     fun updateSettings(transform: (LauncherSettings) -> LauncherSettings) {
         viewModelScope.launch { settingsRepository.update(transform) }

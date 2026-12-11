@@ -1,21 +1,403 @@
 package com.vijayabaskar.nlauncher.ui
 
+import android.widget.Toast
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.apps.AppSystemFlags
 import com.vijayabaskar.nlauncher.apps.InstalledApp
+import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import kotlinx.coroutines.launch
+
+private val SheetPadding = 16.dp
+private val HeaderGap = 12.dp
+private val ActionDescriptionGap = 2.dp
+private const val SCRIM_ALPHA = 0.5f
+
+/** Material tints raised surfaces with its primary colour; the sheet keeps the theme's own fill. */
+private val SheetTonalElevation = 0.dp
+private val DragHandleWidth = 32.dp
+private val DragHandleHeight = 4.dp
 
 /**
- * What a long press on a row opens. For now an app goes straight to its customise sheet and other
- * rows have no actions.
+ * What a long press on a row opens: a sheet headed by the row, listing what can be done with it
+ * (see [resultActions]). Back, a tap on the scrim or a swipe down closes it through [onDismiss].
+ *
+ * An app's install flags decide whether it can be uninstalled. They are read before the sheet is
+ * composed, so it opens at its final height instead of growing a row a moment later.
+ *
+ * Every action runs when tapped. One that leaves the launcher or opens another sheet closes this
+ * one at once; one that only changes settings (favourite, hide) slides it away.
  */
 @Composable
 fun ResultActionPanel(
     result: LauncherResult,
+    /** Read from the live settings, not from [result], which is a snapshot from the long press. */
+    isFavorite: Boolean,
+    tags: List<String>,
+    loadSystemFlags: suspend (InstalledApp) -> AppSystemFlags?,
+    icons: RowIcons,
+    iconStyleKey: Any?,
+    onOpen: (LauncherResult) -> Unit,
+    onSetFavorite: (InstalledApp, Boolean) -> Unit,
+    onSaveTags: (InstalledApp, List<String>) -> Unit,
     onCustomize: (InstalledApp) -> Unit,
+    onHide: (InstalledApp) -> Unit,
+    onAppInfo: (InstalledApp) -> Boolean,
+    onUninstall: (InstalledApp) -> Boolean,
     onDismiss: () -> Unit,
 ) {
-    LaunchedEffect(result) {
-        if (result is AppResult) onCustomize(result.app)
-        onDismiss()
+    val flagsLoad by produceState<FlagsLoad>(initialValue = FlagsLoad.Pending, result.id) {
+        value = FlagsLoad.Done((result as? AppResult)?.let { appResult -> loadSystemFlags(appResult.app) })
     }
+    val flags = (flagsLoad as? FlagsLoad.Done ?: return).flags
+    val actions = when (result) {
+        is AppResult -> resultActions(
+            kind = ResultKind.App,
+            isFavorite = isFavorite,
+            // An app whose flags could not be read gets no uninstall entry rather than one that may fail.
+            isSystemApp = flags?.isSystemApp ?: true,
+            isUpdatedSystemApp = flags?.isUpdatedSystemApp ?: false,
+        )
+        is ShortcutResult -> resultActions(ResultKind.Shortcut, hasOwnerApp = result.app != null)
+        is SettingResult -> resultActions(ResultKind.Setting)
+    }
+    ActionSheet(
+        result = result,
+        actions = actions,
+        tags = tags,
+        icons = icons,
+        iconStyleKey = iconStyleKey,
+        onOpen = onOpen,
+        onSetFavorite = onSetFavorite,
+        onSaveTags = onSaveTags,
+        onCustomize = onCustomize,
+        onHide = onHide,
+        onAppInfo = onAppInfo,
+        onUninstall = onUninstall,
+        onDismiss = onDismiss,
+    )
+}
+
+/** Whether an app's install flags have been read yet; [Done] holds null when they could not be. */
+private sealed interface FlagsLoad {
+    data object Pending : FlagsLoad
+
+    data class Done(val flags: AppSystemFlags?) : FlagsLoad
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ActionSheet(
+    result: LauncherResult,
+    actions: List<ResultAction>,
+    tags: List<String>,
+    icons: RowIcons,
+    iconStyleKey: Any?,
+    onOpen: (LauncherResult) -> Unit,
+    onSetFavorite: (InstalledApp, Boolean) -> Unit,
+    onSaveTags: (InstalledApp, List<String>) -> Unit,
+    onCustomize: (InstalledApp) -> Unit,
+    onHide: (InstalledApp) -> Unit,
+    onAppInfo: (InstalledApp) -> Boolean,
+    onUninstall: (InstalledApp) -> Boolean,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val sheetState = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
+    val scope = rememberCoroutineScope()
+    // Back closes the whole sheet, tag editor included: a Back handler inside a modal sheet's own
+    // window is not reliable, and the editor has Cancel for going back to the list.
+    var isEditingTags by rememberSaveable(result.id) { mutableStateOf(false) }
+
+    fun slideAway() {
+        scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+    }
+
+    fun reportFailure(@StringRes message: Int) {
+        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+    }
+
+    fun perform(action: ResultAction) {
+        val app = result.ownerApp()
+        when (action) {
+            ResultAction.Open -> {
+                onOpen(result)
+                onDismiss()
+            }
+            ResultAction.AddToFavourites, ResultAction.RemoveFromFavourites -> {
+                app?.let { onSetFavorite(it, action == ResultAction.AddToFavourites) }
+                slideAway()
+            }
+            ResultAction.EditTags -> isEditingTags = true
+            ResultAction.Customise -> {
+                app?.let(onCustomize)
+                onDismiss()
+            }
+            ResultAction.Hide -> {
+                app?.let(onHide)
+                slideAway()
+            }
+            ResultAction.AppInfo -> {
+                if (app != null && !onAppInfo(app)) reportFailure(R.string.action_app_info_failed)
+                onDismiss()
+            }
+            ResultAction.Uninstall, ResultAction.UninstallUpdates -> {
+                if (app != null && !onUninstall(app)) reportFailure(R.string.action_uninstall_failed)
+                onDismiss()
+            }
+        }
+    }
+
+    ActionPanelSheet(sheetState = sheetState, onDismiss = onDismiss) {
+        val app = (result as? AppResult)?.app
+        if (isEditingTags && app != null) {
+            TagEditorContent(
+                appLabel = app.label,
+                initialTags = tags,
+                onSave = { newTags ->
+                    onSaveTags(app, newTags)
+                    slideAway()
+                },
+                onCancel = { isEditingTags = false },
+            )
+        } else {
+            ActionPanelContent(
+                title = result.title,
+                subtitle = result.subtitle,
+                actions = actions,
+                onAction = ::perform,
+                icon = {
+                    val metrics = LauncherTheme.metrics
+                    if (result is SettingResult) {
+                        SettingRowIcon(setting = result.setting, size = metrics.rowIconSize)
+                    } else {
+                        AsyncIcon(
+                            key = Pair(result.id, iconStyleKey),
+                            size = metrics.rowIconSize,
+                            load = { sizePx -> icons.load(result, sizePx) },
+                            cached = { sizePx -> icons.cached(result, sizePx) },
+                            lastShown = { icons.lastShown(result) },
+                        )
+                    }
+                },
+            )
+        }
+    }
+}
+
+/** The app an action acts on: the row's app, or the app a shortcut belongs to. */
+private fun LauncherResult.ownerApp(): InstalledApp? = when (this) {
+    is AppResult -> app
+    is ShortcutResult -> app
+    is SettingResult -> null
+}
+
+/**
+ * The launcher's bottom sheet: the theme's panel fill and shape, a dimmed scrim and a slim drag
+ * handle. It has no half-open stop, so a swipe down closes it in one move.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ActionPanelSheet(
+    sheetState: SheetState,
+    onDismiss: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    val colors = LauncherTheme.colors
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = LauncherTheme.shapes.panel,
+        containerColor = colors.backgroundSecondary,
+        contentColor = colors.text,
+        tonalElevation = SheetTonalElevation,
+        scrimColor = colors.background.copy(alpha = SCRIM_ALPHA),
+        dragHandle = { ActionSheetDragHandle() },
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun ActionSheetDragHandle() {
+    Box(
+        modifier = Modifier
+            .padding(vertical = HeaderGap)
+            .size(width = DragHandleWidth, height = DragHandleHeight)
+            .clip(CircleShape)
+            .background(LauncherTheme.colors.textTertiary),
+    )
+}
+
+/** The panel's list: the row it was opened on, then one entry per action. Stateless, so previews can draw it. */
+@Composable
+internal fun ActionPanelContent(
+    title: String,
+    subtitle: String?,
+    actions: List<ResultAction>,
+    onAction: (ResultAction) -> Unit,
+    icon: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LauncherTheme.colors
+    val panelLabel = stringResource(R.string.action_panel_label, title)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .semantics { paneTitle = panelLabel }
+            .padding(horizontal = SheetPadding)
+            .padding(bottom = SheetPadding),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = LauncherTheme.metrics.rowHorizontalPadding)
+                .padding(bottom = HeaderGap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            icon()
+            Spacer(modifier = Modifier.width(LauncherTheme.metrics.rowIconGap))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = LauncherTheme.typography.heading,
+                    color = colors.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() },
+                )
+                subtitle?.let { text ->
+                    Text(
+                        text = text,
+                        style = LauncherTheme.typography.subtitle,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+        Separator()
+        Spacer(modifier = Modifier.height(ActionDescriptionGap))
+        actions.forEach { action ->
+            ActionRow(action = action, onClick = { onAction(action) })
+        }
+    }
+}
+
+@Composable
+private fun ActionRow(action: ResultAction, onClick: () -> Unit) {
+    val colors = LauncherTheme.colors
+    val metrics = LauncherTheme.metrics
+    val isDestructive = action == ResultAction.Uninstall || action == ResultAction.UninstallUpdates
+    val tint: Color = if (isDestructive) colors.red else colors.textSecondary
+    val description = if (action == ResultAction.Hide) stringResource(R.string.action_hide_description) else null
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = maxOf(metrics.rowHeight, MinTouchTarget))
+            .clip(LauncherTheme.shapes.row)
+            .clickable(
+                interactionSource = null,
+                indication = selectionIndication(),
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = metrics.rowHorizontalPadding),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(modifier = Modifier.size(metrics.rowIconSize), contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = action.glyph(),
+                // The label beside it names the action.
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(GlyphSize),
+            )
+        }
+        Spacer(modifier = Modifier.width(metrics.rowIconGap))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ActionDescriptionGap)) {
+            Text(
+                text = stringResource(action.label()),
+                style = LauncherTheme.typography.title,
+                color = if (isDestructive) colors.red else colors.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            description?.let { text ->
+                Text(text = text, style = LauncherTheme.typography.subtitle, color = colors.textSecondary)
+            }
+        }
+    }
+}
+
+@StringRes
+private fun ResultAction.label(): Int = when (this) {
+    ResultAction.Open -> R.string.action_open
+    ResultAction.AddToFavourites -> R.string.action_add_favourite
+    ResultAction.RemoveFromFavourites -> R.string.action_remove_favourite
+    ResultAction.EditTags -> R.string.action_edit_tags
+    ResultAction.Customise -> R.string.action_customise
+    ResultAction.Hide -> R.string.action_hide
+    ResultAction.AppInfo -> R.string.action_app_info
+    ResultAction.Uninstall -> R.string.action_uninstall
+    ResultAction.UninstallUpdates -> R.string.action_uninstall_updates
+}
+
+private fun ResultAction.glyph(): ImageVector = when (this) {
+    ResultAction.Open -> ActionGlyphs.Open
+    ResultAction.AddToFavourites -> ActionGlyphs.Favourite
+    ResultAction.RemoveFromFavourites -> ActionGlyphs.Unfavourite
+    ResultAction.EditTags -> ActionGlyphs.Tag
+    ResultAction.Customise -> ActionGlyphs.Customise
+    ResultAction.Hide -> ActionGlyphs.Hide
+    ResultAction.AppInfo -> ActionGlyphs.Info
+    ResultAction.Uninstall, ResultAction.UninstallUpdates -> ActionGlyphs.Uninstall
 }

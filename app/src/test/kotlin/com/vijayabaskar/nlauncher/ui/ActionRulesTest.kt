@@ -1,0 +1,107 @@
+package com.vijayabaskar.nlauncher.ui
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class ActionRulesTest {
+    @Test
+    fun resultActions_offerAnAppEverything() {
+        assertEquals(
+            listOf(
+                ResultAction.Open,
+                ResultAction.AddToFavourites,
+                ResultAction.EditTags,
+                ResultAction.Customise,
+                ResultAction.Hide,
+                ResultAction.AppInfo,
+                ResultAction.Uninstall,
+            ),
+            resultActions(ResultKind.App, isFavorite = false),
+        )
+    }
+
+    @Test
+    fun resultActions_offerToRemoveAFavourite() {
+        val actions = resultActions(ResultKind.App, isFavorite = true)
+
+        assertEquals(true, ResultAction.RemoveFromFavourites in actions)
+        assertEquals(false, ResultAction.AddToFavourites in actions)
+    }
+
+    @Test
+    fun resultActions_leaveUninstallOutForABuiltInSystemApp() {
+        val actions = resultActions(ResultKind.App, isSystemApp = true, isUpdatedSystemApp = false)
+
+        assertEquals(ResultAction.AppInfo, actions.last())
+    }
+
+    @Test
+    fun resultActions_offerToUninstallUpdatesOfAnUpdatedSystemApp() {
+        val actions = resultActions(ResultKind.App, isSystemApp = true, isUpdatedSystemApp = true)
+
+        assertEquals(ResultAction.UninstallUpdates, actions.last())
+    }
+
+    @Test
+    fun resultActions_offerAShortcutItsAppsInfo() {
+        assertEquals(listOf(ResultAction.Open, ResultAction.AppInfo), resultActions(ResultKind.Shortcut, hasOwnerApp = true))
+    }
+
+    @Test
+    fun resultActions_offerAShortcutWithoutAnAppOnlyOpen() {
+        assertEquals(listOf(ResultAction.Open), resultActions(ResultKind.Shortcut, hasOwnerApp = false))
+    }
+
+    @Test
+    fun resultActions_offerASettingOnlyOpen() {
+        assertEquals(listOf(ResultAction.Open), resultActions(ResultKind.Setting, isFavorite = true, hasOwnerApp = true))
+    }
+
+    @Test
+    fun uninstallAction_coversEveryFlagCombination() {
+        assertEquals(ResultAction.Uninstall, uninstallAction(isSystemApp = false, isUpdatedSystemApp = false))
+        // The updated flag is only ever set on system apps; on its own it changes nothing.
+        assertEquals(ResultAction.Uninstall, uninstallAction(isSystemApp = false, isUpdatedSystemApp = true))
+        assertEquals(ResultAction.UninstallUpdates, uninstallAction(isSystemApp = true, isUpdatedSystemApp = true))
+        assertNull(uninstallAction(isSystemApp = true, isUpdatedSystemApp = false))
+    }
+
+    @Test
+    fun addTypedTags_keepsUnfinishedTextInTheField() {
+        assertEquals(TagInput(tags = listOf("work"), remainder = "ma"), addTypedTags(listOf("work"), "ma", commitAll = false))
+    }
+
+    @Test
+    fun addTypedTags_addsATagWhenACommaIsTyped() {
+        assertEquals(TagInput(tags = listOf("work", "mail"), remainder = ""), addTypedTags(listOf("work"), "mail,", commitAll = false))
+    }
+
+    @Test
+    fun addTypedTags_splitsAPastedList() {
+        assertEquals(
+            TagInput(tags = listOf("a", "b", "c"), remainder = " d"),
+            addTypedTags(emptyList(), "a, b,,c, d", commitAll = false),
+        )
+    }
+
+    @Test
+    fun addTypedTags_commitsTheRemainderOnDone() {
+        assertEquals(TagInput(tags = listOf("work", "mail"), remainder = ""), addTypedTags(listOf("work"), "  mail ", commitAll = true))
+    }
+
+    @Test
+    fun addTypedTags_ignoresABlankFieldOnDone() {
+        assertEquals(TagInput(tags = listOf("work"), remainder = ""), addTypedTags(listOf("work"), "   ", commitAll = true))
+    }
+
+    @Test
+    fun addTypedTags_skipsATagThatDiffersOnlyInCase() {
+        assertEquals(TagInput(tags = listOf("Work"), remainder = ""), addTypedTags(listOf("Work"), "work,", commitAll = false))
+    }
+
+    @Test
+    fun cleanTags_trimsDropsBlanksAndRepeats() {
+        assertEquals(listOf("Mail", "chat"), cleanTags(listOf(" Mail ", "", "  ", "mail", "chat", "CHAT")))
+    }
+}

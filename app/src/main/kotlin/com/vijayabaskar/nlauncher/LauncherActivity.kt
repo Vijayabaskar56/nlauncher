@@ -21,10 +21,12 @@ import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.SystemBarsEffect
 import com.vijayabaskar.nlauncher.theme.WallpaperBlurEffect
 import com.vijayabaskar.nlauncher.ui.AppCustomizeSheet
+import com.vijayabaskar.nlauncher.ui.AppResult
 import com.vijayabaskar.nlauncher.ui.LauncherScreen
 import com.vijayabaskar.nlauncher.ui.LauncherViewModel
 import com.vijayabaskar.nlauncher.ui.ResultActionPanel
 import com.vijayabaskar.nlauncher.ui.RowIcons
+import com.vijayabaskar.nlauncher.ui.settings.HiddenApps
 import com.vijayabaskar.nlauncher.ui.settings.SettingsScreen
 
 class LauncherActivity : ComponentActivity() {
@@ -46,6 +48,7 @@ class LauncherActivity : ComponentActivity() {
                         initialSection = viewModel.settingsSection,
                         onSettingsChange = viewModel::updateSettings,
                         onBack = viewModel::closeSettings,
+                        hiddenApps = rememberHiddenApps(viewModel, settings),
                     )
                 } else {
                     WallpaperBlurEffect(settings.theme.wallpaperBlurDp)
@@ -84,17 +87,38 @@ private data class IconReloadKey(
     val iconDay: Long,
 )
 
+/** How icons are drawn under the current settings and theme. */
 @Composable
-private fun Launcher(viewModel: LauncherViewModel, settings: LauncherSettings) {
-    val sections by viewModel.sections.collectAsStateWithLifecycle()
+private fun rememberIconStyle(settings: LauncherSettings): IconStyle {
     val colors = LauncherTheme.colors
-    val iconStyle = remember(settings.icons, colors) {
+    return remember(settings.icons, colors) {
         IconStyle(
             settings = settings.icons,
             themedBackgroundArgb = colors.backgroundSecondary.toArgb(),
             themedForegroundArgb = colors.accent.toArgb(),
         )
     }
+}
+
+/** The hidden apps that are still installed, with what the settings page needs to draw and unhide them. */
+@Composable
+private fun rememberHiddenApps(viewModel: LauncherViewModel, settings: LauncherSettings): HiddenApps {
+    val allApps by viewModel.allApps.collectAsStateWithLifecycle()
+    val iconStyle = rememberIconStyle(settings)
+    return remember(allApps, settings.hiddenApps, iconStyle) {
+        HiddenApps(
+            apps = allApps.filter { app -> app.id in settings.hiddenApps },
+            loadIcon = { app, sizePx -> viewModel.loadIcon(app, sizePx, iconStyle) },
+            cachedIcon = { app, sizePx -> viewModel.cachedIcon(app, sizePx, iconStyle) },
+            onUnhide = { app -> viewModel.setHidden(app, isHidden = false) },
+        )
+    }
+}
+
+@Composable
+private fun Launcher(viewModel: LauncherViewModel, settings: LauncherSettings) {
+    val sections by viewModel.sections.collectAsStateWithLifecycle()
+    val iconStyle = rememberIconStyle(settings)
     val iconReloadKey = IconReloadKey(
         style = iconStyle,
         appOverrides = settings.appOverrides,
@@ -129,9 +153,21 @@ private fun Launcher(viewModel: LauncherViewModel, settings: LauncherSettings) {
     )
 
     viewModel.actionTarget?.let { target ->
+        val targetAppId = (target as? AppResult)?.app?.id
         ResultActionPanel(
             result = target,
+            isFavorite = targetAppId in settings.favoriteApps,
+            tags = targetAppId?.let { id -> settings.appTags[id] }.orEmpty(),
+            loadSystemFlags = viewModel::systemFlags,
+            icons = rowIcons,
+            iconStyleKey = iconReloadKey,
+            onOpen = viewModel::launch,
+            onSetFavorite = viewModel::setFavorite,
+            onSaveTags = viewModel::setTags,
             onCustomize = viewModel::startCustomizing,
+            onHide = { app -> viewModel.setHidden(app, isHidden = true) },
+            onAppInfo = viewModel::openAppInfo,
+            onUninstall = viewModel::uninstall,
             onDismiss = viewModel::dismissActions,
         )
     }

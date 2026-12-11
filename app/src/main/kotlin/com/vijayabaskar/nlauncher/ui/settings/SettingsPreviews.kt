@@ -4,9 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.icons.IconPack
 import com.vijayabaskar.nlauncher.settings.CustomPalette
 import com.vijayabaskar.nlauncher.settings.IconSettings
@@ -22,6 +26,7 @@ import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 private const val PREVIEW_WIDTH_DP = 411
 private const val PREVIEW_HEIGHT_DP = 2400
 private const val EDITOR_HEIGHT_DP = 1400
+private const val HIDDEN_APPS_HEIGHT_DP = 600
 private const val OPAQUE = 1f
 
 private val previewDarkPalette = CustomPalette(
@@ -140,3 +145,47 @@ private fun ColorEditorLightPreview() {
         }
     }
 }
+
+private val previewHiddenApps = listOf("Camera", "Maps", "Chrome")
+
+@Composable
+private fun HiddenAppsPreview(mode: ThemeMode, labels: List<String>) {
+    val settings = previewSettings(mode)
+    NLauncherTheme(settings.theme) {
+        PreviewPage {
+            Column {
+                SettingsTopBar(title = stringResource(R.string.hidden_apps_title), onBack = {})
+                HiddenAppsList(
+                    items = labels,
+                    key = { label -> label },
+                    label = { label -> label },
+                    icon = { PreviewAppIcon() },
+                    onUnhide = {},
+                )
+            }
+        }
+    }
+}
+
+/** Stands in for an app icon, which previews cannot load. */
+@Composable
+private fun PreviewAppIcon() {
+    Box(
+        modifier = Modifier
+            .size(LauncherTheme.metrics.rowIconSize)
+            .clip(LauncherTheme.shapes.chip)
+            .background(LauncherTheme.colors.accent),
+    )
+}
+
+@Preview(name = "Hidden apps, dark", widthDp = PREVIEW_WIDTH_DP, heightDp = HIDDEN_APPS_HEIGHT_DP)
+@Composable
+private fun HiddenAppsDarkPreview() = HiddenAppsPreview(ThemeMode.Dark, previewHiddenApps)
+
+@Preview(name = "Hidden apps, light", widthDp = PREVIEW_WIDTH_DP, heightDp = HIDDEN_APPS_HEIGHT_DP)
+@Composable
+private fun HiddenAppsLightPreview() = HiddenAppsPreview(ThemeMode.Light, previewHiddenApps)
+
+@Preview(name = "Hidden apps, none", widthDp = PREVIEW_WIDTH_DP, heightDp = HIDDEN_APPS_HEIGHT_DP)
+@Composable
+private fun HiddenAppsEmptyPreview() = HiddenAppsPreview(ThemeMode.Dark, emptyList())
