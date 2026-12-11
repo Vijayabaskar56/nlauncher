@@ -2,7 +2,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { execFileSync } from 'node:child_process';
 import { afterEach, test } from '@e2e-dev/mobile';
-import type { Screen } from 'e2e';
+import type { App, Screen } from 'e2e';
 import { expect } from 'e2e';
 import { APP_ID, EMULATOR } from '../e2e.config';
 import { emulatorShell, startFresh } from './helpers';
@@ -85,20 +85,23 @@ afterEach(async () => {
   server = undefined;
 });
 
-/** Chrome's first-run screens appear once per emulator; the test answers them if they show. */
-async function passChromeFirstRun(screen: Screen): Promise<void> {
-  for (const answer of ['Use without an account', 'No thanks']) {
-    const button = screen.getByText(answer);
-    if (await button.isVisible()) await button.tap();
-  }
-}
-
-/** Opens the page in Chrome, starts the tone and comes back to the launcher. */
-async function playInChrome(app: Parameters<typeof startFresh>[0], screen: Screen, url: string): Promise<void> {
+/**
+ * Opens the page in Chrome, starts the tone and comes back to the launcher. Chrome's first-run
+ * screens show once per emulator: an account choice, then a notifications prompt a moment later.
+ */
+async function playInChrome(app: App, screen: Screen, url: string): Promise<void> {
   emulatorShell('am', 'start', '-a', 'android.intent.action.VIEW', '-d', url, CHROME);
   const start = screen.getByRole('button', START_BUTTON);
-  await expect(start.or(screen.getByText('Use without an account'))).toBeVisible({ timeout: 30_000 });
-  await passChromeFirstRun(screen);
+  const noAccount = screen.getByText('Use without an account');
+  const noNotifications = screen.getByText('No thanks');
+
+  await expect(start.or(noAccount)).toBeVisible({ timeout: 30_000 });
+  if (await noAccount.isVisible()) {
+    await noAccount.tap();
+    await expect(start.or(noNotifications)).toBeVisible({ timeout: 20_000 });
+  }
+  if (await noNotifications.isVisible()) await noNotifications.tap();
+
   await expect(start).toBeVisible({ timeout: 20_000 });
   await start.tap();
   await app.open();
@@ -124,6 +127,12 @@ test('the media card shows what plays, drives the player and leaves when it stop
   await screen.getByLabel('Previous track').tap();
   await expect(screen.getByText('Went Back')).toBeVisible();
 
-  emulatorShell('am', 'force-stop', CHROME);
+  // Chrome names no player screen for its session, so a tap on the card opens Chrome, on its
+  // latest tab: the page. Closing that tab ends the session and leaves no tab behind.
+  await screen.getByText('Went Back').tap();
+  await screen.getByLabel(/^See \d+ tabs?$/).longPress({ duration: 900 });
+  await screen.getByText('Close tab').tap();
+  await app.open();
   await expect(screen.getByText('Went Back')).toHaveCount(0);
+  await expect(screen.getByRole('heading', 'Applications')).toBeVisible();
 });

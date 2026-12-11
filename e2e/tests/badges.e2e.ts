@@ -1,5 +1,5 @@
 import { afterEach, test } from '@e2e-dev/mobile';
-import type { Screen } from 'e2e';
+import type { App, Screen } from 'e2e';
 import { expect } from 'e2e';
 import { APP_ID } from '../e2e.config';
 import { emulatorConsole, emulatorShell, searchField, startFresh } from './helpers';
@@ -57,7 +57,7 @@ async function openNotificationSettings(screen: Screen): Promise<void> {
 }
 
 /** Opens the launcher with access granted and Messages showing a notification, filtered to its row. */
-async function startWithMessagesNotification(app: Parameters<typeof startFresh>[0], screen: Screen): Promise<void> {
+async function startWithMessagesNotification(app: App, screen: Screen): Promise<void> {
   enableMessages();
   await startFresh(app, screen);
   grantNotificationAccess();
@@ -69,6 +69,8 @@ async function startWithMessagesNotification(app: Parameters<typeof startFresh>[
 test('a notification badges its app, and the badge clears with the notification', async ({ app, screen }) => {
   await startWithMessagesNotification(app, screen);
   await expect(screen.getByLabel(BADGE, { exact: false })).toBeVisible({ timeout: 20_000 });
+  // The badge adds to the row; its label still finds it.
+  await expect(screen.getByText('Messages')).toBeVisible();
 
   clearMessagesNotifications();
   await expect(screen.getByLabel(BADGE, { exact: false })).toHaveCount(0);
