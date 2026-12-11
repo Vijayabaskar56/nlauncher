@@ -58,8 +58,11 @@ internal class MediaTracker(context: Context, private val listener: ComponentNam
     }
 
     private fun publish() {
-        val candidates = controllers.mapIndexed { index, controller -> controller.candidate(index) }
-        val chosen = chooseSession(candidates)?.let { candidate -> controllers[candidate.id] }
+        // Each read is a call into the player's process, and the metadata carries the artwork,
+        // so every session is read once here and the snapshot used throughout.
+        val snapshots = controllers.map { controller -> SessionSnapshot(controller, controller.metadata, controller.playbackState) }
+        val candidates = snapshots.mapIndexed { index, snapshot -> snapshot.candidate(index) }
+        val chosen = chooseSession(candidates)?.let { candidate -> snapshots[candidate.id] }
         if (chosen == null) {
             NotificationState.publishMedia(nowPlaying = null, onCommand = null)
             return
@@ -68,37 +71,48 @@ internal class MediaTracker(context: Context, private val listener: ComponentNam
     }
 }
 
-private fun MediaController.candidate(index: Int) = SessionCandidate(
-    id = index,
-    status = playbackState.status(),
-    lastUpdatedAt = playbackState?.lastPositionUpdateTime ?: 0L,
-    hasTitle = !metadata?.title().isNullOrBlank(),
-)
+/** One read of a session's metadata and state. */
+private class SessionSnapshot(
+    val controller: MediaController,
+    val metadata: MediaMetadata?,
+    val playbackState: PlaybackState?,
+) {
+    val status: PlaybackStatus = playbackState.status()
+    val title: String? = metadata?.title()
 
-private fun MediaController.nowPlaying(): NowPlaying {
-    val isPlaying = playbackState.status() == PlaybackStatus.Playing
-    return NowPlaying(
-        title = metadata?.title().orEmpty(),
-        artist = metadata?.artist(),
-        packageName = packageName,
-        artwork = metadata?.let { meta ->
-            meta.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
-                ?: meta.getBitmap(MediaMetadata.METADATA_KEY_ART)
-                ?: meta.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
-        },
-        isPlaying = isPlaying,
-        controls = controlsFor(playbackState.sessionActions(), isPlaying),
-        sessionActivity = sessionActivity,
+    fun candidate(index: Int) = SessionCandidate(
+        id = index,
+        status = status,
+        lastUpdatedAt = playbackState?.lastPositionUpdateTime ?: 0L,
+        hasTitle = !title.isNullOrBlank(),
     )
-}
 
-private fun MediaController.send(command: MediaCommand) {
-    val controls = transportControls
-    when (command) {
-        MediaCommand.Previous -> controls.skipToPrevious()
-        MediaCommand.Next -> controls.skipToNext()
-        MediaCommand.PlayPause ->
-            if (playbackState.status() == PlaybackStatus.Playing) controls.pause() else controls.play()
+    fun nowPlaying(): NowPlaying {
+        val isPlaying = status == PlaybackStatus.Playing
+        return NowPlaying(
+            title = title.orEmpty(),
+            artist = metadata?.artist(),
+            packageName = controller.packageName,
+            artwork = metadata?.let { meta ->
+                meta.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
+                    ?: meta.getBitmap(MediaMetadata.METADATA_KEY_ART)
+                    ?: meta.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON)
+            },
+            isPlaying = isPlaying,
+            controls = controlsFor(playbackState.sessionActions(), isPlaying),
+            sessionActivity = controller.sessionActivity,
+        )
+    }
+
+    /** Reads the state afresh: the card's button may come long after this snapshot. */
+    fun send(command: MediaCommand) {
+        val controls = controller.transportControls
+        when (command) {
+            MediaCommand.Previous -> controls.skipToPrevious()
+            MediaCommand.Next -> controls.skipToNext()
+            MediaCommand.PlayPause ->
+                if (controller.playbackState.status() == PlaybackStatus.Playing) controls.pause() else controls.play()
+        }
     }
 }
 
