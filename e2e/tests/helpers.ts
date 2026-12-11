@@ -15,8 +15,11 @@ export function emulatorConsole(...args: string[]): string {
 
 /** The window that holds input focus, such as `NotificationShade` or `<package>/<activity>`. */
 export function focusedWindow(): string {
-  const windows = emulatorShell('dumpsys', 'window', 'windows');
-  return /mCurrentFocus=Window\{\S+ u\d+ ([^}]+)\}/.exec(windows)?.[1] ?? '';
+  // `dumpsys window windows` leaves the focus line out on Android 16; the full dump has it.
+  const windows = emulatorShell('dumpsys', 'window');
+  const focus = /mCurrentFocus=Window\{\S+ u\d+ ([^}]+)\}/.exec(windows)?.[1];
+  if (focus === undefined) throw new Error('dumpsys window reported no focused window');
+  return focus;
 }
 
 /**
