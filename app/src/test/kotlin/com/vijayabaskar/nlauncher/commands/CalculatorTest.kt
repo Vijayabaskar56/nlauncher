@@ -40,6 +40,20 @@ class CalculatorTest {
     }
 
     @Test
+    fun wordsMadeOfConstantAndFunctionNamesAreNotSums() {
+        listOf(
+            "ee", "pie", "e e", "pi e", "epi", "pipe", "eee", "log", "sin", "abs", "ln", "tan", "cos", "sqrt", "round",
+            "floor", "ceil", "sine", "logs", "x", "xe", "exe", "e x e", "pixel", "e!", "pi!", "e%", "π e",
+        ).forEach(::assertNotASum)
+    }
+
+    @Test
+    fun bracketsAndRootsMakeASumWithoutADigit() {
+        assertAnswer("0", "sin(pi)")
+        assertAnswer("1", "ln(e)")
+    }
+
+    @Test
     fun incompleteInputIsNotASum() {
         listOf("12*", "(3+4", "1 +", "sqrt(", "sqrt", "5.", "20% of", "3+4)", "2^", "√", "()", "2 ()").forEach(::assertNotASum)
     }

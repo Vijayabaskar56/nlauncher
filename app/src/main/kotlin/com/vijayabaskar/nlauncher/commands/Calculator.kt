@@ -18,6 +18,7 @@ import kotlin.math.tan
  *
  * The same text also searches app names, so this answers only when the whole query parses and
  * applies at least one operator or function: `2048`, `pi`, `7zip`, `mp3` and `12*` are all null.
+ * Letters alone are never a sum, even when they spell constants: `e e` and `pi e` are words.
  */
 fun calculate(query: String): Calculation? = SumCalculator.calculate(query)
 
@@ -28,6 +29,12 @@ fun calculate(query: String): Calculation? = SumCalculator.calculate(query)
 private object SumCalculator {
     /** Longer input is not a sum anyone types into a launcher; refusing it bounds all the work below. */
     private const val MAX_QUERY_LENGTH = 256
+
+    /**
+     * A sum holds a digit, a bracket or a root sign. Without one the query is words, and words made
+     * of constant names (`e e`, `pi e`, `e x e`) would otherwise multiply into an answer.
+     */
+    private const val GROUPING_MARKS = "()√"
 
     /**
      * How deep parentheses, signs, roots and `^` chains may nest, keeping recursion far from the stack
@@ -84,6 +91,7 @@ private object SumCalculator {
     fun calculate(query: String): Calculation? {
         val trimmed = query.trim()
         if (trimmed.isEmpty() || trimmed.length > MAX_QUERY_LENGTH) return null
+        if (trimmed.none { char -> char.isAsciiDigit() || char in GROUPING_MARKS }) return null
         return try {
             val parser = Parser(tokenize(trimmed))
             val sum = parser.parseWhole()
