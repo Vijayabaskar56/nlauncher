@@ -8,6 +8,17 @@ export function emulatorShell(...args: string[]): string {
   return execFileSync('adb', ['-s', EMULATOR, 'shell', ...args], { encoding: 'utf8' });
 }
 
+/** Sends a command to the pinned emulator's console, such as `sms send <number> <text>`. */
+export function emulatorConsole(...args: string[]): string {
+  return execFileSync('adb', ['-s', EMULATOR, 'emu', ...args], { encoding: 'utf8' });
+}
+
+/** The window that holds input focus, such as `NotificationShade` or `<package>/<activity>`. */
+export function focusedWindow(): string {
+  const windows = emulatorShell('dumpsys', 'window', 'windows');
+  return /mCurrentFocus=Window\{\S+ u\d+ ([^}]+)\}/.exec(windows)?.[1] ?? '';
+}
+
 /**
  * Removes every task whose root activity belongs to `pkg`. A launch whose
  * intent matches a task's root brings that task to the front as it was left,
