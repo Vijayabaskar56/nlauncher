@@ -13,9 +13,10 @@ test('a tag added in the tag editor finds the app', async ({ app, screen }) => {
   await rowTitle(screen, 'Files').longPress();
   await screen.getByText('Edit tags').tap();
 
-  // Save commits the typed tag along with any already added.
   const tagField = screen.getByPlaceholder('New tag. Separate tags with commas.');
   await tagField.fill('zorbleq');
+  await screen.getByRole('group', 'Add tag').tap();
+  await expect(screen.getByRole('group', 'Remove tag zorbleq')).toBeVisible();
   await screen.getByText('Save').tap();
   await expect(tagField).toBeHidden();
 
