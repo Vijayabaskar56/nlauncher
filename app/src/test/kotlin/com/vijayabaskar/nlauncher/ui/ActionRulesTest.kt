@@ -59,6 +59,16 @@ class ActionRulesTest {
     }
 
     @Test
+    fun resultActions_offerAnAnswerOnlyCopy() {
+        assertEquals(listOf(ResultAction.Copy), resultActions(ActionTargetKind.Answer))
+    }
+
+    @Test
+    fun resultActions_offerAWebRowOnlyOpen() {
+        assertEquals(listOf(ResultAction.Open), resultActions(ActionTargetKind.Web))
+    }
+
+    @Test
     fun uninstallAction_coversEveryFlagCombination() {
         assertEquals(ResultAction.Uninstall, uninstallAction(isSystemApp = false, isUpdatedSystemApp = false))
         // The updated flag is only ever set on system apps; on its own it changes nothing.

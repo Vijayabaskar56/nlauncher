@@ -58,6 +58,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.commands.Calculation
+import com.vijayabaskar.nlauncher.commands.Conversion
+import com.vijayabaskar.nlauncher.commands.OpenLink
+import com.vijayabaskar.nlauncher.commands.WebSearch
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 
 /** Gap between a result row's fill and the screen edge. */
@@ -258,7 +262,9 @@ private fun sectionTitle(kind: ResultSectionKind): Int = when (kind) {
     ResultSectionKind.Favorites -> R.string.launcher_section_favorites
     ResultSectionKind.Suggested -> R.string.launcher_section_suggested
     ResultSectionKind.Applications -> R.string.launcher_section_applications
+    ResultSectionKind.Answer -> R.string.launcher_section_answer
     ResultSectionKind.Results -> R.string.launcher_section_results
+    ResultSectionKind.Web -> R.string.launcher_section_web
 }
 
 private const val SECTION_HEADER_CONTENT_TYPE = "section-header"
@@ -294,7 +300,7 @@ private fun ResultRow(
     val colors = LauncherTheme.colors
     val metrics = LauncherTheme.metrics
     val actionsLabel = stringResource(R.string.launcher_show_actions)
-    val openLabel = stringResource(R.string.launcher_open)
+    val openLabel = stringResource(launchVerb(result))
 
     Row(
         modifier = modifier
@@ -324,17 +330,7 @@ private fun ResultRow(
             .padding(horizontal = metrics.rowHorizontalPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (result is SettingResult) {
-            SettingRowIcon(setting = result.setting, size = metrics.rowIconSize)
-        } else {
-            AsyncIcon(
-                key = Pair(result.id, iconStyleKey),
-                size = metrics.rowIconSize,
-                load = { sizePx -> icons.load(result, sizePx) },
-                cached = { sizePx -> icons.cached(result, sizePx) },
-                lastShown = { icons.lastShown(result) },
-            )
-        }
+        ResultIcon(result = result, size = metrics.rowIconSize, icons = icons, iconStyleKey = iconStyleKey)
         Spacer(modifier = Modifier.width(metrics.rowIconGap))
         Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -371,6 +367,27 @@ private fun kindLabel(result: LauncherResult): Int = when (result) {
     is AppResult -> R.string.launcher_kind_application
     is ShortcutResult -> R.string.launcher_kind_shortcut
     is SettingResult -> R.string.launcher_kind_setting
+    is CommandResult -> when (result.command) {
+        is Calculation -> R.string.launcher_kind_calculator
+        is Conversion -> R.string.launcher_kind_conversion
+        is WebSearch -> R.string.launcher_kind_web_search
+        is OpenLink -> R.string.launcher_kind_link
+    }
+}
+
+/** The word for what tapping a row does: an answer is copied and a web search searched, the rest are opened. */
+private fun launchVerb(result: LauncherResult): Int = when ((result as? CommandResult)?.command) {
+    is Calculation, is Conversion -> R.string.launcher_copy
+    is WebSearch -> R.string.launcher_search_web
+    is OpenLink, null -> R.string.launcher_open
+}
+
+/** What the launch button does to [result], in full, for a screen reader. */
+@Composable
+private fun launchDescription(result: LauncherResult): String = when (val command = (result as? CommandResult)?.command) {
+    is Calculation, is Conversion -> stringResource(R.string.launcher_copy_answer, result.title)
+    is WebSearch -> stringResource(R.string.launcher_search_web_for, command.engineName, command.terms)
+    is OpenLink, null -> stringResource(R.string.launcher_open_app, result.title)
 }
 
 /** [title] with the parts the query matched picked out in [highlightColor]. */
@@ -433,7 +450,7 @@ private fun OpenAction(
 ) {
     val colors = LauncherTheme.colors
     val metrics = LauncherTheme.metrics
-    val description = stringResource(R.string.launcher_open_app, result.title)
+    val description = launchDescription(result)
 
     Row(
         modifier = modifier
@@ -451,7 +468,7 @@ private fun OpenAction(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
-            text = stringResource(R.string.launcher_open),
+            text = stringResource(launchVerb(result)),
             style = LauncherTheme.typography.title,
             color = colors.text,
             maxLines = 1,

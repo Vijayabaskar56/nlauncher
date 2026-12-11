@@ -39,3 +39,17 @@ data class OpenLink(
     /** The address as shown in the list, without its scheme. */
     val display: String,
 ) : Command
+
+/** The commands a query asks for, placed where the list shows them. */
+data class QueryCommands(
+    /** Shown above everything the search found. Null when the query is neither a sum nor a conversion. */
+    val answer: Command?,
+    /** Shown below everything the search found: a typed address first, then the web search. */
+    val web: List<Command>,
+)
+
+/** Every command [query] asks for. A blank query asks for none. */
+fun commandsFor(query: String): QueryCommands = QueryCommands(
+    answer = calculate(query) ?: convertUnits(query),
+    web = listOfNotNull(linkIn(query), webSearch(query)),
+)

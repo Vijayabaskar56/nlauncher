@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Command rows: answers worked out from the query, and what it can open on the web -->
+    <string name="launcher_section_answer">Answer</string>
+    <string name="launcher_section_web">Web</string>
+    <string name="launcher_kind_calculator">Calculator</string>
+    <string name="launcher_kind_conversion">Conversion</string>
+    <string name="launcher_kind_web_search">Web search</string>
+    <string name="launcher_kind_link">Link</string>
+    <string name="launcher_copy">Copy</string>
+    <string name="launcher_copy_answer">Copy %1$s</string>
+    <string name="launcher_search_web">Search</string>
+    <string name="launcher_search_web_for">Search %1$s for %2$s</string>
+    <string name="action_copy">Copy</string>
+    <string name="command_copied">Copied %1$s</string>
+    <string name="command_link_unavailable">No app can open this link</string>
+</resources>

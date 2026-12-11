@@ -3,11 +3,22 @@ package com.vijayabaskar.nlauncher.ui
 import java.util.Locale
 
 /** What kind of row the action panel was opened on. */
-enum class ActionTargetKind { App, Shortcut, Setting }
+enum class ActionTargetKind {
+    App,
+    Shortcut,
+    Setting,
+
+    /** A sum or a conversion, whose row copies its answer. */
+    Answer,
+
+    /** A web search or a typed address, whose row opens the browser. */
+    Web,
+}
 
 /** One entry of the action panel, in the order the panel lists them. */
 enum class ResultAction {
     Open,
+    Copy,
     AddToFavourites,
     RemoveFromFavourites,
     EditTags,
@@ -24,8 +35,8 @@ enum class ResultAction {
  * The actions the panel offers for a row.
  *
  * An app gets the full set. A shortcut can be opened, and its app's details shown when the shortcut
- * has an app in the list ([hasOwnerApp]). A setting can only be opened. The uninstall entry follows
- * [uninstallAction].
+ * has an app in the list ([hasOwnerApp]). A setting, a web search and a typed address can only be
+ * opened, and an answer only copied. The uninstall entry follows [uninstallAction].
  */
 fun resultActions(
     kind: ActionTargetKind,
@@ -34,7 +45,8 @@ fun resultActions(
     isSystemApp: Boolean = false,
     isUpdatedSystemApp: Boolean = false,
 ): List<ResultAction> = when (kind) {
-    ActionTargetKind.Setting -> listOf(ResultAction.Open)
+    ActionTargetKind.Setting, ActionTargetKind.Web -> listOf(ResultAction.Open)
+    ActionTargetKind.Answer -> listOf(ResultAction.Copy)
     ActionTargetKind.Shortcut -> if (hasOwnerApp) listOf(ResultAction.Open, ResultAction.AppInfo) else listOf(ResultAction.Open)
     ActionTargetKind.App -> listOfNotNull(
         ResultAction.Open,

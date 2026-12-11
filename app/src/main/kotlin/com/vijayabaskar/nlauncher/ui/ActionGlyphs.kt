@@ -13,6 +13,20 @@ internal object ActionGlyphs {
         lineTo(17f, 15f)
     }
 
+    /** Two sheets, one behind the other. */
+    val Copy: ImageVector = glyph("action-copy") {
+        moveTo(9f, 9f)
+        lineTo(19f, 9f)
+        lineTo(19f, 20f)
+        lineTo(9f, 20f)
+        close()
+        moveTo(15f, 9f)
+        lineTo(15f, 4f)
+        lineTo(5f, 4f)
+        lineTo(5f, 15f)
+        lineTo(9f, 15f)
+    }
+
     val Favourite: ImageVector = glyph("action-favourite") { star() }
 
     /** The star struck through, so removing reads differently from adding at a glance. */

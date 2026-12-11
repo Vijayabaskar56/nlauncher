@@ -15,6 +15,12 @@ import com.vijayabaskar.nlauncher.apps.AppSystemFlags
 import com.vijayabaskar.nlauncher.apps.AppShortcut
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.apps.ShortcutRepository
+import com.vijayabaskar.nlauncher.commands.Calculation
+import com.vijayabaskar.nlauncher.commands.Command
+import com.vijayabaskar.nlauncher.commands.Conversion
+import com.vijayabaskar.nlauncher.commands.OpenLink
+import com.vijayabaskar.nlauncher.commands.WebSearch
+import com.vijayabaskar.nlauncher.commands.commandsFor
 import com.vijayabaskar.nlauncher.icons.IconPack
 import com.vijayabaskar.nlauncher.icons.IconStyle
 import com.vijayabaskar.nlauncher.icons.LauncherIconSource
@@ -31,6 +37,7 @@ import com.vijayabaskar.nlauncher.settings.SettingsRepository
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.settingsearch.SettingTarget
 import com.vijayabaskar.nlauncher.settingsearch.SettingsCatalog
+import com.vijayabaskar.nlauncher.system.SystemActions
 import com.vijayabaskar.nlauncher.usage.DataStoreUsageRepository
 import com.vijayabaskar.nlauncher.usage.UsageRepository
 import java.time.LocalDate
@@ -75,6 +82,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     private val usageRepository: UsageRepository = DataStoreUsageRepository.getInstance(application)
     private val settingsCatalog = SettingsCatalog(application)
+    private val systemActions = SystemActions(application)
 
     // These listen for package changes until closed, so they live exactly as long as this view model.
     private val iconSource = LauncherIconSource(application)
@@ -186,7 +194,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         query = ""
     }
 
-    /** Opens [result] and remembers that the user picked it for what they typed. */
+    /**
+     * Opens [result] and remembers that the user picked it for what they typed. A command is run
+     * and not remembered: it is worked out from the query, so there is nothing to rank next time.
+     */
     fun launch(result: LauncherResult) {
         val typed = query
         when (result) {
@@ -196,9 +207,22 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 is SettingTarget.System -> settingsCatalog.open(target)
                 is SettingTarget.Launcher -> openSettings(target.section)
             }
+            is CommandResult -> {
+                run(result.command)
+                return
+            }
         }
         viewModelScope.launch {
             usageRepository.update { history -> history.recordingLaunch(result.id, typed, System.currentTimeMillis()) }
+        }
+    }
+
+    private fun run(command: Command) {
+        when (command) {
+            is Calculation -> systemActions.copy(command.answer)
+            is Conversion -> systemActions.copy(command.answer)
+            is WebSearch -> systemActions.openLink(command.url)
+            is OpenLink -> systemActions.openLink(command.url)
         }
     }
 
@@ -292,21 +316,21 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     suspend fun loadRowIcon(result: LauncherResult, sizePx: Int, style: IconStyle): ImageBitmap? = when (result) {
         is AppResult -> loadIcon(result.app, sizePx, style)
         is ShortcutResult -> shortcutRepository.loadIcon(result.shortcut, sizePx)
-        is SettingResult -> null
+        is SettingResult, is CommandResult -> null
     }
 
     /** [loadRowIcon]'s result if it is in memory; cheap enough to call while composing. */
     fun cachedRowIcon(result: LauncherResult, sizePx: Int, style: IconStyle): ImageBitmap? = when (result) {
         is AppResult -> cachedIcon(result.app, sizePx, style)
         is ShortcutResult -> shortcutRepository.cachedIcon(result.shortcut, sizePx)
-        is SettingResult -> null
+        is SettingResult, is CommandResult -> null
     }
 
     /** What a row shows while its own icon loads. A shortcut borrows its app's icon, so its row is never blank. */
     fun lastShownRowIcon(result: LauncherResult): ImageBitmap? = when (result) {
         is AppResult -> lastShownIcon(result.app)
         is ShortcutResult -> result.app?.let(::lastShownIcon)
-        is SettingResult -> null
+        is SettingResult, is CommandResult -> null
     }
 
     /**
@@ -413,10 +437,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         query: String,
     ): List<ResultSection> {
         val matches = search(candidates, query, history, nowMs = System.currentTimeMillis())
-        if (matches.isEmpty()) return emptyList()
+        val commands = commandsFor(query)
         return listOf(
+            ResultSection(ResultSectionKind.Answer, listOfNotNull(commands.answer).map(::CommandResult)),
             ResultSection(ResultSectionKind.Results, matches.map { match -> match.item.withHighlights(match.labelHighlights) }),
-        )
+            ResultSection(ResultSectionKind.Web, commands.web.map(::CommandResult)),
+        ).filter { section -> section.results.isNotEmpty() }
     }
 
     /**
@@ -457,6 +483,7 @@ private fun LauncherResult.withHighlights(highlights: List<IntRange>): LauncherR
     is AppResult -> copy(titleHighlights = highlights)
     is ShortcutResult -> copy(titleHighlights = highlights)
     is SettingResult -> copy(titleHighlights = highlights)
+    is CommandResult -> this
 }
 
 private fun List<InstalledApp>.withOverriddenLabels(overrides: Map<String, AppOverride>): List<InstalledApp> {

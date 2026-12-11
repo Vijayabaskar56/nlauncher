@@ -49,6 +49,10 @@ import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.AppSystemFlags
 import com.vijayabaskar.nlauncher.apps.InstalledApp
+import com.vijayabaskar.nlauncher.commands.Calculation
+import com.vijayabaskar.nlauncher.commands.Conversion
+import com.vijayabaskar.nlauncher.commands.OpenLink
+import com.vijayabaskar.nlauncher.commands.WebSearch
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import kotlinx.coroutines.launch
 
@@ -107,6 +111,10 @@ fun ResultActionPanel(
             )
             is ShortcutResult -> resultActions(ActionTargetKind.Shortcut, hasOwnerApp = result.app != null)
             is SettingResult -> resultActions(ActionTargetKind.Setting)
+            is CommandResult -> when (result.command) {
+                is Calculation, is Conversion -> resultActions(ActionTargetKind.Answer)
+                is WebSearch, is OpenLink -> resultActions(ActionTargetKind.Web)
+            }
         }
     }
     ActionSheet(
@@ -171,7 +179,8 @@ private fun ActionSheet(
     fun perform(action: ResultAction) {
         val app = result.ownerApp()
         when (action) {
-            ResultAction.Open -> {
+            // Copying is what opening an answer's row does, so both run the row.
+            ResultAction.Open, ResultAction.Copy -> {
                 onOpen(result)
                 onDismiss()
             }
@@ -219,17 +228,7 @@ private fun ActionSheet(
                 onAction = ::perform,
                 icon = {
                     val metrics = LauncherTheme.metrics
-                    if (result is SettingResult) {
-                        SettingRowIcon(setting = result.setting, size = metrics.rowIconSize)
-                    } else {
-                        AsyncIcon(
-                            key = Pair(result.id, iconStyleKey),
-                            size = metrics.rowIconSize,
-                            load = { sizePx -> icons.load(result, sizePx) },
-                            cached = { sizePx -> icons.cached(result, sizePx) },
-                            lastShown = { icons.lastShown(result) },
-                        )
-                    }
+                    ResultIcon(result = result, size = metrics.rowIconSize, icons = icons, iconStyleKey = iconStyleKey)
                 },
             )
         }
@@ -240,7 +239,7 @@ private fun ActionSheet(
 private fun LauncherResult.ownerApp(): InstalledApp? = when (this) {
     is AppResult -> app
     is ShortcutResult -> app
-    is SettingResult -> null
+    is SettingResult, is CommandResult -> null
 }
 
 /**
@@ -386,6 +385,7 @@ private fun ActionRow(action: ResultAction, onClick: () -> Unit) {
 @StringRes
 private fun ResultAction.label(): Int = when (this) {
     ResultAction.Open -> R.string.action_open
+    ResultAction.Copy -> R.string.action_copy
     ResultAction.AddToFavourites -> R.string.action_add_favourite
     ResultAction.RemoveFromFavourites -> R.string.action_remove_favourite
     ResultAction.EditTags -> R.string.action_edit_tags
@@ -398,6 +398,7 @@ private fun ResultAction.label(): Int = when (this) {
 
 private fun ResultAction.glyph(): ImageVector = when (this) {
     ResultAction.Open -> ActionGlyphs.Open
+    ResultAction.Copy -> ActionGlyphs.Copy
     ResultAction.AddToFavourites -> ActionGlyphs.Favourite
     ResultAction.RemoveFromFavourites -> ActionGlyphs.Unfavourite
     ResultAction.EditTags -> ActionGlyphs.Tag
