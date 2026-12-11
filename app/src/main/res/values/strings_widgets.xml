@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Widgets: app widgets on the home list -->
+    <string name="settings_section_widgets">Widgets</string>
+    <string name="widgets_none">No widgets on the home list yet</string>
+    <string name="widgets_add">Add widget</string>
+    <string name="widgets_add_description">Choose from the widgets your apps offer</string>
+    <string name="widgets_missing">Widget no longer available</string>
+    <string name="widgets_height">Height</string>
+    <string name="widgets_move_up">Up</string>
+    <string name="widgets_move_down">Down</string>
+    <string name="widgets_remove">Remove</string>
+    <!-- Spoken for the move and remove buttons, which show only a verb. %1$s is the widget's name. -->
+    <string name="widgets_move_up_spoken">Move %1$s up</string>
+    <string name="widgets_move_down_spoken">Move %1$s down</string>
+    <string name="widgets_remove_spoken">Remove %1$s</string>
+
+    <!-- The picker -->
+    <string name="widgets_picker_title">Add widget</string>
+    <string name="widgets_picker_loading">Loading widgets…</string>
+    <string name="widgets_picker_empty">No app on this phone offers a widget</string>
+    <!-- A widget's size on a home-screen grid: %1$d columns by %2$d rows. -->
+    <string name="widgets_picker_cells">%1$d × %2$d</string>
+    <string name="widgets_picker_cells_spoken">%1$d by %2$d cells</string>
+    <!-- After an app's name, for its widgets in the work profile. -->
+    <string name="widgets_picker_work">%1$s (work)</string>
+</resources>
