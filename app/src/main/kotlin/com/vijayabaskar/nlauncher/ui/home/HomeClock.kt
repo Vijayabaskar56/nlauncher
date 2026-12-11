@@ -11,10 +11,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -82,11 +80,13 @@ private fun formatterFor(locale: Locale, skeleton: String): DateTimeFormatter =
  */
 @Composable
 private fun currentMinute(context: Context): ZonedDateTime {
-    var now by remember { mutableStateOf(ZonedDateTime.now()) }
+    // A plain state, not a delegated var: HotSwan's interpreter drops the accessor a delegated var
+    // needs when the receiver below writes it, and the debug build crashed on every minute tick.
+    val now = remember { mutableStateOf(ZonedDateTime.now()) }
     DisposableEffect(context) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                now = ZonedDateTime.now()
+                now.value = ZonedDateTime.now()
             }
         }
         val filter = IntentFilter().apply {
@@ -96,8 +96,8 @@ private fun currentMinute(context: Context): ZonedDateTime {
         }
         context.registerReceiver(receiver, filter)
         // The minute may have turned between the first read and the registration.
-        now = ZonedDateTime.now()
+        now.value = ZonedDateTime.now()
         onDispose { context.unregisterReceiver(receiver) }
     }
-    return now
+    return now.value
 }
