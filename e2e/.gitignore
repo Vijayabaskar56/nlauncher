@@ -1,0 +1,14 @@
+node_modules/
+# Run output: reports, traces, screenshots, videos and caches.
+.e2e/
+e2e-report/
+e2e-results/
+test-results/
+reports/
+traces/
+screenshots/
+videos/
+*.mp4
+*.webm
+*.png
+*.zip
