@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vijayabaskar.nlauncher.icons.IconStyle
 import com.vijayabaskar.nlauncher.notifications.NotificationState
@@ -39,23 +40,35 @@ import com.vijayabaskar.nlauncher.ui.home.rememberMediaItem
 import com.vijayabaskar.nlauncher.ui.home.rememberWidgetItems
 import com.vijayabaskar.nlauncher.ui.settings.HiddenApps
 import com.vijayabaskar.nlauncher.ui.settings.SettingsScreen
+import com.vijayabaskar.nlauncher.widgets.LocalWidgetAdder
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
+import com.vijayabaskar.nlauncher.widgets.WidgetAdder
 import com.vijayabaskar.nlauncher.widgets.WidgetHost
+import com.vijayabaskar.nlauncher.widgets.adding
+import com.vijayabaskar.nlauncher.widgets.applyingReconciliation
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 class LauncherActivity : ComponentActivity() {
     private val viewModel: LauncherViewModel by viewModels()
 
     /** Built in onCreate: the host needs the activity's context, which a field initialiser runs before. */
     private lateinit var widgetHost: WidgetHost
+    private lateinit var widgetAdder: WidgetAdder
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         widgetHost = WidgetHost(this)
+        widgetAdder = WidgetAdder(this, widgetHost) { placed ->
+            viewModel.updateSettings { current -> current.copy(home = current.home.copy(widgets = current.home.widgets.adding(placed))) }
+        }
+        reconcileWidgets()
         enableEdgeToEdge()
         setContent {
             // Until the stored settings are read only the wallpaper shows, never the wrong theme.
             val settings = viewModel.settings.collectAsStateWithLifecycle().value ?: return@setContent
-            CompositionLocalProvider(LocalWidgetHost provides widgetHost) {
+            CompositionLocalProvider(LocalWidgetHost provides widgetHost, LocalWidgetAdder provides widgetAdder) {
                 NLauncherTheme(settings.theme) {
                     SystemBarsEffect()
                     if (viewModel.isSettingsOpen) {
@@ -75,6 +88,29 @@ class LauncherActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /**
+     * Once per activity, against the first stored settings: an unread list would look empty and
+     * free every widget. Not in onStart, which also runs on return from the bind prompt and the
+     * configure screen; the add in progress is left out besides.
+     */
+    private fun reconcileWidgets() {
+        lifecycleScope.launch {
+            val stored = viewModel.settings.filterNotNull().first().home.widgets
+            val outcome = widgetHost.reconcile(stored, widgetAdder.pendingIds)
+            if (!outcome.changesList) return@launch
+            viewModel.updateSettings { current ->
+                val widgets = current.home.widgets.applyingReconciliation(outcome.rebound, outcome.dropped)
+                current.copy(home = current.home.copy(widgets = widgets))
+            }
+        }
+    }
+
+    @Deprecated("The widget configure screen can only report here; see WidgetAdder.")
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (!widgetAdder.onActivityResult(requestCode, resultCode)) super.onActivityResult(requestCode, resultCode, data)
     }
 
     override fun onStart() {

@@ -5,17 +5,31 @@ import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
+import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
+import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Bundle
+import android.os.UserHandle
+import android.os.UserManager
 import android.util.SizeF
 import android.view.ViewGroup
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.vijayabaskar.nlauncher.settings.PlacedWidget
 
 /** The launcher's host id with the system. Any constant works; it only has to stay the same. */
 private const val HOST_ID = 0x4E4C
 
 /** A widget's size in dp, as the widget is told it. */
 data class WidgetSizeDp(val widthDp: Int, val heightDp: Int)
+
+/** A provider the picker offers, with the system's record of it for binding and drawing. */
+class AvailableWidget(val option: WidgetOption, val info: AppWidgetProviderInfo)
+
+/** What reconciling changed in the stored list: old ids bound again under new ones, and ids dropped. */
+data class ReconcileOutcome(val rebound: Map<Int, Int>, val dropped: Set<Int>) {
+    val changesList: Boolean get() = rebound.isNotEmpty() || dropped.isNotEmpty()
+}
 
 /**
  * The launcher's app widget host, owned by one activity: views are built for that activity's
@@ -24,6 +38,8 @@ data class WidgetSizeDp(val widthDp: Int, val heightDp: Int)
 class WidgetHost(private val activity: Activity) {
     val manager: AppWidgetManager = AppWidgetManager.getInstance(activity)
     val appWidgetHost = AppWidgetHost(activity, HOST_ID)
+    private val userManager = activity.getSystemService(UserManager::class.java)
+    private val launcherApps = activity.getSystemService(LauncherApps::class.java)
 
     /**
      * One view per widget, kept for the activity's life. A lazy list disposes an item's
@@ -46,6 +62,9 @@ class WidgetHost(private val activity: Activity) {
     }
 
     fun infoFor(appWidgetId: Int): AppWidgetProviderInfo? = manager.getAppWidgetInfo(appWidgetId)
+
+    /** The widget's name as its provider gives it; null once the provider is gone. */
+    fun labelFor(appWidgetId: Int): String? = infoFor(appWidgetId)?.loadLabel(activity.packageManager)
 
     /** The widget's view, detached from wherever it was shown before; null once its provider is gone. */
     fun viewFor(appWidgetId: Int): AppWidgetHostView? {
@@ -74,7 +93,88 @@ class WidgetHost(private val activity: Activity) {
         views.remove(appWidgetId)
         reportedSizes.remove(appWidgetId)
     }
+
+    /** Every widget provider in every profile. Binder calls; run off the main thread. */
+    fun availableWidgets(): List<AvailableWidget> {
+        val packageManager = activity.packageManager
+        val metrics = activity.resources.displayMetrics
+        return userManager.userProfiles.flatMap { user ->
+            val userSerial = userManager.getSerialNumberForUser(user)
+            manager.getInstalledProvidersForProfile(user).map { info ->
+                val (targetColumns, targetRows) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    info.targetCellWidth to info.targetCellHeight
+                } else {
+                    null to null
+                }
+                val option = WidgetOption(
+                    provider = info.provider.flattenToString(),
+                    packageName = info.provider.packageName,
+                    userSerial = userSerial,
+                    label = info.loadLabel(packageManager),
+                    appLabel = appLabel(info.provider.packageName, user),
+                    minWidthDp = pxToDp(info.minWidth, metrics.density),
+                    minHeightDp = pxToDp(info.minHeight, metrics.density),
+                    targetColumns = targetColumns,
+                    targetRows = targetRows,
+                )
+                AvailableWidget(option, info)
+            }
+        }
+    }
+
+    /** The app's name in [user]'s profile; its package name when the launcher cannot see it. */
+    private fun appLabel(packageName: String, user: UserHandle): String = try {
+        activity.packageManager.getApplicationLabel(launcherApps.getApplicationInfo(packageName, 0, user)).toString()
+    } catch (error: PackageManager.NameNotFoundException) {
+        packageName
+    }
+
+    /** The provider's preview image, or its icon when it has none. */
+    fun previewFor(widget: AvailableWidget): Drawable? {
+        val density = activity.resources.displayMetrics.densityDpi
+        return widget.info.loadPreviewImage(activity, density) ?: widget.info.loadIcon(activity, density)
+    }
+
+    /**
+     * Binds [appWidgetId] to [info] if the launcher may bind widgets without asking. False means
+     * the system's bind prompt is needed.
+     */
+    fun bindIfAllowed(appWidgetId: Int, info: AppWidgetProviderInfo): Boolean =
+        manager.bindAppWidgetIdIfAllowed(appWidgetId, info.profile, info.provider, null)
+
+    /**
+     * Brings the system's ids and [stored] back in line; see [reconcileWidgets]. A lost widget is
+     * bound under a new id when the launcher may bind without asking, and dropped otherwise, since
+     * a prompt per widget at start-up would be worse than adding it again. It runs on the main
+     * thread, once per activity, since it changes the views this host keeps.
+     */
+    fun reconcile(stored: List<PlacedWidget>, pendingIds: Set<Int>): ReconcileOutcome {
+        val hostIds = appWidgetHost.appWidgetIds.toSet()
+        val boundProviders = hostIds.mapNotNull { id -> infoFor(id)?.let { info -> id to info.provider.flattenToString() } }.toMap()
+        // Personal profile first, so a provider in two profiles rebinds to the personal one.
+        val installed = userManager.userProfiles
+            .flatMap { user -> manager.getInstalledProvidersForProfile(user) }
+            .associateBy { info -> info.provider.flattenToString() }
+        val plan = reconcileWidgets(stored, HostWidgets(hostIds, boundProviders, installed.keys), pendingIds)
+        plan.idsToDelete.forEach(::deleteWidget)
+
+        val rebound = mutableMapOf<Int, Int>()
+        val dropped = plan.toDrop.toMutableSet()
+        plan.toRebind.forEach { widget ->
+            val info = installed.getValue(widget.provider)
+            val newId = appWidgetHost.allocateAppWidgetId()
+            if (bindIfAllowed(newId, info)) {
+                rebound[widget.appWidgetId] = newId
+            } else {
+                deleteWidget(newId)
+                dropped += widget.appWidgetId
+            }
+        }
+        return ReconcileOutcome(rebound, dropped)
+    }
 }
+
+private fun pxToDp(px: Int, density: Float): Int = (px / density).toInt()
 
 /** The activity's widget host; null in previews, which draw no widgets. */
 val LocalWidgetHost = staticCompositionLocalOf<WidgetHost?> { null }
