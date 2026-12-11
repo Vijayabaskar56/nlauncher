@@ -54,7 +54,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
@@ -85,9 +84,9 @@ class RowIcons(
 )
 
 /**
- * The launcher's only screen: a search field over a list of apps, shortcuts and settings, laid
- * out like a command palette. The top result is the one the keyboard's Go action and the Open
- * button launch; it is drawn highlighted once the user types.
+ * The launcher's only screen: a search field over a list of apps, shortcuts, settings and
+ * commands, laid out like a command palette. The top result is the one the keyboard's Go action
+ * and the launch button run; it is drawn highlighted once the user types.
  */
 @Composable
 fun LauncherScreen(
@@ -107,7 +106,6 @@ fun LauncherScreen(
     val topResults = sections.firstOrNull()?.results.orEmpty()
     val launchTarget = launchTarget(topResults)
     val highlighted = highlightedResult(query, topResults)
-    val showNoResults = sections.isEmpty() && query.isNotBlank()
 
     Box(
         modifier = modifier
@@ -121,21 +119,16 @@ fun LauncherScreen(
                 onGo = { launchTarget?.let(onLaunch) },
             )
             Separator()
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                if (showNoResults) {
-                    NoResults(query = query, modifier = Modifier.align(Alignment.Center))
-                } else {
-                    ResultList(
-                        query = query,
-                        sections = sections,
-                        highlighted = highlighted,
-                        onLaunch = onLaunch,
-                        onShowActions = onShowActions,
-                        icons = icons,
-                        iconStyleKey = iconStyleKey,
-                    )
-                }
-            }
+            ResultList(
+                query = query,
+                sections = sections,
+                highlighted = highlighted,
+                onLaunch = onLaunch,
+                onShowActions = onShowActions,
+                icons = icons,
+                iconStyleKey = iconStyleKey,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
             Separator()
             ActionBar(launchTarget = launchTarget, onLaunch = onLaunch, onOpenSettings = onOpenSettings)
         }
@@ -217,6 +210,7 @@ private fun ResultList(
     onShowActions: (LauncherResult) -> Unit,
     icons: RowIcons,
     iconStyleKey: Any?,
+    modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
     // A new query reorders the list; the best match must be in view, not wherever the user had scrolled.
@@ -231,7 +225,7 @@ private fun ResultList(
 
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize(),
+        modifier = modifier,
         contentPadding = PaddingValues(horizontal = RowInset, vertical = RowInset),
     ) {
         sections.forEach { section ->
@@ -403,17 +397,6 @@ private fun highlightedTitle(title: String, highlights: List<IntRange>, highligh
             addStyle(highlightStyle, start, end)
         }
     }
-}
-
-@Composable
-private fun NoResults(query: String, modifier: Modifier = Modifier) {
-    Text(
-        text = stringResource(R.string.launcher_no_results, query.trim()),
-        style = LauncherTheme.typography.body,
-        color = LauncherTheme.colors.textSecondary,
-        textAlign = TextAlign.Center,
-        modifier = modifier.padding(horizontal = LauncherTheme.metrics.screenEdgePadding),
-    )
 }
 
 @Composable

@@ -44,3 +44,11 @@ export async function startFresh(app: App, screen: Screen): Promise<void> {
 export function rowTitle(screen: Screen, label: string) {
   return screen.getByText(label);
 }
+
+/**
+ * The launch button when nothing on the phone matches `query`. The web search row is always
+ * listed last, so it is the top result only when the search found nothing.
+ */
+export function nothingMatches(screen: Screen, query: string) {
+  return screen.getByRole('button', `Search Google for ${query}`);
+}

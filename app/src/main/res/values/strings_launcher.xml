@@ -11,7 +11,6 @@
     <string name="launcher_kind_application">Application</string>
     <string name="launcher_kind_shortcut">Shortcut</string>
     <string name="launcher_kind_setting">Setting</string>
-    <string name="launcher_no_results">Nothing matches “%1$s”</string>
     <string name="launcher_settings">Settings</string>
     <string name="launcher_open">Open</string>
     <string name="launcher_open_app">Open %1$s</string>

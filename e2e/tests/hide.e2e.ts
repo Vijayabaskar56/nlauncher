@@ -1,6 +1,6 @@
 import { test } from '@e2e-dev/mobile';
 import { expect } from 'e2e';
-import { rowTitle, searchField, startFresh } from './helpers';
+import { nothingMatches, rowTitle, searchField, startFresh } from './helpers';
 
 test('a hidden app leaves search until it is unhidden in Settings', async ({ app, screen }) => {
   await startFresh(app, screen);
@@ -9,7 +9,7 @@ test('a hidden app leaves search until it is unhidden in Settings', async ({ app
   await screen.getByText('Hide').tap();
 
   await searchField(screen).fill('enamelexample');
-  await expect(screen.getByText('Nothing matches “enamelexample”')).toBeVisible();
+  await expect(nothingMatches(screen, 'enamelexample')).toBeVisible();
 
   await searchField(screen).fill('');
   await screen.getByRole('group', 'Settings').tap();

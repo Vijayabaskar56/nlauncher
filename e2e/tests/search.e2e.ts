@@ -1,6 +1,6 @@
 import { test } from '@e2e-dev/mobile';
 import { expect } from 'e2e';
-import { rowTitle, searchField, startFresh } from './helpers';
+import { nothingMatches, rowTitle, searchField, startFresh } from './helpers';
 
 test('a query with two letters swapped still finds the app', async ({ app, screen }) => {
   await startFresh(app, screen);
@@ -21,8 +21,8 @@ test('the start of a later word in the label finds the app', async ({ app, scree
   await expect(rowTitle(screen, 'EnamelExample')).toBeVisible();
 });
 
-test('nonsense input says nothing matches', async ({ app, screen }) => {
+test('nonsense input matches nothing and offers a web search', async ({ app, screen }) => {
   await startFresh(app, screen);
   await searchField(screen).fill('qxzvjw');
-  await expect(screen.getByText('Nothing matches “qxzvjw”')).toBeVisible();
+  await expect(nothingMatches(screen, 'qxzvjw')).toBeVisible();
 });

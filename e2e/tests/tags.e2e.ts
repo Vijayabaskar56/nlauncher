@@ -1,13 +1,13 @@
 import { test } from '@e2e-dev/mobile';
 import { expect } from 'e2e';
-import { rowTitle, searchField, startFresh } from './helpers';
+import { nothingMatches, rowTitle, searchField, startFresh } from './helpers';
 
 test('a tag added in the tag editor finds the app', async ({ app, screen }) => {
   await startFresh(app, screen);
 
   // A made-up word, so only the tag can make Files match it.
   await searchField(screen).fill('zorbleq');
-  await expect(screen.getByText('Nothing matches', { exact: false })).toBeVisible();
+  await expect(nothingMatches(screen, 'zorbleq')).toBeVisible();
 
   await searchField(screen).fill('files');
   await rowTitle(screen, 'Files').longPress();
