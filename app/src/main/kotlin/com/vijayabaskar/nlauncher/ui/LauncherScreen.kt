@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -216,6 +217,13 @@ private fun ResultList(
     val listState = rememberLazyListState()
     // A new query reorders the list; the best match must be in view, not wherever the user had scrolled.
     LaunchedEffect(query) { listState.scrollToItem(0) }
+
+    // A lazy list keeps its first visible row in place, so rows added above it (a new favourite)
+    // would be laid out above the screen. A list resting at its top stays at its top.
+    Snapshot.withoutReadObservation {
+        val isAtTop = listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+        if (isAtTop) listState.requestScrollToItem(0)
+    }
 
     LazyColumn(
         state = listState,
