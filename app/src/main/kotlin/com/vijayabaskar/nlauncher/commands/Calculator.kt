@@ -8,7 +8,6 @@ import kotlin.math.cos
 import kotlin.math.ln
 import kotlin.math.log10
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -30,11 +29,17 @@ private object SumCalculator {
     /** Longer input is not a sum anyone types into a launcher; refusing it bounds all the work below. */
     private const val MAX_QUERY_LENGTH = 256
 
-    /** How deep parentheses, signs, roots and `^` chains may nest. Keeps recursion far from the stack limit. */
-    private const val MAX_NESTING = 48
+    /**
+     * How deep parentheses, signs, roots and `^` chains may nest, keeping recursion far from the stack
+     * limit. A parenthesis or function call costs two levels, so brackets nest 50 deep.
+     */
+    private const val MAX_NESTING = 100
 
-    /** Values must stay within 10^±300, the range a Double can carry through the functions. */
-    private const val MAX_MAGNITUDE = 300
+    /** Values must stay within 10^±306, the range a Double can carry through the functions. */
+    private const val MAX_MAGNITUDE = 306
+
+    /** A sum or difference this many digits below its larger operand is division residue: `1/3*3 - 1` is 0. */
+    private const val CANCELLED_DIGITS = 25
 
     /** 171! no longer fits in a Double; anything larger is refused before it is computed. */
     private const val MAX_FACTORIAL = 170
@@ -249,9 +254,9 @@ private object SumCalculator {
                 val right = parseProduct()
                 val change = if (right.isPercent) left.value.multiply(right.value, WORKING) else right.value
                 left = if (isAdd) {
-                    operated(left.value.add(change, WORKING), "${left.display} + ${right.display}")
+                    operated(cancelResidue(left.value.add(change, WORKING), left.value, change), "${left.display} + ${right.display}")
                 } else {
-                    operated(left.value.subtract(change, WORKING), "${left.display} − ${right.display}")
+                    operated(cancelResidue(left.value.subtract(change, WORKING), left.value, change), "${left.display} − ${right.display}")
                 }
             }
         }
@@ -392,6 +397,12 @@ private object SumCalculator {
         return value
     }
 
+    private fun cancelResidue(result: BigDecimal, left: BigDecimal, right: BigDecimal): BigDecimal {
+        if (result.signum() == 0) return result
+        val largest = listOf(left, right).filter { it.signum() != 0 }.maxOfOrNull(::magnitudeOf) ?: return result
+        return if (magnitudeOf(result) < largest - CANCELLED_DIGITS) BigDecimal.ZERO else result
+    }
+
     private fun BigDecimal.isWholeNumber(): Boolean = signum() == 0 || stripTrailingZeros().scale() <= 0
 
     private fun power(base: BigDecimal, exponent: BigDecimal): BigDecimal {
@@ -469,7 +480,8 @@ private object SumCalculator {
     private fun formatAnswer(value: BigDecimal): String {
         if (value.signum() == 0) return "0"
         val integerDigits = magnitudeOf(value) + 1
-        val digits = max(ANSWER_DIGITS, min(integerDigits, PLAIN_INTEGER_DIGITS))
+        val isPlainInteger = integerDigits in ANSWER_DIGITS + 1..PLAIN_INTEGER_DIGITS
+        val digits = if (isPlainInteger) integerDigits else ANSWER_DIGITS
         val rounded = value.round(MathContext(digits, RoundingMode.HALF_UP)).stripTrailingZeros()
         if (rounded.signum() == 0) return "0"
         val magnitude = magnitudeOf(rounded)

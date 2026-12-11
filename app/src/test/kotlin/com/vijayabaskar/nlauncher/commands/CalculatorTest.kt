@@ -135,6 +135,16 @@ class CalculatorTest {
         assertAnswer("2", "sqrt(2)^2")
         assertAnswer("0", "sin(pi)")
         assertAnswer("0", "cos(pi/2)")
+        assertAnswer("0", "1/3*3 - 1")
+        assertAnswer("0", "1 - 1/3 - 1/3 - 1/3")
+    }
+
+    @Test
+    fun limitsMatchWhatTheyClaim() {
+        assertAnswer("7.25741561531e306", "170!")
+        assertNotASum("171!")
+        val nested = "(".repeat(40) + "1+1" + ")".repeat(40)
+        assertAnswer("2", nested)
     }
 
     @Test
@@ -231,6 +241,8 @@ class CalculatorTest {
         assertAnswer("1e15", "10^15")
         assertAnswer("999999999999999", "10^15 - 1")
         assertAnswer("1.5e20", "1.5 * 10^20")
+        assertAnswer("1.12589990684e15", "2^50")
+        assertAnswer("2.43290200818e18", "20!")
         assertAnswer("0.000000001", "1 / 10^9")
         assertAnswer("1e-10", "1 / 10^10")
         assertAnswer("-1.23e-12", "-1.23 / 10^12")
