@@ -146,14 +146,22 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val usage: StateFlow<UsageHistory?> = usageRepository.history
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /**
+     * Everything a query can find. Built when the apps, shortcuts or tags change and kept between
+     * keystrokes, so what a candidate works out about its label is worked out once.
+     */
+    private val candidates = combine(apps, shortcutRepository.shortcuts, appMarks) { visibleApps, shortcuts, marks ->
+        searchCandidates(visibleApps, shortcuts, marks.tags)
+    }
+
     /** The list, top to bottom: favourites, suggestions and every app while nothing is typed, then the matches. */
     val sections: StateFlow<List<ResultSection>> =
-        combine(apps, shortcutRepository.shortcuts, appMarks, usage.filterNotNull(), snapshotFlow { query }) {
-                visibleApps, shortcuts, marks, history, currentQuery ->
+        combine(apps, appMarks, candidates, usage.filterNotNull(), snapshotFlow { query }) {
+                visibleApps, marks, searchable, history, currentQuery ->
             if (currentQuery.isBlank()) {
                 homeSections(visibleApps, marks, history).also { home -> drawFirstScreen(home) }
             } else {
-                matchSections(visibleApps, shortcuts, marks, history, currentQuery)
+                matchSections(searchable, history, currentQuery)
             }
         }
             .flowOn(Dispatchers.Default)
@@ -351,20 +359,18 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         ).filter { section -> section.results.isNotEmpty() }
     }
 
-    private fun matchSections(
+    private fun searchCandidates(
         apps: List<InstalledApp>,
         shortcuts: List<AppShortcut>,
-        marks: AppMarks,
-        history: UsageHistory,
-        query: String,
-    ): List<ResultSection> {
+        tags: Map<String, List<String>>,
+    ): List<SearchCandidate<LauncherResult>> {
         val appsByPackage = apps.groupBy { app -> app.component.packageName to app.userSerial }
         val appCandidates = apps.map { app ->
             SearchCandidate<LauncherResult>(
                 item = AppResult(app),
                 id = app.id,
                 label = app.label,
-                aliases = marks.tags[app.id].orEmpty(),
+                aliases = tags[app.id].orEmpty(),
                 kindOrder = APP_KIND_ORDER,
             )
         }
@@ -388,12 +394,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 kindOrder = SETTING_KIND_ORDER,
             )
         }
-        val matches = search(
-            candidates = appCandidates + shortcutCandidates + settingCandidates,
-            query = query,
-            usage = history,
-            nowMs = System.currentTimeMillis(),
-        )
+        return appCandidates + shortcutCandidates + settingCandidates
+    }
+
+    private fun matchSections(
+        candidates: List<SearchCandidate<LauncherResult>>,
+        history: UsageHistory,
+        query: String,
+    ): List<ResultSection> {
+        val matches = search(candidates, query, history, nowMs = System.currentTimeMillis())
         if (matches.isEmpty()) return emptyList()
         return listOf(
             ResultSection(ResultSectionKind.Results, matches.map { match -> match.item.withHighlights(match.labelHighlights) }),
