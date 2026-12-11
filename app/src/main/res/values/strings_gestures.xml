@@ -13,4 +13,12 @@
     <string name="gesture_action_notifications">Open notifications</string>
     <string name="gesture_action_quick_settings">Open quick settings</string>
     <string name="gesture_action_launcher_settings">Open launcher settings</string>
+    <string name="gesture_action_lock_screen">Lock the screen</string>
+
+    <!-- Locking the screen goes through an accessibility service the user turns on -->
+    <string name="lock_screen_service_label">NLauncher lock screen</string>
+    <string name="lock_screen_service_summary">Locks the screen for a launcher gesture</string>
+    <string name="lock_screen_service_description">Lets a gesture in NLauncher lock the screen. Android only allows this through an accessibility service. This one reads nothing on your screen and does nothing else.</string>
+    <string name="settings_lock_screen_access">Lock screen access</string>
+    <string name="settings_lock_screen_access_missing">Off. Turn on “NLauncher lock screen” in Accessibility settings</string>
 </resources>

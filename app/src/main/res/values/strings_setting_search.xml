@@ -161,5 +161,5 @@
     <string name="setting_search_launcher_notifications">Notification badges and media</string>
     <string name="setting_search_launcher_notifications_keywords">badge, notification dots, unread count, media controls, now playing, music</string>
     <string name="setting_search_launcher_gestures">Gestures</string>
-    <string name="setting_search_launcher_gestures_keywords">gesture, swipe, pull down, double tap, long press</string>
+    <string name="setting_search_launcher_gestures_keywords">gesture, swipe, pull down, double tap, long press, lock screen</string>
 </resources>

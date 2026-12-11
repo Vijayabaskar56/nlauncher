@@ -62,6 +62,20 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <!-- Locks the screen for a gesture, once the user turns it on. It asks for no events and no window content. -->
+        <service
+            android:name=".system.LockScreenService"
+            android:exported="true"
+            android:label="@string/lock_screen_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/lock_screen_service" />
+        </service>
     </application>
 
 </manifest>

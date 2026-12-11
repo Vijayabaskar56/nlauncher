@@ -225,4 +225,5 @@ internal fun gestureActionLabel(action: GestureAction): Int = when (action) {
     GestureAction.Notifications -> R.string.gesture_action_notifications
     GestureAction.QuickSettings -> R.string.gesture_action_quick_settings
     GestureAction.LauncherSettings -> R.string.gesture_action_launcher_settings
+    GestureAction.LockScreen -> R.string.gesture_action_lock_screen
 }

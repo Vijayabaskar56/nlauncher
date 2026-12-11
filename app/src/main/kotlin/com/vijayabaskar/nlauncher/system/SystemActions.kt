@@ -15,7 +15,7 @@ private const val STATUS_BAR_SERVICE = "statusbar"
 
 /**
  * What the launcher does outside its own screen: copy an answer, hand a web address to the browser,
- * or pull down the phone's notifications for a gesture.
+ * or pull down the phone's notifications or lock the screen for a gesture.
  */
 class SystemActions(context: Context) {
     private val appContext = context.applicationContext
@@ -35,6 +35,9 @@ class SystemActions(context: Context) {
 
     /** Pulls down quick settings. False when the phone will not let this app do it. */
     fun expandQuickSettings(): Boolean = callStatusBar("expandSettingsPanel")
+
+    /** Locks the screen. False until the user turns on the launcher's lock screen service. */
+    fun lockScreen(): Boolean = LockScreenService.lock()
 
     /**
      * Calls one of StatusBarManager's no-argument panel methods. Android has no public API to open

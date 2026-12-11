@@ -39,7 +39,7 @@ class LauncherSettingsSerializerTest {
             showMedia = false,
             showBadges = false,
             widgets = listOf(PlacedWidget(appWidgetId = 7, provider = "com.example/.Widget", heightDp = 200)),
-            gestures = mapOf(HomeGesture.PullDown to GestureAction.QuickSettings, HomeGesture.DoubleTap to GestureAction.LauncherSettings),
+            gestures = mapOf(HomeGesture.PullDown to GestureAction.QuickSettings, HomeGesture.DoubleTap to GestureAction.LockScreen),
         ),
     )
 

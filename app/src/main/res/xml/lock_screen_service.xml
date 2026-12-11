@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- No event types and no window content: the service only ever performs the lock action. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:canRetrieveWindowContent="false"
+    android:description="@string/lock_screen_service_description"
+    android:isAccessibilityTool="false"
+    android:summary="@string/lock_screen_service_summary" />

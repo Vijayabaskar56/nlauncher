@@ -234,6 +234,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             GestureAction.Notifications -> systemActions.expandNotifications()
             GestureAction.QuickSettings -> systemActions.expandQuickSettings()
             GestureAction.LauncherSettings -> openSettings()
+            // Without access the gesture would do nothing; the Gestures page says how to turn it on.
+            GestureAction.LockScreen -> if (!systemActions.lockScreen()) openSettings(LauncherSettingsSection.Gestures)
             GestureAction.None, null -> Unit
         }
     }

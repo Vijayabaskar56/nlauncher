@@ -140,6 +140,17 @@ class HomeGestureRulesTest {
     }
 
     @Test
+    fun lockingTheScreenIsOfferedFromAndroid9() {
+        assertFalse(GestureAction.LockScreen in gestureActionsOn(sdkInt = 27))
+        assertEquals(GestureAction.entries, gestureActionsOn(sdkInt = 28))
+    }
+
+    @Test
+    fun everyOtherActionIsOfferedOnTheOldestAndroid() {
+        assertEquals(GestureAction.entries - GestureAction.LockScreen, gestureActionsOn(sdkInt = 26))
+    }
+
+    @Test
     fun choosingAnotherActionStoresIt() {
         val home = HomeSettings().withGestureAction(HomeGesture.DoubleTap, GestureAction.QuickSettings)
         assertEquals(mapOf(HomeGesture.DoubleTap to GestureAction.QuickSettings), home.gestures)

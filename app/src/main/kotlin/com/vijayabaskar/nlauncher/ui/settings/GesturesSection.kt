@@ -4,25 +4,48 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.GestureAction
 import com.vijayabaskar.nlauncher.settings.HomeGesture
 import com.vijayabaskar.nlauncher.settings.HomeSettings
+import com.vijayabaskar.nlauncher.system.hasLockScreenAccess
+import com.vijayabaskar.nlauncher.system.openLockScreenAccessSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.ui.home.gestureActionLabel
+import com.vijayabaskar.nlauncher.ui.home.gestureActionsOn
 import com.vijayabaskar.nlauncher.ui.home.withGestureAction
 
 /** What each gesture on the launcher's screen does. */
 @Composable
 internal fun GesturesSection(home: HomeSettings, onHomeChange: HomeChange) {
     var choosingFor by rememberSaveable { mutableStateOf<HomeGesture?>(null) }
+    val context = LocalContext.current
+    var hasLockAccess by remember { mutableStateOf(hasLockScreenAccess(context)) }
+    // The user turns the service on in system settings, so look again whenever they come back.
+    LifecycleResumeEffect(context) {
+        hasLockAccess = hasLockScreenAccess(context)
+        onPauseOrDispose {}
+    }
+    val locksScreen = HomeGesture.entries.any { gesture -> home.actionFor(gesture) == GestureAction.LockScreen }
 
     SettingsSection(title = stringResource(R.string.settings_section_gestures)) {
+        if (locksScreen && !hasLockAccess) {
+            NavigationRow(
+                label = stringResource(R.string.settings_lock_screen_access),
+                description = stringResource(R.string.settings_lock_screen_access_missing),
+                onClick = { openLockScreenAccessSettings(context) },
+            )
+            SettingsDivider()
+        }
         HomeGesture.entries.forEachIndexed { index, gesture ->
             if (index > 0) SettingsDivider()
             NavigationRow(
@@ -46,7 +69,7 @@ internal fun GesturesSection(home: HomeSettings, onHomeChange: HomeChange) {
     }
 }
 
-/** Four actions are too wide for one segmented row, so each gets a radio row in a dialog. */
+/** The actions are too wide for one segmented row, so each gets a radio row in a dialog. */
 @Composable
 private fun GestureActionDialog(
     gesture: HomeGesture,
@@ -73,7 +96,7 @@ private fun GestureActionDialog(
                 gestureWhere(gesture)?.let { where ->
                     Text(text = stringResource(where), style = LauncherTheme.typography.subtitle)
                 }
-                GestureAction.entries.forEach { action ->
+                gestureActionsOn(Build.VERSION.SDK_INT).forEach { action ->
                     RadioRow(
                         label = stringResource(gestureActionLabel(action)),
                         selected = action == selected,

@@ -78,6 +78,13 @@ internal class PullDownTracker(private val threshold: Float) {
     }
 }
 
+/** Android 9, the first version that lets an accessibility service lock the screen. */
+private const val LOCK_SCREEN_MIN_SDK = 28
+
+/** The actions a gesture can be given on a phone running Android [sdkInt]. */
+internal fun gestureActionsOn(sdkInt: Int): List<GestureAction> =
+    GestureAction.entries.filter { action -> action != GestureAction.LockScreen || sdkInt >= LOCK_SCREEN_MIN_SDK }
+
 /** The gestures that do something, with what they do. A gesture missing here gets no detector. */
 internal fun HomeSettings.activeGestureActions(): Map<HomeGesture, GestureAction> =
     HomeGesture.entries

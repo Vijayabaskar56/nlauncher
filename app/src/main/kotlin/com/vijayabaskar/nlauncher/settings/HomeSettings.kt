@@ -55,6 +55,14 @@ enum class HomeGesture(val defaultAction: GestureAction) {
     LongPress(GestureAction.LauncherSettings),
 }
 
-/** What a gesture does. Each needs no special access to the phone. */
+/** What a gesture does. Only [LockScreen] needs access the user must grant. */
 @Serializable
-enum class GestureAction { None, Notifications, QuickSettings, LauncherSettings }
+enum class GestureAction {
+    None,
+    Notifications,
+    QuickSettings,
+    LauncherSettings,
+
+    /** Turns the screen off and locks the phone. Needs the launcher's accessibility service. */
+    LockScreen,
+}
