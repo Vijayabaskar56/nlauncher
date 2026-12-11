@@ -10,7 +10,15 @@ class SearchCandidate<T>(
     val aliases: List<String> = emptyList(),
     /** Breaks a tie between kinds: of two equally good matches, the lower one comes first. */
     val kindOrder: Int = 0,
-)
+) {
+    /**
+     * Folded once and kept, so a candidate reused across keystrokes pays for folding only on the
+     * first. Several search threads may race to fill it; any of them gives the same value.
+     */
+    internal val foldedLabel: FoldedText by lazy(LazyThreadSafetyMode.PUBLICATION) { FoldedText.of(label) }
+
+    internal val foldedAliases: List<FoldedText> by lazy(LazyThreadSafetyMode.PUBLICATION) { aliases.map(FoldedText::of) }
+}
 
 class SearchMatch<T>(
     val item: T,
@@ -20,8 +28,12 @@ class SearchMatch<T>(
 
 /**
  * The candidates [query] finds, best first. What the user opened before counts: [usage] lifts the
- * items they open often, and the one they picked last time they typed this query.
+ * items they open often and recently, and the one they picked when they last typed this query.
  * A blank query keeps every candidate in the order given.
+ *
+ * A candidate's score is how well its text matched ([matchScore]) plus a lift for frecency, which
+ * is capped below the gap between a whole-label prefix and a loose match, plus a lift for a
+ * remembered pick, which is large enough to put that pick first.
  */
 fun <T> search(
     candidates: List<SearchCandidate<T>>,
@@ -31,11 +43,170 @@ fun <T> search(
 ): List<SearchMatch<T>> {
     if (query.isBlank()) return candidates.map { candidate -> SearchMatch(candidate.item, emptyList()) }
 
-    return candidates
-        .mapNotNull { candidate -> bestRank(candidate, query)?.let { rank -> rank to candidate } }
-        .sortedWith(compareBy({ (rank, _) -> rank }, { (_, candidate) -> candidate.kindOrder }))
-        .map { (_, candidate) -> SearchMatch(candidate.item, emptyList()) }
+    val words = FoldedText.of(query).text.split(' ').filter(String::isNotEmpty)
+    if (words.isEmpty()) return emptyList()
+    val phrase = words.joinToString(" ")
+    val pickBoosts = usage.pickBoosts(query)
+
+    val ranked = ArrayList<RankedCandidate<T>>()
+    candidates.forEachIndexed { inputIndex, candidate ->
+        val textMatch = candidate.matchWords(words, phrase) ?: return@forEachIndexed
+        val score = textMatch.score + usage.frecencyBoost(candidate.id, nowMs) + (pickBoosts[candidate.id] ?: 0.0)
+        ranked.add(RankedCandidate(candidate, textMatch.highlights, score, inputIndex))
+    }
+    ranked.sortWith(rankedOrder)
+    return ranked.map { entry -> SearchMatch(entry.candidate.item, entry.highlights) }
 }
 
-private fun bestRank(candidate: SearchCandidate<*>, query: String): MatchRank? =
-    (listOf(candidate.label) + candidate.aliases).mapNotNull { text -> matchRank(text, query) }.minOrNull()
+/** How much each class of text match is worth. The gaps leave room for the usage lifts below. */
+private fun matchScore(matchClass: MatchClass): Double = when (matchClass) {
+    MatchClass.LabelPrefix -> 100.0
+    MatchClass.WordPrefix -> 90.0
+    MatchClass.Acronym -> 80.0
+    MatchClass.Substring -> 60.0
+    MatchClass.Subsequence -> 40.0
+    MatchClass.Typo -> 20.0
+}
+
+/** An alias match ranks below the same class of label match but above the next class down. */
+private const val ALIAS_PENALTY = 5.0
+
+/**
+ * The most frecency can add. It may lift a match one class (a used "Google Maps" over an unused
+ * "Maps Go" for "ma"), but a subsequence (40 + 25) or typo can never pass a label prefix (100)
+ * or even an alias prefix (95) on use alone.
+ */
+private const val FRECENCY_MAX_BOOST = 25.0
+
+/** The frecency at which an item gets half of [FRECENCY_MAX_BOOST]: about five launches this week. */
+private const val FRECENCY_HALF_SATURATION = 5.0
+
+/**
+ * The lift for the item picked last time this exact query was typed. It is above the widest gap
+ * between classes plus frecency (100 + 25 - 20), so a remembered pick comes first.
+ */
+private const val PICK_MAX_BOOST = 110.0
+
+/** How much a pick for a related query counts, at most, against one for the exact query. */
+private const val RELATED_QUERY_WEIGHT = 0.6
+
+/** A remembered query this short is a prefix of nearly every query, so it lends its picks to none but itself. */
+private const val MIN_RELATED_QUERY_LENGTH = 2
+
+/** How much of a pick's strength comes from being the latest pick, against its share of all picks. */
+private const val LATEST_PICK_WEIGHT = 0.5
+
+private class WordsMatch(val score: Double, val highlights: List<IntRange>)
+
+private class RankedCandidate<T>(
+    val candidate: SearchCandidate<T>,
+    val highlights: List<IntRange>,
+    val score: Double,
+    val inputIndex: Int,
+)
+
+private val rankedOrder: Comparator<RankedCandidate<*>> =
+    compareByDescending<RankedCandidate<*>> { entry -> entry.score }
+        .thenBy { entry -> entry.candidate.kindOrder }
+        .thenBy { entry -> entry.candidate.foldedLabel.text }
+        .thenBy { entry -> entry.candidate.label }
+        .thenBy { entry -> entry.inputIndex }
+
+/**
+ * Matches every query word against the label or an alias, each word on its own. The candidate is
+ * as good as its worst word. A label that starts with the whole phrase is a label prefix outright,
+ * so "google ma" ranks "Google Maps" above "Maps Google".
+ */
+private fun SearchCandidate<*>.matchWords(words: List<String>, phrase: String): WordsMatch? {
+    val label = foldedLabel
+    if (words.size > 1 && label.text.startsWith(phrase)) {
+        return WordsMatch(matchScore(MatchClass.LabelPrefix), listOf(label.sourceRange(0, phrase.length)))
+    }
+
+    var worstScore = Double.MAX_VALUE
+    val foldedHighlights = ArrayList<Int>()
+    for (word in words) {
+        val labelMatch = label.match(word)
+        var bestScore = labelMatch?.let { match -> matchScore(match.matchClass) } ?: Double.NEGATIVE_INFINITY
+        var matchedByLabel = labelMatch != null
+        if (labelMatch?.matchClass != MatchClass.LabelPrefix) {
+            for (alias in foldedAliases) {
+                val aliasMatch = alias.match(word) ?: continue
+                val aliasScore = matchScore(aliasMatch.matchClass) - ALIAS_PENALTY
+                if (aliasScore > bestScore) {
+                    bestScore = aliasScore
+                    matchedByLabel = false
+                }
+            }
+        }
+        if (bestScore == Double.NEGATIVE_INFINITY) return null
+        if (matchedByLabel && labelMatch != null) labelMatch.foldedRanges.forEach(foldedHighlights::add)
+        worstScore = minOf(worstScore, bestScore)
+    }
+    return WordsMatch(worstScore, label.highlightsFor(foldedHighlights))
+}
+
+/** Maps folded ranges (start, end pairs) back to the label as given, sorted, with touching ranges merged. */
+private fun FoldedText.highlightsFor(foldedRanges: List<Int>): List<IntRange> {
+    if (foldedRanges.isEmpty()) return emptyList()
+    val sourceRanges = (foldedRanges.indices step 2)
+        .map { index -> sourceRange(foldedRanges[index], foldedRanges[index + 1]) }
+        .sortedBy { range -> range.first }
+
+    val merged = ArrayList<IntRange>(sourceRanges.size)
+    for (range in sourceRanges) {
+        val previous = merged.lastOrNull()
+        if (previous != null && range.first <= previous.last + 1) {
+            merged[merged.size - 1] = previous.first..maxOf(previous.last, range.last)
+        } else {
+            merged.add(range)
+        }
+    }
+    return merged
+}
+
+/** Frecency turned into a lift that grows with use but never passes [FRECENCY_MAX_BOOST]. */
+private fun UsageHistory.frecencyBoost(id: String, nowMs: Long): Double {
+    val frecency = items[id]?.frecencyAt(nowMs) ?: return 0.0
+    return FRECENCY_MAX_BOOST * frecency / (frecency + FRECENCY_HALF_SATURATION)
+}
+
+/**
+ * The lift each remembered pick gives for [query], by item id. A pick for this exact query counts
+ * fully; one for a query that extends it or that it extends ("wh" and "wha") counts less, and less
+ * again the more the two differ in length. Within a query, an item's strength blends its share of
+ * the picks with whether it was the latest, so a new choice can overtake an old habit.
+ */
+private fun UsageHistory.pickBoosts(query: String): Map<String, Double> {
+    val typed = queryKey(query)
+    if (typed.isEmpty() || queryPicks.isEmpty()) return emptyMap()
+
+    val boosts = HashMap<String, Double>()
+    for ((remembered, picks) in queryPicks) {
+        val relation = queryRelation(typed, remembered)
+        if (relation == 0.0) continue
+        val totalPicks = picks.values.sum().toDouble()
+        if (totalPicks <= 0.0) continue
+        val latestId = lastPicks[remembered]?.id
+        for ((id, count) in picks) {
+            val share = count / totalPicks
+            val strength = when (latestId) {
+                null -> share
+                id -> (1 - LATEST_PICK_WEIGHT) * share + LATEST_PICK_WEIGHT
+                else -> (1 - LATEST_PICK_WEIGHT) * share
+            }
+            val boost = PICK_MAX_BOOST * relation * strength
+            if (boost > (boosts[id] ?: 0.0)) boosts[id] = boost
+        }
+    }
+    return boosts
+}
+
+private fun queryRelation(typed: String, remembered: String): Double {
+    if (typed == remembered) return 1.0
+    val shorter = minOf(typed.length, remembered.length)
+    val longer = maxOf(typed.length, remembered.length)
+    val isRelated = shorter >= MIN_RELATED_QUERY_LENGTH && (typed.startsWith(remembered) || remembered.startsWith(typed))
+    if (!isRelated) return 0.0
+    return RELATED_QUERY_WEIGHT * shorter / longer
+}

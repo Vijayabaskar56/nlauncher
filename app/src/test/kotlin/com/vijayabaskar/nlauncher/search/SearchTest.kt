@@ -1,14 +1,32 @@
 package com.vijayabaskar.nlauncher.search
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SearchTest {
-    private fun candidate(label: String, aliases: List<String> = emptyList(), kindOrder: Int = 0) =
-        SearchCandidate(item = label, id = label, label = label, aliases = aliases, kindOrder = kindOrder)
+    private fun candidate(label: String, aliases: List<String> = emptyList(), kindOrder: Int = 0, id: String = label) =
+        SearchCandidate(item = id, id = id, label = label, aliases = aliases, kindOrder = kindOrder)
 
-    private fun find(candidates: List<SearchCandidate<String>>, query: String): List<String> =
-        search(candidates, query, UsageHistory(), nowMs = 0).map { match -> match.item }
+    private fun candidates(vararg labels: String) = labels.map { label -> candidate(label) }
+
+    private fun find(
+        candidates: List<SearchCandidate<String>>,
+        query: String,
+        usage: UsageHistory = UsageHistory(),
+        nowMs: Long = NOW,
+    ): List<String> = search(candidates, query, usage, nowMs).map { match -> match.item }
+
+    private fun highlightsOf(label: String, query: String): List<IntRange> =
+        search(listOf(candidate(label)), query, UsageHistory(), NOW).single().labelHighlights
+
+    private fun highlightedText(label: String, query: String): List<String> =
+        highlightsOf(label, query).map { range -> label.substring(range) }
+
+    private fun UsageHistory.launching(id: String, query: String = "", times: Int = 1, atMs: Long = NOW): UsageHistory =
+        (1..times).fold(this) { history, _ -> history.recordingLaunch(id, query, atMs) }
+
+    // Blank queries
 
     @Test
     fun blankQueryKeepsEveryCandidateInOrder() {
@@ -18,6 +36,110 @@ class SearchTest {
     }
 
     @Test
+    fun blankQueryHighlightsNothingEvenWithHistory() {
+        val usage = UsageHistory().launching("Settings", times = 5)
+
+        val matches = search(candidates("Camera", "Settings"), "", usage, NOW)
+
+        assertEquals(listOf("Camera", "Settings"), matches.map { match -> match.item })
+        assertTrue(matches.all { match -> match.labelHighlights.isEmpty() })
+    }
+
+    // Matching
+
+    @Test
+    fun labelsThatDoNotMatchAreDropped() {
+        assertEquals(listOf("Settings"), find(candidates("Camera", "Settings"), "set"))
+    }
+
+    @Test
+    fun matchingIgnoresCaseAndSurroundingSpaces() {
+        assertEquals(listOf("Settings"), find(candidates("Settings"), " SET "))
+    }
+
+    @Test
+    fun matchingIgnoresAccentsInTheLabelAndTheQuery() {
+        assertEquals(listOf("Café"), find(candidates("Café", "Clock"), "cafe"))
+        assertEquals(listOf("Cafe"), find(candidates("Cafe", "Clock"), "CAFÉ"))
+    }
+
+    @Test
+    fun eachClassOfMatchIsFound() {
+        assertEquals(listOf("Maps"), find(candidates("Maps"), "ma"))
+        assertEquals(listOf("Google Maps"), find(candidates("Google Maps"), "ma"))
+        assertEquals(listOf("Google Maps"), find(candidates("Google Maps"), "gm"))
+        assertEquals(listOf("YouTube"), find(candidates("YouTube"), "yt"))
+        assertEquals(listOf("Camera"), find(candidates("Camera"), "me"))
+        assertEquals(listOf("Calculator"), find(candidates("Calculator"), "clc"))
+        assertEquals(listOf("Camera"), find(candidates("Camera"), "camrea"))
+        assertEquals(emptyList<String>(), find(candidates("Clock"), "ma"))
+    }
+
+    @Test
+    fun betterMatchesComeFirst() {
+        val labels = candidates("Gmail", "Google Maps", "Maps Go", "Camera")
+
+        assertEquals(listOf("Maps Go", "Google Maps", "Gmail", "Camera"), find(labels, "ma"))
+    }
+
+    @Test
+    fun classesRankInTheDocumentedOrder() {
+        // One candidate per class for the query "cam".
+        val labelPrefix = candidate("Camera")
+        val wordPrefix = candidate("Open Camera")
+        val acronym = candidate("Clock And Music")
+        val substring = candidate("Webcam")
+        val subsequence = candidate("Clearance Map")
+        val typo = candidate("Cbmera")
+
+        val order = find(listOf(typo, subsequence, substring, acronym, wordPrefix, labelPrefix), "cam")
+        assertEquals(listOf("Camera", "Open Camera", "Clock And Music", "Webcam", "Clearance Map"), order)
+
+        val typoOrder = find(listOf(typo, subsequence, labelPrefix), "camera")
+        assertEquals(listOf("Camera", "Cbmera"), typoOrder)
+    }
+
+    @Test
+    fun typoMatchesRankBelowEveryExactClass() {
+        // "camrea" is one swap away from "Camera", and its letters appear in order in "Cam Rear".
+        assertEquals(listOf("Cam Rear", "Camera"), find(candidates("Camera", "Cam Rear"), "camrea"))
+    }
+
+    @Test
+    fun eachTypoKindIsForgiven() {
+        val camera = candidates("Camera")
+
+        assertEquals("substituted", listOf("Camera"), find(camera, "cbmera"))
+        assertEquals("missing", listOf("Camera"), find(camera, "camra"))
+        assertEquals("extra", listOf("Camera"), find(camera, "camerra"))
+        assertEquals("swapped", listOf("Camera"), find(camera, "cmaera"))
+        assertEquals("two typos", emptyList<String>(), find(camera, "cbmrea"))
+    }
+
+    @Test
+    fun shortQueriesGetNoTypoMatches() {
+        assertEquals(emptyList<String>(), find(candidates("Maps"), "mxp"))
+        assertEquals(emptyList<String>(), find(candidates("Clock"), "cxo"))
+    }
+
+    @Test
+    fun aQueryOfSeveralWordsNeedsEveryWordToMatch() {
+        val labels = candidates("Google Maps", "Google Drive", "Maps")
+
+        assertEquals(listOf("Google Maps"), find(labels, "goo ma"))
+        assertEquals(listOf("Google Maps"), find(labels, "ma  goo"))
+    }
+
+    @Test
+    fun aQueryWithSpacesStillMatchesTheWholeLabelAsAPrefix() {
+        val labels = candidates("Google Maps", "Maps Go")
+
+        assertEquals(listOf("Maps Go", "Google Maps"), find(labels, "maps go"))
+    }
+
+    // Aliases
+
+    @Test
     fun anAliasFindsItsCandidate() {
         val candidates = listOf(candidate("Camera"), candidate("Team Chat", aliases = listOf("work")))
 
@@ -25,9 +147,208 @@ class SearchTest {
     }
 
     @Test
+    fun anAliasMatchIsNotHighlighted() {
+        val match = search(listOf(candidate("Team Chat", aliases = listOf("work"))), "wor", UsageHistory(), NOW).single()
+
+        assertEquals(emptyList<IntRange>(), match.labelHighlights)
+    }
+
+    @Test
+    fun anAliasMatchRanksJustBelowTheSameClassOfLabelMatch() {
+        val byAlias = candidate("Zebra", aliases = listOf("display"))
+        val byLabel = candidate("Display")
+        val byWeakerLabel = candidate("Big Display")
+
+        assertEquals(listOf("Display", "Zebra", "Big Display"), find(listOf(byWeakerLabel, byAlias, byLabel), "disp"))
+    }
+
+    @Test
+    fun wordsOfAQueryMayMatchTheLabelAndAnAlias() {
+        val setting = candidate("Brightness", aliases = listOf("screen", "display"))
+
+        assertEquals(listOf("Brightness"), find(listOf(setting), "screen bri"))
+        assertEquals(listOf(0..2), search(listOf(setting), "screen bri", UsageHistory(), NOW).single().labelHighlights)
+    }
+
+    @Test
+    fun aliasesMatchByTheSameRulesAsLabels() {
+        val withTag = candidate("Team Chat", aliases = listOf("Wörk Stuff"))
+
+        assertEquals(listOf("Team Chat"), find(listOf(withTag), "ws"))
+        assertEquals(listOf("Team Chat"), find(listOf(withTag), "work"))
+    }
+
+    // Ties
+
+    @Test
     fun equallyGoodMatchesAreOrderedByKind() {
         val candidates = listOf(candidate("Display", kindOrder = 2), candidate("Dictionary", kindOrder = 0))
 
         assertEquals(listOf("Dictionary", "Display"), find(candidates, "di"))
+    }
+
+    @Test
+    fun equallyGoodMatchesOfOneKindAreOrderedByLabel() {
+        assertEquals(listOf("Calendar", "Camera"), find(candidates("Camera", "Calendar"), "ca"))
+    }
+
+    @Test
+    fun equalLabelsKeepTheirInputOrder() {
+        val candidates = listOf(candidate("Notes", id = "second"), candidate("Notes", id = "first"))
+
+        assertEquals(listOf("second", "first"), find(candidates, "no"))
+    }
+
+    // Highlights
+
+    @Test
+    fun highlightsCoverWhatTheQueryMatched() {
+        assertEquals(listOf("Ma"), highlightedText("Maps", "ma"))
+        assertEquals(listOf("Ma"), highlightedText("Google Maps", "ma"))
+        assertEquals(listOf("G", "M"), highlightedText("Google Maps", "gm"))
+        assertEquals(listOf("Y", "T"), highlightedText("YouTube", "yt"))
+        assertEquals(listOf("me"), highlightedText("Camera", "me"))
+        assertEquals(listOf("C", "lc"), highlightedText("Calculator", "clc"))
+        assertEquals(listOf("Camera"), highlightedText("Camera", "camrea"))
+    }
+
+    @Test
+    fun touchingHighlightsAreMerged() {
+        assertEquals(listOf(0..4), highlightsOf("Google Maps", "goo gl"))
+        assertEquals(listOf("Goo", "Ma"), highlightedText("Google Maps", "ma goo"))
+    }
+
+    @Test
+    fun highlightsIndexTheOriginalLabelWhenAccentsAreStripped() {
+        assertEquals(listOf("Café"), highlightedText("Café Menu", "cafe"))
+        assertEquals(listOf("Mé"), highlightedText("Le Ménage", "me"))
+    }
+
+    @Test
+    fun highlightsKeepADecomposedAccentWithItsLetter() {
+        val decomposed = "Café Menu"
+
+        assertEquals(listOf("Café"), highlightedText(decomposed, "cafe"))
+        assertEquals(listOf("Me"), highlightedText(decomposed, "me"))
+    }
+
+    @Test
+    fun highlightsSurviveFoldsThatChangeLength() {
+        assertEquals(listOf("Straße"), highlightedText("Straße Map", "strasse"))
+        assertEquals(listOf("Map"), highlightedText("Straße Map", "map"))
+        assertEquals(listOf("İst"), highlightedText("İstanbul Guide", "ist"))
+        assertEquals(listOf("Gu"), highlightedText("İstanbul Guide", "gu"))
+    }
+
+    @Test
+    fun highlightsNeverSplitAnEmojiOrLeaveTheLabel() {
+        val label = "📷 Camera"
+
+        assertEquals(listOf("Ca"), highlightedText(label, "ca"))
+        val everyRangeFits = listOf("ca", "cmra", "camrea", "📷").all { query ->
+            search(listOf(candidate(label)), query, UsageHistory(), NOW).flatMap { it.labelHighlights }
+                .all { range -> range.first >= 0 && range.last < label.length && range.first <= range.last }
+        }
+        assertTrue(everyRangeFits)
+    }
+
+    @Test
+    fun aQueryThatFoldsToNothingMatchesNothing() {
+        assertEquals(emptyList<String>(), find(candidates("Camera"), "́"))
+    }
+
+    // Learned ranking
+
+    @Test
+    fun frequentlyOpenedItemsRankHigherWithinAClass() {
+        val usage = UsageHistory().launching("Camera", times = 5)
+
+        assertEquals(listOf("Camera", "Calendar"), find(candidates("Calendar", "Camera"), "ca", usage))
+    }
+
+    @Test
+    fun recentUseBeatsHeavierUseThatHasFaded() {
+        var usage = UsageHistory()
+        for (day in 0 until 30) usage = usage.launching("Calendar", atMs = NOW - (60 + day) * DAY_MS)
+        for (day in 0 until 7) usage = usage.launching("Camera", atMs = NOW - day * DAY_MS)
+
+        assertEquals(listOf("Camera", "Calendar"), find(candidates("Calendar", "Camera"), "ca", usage))
+    }
+
+    @Test
+    fun heavyUseNeverLiftsALooseMatchAboveALabelPrefix() {
+        val usage = UsageHistory().launching("Clearance Map", times = 5_000).launching("Cbmera", times = 5_000)
+
+        assertEquals(
+            listOf("Camera", "Clearance Map"),
+            find(candidates("Clearance Map", "Camera"), "cam", usage),
+        )
+        assertEquals(listOf("Camera", "Cbmera"), find(candidates("Cbmera", "Camera"), "camera", usage))
+    }
+
+    @Test
+    fun heavyUseCanLiftAWordPrefixAboveAnUnusedLabelPrefix() {
+        val usage = UsageHistory().launching("Google Maps", times = 20)
+
+        assertEquals(listOf("Google Maps", "Maps Go"), find(candidates("Maps Go", "Google Maps"), "ma", usage))
+    }
+
+    @Test
+    fun theItemPickedForThisQueryComesFirst() {
+        val usage = UsageHistory()
+            .launching("Calendar", times = 50)
+            .launching("Cbmera", query = "camera")
+
+        assertEquals(listOf("Cbmera", "Camera"), find(candidates("Calendar", "Camera", "Cbmera"), "camera", usage))
+    }
+
+    @Test
+    fun theLatestPickForAQueryBeatsAnOlderHabit() {
+        val usage = UsageHistory()
+            .launching("Clock", query = "c", times = 5, atMs = NOW - DAY_MS)
+            .launching("Calendar", query = "c", atMs = NOW)
+
+        assertEquals("Calendar", find(candidates("Clock", "Calendar", "Camera"), "c", usage).first())
+    }
+
+    @Test
+    fun aPickForALongerQueryHelpsWhenTypingLess() {
+        val usage = UsageHistory().launching("Wheel", query = "whe")
+
+        assertEquals("Wheel", find(candidates("Whale", "Wheel", "Whisk"), "wh", usage).first())
+    }
+
+    @Test
+    fun aPickForAShorterQueryHelpsWhenTypingMore() {
+        val usage = UsageHistory().launching("Wheel", query = "wh")
+
+        assertEquals("Wheel", find(candidates("Wheat", "Wheel"), "whe", usage).first())
+    }
+
+    @Test
+    fun aPickForASingleLetterDoesNotSpreadToLongerQueries() {
+        // Both were opened once, so only the pick could tell them apart.
+        val usage = UsageHistory().launching("Wheat").launching("Wheel", query = "w")
+
+        assertEquals("Wheat", find(candidates("Wheat", "Wheel"), "whe", usage).first())
+    }
+
+    @Test
+    fun aRememberedPickOnlyReordersItemsThatMatch() {
+        val usage = UsageHistory().launching("Clock", query = "cam")
+
+        assertEquals(listOf("Camera"), find(candidates("Clock", "Camera"), "camera", usage))
+    }
+
+    @Test
+    fun usageOfOtherItemsDoesNotChangeTheOrder() {
+        val usage = UsageHistory().launching("Gallery", times = 10, atMs = 0)
+
+        assertEquals(listOf("Calendar", "Camera"), find(candidates("Camera", "Calendar", "Gallery"), "ca", usage, nowMs = 0))
+    }
+
+    private companion object {
+        const val DAY_MS = 24 * 60 * 60 * 1000L
+        const val NOW = 400 * DAY_MS
     }
 }
