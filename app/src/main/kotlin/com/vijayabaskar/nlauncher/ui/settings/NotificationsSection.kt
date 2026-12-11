@@ -1,24 +1,49 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.notifications.hasNotificationAccess
+import com.vijayabaskar.nlauncher.notifications.openNotificationAccessSettings
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 
-/** Badges and the media card. Both read the phone's notifications. */
+/** Badges and the media card. Both read the phone's notifications, so access comes first. */
 @Composable
 internal fun NotificationsSection(home: HomeSettings, onHomeChange: HomeChange) {
+    val context = LocalContext.current
+    var hasAccess by remember { mutableStateOf(hasNotificationAccess(context)) }
+    // The user grants access on a system page, so look again whenever they come back.
+    LifecycleResumeEffect(context) {
+        hasAccess = hasNotificationAccess(context)
+        onPauseOrDispose {}
+    }
+    val needsAccess = stringResource(R.string.settings_needs_notification_access)
+
     SettingsSection(title = stringResource(R.string.settings_section_notifications)) {
+        NavigationRow(
+            label = stringResource(R.string.settings_notification_access),
+            description = stringResource(
+                if (hasAccess) R.string.settings_notification_access_granted else R.string.settings_notification_access_missing,
+            ),
+            onClick = { openNotificationAccessSettings(context) },
+        )
+        SettingsDivider()
         SwitchRow(
             label = stringResource(R.string.settings_home_badges),
-            description = stringResource(R.string.settings_home_badges_description),
+            description = if (hasAccess) stringResource(R.string.settings_home_badges_description) else needsAccess,
             checked = home.showBadges,
             onCheckedChange = { isOn -> onHomeChange { current -> current.copy(showBadges = isOn) } },
         )
         SettingsDivider()
         SwitchRow(
             label = stringResource(R.string.settings_home_media),
-            description = stringResource(R.string.settings_home_media_description),
+            description = if (hasAccess) stringResource(R.string.settings_home_media_description) else needsAccess,
             checked = home.showMedia,
             onCheckedChange = { isOn -> onHomeChange { current -> current.copy(showMedia = isOn) } },
         )
