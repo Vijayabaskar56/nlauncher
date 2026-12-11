@@ -63,7 +63,8 @@ internal object LauncherGlyphs {
     }
 }
 
-private fun glyph(name: String, pathBuilder: PathBuilder.() -> Unit): ImageVector =
+/** A 24-unit line glyph in the palette's stroke. Other files draw their own glyphs with it. */
+internal fun glyph(name: String, pathBuilder: PathBuilder.() -> Unit): ImageVector =
     ImageVector.Builder(
         name = name,
         defaultWidth = GlyphViewportSize,
