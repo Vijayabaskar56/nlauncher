@@ -209,8 +209,11 @@ private fun roundedAmount(amount: BigDecimal): String {
 private const val MAX_QUERY_LENGTH = 80
 private const val SIGNIFICANT_DIGITS = 6
 
-/** A leading number: `.` decimals, an optional minus, and commas only in groups of three. */
-private val NUMBER = Regex("""^-?(?:\d{1,3}(?:,\d{3})+|\d+)?(?:\.\d+)?(?<=\d)""")
+/**
+ * A leading number: `.` decimals, an optional minus, and commas only in groups of three. ASCII
+ * digits only: Android's `\d` also matches other scripts' digits, which BigDecimal would misread.
+ */
+private val NUMBER = Regex("""^-?(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)?(?:\.[0-9]+)?(?<=[0-9])""")
 private val SYMBOL_CONNECTOR = Regex("->|→|=")
 private val WHITESPACE = Regex("""\s+""")
 private val CONNECTORS = setOf("in", "to", "as", "into", "=")

@@ -96,6 +96,7 @@ class UnitConversionTest {
         assertNotAConversion("1,00 km in m")
         assertNotAConversion("1,0000 km in m")
         assertNotAConversion("1,5 km in m")
+        assertNotAConversion("٥ km in m")
     }
 
     @Test
@@ -117,6 +118,7 @@ class UnitConversionTest {
     fun exactDefinitionsGiveExactAnswers() {
         assertEquals("1000 m", answerTo("1 km in m"))
         assertEquals("2.54 cm", answerTo("1 in in cm"))
+        assertEquals("0.453592 kg", answerTo("1 lb in kg"))
         assertEquals("45359237 mg", answerTo("100 lb in mg"))
         assertEquals("1609344 mm", answerTo("1 mi in mm"))
         assertEquals("1099511627776 B", answerTo("1 TiB in B"))
