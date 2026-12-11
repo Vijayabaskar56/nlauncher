@@ -48,7 +48,7 @@ internal fun IconBadge(count: Int, modifier: Modifier = Modifier) {
             .defaultMinSize(minWidth = BadgeMinSize, minHeight = BadgeMinSize)
             .background(colors.accent, CircleShape)
             .padding(horizontal = BadgeHorizontalPadding)
-            // The row reads this after its title; the title text itself stays untouched.
+            // Joins the row's spoken text; the title text that finds the row stays untouched.
             .clearAndSetSemantics { contentDescription = spoken },
         contentAlignment = Alignment.Center,
     ) {

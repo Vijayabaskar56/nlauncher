@@ -67,7 +67,6 @@ class LauncherNotificationListener : NotificationListenerService() {
         return NotificationRecord(
             packageName = packageName,
             userSerial = userManager.getSerialNumberForUser(user),
-            groupKey = notification.group,
             isGroupSummary = flags and Notification.FLAG_GROUP_SUMMARY != 0,
             isOngoing = flags and Notification.FLAG_ONGOING_EVENT != 0,
             isForegroundService = flags and Notification.FLAG_FOREGROUND_SERVICE != 0,

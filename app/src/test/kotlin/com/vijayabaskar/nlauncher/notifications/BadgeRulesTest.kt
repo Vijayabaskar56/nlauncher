@@ -12,7 +12,6 @@ private const val WORK = 10L
 private fun record(
     packageName: String = CHAT,
     userSerial: Long = PERSONAL,
-    groupKey: String? = null,
     isGroupSummary: Boolean = false,
     isOngoing: Boolean = false,
     isForegroundService: Boolean = false,
@@ -21,7 +20,6 @@ private fun record(
 ) = NotificationRecord(
     packageName = packageName,
     userSerial = userSerial,
-    groupKey = groupKey,
     isGroupSummary = isGroupSummary,
     isOngoing = isOngoing,
     isForegroundService = isForegroundService,
@@ -76,12 +74,12 @@ class BadgeRulesTest {
     }
 
     @Test
-    fun `a group summary is skipped while its group has children`() {
+    fun `group summaries are skipped, since they repeat their children`() {
         val counts = badgeCounts(
             listOf(
-                record(groupKey = "inbox", isGroupSummary = true, number = 3),
-                record(groupKey = "inbox"),
-                record(groupKey = "inbox"),
+                record(isGroupSummary = true, number = 3),
+                record(),
+                record(),
             ),
         )
 
@@ -89,38 +87,10 @@ class BadgeRulesTest {
     }
 
     @Test
-    fun `a summary is skipped even when its children are not counted`() {
-        val counts = badgeCounts(
-            listOf(
-                record(groupKey = "sync", isGroupSummary = true),
-                record(groupKey = "sync", isOngoing = true),
-            ),
-        )
-
-        assertEquals(emptyMap<NotifyingApp, Int>(), counts)
-    }
-
-    @Test
-    fun `a summary alone in its group counts`() {
-        val counts = badgeCounts(listOf(record(groupKey = "inbox", isGroupSummary = true, number = 2)))
-
-        assertEquals(mapOf(NotifyingApp(CHAT, PERSONAL) to 2), counts)
-    }
-
-    @Test
-    fun `children of another app or profile do not hide a summary`() {
-        val counts = badgeCounts(
-            listOf(
-                record(groupKey = "inbox", isGroupSummary = true),
-                record(packageName = MAIL, groupKey = "inbox"),
-                record(userSerial = WORK, groupKey = "inbox"),
-            ),
-        )
-
-        assertEquals(
-            mapOf(NotifyingApp(CHAT, PERSONAL) to 1, NotifyingApp(MAIL, PERSONAL) to 1, NotifyingApp(CHAT, WORK) to 1),
-            counts,
-        )
+    fun `a summary seen without its children is still skipped`() {
+        // The system's own bundle of an app's ungrouped notifications is a summary whose children
+        // name no group, so a summary that looks alone may not be.
+        assertEquals(emptyMap<NotifyingApp, Int>(), badgeCounts(listOf(record(isGroupSummary = true))))
     }
 
     @Test

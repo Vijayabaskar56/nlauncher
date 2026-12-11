@@ -7,8 +7,6 @@ package com.vijayabaskar.nlauncher.notifications
 data class NotificationRecord(
     val packageName: String,
     val userSerial: Long,
-    /** The app's group for this notification, or null when it is not grouped. */
-    val groupKey: String?,
     val isGroupSummary: Boolean,
     val isOngoing: Boolean,
     val isForegroundService: Boolean,
@@ -26,22 +24,17 @@ const val MAX_BADGE_COUNT = 9
  * - Ongoing and foreground-service notifications are skipped: music, navigation and downloads
  *   are not something waiting for the user.
  * - A notification whose channel turns badges off is skipped.
- * - A group summary is skipped while its group has any other notification, counted or not, since
- *   it only repeats its children. A summary alone in its group stands for itself.
+ * - A group summary is skipped: it repeats its children. It is skipped even when it looks alone,
+ *   since the summary the system adds to bundle an app's ungrouped notifications names a group
+ *   its children do not, and the bundle changes later without a new post.
  * - Each counted notification adds its own `number` when the app set one, otherwise one.
  * Apps with nothing counted are absent.
  */
 fun badgeCounts(records: Collection<NotificationRecord>): Map<NotifyingApp, Int> {
-    val groupsWithChildren = records
-        .filter { record -> !record.isGroupSummary && record.groupKey != null }
-        .mapTo(HashSet()) { record -> GroupId(record.packageName, record.userSerial, record.groupKey) }
-
     val counts = HashMap<NotifyingApp, Int>()
     for (record in records) {
         val isShownElsewhere = record.isOngoing || record.isForegroundService
-        val repeatsChildren = record.isGroupSummary &&
-            GroupId(record.packageName, record.userSerial, record.groupKey) in groupsWithChildren
-        if (isShownElsewhere || !record.channelShowsBadge || repeatsChildren) continue
+        if (isShownElsewhere || !record.channelShowsBadge || record.isGroupSummary) continue
 
         val app = NotifyingApp(record.packageName, record.userSerial)
         counts[app] = (counts[app] ?: 0) + record.number.coerceAtLeast(1)
@@ -55,5 +48,3 @@ fun badgeLabel(count: Int): String? = when {
     count > MAX_BADGE_COUNT -> "$MAX_BADGE_COUNT+"
     else -> count.toString()
 }
-
-private data class GroupId(val packageName: String, val userSerial: Long, val groupKey: String?)
