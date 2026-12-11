@@ -11,7 +11,9 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScrollModifierNode
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.SuspendingPointerInputModifierNode
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
@@ -150,36 +152,47 @@ private class HomeGesturesNode(
     /**
      * Claims a drag once it is clearly sideways and fires a swipe when the finger lifts. Until then
      * it consumes nothing, so a row's tap and the list's scroll are untouched; once it claims, the
-     * consumed moves cancel the row's press and stop the list from starting a scroll.
+     * consumed moves cancel the row's press and keep the list from scrolling.
      */
     private suspend fun PointerInputScope.detectSwipes() {
         val thresholdPx = SwipeThreshold.toPx()
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
-            var isSwiping = false
+            if (!awaitSidewaysDrag(down)) return@awaitEachGesture
+            // The list's drag picks a gesture back up on any move left unconsumed in its own pass, so
+            // after the claim every move is consumed in the initial pass, before the children see it.
             while (true) {
-                val event = awaitPointerEvent()
+                val event = awaitPointerEvent(PointerEventPass.Initial)
                 val change = event.changes.fastFirstOrNull { it.id == down.id } ?: break
-                // A second finger makes this something else, such as a pinch inside a widget.
-                if (!isSwiping && event.changes.size > 1) break
-                val travel = change.position - down.position
+                change.consume()
                 if (!change.pressed) {
-                    if (isSwiping) {
-                        change.consume()
-                        swipeFor(travel.x, thresholdPx)?.takeIf { it in gestures }?.let(::fire)
-                    }
+                    val travel = change.position - down.position
+                    swipeFor(travel.x, thresholdPx)?.takeIf { it in gestures }?.let(::fire)
                     break
                 }
-                if (!isSwiping) {
-                    // A child took this drag: the list's scroll, or a widget handling its own touch.
-                    if (change.isConsumed) break
-                    when (classifyDrag(travel.x, travel.y, viewConfiguration.touchSlop)) {
-                        DragAxis.Undecided -> continue
-                        DragAxis.Other -> break
-                        DragAxis.Horizontal -> isSwiping = true
-                    }
+            }
+        }
+    }
+
+    /**
+     * Follows the drag that started at [down] in the main pass, after the children, and consumes
+     * the move that makes it clearly sideways. False when it ends, turns vertical, gains a second
+     * finger, or a child consumed it first: the list's scroll, or a widget handling its own touch.
+     */
+    private suspend fun AwaitPointerEventScope.awaitSidewaysDrag(down: PointerInputChange): Boolean {
+        while (true) {
+            val event = awaitPointerEvent()
+            val change = event.changes.fastFirstOrNull { it.id == down.id } ?: return false
+            val isOtherGesture = event.changes.size > 1 || !change.pressed || change.isConsumed
+            if (isOtherGesture) return false
+            val travel = change.position - down.position
+            when (classifyDrag(travel.x, travel.y, viewConfiguration.touchSlop)) {
+                DragAxis.Undecided -> continue
+                DragAxis.Other -> return false
+                DragAxis.Horizontal -> {
+                    change.consume()
+                    return true
                 }
-                change.consume()
             }
         }
     }
