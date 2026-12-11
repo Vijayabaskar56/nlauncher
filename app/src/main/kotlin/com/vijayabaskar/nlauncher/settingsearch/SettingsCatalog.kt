@@ -67,7 +67,10 @@ class SettingsCatalog(context: Context) {
      * this app open it; the user is told with a toast. Call it on the main thread.
      */
     fun open(target: SettingTarget.System): Boolean {
-        val intent = Intent(target.action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // The Settings app keeps one task, and a launch that matches it only brings it forward as it
+        // was left, on whatever page was opened last. Clearing the task shows the page asked for.
+        val intent = Intent(target.action)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         val opened = try {
             appContext.startActivity(intent)
             true
