@@ -1,5 +1,24 @@
+import { execFileSync } from 'node:child_process';
 import type { App, Screen } from 'e2e';
 import { expect } from 'e2e';
+import { EMULATOR } from '../e2e.config';
+
+/** Runs `adb shell` on the pinned emulator only; never on another attached device. */
+export function emulatorShell(...args: string[]): string {
+  return execFileSync('adb', ['-s', EMULATOR, 'shell', ...args], { encoding: 'utf8' });
+}
+
+/**
+ * Removes every task whose root activity belongs to `pkg`. A launch whose
+ * intent matches a task's root brings that task to the front as it was left,
+ * so a page opened earlier and navigated away from would show instead.
+ */
+export function removeTasksOf(pkg: string): void {
+  const listing = emulatorShell('am', 'stack', 'list');
+  for (const match of listing.matchAll(/taskId=(\d+): ([\w.]+)\//g)) {
+    if (match[2] === pkg) emulatorShell('am', 'stack', 'remove', match[1]!);
+  }
+}
 
 // agent-device reads the placeholder without its trailing ellipsis.
 export const SEARCH_PLACEHOLDER = 'Search apps and settings';
