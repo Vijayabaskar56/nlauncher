@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.system
 
+import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -9,6 +10,8 @@ import android.net.Uri
 import android.os.Build
 import android.widget.Toast
 import com.vijayabaskar.nlauncher.R
+
+private const val STATUS_BAR_SERVICE = "statusbar"
 
 /**
  * What the launcher does outside its own screen: copy an answer, hand a web address to the browser,
@@ -28,10 +31,29 @@ class SystemActions(context: Context) {
     }
 
     /** Pulls down the notification shade. False when the phone will not let this app do it. */
-    fun expandNotifications(): Boolean = false
+    fun expandNotifications(): Boolean = callStatusBar("expandNotificationsPanel")
 
     /** Pulls down quick settings. False when the phone will not let this app do it. */
-    fun expandQuickSettings(): Boolean = false
+    fun expandQuickSettings(): Boolean = callStatusBar("expandSettingsPanel")
+
+    /**
+     * Calls one of StatusBarManager's no-argument panel methods. Android has no public API to open
+     * the shade: these are hidden, but marked as allowed unsupported use with no target SDK limit,
+     * so reflection reaches them. The system checks the normal EXPAND_STATUS_BAR permission, which
+     * the manifest asks for. A phone that removed or locked the method gives false, not a crash.
+     */
+    @SuppressLint("WrongConstant") // "statusbar" is a real service name, just not a public constant.
+    private fun callStatusBar(methodName: String): Boolean {
+        val statusBar = appContext.getSystemService(STATUS_BAR_SERVICE) ?: return false
+        return try {
+            statusBar.javaClass.getMethod(methodName).invoke(statusBar)
+            true
+        } catch (_: ReflectiveOperationException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+    }
 
     /**
      * Opens [url] in whichever app handles it, usually the browser. False when no app does; the
