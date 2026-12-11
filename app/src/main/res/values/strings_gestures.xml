@@ -13,6 +13,4 @@
     <string name="gesture_action_notifications">Open notifications</string>
     <string name="gesture_action_quick_settings">Open quick settings</string>
     <string name="gesture_action_launcher_settings">Open launcher settings</string>
-    <!-- %1$s is a gesture, such as "Pull down"; %2$s is what it does now, such as "Open notifications" -->
-    <string name="gesture_row_state">%1$s: %2$s</string>
 </resources>
