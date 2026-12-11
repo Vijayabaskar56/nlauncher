@@ -7,10 +7,9 @@ test('"wifi" opens the phone\'s Wi-Fi settings', async ({ app, device, screen })
   removeTasksOf('com.android.settings');
   await startFresh(app, screen);
   await searchField(screen).fill('wifi');
-  // Results re-rank as the query grows; wait for the final list so the row
-  // does not move under the tap. "wifi" lists exactly three Wi-Fi pages.
-  await expect(screen.getByText('Setting')).toHaveCount(3);
-  await expect(screen.getByText('Wi-Fi preferences')).toBeVisible();
+  // Wait for the results of the whole query before a tap that leaves the app;
+  // tapping mid-update trips agent-device's "tap escaped the app" check.
+  await expect(screen.getByRole('button', 'Open Turn Wi-Fi on or off')).toBeVisible();
   await screen.getByText('Wi-Fi').tap();
   await expect
     .poll(async () => (await device.foregroundApp()).bundleId, { timeout: 15_000 })
