@@ -85,11 +85,17 @@ private const val LOCK_SCREEN_MIN_SDK = 28
 internal fun gestureActionsOn(sdkInt: Int): List<GestureAction> =
     GestureAction.entries.filter { action -> action != GestureAction.LockScreen || sdkInt >= LOCK_SCREEN_MIN_SDK }
 
-/** The gestures that do something, with what they do. A gesture missing here gets no detector. */
-internal fun HomeSettings.activeGestureActions(): Map<HomeGesture, GestureAction> =
-    HomeGesture.entries
+/**
+ * The gestures that do something, with what they do. A gesture missing here gets no detector.
+ * Gestures belong to the resting home screen, like the clock and widgets: while [query] holds a
+ * search, a pull at the top of the results or a swipe across them only scrolls.
+ */
+internal fun HomeSettings.activeGestureActions(query: String): Map<HomeGesture, GestureAction> {
+    if (query.isNotBlank()) return emptyMap()
+    return HomeGesture.entries
         .associateWith(::actionFor)
         .filterValues { action -> action != GestureAction.None }
+}
 
 /** [gesture] set to [action]. A gesture back on its default action is dropped from the stored map. */
 internal fun HomeSettings.withGestureAction(gesture: HomeGesture, action: GestureAction): HomeSettings {

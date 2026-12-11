@@ -235,7 +235,7 @@ private fun Launcher(viewModel: LauncherViewModel, settings: LauncherSettings) {
         homeItems = rememberHomeItems(settings.home),
         badgeCount = { result -> if (showBadges) badges.countFor(result) else 0 },
         onGesture = viewModel::onGesture,
-        gestureActions = settings.home.activeGestureActions(),
+        gestureActions = settings.home.activeGestureActions(viewModel.query),
     )
 
     viewModel.actionTarget?.let { target ->

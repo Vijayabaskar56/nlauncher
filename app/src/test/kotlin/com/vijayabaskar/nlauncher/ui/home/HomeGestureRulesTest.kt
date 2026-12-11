@@ -135,7 +135,21 @@ class HomeGestureRulesTest {
                 HomeGesture.PullDown to GestureAction.Notifications,
                 HomeGesture.SwipeLeft to GestureAction.QuickSettings,
             ),
-            home.activeGestureActions(),
+            home.activeGestureActions(query = ""),
+        )
+    }
+
+    @Test
+    fun noGestureIsActiveWhileAQueryIsTyped() {
+        val home = HomeSettings(gestures = mapOf(HomeGesture.SwipeLeft to GestureAction.QuickSettings))
+        assertEquals(emptyMap<HomeGesture, GestureAction>(), home.activeGestureActions(query = "chr"))
+    }
+
+    @Test
+    fun aQueryOfOnlySpacesKeepsTheGestures() {
+        assertEquals(
+            HomeSettings().activeGestureActions(query = ""),
+            HomeSettings().activeGestureActions(query = "  "),
         )
     }
 
