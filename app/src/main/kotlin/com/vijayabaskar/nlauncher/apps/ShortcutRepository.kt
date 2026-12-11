@@ -47,9 +47,6 @@ private const val ICON_CACHE_BYTES = 8L * 1024 * 1024
 /** Shortcut icons are inflated from other apps' resources; two at a time leaves the rest of the app responsive. */
 private const val ICON_RENDER_PARALLELISM = 2
 
-/** One shortcut [AppShortcut] came from, with the platform object needed to draw its icon. */
-private typealias ShortcutRow = KeptShortcut<ShortcutInfo>
-
 /** One shortcut an app offers, such as "New incognito tab". */
 data class AppShortcut(
     val packageName: String,
@@ -85,10 +82,6 @@ class ShortcutRepository(context: Context) {
 
     /** Bumped on every change, so an icon drawn before a change is not cached after the change dropped it. */
     private val iconGeneration = AtomicLong()
-
-    /** The platform objects of the last read, by [AppShortcut.id]; icons are drawn from these. */
-    @Volatile
-    private var latestInfos: Map<String, ShortcutInfo> = emptyMap()
 
     private val isListening = AtomicBoolean(false)
     private val isClosed = AtomicBoolean(false)
@@ -175,11 +168,15 @@ class ShortcutRepository(context: Context) {
     fun cachedIcon(shortcut: AppShortcut, sizePx: Int): ImageBitmap? = icons.get(iconKey(shortcut, sizePx))
 
     /** Stops listening for shortcut changes. */
+    @Synchronized
     fun close() {
         if (!isClosed.compareAndSet(false, true)) return
         if (isListening.get()) launcherApps.unregisterCallback(callback)
     }
 
+    // Synchronized with close(): the first collection starts on a background thread, and must not
+    // register after close() has decided there is nothing to unregister.
+    @Synchronized
     private fun startListening() {
         if (isClosed.get() || !isListening.compareAndSet(false, true)) return
         launcherApps.registerCallback(callback, Handler(Looper.getMainLooper()))
@@ -194,24 +191,18 @@ class ShortcutRepository(context: Context) {
     }
 
     private fun readShortcuts(): List<AppShortcut> {
-        if (isClosed.get() || !hasHostPermission()) {
-            latestInfos = emptyMap()
-            return emptyList()
-        }
-        val rows = launcherApps.profiles.flatMap(::readProfile)
-        val shortcuts = rows.map { row -> row.toAppShortcut() }
-        latestInfos = shortcuts.zip(rows).associate { (shortcut, row) -> shortcut.id to row.record.source }
-        return shortcuts
+        if (isClosed.get() || !hasHostPermission()) return emptyList()
+        return keptShortcuts(launcherApps.profiles.flatMap(::readProfile)).map { row -> row.toAppShortcut() }
     }
 
     /**
      * Reads one profile at a time, so a locked or paused work profile, which throws, leaves the
      * personal profile's shortcuts in place.
      */
-    private fun readProfile(user: UserHandle): List<ShortcutRow> {
+    private fun readProfile(user: UserHandle): List<ShortcutRecord<ShortcutInfo>> {
         val infos = queryShortcuts(ShortcutQuery().setQueryFlags(LISTED_SHORTCUTS), user) ?: return emptyList()
         val userSerial = userManager.getSerialNumberForUser(user)
-        return keptShortcuts(infos.map { info -> info.toRecord(userSerial) })
+        return infos.map { info -> info.toRecord(userSerial) }
     }
 
     /**
@@ -237,7 +228,7 @@ class ShortcutRepository(context: Context) {
     }
 
     private fun renderIcon(shortcut: AppShortcut, sizePx: Int): ImageBitmap? {
-        val info = latestInfos[shortcut.id] ?: findShortcut(shortcut) ?: return null
+        val info = findShortcut(shortcut) ?: return null
         val density = appContext.resources.displayMetrics.densityDpi
         val drawable = launcherApps.getShortcutIconDrawable(info, density) ?: return null
         // The device's own mask rather than the user's shape: the repository is not told the icon
@@ -255,7 +246,10 @@ class ShortcutRepository(context: Context) {
         return bitmap.asImageBitmap()
     }
 
-    /** The shortcut asked for by its id, for an icon wanted before the list that named it was read. */
+    /**
+     * The shortcut as Android has it now. It is asked for afresh rather than kept from the last
+     * read, so an icon drawn just after a change cannot come from the old one.
+     */
     private fun findShortcut(shortcut: AppShortcut): ShortcutInfo? {
         val query = ShortcutQuery()
             .setPackage(shortcut.packageName)
@@ -279,7 +273,7 @@ private fun ShortcutInfo.toRecord(userSerial: Long) = ShortcutRecord(
     source = this,
 )
 
-private fun ShortcutRow.toAppShortcut() = AppShortcut(
+private fun KeptShortcut<ShortcutInfo>.toAppShortcut() = AppShortcut(
     packageName = record.packageName,
     shortcutId = record.shortcutId,
     user = record.source.userHandle,
