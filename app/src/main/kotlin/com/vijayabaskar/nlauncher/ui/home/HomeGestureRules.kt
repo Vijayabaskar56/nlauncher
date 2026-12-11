@@ -88,7 +88,7 @@ internal fun gestureActionsOn(sdkInt: Int): List<GestureAction> =
 /**
  * The gestures that do something, with what they do. A gesture missing here gets no detector.
  * Gestures belong to the resting home screen, like the clock and widgets: while [query] holds a
- * search, a pull at the top of the results or a swipe across them only scrolls.
+ * search, a pull at the top of the results only scrolls and a swipe across them does nothing.
  */
 internal fun HomeSettings.activeGestureActions(query: String): Map<HomeGesture, GestureAction> {
     if (query.isNotBlank()) return emptyMap()

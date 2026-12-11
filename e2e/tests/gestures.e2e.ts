@@ -56,3 +56,15 @@ test('with a query typed, a pull down only scrolls', async ({ app, screen }) => 
   expect(focusedWindow()).toContain(APP_ID);
   await expect(screen.getByText('Web search')).toBeVisible();
 });
+
+test('a sideways swipe across a row does not open it', async ({ app, screen }) => {
+  await startFresh(app, screen);
+  const row = await screen.getByText('Files').boundingBox();
+  if (!row) throw new Error('The Files row has no bounds on screen');
+  const y = row.y + row.height / 2;
+
+  await screen.swipe({ from: { x: '85%', y }, to: { x: '20%', y }, duration: 250 });
+  await pause(SETTLE_MS);
+
+  expect(focusedWindow()).toContain(APP_ID);
+});

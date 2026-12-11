@@ -40,8 +40,10 @@ private val PullThreshold = 72.dp
 private val SwipeThreshold = 96.dp
 
 /**
- * Reports [gestures] on the list it is put on. Only the gestures named get a detector, so one set to
- * do nothing leaves the list's feel alone. [isAtTop] says whether the list rests at its top.
+ * Reports [gestures] on the list it is put on. Pull, double tap and long press get a detector only
+ * when named, so one set to do nothing leaves the list's feel alone. A sideways drag is always
+ * claimed, and fires only a swipe that is named: unclaimed, it would end as a tap on the row under
+ * the finger and open it. [isAtTop] says whether the list rests at its top.
  *
  * Every detector runs after the list's children in the main pass and gives way to them: rows take
  * their tap and long press first, a widget that handles a touch keeps it, and the list's scroll
@@ -52,12 +54,9 @@ internal fun Modifier.homeGestures(
     isAtTop: () -> Boolean,
     accessibilityActions: List<CustomAccessibilityAction>,
     onGesture: (HomeGesture) -> Unit,
-): Modifier {
-    if (gestures.isEmpty()) return this
-    return this
-        .then(HomeGesturesElement(gestures, isAtTop, onGesture))
-        .semantics { customActions = accessibilityActions }
-}
+): Modifier = this
+    .then(HomeGesturesElement(gestures, isAtTop, onGesture))
+    .semantics { customActions = accessibilityActions }
 
 /** One custom accessibility action per thing the gestures do, so none is reachable only by a gesture. */
 @Composable
@@ -131,9 +130,7 @@ private class HomeGesturesNode(
             installed += delegate(SuspendingPointerInputModifierNode { trackPullStarts() })
             installed += delegate(nestedScrollModifierNode(pullConnection, dispatcher = null))
         }
-        if (HomeGesture.SwipeLeft in gestures || HomeGesture.SwipeRight in gestures) {
-            installed += delegate(SuspendingPointerInputModifierNode { detectSwipes() })
-        }
+        installed += delegate(SuspendingPointerInputModifierNode { detectSwipes() })
         if (HomeGesture.DoubleTap in gestures || HomeGesture.LongPress in gestures) {
             installed += delegate(SuspendingPointerInputModifierNode { detectEmptySpaceTaps() })
         }
@@ -150,7 +147,7 @@ private class HomeGesturesNode(
     }
 
     /**
-     * Claims a drag once it is clearly sideways and fires a swipe when the finger lifts. Until then
+     * Claims a drag once it is clearly sideways and fires a named swipe when the finger lifts. Until then
      * it consumes nothing, so a row's tap and the list's scroll are untouched; once it claims, the
      * consumed moves cancel the row's press and keep the list from scrolling.
      */
