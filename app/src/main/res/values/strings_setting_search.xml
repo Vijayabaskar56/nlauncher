@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Settings pages search can open. Each page has a title, shown in the list, and keywords: a
+  comma-separated list of the words people type to find it. Keywords match but are never shown,
+  so they keep both spellings (colour, color) and the names other phones use for the page.
+  Keep each keyword short: every one is matched on its own, letter by letter.
+-->
+<resources>
+    <!-- Shown briefly when the phone has no such page. %1$s is the page's title. -->
+    <string name="setting_search_unavailable">%1$s isn\'t available on this phone</string>
+
+    <!-- Network -->
+    <string name="setting_search_network_internet">Network and internet</string>
+    <string name="setting_search_network_internet_keywords">network, internet, wireless, hotspot, tethering, mobile hotspot, sim</string>
+    <string name="setting_search_internet_panel">Internet quick panel</string>
+    <string name="setting_search_internet_panel_keywords">internet, toggle internet, connectivity, mobile data on, data off</string>
+    <string name="setting_search_wifi">Wi-Fi</string>
+    <string name="setting_search_wifi_keywords">wifi, wi-fi, wlan, wireless, internet, network</string>
+    <string name="setting_search_wifi_panel">Turn Wi-Fi on or off</string>
+    <string name="setting_search_wifi_panel_keywords">toggle wifi, wifi on, wifi off, wifi switch, wlan</string>
+    <string name="setting_search_wifi_preferences">Wi-Fi preferences</string>
+    <string name="setting_search_wifi_preferences_keywords">wifi advanced, ip address, mac address</string>
+    <string name="setting_search_mobile_network">Mobile network</string>
+    <string name="setting_search_mobile_network_keywords">mobile data, cellular, carrier, operator, 5g, 4g, lte, sim</string>
+    <string name="setting_search_roaming">Roaming</string>
+    <string name="setting_search_roaming_keywords">data roaming, abroad, travel</string>
+    <string name="setting_search_apn">Access point names</string>
+    <string name="setting_search_apn_keywords">apn, mms, carrier</string>
+    <string name="setting_search_data_usage">Data usage</string>
+    <string name="setting_search_data_usage_keywords">data saver, data limit, data warning, mobile data</string>
+    <string name="setting_search_airplane_mode">Aeroplane mode</string>
+    <string name="setting_search_airplane_mode_keywords">airplane mode, flight mode, offline</string>
+    <string name="setting_search_vpn">VPN</string>
+    <string name="setting_search_vpn_keywords">vpn, virtual private network, proxy</string>
+
+    <!-- Connections -->
+    <string name="setting_search_bluetooth">Bluetooth</string>
+    <string name="setting_search_bluetooth_keywords">bluetooth, bt, pair, pairing, headphones, earbuds, connected devices</string>
+    <string name="setting_search_nfc">NFC</string>
+    <string name="setting_search_nfc_keywords">nfc, near field</string>
+    <string name="setting_search_nfc_panel">Turn NFC on or off</string>
+    <string name="setting_search_nfc_panel_keywords">toggle nfc, nfc on, nfc off</string>
+    <string name="setting_search_contactless_payments">Contactless payments</string>
+    <string name="setting_search_contactless_payments_keywords">tap to pay, payment, default payment app, nfc</string>
+    <string name="setting_search_wallet">Wallet</string>
+    <string name="setting_search_wallet_keywords">wallet, cards, passes, quick access wallet</string>
+    <string name="setting_search_cast">Cast</string>
+    <string name="setting_search_cast_keywords">cast, screen cast, chromecast, mirror, screen mirroring</string>
+    <string name="setting_search_printing">Printing</string>
+    <string name="setting_search_printing_keywords">print, printer, print service</string>
+
+    <!-- Display -->
+    <string name="setting_search_display">Display</string>
+    <string name="setting_search_display_keywords">screen, brightness, dark mode, dark theme, night theme, screen timeout, sleep, font size, display size, refresh rate</string>
+    <string name="setting_search_night_light">Night Light</string>
+    <string name="setting_search_night_light_keywords">blue light, eye comfort, reading mode, warm</string>
+    <string name="setting_search_auto_rotate">Auto-rotate</string>
+    <string name="setting_search_auto_rotate_keywords">rotate, rotation, orientation, landscape</string>
+    <string name="setting_search_screen_saver">Screen saver</string>
+    <string name="setting_search_screen_saver_keywords">screensaver, daydream, dream, clock</string>
+    <string name="setting_search_wallpaper">Wallpaper</string>
+    <string name="setting_search_wallpaper_keywords">wallpaper, background, home screen</string>
+
+    <!-- Sound and notifications -->
+    <string name="setting_search_sound">Sound and vibration</string>
+    <string name="setting_search_sound_keywords">sound, ringtone, ring, vibration, vibrate, silent, alarm sound, notification sound</string>
+    <string name="setting_search_volume_panel">Volume</string>
+    <string name="setting_search_volume_panel_keywords">volume, ringtone volume, media volume, mute, louder, quieter</string>
+    <string name="setting_search_do_not_disturb">Do Not Disturb</string>
+    <string name="setting_search_do_not_disturb_keywords">dnd, silent, quiet, focus, priority, modes</string>
+    <string name="setting_search_notifications">App notifications</string>
+    <string name="setting_search_notifications_keywords">notifications, alerts, badges</string>
+
+    <!-- Battery -->
+    <string name="setting_search_battery">Battery</string>
+    <string name="setting_search_battery_keywords">battery, power, battery usage, battery health, battery percentage, charging</string>
+    <string name="setting_search_battery_saver">Battery Saver</string>
+    <string name="setting_search_battery_saver_keywords">power saving, low power mode, save battery</string>
+    <string name="setting_search_battery_optimisation">Battery optimisation</string>
+    <string name="setting_search_battery_optimisation_keywords">battery optimization, background, doze, unrestricted</string>
+
+    <!-- Storage -->
+    <string name="setting_search_storage">Storage</string>
+    <string name="setting_search_storage_keywords">storage, space, free up space, disk, memory, cleanup</string>
+
+    <!-- Apps -->
+    <string name="setting_search_apps">Apps</string>
+    <string name="setting_search_apps_keywords">applications, installed apps, app info, uninstall, force stop</string>
+    <string name="setting_search_default_apps">Default apps</string>
+    <string name="setting_search_default_apps_keywords">default, default browser, browser, sms app, phone app, open links</string>
+    <string name="setting_search_home_app">Home app</string>
+    <string name="setting_search_home_app_keywords">launcher, default launcher, home screen</string>
+    <string name="setting_search_display_over_apps">Display over other apps</string>
+    <string name="setting_search_display_over_apps_keywords">overlay, draw over, appear on top, floating</string>
+    <string name="setting_search_modify_system_settings">Modify system settings</string>
+    <string name="setting_search_modify_system_settings_keywords">write settings, change system settings</string>
+    <string name="setting_search_install_unknown_apps">Install unknown apps</string>
+    <string name="setting_search_install_unknown_apps_keywords">unknown sources, sideload, apk</string>
+    <string name="setting_search_usage_access">Usage access</string>
+    <string name="setting_search_usage_access_keywords">app usage, usage stats</string>
+    <string name="setting_search_notification_access">Notification access</string>
+    <string name="setting_search_notification_access_keywords">notification listener, read notifications</string>
+    <string name="setting_search_do_not_disturb_access">Do Not Disturb access</string>
+    <string name="setting_search_do_not_disturb_access_keywords">dnd access, notification policy</string>
+    <string name="setting_search_all_files_access">All files access</string>
+    <string name="setting_search_all_files_access_keywords">manage files, files access, storage permission</string>
+
+    <!-- Security and privacy -->
+    <string name="setting_search_security">Security</string>
+    <string name="setting_search_security_keywords">lock screen, screen lock, pin, password, pattern, fingerprint, face unlock, biometrics, encryption</string>
+    <string name="setting_search_privacy">Privacy</string>
+    <string name="setting_search_privacy_keywords">permissions, permission manager, camera access, microphone access, privacy dashboard</string>
+    <string name="setting_search_location">Location</string>
+    <string name="setting_search_location_keywords">gps, location services, location access</string>
+    <string name="setting_search_accounts">Accounts and sync</string>
+    <string name="setting_search_accounts_keywords">accounts, sync, google account, passwords</string>
+    <string name="setting_search_add_account">Add account</string>
+    <string name="setting_search_add_account_keywords">new account, sign in</string>
+
+    <!-- System -->
+    <string name="setting_search_all_settings">All settings</string>
+    <string name="setting_search_all_settings_keywords">settings, system settings, phone settings, preferences</string>
+    <string name="setting_search_accessibility">Accessibility</string>
+    <string name="setting_search_accessibility_keywords">a11y, talkback, screen reader, magnification, colour correction, color correction</string>
+    <string name="setting_search_captions">Captions</string>
+    <string name="setting_search_captions_keywords">subtitles, caption preferences, live caption</string>
+    <string name="setting_search_languages">Languages</string>
+    <string name="setting_search_languages_keywords">language, locale, system language</string>
+    <string name="setting_search_regional_preferences">Regional preferences</string>
+    <string name="setting_search_regional_preferences_keywords">region, units, temperature, first day of week, numbers</string>
+    <string name="setting_search_keyboard">On-screen keyboard</string>
+    <string name="setting_search_keyboard_keywords">keyboard, input method, ime, typing, gboard</string>
+    <string name="setting_search_physical_keyboard">Physical keyboard</string>
+    <string name="setting_search_physical_keyboard_keywords">hardware keyboard, external keyboard, keyboard layout</string>
+    <string name="setting_search_personal_dictionary">Personal dictionary</string>
+    <string name="setting_search_personal_dictionary_keywords">user dictionary, words, autocorrect</string>
+    <string name="setting_search_voice_input">Voice input</string>
+    <string name="setting_search_voice_input_keywords">voice typing, speech, speech recognition</string>
+    <string name="setting_search_date_time">Date and time</string>
+    <string name="setting_search_date_time_keywords">date, time, clock, time zone, timezone, 24 hour</string>
+    <string name="setting_search_developer_options">Developer options</string>
+    <string name="setting_search_developer_options_keywords">developer, dev options, usb debugging, adb, animation scale</string>
+    <string name="setting_search_about_phone">About phone</string>
+    <string name="setting_search_about_phone_keywords">device info, android version, build number, model, imei, phone number, device name</string>
+
+    <!-- This launcher's own settings; keywords are the names its settings screen shows. -->
+    <string name="setting_search_launcher_appearance">Launcher appearance</string>
+    <string name="setting_search_launcher_appearance_keywords">theme, mode, dark mode, light mode, palette, custom palettes, colours, colors</string>
+    <string name="setting_search_launcher_panel">Launcher panel</string>
+    <string name="setting_search_launcher_panel_keywords">panel, background opacity, opacity, transparency, wallpaper blur, blur, corner radius, corners</string>
+    <string name="setting_search_launcher_text">Launcher text and layout</string>
+    <string name="setting_search_launcher_text_keywords">font, text size, font size, density, compact, comfortable, spacious, monospace, serif</string>
+    <string name="setting_search_launcher_icons">Launcher icons</string>
+    <string name="setting_search_launcher_icons_keywords">icons, icon pack, themed icons, icon shape, shape</string>
+    <string name="setting_search_launcher_hidden_apps">Hidden apps</string>
+    <string name="setting_search_launcher_hidden_apps_keywords">hidden apps, hide, unhide, show hidden</string>
+</resources>

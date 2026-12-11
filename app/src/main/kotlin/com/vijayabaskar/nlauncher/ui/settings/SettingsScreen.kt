@@ -211,6 +211,7 @@ fun SettingsScreen(
                 hiddenAppCount = hiddenApps.apps.size,
                 onOpenHiddenApps = { isHiddenAppsOpen = true },
                 modifier = pageModifier,
+                initialSection = initialSection,
             )
             SettingsPage.PaletteEditor -> {
                 val palette = editedPalette ?: return@Scaffold

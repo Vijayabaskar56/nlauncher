@@ -18,13 +18,18 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -47,6 +52,7 @@ import com.vijayabaskar.nlauncher.settings.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.settings.resetAppearance
 import com.vijayabaskar.nlauncher.settings.selectPalette
+import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import kotlin.math.roundToInt
 
@@ -78,25 +84,33 @@ internal fun SettingsMainPage(
     modifier: Modifier = Modifier,
     hiddenAppCount: Int = 0,
     onOpenHiddenApps: () -> Unit = {},
+    initialSection: LauncherSettingsSection? = null,
 ) {
     var pendingReset by rememberSaveable { mutableStateOf<PendingReset?>(null) }
+    val scrollState = rememberScrollState()
+    val sectionScroll = rememberSectionScroll(initialSection)
+    LaunchedEffect(sectionScroll.top) {
+        val top = sectionScroll.top ?: return@LaunchedEffect
+        scrollState.scrollTo(top)
+        sectionScroll.pending = null
+    }
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(scrollState),
         verticalArrangement = Arrangement.spacedBy(SectionSpacing),
     ) {
-        AppearanceSection(theme = settings.theme, onThemeChange = onThemeChange, onDuplicatePalette = onDuplicatePalette, onOpenPalette = onOpenPalette)
+        SectionAnchor(LauncherSettingsSection.Appearance, sectionScroll) { AppearanceSection(theme = settings.theme, onThemeChange = onThemeChange, onDuplicatePalette = onDuplicatePalette, onOpenPalette = onOpenPalette) }
         CustomPalettesSection(
             palettes = settings.theme.customPalettes,
             onOpenPalette = onOpenPalette,
             onImportPalette = onImportPalette,
         )
-        PanelSection(theme = settings.theme, onThemeChange = onThemeChange)
-        TextSection(theme = settings.theme, onThemeChange = onThemeChange)
-        IconsSection(icons = settings.icons, iconPacks = iconPacks, onIconsChange = onIconsChange)
-        AppsSection(hiddenAppCount = hiddenAppCount, onOpenHiddenApps = onOpenHiddenApps)
+        SectionAnchor(LauncherSettingsSection.Panel, sectionScroll) { PanelSection(theme = settings.theme, onThemeChange = onThemeChange) }
+        SectionAnchor(LauncherSettingsSection.Text, sectionScroll) { TextSection(theme = settings.theme, onThemeChange = onThemeChange) }
+        SectionAnchor(LauncherSettingsSection.Icons, sectionScroll) { IconsSection(icons = settings.icons, iconPacks = iconPacks, onIconsChange = onIconsChange) }
+        SectionAnchor(LauncherSettingsSection.Apps, sectionScroll) { AppsSection(hiddenAppCount = hiddenAppCount, onOpenHiddenApps = onOpenHiddenApps) }
         SettingsSection(title = stringResource(R.string.settings_section_reset)) {
             NavigationRow(
                 label = stringResource(R.string.settings_reset_appearance),
@@ -478,3 +492,31 @@ private fun iconShapeLabel(shape: IconShape): String = stringResource(
         IconShape.Square -> R.string.settings_icon_shape_square
     },
 )
+
+/**
+ * The section search asked the page to open at. [pending] survives rotation as null once shown, so the
+ * page scrolls there once and never pulls the user back after they scroll away.
+ */
+private class SectionScroll(pendingState: MutableState<LauncherSettingsSection?>) {
+    var pending by pendingState
+
+    /** Where [pending] sits in the scrolled column, once it has been placed. */
+    var top by mutableStateOf<Int?>(null)
+}
+
+@Composable
+private fun rememberSectionScroll(initialSection: LauncherSettingsSection?): SectionScroll {
+    val pendingState = rememberSaveable { mutableStateOf(initialSection) }
+    return remember(pendingState) { SectionScroll(pendingState) }
+}
+
+/** Reports where [section] is placed while it is the one to scroll to. Lays out exactly as [content] alone. */
+@Composable
+private fun SectionAnchor(section: LauncherSettingsSection, scroll: SectionScroll, content: @Composable () -> Unit) {
+    val anchor = if (scroll.pending == section) {
+        Modifier.onPlaced { coordinates -> scroll.top = coordinates.positionInParent().y.roundToInt() }
+    } else {
+        Modifier
+    }
+    Box(modifier = anchor) { content() }
+}
