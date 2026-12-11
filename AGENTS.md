@@ -86,7 +86,7 @@ hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` r
   and holds the usage history's rules. `usage/` stores that history. `settingsearch/` lists the
   settings pages search can open. `commands/` works out what a query asks for besides a search
   of the phone: a sum, a unit conversion, a web search or a link. `system/` copies an answer and
-  opens a link. `ui/` holds the Compose screens and view model.
+  opens a link, and opens the notification shade. `ui/` holds the Compose screens and view model.
 - The list shows `LauncherResult`s (an app, a shortcut, a setting or a command) in
   `ResultSection`s. The view model turns apps, shortcuts and settings into `SearchCandidate`s and
   `search()` ranks them together. Commands are not searched: `commandsFor()` works them out from
@@ -95,6 +95,31 @@ hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` r
 - `search/` and `commands/` are plain Kotlin with no Android imports, so they run in JVM unit
   tests under `app/src/test`. Write the test first when changing how results rank or what a
   command answers.
+
+### Home screen
+
+- While the query is blank, the list starts with `HomeItem`s: the clock, the media card and the
+  placed widgets, built in `LauncherActivity.rememberHomeItems`. Typing hides them. `ui/home/`
+  draws them and detects gestures.
+- `settings/HomeSettings.kt` stores what the home screen shows: the switches, the placed widgets
+  and what each gesture does. `SettingsJson.kt` salvages it entry by entry, so one bad widget or
+  gesture does not lose the rest.
+- `widgets/` hosts third-party app widgets. `WidgetHost` belongs to the activity and keeps one
+  view per widget id; nothing outside the activity holds a widget view. At start,
+  `WidgetReconciler` frees host ids that are not stored and rebinds or drops stored ids the
+  system no longer knows.
+- `notifications/` holds the listener service behind badges and the media card. It works only
+  after the user grants notification access. It keeps the package, the profile and a count:
+  never log, store or send a notification's title or text.
+- The rules are plain Kotlin with JVM tests: `WidgetRules`, `WidgetCatalog`, `WidgetReconciler`,
+  `BadgeRules`, `MediaRules` and `HomeGestureRules`. Change a rule test-first.
+- On the emulator, a test grants what a user would be asked for, and takes it back after:
+
+  ```sh
+  adb -s <serial> shell appwidget grantbind --package com.vijayabaskar.nlauncher.debug --user 0
+  adb -s <serial> shell cmd notification allow_listener com.vijayabaskar.nlauncher.debug/com.vijayabaskar.nlauncher.notifications.LauncherNotificationListener
+  adb -s <serial> shell cmd notification disallow_listener com.vijayabaskar.nlauncher.debug/com.vijayabaskar.nlauncher.notifications.LauncherNotificationListener
+  ```
 
 ## Versions
 
