@@ -17,13 +17,13 @@ class ActionRulesTest {
                 ResultAction.AppInfo,
                 ResultAction.Uninstall,
             ),
-            resultActions(ResultKind.App, isFavorite = false),
+            resultActions(ActionTargetKind.App, isFavorite = false),
         )
     }
 
     @Test
     fun resultActions_offerToRemoveAFavourite() {
-        val actions = resultActions(ResultKind.App, isFavorite = true)
+        val actions = resultActions(ActionTargetKind.App, isFavorite = true)
 
         assertEquals(true, ResultAction.RemoveFromFavourites in actions)
         assertEquals(false, ResultAction.AddToFavourites in actions)
@@ -31,31 +31,31 @@ class ActionRulesTest {
 
     @Test
     fun resultActions_leaveUninstallOutForABuiltInSystemApp() {
-        val actions = resultActions(ResultKind.App, isSystemApp = true, isUpdatedSystemApp = false)
+        val actions = resultActions(ActionTargetKind.App, isSystemApp = true, isUpdatedSystemApp = false)
 
         assertEquals(ResultAction.AppInfo, actions.last())
     }
 
     @Test
     fun resultActions_offerToUninstallUpdatesOfAnUpdatedSystemApp() {
-        val actions = resultActions(ResultKind.App, isSystemApp = true, isUpdatedSystemApp = true)
+        val actions = resultActions(ActionTargetKind.App, isSystemApp = true, isUpdatedSystemApp = true)
 
         assertEquals(ResultAction.UninstallUpdates, actions.last())
     }
 
     @Test
     fun resultActions_offerAShortcutItsAppsInfo() {
-        assertEquals(listOf(ResultAction.Open, ResultAction.AppInfo), resultActions(ResultKind.Shortcut, hasOwnerApp = true))
+        assertEquals(listOf(ResultAction.Open, ResultAction.AppInfo), resultActions(ActionTargetKind.Shortcut, hasOwnerApp = true))
     }
 
     @Test
     fun resultActions_offerAShortcutWithoutAnAppOnlyOpen() {
-        assertEquals(listOf(ResultAction.Open), resultActions(ResultKind.Shortcut, hasOwnerApp = false))
+        assertEquals(listOf(ResultAction.Open), resultActions(ActionTargetKind.Shortcut, hasOwnerApp = false))
     }
 
     @Test
     fun resultActions_offerASettingOnlyOpen() {
-        assertEquals(listOf(ResultAction.Open), resultActions(ResultKind.Setting, isFavorite = true, hasOwnerApp = true))
+        assertEquals(listOf(ResultAction.Open), resultActions(ActionTargetKind.Setting, isFavorite = true, hasOwnerApp = true))
     }
 
     @Test

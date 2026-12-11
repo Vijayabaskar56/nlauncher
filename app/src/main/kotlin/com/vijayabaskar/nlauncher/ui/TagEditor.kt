@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
@@ -23,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,6 +53,13 @@ private val ChipGap = 8.dp
 private val ChipTextPadding = 12.dp
 private val FieldHeight = 48.dp
 private val ButtonGap = 8.dp
+private val ChipAreaMaxHeight = 168.dp
+
+/**
+ * Saves the tags as an `ArrayList`, which a saved state bundle always accepts, whatever list the
+ * edits produced. An empty list is saved too, so removing every tag survives a rotation.
+ */
+private val TagListSaver = Saver<List<String>, ArrayList<String>>(save = { tags -> ArrayList(tags) }, restore = { tags -> tags })
 
 /**
  * Edits an app's tags: the current ones as removable chips and a field that adds more. A comma or
@@ -67,7 +77,7 @@ internal fun TagEditorContent(
     focusFieldOnOpen: Boolean = true,
 ) {
     val colors = LauncherTheme.colors
-    var tags by rememberSaveable { mutableStateOf(cleanTags(initialTags)) }
+    var tags by rememberSaveable(stateSaver = TagListSaver) { mutableStateOf(cleanTags(initialTags)) }
     var draft by rememberSaveable { mutableStateOf("") }
     val focusRequester = remember { FocusRequester() }
 
@@ -108,7 +118,12 @@ internal fun TagEditorContent(
                 color = colors.textTertiary,
             )
         } else {
+            // Bounded and scrolled, so many tags never push the field and Save under the keyboard.
             FlowRow(
+                modifier = Modifier
+                    .heightIn(max = ChipAreaMaxHeight)
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(ChipGap),
                 verticalArrangement = Arrangement.spacedBy(ChipGap),
             ) {

@@ -3,7 +3,7 @@ package com.vijayabaskar.nlauncher.ui
 import java.util.Locale
 
 /** What kind of row the action panel was opened on. */
-enum class ResultKind { App, Shortcut, Setting }
+enum class ActionTargetKind { App, Shortcut, Setting }
 
 /** One entry of the action panel, in the order the panel lists them. */
 enum class ResultAction {
@@ -28,15 +28,15 @@ enum class ResultAction {
  * [uninstallAction].
  */
 fun resultActions(
-    kind: ResultKind,
+    kind: ActionTargetKind,
     isFavorite: Boolean = false,
     hasOwnerApp: Boolean = false,
     isSystemApp: Boolean = false,
     isUpdatedSystemApp: Boolean = false,
 ): List<ResultAction> = when (kind) {
-    ResultKind.Setting -> listOf(ResultAction.Open)
-    ResultKind.Shortcut -> if (hasOwnerApp) listOf(ResultAction.Open, ResultAction.AppInfo) else listOf(ResultAction.Open)
-    ResultKind.App -> listOfNotNull(
+    ActionTargetKind.Setting -> listOf(ResultAction.Open)
+    ActionTargetKind.Shortcut -> if (hasOwnerApp) listOf(ResultAction.Open, ResultAction.AppInfo) else listOf(ResultAction.Open)
+    ActionTargetKind.App -> listOfNotNull(
         ResultAction.Open,
         if (isFavorite) ResultAction.RemoveFromFavourites else ResultAction.AddToFavourites,
         ResultAction.EditTags,

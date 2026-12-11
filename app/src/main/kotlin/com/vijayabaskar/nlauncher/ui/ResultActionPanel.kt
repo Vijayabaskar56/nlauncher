@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -93,16 +94,20 @@ fun ResultActionPanel(
         value = FlagsLoad.Done((result as? AppResult)?.let { appResult -> loadSystemFlags(appResult.app) })
     }
     val flags = (flagsLoad as? FlagsLoad.Done ?: return).flags
-    val actions = when (result) {
-        is AppResult -> resultActions(
-            kind = ResultKind.App,
-            isFavorite = isFavorite,
-            // An app whose flags could not be read gets no uninstall entry rather than one that may fail.
-            isSystemApp = flags?.isSystemApp ?: true,
-            isUpdatedSystemApp = flags?.isUpdatedSystemApp ?: false,
-        )
-        is ShortcutResult -> resultActions(ResultKind.Shortcut, hasOwnerApp = result.app != null)
-        is SettingResult -> resultActions(ResultKind.Setting)
+    // Held for this opening: a favourite toggled here slides the sheet away, and the entry must not
+    // flip to its opposite while it goes.
+    val actions = remember(result.id, flags) {
+        when (result) {
+            is AppResult -> resultActions(
+                kind = ActionTargetKind.App,
+                isFavorite = isFavorite,
+                // An app whose flags could not be read gets no uninstall entry rather than one that may fail.
+                isSystemApp = flags?.isSystemApp ?: true,
+                isUpdatedSystemApp = flags?.isUpdatedSystemApp ?: false,
+            )
+            is ShortcutResult -> resultActions(ActionTargetKind.Shortcut, hasOwnerApp = result.app != null)
+            is SettingResult -> resultActions(ActionTargetKind.Setting)
+        }
     }
     ActionSheet(
         result = result,
@@ -151,8 +156,8 @@ private fun ActionSheet(
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
     )
     val scope = rememberCoroutineScope()
-    // Back closes the whole sheet, tag editor included: a Back handler inside a modal sheet's own
-    // window is not reliable, and the editor has Cancel for going back to the list.
+    // Back closes the whole sheet, tag editor included, dropping unsaved tags; the editor's Cancel
+    // goes back to the list.
     var isEditingTags by rememberSaveable(result.id) { mutableStateOf(false) }
 
     fun slideAway() {
