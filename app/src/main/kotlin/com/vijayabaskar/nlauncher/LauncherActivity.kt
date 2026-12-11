@@ -7,6 +7,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -38,31 +39,39 @@ import com.vijayabaskar.nlauncher.ui.home.rememberMediaItem
 import com.vijayabaskar.nlauncher.ui.home.rememberWidgetItems
 import com.vijayabaskar.nlauncher.ui.settings.HiddenApps
 import com.vijayabaskar.nlauncher.ui.settings.SettingsScreen
+import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
+import com.vijayabaskar.nlauncher.widgets.WidgetHost
 
 class LauncherActivity : ComponentActivity() {
     private val viewModel: LauncherViewModel by viewModels()
 
+    /** Built in onCreate: the host needs the activity's context, which a field initialiser runs before. */
+    private lateinit var widgetHost: WidgetHost
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        widgetHost = WidgetHost(this)
         enableEdgeToEdge()
         setContent {
             // Until the stored settings are read only the wallpaper shows, never the wrong theme.
             val settings = viewModel.settings.collectAsStateWithLifecycle().value ?: return@setContent
-            NLauncherTheme(settings.theme) {
-                SystemBarsEffect()
-                if (viewModel.isSettingsOpen) {
-                    val iconPacks by viewModel.iconPacks.collectAsStateWithLifecycle()
-                    SettingsScreen(
-                        settings = settings,
-                        iconPacks = iconPacks,
-                        initialSection = viewModel.settingsSection,
-                        onSettingsChange = viewModel::updateSettings,
-                        onBack = viewModel::closeSettings,
-                        hiddenApps = rememberHiddenApps(viewModel, settings),
-                    )
-                } else {
-                    WallpaperBlurEffect(settings.theme.wallpaperBlurDp)
-                    Launcher(viewModel, settings)
+            CompositionLocalProvider(LocalWidgetHost provides widgetHost) {
+                NLauncherTheme(settings.theme) {
+                    SystemBarsEffect()
+                    if (viewModel.isSettingsOpen) {
+                        val iconPacks by viewModel.iconPacks.collectAsStateWithLifecycle()
+                        SettingsScreen(
+                            settings = settings,
+                            iconPacks = iconPacks,
+                            initialSection = viewModel.settingsSection,
+                            onSettingsChange = viewModel::updateSettings,
+                            onBack = viewModel::closeSettings,
+                            hiddenApps = rememberHiddenApps(viewModel, settings),
+                        )
+                    } else {
+                        WallpaperBlurEffect(settings.theme.wallpaperBlurDp)
+                        Launcher(viewModel, settings)
+                    }
                 }
             }
         }
@@ -70,6 +79,7 @@ class LauncherActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        widgetHost.startListening()
         viewModel.refreshIconDay()
         viewModel.refreshShortcuts()
     }
@@ -85,7 +95,13 @@ class LauncherActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        widgetHost.stopListening()
         if (!isChangingConfigurations) viewModel.clearQuery()
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        widgetHost.destroy()
     }
 }
 
