@@ -70,8 +70,9 @@ hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` r
   pins it to one serial.
 - A reload landed only when it reports `APPLIED` (exit 0). On `RESTART_REQUIRED` (exit 4), run
   `hotswan run` again.
-- `search/` and `icons/` are excluded from HotSwan in `app/build.gradle.kts`, because its
-  interpreter made them far too slow. A reload does not pick up an edit there; run `hotswan run`.
+- `search/`, `icons/` and `commands/` are excluded from HotSwan in `app/build.gradle.kts`, because
+  its interpreter made them far too slow. A reload does not pick up an edit there; run
+  `hotswan run`.
 - Each reload writes before, after and diff screenshots under `.hotswan/runs/`; read `compare.png`
   to see what the edit changed.
 - Rendered icons are cached on disk under the app's `cache/icons` and `cache/picker-icons`, keyed
@@ -83,11 +84,14 @@ hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` r
 
 - `apps/` reads installed apps and their shortcuts from `LauncherApps`. `search/` ranks results
   and holds the usage history's rules. `usage/` stores that history. `settingsearch/` lists the
-  settings pages search can open. `ui/` holds the Compose screens and view model.
+  settings pages search can open. `commands/` works out what a query asks for besides a search
+  of the phone: a sum, a unit conversion, a web search or a link. `ui/` holds the Compose screens
+  and view model.
 - The list shows `LauncherResult`s (an app, a shortcut or a setting) in `ResultSection`s. The view
   model turns each kind into a `SearchCandidate` and `search()` ranks them together.
-- Ranking in `search/` is plain Kotlin with no Android imports, so it runs in JVM unit tests under
-  `app/src/test`. Write the test first when changing how results rank.
+- `search/` and `commands/` are plain Kotlin with no Android imports, so they run in JVM unit
+  tests under `app/src/test`. Write the test first when changing how results rank or what a
+  command answers.
 
 ## Versions
 
