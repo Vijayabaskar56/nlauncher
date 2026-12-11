@@ -31,6 +31,9 @@ export function searchField(screen: Screen) {
 export async function startFresh(app: App, screen: Screen): Promise<void> {
   await app.clearState();
   await expect(searchField(screen)).toBeVisible({ timeout: 20_000 });
+  // The field is drawn before the app list loads, and the screen recomposes
+  // when it does; filling before then can lose the field mid-fill.
+  await expect(screen.getByRole('heading', 'Applications')).toBeVisible({ timeout: 20_000 });
 }
 
 /**
