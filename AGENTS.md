@@ -85,10 +85,13 @@ hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` r
 - `apps/` reads installed apps and their shortcuts from `LauncherApps`. `search/` ranks results
   and holds the usage history's rules. `usage/` stores that history. `settingsearch/` lists the
   settings pages search can open. `commands/` works out what a query asks for besides a search
-  of the phone: a sum, a unit conversion, a web search or a link. `ui/` holds the Compose screens
-  and view model.
-- The list shows `LauncherResult`s (an app, a shortcut or a setting) in `ResultSection`s. The view
-  model turns each kind into a `SearchCandidate` and `search()` ranks them together.
+  of the phone: a sum, a unit conversion, a web search or a link. `system/` copies an answer and
+  opens a link. `ui/` holds the Compose screens and view model.
+- The list shows `LauncherResult`s (an app, a shortcut, a setting or a command) in
+  `ResultSection`s. The view model turns apps, shortcuts and settings into `SearchCandidate`s and
+  `search()` ranks them together. Commands are not searched: `commandsFor()` works them out from
+  the query, an answer goes above the matches and web rows below, and they are never remembered
+  as picks.
 - `search/` and `commands/` are plain Kotlin with no Android imports, so they run in JVM unit
   tests under `app/src/test`. Write the test first when changing how results rank or what a
   command answers.

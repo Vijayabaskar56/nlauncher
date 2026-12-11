@@ -18,6 +18,16 @@ test('a sum shows its answer first and copies it', async ({ app, screen }) => {
   await expect(screen.getByRole('button', 'Search Google for 48')).toBeVisible();
 });
 
+test('a long press on an answer offers only to copy it', async ({ app, screen }) => {
+  await startFresh(app, screen);
+  await searchField(screen).fill('12*4');
+  await screen.getByText('12 × 4').longPress();
+  await expect(screen.getByText('Copy')).toBeVisible();
+  await expect(screen.getByText('Open')).toHaveCount(0);
+  await screen.getByText('Copy').tap();
+  await expect(screen.getByRole('button', 'Copy 48')).toBeVisible();
+});
+
 test('a unit conversion shows its answer first', async ({ app, screen }) => {
   await startFresh(app, screen);
   await searchField(screen).fill('12 in in cm');
