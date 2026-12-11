@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Notification access, badges and the media card -->
+    <string name="notification_listener_label">NLauncher badges and media</string>
+    <plurals name="badge_notification_count">
+        <item quantity="one">%d notification</item>
+        <item quantity="other">%d notifications</item>
+    </plurals>
+    <string name="badge_notification_count_many">More than %d notifications</string>
+
+    <string name="settings_notification_access">Notification access</string>
+    <string name="settings_notification_access_granted">Allowed. Tap to change it in system settings</string>
+    <string name="settings_notification_access_missing">Not allowed. Badges and media controls need it</string>
+    <string name="settings_needs_notification_access">Needs notification access</string>
+
+    <string name="media_previous">Previous track</string>
+    <string name="media_play">Play</string>
+    <string name="media_pause">Pause</string>
+    <string name="media_next">Next track</string>
+    <string name="media_open_player">Open player</string>
+    <string name="media_by_artist">%1$s, %2$s</string>
+</resources>
