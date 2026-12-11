@@ -33,6 +33,7 @@ import com.vijayabaskar.nlauncher.ui.RowIcons
 import com.vijayabaskar.nlauncher.ui.home.HOME_CLOCK_KEY
 import com.vijayabaskar.nlauncher.ui.home.HomeClock
 import com.vijayabaskar.nlauncher.ui.home.HomeItem
+import com.vijayabaskar.nlauncher.ui.home.activeGestureActions
 import com.vijayabaskar.nlauncher.ui.home.rememberMediaItem
 import com.vijayabaskar.nlauncher.ui.home.rememberWidgetItems
 import com.vijayabaskar.nlauncher.ui.settings.HiddenApps
@@ -182,6 +183,7 @@ private fun Launcher(viewModel: LauncherViewModel, settings: LauncherSettings) {
         homeItems = rememberHomeItems(settings.home),
         badgeCount = { result -> if (showBadges) badges.countFor(result) else 0 },
         onGesture = viewModel::onGesture,
+        gestureActions = settings.home.activeGestureActions(),
     )
 
     viewModel.actionTarget?.let { target ->
