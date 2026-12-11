@@ -26,6 +26,36 @@ Run before calling a change done:
   adb -s <serial> shell cmd package set-home-activity com.google.android.apps.nexuslauncher/.NexusLauncherActivity
   ```
 
+## End-to-end tests
+
+`e2e/` holds UI tests written with the `e2e` framework (`@e2e-dev/mobile`, built on
+agent-device). They drive the installed debug app on the emulator and need no login or model.
+
+```sh
+./gradlew :app:assembleDebug
+adb -s <emulator serial> install -r app/build/outputs/apk/debug/app-debug.apk
+cd e2e && npm ci
+npx e2e run                          # the whole suite
+npx e2e run tests/search.e2e.ts      # one file
+```
+
+- The engine installs nothing, so build and install the APK by serial first; a run tests
+  whatever build is on the emulator.
+- `e2e.config.ts` pins the engine to `emulator-5554`. Without a `device`, it pools every booted
+  Android device, including a phone attached over adb. Keep the pin, and check `npx e2e doctor`
+  lists only the emulator before a run. Raw `adb` calls in tests go through `emulatorShell()` in
+  `tests/helpers.ts`, which carries `-s`.
+- The config points agent-device at its own state dir, `~/.agent-device-e2e`. Other tools on the
+  machine run an older agent-device in `~/.agent-device`, and a version mismatch makes the client
+  try to replace their daemon. Run any `npx agent-device` command in `e2e/` with
+  `AGENT_DEVICE_STATE_DIR=~/.agent-device-e2e`.
+- Each test starts with `app.clearState()`, which wipes the launcher's favourites, tags, hidden
+  apps and usage history on the emulator.
+- Write locators from the tree in a failing test's `.e2e/results/*/trace.md`. It differs from
+  TalkBack's names: a result row is an unnamed button holding two texts, such as `Chrome` and
+  `Application`, so find rows with `getByText(label)`.
+- The shortcuts test takes the Home role and hands it back to the Pixel launcher in `afterEach`.
+
 ## Hot reload
 
 Compose HotSwan pushes a saved edit into the running debug app and keeps its state. Use it as the
