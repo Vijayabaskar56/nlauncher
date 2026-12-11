@@ -177,6 +177,32 @@ class SearchTest {
         assertEquals(listOf(0..2), search(listOf(setting), "screen bri", UsageHistory(), NOW).single().labelHighlights)
     }
 
+    private fun setting(label: String, keywords: List<String>) =
+        SearchCandidate(item = label, id = label, label = label, aliases = keywords, kindOrder = 2, aliasesAreHints = true)
+
+    @Test
+    fun aHintRanksBelowAnyNameThatContainsTheQuery() {
+        val candidates = listOf(setting("Accessibility", keywords = listOf("magnification")), candidate("Amazon"), candidate("Maps"))
+
+        assertEquals(listOf("Maps", "Amazon", "Accessibility"), find(candidates, "ma"))
+    }
+
+    @Test
+    fun aHintMatchesOnlyFromTheStartOfAWord() {
+        val candidates = listOf(setting("Privacy", keywords = listOf("camera access")))
+
+        assertEquals(listOf("Privacy"), find(candidates, "acc"))
+        assertEquals(emptyList<String>(), find(candidates, "mer"))
+        assertEquals(emptyList<String>(), find(candidates, "cmr"))
+    }
+
+    @Test
+    fun aHintedCandidateStillMatchesByItsOwnNameAsUsual() {
+        val candidates = listOf(setting("Battery saver", keywords = listOf("low power")), candidate("Bat Signal"))
+
+        assertEquals(listOf("Bat Signal", "Battery saver"), find(candidates, "bat"))
+    }
+
     @Test
     fun aliasesMatchByTheSameRulesAsLabels() {
         val withTag = candidate("Team Chat", aliases = listOf("Wörk Stuff"))

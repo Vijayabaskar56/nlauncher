@@ -401,6 +401,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 label = setting.title,
                 aliases = setting.keywords,
                 kindOrder = SETTING_KIND_ORDER,
+                aliasesAreHints = true,
             )
         }
         return appCandidates + shortcutCandidates + settingCandidates

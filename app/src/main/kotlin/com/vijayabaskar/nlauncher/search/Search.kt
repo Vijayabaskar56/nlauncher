@@ -10,6 +10,12 @@ class SearchCandidate<T>(
     val aliases: List<String> = emptyList(),
     /** Breaks a tie between kinds: of two equally good matches, the lower one comes first. */
     val kindOrder: Int = 0,
+    /**
+     * True when [aliases] are words the user never chose or saw, such as a setting's keywords.
+     * They find the item only from the start of a word, and rank below any name the query is in,
+     * so typing part of an app's name is never answered with a settings page first.
+     */
+    val aliasesAreHints: Boolean = false,
 ) {
     /**
      * Folded once and kept, so a candidate reused across keystrokes pays for folding only on the
@@ -72,6 +78,16 @@ private fun matchScore(matchClass: MatchClass): Double = when (matchClass) {
 private const val ALIAS_PENALTY = 5.0
 
 /**
+ * What a match on a hint is worth: under a substring match on a name (60) and above letters in
+ * order (40). Null for the looser classes, which on words nobody sees would only add noise.
+ */
+private fun hintScore(matchClass: MatchClass): Double? = when (matchClass) {
+    MatchClass.LabelPrefix -> 55.0
+    MatchClass.WordPrefix -> 50.0
+    else -> null
+}
+
+/**
  * The most frecency can add. It may lift a match one class (a used "Google Maps" over an unused
  * "Maps Go" for "ma"), but a subsequence (40 + 25) or typo can never pass a label prefix (100)
  * or even an alias prefix (95) on use alone.
@@ -131,7 +147,8 @@ private fun SearchCandidate<*>.matchWords(words: List<String>, phrase: String): 
         if (labelMatch?.matchClass != MatchClass.LabelPrefix) {
             for (alias in foldedAliases) {
                 val aliasMatch = alias.match(word) ?: continue
-                bestScore = maxOf(bestScore, matchScore(aliasMatch.matchClass) - ALIAS_PENALTY)
+                val aliasScore = if (aliasesAreHints) hintScore(aliasMatch.matchClass) ?: continue else matchScore(aliasMatch.matchClass) - ALIAS_PENALTY
+                bestScore = maxOf(bestScore, aliasScore)
             }
         }
         if (bestScore == Double.NEGATIVE_INFINITY) return null
