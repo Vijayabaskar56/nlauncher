@@ -154,4 +154,12 @@
     <string name="setting_search_launcher_icons_keywords">icons, icon pack, themed icons, icon shape, shape</string>
     <string name="setting_search_launcher_hidden_apps">Hidden apps</string>
     <string name="setting_search_launcher_hidden_apps_keywords">hidden apps, hide, unhide, show hidden</string>
+    <string name="setting_search_launcher_home">Home clock</string>
+    <string name="setting_search_launcher_home_keywords">clock, time, date, home screen</string>
+    <string name="setting_search_launcher_widgets">Widgets</string>
+    <string name="setting_search_launcher_widgets_keywords">widget, add widget, home screen</string>
+    <string name="setting_search_launcher_notifications">Notification badges and media</string>
+    <string name="setting_search_launcher_notifications_keywords">badge, notification dots, unread count, media controls, now playing, music</string>
+    <string name="setting_search_launcher_gestures">Gestures</string>
+    <string name="setting_search_launcher_gestures_keywords">gesture, swipe, pull down, double tap, long press</string>
 </resources>

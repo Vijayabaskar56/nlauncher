@@ -14,7 +14,10 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vijayabaskar.nlauncher.icons.IconStyle
+import com.vijayabaskar.nlauncher.notifications.NotificationState
+import com.vijayabaskar.nlauncher.notifications.NotifyingApp
 import com.vijayabaskar.nlauncher.settings.AppOverride
+import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.LauncherSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
@@ -22,10 +25,16 @@ import com.vijayabaskar.nlauncher.theme.SystemBarsEffect
 import com.vijayabaskar.nlauncher.theme.WallpaperBlurEffect
 import com.vijayabaskar.nlauncher.ui.AppCustomizeSheet
 import com.vijayabaskar.nlauncher.ui.AppResult
+import com.vijayabaskar.nlauncher.ui.LauncherResult
 import com.vijayabaskar.nlauncher.ui.LauncherScreen
 import com.vijayabaskar.nlauncher.ui.LauncherViewModel
 import com.vijayabaskar.nlauncher.ui.ResultActionPanel
 import com.vijayabaskar.nlauncher.ui.RowIcons
+import com.vijayabaskar.nlauncher.ui.home.HOME_CLOCK_KEY
+import com.vijayabaskar.nlauncher.ui.home.HomeClock
+import com.vijayabaskar.nlauncher.ui.home.HomeItem
+import com.vijayabaskar.nlauncher.ui.home.rememberMediaItem
+import com.vijayabaskar.nlauncher.ui.home.rememberWidgetItems
 import com.vijayabaskar.nlauncher.ui.settings.HiddenApps
 import com.vijayabaskar.nlauncher.ui.settings.SettingsScreen
 
@@ -115,6 +124,23 @@ private fun rememberHiddenApps(viewModel: LauncherViewModel, settings: LauncherS
     }
 }
 
+/** The clock, the media card and the app widgets, in the order the list shows them. */
+@Composable
+private fun rememberHomeItems(home: HomeSettings): List<HomeItem> {
+    val clock = remember { HomeItem(HOME_CLOCK_KEY) { HomeClock() } }
+    val media = if (home.showMedia) rememberMediaItem() else null
+    val widgets = rememberWidgetItems(home.widgets)
+    return remember(home.showClock, media, widgets) {
+        listOfNotNull(clock.takeIf { home.showClock }, media) + widgets
+    }
+}
+
+/** The badge for a row: its app's notifications. Shortcuts, settings and commands carry none. */
+private fun Map<NotifyingApp, Int>.countFor(result: LauncherResult): Int {
+    val app = (result as? AppResult)?.app ?: return 0
+    return this[NotifyingApp(app.component.packageName, app.userSerial)] ?: 0
+}
+
 @Composable
 private fun Launcher(viewModel: LauncherViewModel, settings: LauncherSettings) {
     val sections by viewModel.sections.collectAsStateWithLifecycle()
@@ -141,6 +167,9 @@ private fun Launcher(viewModel: LauncherViewModel, settings: LauncherSettings) {
         viewModel.warmIcons(apps, rowIconSizePx, iconStyle)
     }
 
+    val badges by NotificationState.badges.collectAsStateWithLifecycle()
+    val showBadges = settings.home.showBadges
+
     LauncherScreen(
         query = viewModel.query,
         sections = sections,
@@ -150,6 +179,9 @@ private fun Launcher(viewModel: LauncherViewModel, settings: LauncherSettings) {
         iconStyleKey = iconReloadKey,
         onOpenSettings = { viewModel.openSettings() },
         onShowActions = viewModel::showActions,
+        homeItems = rememberHomeItems(settings.home),
+        badgeCount = { result -> if (showBadges) badges.countFor(result) else 0 },
+        onGesture = viewModel::onGesture,
     )
 
     viewModel.actionTarget?.let { target ->

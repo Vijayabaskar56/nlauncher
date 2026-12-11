@@ -31,6 +31,7 @@ import androidx.compose.ui.res.stringResource
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.icons.IconPack
 import com.vijayabaskar.nlauncher.settings.CustomPalette
+import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.IconSettings
 import com.vijayabaskar.nlauncher.settings.LauncherSettings
 import com.vijayabaskar.nlauncher.settings.PaletteRole
@@ -109,6 +110,10 @@ fun SettingsScreen(
 
     fun changeIcons(transform: (IconSettings) -> IconSettings) {
         onSettingsChange { current -> current.copy(icons = transform(current.icons)) }
+    }
+
+    fun changeHome(transform: (HomeSettings) -> HomeSettings) {
+        onSettingsChange { current -> current.copy(home = transform(current.home)) }
     }
 
     BackHandler(onBack = ::goUp)
@@ -195,6 +200,7 @@ fun SettingsScreen(
                 iconPacks = iconPacks,
                 onThemeChange = ::changeTheme,
                 onIconsChange = ::changeIcons,
+                onHomeChange = ::changeHome,
                 onDuplicatePalette = { isDark, source ->
                     val copy = CustomPalette(
                         id = newCustomPaletteId(),

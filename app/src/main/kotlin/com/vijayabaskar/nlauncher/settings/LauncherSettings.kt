@@ -18,6 +18,7 @@ data class LauncherSettings(
     val hiddenApps: Set<String> = emptySet(),
     /** The user's own words for an app, keyed by `InstalledApp.id`. Typing one finds the app. */
     val appTags: Map<String, List<String>> = emptyMap(),
+    val home: HomeSettings = HomeSettings(),
 )
 
 @Serializable

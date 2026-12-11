@@ -29,6 +29,8 @@ import com.vijayabaskar.nlauncher.search.UsageHistory
 import com.vijayabaskar.nlauncher.search.mostUsed
 import com.vijayabaskar.nlauncher.search.recordingLaunch
 import com.vijayabaskar.nlauncher.search.search
+import com.vijayabaskar.nlauncher.settings.GestureAction
+import com.vijayabaskar.nlauncher.settings.HomeGesture
 import com.vijayabaskar.nlauncher.settings.AppOverride
 import com.vijayabaskar.nlauncher.settings.DataStoreSettingsRepository
 import com.vijayabaskar.nlauncher.settings.IconRef
@@ -223,6 +225,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             is Conversion -> systemActions.copy(command.answer)
             is WebSearch -> systemActions.openLink(command.url)
             is OpenLink -> systemActions.openLink(command.url)
+        }
+    }
+
+    /** Runs what the user chose for [gesture]. */
+    fun onGesture(gesture: HomeGesture) {
+        when (settings.value?.home?.actionFor(gesture)) {
+            GestureAction.Notifications -> systemActions.expandNotifications()
+            GestureAction.QuickSettings -> systemActions.expandQuickSettings()
+            GestureAction.LauncherSettings -> openSettings()
+            GestureAction.None, null -> Unit
         }
     }
 

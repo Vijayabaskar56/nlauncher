@@ -8,6 +8,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 
 private const val THEME_KEY = "theme"
 private const val ICONS_KEY = "icons"
@@ -16,6 +17,9 @@ private const val CUSTOM_PALETTES_KEY = "customPalettes"
 private const val FAVORITE_APPS_KEY = "favoriteApps"
 private const val HIDDEN_APPS_KEY = "hiddenApps"
 private const val APP_TAGS_KEY = "appTags"
+private const val HOME_KEY = "home"
+private const val WIDGETS_KEY = "widgets"
+private const val GESTURES_KEY = "gestures"
 
 private val appIdList = ListSerializer(String.serializer())
 
@@ -67,6 +71,7 @@ object SettingsJson {
             ?.mapNotNull { (appId, value) -> decodeOrNull(appIdList, value)?.let { appId to it } }
             ?.toMap()
             .orEmpty()
+        val home = (root[HOME_KEY] as? JsonObject)?.let(::salvageHome) ?: HomeSettings()
         return LauncherSettings(
             theme = theme,
             icons = icons,
@@ -74,7 +79,24 @@ object SettingsJson {
             favoriteApps = favorites,
             hiddenApps = hidden.toSet(),
             appTags = tags,
+            home = home,
         )
+    }
+
+    /** Widgets and gestures are kept entry by entry, so one this build cannot read costs only itself. */
+    private fun salvageHome(homeObject: JsonObject): HomeSettings {
+        val widgets = (homeObject[WIDGETS_KEY] as? JsonArray)
+            ?.mapNotNull { element -> decodeOrNull(PlacedWidget.serializer(), element) }
+            .orEmpty()
+        val gestures = (homeObject[GESTURES_KEY] as? JsonObject)
+            ?.mapNotNull { (gesture, action) ->
+                val readGesture = decodeOrNull(HomeGesture.serializer(), JsonPrimitive(gesture)) ?: return@mapNotNull null
+                decodeOrNull(GestureAction.serializer(), action)?.let { readAction -> readGesture to readAction }
+            }
+            ?.toMap()
+            .orEmpty()
+        val otherFields = JsonObject(homeObject - WIDGETS_KEY - GESTURES_KEY)
+        return salvageFields(otherFields, HomeSettings.serializer()).copy(widgets = widgets, gestures = gestures)
     }
 
     private fun salvageTheme(themeObject: JsonObject): ThemeSettings {
@@ -108,6 +130,15 @@ fun LauncherSettings.sanitized(): LauncherSettings = copy(
     appTags = appTags
         .mapValues { (_, tags) -> tags.map(String::trim).filter(String::isNotEmpty).distinct() }
         .filterValues { tags -> tags.isNotEmpty() },
+    home = home.sanitized(),
+)
+
+private fun HomeSettings.sanitized(): HomeSettings = copy(
+    // A widget id names one view, and a list key must be unique.
+    widgets = widgets
+        .filter { widget -> widget.provider.isNotBlank() }
+        .distinctBy { widget -> widget.appWidgetId }
+        .map { widget -> widget.copy(heightDp = widget.heightDp.coerceIn(PlacedWidget.MIN_HEIGHT_DP, PlacedWidget.MAX_HEIGHT_DP)) },
 )
 
 private fun ThemeSettings.sanitized(): ThemeSettings = copy(

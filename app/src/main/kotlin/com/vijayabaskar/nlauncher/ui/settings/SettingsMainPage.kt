@@ -78,6 +78,7 @@ internal fun SettingsMainPage(
     iconPacks: List<IconPack>,
     onThemeChange: (transform: (ThemeSettings) -> ThemeSettings) -> Unit,
     onIconsChange: (transform: (IconSettings) -> IconSettings) -> Unit,
+    onHomeChange: HomeChange,
     onDuplicatePalette: (isDark: Boolean, source: PaletteChoice) -> Unit,
     onOpenPalette: (paletteId: String) -> Unit,
     onImportPalette: () -> Unit,
@@ -111,6 +112,10 @@ internal fun SettingsMainPage(
         SectionAnchor(LauncherSettingsSection.Text, sectionScroll) { TextSection(theme = settings.theme, onThemeChange = onThemeChange) }
         SectionAnchor(LauncherSettingsSection.Icons, sectionScroll) { IconsSection(icons = settings.icons, iconPacks = iconPacks, onIconsChange = onIconsChange) }
         SectionAnchor(LauncherSettingsSection.Apps, sectionScroll) { AppsSection(hiddenAppCount = hiddenAppCount, onOpenHiddenApps = onOpenHiddenApps) }
+        SectionAnchor(LauncherSettingsSection.Home, sectionScroll) { HomeSection(home = settings.home, onHomeChange = onHomeChange) }
+        SectionAnchor(LauncherSettingsSection.Widgets, sectionScroll) { WidgetsSection(home = settings.home, onHomeChange = onHomeChange) }
+        SectionAnchor(LauncherSettingsSection.Notifications, sectionScroll) { NotificationsSection(home = settings.home, onHomeChange = onHomeChange) }
+        SectionAnchor(LauncherSettingsSection.Gestures, sectionScroll) { GesturesSection(home = settings.home, onHomeChange = onHomeChange) }
         SettingsSection(title = stringResource(R.string.settings_section_reset)) {
             NavigationRow(
                 label = stringResource(R.string.settings_reset_appearance),

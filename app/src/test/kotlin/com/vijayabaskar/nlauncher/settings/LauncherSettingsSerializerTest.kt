@@ -34,6 +34,13 @@ class LauncherSettingsSerializerTest {
         favoriteApps = listOf("app/two", "app/one"),
         hiddenApps = setOf("app/three"),
         appTags = mapOf("app/one" to listOf("work", "chat")),
+        home = HomeSettings(
+            showClock = false,
+            showMedia = false,
+            showBadges = false,
+            widgets = listOf(PlacedWidget(appWidgetId = 7, provider = "com.example/.Widget", heightDp = 200)),
+            gestures = mapOf(HomeGesture.PullDown to GestureAction.QuickSettings, HomeGesture.DoubleTap to GestureAction.LauncherSettings),
+        ),
     )
 
     private fun read(text: String): LauncherSettings = readBytes(text.encodeToByteArray())
@@ -151,6 +158,51 @@ class LauncherSettingsSerializerTest {
 
         assertEquals(listOf("a", "b"), settings.favoriteApps)
         assertEquals(mapOf("a" to listOf("work")), settings.appTags)
+    }
+
+    @Test
+    fun homeSurvivesABrokenFieldElsewhereAndKeepsItsReadableEntries() {
+        val settings = read(
+            """
+            {"theme":{"backgroundOpacity":"lots"},
+             "home":{"showClock":false,"showBadges":"sometimes",
+                     "widgets":[{"appWidgetId":3,"provider":"a/b","heightDp":200},{"appWidgetId":"x"}],
+                     "gestures":{"PullDown":"QuickSettings","DoubleTap":"Teleport","Shake":"None"}}}
+            """.trimIndent(),
+        )
+
+        assertEquals(false, settings.home.showClock)
+        assertEquals(true, settings.home.showBadges)
+        assertEquals(listOf(PlacedWidget(appWidgetId = 3, provider = "a/b", heightDp = 200)), settings.home.widgets)
+        assertEquals(mapOf(HomeGesture.PullDown to GestureAction.QuickSettings), settings.home.gestures)
+    }
+
+    @Test
+    fun repeatedWidgetsAreDroppedAndTheirHeightsClamped() {
+        val settings = read(
+            """
+            {"home":{"widgets":[{"appWidgetId":1,"provider":"a/b","heightDp":5},{"appWidgetId":1,"provider":"a/b","heightDp":90},
+                                {"appWidgetId":2,"provider":"a/c","heightDp":9000},{"appWidgetId":4,"provider":" "}]}}
+            """.trimIndent(),
+        )
+
+        assertEquals(
+            listOf(
+                PlacedWidget(appWidgetId = 1, provider = "a/b", heightDp = PlacedWidget.MIN_HEIGHT_DP),
+                PlacedWidget(appWidgetId = 2, provider = "a/c", heightDp = PlacedWidget.MAX_HEIGHT_DP),
+            ),
+            settings.home.widgets,
+        )
+    }
+
+    @Test
+    fun aGestureNobodySetTakesItsDefault() {
+        val home = HomeSettings(gestures = mapOf(HomeGesture.PullDown to GestureAction.None))
+
+        assertEquals(GestureAction.None, home.actionFor(HomeGesture.PullDown))
+        assertEquals(GestureAction.LauncherSettings, home.actionFor(HomeGesture.LongPress))
+        assertEquals(GestureAction.Notifications, HomeSettings().actionFor(HomeGesture.PullDown))
+        assertEquals(GestureAction.None, HomeSettings().actionFor(HomeGesture.DoubleTap))
     }
 
     @Test

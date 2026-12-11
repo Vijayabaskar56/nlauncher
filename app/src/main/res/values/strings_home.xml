@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home: what the list shows above its sections while nothing is typed -->
+    <string name="settings_section_home">Home</string>
+    <string name="settings_home_clock">Clock</string>
+    <string name="settings_home_clock_description">Show the time and date above the list while nothing is typed</string>
+    <string name="settings_section_notifications">Notifications</string>
+    <string name="settings_home_badges">Notification badges</string>
+    <string name="settings_home_badges_description">Show a count on an app with notifications</string>
+    <string name="settings_home_media">Media controls</string>
+    <string name="settings_home_media_description">Show what is playing above the list, with its controls</string>
+</resources>

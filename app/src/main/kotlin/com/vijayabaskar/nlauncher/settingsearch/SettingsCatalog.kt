@@ -32,7 +32,7 @@ sealed interface SettingTarget {
 }
 
 /** The parts of the launcher's settings screen that search can open. */
-enum class LauncherSettingsSection { Appearance, Panel, Text, Icons, Apps }
+enum class LauncherSettingsSection { Appearance, Panel, Text, Icons, Apps, Home, Widgets, Notifications, Gestures }
 
 /** What a settings page is about. Each has its own glyph, so a row reads at a glance without loading an icon. */
 enum class SettingCategory { Network, Connections, Display, Sound, Battery, Storage, Apps, Privacy, System, Launcher }

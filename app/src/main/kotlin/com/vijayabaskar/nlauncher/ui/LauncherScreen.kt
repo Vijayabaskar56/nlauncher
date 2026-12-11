@@ -61,7 +61,11 @@ import com.vijayabaskar.nlauncher.commands.Calculation
 import com.vijayabaskar.nlauncher.commands.Conversion
 import com.vijayabaskar.nlauncher.commands.OpenLink
 import com.vijayabaskar.nlauncher.commands.WebSearch
+import com.vijayabaskar.nlauncher.settings.HomeGesture
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.ui.home.HomeItem
+import com.vijayabaskar.nlauncher.ui.home.IconBadge
+import com.vijayabaskar.nlauncher.ui.home.homeGestures
 
 /** Gap between a result row's fill and the screen edge. */
 private val RowInset = 8.dp
@@ -99,6 +103,11 @@ fun LauncherScreen(
     onOpenSettings: () -> Unit,
     onShowActions: (LauncherResult) -> Unit,
     modifier: Modifier = Modifier,
+    /** Shown above the sections while nothing is typed: the clock, the media card and app widgets. */
+    homeItems: List<HomeItem> = emptyList(),
+    /** How many notifications a row's app is showing; 0 draws no badge. */
+    badgeCount: (LauncherResult) -> Int = { 0 },
+    onGesture: (HomeGesture) -> Unit = {},
 ) {
     // Home is the bottom of the back stack: back resets the search instead of closing the launcher.
     BackHandler { onQueryChange("") }
@@ -122,12 +131,14 @@ fun LauncherScreen(
             ResultList(
                 query = query,
                 sections = sections,
+                homeItems = homeItems,
                 highlighted = highlighted,
                 onLaunch = onLaunch,
                 onShowActions = onShowActions,
                 icons = icons,
                 iconStyleKey = iconStyleKey,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+                badgeCount = badgeCount,
+                modifier = Modifier.weight(1f).fillMaxWidth().homeGestures(onGesture),
             )
             Separator()
             ActionBar(launchTarget = launchTarget, onLaunch = onLaunch, onOpenSettings = onOpenSettings)
@@ -205,11 +216,13 @@ private fun SearchField(
 private fun ResultList(
     query: String,
     sections: List<ResultSection>,
+    homeItems: List<HomeItem>,
     highlighted: LauncherResult?,
     onLaunch: (LauncherResult) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
     icons: RowIcons,
     iconStyleKey: Any?,
+    badgeCount: (LauncherResult) -> Int,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
@@ -228,6 +241,12 @@ private fun ResultList(
         modifier = modifier,
         contentPadding = PaddingValues(horizontal = RowInset, vertical = RowInset),
     ) {
+        // Home belongs to the resting screen; a typed query is about its results.
+        if (query.isBlank()) {
+            items(items = homeItems, key = { item -> item.key }, contentType = { item -> item.key }) { item ->
+                item.content()
+            }
+        }
         sections.forEach { section ->
             item(key = section.kind, contentType = SECTION_HEADER_CONTENT_TYPE) {
                 SectionHeader(title = stringResource(sectionTitle(section.kind)))
@@ -245,6 +264,7 @@ private fun ResultList(
                     onShowActions = onShowActions,
                     icons = icons,
                     iconStyleKey = iconStyleKey,
+                    badgeCount = badgeCount(result),
                     modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null),
                 )
             }
@@ -289,6 +309,7 @@ private fun ResultRow(
     onShowActions: (LauncherResult) -> Unit,
     icons: RowIcons,
     iconStyleKey: Any?,
+    badgeCount: Int,
     modifier: Modifier = Modifier,
 ) {
     val colors = LauncherTheme.colors
@@ -324,7 +345,10 @@ private fun ResultRow(
             .padding(horizontal = metrics.rowHorizontalPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ResultIcon(result = result, size = metrics.rowIconSize, icons = icons, iconStyleKey = iconStyleKey)
+        Box {
+            ResultIcon(result = result, size = metrics.rowIconSize, icons = icons, iconStyleKey = iconStyleKey)
+            IconBadge(count = badgeCount, modifier = Modifier.align(Alignment.TopEnd))
+        }
         Spacer(modifier = Modifier.width(metrics.rowIconGap))
         Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
             Text(
