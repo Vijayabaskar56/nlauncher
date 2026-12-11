@@ -1,0 +1,32 @@
+import { afterEach, test } from '@e2e-dev/mobile';
+import { expect } from 'e2e';
+import { APP_ID } from '../e2e.config';
+import { emulatorShell, searchField, startFresh } from './helpers';
+
+// Android hands app shortcuts only to the Home app, so this test takes the role.
+const LAUNCHER = `${APP_ID}/com.vijayabaskar.nlauncher.LauncherActivity`;
+const PIXEL_LAUNCHER = 'com.google.android.apps.nexuslauncher/.NexusLauncherActivity';
+
+function giveHomeRoleBack(): void {
+  emulatorShell('cmd', 'package', 'set-home-activity', PIXEL_LAUNCHER);
+}
+
+// Runs even when the test fails or times out, which can skip its finally.
+afterEach(() => {
+  giveHomeRoleBack();
+});
+
+test('a shortcut appears in search while the launcher is the Home app', async ({ app, screen }) => {
+  await startFresh(app, screen);
+  await searchField(screen).fill('tab');
+  await expect(screen.getByText('Nothing matches “tab”')).toBeVisible();
+  try {
+    emulatorShell('cmd', 'package', 'set-home-activity', LAUNCHER);
+    await app.restart();
+    await searchField(screen).fill('tab');
+    await expect(screen.getByText('New tab')).toBeVisible();
+    await expect(screen.getByText('Shortcut').first()).toBeVisible();
+  } finally {
+    giveHomeRoleBack();
+  }
+});
