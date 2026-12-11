@@ -14,6 +14,7 @@
     <string name="gesture_action_quick_settings">Open quick settings</string>
     <string name="gesture_action_launcher_settings">Open launcher settings</string>
     <string name="gesture_action_lock_screen">Lock the screen</string>
+    <string name="gesture_shade_unavailable">This phone does not let the launcher open notifications</string>
 
     <!-- Locking the screen goes through an accessibility service the user turns on -->
     <string name="lock_screen_service_label">NLauncher lock screen</string>

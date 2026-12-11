@@ -30,11 +30,25 @@ class SystemActions(context: Context) {
         }
     }
 
-    /** Pulls down the notification shade. False when the phone will not let this app do it. */
-    fun expandNotifications(): Boolean = callStatusBar("expandNotificationsPanel")
+    /**
+     * Pulls down the notification shade. When the phone will not let this app do it, says so with
+     * a toast, so the gesture does not silently do nothing. Call it on the main thread.
+     */
+    fun expandNotifications() {
+        if (!callStatusBar("expandNotificationsPanel")) showShadeUnavailable()
+    }
 
-    /** Pulls down quick settings. False when the phone will not let this app do it. */
-    fun expandQuickSettings(): Boolean = callStatusBar("expandSettingsPanel")
+    /**
+     * Pulls down quick settings, or the notification shade where only that is allowed: quick
+     * settings are one more pull away from there. Call it on the main thread.
+     */
+    fun expandQuickSettings() {
+        if (!callStatusBar("expandSettingsPanel")) expandNotifications()
+    }
+
+    private fun showShadeUnavailable() {
+        Toast.makeText(appContext, R.string.gesture_shade_unavailable, Toast.LENGTH_SHORT).show()
+    }
 
     /** Locks the screen. False until the user turns on the launcher's lock screen service. */
     fun lockScreen(): Boolean = LockScreenService.lock()
