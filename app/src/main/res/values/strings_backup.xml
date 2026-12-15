@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Backup and restore -->
+    <string name="settings_section_backup">Backup</string>
+    <string name="backup_save">Save to a file</string>
+    <string name="backup_save_description">Theme, icons, app changes, favourites, tags, hidden apps, home screen and gestures</string>
+    <string name="backup_restore">Restore from a file</string>
+    <string name="backup_restore_description">Replaces these settings with a saved copy</string>
+    <string name="backup_not_saved_note">Not saved: usage history, notification access and the lock screen service.</string>
+
+    <!-- Restore confirmation -->
+    <string name="backup_restore_title">Restore this backup?</string>
+    <string name="backup_restore_confirm">Replace</string>
+    <string name="backup_restore_saved_on">Saved on %1$s.</string>
+    <string name="backup_restore_summary">Your theme, icons, app changes, favourites, tags, hidden apps, home screen and gestures are replaced with the backup\'s: %1$s.</string>
+    <string name="backup_restore_default_settings">default settings</string>
+    <plurals name="backup_restore_widgets_replaced">
+        <item quantity="one">The %1$d widget on this phone now is replaced by the backup\'s.</item>
+        <item quantity="other">The %1$d widgets on this phone now are replaced by the backup\'s.</item>
+    </plurals>
+    <plurals name="backup_restore_apps_missing">
+        <item quantity="one">%1$d app in it is not installed here; its settings apply once it is.</item>
+        <item quantity="other">%1$d apps in it are not installed here; their settings apply once they are.</item>
+    </plurals>
+    <plurals name="backup_restore_entries_left_out">
+        <item quantity="one">%1$d entry in the file could not be used and is left out.</item>
+        <item quantity="other">%1$d entries in the file could not be used and are left out.</item>
+    </plurals>
+    <string name="backup_restore_footnote">Usage history, notification access and the lock screen service stay as they are. Widgets come back where Android lets the launcher set them up.</string>
+
+    <!-- Counts shown in the restore confirmation -->
+    <plurals name="backup_count_favorites">
+        <item quantity="one">%1$d favourite</item>
+        <item quantity="other">%1$d favourites</item>
+    </plurals>
+    <plurals name="backup_count_hidden_apps">
+        <item quantity="one">%1$d hidden app</item>
+        <item quantity="other">%1$d hidden apps</item>
+    </plurals>
+    <plurals name="backup_count_tagged_apps">
+        <item quantity="one">%1$d tagged app</item>
+        <item quantity="other">%1$d tagged apps</item>
+    </plurals>
+    <plurals name="backup_count_app_overrides">
+        <item quantity="one">%1$d app change</item>
+        <item quantity="other">%1$d app changes</item>
+    </plurals>
+    <plurals name="backup_count_custom_palettes">
+        <item quantity="one">%1$d custom palette</item>
+        <item quantity="other">%1$d custom palettes</item>
+    </plurals>
+    <plurals name="backup_count_widgets">
+        <item quantity="one">%1$d widget</item>
+        <item quantity="other">%1$d widgets</item>
+    </plurals>
+    <plurals name="backup_count_changed_gestures">
+        <item quantity="one">%1$d changed gesture</item>
+        <item quantity="other">%1$d changed gestures</item>
+    </plurals>
+
+    <!-- Snackbar messages -->
+    <string name="backup_saved">Saved %1$s</string>
+    <string name="backup_save_failed">Could not save the backup</string>
+    <string name="backup_refused_not_a_backup">That file is not a launcher backup</string>
+    <string name="backup_refused_newer_format">That backup is from a newer version of the launcher. Update the launcher, then try again.</string>
+    <string name="backup_refused_too_large">That file is too large to be a launcher backup</string>
+    <string name="backup_read_failed">That file could not be read</string>
+    <string name="backup_restored">Settings restored</string>
+    <plurals name="backup_restored_widgets_add_again">
+        <item quantity="one">%1$d widget needs adding again under Widgets.</item>
+        <item quantity="other">%1$d widgets need adding again under Widgets.</item>
+    </plurals>
+    <plurals name="backup_restored_widgets_not_installed">
+        <item quantity="one">%1$d widget is not on this phone.</item>
+        <item quantity="other">%1$d widgets are not on this phone.</item>
+    </plurals>
+</resources>

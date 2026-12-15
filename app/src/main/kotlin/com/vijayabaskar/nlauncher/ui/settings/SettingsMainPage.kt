@@ -40,6 +40,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.backup.BackupUi
 import com.vijayabaskar.nlauncher.icons.IconPack
 import com.vijayabaskar.nlauncher.icons.asComposeShape
 import com.vijayabaskar.nlauncher.settings.CustomPalette
@@ -86,6 +87,7 @@ internal fun SettingsMainPage(
     hiddenAppCount: Int = 0,
     onOpenHiddenApps: () -> Unit = {},
     initialSection: LauncherSettingsSection? = null,
+    backup: BackupUi = BackupUi(),
 ) {
     var pendingReset by rememberSaveable { mutableStateOf<PendingReset?>(null) }
     val scrollState = rememberScrollState()
@@ -116,6 +118,7 @@ internal fun SettingsMainPage(
         SectionAnchor(LauncherSettingsSection.Widgets, sectionScroll) { WidgetsSection(home = settings.home, onHomeChange = onHomeChange) }
         SectionAnchor(LauncherSettingsSection.Notifications, sectionScroll) { NotificationsSection(home = settings.home, onHomeChange = onHomeChange) }
         SectionAnchor(LauncherSettingsSection.Gestures, sectionScroll) { GesturesSection(home = settings.home, onHomeChange = onHomeChange) }
+        SectionAnchor(LauncherSettingsSection.Backup, sectionScroll) { BackupSection(backup = backup) }
         SettingsSection(title = stringResource(R.string.settings_section_reset)) {
             NavigationRow(
                 label = stringResource(R.string.settings_reset_appearance),
