@@ -24,7 +24,13 @@
     <!-- Lets a gesture pull down the notification shade or quick settings (StatusBarManager). -->
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
 
+    <!-- Auto Backup already copies both DataStore files; keep it on and say so, so it stays a decision. -->
+    <!-- Android 12 and higher: Drive backup and device-to-device transfer take files/datastore only. -->
+    <!-- Android 11 and lower read the older rules, which dataExtractionRules supersedes on 12+. -->
     <application
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:supportsRtl="true"

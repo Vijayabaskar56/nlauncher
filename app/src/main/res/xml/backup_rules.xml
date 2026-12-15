@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and lower: one include means only this path is backed up, so a future file under files/ stays local. -->
+<full-backup-content>
+    <include domain="file" path="datastore/" />
+</full-backup-content>
