@@ -55,6 +55,12 @@ npx e2e run tests/search.e2e.ts      # one file
   TalkBack's names: a result row is an unnamed button holding two texts, such as `Chrome` and
   `Application`, so find rows with `getByText(label)`.
 - The shortcuts test takes the Home role and hands it back to the Pixel launcher in `afterEach`.
+- A run reuses the agent-device daemon under `~/.agent-device-e2e`, even one started from another
+  checkout. If that checkout is gone (a deleted worktree), every test fails with "Android snapshot
+  helper is unavailable". Stop the daemon whose command line points at the missing path
+  (`ps -axo pid,command | grep agent-device/dist/src/internal/daemon`) and run again.
+- The backup tests drive Android's file picker (DocumentsUI), which is another app. Wait for each
+  picker screen to settle before tapping; its drawer and list overlap while they move.
 
 ## Hot reload
 
@@ -123,6 +129,21 @@ hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` r
   adb -s <serial> shell cmd notification allow_listener com.vijayabaskar.nlauncher.debug/com.vijayabaskar.nlauncher.notifications.LauncherNotificationListener
   adb -s <serial> shell cmd notification disallow_listener com.vijayabaskar.nlauncher.debug/com.vijayabaskar.nlauncher.notifications.LauncherNotificationListener
   ```
+
+### Backup
+
+- `backup/` saves and restores the settings document as one JSON file through the system file
+  picker. `BackupFile` (plain Kotlin, JVM tests) wraps the settings in a marked envelope with a
+  format version, and refuses any file without it: the settings reader turns `{}` into defaults,
+  so an unmarked file would wipe every setting on import.
+- Bump `BACKUP_FORMAT_VERSION` only when the envelope changes. A new settings field needs no bump;
+  older builds ignore unknown keys.
+- A confirmed restore reconciles the imported widgets against the host before it writes, so
+  widgets that can come back show at once and the rest are counted. `BackupController` belongs to
+  the activity, like `WidgetAdder`.
+- Android's own backup covers `files/datastore/` only (`res/xml/backup_rules.xml` and
+  `data_extraction_rules.xml`). Keep any new file outside that folder unless it should go to the
+  user's cloud backup.
 
 ## Versions
 
