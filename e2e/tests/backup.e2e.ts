@@ -83,7 +83,12 @@ async function openBackupFile(screen: Screen, device: Device, fileName: string):
   await waitForPicker(device);
   await expect(screen.getByLabel('Show roots')).toBeVisible({ timeout: 15_000 });
   await screen.getByLabel('Show roots').tap();
+  // The toolbar title also reads "Downloads", so tap the root only once the drawer is open, and the
+  // file only once it has shut again; otherwise a tap lands on whatever is under the moving drawer.
+  const drawerTitle = screen.getByText('Open from');
+  await expect(drawerTitle).toBeVisible({ timeout: 15_000 });
   await screen.getByText('Downloads').last().tap();
+  await expect(drawerTitle).toHaveCount(0, { timeout: 15_000 });
   const file = screen.getByText(fileName);
   await expect(file).toBeVisible({ timeout: 15_000 });
   await file.tap();
