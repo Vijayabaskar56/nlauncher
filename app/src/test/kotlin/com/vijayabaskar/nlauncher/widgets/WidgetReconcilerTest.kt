@@ -102,4 +102,65 @@ class WidgetReconcilerTest {
         val updated = listOf(clock, added).applyingReconciliation(rebound = emptyMap(), dropped = setOf(1))
         assertEquals(listOf(added), updated)
     }
+
+    @Test
+    fun `a foreign list on the same phone keeps ids bound to the same provider`() {
+        val plan = reconcile(
+            stored = listOf(clock, notes),
+            hostIds = setOf(1, 2),
+            boundProviders = mapOf(1 to clock.provider, 2 to notes.provider),
+            installedProviders = setOf(clock.provider, notes.provider),
+        )
+        assertEquals(emptyList<PlacedWidget>(), plan.toRebind)
+        assertEquals(emptySet<Int>(), plan.toDrop)
+        assertEquals(emptySet<Int>(), plan.idsToDelete)
+    }
+
+    @Test
+    fun `a foreign id colliding with a live id of another provider is rebound and the live id freed`() {
+        val plan = reconcile(
+            stored = listOf(clock),
+            hostIds = setOf(1, 4),
+            boundProviders = mapOf(1 to notes.provider, 4 to notes.provider),
+            installedProviders = setOf(clock.provider, notes.provider),
+        )
+        assertEquals(listOf(clock), plan.toRebind)
+        assertEquals(emptySet<Int>(), plan.toDrop)
+        assertEquals(setOf(1, 4), plan.idsToDelete)
+    }
+
+    @Test
+    fun `current widgets absent from the import have their ids freed`() {
+        val plan = reconcile(
+            stored = listOf(clock),
+            hostIds = setOf(1, 2),
+            boundProviders = mapOf(1 to clock.provider, 2 to notes.provider),
+            installedProviders = setOf(clock.provider, notes.provider),
+        )
+        assertEquals(emptyList<PlacedWidget>(), plan.toRebind)
+        assertEquals(emptySet<Int>(), plan.toDrop)
+        assertEquals(setOf(2), plan.idsToDelete)
+    }
+
+    @Test
+    fun `pending ids are spared while stale ids are freed`() {
+        val plan = reconcile(
+            stored = listOf(clock),
+            hostIds = setOf(1, 2, 3),
+            boundProviders = mapOf(1 to clock.provider),
+            installedProviders = setOf(clock.provider),
+            pendingIds = setOf(3),
+        )
+        assertEquals(setOf(2), plan.idsToDelete)
+    }
+
+    @Test
+    fun `applying maps by original id when a new id equals another widget's stale id`() {
+        val third = PlacedWidget(appWidgetId = 3, provider = "third/.Widget")
+        val updated = listOf(clock, notes, third).applyingReconciliation(
+            rebound = mapOf(1 to 2),
+            dropped = setOf(2),
+        )
+        assertEquals(listOf(clock.copy(appWidgetId = 2), third), updated)
+    }
 }

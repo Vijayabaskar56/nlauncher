@@ -27,8 +27,15 @@ data class WidgetSizeDp(val widthDp: Int, val heightDp: Int)
 /** A provider the picker offers, with the system's record of it for binding and drawing. */
 class AvailableWidget(val option: WidgetOption, val info: AppWidgetProviderInfo)
 
-/** What reconciling changed in the stored list: old ids bound again under new ones, and ids dropped. */
-data class ReconcileOutcome(val rebound: Map<Int, Int>, val dropped: Set<Int>) {
+/**
+ * What reconciling changed in the stored list: old ids bound again under new ones, ids dropped,
+ * and [refused], the subset of [dropped] whose provider is installed but whose bind was refused.
+ */
+data class ReconcileOutcome(
+    val rebound: Map<Int, Int>,
+    val dropped: Set<Int>,
+    val refused: Set<Int> = emptySet(),
+) {
     val changesList: Boolean get() = rebound.isNotEmpty() || dropped.isNotEmpty()
 }
 
@@ -163,6 +170,7 @@ class WidgetHost(private val activity: Activity) {
 
         val rebound = mutableMapOf<Int, Int>()
         val dropped = plan.toDrop.toMutableSet()
+        val refused = mutableSetOf<Int>()
         plan.toRebind.forEach { widget ->
             val info = installed.getValue(widget.provider)
             val newId = appWidgetHost.allocateAppWidgetId()
@@ -171,9 +179,10 @@ class WidgetHost(private val activity: Activity) {
             } else {
                 deleteWidget(newId)
                 dropped += widget.appWidgetId
+                refused += widget.appWidgetId
             }
         }
-        return ReconcileOutcome(rebound, dropped)
+        return ReconcileOutcome(rebound, dropped, refused)
     }
 }
 
