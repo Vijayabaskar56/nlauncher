@@ -1,11 +1,16 @@
 import { execFileSync } from 'node:child_process';
 import type { App, Screen } from 'e2e';
 import { expect } from 'e2e';
-import { EMULATOR } from '../e2e.config';
+import { APP_ID, EMULATOR } from '../e2e.config';
 
 /** Runs `adb shell` on the pinned emulator only; never on another attached device. */
 export function emulatorShell(...args: string[]): string {
   return execFileSync('adb', ['-s', EMULATOR, 'shell', ...args], { encoding: 'utf8' });
+}
+
+/** Copies a local file to the pinned emulator. */
+export function pushToEmulator(local: string, remote: string): void {
+  execFileSync('adb', ['-s', EMULATOR, 'push', local, remote], { encoding: 'utf8' });
 }
 
 /** Sends a command to the pinned emulator's console, such as `sms send <number> <text>`. */
@@ -48,6 +53,18 @@ export async function startFresh(app: App, screen: Screen): Promise<void> {
   // The field is drawn before the app list loads, and the screen recomposes
   // when it does; filling before then can lose the field mid-fill.
   await expect(screen.getByRole('heading', 'Applications')).toBeVisible({ timeout: 20_000 });
+}
+
+/** Lets the launcher bind widgets without the system's prompt, which a test cannot answer reliably. */
+export function grantBind(): void {
+  emulatorShell('appwidget', 'grantbind', '--package', APP_ID, '--user', '0');
+}
+
+/** How many widget ids the system holds for the launcher. */
+export function launcherWidgetIds(): number {
+  const dump = emulatorShell('dumpsys', 'appwidget');
+  const widgets = dump.slice(dump.indexOf('Widgets:'), dump.indexOf('Hosts:'));
+  return widgets.split(/\n\s+\[\d+\] id=/).slice(1).filter((entry) => entry.includes(`pkg:${APP_ID}`)).length;
 }
 
 /**
