@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vijayabaskar.nlauncher.backup.BackupController
 import com.vijayabaskar.nlauncher.icons.IconStyle
 import com.vijayabaskar.nlauncher.notifications.NotificationState
 import com.vijayabaskar.nlauncher.notifications.NotifyingApp
@@ -56,6 +57,7 @@ class LauncherActivity : ComponentActivity() {
     /** Built in onCreate: the host needs the activity's context, which a field initialiser runs before. */
     private lateinit var widgetHost: WidgetHost
     private lateinit var widgetAdder: WidgetAdder
+    private lateinit var backupController: BackupController
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -63,6 +65,7 @@ class LauncherActivity : ComponentActivity() {
         widgetAdder = WidgetAdder(this, widgetHost) { placed ->
             viewModel.updateSettings { current -> current.copy(home = current.home.copy(widgets = current.home.widgets.adding(placed))) }
         }
+        backupController = BackupController(this, viewModel, widgetHost, widgetAdder)
         reconcileWidgets()
         enableEdgeToEdge()
         setContent {
@@ -80,6 +83,7 @@ class LauncherActivity : ComponentActivity() {
                             onSettingsChange = viewModel::updateSettings,
                             onBack = viewModel::closeSettings,
                             hiddenApps = rememberHiddenApps(viewModel, settings),
+                            backup = backupController.ui(),
                         )
                     } else {
                         WallpaperBlurEffect(settings.theme.wallpaperBlurDp)
@@ -127,6 +131,7 @@ class LauncherActivity : ComponentActivity() {
         viewModel.dismissActions()
         viewModel.stopCustomizing()
         viewModel.closeSettings()
+        backupController.cancelPending()
     }
 
     override fun onStop() {
