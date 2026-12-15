@@ -1,0 +1,320 @@
+package com.vijayabaskar.nlauncher.backup
+
+import com.vijayabaskar.nlauncher.settings.AppOverride
+import com.vijayabaskar.nlauncher.settings.CustomPalette
+import com.vijayabaskar.nlauncher.settings.FontChoice
+import com.vijayabaskar.nlauncher.settings.GestureAction
+import com.vijayabaskar.nlauncher.settings.HomeGesture
+import com.vijayabaskar.nlauncher.settings.HomeSettings
+import com.vijayabaskar.nlauncher.settings.IconRef
+import com.vijayabaskar.nlauncher.settings.IconSettings
+import com.vijayabaskar.nlauncher.settings.IconShape
+import com.vijayabaskar.nlauncher.settings.LauncherSettings
+import com.vijayabaskar.nlauncher.settings.LayoutDensity
+import com.vijayabaskar.nlauncher.settings.PaletteColors
+import com.vijayabaskar.nlauncher.settings.PaletteSharing
+import com.vijayabaskar.nlauncher.settings.PlacedWidget
+import com.vijayabaskar.nlauncher.settings.SettingsJson
+import com.vijayabaskar.nlauncher.settings.ThemeMode
+import com.vijayabaskar.nlauncher.settings.ThemeSettings
+import java.time.LocalDateTime
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.long
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class BackupFileTest {
+    private val opaqueColors = PaletteColors(
+        background = 0xFF101010.toInt(),
+        backgroundSecondary = 0xFF202020.toInt(),
+        text = 0xFF303030.toInt(),
+        selection = 0xFF404040.toInt(),
+        accent = 0xFF505050.toInt(),
+        red = 0xFF606060.toInt(),
+        orange = 0xFF707070.toInt(),
+        yellow = 0xFF808080.toInt(),
+        green = 0xFF909090.toInt(),
+        blue = 0xFFA0A0A0.toInt(),
+        purple = 0xFFB0B0B0.toInt(),
+        magenta = 0xFFC0C0C0.toInt(),
+    )
+
+    private val samplePalette = CustomPalette(
+        id = "custom:one",
+        name = "Ocean",
+        isDark = true,
+        colors = opaqueColors,
+    )
+
+    // Same fixture as LauncherSettingsSerializerTest's round trip, with opaque colours since a
+    // backup forces every palette colour opaque.
+    private val customised = LauncherSettings(
+        theme = ThemeSettings(
+            mode = ThemeMode.Dark,
+            darkPaletteId = samplePalette.id,
+            customPalettes = listOf(samplePalette),
+            backgroundOpacity = 0.5f,
+            wallpaperBlurDp = 12,
+            cornerRadiusDp = 20,
+            density = LayoutDensity.Compact,
+            font = FontChoice.Monospace,
+            textScale = 1.1f,
+        ),
+        icons = IconSettings(iconPackPackage = "com.example.pack", themedIcons = true, shape = IconShape.Squircle),
+        appOverrides = mapOf("app/one" to AppOverride(label = "One", icon = IconRef("com.example.pack", "one"))),
+        favoriteApps = listOf("app/two", "app/one"),
+        hiddenApps = setOf("app/three"),
+        appTags = mapOf("app/one" to listOf("work", "chat")),
+        home = HomeSettings(
+            showClock = false,
+            showMedia = false,
+            showBadges = false,
+            widgets = listOf(PlacedWidget(appWidgetId = 7, provider = "com.example/.Widget", heightDp = 200)),
+            gestures = mapOf(HomeGesture.PullDown to GestureAction.QuickSettings, HomeGesture.DoubleTap to GestureAction.LockScreen),
+        ),
+    )
+
+    private fun envelope(settings: String): String =
+        """{"format":"nlauncher-backup","formatVersion":1,"createdAtMs":1797250800000,"appVersion":"0.1.0","settings":$settings}"""
+
+    private fun readOrFail(bytes: ByteArray): Backup = when (val read = BackupFile.decode(bytes)) {
+        is BackupRead.Read -> read.backup
+        is BackupRead.Refused -> throw AssertionError("Expected a backup, was refused as ${read.reason}")
+    }
+
+    private fun readOrFail(text: String): Backup = readOrFail(text.encodeToByteArray())
+
+    private fun assertRefused(reason: BackupRefusal, bytes: ByteArray) {
+        assertEquals(BackupRead.Refused(reason), BackupFile.decode(bytes))
+    }
+
+    private fun assertRefused(reason: BackupRefusal, text: String) {
+        assertRefused(reason, text.encodeToByteArray())
+    }
+
+    private fun paletteJson(palette: CustomPalette): String =
+        SettingsJson.json.encodeToString(CustomPalette.serializer(), palette)
+
+    @Test
+    fun roundTripKeepsEveryField() {
+        val bytes = BackupFile.encode(customised, 1797250800000L, "0.1.0")
+
+        val backup = readOrFail(bytes)
+
+        assertEquals(customised, backup.settings)
+        assertEquals(1797250800000L, backup.createdAtMs)
+        assertEquals("0.1.0", backup.appVersion)
+    }
+
+    @Test
+    fun envelopeHasExactlyTheAgreedKeysAndSettings() {
+        val bytes = BackupFile.encode(customised, 1797250800000L, "0.1.0")
+
+        val root = SettingsJson.json.parseToJsonElement(bytes.decodeToString()) as JsonObject
+
+        assertEquals(setOf("format", "formatVersion", "createdAtMs", "appVersion", "settings"), root.keys)
+        assertEquals("nlauncher-backup", (root.getValue("format") as JsonPrimitive).content)
+        assertEquals(1, (root.getValue("formatVersion") as JsonPrimitive).int)
+        assertEquals(1797250800000L, (root.getValue("createdAtMs") as JsonPrimitive).long)
+        assertEquals("0.1.0", (root.getValue("appVersion") as JsonPrimitive).content)
+        assertEquals(SettingsJson.json.parseToJsonElement(SettingsJson.encode(customised)), root["settings"])
+    }
+
+    @Test
+    fun emptyBlankTruncatedAndNonObjectTextAreNotABackup() {
+        assertRefused(BackupRefusal.NotABackup, byteArrayOf())
+        assertRefused(BackupRefusal.NotABackup, "   \n\t")
+        assertRefused(BackupRefusal.NotABackup, """{"format":"nlauncher-backup","formatVersion":1""")
+        assertRefused(BackupRefusal.NotABackup, "[]")
+        assertRefused(BackupRefusal.NotABackup, "\"text\"")
+    }
+
+    @Test
+    fun emptyObjectIsNotABackup() {
+        assertRefused(BackupRefusal.NotABackup, "{}")
+    }
+
+    @Test
+    fun bareSettingsDocumentIsNotABackup() {
+        assertRefused(BackupRefusal.NotABackup, SettingsJson.encode(customised))
+    }
+
+    @Test
+    fun bareHomeDocumentIsNotABackup() {
+        assertRefused(BackupRefusal.NotABackup, """{"home":{"showClock":false}}""")
+    }
+
+    @Test
+    fun paletteExportIsNotABackup() {
+        assertRefused(BackupRefusal.NotABackup, PaletteSharing.export(samplePalette))
+    }
+
+    @Test
+    fun wrongOrMissingFormatIsNotABackup() {
+        assertRefused(BackupRefusal.NotABackup, """{"formatVersion":1,"settings":{"theme":{}}}""")
+        assertRefused(BackupRefusal.NotABackup, """{"format":7,"formatVersion":1,"settings":{"theme":{}}}""")
+        assertRefused(BackupRefusal.NotABackup, """{"format":"nlauncher-palette","formatVersion":1,"settings":{"theme":{}}}""")
+        assertRefused(BackupRefusal.NotABackup, """{"format":null,"formatVersion":1,"settings":{"theme":{}}}""")
+    }
+
+    @Test
+    fun wrongOrMissingFormatVersionIsNotABackup() {
+        assertRefused(BackupRefusal.NotABackup, """{"format":"nlauncher-backup","settings":{"theme":{}}}""")
+        assertRefused(BackupRefusal.NotABackup, """{"format":"nlauncher-backup","formatVersion":0,"settings":{"theme":{}}}""")
+        assertRefused(BackupRefusal.NotABackup, """{"format":"nlauncher-backup","formatVersion":-1,"settings":{"theme":{}}}""")
+        assertRefused(BackupRefusal.NotABackup, """{"format":"nlauncher-backup","formatVersion":"1","settings":{"theme":{}}}""")
+        assertRefused(BackupRefusal.NotABackup, """{"format":"nlauncher-backup","formatVersion":1.5,"settings":{"theme":{}}}""")
+    }
+
+    @Test
+    fun missingOrUnusableSettingsIsNotABackup() {
+        assertRefused(BackupRefusal.NotABackup, """{"format":"nlauncher-backup","formatVersion":1}""")
+        assertRefused(BackupRefusal.NotABackup, """{"format":"nlauncher-backup","formatVersion":1,"settings":null}""")
+        assertRefused(BackupRefusal.NotABackup, """{"format":"nlauncher-backup","formatVersion":1,"settings":[]}""")
+        assertRefused(BackupRefusal.NotABackup, """{"format":"nlauncher-backup","formatVersion":1,"settings":7}""")
+        assertRefused(BackupRefusal.NotABackup, """{"format":"nlauncher-backup","formatVersion":1,"settings":{}}""")
+        assertRefused(BackupRefusal.NotABackup, """{"format":"nlauncher-backup","formatVersion":1,"settings":{"shelf":1}}""")
+    }
+
+    @Test
+    fun newerFormatVersionIsRefusedAsNewerFormat() {
+        assertRefused(
+            BackupRefusal.NewerFormat,
+            """{"format":"nlauncher-backup","formatVersion":2,"settings":{"theme":{}}}""",
+        )
+    }
+
+    @Test
+    fun moreThanOneMiBIsTooLargeEvenWhenValid() {
+        val valid = BackupFile.encode(customised, 0L, "").decodeToString()
+        val padded = valid + " ".repeat(MAX_BACKUP_BYTES)
+
+        assertTrue(padded.encodeToByteArray().size > MAX_BACKUP_BYTES)
+        assertRefused(BackupRefusal.TooLarge, padded)
+    }
+
+    @Test
+    fun invalidUtf8IsNotText() {
+        assertRefused(BackupRefusal.NotText, byteArrayOf(0xC3.toByte(), 0x28))
+    }
+
+    @Test
+    fun leadingUtf8BomReads() {
+        val valid = BackupFile.encode(customised, 0L, "0.1.0")
+        val withBom = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + valid
+
+        assertEquals(customised, readOrFail(withBom).settings)
+    }
+
+    @Test
+    fun unknownTopLevelKeysAreIgnored() {
+        val text = """
+            {"format":"nlauncher-backup","formatVersion":1,"createdAtMs":5,"appVersion":"1",
+             "usage":{"queries":["secret"]},"settings":{"theme":{"mode":"Dark"}}}
+        """.trimIndent()
+
+        val backup = readOrFail(text)
+
+        assertEquals(ThemeMode.Dark, backup.settings.theme.mode)
+        assertEquals(5L, backup.createdAtMs)
+        assertEquals("1", backup.appVersion)
+        assertEquals(0, backup.leftOutEntries)
+    }
+
+    @Test
+    fun unknownSettingsKeyIsIgnored() {
+        val backup = readOrFail(envelope("""{"theme":{"mode":"Light","glassEffect":true},"shelf":1}"""))
+
+        assertEquals(ThemeMode.Light, backup.settings.theme.mode)
+        assertEquals(0, backup.leftOutEntries)
+    }
+
+    @Test
+    fun unknownGestureKeyOrActionDropsOnlyThatEntryAndCountsIt() {
+        val backup = readOrFail(
+            envelope("""{"home":{"showClock":false,"gestures":{"PullDown":"QuickSettings","DoubleTap":"Teleport","Shake":"None"}}}"""),
+        )
+
+        assertEquals(false, backup.settings.home.showClock)
+        assertEquals(mapOf(HomeGesture.PullDown to GestureAction.QuickSettings), backup.settings.home.gestures)
+        assertEquals(2, backup.leftOutEntries)
+    }
+
+    @Test
+    fun salvageLimitsArePinned() {
+        val widgetsBackup = readOrFail(
+            envelope(
+                """{"home":{"widgets":[{"appWidgetId":1,"provider":"a/b","heightDp":100},{"appWidgetId":2,"provider":"a/c"},{"appWidgetId":"x"}]}}""",
+            ),
+        )
+        assertEquals(listOf(1, 2), widgetsBackup.settings.home.widgets.map { it.appWidgetId })
+        assertEquals(1, widgetsBackup.leftOutEntries)
+
+        val favoritesBackup = readOrFail(envelope("""{"favoriteApps":["app/one",7,"app/two"]}"""))
+        assertEquals(emptyList<String>(), favoritesBackup.settings.favoriteApps)
+        assertEquals(3, favoritesBackup.leftOutEntries)
+    }
+
+    @Test
+    fun duplicatePalettesKeepTheFirstAndColoursComeBackOpaque() {
+        val transparent = PaletteColors(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
+        val first = CustomPalette(id = "custom:same", name = "First", isDark = true, colors = transparent)
+        val second = CustomPalette(id = "custom:same", name = "Second", isDark = false, colors = opaqueColors)
+        val palettes = "${paletteJson(first)},${paletteJson(second)}"
+
+        val backup = readOrFail(
+            """{"format":"nlauncher-backup","formatVersion":1,"settings":{"theme":{"customPalettes":[$palettes]}}}""",
+        )
+
+        val kept = backup.settings.theme.customPalettes.single()
+        assertEquals("First", kept.name)
+        assertEquals(1, backup.leftOutEntries)
+        val opaque = 0xFF000000.toInt()
+        assertEquals(
+            PaletteColors(opaque, opaque, opaque, opaque, opaque, opaque, opaque, opaque, opaque, opaque, opaque, opaque),
+            kept.colors,
+        )
+    }
+
+    @Test
+    fun numbersAreClampedAndIdsAndProvidersStayVerbatim() {
+        val backup = readOrFail(
+            envelope(
+                """{"theme":{"cornerRadiusDp":500},"favoriteApps":["a","b","a"],
+                    "home":{"widgets":[{"appWidgetId":7,"provider":"com.example/.Widget","heightDp":5000}]}}""",
+            ),
+        )
+
+        assertEquals(28, backup.settings.theme.cornerRadiusDp)
+        assertEquals(listOf("a", "b"), backup.settings.favoriteApps)
+        assertEquals(
+            listOf(PlacedWidget(appWidgetId = 7, provider = "com.example/.Widget", heightDp = 640)),
+            backup.settings.home.widgets,
+        )
+        assertEquals(1, backup.leftOutEntries)
+    }
+
+    @Test
+    fun createdAtAndAppVersionAreReadLeniently() {
+        val missing = readOrFail("""{"format":"nlauncher-backup","formatVersion":1,"settings":{"theme":{}}}""")
+        assertEquals(0L, missing.createdAtMs)
+        assertEquals("", missing.appVersion)
+
+        val wrongTyped = readOrFail(
+            """{"format":"nlauncher-backup","formatVersion":1,"createdAtMs":"soon","appVersion":7,"settings":{"theme":{}}}""",
+        )
+        assertEquals(0L, wrongTyped.createdAtMs)
+        assertEquals("", wrongTyped.appVersion)
+    }
+
+    @Test
+    fun backupFileNameUsesLocalTimeAndRootLocale() {
+        assertEquals(
+            "nlauncher-backup-2026-12-15-1432.json",
+            backupFileName(LocalDateTime.of(2026, 12, 15, 14, 32)),
+        )
+    }
+}

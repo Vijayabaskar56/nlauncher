@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.backup.BackupUi
 import com.vijayabaskar.nlauncher.icons.IconPack
 import com.vijayabaskar.nlauncher.settings.CustomPalette
 import com.vijayabaskar.nlauncher.settings.HomeSettings
@@ -70,6 +71,8 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     initialSection: LauncherSettingsSection? = null,
     hiddenApps: HiddenApps = HiddenApps.None,
+    // Inert until the activity's backup controller passes the real one.
+    backup: BackupUi = BackupUi(),
 ) {
     var editorPaletteId by rememberSaveable { mutableStateOf<String?>(null) }
     var editorRoleName by rememberSaveable { mutableStateOf<String?>(null) }
