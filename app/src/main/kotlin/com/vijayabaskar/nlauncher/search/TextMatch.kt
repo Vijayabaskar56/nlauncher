@@ -86,6 +86,13 @@ private fun FoldedText.acronymRanges(word: String): IntArray? {
  * must skip the "a" in "Cat" to reach "Apple".
  */
 private fun FoldedText.subsequenceRanges(word: String): IntArray? {
+    // Most labels lack the letters in any order; rule them out before building the alignment tables.
+    var searchFrom = 0
+    for (letter in word) {
+        searchFrom = text.indexOf(letter, searchFrom) + 1
+        if (searchFrom == 0) return null
+    }
+
     val atWordStart = BooleanArray(text.length)
     for (start in wordStarts) atWordStart[start] = true
     val wordOf = IntArray(text.length) { NO_WORD }
