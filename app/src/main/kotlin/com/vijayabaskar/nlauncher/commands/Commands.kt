@@ -48,8 +48,8 @@ data class QueryCommands(
     val web: List<Command>,
 )
 
-/** Every command [query] asks for. A blank query asks for none. */
-fun commandsFor(query: String): QueryCommands = QueryCommands(
+/** Every command [query] asks for, searching the web with [defaultEngine] when the query names none. A blank query asks for none. */
+fun commandsFor(query: String, defaultEngine: SearchEngine = SearchEngine.Google): QueryCommands = QueryCommands(
     answer = calculate(query) ?: convertUnits(query),
-    web = listOfNotNull(linkIn(query), webSearch(query)),
+    web = listOfNotNull(linkIn(query), webSearch(query, defaultEngine)),
 )

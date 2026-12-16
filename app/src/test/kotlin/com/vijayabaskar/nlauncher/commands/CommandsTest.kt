@@ -26,6 +26,21 @@ class CommandsTest {
     }
 
     @Test
+    fun commandsFor_usesTheChosenDefaultEngineForAnUnprefixedQuery() {
+        val web = commandsFor("chrome", SearchEngine.DuckDuckGo).web
+
+        assertEquals(listOf("DuckDuckGo"), web.map { command -> (command as WebSearch).engineName })
+        assertEquals("https://duckduckgo.com/?q=chrome", (web.single() as WebSearch).url)
+    }
+
+    @Test
+    fun commandsFor_letsAPrefixOverrideTheChosenDefaultEngine() {
+        val web = commandsFor("g chrome", SearchEngine.DuckDuckGo).web
+
+        assertEquals(listOf("Google"), web.map { command -> (command as WebSearch).engineName })
+    }
+
+    @Test
     fun commandsFor_listsATypedAddressAboveTheWebSearch() {
         val web = commandsFor("example.com").web
 

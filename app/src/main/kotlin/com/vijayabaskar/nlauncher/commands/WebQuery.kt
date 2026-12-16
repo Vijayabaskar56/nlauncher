@@ -2,39 +2,48 @@ package com.vijayabaskar.nlauncher.commands
 
 import java.net.URLEncoder
 
-/** A site the web search row can search. [urlTemplate] holds [TERMS_PLACEHOLDER] where the encoded terms go. */
-private class SearchEngine(val prefix: String, val name: String, val urlTemplate: String)
+/**
+ * A site the web search row can search. [id] is stored in settings, [prefix] picks it when typed
+ * first, and its URL template holds [TERMS_PLACEHOLDER] where the encoded terms go.
+ */
+enum class SearchEngine(
+    val id: String,
+    val displayName: String,
+    val prefix: String,
+    val urlTemplate: String,
+) {
+    Google("google", "Google", "g", "https://www.google.com/search?q={terms}"),
+    DuckDuckGo("duckduckgo", "DuckDuckGo", "ddg", "https://duckduckgo.com/?q={terms}"),
+    YouTube("youtube", "YouTube", "yt", "https://www.youtube.com/results?search_query={terms}"),
+    Wikipedia("wikipedia", "Wikipedia", "w", "https://en.wikipedia.org/w/index.php?search={terms}"),
+    GoogleMaps("google-maps", "Google Maps", "maps", "https://www.google.com/maps/search/?api=1&query={terms}"),
+    GitHub("github", "GitHub", "gh", "https://github.com/search?q={terms}"),
+    GooglePlay("google-play", "Google Play", "play", "https://play.google.com/store/search?q={terms}&c=apps"),
+}
+
+/** Engines a user may pick as the default: the ones that search the whole web, not one site. */
+val defaultSearchEngines: List<SearchEngine> = listOf(SearchEngine.Google, SearchEngine.DuckDuckGo)
 
 private const val TERMS_PLACEHOLDER = "{terms}"
 
-private val DEFAULT_ENGINE = SearchEngine("g", "Google", "https://www.google.com/search?q={terms}")
-
-/** Every engine a query can pick by its first word. Adding an engine is one line here. */
-private val ENGINES = listOf(
-    DEFAULT_ENGINE,
-    SearchEngine("ddg", "DuckDuckGo", "https://duckduckgo.com/?q={terms}"),
-    SearchEngine("yt", "YouTube", "https://www.youtube.com/results?search_query={terms}"),
-    SearchEngine("w", "Wikipedia", "https://en.wikipedia.org/w/index.php?search={terms}"),
-    SearchEngine("maps", "Google Maps", "https://www.google.com/maps/search/?api=1&query={terms}"),
-    SearchEngine("gh", "GitHub", "https://github.com/search?q={terms}"),
-    SearchEngine("play", "Google Play", "https://play.google.com/store/search?q={terms}&c=apps"),
-).associateBy { engine -> engine.prefix }
+/** Every engine a query can pick by its first word. Adding an engine is one enum value above. */
+private val ENGINES = SearchEngine.entries.associateBy { engine -> engine.prefix }
 
 private const val MAX_TERMS_LENGTH = 512
 
-/** A web search for [query], on the engine its prefix names or the default one. Null for a blank query. */
-fun webSearch(query: String): WebSearch? {
+/** A web search for [query], on the engine its prefix names or [defaultEngine]. Null for a blank query. */
+fun webSearch(query: String, defaultEngine: SearchEngine = SearchEngine.Google): WebSearch? {
     val words = wordsOf(query)
     if (words.isEmpty()) return null
 
     val prefixedEngine = ENGINES[words.first().lowercase()]?.takeIf { words.size > 1 }
-    val engine = prefixedEngine ?: DEFAULT_ENGINE
+    val engine = prefixedEngine ?: defaultEngine
     val termWords = if (prefixedEngine == null) words else words.drop(1)
     val terms = cutToLength(termWords.joinToString(" "), MAX_TERMS_LENGTH)
 
     // URLEncoder writes a space as `+`, which some sites read literally in a path; `%20` is read the same everywhere.
     val encodedTerms = URLEncoder.encode(terms, "UTF-8").replace("+", "%20")
-    return WebSearch(engineName = engine.name, terms = terms, url = engine.urlTemplate.replace(TERMS_PLACEHOLDER, encodedTerms))
+    return WebSearch(engineName = engine.displayName, terms = terms, url = engine.urlTemplate.replace(TERMS_PLACEHOLDER, encodedTerms))
 }
 
 /** The words of [text], split on any Unicode whitespace, so a non-breaking space separates words too. */

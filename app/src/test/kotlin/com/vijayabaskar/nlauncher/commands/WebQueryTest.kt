@@ -8,8 +8,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WebQueryTest {
-    private fun searchFor(query: String): WebSearch {
-        val search = webSearch(query)
+    private fun searchFor(query: String, defaultEngine: SearchEngine = SearchEngine.Google): WebSearch {
+        val search = webSearch(query, defaultEngine)
         assertNotNull("expected a search for <$query>", search)
         return search!!
     }
@@ -53,6 +53,23 @@ class WebQueryTest {
     }
 
     @Test
+    fun queryWithoutPrefixSearchesTheChosenDefaultEngine() {
+        val search = searchFor("weather in chennai", SearchEngine.DuckDuckGo)
+
+        assertEquals("DuckDuckGo", search.engineName)
+        assertEquals("weather in chennai", search.terms)
+        assertEquals("https://duckduckgo.com/?q=weather%20in%20chennai", search.url)
+    }
+
+    @Test
+    fun everyEngineALauncherDefaultCanBeChosen() {
+        assertEquals(listOf(SearchEngine.Google, SearchEngine.DuckDuckGo), defaultSearchEngines)
+        defaultSearchEngines.forEach { engine ->
+            assertEquals(engine.displayName, searchFor("kotlin flow", engine).engineName)
+        }
+    }
+
+    @Test
     fun termsAreTrimmedAndInnerWhitespaceCollapsed() {
         assertEquals("cheap flights", searchFor("  cheap \t  flights  ").terms)
     }
@@ -91,6 +108,17 @@ class WebQueryTest {
     }
 
     @Test
+    fun aPrefixStillPicksItsEngineWhenAnotherIsTheDefault() {
+        val google = searchFor("g kotlin flow", SearchEngine.DuckDuckGo)
+        assertEquals("Google", google.engineName)
+        assertEquals("https://www.google.com/search?q=kotlin%20flow", google.url)
+
+        val youtube = searchFor("yt kotlin flow", SearchEngine.DuckDuckGo)
+        assertEquals("YouTube", youtube.engineName)
+        assertEquals("kotlin flow", youtube.terms)
+    }
+
+    @Test
     fun prefixIgnoresCase() {
         val search = searchFor("Yt cats")
 
@@ -107,6 +135,14 @@ class WebQueryTest {
             assertEquals(query, "Google", search.engineName)
             assertEquals(query, query.trim(), search.terms)
         }
+    }
+
+    @Test
+    fun prefixAloneUsesTheChosenDefaultEngineForThatWord() {
+        val search = searchFor("yt", SearchEngine.DuckDuckGo)
+
+        assertEquals("DuckDuckGo", search.engineName)
+        assertEquals("yt", search.terms)
     }
 
     @Test
