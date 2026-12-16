@@ -44,6 +44,7 @@ import com.vijayabaskar.nlauncher.backup.BackupUi
 import com.vijayabaskar.nlauncher.commands.SearchEngine
 import com.vijayabaskar.nlauncher.icons.IconPack
 import com.vijayabaskar.nlauncher.icons.asComposeShape
+import com.vijayabaskar.nlauncher.settings.AppListOrder
 import com.vijayabaskar.nlauncher.settings.CustomPalette
 import com.vijayabaskar.nlauncher.settings.FontChoice
 import com.vijayabaskar.nlauncher.settings.IconSettings
@@ -90,6 +91,9 @@ internal fun SettingsMainPage(
     onOpenHiddenApps: () -> Unit = {},
     initialSection: LauncherSettingsSection? = null,
     backup: BackupUi = BackupUi(),
+    onAppListOrderChange: (AppListOrder) -> Unit = {},
+    onLearnFromUsageChange: (Boolean) -> Unit = {},
+    onClearUsageHistory: () -> Unit = {},
 ) {
     var pendingReset by rememberSaveable { mutableStateOf<PendingReset?>(null) }
     val scrollState = rememberScrollState()
@@ -120,7 +124,17 @@ internal fun SettingsMainPage(
         SectionAnchor(LauncherSettingsSection.Widgets, sectionScroll) { WidgetsSection(home = settings.home, onHomeChange = onHomeChange) }
         SectionAnchor(LauncherSettingsSection.Notifications, sectionScroll) { NotificationsSection(home = settings.home, onHomeChange = onHomeChange) }
         SectionAnchor(LauncherSettingsSection.Gestures, sectionScroll) { GesturesSection(home = settings.home, onHomeChange = onHomeChange) }
-        SectionAnchor(LauncherSettingsSection.Search, sectionScroll) { SearchSection(selected = settings.searchEngine, onSearchEngineChange = onSearchEngineChange) }
+        SectionAnchor(LauncherSettingsSection.Search, sectionScroll) {
+            SearchSection(
+                searchEngine = settings.searchEngine,
+                appListOrder = settings.appListOrder,
+                learnFromUsage = settings.learnFromUsage,
+                onSearchEngineChange = onSearchEngineChange,
+                onAppListOrderChange = onAppListOrderChange,
+                onLearnFromUsageChange = onLearnFromUsageChange,
+                onClearUsageHistory = onClearUsageHistory,
+            )
+        }
         SectionAnchor(LauncherSettingsSection.Backup, sectionScroll) { BackupSection(backup = backup) }
         SettingsSection(title = stringResource(R.string.settings_section_reset)) {
             NavigationRow(

@@ -38,6 +38,8 @@ class LauncherSettingsSerializerTest {
         hiddenApps = setOf("app/three"),
         appTags = mapOf("app/one" to listOf("work", "chat")),
         searchEngine = SearchEngine.DuckDuckGo,
+        appListOrder = AppListOrder.MostUsed,
+        learnFromUsage = false,
         home = HomeSettings(
             showClock = false,
             showMedia = false,
@@ -448,5 +450,43 @@ class LauncherSettingsSerializerTest {
     @Test
     fun jsonThatIsNotAnObjectIsACorruption() {
         assertThrows(CorruptionException::class.java) { read("[1,2,3]") }
+    }
+
+    @Test
+    fun missingUsageControlsTakeDefaults() {
+        val settings = read("""{"searchEngine":"duckduckgo","favoriteApps":["a"]}""")
+
+        assertEquals(AppListOrder.Alphabetical, settings.appListOrder)
+        assertEquals(true, settings.learnFromUsage)
+        assertEquals(SearchEngine.DuckDuckGo, settings.searchEngine)
+    }
+
+    @Test
+    fun appListOrderAndLearnFromUsageSurviveABrokenFieldElsewhere() {
+        val settings = read(
+            """{"appListOrder":"MostUsed","learnFromUsage":false,"theme":{"backgroundOpacity":"lots"},"favoriteApps":["a"]}""",
+        )
+
+        assertEquals(AppListOrder.MostUsed, settings.appListOrder)
+        assertEquals(false, settings.learnFromUsage)
+        assertEquals(listOf("a"), settings.favoriteApps)
+    }
+
+    @Test
+    fun unknownAppListOrderTakesDefaultAndKeepsTheRest() {
+        val settings = read("""{"appListOrder":"Random","learnFromUsage":false,"favoriteApps":["a"]}""")
+
+        assertEquals(AppListOrder.Alphabetical, settings.appListOrder)
+        assertEquals(false, settings.learnFromUsage)
+        assertEquals(listOf("a"), settings.favoriteApps)
+    }
+
+    @Test
+    fun wrongTypeUsageControlsTakeDefaultsAndKeepTheRest() {
+        val settings = read("""{"appListOrder":7,"learnFromUsage":"yes","favoriteApps":["a"]}""")
+
+        assertEquals(AppListOrder.Alphabetical, settings.appListOrder)
+        assertEquals(true, settings.learnFromUsage)
+        assertEquals(listOf("a"), settings.favoriteApps)
     }
 }

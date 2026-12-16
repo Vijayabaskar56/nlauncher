@@ -1,6 +1,7 @@
 package com.vijayabaskar.nlauncher.backup
 
 import com.vijayabaskar.nlauncher.commands.SearchEngine
+import com.vijayabaskar.nlauncher.settings.AppListOrder
 import com.vijayabaskar.nlauncher.settings.AppOverride
 import com.vijayabaskar.nlauncher.settings.CustomPalette
 import com.vijayabaskar.nlauncher.settings.FontChoice
@@ -75,6 +76,8 @@ class BackupFileTest {
         hiddenApps = setOf("app/three"),
         appTags = mapOf("app/one" to listOf("work", "chat")),
         searchEngine = SearchEngine.DuckDuckGo,
+        appListOrder = AppListOrder.MostUsed,
+        learnFromUsage = false,
         home = HomeSettings(
             showClock = false,
             showMedia = false,
@@ -175,6 +178,23 @@ class BackupFileTest {
     @Test
     fun bareHomeDocumentIsNotABackup() {
         assertRefused(BackupRefusal.NotABackup, """{"home":{"showClock":false}}""")
+    }
+
+    @Test
+    fun anOlderBackupWithoutUsageControlsLoadsTheirDefaults() {
+        val backup = readOrFail(envelope("""{"searchEngine":"Google","favoriteApps":["a"]}"""))
+
+        assertEquals(AppListOrder.Alphabetical, backup.settings.appListOrder)
+        assertEquals(true, backup.settings.learnFromUsage)
+        assertEquals(listOf("a"), backup.settings.favoriteApps)
+    }
+
+    @Test
+    fun aBackupCarryingOnlyTheNewUsageControlsIsAccepted() {
+        val backup = readOrFail(envelope("""{"appListOrder":"MostUsed"}"""))
+
+        assertEquals(AppListOrder.MostUsed, backup.settings.appListOrder)
+        assertEquals(true, backup.settings.learnFromUsage)
     }
 
     @Test

@@ -12,24 +12,57 @@ import androidx.compose.ui.res.stringResource
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.commands.SearchEngine
 import com.vijayabaskar.nlauncher.commands.defaultSearchEngines
+import com.vijayabaskar.nlauncher.settings.AppListOrder
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 
-/** The engine an unprefixed web search uses. */
+/** The engine an unprefixed web search uses, how the app list is ordered and how usage is learned. */
 @Composable
-internal fun SearchSection(selected: SearchEngine, onSearchEngineChange: (SearchEngine) -> Unit) {
+internal fun SearchSection(
+    searchEngine: SearchEngine,
+    appListOrder: AppListOrder,
+    learnFromUsage: Boolean,
+    onSearchEngineChange: (SearchEngine) -> Unit,
+    onAppListOrderChange: (AppListOrder) -> Unit,
+    onLearnFromUsageChange: (Boolean) -> Unit,
+    onClearUsageHistory: () -> Unit,
+) {
     var isChoosing by rememberSaveable { mutableStateOf(false) }
+    var isConfirmingClear by rememberSaveable { mutableStateOf(false) }
+    val colors = LauncherTheme.colors
 
     SettingsSection(title = stringResource(R.string.settings_section_search)) {
         NavigationRow(
             label = stringResource(R.string.settings_search_engine),
-            description = selected.displayName,
+            description = searchEngine.displayName,
             onClick = { isChoosing = true },
+        )
+        SettingsDivider()
+        ChoiceRow(
+            label = stringResource(R.string.settings_app_order),
+            options = AppListOrder.entries,
+            selected = appListOrder,
+            optionLabel = { order -> appListOrderLabel(order) },
+            onSelect = onAppListOrderChange,
+        )
+        SettingsDivider()
+        SwitchRow(
+            label = stringResource(R.string.settings_learn_usage),
+            description = stringResource(R.string.settings_learn_usage_description),
+            checked = learnFromUsage,
+            onCheckedChange = onLearnFromUsageChange,
+        )
+        SettingsDivider()
+        NavigationRow(
+            label = stringResource(R.string.settings_clear_usage),
+            onClick = { isConfirmingClear = true },
+            showChevron = false,
+            labelColor = colors.red,
         )
     }
 
     if (isChoosing) {
         SearchEngineDialog(
-            selected = selected,
+            selected = searchEngine,
             onSelect = { engine ->
                 onSearchEngineChange(engine)
                 isChoosing = false
@@ -37,7 +70,30 @@ internal fun SearchSection(selected: SearchEngine, onSearchEngineChange: (Search
             onDismiss = { isChoosing = false },
         )
     }
+
+    if (isConfirmingClear) {
+        ConfirmDialog(
+            title = stringResource(R.string.settings_clear_usage_title),
+            message = stringResource(R.string.settings_clear_usage_message),
+            confirmLabel = stringResource(R.string.settings_clear_usage_confirm),
+            destructive = true,
+            onConfirm = {
+                isConfirmingClear = false
+                onClearUsageHistory()
+            },
+            onDismiss = { isConfirmingClear = false },
+        )
+    }
 }
+
+@Composable
+private fun appListOrderLabel(order: AppListOrder): String = stringResource(
+    when (order) {
+        AppListOrder.Alphabetical -> R.string.settings_app_order_az
+        AppListOrder.ReverseAlphabetical -> R.string.settings_app_order_za
+        AppListOrder.MostUsed -> R.string.settings_app_order_most_used
+    },
+)
 
 @Composable
 private fun SearchEngineDialog(

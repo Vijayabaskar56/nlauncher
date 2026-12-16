@@ -132,6 +132,16 @@
     <!-- Search -->
     <string name="settings_section_search">Search</string>
     <string name="settings_search_engine">Default search engine</string>
+    <string name="settings_app_order">All apps order</string>
+    <string name="settings_app_order_az">A→Z</string>
+    <string name="settings_app_order_za">Z→A</string>
+    <string name="settings_app_order_most_used">Most used</string>
+    <string name="settings_learn_usage">Learn from my usage</string>
+    <string name="settings_learn_usage_description">Use your launches to rank search results and suggest apps</string>
+    <string name="settings_clear_usage">Clear learned history</string>
+    <string name="settings_clear_usage_title">Clear learned history?</string>
+    <string name="settings_clear_usage_message">Your launch and pick history is deleted. Settings and backups are not changed.</string>
+    <string name="settings_clear_usage_confirm">Clear</string>
 
     <!-- Home layout -->
     <string name="settings_section_home_layout">Home layout</string>

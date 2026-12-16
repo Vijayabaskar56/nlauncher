@@ -38,6 +38,8 @@ private val SETTINGS_KEYS = setOf(
     "hiddenApps",
     "appTags",
     "searchEngine",
+    "appListOrder",
+    "learnFromUsage",
     "home",
 )
 

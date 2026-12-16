@@ -20,6 +20,8 @@ private const val FAVORITE_APPS_KEY = "favoriteApps"
 private const val HIDDEN_APPS_KEY = "hiddenApps"
 private const val APP_TAGS_KEY = "appTags"
 private const val SEARCH_ENGINE_KEY = "searchEngine"
+private const val APP_LIST_ORDER_KEY = "appListOrder"
+private const val LEARN_FROM_USAGE_KEY = "learnFromUsage"
 private const val HOME_KEY = "home"
 private const val WIDGETS_KEY = "widgets"
 private const val GESTURES_KEY = "gestures"
@@ -79,6 +81,12 @@ object SettingsJson {
         val searchEngine = root[SEARCH_ENGINE_KEY]
             ?.let { element -> decodeOrNull(SearchEngine.serializer(), element) }
             ?: SearchEngine.Google
+        val appListOrder = root[APP_LIST_ORDER_KEY]
+            ?.let { element -> decodeOrNull(AppListOrder.serializer(), element) }
+            ?: AppListOrder.Alphabetical
+        val learnFromUsage = root[LEARN_FROM_USAGE_KEY]
+            ?.let { element -> decodeOrNull(Boolean.serializer(), element) }
+            ?: true
         val home = (root[HOME_KEY] as? JsonObject)?.let(::salvageHome) ?: HomeSettings()
         return LauncherSettings(
             theme = theme,
@@ -88,6 +96,8 @@ object SettingsJson {
             hiddenApps = hidden.toSet(),
             appTags = tags,
             searchEngine = searchEngine,
+            appListOrder = appListOrder,
+            learnFromUsage = learnFromUsage,
             home = home,
         )
     }

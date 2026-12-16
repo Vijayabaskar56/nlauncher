@@ -124,6 +124,26 @@ class SettingsCatalogEntriesTest {
     }
 
     @Test
+    fun appOrderAndUsageControlsAreFindableInSettingsSearch() {
+        val searchEntries = SettingsCatalogEntries.filter { entry ->
+            val target = entry.target as? SettingTarget.Launcher
+            target?.section == LauncherSettingsSection.Search
+        }
+        val titles = searchEntries.map { entry -> text(entry.titleRes).orEmpty().lowercase() }
+        val keywords = searchEntries.map { entry -> text(entry.keywordsRes).orEmpty().lowercase() }
+
+        listOf("all apps order", "learn from my usage", "clear learned history").forEach { term ->
+            assertTrue("no Search entry title matches \"$term\"", titles.any { title -> term in title })
+        }
+        listOf("sort", "order", "usage", "history").forEach { term ->
+            assertTrue("no Search entry keywords match \"$term\"", keywords.any { text -> term in text })
+        }
+        assertTrue(SettingsCatalogEntries.any { entry -> entry.id == "setting:launcher-app-order" })
+        assertTrue(SettingsCatalogEntries.any { entry -> entry.id == "setting:launcher-learn-usage" })
+        assertTrue(SettingsCatalogEntries.any { entry -> entry.id == "setting:launcher-clear-history" })
+    }
+
+    @Test
     fun keywordsSplitOnCommasAndDropBlanks() {
         assertEquals(listOf("wifi", "wi-fi", "wireless network"), parseKeywords(" wifi,wi-fi , ,wireless network,"))
     }

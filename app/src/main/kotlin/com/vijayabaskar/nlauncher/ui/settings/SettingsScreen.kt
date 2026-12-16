@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.backup.BackupUi
 import com.vijayabaskar.nlauncher.icons.IconPack
+import com.vijayabaskar.nlauncher.search.UsageHistory
 import com.vijayabaskar.nlauncher.settings.CustomPalette
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.IconSettings
@@ -50,6 +51,7 @@ import com.vijayabaskar.nlauncher.settings.selectPalette
 import com.vijayabaskar.nlauncher.settings.setCustomPaletteColor
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.usage.DataStoreUsageRepository
 import kotlinx.coroutines.launch
 
 private const val OPAQUE = 1f
@@ -74,6 +76,8 @@ fun SettingsScreen(
     hiddenApps: HiddenApps = HiddenApps.None,
     // Inert until the activity's backup controller passes the real one.
     backup: BackupUi = BackupUi(),
+    // Null wipes the process-wide usage store directly, so the page works before an activity wires it.
+    onClearUsageHistory: (() -> Unit)? = null,
 ) {
     var editorPaletteId by rememberSaveable { mutableStateOf<String?>(null) }
     var editorRoleName by rememberSaveable { mutableStateOf<String?>(null) }
@@ -128,6 +132,9 @@ fun SettingsScreen(
     val context = LocalContext.current
     val resources = LocalResources.current
     val colors = LauncherTheme.colors
+    val clearUsageHistory: () -> Unit = onClearUsageHistory ?: {
+        scope.launch { DataStoreUsageRepository.getInstance(context).update { UsageHistory() } }
+    }
 
     fun showMessage(message: String) {
         scope.launch {
@@ -230,6 +237,9 @@ fun SettingsScreen(
                 modifier = pageModifier,
                 initialSection = initialSection,
                 backup = backup,
+                onAppListOrderChange = { order -> onSettingsChange { current -> current.copy(appListOrder = order) } },
+                onLearnFromUsageChange = { learn -> onSettingsChange { current -> current.copy(learnFromUsage = learn) } },
+                onClearUsageHistory = clearUsageHistory,
             )
             SettingsPage.PaletteEditor -> {
                 val palette = editedPalette ?: return@Scaffold

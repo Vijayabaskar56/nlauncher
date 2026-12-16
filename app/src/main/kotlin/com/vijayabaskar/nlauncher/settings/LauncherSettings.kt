@@ -21,8 +21,16 @@ data class LauncherSettings(
     val appTags: Map<String, List<String>> = emptyMap(),
     /** The engine an unprefixed web search uses. A typed prefix still picks its own. */
     val searchEngine: SearchEngine = SearchEngine.Google,
+    /** The order of the blank-query Applications list. Typed results always rank by match. */
+    val appListOrder: AppListOrder = AppListOrder.Alphabetical,
+    /** When false, launches and picks are not recorded, and stored history does not affect the list. */
+    val learnFromUsage: Boolean = true,
     val home: HomeSettings = HomeSettings(),
 )
+
+/** How the Applications list is ordered while nothing is typed. */
+@Serializable
+enum class AppListOrder { Alphabetical, ReverseAlphabetical, MostUsed }
 
 @Serializable
 data class ThemeSettings(
