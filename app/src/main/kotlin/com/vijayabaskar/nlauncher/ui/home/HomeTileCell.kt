@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -251,7 +252,7 @@ internal fun HomeTileCell(
             .then(sharedModifier)
             .fillMaxSize()
             .then(interactionModifier)
-            .semantics {
+            .semantics(mergeDescendants = true) {
                 if (label.isNotEmpty()) contentDescription = label
                 if (accessibilityActions.isNotEmpty()) customActions = accessibilityActions
             },
@@ -300,7 +301,7 @@ internal fun HomeTileCell(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
                 )
             }
         }
