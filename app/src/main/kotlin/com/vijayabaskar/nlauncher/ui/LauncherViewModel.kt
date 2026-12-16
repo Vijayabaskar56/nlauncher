@@ -49,6 +49,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -79,6 +80,9 @@ private const val APP_KIND_ORDER = 0
 private const val SHORTCUT_KIND_ORDER = 1
 private const val SETTING_KIND_ORDER = 2
 
+/** The two top-level launcher surfaces. Settings opens over whichever one is showing. */
+enum class Surface { Home, Search }
+
 class LauncherViewModel(application: Application) : AndroidViewModel(application) {
     private val appRepository = AppRepository(application)
     private val settingsRepository: SettingsRepository = DataStoreSettingsRepository.getInstance(application)
@@ -99,8 +103,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     var iconDay by mutableLongStateOf(LocalDate.now().toEpochDay())
         private set
 
+    /** True once the repository has delivered its first app list, even an empty one. */
+    private val appsLoaded = MutableStateFlow(false)
+
     private val installedApps: StateFlow<List<InstalledApp>> = appRepository.installedApps
-        .onEach { appListGeneration++ }
+        .onEach {
+            appListGeneration++
+            appsLoaded.value = true
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), emptyList())
 
     /** Null until the stored settings are read, so the first frame is never drawn in the wrong theme. */
@@ -111,6 +121,26 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), emptyList())
 
     var query by mutableStateOf("")
+        private set
+
+    /** The surface showing under Settings. Starts on Home, with no search field or keyboard. */
+    var surface by mutableStateOf(Surface.Home)
+        private set
+
+    /** The page Home last settled on. */
+    var homePage by mutableIntStateOf(0)
+        private set
+
+    /** The open folder's id; null while no folder overlay is showing. */
+    var openFolderId by mutableStateOf<String?>(null)
+        private set
+
+    /** Bumped by every Home press; HomeScreen cancels drags and menus when it moves. */
+    var homeResets by mutableIntStateOf(0)
+        private set
+
+    /** True when the last Home press arrived while Home was already on screen, so it also goes to page 0. */
+    var homeResetToFirstPage by mutableStateOf(false)
         private set
 
     var isSettingsOpen by mutableStateOf(false)
@@ -149,6 +179,17 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), emptyList())
+
+    /**
+     * Every installed app by id, hidden ones included, or null until the first app list arrives.
+     * Home tells the two apart so tiles draw placeholders rather than dissolving at launch.
+     */
+    val homeApps: StateFlow<Map<String, InstalledApp>?> =
+        combine(allApps, appsLoaded) { all, loaded ->
+            if (loaded) all.associateBy { app -> app.id } else null
+        }
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), null)
 
     private val appMarks = settings
         .map { currentSettings -> AppMarks(currentSettings?.favoriteApps.orEmpty(), currentSettings?.appTags.orEmpty()) }
@@ -207,6 +248,39 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         query = ""
     }
 
+    /** Shows Search. Called by the Home search button and a gesture set to Open search. */
+    fun openSearch() {
+        surface = Surface.Search
+    }
+
+    /** Returns to Home and forgets what was typed. */
+    fun closeSearch() {
+        surface = Surface.Home
+        query = ""
+    }
+
+    /** Starts the search sections and candidates chain once, after Home's first frame. F0 stub. */
+    fun warmSearch() = Unit
+
+    fun onHomePageSettled(page: Int) {
+        homePage = page
+    }
+
+    fun onOpenFolder(folderId: String?) {
+        openFolderId = folderId
+    }
+
+    /**
+     * Home pressed: closes Search and any folder. When Home was already showing, it also resets
+     * Home to page 0; a press that brings the launcher back from an app keeps the current page.
+     */
+    fun onHomePressed(resetToFirstPage: Boolean) {
+        closeSearch()
+        openFolderId = null
+        homeResetToFirstPage = resetToFirstPage
+        homeResets++
+    }
+
     /**
      * Opens [result] and remembers that the user picked it for what they typed. A command is run
      * and not remembered: it is worked out from the query, so there is nothing to rank next time.
@@ -239,6 +313,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    /** Launches a home tile's app and remembers the pick, as a search row does. */
+    fun launchApp(app: InstalledApp) {
+        launch(AppResult(app))
+    }
+
     /** Runs what the user chose for [gesture]. */
     fun onGesture(gesture: HomeGesture) {
         when (settings.value?.home?.actionFor(gesture)) {
@@ -247,7 +326,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             GestureAction.LauncherSettings -> openSettings()
             // Without access the gesture would do nothing; the Gestures page says how to turn it on.
             GestureAction.LockScreen -> if (!systemActions.lockScreen()) openSettings(LauncherSettingsSection.Gestures)
-            GestureAction.None, null -> Unit
+            GestureAction.OpenSearch -> openSearch()
+            // The Home menu belongs to the Home screen's own state.
+            GestureAction.HomeMenu, GestureAction.None, null -> Unit
         }
     }
 

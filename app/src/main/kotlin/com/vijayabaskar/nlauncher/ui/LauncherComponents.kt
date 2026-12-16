@@ -58,7 +58,8 @@ internal fun Separator(modifier: Modifier = Modifier) {
  * [cached] is read on every composition, so an icon already in memory is in the first frame,
  * however fast the list scrolls. On a miss it loads, and until the load lands it keeps whatever
  * it showed before, then [lastShown]: a style change or an app update swaps icons in place instead
- * of blanking them. Only an icon never drawn before is an empty square of [size].
+ * of blanking them. Only an icon never drawn before draws [placeholder], or an empty square of
+ * [size] when none is given.
  */
 @Composable
 internal fun AsyncIcon(
@@ -68,6 +69,7 @@ internal fun AsyncIcon(
     modifier: Modifier = Modifier,
     cached: (sizePx: Int) -> ImageBitmap? = { null },
     lastShown: () -> ImageBitmap? = { null },
+    placeholder: (@Composable () -> Unit)? = null,
 ) {
     val sizePx = with(LocalDensity.current) { size.roundToPx() }
     val hit = cached(sizePx)
@@ -80,8 +82,10 @@ internal fun AsyncIcon(
 
     Box(modifier = modifier.size(size)) {
         // Every caller names the icon in a label beside it or in its own semantics.
-        shown?.let { bitmap ->
-            Image(bitmap = bitmap, contentDescription = null, modifier = Modifier.fillMaxSize())
+        if (shown != null) {
+            Image(bitmap = shown, contentDescription = null, modifier = Modifier.fillMaxSize())
+        } else {
+            placeholder?.invoke()
         }
     }
 }

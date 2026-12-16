@@ -9,4 +9,9 @@
     <string name="settings_home_badges_description">Show a count on an app with notifications</string>
     <string name="settings_home_media">Media controls</string>
     <string name="settings_home_media_description">Show what is playing above the list, with its controls</string>
+
+    <!-- Home screen -->
+    <string name="home_search">Search</string>
+    <string name="home_open_search">Open search</string>
+    <string name="home_add_to_home">Add to Home</string>
 </resources>

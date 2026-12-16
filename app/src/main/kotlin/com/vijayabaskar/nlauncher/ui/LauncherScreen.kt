@@ -61,13 +61,8 @@ import com.vijayabaskar.nlauncher.commands.Calculation
 import com.vijayabaskar.nlauncher.commands.Conversion
 import com.vijayabaskar.nlauncher.commands.OpenLink
 import com.vijayabaskar.nlauncher.commands.WebSearch
-import com.vijayabaskar.nlauncher.settings.GestureAction
-import com.vijayabaskar.nlauncher.settings.HomeGesture
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
-import com.vijayabaskar.nlauncher.ui.home.HomeItem
 import com.vijayabaskar.nlauncher.ui.home.IconBadge
-import com.vijayabaskar.nlauncher.ui.home.gestureAccessibilityActions
-import com.vijayabaskar.nlauncher.ui.home.homeGestures
 
 /** Gap between a result row's fill and the screen edge. */
 private val RowInset = 8.dp
@@ -90,9 +85,9 @@ class RowIcons(
 )
 
 /**
- * The launcher's only screen: a search field over a list of apps, shortcuts, settings and
- * commands, laid out like a command palette. The top result is the one the keyboard's Go action
- * and the launch button run; it is drawn highlighted once the user types.
+ * The Search surface: a search field over a list of apps, shortcuts, settings and commands, laid
+ * out like a command palette. The top result is the one the keyboard's Go action and the launch
+ * button run; it is drawn highlighted once the user types. Back returns to Home through [onClose].
  */
 @Composable
 fun LauncherScreen(
@@ -104,17 +99,12 @@ fun LauncherScreen(
     iconStyleKey: Any?,
     onOpenSettings: () -> Unit,
     onShowActions: (LauncherResult) -> Unit,
+    onClose: () -> Unit,
     modifier: Modifier = Modifier,
-    /** Shown above the sections while nothing is typed: the clock, the media card and app widgets. */
-    homeItems: List<HomeItem> = emptyList(),
     /** How many notifications a row's app is showing; 0 draws no badge. */
     badgeCount: (LauncherResult) -> Int = { 0 },
-    onGesture: (HomeGesture) -> Unit = {},
-    /** The gestures that do something, with what they do. Those missing here get no detector. */
-    gestureActions: Map<HomeGesture, GestureAction> = emptyMap(),
 ) {
-    // Home is the bottom of the back stack: back resets the search instead of closing the launcher.
-    BackHandler { onQueryChange("") }
+    BackHandler { onClose() }
 
     val topResults = sections.firstOrNull()?.results.orEmpty()
     val launchTarget = launchTarget(topResults)
@@ -135,15 +125,12 @@ fun LauncherScreen(
             ResultList(
                 query = query,
                 sections = sections,
-                homeItems = homeItems,
                 highlighted = highlighted,
                 onLaunch = onLaunch,
                 onShowActions = onShowActions,
                 icons = icons,
                 iconStyleKey = iconStyleKey,
                 badgeCount = badgeCount,
-                gestureActions = gestureActions,
-                onGesture = onGesture,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
             Separator()
@@ -222,15 +209,12 @@ private fun SearchField(
 private fun ResultList(
     query: String,
     sections: List<ResultSection>,
-    homeItems: List<HomeItem>,
     highlighted: LauncherResult?,
     onLaunch: (LauncherResult) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
     icons: RowIcons,
     iconStyleKey: Any?,
     badgeCount: (LauncherResult) -> Int,
-    gestureActions: Map<HomeGesture, GestureAction>,
-    onGesture: (HomeGesture) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
@@ -246,20 +230,9 @@ private fun ResultList(
 
     LazyColumn(
         state = listState,
-        modifier = modifier.homeGestures(
-            gestures = gestureActions.keys,
-            isAtTop = { !listState.canScrollBackward },
-            accessibilityActions = gestureAccessibilityActions(gestureActions, onGesture),
-            onGesture = onGesture,
-        ),
+        modifier = modifier,
         contentPadding = PaddingValues(horizontal = RowInset, vertical = RowInset),
     ) {
-        // Home belongs to the resting screen; a typed query is about its results.
-        if (query.isBlank()) {
-            items(items = homeItems, key = { item -> item.key }, contentType = { item -> item.key }) { item ->
-                item.content()
-            }
-        }
         sections.forEach { section ->
             item(key = section.kind, contentType = SECTION_HEADER_CONTENT_TYPE) {
                 SectionHeader(title = stringResource(sectionTitle(section.kind)))

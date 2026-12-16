@@ -114,15 +114,13 @@ private fun GestureActionDialog(
 
 private fun gestureLabel(gesture: HomeGesture): Int = when (gesture) {
     HomeGesture.PullDown -> R.string.gesture_pull_down
-    HomeGesture.SwipeLeft -> R.string.gesture_swipe_left
-    HomeGesture.SwipeRight -> R.string.gesture_swipe_right
+    HomeGesture.SwipeUp -> R.string.gesture_swipe_up
     HomeGesture.DoubleTap -> R.string.gesture_double_tap
     HomeGesture.LongPress -> R.string.gesture_long_press
 }
 
 /** Where on the screen a gesture works, when that is not obvious from its name. */
 private fun gestureWhere(gesture: HomeGesture): Int? = when (gesture) {
-    HomeGesture.PullDown -> R.string.gesture_pull_down_description
+    HomeGesture.PullDown, HomeGesture.SwipeUp -> R.string.gesture_pull_down_description
     HomeGesture.DoubleTap, HomeGesture.LongPress -> R.string.gesture_empty_space_description
-    HomeGesture.SwipeLeft, HomeGesture.SwipeRight -> null
 }

@@ -6,13 +6,24 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vijayabaskar.nlauncher.backup.BackupController
@@ -20,8 +31,8 @@ import com.vijayabaskar.nlauncher.icons.IconStyle
 import com.vijayabaskar.nlauncher.notifications.NotificationState
 import com.vijayabaskar.nlauncher.notifications.NotifyingApp
 import com.vijayabaskar.nlauncher.settings.AppOverride
-import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.LauncherSettings
+import com.vijayabaskar.nlauncher.theme.LauncherMotion
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.SystemBarsEffect
@@ -33,12 +44,10 @@ import com.vijayabaskar.nlauncher.ui.LauncherScreen
 import com.vijayabaskar.nlauncher.ui.LauncherViewModel
 import com.vijayabaskar.nlauncher.ui.ResultActionPanel
 import com.vijayabaskar.nlauncher.ui.RowIcons
-import com.vijayabaskar.nlauncher.ui.home.HOME_CLOCK_KEY
-import com.vijayabaskar.nlauncher.ui.home.HomeClock
-import com.vijayabaskar.nlauncher.ui.home.HomeItem
+import com.vijayabaskar.nlauncher.ui.Surface
+import com.vijayabaskar.nlauncher.ui.home.HomeIcons
+import com.vijayabaskar.nlauncher.ui.home.HomeScreen
 import com.vijayabaskar.nlauncher.ui.home.activeGestureActions
-import com.vijayabaskar.nlauncher.ui.home.rememberMediaItem
-import com.vijayabaskar.nlauncher.ui.home.rememberWidgetItems
 import com.vijayabaskar.nlauncher.ui.settings.HiddenApps
 import com.vijayabaskar.nlauncher.ui.settings.SettingsScreen
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetAdder
@@ -71,6 +80,10 @@ class LauncherActivity : ComponentActivity() {
         setContent {
             // Until the stored settings are read only the wallpaper shows, never the wrong theme.
             val settings = viewModel.settings.collectAsStateWithLifecycle().value ?: return@setContent
+            LaunchedEffect(Unit) {
+                withFrameNanos { }
+                viewModel.warmSearch()
+            }
             CompositionLocalProvider(LocalWidgetHost provides widgetHost, LocalWidgetAdder provides widgetAdder) {
                 NLauncherTheme(settings.theme) {
                     SystemBarsEffect()
@@ -86,8 +99,36 @@ class LauncherActivity : ComponentActivity() {
                             backup = backupController.ui(),
                         )
                     } else {
-                        WallpaperBlurEffect(settings.theme.wallpaperBlurDp)
-                        Launcher(viewModel, settings)
+                        AnimatedContent(
+                            targetState = viewModel.surface,
+                            transitionSpec = {
+                                val openingSearch = targetState == Surface.Search
+                                val enter = if (openingSearch) {
+                                    slideInVertically(
+                                        animationSpec = tween(LauncherMotion.searchEnterMs, easing = LauncherMotion.easing),
+                                    ) { height -> height } + fadeIn(tween(LauncherMotion.searchEnterMs, easing = LauncherMotion.easing))
+                                } else {
+                                    fadeIn(tween(LauncherMotion.searchExitMs, easing = LauncherMotion.easing))
+                                }
+                                val exit = if (openingSearch) {
+                                    fadeOut(tween(LauncherMotion.searchEnterMs, easing = LauncherMotion.easing))
+                                } else {
+                                    slideOutVertically(
+                                        animationSpec = tween(LauncherMotion.searchExitMs, easing = LauncherMotion.easing),
+                                    ) { height -> height } + fadeOut(tween(LauncherMotion.searchExitMs, easing = LauncherMotion.easing))
+                                }
+                                enter togetherWith exit
+                            },
+                            label = "surface",
+                        ) { surface ->
+                            when (surface) {
+                                Surface.Home -> HomeSurface(viewModel, settings)
+                                Surface.Search -> {
+                                    WallpaperBlurEffect(settings.theme.wallpaperBlurDp)
+                                    Launcher(viewModel, settings)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -127,17 +168,22 @@ class LauncherActivity : ComponentActivity() {
     // Home pressed while the launcher is already in front arrives here, not in onCreate.
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        val wasShowingHome = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         viewModel.clearQuery()
         viewModel.dismissActions()
         viewModel.stopCustomizing()
         viewModel.closeSettings()
         backupController.cancelPending()
+        viewModel.onHomePressed(wasShowingHome)
     }
 
     override fun onStop() {
         super.onStop()
         widgetHost.stopListening()
-        if (!isChangingConfigurations) viewModel.clearQuery()
+        if (!isChangingConfigurations) {
+            viewModel.closeSearch()
+            viewModel.onOpenFolder(null)
+        }
     }
 
     override fun onDestroy() {
@@ -182,21 +228,62 @@ private fun rememberHiddenApps(viewModel: LauncherViewModel, settings: LauncherS
     }
 }
 
-/** The clock, the media card and the app widgets, in the order the list shows them. */
-@Composable
-private fun rememberHomeItems(home: HomeSettings): List<HomeItem> {
-    val clock = remember { HomeItem(HOME_CLOCK_KEY) { HomeClock() } }
-    val media = if (home.showMedia) rememberMediaItem() else null
-    val widgets = rememberWidgetItems(home.widgets)
-    return remember(home.showClock, media, widgets) {
-        listOfNotNull(clock.takeIf { home.showClock }, media) + widgets
-    }
-}
-
 /** The badge for a row: its app's notifications. Shortcuts, settings and commands carry none. */
 private fun Map<NotifyingApp, Int>.countFor(result: LauncherResult): Int {
     val app = (result as? AppResult)?.app ?: return 0
     return this[NotifyingApp(app.component.packageName, app.userSerial)] ?: 0
+}
+
+@Composable
+private fun HomeSurface(viewModel: LauncherViewModel, settings: LauncherSettings) {
+    val iconStyle = rememberIconStyle(settings)
+    val iconReloadKey = IconReloadKey(
+        style = iconStyle,
+        appOverrides = settings.appOverrides,
+        appListGeneration = viewModel.appListGeneration,
+        iconDay = viewModel.iconDay,
+    )
+    val icons = remember(viewModel, iconStyle) {
+        HomeIcons(
+            cached = { app, sizePx -> viewModel.cachedIcon(app, sizePx, iconStyle) },
+            lastShown = viewModel::lastShownIcon,
+            load = { app, sizePx -> viewModel.loadIcon(app, sizePx, iconStyle) },
+        )
+    }
+    val apps by viewModel.homeApps.collectAsStateWithLifecycle()
+    val badges by NotificationState.badges.collectAsStateWithLifecycle()
+    val showBadges = settings.home.showBadges
+    val host = LocalWidgetHost.current
+
+    HomeScreen(
+        home = settings.home,
+        apps = apps,
+        hiddenApps = settings.hiddenApps,
+        icons = icons,
+        iconStyleKey = iconReloadKey,
+        badgeCount = { app ->
+            if (showBadges) badges[NotifyingApp(app.component.packageName, app.userSerial)] ?: 0 else 0
+        },
+        initialPage = viewModel.homePage,
+        resets = viewModel.homeResets,
+        resetToFirstPage = viewModel.homeResetToFirstPage,
+        openFolderId = viewModel.openFolderId,
+        gestureActions = settings.home.activeGestureActions(Surface.Home),
+        onGesture = { gesture, _ -> viewModel.onGesture(gesture) },
+        onPageSettled = viewModel::onHomePageSettled,
+        onOpenFolder = viewModel::onOpenFolder,
+        onLaunch = viewModel::launchApp,
+        onOpenSearch = viewModel::openSearch,
+        onHomeChange = { transform -> viewModel.updateSettings { current -> current.copy(home = transform(current.home)) } },
+        onAppInfo = { app -> viewModel.openAppInfo(app) },
+        onUninstall = { app -> viewModel.uninstall(app) },
+        loadSystemFlags = viewModel::systemFlags,
+        // WP-C's home menu opens the widget picker; F0 leaves the callback inert.
+        onAddWidget = { },
+        onOpenSettings = { section -> viewModel.openSettings(section) },
+        onDeleteWidget = { appWidgetId -> host?.deleteWidget(appWidgetId) },
+        modifier = Modifier.fillMaxSize(),
+    )
 }
 
 @Composable
@@ -237,10 +324,8 @@ private fun Launcher(viewModel: LauncherViewModel, settings: LauncherSettings) {
         iconStyleKey = iconReloadKey,
         onOpenSettings = { viewModel.openSettings() },
         onShowActions = viewModel::showActions,
-        homeItems = rememberHomeItems(settings.home),
+        onClose = viewModel::closeSearch,
         badgeCount = { result -> if (showBadges) badges.countFor(result) else 0 },
-        onGesture = viewModel::onGesture,
-        gestureActions = settings.home.activeGestureActions(viewModel.query),
     )
 
     viewModel.actionTarget?.let { target ->
