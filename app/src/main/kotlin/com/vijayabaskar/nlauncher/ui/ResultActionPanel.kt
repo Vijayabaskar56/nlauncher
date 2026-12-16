@@ -88,7 +88,7 @@ fun ResultActionPanel(
     iconStyleKey: Any?,
     onOpen: (LauncherResult) -> Unit,
     onSetFavorite: (InstalledApp, Boolean) -> Unit,
-    onAddToHome: (InstalledApp) -> AddToHomeOutcome,
+    onAddToHome: suspend (InstalledApp) -> AddToHomeOutcome,
     onSaveTags: (InstalledApp, List<String>) -> Unit,
     onCustomize: (InstalledApp) -> Unit,
     onHide: (InstalledApp) -> Unit,
@@ -155,7 +155,7 @@ private fun ActionSheet(
     iconStyleKey: Any?,
     onOpen: (LauncherResult) -> Unit,
     onSetFavorite: (InstalledApp, Boolean) -> Unit,
-    onAddToHome: (InstalledApp) -> AddToHomeOutcome,
+    onAddToHome: suspend (InstalledApp) -> AddToHomeOutcome,
     onSaveTags: (InstalledApp, List<String>) -> Unit,
     onCustomize: (InstalledApp) -> Unit,
     onHide: (InstalledApp) -> Unit,
@@ -190,12 +190,14 @@ private fun ActionSheet(
                 onDismiss()
             }
             ResultAction.AddToHome -> {
-                when (app?.let(onAddToHome)) {
-                    AddToHomeOutcome.AlreadyThere -> Toast.makeText(context, R.string.action_add_to_home_already, Toast.LENGTH_SHORT).show()
-                    AddToHomeOutcome.NoRoom -> Toast.makeText(context, R.string.action_add_to_home_no_room, Toast.LENGTH_SHORT).show()
-                    AddToHomeOutcome.Added, null -> Unit
+                scope.launch {
+                    when (app?.let { target -> onAddToHome(target) }) {
+                        AddToHomeOutcome.AlreadyThere -> Toast.makeText(context, R.string.action_add_to_home_already, Toast.LENGTH_SHORT).show()
+                        AddToHomeOutcome.NoRoom -> Toast.makeText(context, R.string.action_add_to_home_no_room, Toast.LENGTH_SHORT).show()
+                        AddToHomeOutcome.Added, null -> Unit
+                    }
+                    slideAway()
                 }
-                slideAway()
             }
             ResultAction.AddToFavourites, ResultAction.RemoveFromFavourites -> {
                 app?.let { onSetFavorite(it, action == ResultAction.AddToFavourites) }

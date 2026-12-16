@@ -52,14 +52,19 @@ private fun HomeLayoutSection(home: HomeSettings, onHomeChange: HomeChange) {
 
     fun changeGrid(columns: Int, rows: Int) {
         if (columns == home.layout.columns && rows == home.layout.rows) return
-        when (val result = HomeGrid.withGrid(home, columns, rows)) {
-            is HomeResult.Placed -> {
-                showNoRoom = false
-                onHomeChange { result.home }
+        onHomeChange { current ->
+            when (val result = HomeGrid.withGrid(current, columns, rows)) {
+                is HomeResult.Placed -> {
+                    showNoRoom = false
+                    result.home
+                }
+                HomeResult.NoRoom -> {
+                    showNoRoom = true
+                    current
+                }
+                // A new grid is never already applied, but the result type allows it.
+                is HomeResult.AlreadyThere -> current
             }
-            HomeResult.NoRoom -> showNoRoom = true
-            // A new grid is never already applied, but the result type allows it.
-            is HomeResult.AlreadyThere -> Unit
         }
     }
 

@@ -43,6 +43,7 @@ import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.settingsearch.SettingTarget
 import com.vijayabaskar.nlauncher.settingsearch.SettingsCatalog
 import com.vijayabaskar.nlauncher.system.SystemActions
+import com.vijayabaskar.nlauncher.theme.metricsFor
 import com.vijayabaskar.nlauncher.usage.DataStoreUsageRepository
 import com.vijayabaskar.nlauncher.usage.UsageRepository
 import java.time.LocalDate
@@ -52,13 +53,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -85,9 +84,6 @@ private const val APP_KIND_ORDER = 0
 private const val SHORTCUT_KIND_ORDER = 1
 private const val SETTING_KIND_ORDER = 2
 
-/** Matches the comfortable row icon when Search warms itself without the UI's metrics. */
-private const val DEFAULT_ROW_ICON_DP = 32
-
 /** The two top-level launcher surfaces. Settings opens over whichever one is showing. */
 enum class Surface { Home, Search }
 
@@ -111,15 +107,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     var iconDay by mutableLongStateOf(LocalDate.now().toEpochDay())
         private set
 
-    /** True once the repository has delivered its first app list, even an empty one. */
-    private val appsLoaded = MutableStateFlow(false)
-
-    private val installedApps: StateFlow<List<InstalledApp>> = appRepository.installedApps
-        .onEach {
-            appListGeneration++
-            appsLoaded.value = true
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), emptyList())
+    /** Null until the repository delivers its first app list, even an empty one. */
+    private val installedApps: StateFlow<List<InstalledApp>?> = appRepository.installedApps
+        .onEach { appListGeneration++ }
+        .map<List<InstalledApp>, List<InstalledApp>?> { apps -> apps }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), null)
 
     /** Null until the stored settings are read, so the first frame is never drawn in the wrong theme. */
     val settings: StateFlow<LauncherSettings?> = settingsRepository.settings
@@ -176,7 +168,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** Every installed app, hidden ones included, carrying the label the user gave it. */
     val allApps: StateFlow<List<InstalledApp>> = combine(installedApps, appOverrides) { installed, overrides ->
-        installed.withOverriddenLabels(overrides)
+        installed.orEmpty().withOverriddenLabels(overrides)
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), emptyList())
@@ -197,8 +189,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
      * Home tells the two apart so tiles draw placeholders rather than dissolving at launch.
      */
     val homeApps: StateFlow<Map<String, InstalledApp>?> =
-        combine(allApps, appsLoaded) { all, loaded ->
-            if (loaded) all.associateBy { app -> app.id } else null
+        combine(installedApps, appOverrides) { installed, overrides ->
+            installed?.withOverriddenLabels(overrides)?.associateBy { app -> app.id }
         }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), null)
@@ -255,6 +247,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private var searchOpened = false
     private var warmStarted = false
     private var warmSectionsJob: Job? = null
+    private var iconWarmJob: Job? = null
+    private var lastIconWarmKey: IconWarmKey? = null
 
     fun onQueryChange(newQuery: String) {
         query = newQuery
@@ -287,36 +281,57 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun warmSearch() = warmSearch(style = null, rowIconSizePx = 0, gridIconSizePx = 0)
 
     /**
-     * Warms what Search needs once Home's first frame is drawn: the dock and current page at the
-     * grid's icon size first, then the rest of the grid, then the row-size icons and the sections
-     * that back Search. [style] and the sizes come from the screen drawing Home; when omitted
-     * they fall back to the stored icon settings and default dp sizes.
+     * Warms what Home and Search need once Home's first frame is drawn: the dock and current page
+     * at the grid's icon size first, then the rest of the grid, then the row-size icons. Warms
+     * again, cancelling the previous warm-up, whenever the icon style, the icon sizes or the
+     * installed app set change. The sections that back Search warm once. [style] and the sizes
+     * come from the screen drawing Home; when omitted they fall back to stored settings and
+     * densities computed here.
      */
     fun warmSearch(style: IconStyle?, rowIconSizePx: Int, gridIconSizePx: Int) {
         if (warmStarted) return
         warmStarted = true
+        val initialStyle = style
         viewModelScope.launch {
             iconSource.trimDiskCache()
-            val currentSettings = settings.filterNotNull().first()
-            val iconStyle = style ?: IconStyle(settings = currentSettings.icons)
-            val density = getApplication<Application>().resources.displayMetrics.density
-            val gridSizePx = gridIconSizePx.takeIf { size -> size > 0 }
-                ?: (gridIconSizeDp(currentSettings.home) * density).roundToInt()
-            val rowSizePx = rowIconSizePx.takeIf { size -> size > 0 }
-                ?: (DEFAULT_ROW_ICON_DP * density).roundToInt()
-            val appsById = homeApps.filterNotNull().first()
-            warmInOrder(
-                apps = homeWarmOrder(currentSettings.home, homePage).mapNotNull(appsById::get),
-                sizePx = gridSizePx,
-                style = iconStyle,
-            )
-            val visibleApps = appsById.values.filterNot { app -> app.id in currentSettings.hiddenApps }
-            warmIcons(visibleApps, rowSizePx, iconStyle)
-            if (!searchOpened) {
-                warmSectionsJob = viewModelScope.launch {
-                    sections.collect { }
+            combine(
+                settings.filterNotNull(),
+                installedApps.filterNotNull(),
+            ) { currentSettings, installed -> currentSettings to installed }
+                .collect { (currentSettings, installed) ->
+                    val iconStyle = initialStyle?.copy(settings = currentSettings.icons)
+                        ?: IconStyle(settings = currentSettings.icons)
+                    val density = getApplication<Application>().resources.displayMetrics.density
+                    val gridSizePx = (gridIconSizeDp(currentSettings.home) * density).roundToInt()
+                        .takeIf { size -> size > 0 } ?: gridIconSizePx
+                    val rowSizePx = (metricsFor(currentSettings.theme.density).rowIconSize.value * density).roundToInt()
+                        .takeIf { size -> size > 0 } ?: rowIconSizePx
+                    val apps = installed.withOverriddenLabels(currentSettings.appOverrides)
+                    val key = IconWarmKey(
+                        style = iconStyle,
+                        rowSizePx = rowSizePx,
+                        gridSizePx = gridSizePx,
+                        appIds = installed.mapTo(HashSet()) { app -> app.id },
+                    )
+                    if (key == lastIconWarmKey) return@collect
+                    lastIconWarmKey = key
+                    iconWarmJob?.cancel()
+                    val appsById = apps.associateBy { app -> app.id }
+                    val gridApps = homeWarmOrder(currentSettings.home, homePage).mapNotNull(appsById::get)
+                    val visibleApps = apps.filterNot { app -> app.id in currentSettings.hiddenApps }
+                    iconWarmJob = viewModelScope.launch {
+                        warmInOrder(apps = gridApps, sizePx = gridSizePx, style = iconStyle)
+                        warmIcons(visibleApps, rowSizePx, iconStyle)
+                        startSectionsWarm()
+                    }
                 }
-            }
+        }
+    }
+
+    private fun startSectionsWarm() {
+        if (searchOpened || warmSectionsJob != null) return
+        warmSectionsJob = viewModelScope.launch {
+            sections.collect { }
         }
     }
 
@@ -417,16 +432,25 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     /** Places [app] on Home at the current page, or says why it could not be. */
-    fun addToHome(app: InstalledApp): AddToHomeOutcome {
-        val currentHome = settings.value?.home ?: return AddToHomeOutcome.NoRoom
-        return when (val result = HomeGrid.addingApp(currentHome, app.id, preferredPage = homePage)) {
-            is HomeResult.Placed -> {
-                updateSettings { current -> current.copy(home = result.home) }
-                AddToHomeOutcome.Added
+    suspend fun addToHome(app: InstalledApp): AddToHomeOutcome {
+        var outcome = AddToHomeOutcome.NoRoom
+        settingsRepository.update { current ->
+            when (val result = HomeGrid.addingApp(current.home, app.id, preferredPage = homePage)) {
+                is HomeResult.Placed -> {
+                    outcome = AddToHomeOutcome.Added
+                    current.copy(home = result.home)
+                }
+                is HomeResult.AlreadyThere -> {
+                    outcome = AddToHomeOutcome.AlreadyThere
+                    current
+                }
+                HomeResult.NoRoom -> {
+                    outcome = AddToHomeOutcome.NoRoom
+                    current
+                }
             }
-            is HomeResult.AlreadyThere -> AddToHomeOutcome.AlreadyThere
-            HomeResult.NoRoom -> AddToHomeOutcome.NoRoom
         }
+        return outcome
     }
 
     fun showActions(result: LauncherResult) {
@@ -475,7 +499,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun startCustomizing(app: InstalledApp) {
-        customizingApp = installedApps.value.firstOrNull { installed -> installed.id == app.id } ?: app
+        customizingApp = installedApps.value.orEmpty().firstOrNull { installed -> installed.id == app.id } ?: app
     }
 
     fun stopCustomizing() {
@@ -654,6 +678,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     private class RowIconRequest(val sizePx: Int, val style: IconStyle)
+
+    /** Everything that decides which icons the warm-up draws and at what size. */
+    private data class IconWarmKey(
+        val style: IconStyle,
+        val rowSizePx: Int,
+        val gridSizePx: Int,
+        val appIds: Set<String>,
+    )
 
     /** What the user marked apps with, read from settings as one value so the list rebuilds once per change. */
     private data class AppMarks(val favorites: List<String>, val tags: Map<String, List<String>>)

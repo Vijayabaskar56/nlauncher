@@ -16,6 +16,7 @@ import com.vijayabaskar.nlauncher.homegrid.HomeResult
 import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * The configure screen's request code. The configure activity can only be started through
@@ -152,21 +153,33 @@ class WidgetAdder(
             onPlaced(pending.toPlacedWidget(layout = null))
             return
         }
-        val home = placement.currentHome()
-        if (home == null) {
+        if (placement.currentHome() == null) {
             host.deleteWidget(pending.appWidgetId)
             placement.onNoRoom()
             return
         }
-        val widget = pending.toPlacedWidget(home.layout)
-        when (val result = HomeGrid.addingWidget(home, widget, pending.page)) {
-            is HomeResult.Placed -> placement.updateHome { result.home }
-            HomeResult.NoRoom -> {
-                host.deleteWidget(pending.appWidgetId)
-                placement.onNoRoom()
+        val settled = AtomicBoolean(false)
+        placement.updateHome { currentHome ->
+            val widget = pending.toPlacedWidget(currentHome.layout)
+            when (val result = HomeGrid.addingWidget(currentHome, widget, pending.page)) {
+                is HomeResult.Placed -> result.home
+                HomeResult.NoRoom -> {
+                    if (settled.compareAndSet(false, true)) {
+                        activity.runOnUiThread {
+                            host.deleteWidget(pending.appWidgetId)
+                            placement.onNoRoom()
+                        }
+                    }
+                    currentHome
+                }
+                // An id the system just allocated is never placed already; free it rather than leak it.
+                is HomeResult.AlreadyThere -> {
+                    if (settled.compareAndSet(false, true)) {
+                        activity.runOnUiThread { host.deleteWidget(pending.appWidgetId) }
+                    }
+                    currentHome
+                }
             }
-            // An id the system just allocated is never placed already; free it rather than leak it.
-            is HomeResult.AlreadyThere -> host.deleteWidget(pending.appWidgetId)
         }
     }
 
