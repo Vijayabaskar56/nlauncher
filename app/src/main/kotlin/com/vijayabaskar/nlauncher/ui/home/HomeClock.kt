@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.platform.LocalDensity
 import androidx.core.os.ConfigurationCompat
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
@@ -44,6 +45,9 @@ fun HomeClock(modifier: Modifier = Modifier) {
     }
     val date = remember(now.toLocalDate(), locale) { now.format(formatterFor(locale, DATE_SKELETON)) }
     val typography = LauncherTheme.typography
+    val colors = LauncherTheme.colors
+    val density = LocalDensity.current
+    val shadow = remember(colors, density) { colors.iconLabelShadow.toShadow(density) }
 
     Column(
         modifier = modifier
@@ -54,14 +58,14 @@ fun HomeClock(modifier: Modifier = Modifier) {
     ) {
         Text(
             text = time,
-            style = typography.clock,
-            color = LauncherTheme.colors.text,
+            style = typography.clock.copy(shadow = shadow),
+            color = colors.text,
             maxLines = 1,
         )
         Text(
             text = date,
-            style = typography.subtitle,
-            color = LauncherTheme.colors.textSecondary,
+            style = typography.subtitle.copy(shadow = shadow),
+            color = colors.textSecondary,
             maxLines = 1,
         )
     }
