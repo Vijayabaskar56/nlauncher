@@ -28,7 +28,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vijayabaskar.nlauncher.backup.BackupController
@@ -87,6 +86,7 @@ class LauncherActivity : ComponentActivity() {
         )
         widgetAdder = WidgetAdder(this, widgetHost, widgetPlacement)
         backupController = BackupController(this, viewModel, widgetHost, widgetAdder)
+        reconcileWidgets()
         enableEdgeToEdge()
         setContent {
             // Until the stored settings are read only the wallpaper shows, never the wrong theme.
@@ -101,7 +101,6 @@ class LauncherActivity : ComponentActivity() {
                     LaunchedEffect(Unit) {
                         withFrameNanos { }
                         viewModel.warmSearch(iconStyle, rowIconSizePx, gridIconSizePx)
-                        reconcileWidgets()
                     }
                     val focusManager = LocalFocusManager.current
                     LaunchedEffect(viewModel.surface, viewModel.isSettingsOpen) {
@@ -157,9 +156,9 @@ class LauncherActivity : ComponentActivity() {
     }
 
     /**
-     * Once per activity, after the first frame, against the first stored settings: an unread list
-     * would look empty and free every widget. Not in onStart, which also runs on return from the
-     * bind prompt and the configure screen; the add in progress is left out besides.
+     * Once per activity, against the first stored settings: an unread list would look empty and
+     * free every widget. Not in onStart, which also runs on return from the bind prompt and the
+     * configure screen; the add in progress is left out besides.
      */
     private fun reconcileWidgets() {
         lifecycleScope.launch {
@@ -189,7 +188,7 @@ class LauncherActivity : ComponentActivity() {
     // Home pressed while the launcher is already in front arrives here, not in onCreate.
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        val wasShowingHome = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        val wasShowingHome = hasWindowFocus() && (intent.flags and Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT) == 0
         viewModel.clearQuery()
         viewModel.dismissActions()
         viewModel.stopCustomizing()
