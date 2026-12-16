@@ -1,5 +1,7 @@
 package com.vijayabaskar.nlauncher.backup
 
+import com.vijayabaskar.nlauncher.settings.TileKind
+
 data class RestorePreview(
     val backup: Backup,
     val appsNotInstalled: Int,
@@ -13,6 +15,12 @@ fun Backup.previewAgainst(installedAppIds: Set<String>, currentWidgetCount: Int)
         addAll(settings.hiddenApps)
         addAll(settings.appTags.keys)
         addAll(settings.appOverrides.keys)
+        settings.home.tiles.orEmpty().forEach { tile ->
+            when (tile.kind) {
+                TileKind.App -> tile.appId?.takeIf { appId -> appId.isNotBlank() }?.let(::add)
+                TileKind.Folder -> tile.folder?.appIds?.filter { appId -> appId.isNotBlank() }?.let(::addAll)
+            }
+        }
     }
     return RestorePreview(
         backup = this,

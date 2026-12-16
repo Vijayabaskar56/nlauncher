@@ -9,14 +9,20 @@ enum class MoveDirection { Up, Down }
 fun List<PlacedWidget>.adding(widget: PlacedWidget): List<PlacedWidget> =
     if (any { placed -> placed.appWidgetId == widget.appWidgetId }) this else this + widget
 
-/** The widget swapped with its neighbour in [direction]; at either end, or not placed, nothing changes. */
+/**
+ * The widget swapped with its same-page neighbour in [direction]; at either end, with no
+ * same-page neighbour, or not placed, nothing changes.
+ */
 fun List<PlacedWidget>.moving(appWidgetId: Int, direction: MoveDirection): List<PlacedWidget> {
     val index = indexOfFirst { widget -> widget.appWidgetId == appWidgetId }
     if (index < 0) return this
-    val target = when (direction) {
-        MoveDirection.Up -> index - 1
-        MoveDirection.Down -> index + 1
+    val page = this[index].page
+    val step = when (direction) {
+        MoveDirection.Up -> -1
+        MoveDirection.Down -> 1
     }
+    var target = index + step
+    while (target in indices && this[target].page != page) target += step
     if (target !in indices) return this
     return toMutableList().apply {
         this[index] = this@moving[target]

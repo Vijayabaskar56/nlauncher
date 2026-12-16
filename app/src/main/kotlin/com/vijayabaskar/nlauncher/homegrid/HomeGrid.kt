@@ -1,12 +1,16 @@
 package com.vijayabaskar.nlauncher.homegrid
 
+import com.vijayabaskar.nlauncher.settings.HomeFolder
+import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
+import com.vijayabaskar.nlauncher.settings.TileKind
+import java.util.UUID
 
 /*
- * The rules of the home grid as plain Kotlin, so they run in JVM tests. F0 holds the signatures
- * and identity stubs; WP-A fills the rules in.
+ * The rules of the home grid as plain Kotlin, so they run in JVM tests. Nothing the user placed
+ * is dropped: an item that no longer fits spills to a later page, up to MAX_PAGES.
  */
 
 /** The cells a home page offers: [columns] wide, [rows] tall; page 0 starts below [headerRows]. */
@@ -58,12 +62,32 @@ object HomeGrid {
     /** The header rows page 0 reserves: one for the clock and one for the media card. */
     fun headerRows(home: HomeSettings): Int = (if (home.showClock) 1 else 0) + (if (home.showMedia) 1 else 0)
 
-    /** Every item on [page], in the order the grid puts them. Stub in F0. */
-    fun occupants(home: HomeSettings, page: Int): List<GridOccupant> = emptyList()
+    /** Every item on [page], in the order the grid puts them. */
+    fun occupants(home: HomeSettings, page: Int): List<GridOccupant> = buildList {
+        if (page == HomeTile.DOCK_PAGE) {
+            home.tiles.orEmpty().filter { tile -> tile.page == page }.forEach { tile ->
+                val key = tileKey(tile) ?: return@forEach
+                add(GridOccupant(key, GridPlacement(page, CellRect(tile.x, tile.y))))
+            }
+        } else {
+            home.tiles.orEmpty().filter { tile -> tile.page == page }.forEach { tile ->
+                val key = tileKey(tile) ?: return@forEach
+                add(GridOccupant(key, GridPlacement(page, CellRect(tile.x, tile.y))))
+            }
+            home.widgets.filter { widget -> widget.page == page }.forEach { widget ->
+                add(
+                    GridOccupant(
+                        HomeItemKey.Widget(widget.appWidgetId),
+                        GridPlacement(page, CellRect(widget.x, widget.y, widget.spanX, widget.spanY)),
+                    ),
+                )
+            }
+        }
+    }.sortedWith(compareBy<GridOccupant>({ occupant -> occupant.placement.rect.y }, { occupant -> occupant.placement.rect.x }))
 
     /**
      * The first free [spanX] x [spanY] rectangle on [page] in row-major order, or null when none
-     * fits. Stub in F0.
+     * fits.
      */
     fun firstFreeSpot(
         spec: GridSpec,
@@ -71,47 +95,671 @@ object HomeGrid {
         page: Int,
         spanX: Int = 1,
         spanY: Int = 1,
-    ): CellRect? = null
+    ): CellRect? {
+        if (spanX < 1 || spanY < 1) return null
+        val rowRange: IntRange
+        if (page == HomeTile.DOCK_PAGE) {
+            if (spanY != 1) return null
+            rowRange = 0..0
+        } else {
+            if (page < 0) return null
+            rowRange = spec.rowsOn(page)
+        }
+        if (rowRange.isEmpty()) return null
+        if (spanX > spec.columns) return null
+        val lastStartY = rowRange.last + 1 - spanY
+        if (lastStartY < rowRange.first) return null
+        for (y in rowRange.first..lastStartY) {
+            for (x in 0..(spec.columns - spanX)) {
+                val rect = CellRect(x, y, spanX, spanY)
+                if (occupied.none { cell -> cell.overlaps(rect) }) return rect
+            }
+        }
+        return null
+    }
 
-    /** Adds [appId] as an app tile, trying [preferredPage] then the other pages. Stub in F0. */
-    fun addingApp(home: HomeSettings, appId: String, preferredPage: Int = 0): HomeResult = HomeResult.NoRoom
+    /** Adds [appId] as an app tile, trying [preferredPage] then the other pages. */
+    fun addingApp(home: HomeSettings, appId: String, preferredPage: Int = 0): HomeResult {
+        if (appId.isBlank()) return HomeResult.NoRoom
+        val base = home.normalized(emptyList())
+        findAppPage(base, appId)?.let { page -> return HomeResult.AlreadyThere(page) }
+        val spec = GridSpec.of(base)
+        val pageCount = base.pageCount.coerceIn(1, HomeSettings.MAX_PAGES)
+        val preferred = preferredPage.coerceIn(0, HomeSettings.MAX_PAGES - 1)
+        val tiles = base.tiles.orEmpty()
+        for (page in candidatePages(preferred, pageCount)) {
+            val rect = firstFreeSpot(spec, occupiedOn(base, page), page, 1, 1)
+            if (rect != null) {
+                val tile = HomeTile(kind = TileKind.App, page = page, x = rect.x, y = rect.y, appId = appId)
+                return HomeResult.Placed(base.copy(tiles = tiles + tile), page, rect)
+            }
+        }
+        if (pageCount < HomeSettings.MAX_PAGES) {
+            val page = pageCount
+            val rect = firstFreeSpot(spec, emptySet(), page, 1, 1)
+            if (rect != null) {
+                val tile = HomeTile(kind = TileKind.App, page = page, x = rect.x, y = rect.y, appId = appId)
+                return HomeResult.Placed(base.copy(tiles = tiles + tile, pageCount = page + 1), page, rect, addedPage = true)
+            }
+        }
+        return HomeResult.NoRoom
+    }
 
-    /** Adds [widget] at its spans, trying [preferredPage] then the other pages. Stub in F0. */
-    fun addingWidget(home: HomeSettings, widget: PlacedWidget, preferredPage: Int = 0): HomeResult = HomeResult.NoRoom
+    /** Adds [widget] at its spans, trying [preferredPage] then the other pages. */
+    fun addingWidget(home: HomeSettings, widget: PlacedWidget, preferredPage: Int = 0): HomeResult {
+        val base = home.normalized(emptyList())
+        base.widgets.firstOrNull { placed -> placed.appWidgetId == widget.appWidgetId }?.let { existing ->
+            return HomeResult.AlreadyThere(existing.page)
+        }
+        val columns = base.layout.columns
+        val rows = base.layout.rows
+        val spanX = widget.spanX.coerceIn(1, columns)
+        val spanY = widget.spanY.coerceIn(1, rows)
+        val shaped = widget.copy(
+            heightDp = widget.heightDp.coerceIn(PlacedWidget.MIN_HEIGHT_DP, PlacedWidget.MAX_HEIGHT_DP),
+            spanX = spanX,
+            spanY = spanY,
+        )
+        val spec = GridSpec.of(base)
+        val pageCount = base.pageCount.coerceIn(1, HomeSettings.MAX_PAGES)
+        val preferred = preferredPage.coerceIn(0, HomeSettings.MAX_PAGES - 1)
+        for (page in candidatePages(preferred, pageCount)) {
+            val rect = firstFreeSpot(spec, occupiedOn(base, page), page, spanX, spanY)
+            if (rect != null) {
+                val placed = shaped.copy(page = page, x = rect.x, y = rect.y)
+                return HomeResult.Placed(base.copy(widgets = base.widgets + placed), page, rect)
+            }
+        }
+        if (pageCount < HomeSettings.MAX_PAGES) {
+            val page = pageCount
+            val rect = firstFreeSpot(spec, emptySet(), page, spanX, spanY)
+            if (rect != null) {
+                val placed = shaped.copy(page = page, x = rect.x, y = rect.y)
+                return HomeResult.Placed(base.copy(widgets = base.widgets + placed, pageCount = page + 1), page, rect, addedPage = true)
+            }
+        }
+        return HomeResult.NoRoom
+    }
 
-    /** Moves the item named by [key] to ([page], [x], [y]), or leaves [home] unchanged. Stub in F0. */
-    fun moving(home: HomeSettings, key: HomeItemKey, page: Int, x: Int, y: Int): HomeSettings = home
+    /** Moves the item named by [key] to ([page], [x], [y]), or leaves [home] unchanged. */
+    fun moving(home: HomeSettings, key: HomeItemKey, page: Int, x: Int, y: Int): HomeSettings {
+        val base = home.normalized(emptyList())
+        val spec = GridSpec.of(base)
+        val targetPage = page
+        val isDock = targetPage == HomeTile.DOCK_PAGE
+        if (!isDock && targetPage !in 0 until HomeSettings.MAX_PAGES) return home
+        return when (key) {
+            is HomeItemKey.Widget -> {
+                if (isDock) return home
+                val index = base.widgets.indexOfFirst { widget -> widget.appWidgetId == key.appWidgetId }
+                if (index < 0) return home
+                val widget = base.widgets[index]
+                val rect = CellRect(x, y, widget.spanX, widget.spanY)
+                if (!rectFitsPage(spec, targetPage, rect)) return home
+                if (occupiedOn(base, targetPage, exclude = key).any { cell -> cell.overlaps(rect) }) return home
+                val widgets = base.widgets.toMutableList().also { list ->
+                    list[index] = widget.copy(page = targetPage, x = x, y = y)
+                }
+                val pageCount = maxOf(base.pageCount, targetPage + 1).coerceAtMost(HomeSettings.MAX_PAGES)
+                base.copy(widgets = widgets, pageCount = pageCount)
+            }
+            is HomeItemKey.App, is HomeItemKey.Folder -> {
+                val tiles = base.tiles ?: return home
+                val index = findTileIndex(tiles, key)
+                if (index < 0) return home
+                val tile = tiles[index]
+                val rect = CellRect(x, y)
+                if (!rectFitsPage(spec, targetPage, rect)) return home
+                if (occupiedOn(base, targetPage, exclude = key).any { cell -> cell.overlaps(rect) }) return home
+                val updatedTiles = tiles.toMutableList().also { list ->
+                    list[index] = tile.copy(page = targetPage, x = x, y = y)
+                }
+                val pageCount = if (isDock) {
+                    base.pageCount
+                } else {
+                    maxOf(base.pageCount, targetPage + 1).coerceAtMost(HomeSettings.MAX_PAGES)
+                }
+                base.copy(tiles = updatedTiles, pageCount = pageCount)
+            }
+        }
+    }
 
     /**
      * Drops [dragged] on the tile named by [target]: app on app makes a folder in the target's
-     * cell, app on folder appends a member, anything else leaves [home] unchanged. Stub in F0.
+     * cell, app on folder appends a member, anything else leaves [home] unchanged.
      */
-    fun droppingOnTile(home: HomeSettings, dragged: HomeItemKey, target: HomeItemKey): HomeSettings = home
+    fun droppingOnTile(home: HomeSettings, dragged: HomeItemKey, target: HomeItemKey): HomeSettings {
+        if (dragged !is HomeItemKey.App) return home
+        val base = home.normalized(emptyList())
+        val tiles = base.tiles ?: return home
+        val targetIndex = findTileIndex(tiles, target)
+        if (targetIndex < 0) return home
+        val targetTile = tiles[targetIndex]
+        if (target is HomeItemKey.App && target.appId == dragged.appId) return home
+        val draggedIndex = findTileIndex(tiles, dragged)
+        if (draggedIndex < 0 || draggedIndex == targetIndex) return home
+        val draggedAppId = tiles[draggedIndex].appId ?: return home
+        if (targetTile.kind == TileKind.Folder) {
+            val folder = targetTile.folder ?: return home
+            if (draggedAppId in folder.appIds) return home
+            val updatedTarget = targetTile.copy(folder = folder.copy(appIds = folder.appIds + draggedAppId))
+            val updatedTiles = tiles.mapIndexedNotNull { index, tile ->
+                when (index) {
+                    draggedIndex -> null
+                    targetIndex -> updatedTarget
+                    else -> tile
+                }
+            }
+            return base.copy(tiles = updatedTiles)
+        }
+        val targetAppId = targetTile.appId?.takeIf { appId -> appId.isNotBlank() } ?: return home
+        if (targetAppId == draggedAppId) return home
+        val folder = HomeFolder(
+            id = UUID.randomUUID().toString(),
+            title = null,
+            appIds = listOf(targetAppId, draggedAppId),
+        )
+        val folderTile = HomeTile(
+            kind = TileKind.Folder,
+            page = targetTile.page,
+            x = targetTile.x,
+            y = targetTile.y,
+            folder = folder,
+        )
+        val updatedTiles = tiles.mapIndexedNotNull { index, tile ->
+            when (index) {
+                draggedIndex -> null
+                targetIndex -> folderTile
+                else -> tile
+            }
+        }
+        return base.copy(tiles = updatedTiles)
+    }
 
-    /** Removes the tile or widget named by [key]; apps stay searchable. Stub in F0. */
-    fun removing(home: HomeSettings, key: HomeItemKey): HomeSettings = home
+    /** Removes the tile or widget named by [key]; apps stay searchable. */
+    fun removing(home: HomeSettings, key: HomeItemKey): HomeSettings {
+        val base = home.normalized(emptyList())
+        return when (key) {
+            is HomeItemKey.Widget -> {
+                val widgets = base.widgets.filterNot { widget -> widget.appWidgetId == key.appWidgetId }
+                if (widgets.size == base.widgets.size) home else base.copy(widgets = widgets)
+            }
+            is HomeItemKey.App, is HomeItemKey.Folder -> {
+                val tiles = base.tiles ?: return home
+                val kept = tiles.filterNot { tile -> tileKey(tile) == key }
+                if (kept.size == tiles.size) home else base.copy(tiles = kept)
+            }
+        }
+    }
 
-    /** Takes [appId] out of folder [folderId], dissolving a folder left with one member. Stub in F0. */
-    fun removingFromFolder(home: HomeSettings, folderId: String, appId: String): HomeSettings = home
+    /** Takes [appId] out of folder [folderId], dissolving a folder left with one member. */
+    fun removingFromFolder(home: HomeSettings, folderId: String, appId: String): HomeSettings {
+        val base = home.normalized(emptyList())
+        val tiles = base.tiles ?: return home
+        val index = tiles.indexOfFirst { tile -> tile.kind == TileKind.Folder && tile.folder?.id == folderId }
+        if (index < 0) return home
+        val tile = tiles[index]
+        val folder = tile.folder ?: return home
+        if (appId !in folder.appIds) return home
+        val remaining = folder.appIds.filterNot { member -> member == appId }
+        val updated = when {
+            remaining.size >= 2 -> tiles.toMutableList().also { list ->
+                list[index] = tile.copy(folder = folder.copy(appIds = remaining))
+            }
+            remaining.size == 1 -> tiles.toMutableList().also { list ->
+                list[index] = tile.copy(kind = TileKind.App, appId = remaining[0], folder = null)
+            }
+            else -> tiles.filterIndexed { tileIndex, _ -> tileIndex != index }
+        }
+        return base.copy(tiles = updated)
+    }
 
-    /** Sets the folder's title; null or blank shows "Folder". Stub in F0. */
-    fun renamingFolder(home: HomeSettings, folderId: String, title: String?): HomeSettings = home
+    /** Sets the folder's title; null or blank shows "Folder". */
+    fun renamingFolder(home: HomeSettings, folderId: String, title: String?): HomeSettings {
+        val base = home.normalized(emptyList())
+        val tiles = base.tiles ?: return home
+        val index = tiles.indexOfFirst { tile -> tile.kind == TileKind.Folder && tile.folder?.id == folderId }
+        if (index < 0) return home
+        val tile = tiles[index]
+        val folder = tile.folder ?: return home
+        val keptTitle = title?.trim()?.takeIf { value -> value.isNotEmpty() }
+        val updated = tiles.toMutableList().also { list ->
+            list[index] = tile.copy(folder = folder.copy(title = keptTitle))
+        }
+        return base.copy(tiles = updated)
+    }
 
-    /** Resizes [appWidgetId] to the new spans, clamping and syncing heightDp. Stub in F0. */
-    fun resizingWidget(home: HomeSettings, appWidgetId: Int, spanX: Int, spanY: Int): HomeSettings = home
+    /** Resizes [appWidgetId] to the new spans, clamping and syncing heightDp. */
+    fun resizingWidget(home: HomeSettings, appWidgetId: Int, spanX: Int, spanY: Int): HomeSettings {
+        val base = home.normalized(emptyList())
+        val index = base.widgets.indexOfFirst { widget -> widget.appWidgetId == appWidgetId }
+        if (index < 0) return home
+        val widget = base.widgets[index]
+        if (widget.page == HomeTile.DOCK_PAGE) return home
+        val columns = base.layout.columns
+        val rows = base.layout.rows
+        val availableX = columns - widget.x
+        val availableY = rows - widget.y
+        if (availableX < 1 || availableY < 1) return home
+        val newSpanX = spanX.coerceIn(1, minOf(columns, availableX))
+        val newSpanY = spanY.coerceIn(1, minOf(rows, availableY))
+        val spec = GridSpec.of(base)
+        val rect = CellRect(widget.x, widget.y, newSpanX, newSpanY)
+        if (!rectFitsPage(spec, widget.page, rect)) return home
+        if (occupiedOn(base, widget.page, exclude = HomeItemKey.Widget(appWidgetId)).any { cell -> cell.overlaps(rect) }) {
+            return home
+        }
+        val updatedWidget = widget.copy(
+            spanX = newSpanX,
+            spanY = newSpanY,
+            heightDp = syncedHeightDp(newSpanY),
+        )
+        val widgets = base.widgets.toMutableList().also { list -> list[index] = updatedWidget }
+        return base.copy(widgets = widgets)
+    }
 
-    /** Changes the grid to [columns] x [rows], keeping every item or returning [HomeResult.NoRoom]. Stub in F0. */
-    fun withGrid(home: HomeSettings, columns: Int, rows: Int): HomeResult = HomeResult.NoRoom
+    /** Changes the grid to [columns] x [rows], keeping every item or returning [HomeResult.NoRoom]. */
+    fun withGrid(home: HomeSettings, columns: Int, rows: Int): HomeResult {
+        val base = home.normalized(emptyList())
+        val newColumns = columns.coerceIn(HomeLayout.MIN_COLUMNS, HomeLayout.MAX_COLUMNS)
+        val newRows = rows.coerceIn(HomeLayout.MIN_ROWS, HomeLayout.MAX_ROWS)
+        val newLayout = base.layout.copy(columns = newColumns, rows = newRows)
+        val spec = GridSpec(newColumns, newRows, headerRows(base))
+        var workingPages = base.pageCount.coerceIn(1, HomeSettings.MAX_PAGES)
 
-    /** Adds an empty page while fewer than [HomeSettings.MAX_PAGES] exist. Stub in F0. */
-    fun addingPage(home: HomeSettings): HomeSettings = home
+        val sourceTiles = base.tiles
+        val tiles = sourceTiles ?: emptyList()
+        val adjustedWidgets = base.widgets.map { widget ->
+            val newSpanX = widget.spanX.coerceIn(1, newColumns)
+            val newSpanY = widget.spanY.coerceIn(1, newRows)
+            val heightDp = if (newSpanY != widget.spanY) {
+                syncedHeightDp(newSpanY)
+            } else {
+                widget.heightDp.coerceIn(PlacedWidget.MIN_HEIGHT_DP, PlacedWidget.MAX_HEIGHT_DP)
+            }
+            widget.copy(spanX = newSpanX, spanY = newSpanY, heightDp = heightDp)
+        }
 
-    /** Removes [page] only when it is not page 0 and holds nothing, renumbering later pages. Stub in F0. */
-    fun removingEmptyPage(home: HomeSettings, page: Int): HomeSettings = home
+        val occupied = mutableMapOf<Int, MutableList<CellRect>>()
+        fun reserve(page: Int, rect: CellRect) {
+            occupied.getOrPut(page) { mutableListOf() }.add(rect)
+        }
+        fun isFree(page: Int, rect: CellRect): Boolean = occupied[page].orEmpty().none { cell -> cell.overlaps(rect) }
+
+        val placedTiles = arrayOfNulls<HomeTile>(tiles.size)
+        val pendingTiles = mutableListOf<Int>()
+        tiles.forEachIndexed { index, tile ->
+            val rect = CellRect(tile.x, tile.y)
+            if (rectFitsPage(spec, tile.page, rect) && isFree(tile.page, rect)) {
+                reserve(tile.page, rect)
+                placedTiles[index] = tile
+            } else {
+                pendingTiles += index
+            }
+        }
+
+        val placedWidgets = arrayOfNulls<PlacedWidget>(adjustedWidgets.size)
+        val pendingWidgets = mutableListOf<Int>()
+        adjustedWidgets.forEachIndexed { index, widget ->
+            val rect = CellRect(widget.x, widget.y, widget.spanX, widget.spanY)
+            if (rectFitsPage(spec, widget.page, rect) && isFree(widget.page, rect)) {
+                reserve(widget.page, rect)
+                placedWidgets[index] = widget
+            } else {
+                pendingWidgets += index
+            }
+        }
+
+        fun placeTile(preferredPage: Int): GridPlacement? {
+            if (preferredPage == HomeTile.DOCK_PAGE) {
+                val dockRect = firstFreeSpot(spec, occupied[HomeTile.DOCK_PAGE].orEmpty().toSet(), HomeTile.DOCK_PAGE)
+                if (dockRect != null) return GridPlacement(HomeTile.DOCK_PAGE, dockRect)
+                for (page in 0 until workingPages) {
+                    val rect = firstFreeSpot(spec, occupied[page].orEmpty().toSet(), page)
+                    if (rect != null) return GridPlacement(page, rect)
+                }
+                if (workingPages < HomeSettings.MAX_PAGES) {
+                    val page = workingPages
+                    val rect = firstFreeSpot(spec, emptySet(), page)
+                    if (rect != null) return GridPlacement(page, rect)
+                }
+                return null
+            }
+            for (page in candidatePages(preferredPage, workingPages)) {
+                val rect = firstFreeSpot(spec, occupied[page].orEmpty().toSet(), page)
+                if (rect != null) return GridPlacement(page, rect)
+            }
+            if (workingPages < HomeSettings.MAX_PAGES) {
+                val page = workingPages
+                val rect = firstFreeSpot(spec, emptySet(), page)
+                if (rect != null) return GridPlacement(page, rect)
+            }
+            return null
+        }
+
+        fun placeWidget(preferredPage: Int, spanX: Int, spanY: Int): GridPlacement? {
+            for (page in candidatePages(preferredPage, workingPages)) {
+                val rect = firstFreeSpot(spec, occupied[page].orEmpty().toSet(), page, spanX, spanY)
+                if (rect != null) return GridPlacement(page, rect)
+            }
+            if (workingPages < HomeSettings.MAX_PAGES) {
+                val page = workingPages
+                val rect = firstFreeSpot(spec, emptySet(), page, spanX, spanY)
+                if (rect != null) return GridPlacement(page, rect)
+            }
+            return null
+        }
+
+        for (index in pendingTiles) {
+            val tile = tiles[index]
+            val placement = placeTile(tile.page) ?: return HomeResult.NoRoom
+            placedTiles[index] = tile.copy(page = placement.page, x = placement.rect.x, y = placement.rect.y)
+            reserve(placement.page, placement.rect)
+            if (placement.page >= 0) workingPages = maxOf(workingPages, placement.page + 1)
+        }
+        for (index in pendingWidgets) {
+            val widget = adjustedWidgets[index]
+            val placement = placeWidget(widget.page, widget.spanX, widget.spanY) ?: return HomeResult.NoRoom
+            placedWidgets[index] = widget.copy(page = placement.page, x = placement.rect.x, y = placement.rect.y)
+            reserve(placement.page, placement.rect)
+            workingPages = maxOf(workingPages, placement.page + 1)
+        }
+
+        val resultTiles: List<HomeTile>? = if (sourceTiles == null) null else placedTiles.mapNotNull { tile -> tile }
+        val result = base.copy(
+            layout = newLayout,
+            pageCount = workingPages.coerceIn(1, HomeSettings.MAX_PAGES),
+            tiles = resultTiles,
+            widgets = placedWidgets.mapNotNull { widget -> widget },
+        )
+        return HomeResult.Placed(result, page = 0, rect = CellRect(0, 0), addedPage = result.pageCount > base.pageCount)
+    }
+
+    /** Adds an empty page while fewer than [HomeSettings.MAX_PAGES] exist. */
+    fun addingPage(home: HomeSettings): HomeSettings {
+        val pages = home.pageCount.coerceIn(1, HomeSettings.MAX_PAGES)
+        if (pages >= HomeSettings.MAX_PAGES) return home
+        return home.copy(pageCount = pages + 1)
+    }
+
+    /** Removes [page] only when it is not page 0 and holds nothing, renumbering later pages. */
+    fun removingEmptyPage(home: HomeSettings, page: Int): HomeSettings {
+        val pageCount = home.pageCount.coerceIn(1, HomeSettings.MAX_PAGES)
+        if (page <= 0 || page >= pageCount) return home
+        if (home.tiles.orEmpty().any { tile -> tile.page == page }) return home
+        if (home.widgets.any { widget -> widget.page == page }) return home
+        val tiles = home.tiles?.map { tile -> if (tile.page > page) tile.copy(page = tile.page - 1) else tile }
+        val widgets = home.widgets.map { widget -> if (widget.page > page) widget.copy(page = widget.page - 1) else widget }
+        return home.copy(pageCount = pageCount - 1, tiles = tiles, widgets = widgets)
+    }
 }
 
 /**
  * Brings a stored home back into its invariants: legacy widgets and a missing dock seeded, layout
- * clamped, and items kept on the grid without overlaps. F0 identity stub.
+ * clamped, and items kept on the grid without overlaps.
  */
-internal fun HomeSettings.normalized(favoriteApps: List<String>): HomeSettings = this
+internal fun HomeSettings.normalized(favoriteApps: List<String>): HomeSettings {
+    val keptLayout = layout.clamped()
+    val columns = keptLayout.columns
+    val rows = keptLayout.rows
+    val basePageCount = pageCount.coerceIn(1, HomeSettings.MAX_PAGES)
+    val spec = GridSpec(columns = columns, rows = rows, headerRows = HomeGrid.headerRows(this))
+
+    val seeded = if (tiles == null) seededDock(favoriteApps, columns) else null
+    val shapedTiles = when {
+        tiles != null -> normalizeTiles(tiles, columns)
+        seeded != null -> normalizeTiles(seeded, columns)
+        else -> emptyList()
+    }
+    val shapedWidgets = normalizeWidgets(widgets, columns, rows)
+
+    var workingPages = basePageCount
+    shapedTiles.forEach { tile ->
+        if (tile.page >= 0) workingPages = maxOf(workingPages, (tile.page + 1).coerceAtMost(HomeSettings.MAX_PAGES))
+    }
+    shapedWidgets.forEach { item ->
+        if (!item.legacy) workingPages = maxOf(workingPages, (item.widget.page + 1).coerceAtMost(HomeSettings.MAX_PAGES))
+    }
+
+    val occupied = mutableMapOf<Int, MutableList<CellRect>>()
+    fun reserve(page: Int, rect: CellRect) {
+        occupied.getOrPut(page) { mutableListOf() }.add(rect)
+    }
+    fun isFree(page: Int, rect: CellRect): Boolean = occupied[page].orEmpty().none { cell -> cell.overlaps(rect) }
+
+    val placedTiles = arrayOfNulls<HomeTile>(shapedTiles.size)
+    val pendingTiles = mutableListOf<Int>()
+    shapedTiles.forEachIndexed { index, tile ->
+        val rect = CellRect(tile.x, tile.y)
+        if (rectFitsPage(spec, tile.page, rect) && isFree(tile.page, rect)) {
+            reserve(tile.page, rect)
+            placedTiles[index] = tile
+        } else {
+            pendingTiles += index
+        }
+    }
+
+    val placedWidgets = arrayOfNulls<PlacedWidget>(shapedWidgets.size)
+    val pendingWidgets = mutableListOf<Int>()
+    shapedWidgets.forEachIndexed { index, item ->
+        val widget = item.widget
+        val rect = CellRect(widget.x, widget.y, widget.spanX, widget.spanY)
+        if (!item.legacy && rectFitsPage(spec, widget.page, rect) && isFree(widget.page, rect)) {
+            reserve(widget.page, rect)
+            placedWidgets[index] = widget
+        } else {
+            pendingWidgets += index
+        }
+    }
+
+    fun placeTile(preferredPage: Int): GridPlacement? {
+        if (preferredPage == HomeTile.DOCK_PAGE) {
+            val dockRect = HomeGrid.firstFreeSpot(spec, occupied[HomeTile.DOCK_PAGE].orEmpty().toSet(), HomeTile.DOCK_PAGE)
+            if (dockRect != null) return GridPlacement(HomeTile.DOCK_PAGE, dockRect)
+            for (page in 0 until workingPages) {
+                val rect = HomeGrid.firstFreeSpot(spec, occupied[page].orEmpty().toSet(), page)
+                if (rect != null) return GridPlacement(page, rect)
+            }
+            if (workingPages < HomeSettings.MAX_PAGES) {
+                val page = workingPages
+                val rect = HomeGrid.firstFreeSpot(spec, emptySet(), page)
+                if (rect != null) return GridPlacement(page, rect)
+            }
+            return null
+        }
+        for (page in candidatePages(preferredPage, workingPages)) {
+            val rect = HomeGrid.firstFreeSpot(spec, occupied[page].orEmpty().toSet(), page)
+            if (rect != null) return GridPlacement(page, rect)
+        }
+        if (workingPages < HomeSettings.MAX_PAGES) {
+            val page = workingPages
+            val rect = HomeGrid.firstFreeSpot(spec, emptySet(), page)
+            if (rect != null) return GridPlacement(page, rect)
+        }
+        return null
+    }
+
+    fun placeWidget(preferredPage: Int, spanX: Int, spanY: Int): GridPlacement? {
+        for (page in candidatePages(preferredPage, workingPages)) {
+            val rect = HomeGrid.firstFreeSpot(spec, occupied[page].orEmpty().toSet(), page, spanX, spanY)
+            if (rect != null) return GridPlacement(page, rect)
+        }
+        if (workingPages < HomeSettings.MAX_PAGES) {
+            val page = workingPages
+            val rect = HomeGrid.firstFreeSpot(spec, emptySet(), page, spanX, spanY)
+            if (rect != null) return GridPlacement(page, rect)
+        }
+        return null
+    }
+
+    for (index in pendingTiles) {
+        val tile = shapedTiles[index]
+        val placement = placeTile(tile.page) ?: continue
+        placedTiles[index] = tile.copy(page = placement.page, x = placement.rect.x, y = placement.rect.y)
+        reserve(placement.page, placement.rect)
+        if (placement.page >= 0) workingPages = maxOf(workingPages, placement.page + 1)
+    }
+    for (index in pendingWidgets) {
+        val item = shapedWidgets[index]
+        val widget = item.widget
+        val preferred = if (item.legacy) 0 else widget.page
+        val placement = placeWidget(preferred, widget.spanX, widget.spanY) ?: continue
+        placedWidgets[index] = widget.copy(page = placement.page, x = placement.rect.x, y = placement.rect.y)
+        reserve(placement.page, placement.rect)
+        workingPages = maxOf(workingPages, placement.page + 1)
+    }
+
+    val resultTiles: List<HomeTile>? = if (tiles == null && seeded == null) {
+        null
+    } else {
+        placedTiles.mapNotNull { tile -> tile }
+    }
+    return copy(
+        layout = keptLayout,
+        pageCount = workingPages.coerceIn(1, HomeSettings.MAX_PAGES),
+        tiles = resultTiles,
+        widgets = placedWidgets.mapNotNull { widget -> widget },
+    )
+}
+
+private data class NormalizedWidget(val widget: PlacedWidget, val legacy: Boolean)
+
+private fun normalizeTiles(source: List<HomeTile>, columns: Int): List<HomeTile> {
+    val seenApps = mutableSetOf<String>()
+    val result = mutableListOf<HomeTile>()
+    for (tile in source) {
+        val page = if (tile.page == HomeTile.DOCK_PAGE) HomeTile.DOCK_PAGE else tile.page.coerceIn(0, HomeSettings.MAX_PAGES - 1)
+        when (tile.kind) {
+            TileKind.App -> {
+                val appId = tile.appId?.takeIf { id -> id.isNotBlank() } ?: continue
+                if (!seenApps.add(appId)) continue
+                result += tile.copy(page = page, appId = appId, folder = null)
+            }
+            TileKind.Folder -> {
+                val folder = tile.folder ?: continue
+                val keptIds = mutableListOf<String>()
+                for (id in folder.appIds) {
+                    if (id.isBlank()) continue
+                    if (seenApps.add(id)) keptIds += id
+                }
+                when {
+                    keptIds.isEmpty() -> Unit
+                    keptIds.size == 1 -> {
+                        result += tile.copy(kind = TileKind.App, page = page, appId = keptIds[0], folder = null)
+                    }
+                    else -> {
+                        val title = folder.title?.trim()?.takeIf { value -> value.isNotEmpty() }
+                        result += tile.copy(
+                            page = page,
+                            appId = null,
+                            folder = folder.copy(title = title, appIds = keptIds),
+                        )
+                    }
+                }
+            }
+        }
+    }
+    return result
+}
+
+private fun normalizeWidgets(source: List<PlacedWidget>, columns: Int, rows: Int): List<NormalizedWidget> {
+    val seenIds = mutableSetOf<Int>()
+    return source.asSequence()
+        .filter { widget -> widget.provider.isNotBlank() }
+        .filter { widget -> seenIds.add(widget.appWidgetId) }
+        .map { widget ->
+            val heightDp = widget.heightDp.coerceIn(PlacedWidget.MIN_HEIGHT_DP, PlacedWidget.MAX_HEIGHT_DP)
+            val legacy = widget.x == PlacedWidget.UNPLACED
+            if (legacy) {
+                NormalizedWidget(
+                    widget = widget.copy(
+                        heightDp = heightDp,
+                        page = 0,
+                        x = PlacedWidget.UNPLACED,
+                        y = PlacedWidget.UNPLACED,
+                        spanX = columns,
+                        spanY = legacyRows(heightDp, rows),
+                    ),
+                    legacy = true,
+                )
+            } else {
+                NormalizedWidget(
+                    widget = widget.copy(
+                        heightDp = heightDp,
+                        page = widget.page.coerceIn(0, HomeSettings.MAX_PAGES - 1),
+                        spanX = widget.spanX.coerceIn(1, columns),
+                        spanY = widget.spanY.coerceIn(1, rows),
+                    ),
+                    legacy = false,
+                )
+            }
+        }
+        .toList()
+}
+
+private fun CellRect.overlaps(other: CellRect): Boolean =
+    x < other.x + other.spanX &&
+        other.x < x + spanX &&
+        y < other.y + other.spanY &&
+        other.y < y + spanY
+
+private fun tileKey(tile: HomeTile): HomeItemKey? = when (tile.kind) {
+    TileKind.App -> tile.appId?.takeIf { id -> id.isNotBlank() }?.let { id -> HomeItemKey.App(id) }
+    TileKind.Folder -> tile.folder?.let { folder -> HomeItemKey.Folder(folder.id) }
+}
+
+private fun findTileIndex(tiles: List<HomeTile>, key: HomeItemKey): Int = when (key) {
+    is HomeItemKey.App -> tiles.indexOfFirst { tile -> tile.kind == TileKind.App && tile.appId == key.appId }
+    is HomeItemKey.Folder -> tiles.indexOfFirst { tile -> tile.kind == TileKind.Folder && tile.folder?.id == key.folderId }
+    is HomeItemKey.Widget -> -1
+}
+
+private fun findAppPage(home: HomeSettings, appId: String): Int? {
+    home.tiles.orEmpty().forEach { tile ->
+        val holds = when (tile.kind) {
+            TileKind.App -> tile.appId == appId
+            TileKind.Folder -> tile.folder?.appIds?.contains(appId) == true
+        }
+        if (holds) return tile.page
+    }
+    return null
+}
+
+private fun rectFitsPage(spec: GridSpec, page: Int, rect: CellRect): Boolean {
+    if (rect.spanX < 1 || rect.spanY < 1) return false
+    if (page == HomeTile.DOCK_PAGE) {
+        return rect.y == 0 && rect.spanY == 1 && rect.x >= 0 && rect.x + rect.spanX <= spec.columns
+    }
+    if (page !in 0 until HomeSettings.MAX_PAGES) return false
+    val rowRange = spec.rowsOn(page)
+    if (rowRange.isEmpty()) return false
+    return rect.x >= 0 &&
+        rect.y >= rowRange.first &&
+        rect.y + rect.spanY <= rowRange.last + 1 &&
+        rect.x + rect.spanX <= spec.columns
+}
+
+private fun occupiedOn(home: HomeSettings, page: Int, exclude: HomeItemKey? = null): Set<CellRect> = buildSet {
+    home.tiles.orEmpty().forEach { tile ->
+        if (tile.page != page) return@forEach
+        val key = tileKey(tile) ?: return@forEach
+        if (key == exclude) return@forEach
+        add(CellRect(tile.x, tile.y))
+    }
+    if (page != HomeTile.DOCK_PAGE) {
+        home.widgets.forEach { widget ->
+            if (widget.page != page) return@forEach
+            if (HomeItemKey.Widget(widget.appWidgetId) == exclude) return@forEach
+            add(CellRect(widget.x, widget.y, widget.spanX, widget.spanY))
+        }
+    }
+}
+
+private fun candidatePages(preferred: Int, pageCount: Int): List<Int> {
+    val start = preferred.coerceIn(0, HomeSettings.MAX_PAGES - 1)
+    return buildList {
+        if (start < pageCount) add(start)
+        for (page in start + 1 until pageCount) add(page)
+        for (page in 0 until minOf(start, pageCount)) add(page)
+    }
+}

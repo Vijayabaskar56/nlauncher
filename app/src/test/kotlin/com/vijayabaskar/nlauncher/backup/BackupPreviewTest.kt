@@ -3,12 +3,15 @@ package com.vijayabaskar.nlauncher.backup
 import com.vijayabaskar.nlauncher.settings.AppOverride
 import com.vijayabaskar.nlauncher.settings.CustomPalette
 import com.vijayabaskar.nlauncher.settings.GestureAction
+import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeGesture
 import com.vijayabaskar.nlauncher.settings.HomeSettings
+import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.settings.LauncherSettings
 import com.vijayabaskar.nlauncher.settings.PaletteColors
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
+import com.vijayabaskar.nlauncher.settings.TileKind
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -67,6 +70,7 @@ class BackupPreviewTest {
                 customPalettes = 3,
                 widgets = 2,
                 changedGestures = 1,
+                homeTiles = 2,
             ),
             backup.counts,
         )
@@ -94,5 +98,30 @@ class BackupPreviewTest {
 
         assertEquals(0, backup.previewAgainst(setOf("a"), currentWidgetCount = 0).widgetsRemovedHere)
         assertEquals(4, backup.previewAgainst(setOf("a"), currentWidgetCount = 4).widgetsRemovedHere)
+    }
+
+    @Test
+    fun `apps referenced only by home tiles and folder members count as not installed`() {
+        val settings = LauncherSettings(
+            home = HomeSettings(
+                showClock = false,
+                showMedia = false,
+                tiles = listOf(
+                    HomeTile(kind = TileKind.App, page = 0, x = 0, y = 0, appId = "app/tile"),
+                    HomeTile(
+                        kind = TileKind.Folder,
+                        page = 0,
+                        x = 1,
+                        y = 0,
+                        folder = HomeFolder(id = "f", appIds = listOf("app/one", "app/two")),
+                    ),
+                ),
+            ),
+        )
+        val backup = backupOf(settings)
+
+        val preview = backup.previewAgainst(setOf("app/tile", "app/one"), currentWidgetCount = 0)
+
+        assertEquals(1, preview.appsNotInstalled)
     }
 }

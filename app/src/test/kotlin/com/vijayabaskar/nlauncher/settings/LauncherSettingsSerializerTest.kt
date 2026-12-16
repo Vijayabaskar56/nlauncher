@@ -9,6 +9,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LauncherSettingsSerializerTest {
@@ -41,7 +42,18 @@ class LauncherSettingsSerializerTest {
             showClock = false,
             showMedia = false,
             showBadges = false,
-            widgets = listOf(PlacedWidget(appWidgetId = 7, provider = "com.example/.Widget", heightDp = 200)),
+            widgets = listOf(
+                PlacedWidget(
+                    appWidgetId = 7,
+                    provider = "com.example/.Widget",
+                    heightDp = 200,
+                    page = 0,
+                    x = 0,
+                    y = 0,
+                    spanX = 2,
+                    spanY = 2,
+                ),
+            ),
             gestures = mapOf(HomeGesture.PullDown to GestureAction.QuickSettings, HomeGesture.DoubleTap to GestureAction.LockScreen),
             pageCount = 2,
             layout = HomeLayout(columns = 5, rows = 6, iconScalePercent = 110, showLabels = false),
@@ -52,7 +64,7 @@ class LauncherSettingsSerializerTest {
                     page = 1,
                     x = 0,
                     y = 0,
-                    folder = HomeFolder(id = "folder-1", title = "Work", appIds = listOf("app/one", "app/two")),
+                    folder = HomeFolder(id = "folder-1", title = "Work", appIds = listOf("app/one", "app/four")),
                 ),
             ),
         ),
@@ -217,7 +229,21 @@ class LauncherSettingsSerializerTest {
 
         assertEquals(false, settings.home.showClock)
         assertEquals(true, settings.home.showBadges)
-        assertEquals(listOf(PlacedWidget(appWidgetId = 3, provider = "a/b", heightDp = 200)), settings.home.widgets)
+        assertEquals(
+            listOf(
+                PlacedWidget(
+                    appWidgetId = 3,
+                    provider = "a/b",
+                    heightDp = 200,
+                    page = 0,
+                    x = 0,
+                    y = 1,
+                    spanX = 4,
+                    spanY = 2,
+                ),
+            ),
+            settings.home.widgets,
+        )
         assertEquals(mapOf(HomeGesture.PullDown to GestureAction.QuickSettings), settings.home.gestures)
     }
 
@@ -232,11 +258,30 @@ class LauncherSettingsSerializerTest {
 
         assertEquals(
             listOf(
-                PlacedWidget(appWidgetId = 1, provider = "a/b", heightDp = PlacedWidget.MIN_HEIGHT_DP),
-                PlacedWidget(appWidgetId = 2, provider = "a/c", heightDp = PlacedWidget.MAX_HEIGHT_DP),
+                PlacedWidget(
+                    appWidgetId = 1,
+                    provider = "a/b",
+                    heightDp = PlacedWidget.MIN_HEIGHT_DP,
+                    page = 0,
+                    x = 0,
+                    y = 2,
+                    spanX = 4,
+                    spanY = 1,
+                ),
+                PlacedWidget(
+                    appWidgetId = 2,
+                    provider = "a/c",
+                    heightDp = PlacedWidget.MAX_HEIGHT_DP,
+                    page = 1,
+                    x = 0,
+                    y = 0,
+                    spanX = 4,
+                    spanY = 5,
+                ),
             ),
             settings.home.widgets,
         )
+        assertEquals(2, settings.home.pageCount)
     }
 
     @Test
@@ -292,8 +337,8 @@ class LauncherSettingsSerializerTest {
     @Test
     fun pageCountWidgetPageAndSpansAreClamped() {
         val settings = read(
-            """{"home":{"pageCount":99,"layout":{"columns":2,"rows":20},
-                 "widgets":[{"appWidgetId":1,"provider":"a/b","page":-4,"spanX":9,"spanY":0}]}}""",
+            """{"home":{"showClock":false,"showMedia":false,"pageCount":99,"layout":{"columns":2,"rows":20},
+                 "widgets":[{"appWidgetId":1,"provider":"a/b","page":-4,"x":0,"y":0,"spanX":9,"spanY":0}]}}""",
         )
 
         assertEquals(HomeSettings.MAX_PAGES, settings.home.pageCount)
@@ -302,6 +347,57 @@ class LauncherSettingsSerializerTest {
         assertEquals(0, widget.page)
         assertEquals(3, widget.spanX)
         assertEquals(1, widget.spanY)
+    }
+
+    @Test
+    fun `an explicit empty tiles array is never seeded from favourites`() {
+        val settings = read("""{"favoriteApps":["a","b"],"home":{"tiles":[]}}""")
+
+        assertEquals(emptyList<HomeTile>(), settings.home.tiles)
+        assertEquals(listOf("a", "b"), settings.favoriteApps)
+    }
+
+    @Test
+    fun `a bad layout column value falls back to four and keeps the tiles`() {
+        val settings = read(
+            """{"home":{"showClock":false,"showMedia":false,"layout":{"columns":"wide","rows":5},
+                 "tiles":[{"kind":"App","page":0,"x":1,"y":2,"appId":"a"}]}}""",
+        )
+
+        assertEquals(4, settings.home.layout.columns)
+        val tile = settings.home.tiles!!.single()
+        assertEquals("a", tile.appId)
+        assertEquals(1, tile.x)
+        assertEquals(2, tile.y)
+    }
+
+    @Test
+    fun `tile pages, pageCount and icon scale are clamped`() {
+        val settings = read(
+            """{"home":{"pageCount":0,"layout":{"iconScalePercent":113},"tiles":[
+                 {"kind":"App","page":99,"x":0,"y":0,"appId":"a"},
+                 {"kind":"App","page":-5,"x":1,"y":1,"appId":"b"}]}}""",
+        )
+
+        assertEquals(HomeSettings.MAX_PAGES, settings.home.pageCount)
+        assertEquals(HomeLayout(columns = 4, rows = 5, iconScalePercent = 115), settings.home.layout)
+        val tiles = settings.home.tiles!!
+        assertEquals(7, tiles.first { tile -> tile.appId == "a" }.page)
+        assertEquals(0, tiles.first { tile -> tile.appId == "b" }.page)
+    }
+
+    @Test
+    fun `an unknown tile kind with no default fails to decode instead of coercing to App`() {
+        val element = SettingsJson.json.parseToJsonElement("""{"kind":"Sticker","page":0,"x":0,"y":0}""")
+        val direct = runCatching { SettingsJson.json.decodeFromJsonElement(HomeTile.serializer(), element) }
+        assertTrue("An unknown tile kind must not coerce to App", direct.isFailure)
+
+        val settings = read(
+            """{"home":{"showClock":false,"showMedia":false,"tiles":[
+                 {"kind":"App","page":0,"x":0,"y":0,"appId":"a"},
+                 {"kind":"Sticker","page":0,"x":1,"y":0}]}}""",
+        )
+        assertEquals(listOf("a"), settings.home.tiles!!.map { tile -> tile.appId })
     }
 
     @Test

@@ -58,6 +58,7 @@ data class BackupCounts(
     val customPalettes: Int,
     val widgets: Int,
     val changedGestures: Int,
+    val homeTiles: Int = 0,
 )
 
 data class Backup(
@@ -173,6 +174,7 @@ private fun LauncherSettings.entryCounts(): BackupCounts = BackupCounts(
     customPalettes = theme.customPalettes.size,
     widgets = home.widgets.size,
     changedGestures = home.gestures.size,
+    homeTiles = home.tiles?.size ?: 0,
 )
 
 private fun rawEntryCounts(settings: JsonObject): BackupCounts {
@@ -186,6 +188,7 @@ private fun rawEntryCounts(settings: JsonObject): BackupCounts {
         customPalettes = (theme?.get("customPalettes") as? JsonArray)?.size ?: 0,
         widgets = (home?.get("widgets") as? JsonArray)?.size ?: 0,
         changedGestures = (home?.get("gestures") as? JsonObject)?.size ?: 0,
+        homeTiles = (home?.get("tiles") as? JsonArray)?.size ?: 0,
     )
 }
 
@@ -197,7 +200,8 @@ private fun BackupCounts.leftOut(kept: BackupCounts): Int = listOf(
     customPalettes - kept.customPalettes,
     widgets - kept.widgets,
     changedGestures - kept.changedGestures,
-).sum().coerceAtLeast(0)
+    homeTiles - kept.homeTiles,
+).sumOf { difference -> difference.coerceAtLeast(0) }
 
 private fun PaletteColors.opaque(): PaletteColors = PaletteColors(
     background = background or OPAQUE_ALPHA,

@@ -69,4 +69,17 @@ class WidgetRulesTest {
         assertEquals(PlacedWidget.MIN_HEIGHT_DP, initialHeightDp(minHeightDp = 40))
         assertEquals(PlacedWidget.MAX_HEIGHT_DP, initialHeightDp(minHeightDp = 900))
     }
+
+    @Test
+    fun `moving stays within the widget's page`() {
+        val page0First = PlacedWidget(appWidgetId = 1, provider = "a/.A", page = 0, x = 0, y = 0)
+        val page1 = PlacedWidget(appWidgetId = 2, provider = "b/.B", page = 1, x = 0, y = 0)
+        val page0Second = PlacedWidget(appWidgetId = 3, provider = "c/.C", page = 0, x = 1, y = 0)
+        val mixed = listOf(page0First, page1, page0Second)
+
+        assertEquals(listOf(page0Second, page1, page0First), mixed.moving(1, MoveDirection.Down))
+        assertEquals(listOf(page0Second, page1, page0First), mixed.moving(3, MoveDirection.Up))
+        assertEquals(listOf(page0First, page1), listOf(page0First, page1).moving(1, MoveDirection.Down))
+        assertEquals(listOf(page0First, page1), listOf(page0First, page1).moving(2, MoveDirection.Up))
+    }
 }

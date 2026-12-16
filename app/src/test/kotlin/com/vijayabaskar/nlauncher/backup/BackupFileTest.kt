@@ -5,8 +5,11 @@ import com.vijayabaskar.nlauncher.settings.AppOverride
 import com.vijayabaskar.nlauncher.settings.CustomPalette
 import com.vijayabaskar.nlauncher.settings.FontChoice
 import com.vijayabaskar.nlauncher.settings.GestureAction
+import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeGesture
+import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.settings.HomeSettings
+import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.settings.IconRef
 import com.vijayabaskar.nlauncher.settings.IconSettings
 import com.vijayabaskar.nlauncher.settings.IconShape
@@ -18,7 +21,9 @@ import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.settings.SettingsJson
 import com.vijayabaskar.nlauncher.settings.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
+import com.vijayabaskar.nlauncher.settings.TileKind
 import java.time.LocalDateTime
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.int
@@ -74,8 +79,31 @@ class BackupFileTest {
             showClock = false,
             showMedia = false,
             showBadges = false,
-            widgets = listOf(PlacedWidget(appWidgetId = 7, provider = "com.example/.Widget", heightDp = 200)),
+            widgets = listOf(
+                PlacedWidget(
+                    appWidgetId = 7,
+                    provider = "com.example/.Widget",
+                    heightDp = 200,
+                    page = 0,
+                    x = 0,
+                    y = 0,
+                    spanX = 2,
+                    spanY = 2,
+                ),
+            ),
             gestures = mapOf(HomeGesture.PullDown to GestureAction.QuickSettings, HomeGesture.DoubleTap to GestureAction.LockScreen),
+            pageCount = 2,
+            layout = HomeLayout(columns = 5, rows = 6, iconScalePercent = 110, showLabels = false),
+            tiles = listOf(
+                HomeTile(kind = TileKind.App, page = 0, x = 1, y = 2, appId = "app/two"),
+                HomeTile(
+                    kind = TileKind.Folder,
+                    page = 1,
+                    x = 0,
+                    y = 0,
+                    folder = HomeFolder(id = "folder-1", title = "Work", appIds = listOf("app/one", "app/four")),
+                ),
+            ),
         ),
     )
 
@@ -300,9 +328,21 @@ class BackupFileTest {
         assertEquals(28, backup.settings.theme.cornerRadiusDp)
         assertEquals(listOf("a", "b"), backup.settings.favoriteApps)
         assertEquals(
-            listOf(PlacedWidget(appWidgetId = 7, provider = "com.example/.Widget", heightDp = 640)),
+            listOf(
+                PlacedWidget(
+                    appWidgetId = 7,
+                    provider = "com.example/.Widget",
+                    heightDp = 640,
+                    page = 1,
+                    x = 0,
+                    y = 0,
+                    spanX = 4,
+                    spanY = 5,
+                ),
+            ),
             backup.settings.home.widgets,
         )
+        assertEquals(listOf("a", "b"), backup.settings.home.tiles!!.map { tile -> tile.appId })
         assertEquals(1, backup.leftOutEntries)
     }
 
@@ -344,11 +384,92 @@ class BackupFileTest {
         assertEquals(listOf("app/one", "app/two"), backup.settings.favoriteApps)
         assertEquals(false, backup.settings.home.showClock)
         assertEquals(
-            listOf(PlacedWidget(appWidgetId = 7, provider = "com.example/.Widget", heightDp = 200)),
+            listOf(
+                PlacedWidget(
+                    appWidgetId = 7,
+                    provider = "com.example/.Widget",
+                    heightDp = 200,
+                    page = 0,
+                    x = 0,
+                    y = 1,
+                    spanX = 4,
+                    spanY = 2,
+                ),
+            ),
             backup.settings.home.widgets,
         )
         assertEquals(mapOf(HomeGesture.PullDown to GestureAction.QuickSettings), backup.settings.home.gestures)
-        assertEquals(null, backup.settings.home.tiles)
+        assertEquals(listOf("app/one", "app/two"), backup.settings.home.tiles!!.map { tile -> tile.appId })
         assertEquals(0, backup.leftOutEntries)
+    }
+
+    @Test
+    fun `a version one backup with a legacy home round trips with version one and nothing left out`() {
+        val fixture = """
+            {"format":"nlauncher-backup","formatVersion":1,"createdAtMs":1797250800000,"appVersion":"0.1.0",
+             "settings":{"theme":{"mode":"Dark"},"favoriteApps":["app/one","app/two"],
+                         "home":{"showClock":false,
+                                 "widgets":[{"appWidgetId":7,"provider":"com.example/.Widget","heightDp":200}],
+                                 "gestures":{"PullDown":"QuickSettings"}}}}
+        """.trimIndent()
+
+        val first = readOrFail(fixture)
+        assertEquals(1, BACKUP_FORMAT_VERSION)
+        assertEquals(0, first.leftOutEntries)
+
+        val bytes = BackupFile.encode(first.settings, first.createdAtMs, first.appVersion)
+        val root = SettingsJson.json.parseToJsonElement(bytes.decodeToString()) as JsonObject
+        assertEquals(1, (root.getValue("formatVersion") as JsonPrimitive).int)
+
+        val second = readOrFail(bytes)
+        assertEquals(first.settings, second.settings)
+        assertEquals(0, second.leftOutEntries)
+    }
+
+    @Test
+    fun `a new backup keeps the home widget fields older builds read`() {
+        val bytes = BackupFile.encode(customised, 1797250800000L, "0.1.0")
+
+        val root = SettingsJson.json.parseToJsonElement(bytes.decodeToString()) as JsonObject
+        val settings = root.getValue("settings") as JsonObject
+        val home = settings.getValue("home") as JsonObject
+        val widgets = home.getValue("widgets") as JsonArray
+        val widget = widgets.single() as JsonObject
+
+        assertEquals(7, (widget.getValue("appWidgetId") as JsonPrimitive).int)
+        assertEquals("com.example/.Widget", (widget.getValue("provider") as JsonPrimitive).content)
+        assertEquals(200, (widget.getValue("heightDp") as JsonPrimitive).int)
+    }
+
+    @Test
+    fun `a dropped gesture is still counted when the dock seed makes the tiles term negative`() {
+        val fixture = """
+            {"format":"nlauncher-backup","formatVersion":1,"createdAtMs":1,"appVersion":"1",
+             "settings":{"favoriteApps":["a","b","c"],
+                         "home":{"gestures":{"SwipeLeft":"QuickSettings"}}}}
+        """.trimIndent()
+
+        val backup = readOrFail(fixture)
+
+        assertEquals(3, backup.settings.favoriteApps.size)
+        assertEquals(3, backup.settings.home.tiles!!.size)
+        assertEquals(emptyMap<HomeGesture, GestureAction>(), backup.settings.home.gestures)
+        assertEquals(1, backup.leftOutEntries)
+    }
+
+    @Test
+    fun `an unreadable home tile drops only itself and is counted as left out`() {
+        val backup = readOrFail(
+            envelope(
+                """{"home":{"showClock":false,"showMedia":false,"tiles":[
+                       {"kind":"App","page":0,"x":0,"y":0,"appId":"a"},
+                       {"kind":"Sticker","page":0,"x":1,"y":0},
+                       {"kind":"App","page":0,"x":2,"y":0,"appId":"b"}]}}""",
+            ),
+        )
+
+        assertEquals(listOf("a", "b"), backup.settings.home.tiles!!.map { tile -> tile.appId })
+        assertEquals(2, backup.counts.homeTiles)
+        assertEquals(1, backup.leftOutEntries)
     }
 }

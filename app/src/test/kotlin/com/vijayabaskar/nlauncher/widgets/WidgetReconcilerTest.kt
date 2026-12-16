@@ -163,4 +163,24 @@ class WidgetReconcilerTest {
         )
         assertEquals(listOf(clock.copy(appWidgetId = 2), third), updated)
     }
+
+    @Test
+    fun `applying reconciliation keeps the stored page, position and spans`() {
+        val placed = PlacedWidget(
+            appWidgetId = 1,
+            provider = "clock/.Widget",
+            heightDp = 228,
+            page = 2,
+            x = 3,
+            y = 4,
+            spanX = 2,
+            spanY = 2,
+        )
+
+        val rebound = listOf(placed).applyingReconciliation(rebound = mapOf(1 to 11), dropped = emptySet())
+        assertEquals(listOf(placed.copy(appWidgetId = 11)), rebound)
+
+        val dropped = listOf(placed).applyingReconciliation(rebound = emptyMap(), dropped = setOf(1))
+        assertEquals(emptyList<PlacedWidget>(), dropped)
+    }
 }
