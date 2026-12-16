@@ -1,8 +1,22 @@
 package com.vijayabaskar.nlauncher.ui.home
 
+import android.content.ComponentName
+import android.os.UserHandle
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -17,32 +31,68 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.AppSystemFlags
 import com.vijayabaskar.nlauncher.apps.InstalledApp
+import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
+import com.vijayabaskar.nlauncher.homegrid.HomeGrid
+import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
+import com.vijayabaskar.nlauncher.homegrid.measureHomeMetrics
 import com.vijayabaskar.nlauncher.settings.GestureAction
+import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeGesture
+import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.settings.HomeSettings
+import com.vijayabaskar.nlauncher.settings.HomeTile
+import com.vijayabaskar.nlauncher.settings.PlacedWidget
+import com.vijayabaskar.nlauncher.settings.ThemeMode
+import com.vijayabaskar.nlauncher.settings.ThemeSettings
+import com.vijayabaskar.nlauncher.settings.TileKind
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
+import com.vijayabaskar.nlauncher.theme.LauncherMotion
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.ui.GlyphSize
 import com.vijayabaskar.nlauncher.ui.LauncherGlyphs
 import com.vijayabaskar.nlauncher.ui.selectionIndication
+import com.vijayabaskar.nlauncher.ui.uninstallAction
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 
 /** Where Home tiles get their icons: cached memory lookups, the last shown icon, and a load. */
 class HomeIcons(
@@ -52,11 +102,11 @@ class HomeIcons(
 )
 
 /**
- * The Home surface. F0 stub: draws the clock and the always-visible Search button, so the app
- * opens usable and reaches Search; WP-C builds the pager, grid, dock, folders and widgets here.
- * The parameter list is the contract between F0, WP-C and WP-D.
+ * The Home surface: a fixed grid on a pager over [HomeSettings.pageCount] pages, page 0's header
+ * rows, the page indicator band, the dock and the always-visible Search button. The pager reads
+ * the current page only for the indicator; pages are built from their page number.
  */
-@Suppress("UNUSED_PARAMETER")
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun HomeScreen(
     home: HomeSettings,
@@ -84,19 +134,448 @@ fun HomeScreen(
     onDeleteWidget: (appWidgetId: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        if (home.showClock) HomeClock(modifier = Modifier.fillMaxWidth())
-        Spacer(modifier = Modifier.weight(1f))
-        HomeSearchButton(onClick = onOpenSearch, modifier = Modifier.fillMaxWidth())
+    val colors = LauncherTheme.colors
+    val typography = LauncherTheme.typography
+    val density = LocalDensity.current
+    val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
+    val dragState = remember { HomeDragState() }
+    val pageCount = home.pageCount.coerceIn(1, HomeSettings.MAX_PAGES)
+    val currentPageCount = rememberUpdatedState(pageCount)
+    val pagerState = rememberPagerState(
+        initialPage = initialPage.coerceIn(0, pageCount - 1),
+    ) { currentPageCount.value }
+
+    var menuPage by remember { mutableStateOf<Int?>(null) }
+    var resizeWidgetId by remember { mutableStateOf<Int?>(null) }
+    var folderCloseInstantly by remember { mutableStateOf(false) }
+    val resetSeen = remember { intArrayOf(resets) }
+    val resetArrived = resetSeen[0] != resets
+    if (resetArrived) resetSeen[0] = resets
+    val closeFolderInstantly = folderCloseInstantly || (resetArrived && openFolderId == null)
+    val resetHandled = remember { booleanArrayOf(false) }
+    val currentResetToFirstPage by rememberUpdatedState(resetToFirstPage)
+    val currentOnPageSettled by rememberUpdatedState(onPageSettled)
+
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.settledPage }
+            .distinctUntilChanged()
+            .collect { page -> currentOnPageSettled(page) }
+    }
+
+    LaunchedEffect(pageCount) {
+        if (pagerState.currentPage > pageCount - 1) pagerState.scrollToPage(pageCount - 1)
+    }
+
+    LaunchedEffect(openFolderId) {
+        if (openFolderId != null) folderCloseInstantly = false
+    }
+
+    LaunchedEffect(resets) {
+        if (!resetHandled[0]) {
+            resetHandled[0] = true
+            return@LaunchedEffect
+        }
+        dragState.cancel()
+        menuPage = null
+        resizeWidgetId = null
+        if (currentResetToFirstPage) {
+            folderCloseInstantly = true
+            pagerState.animateScrollToPage(0)
+        }
+    }
+
+    val dragSequence = remember { intArrayOf(0) }
+
+    fun startDrag(key: HomeItemKey, label: String, bitmap: ImageBitmap?, windowPosition: Offset, page: Int) {
+        val token = ++dragSequence[0]
+        dragState.start(DragReplica(key = key, label = label, bitmap = bitmap), windowPosition, page)
+        if (key is HomeItemKey.App) {
+            val app = apps?.get(key.appId) ?: return
+            scope.launch {
+                val flags = runCatching { loadSystemFlags(app) }.getOrNull()
+                val action = flags?.let { systemFlags ->
+                    uninstallAction(
+                        isSystemApp = systemFlags.isSystemApp,
+                        isUpdatedSystemApp = systemFlags.isUpdatedSystemApp,
+                    )
+                }
+                if (dragSequence[0] == token && dragState.isDragging && dragState.replica?.key == key) {
+                    dragState.barUninstall = action
+                }
+            }
+        }
+    }
+
+    fun removeKey(key: HomeItemKey) {
+        val predicted = HomeGrid.removing(home, key)
+        if (predicted == home) {
+            haptics.performHapticFeedback(HapticFeedbackType.Reject)
+            return
+        }
+        if (key is HomeItemKey.Widget) onDeleteWidget(key.appWidgetId)
+        onHomeChange { current -> HomeGrid.removing(current, key) }
+    }
+
+    fun performBarAction(key: HomeItemKey, action: DragBarAction) {
+        when (action) {
+            DragBarAction.Remove -> removeKey(key)
+            DragBarAction.AppInfo -> {
+                val appKey = key as? HomeItemKey.App ?: return
+                apps?.get(appKey.appId)?.let(onAppInfo)
+            }
+            DragBarAction.Uninstall -> {
+                val appKey = key as? HomeItemKey.App ?: return
+                apps?.get(appKey.appId)?.let(onUninstall)
+            }
+        }
+    }
+
+    fun tileKey(tile: HomeTile): HomeItemKey? = when (tile.kind) {
+        TileKind.App -> tile.appId?.let { id -> HomeItemKey.App(id) }
+        TileKind.Folder -> tile.folder?.let { folder -> HomeItemKey.Folder(folder.id) }
+    }
+
+    fun applyDrop(dropped: DragReplica, target: DropTarget) {
+        val key = dropped.key
+        when (target) {
+            DropTarget.None -> Unit
+            is DropTarget.Bar -> performBarAction(key, target.action)
+            is DropTarget.Dock -> {
+                if (key is HomeItemKey.Widget) return
+                val predicted = HomeGrid.moving(home, key, HomeTile.DOCK_PAGE, target.slot, 0)
+                if (predicted == home) {
+                    haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                } else {
+                    onHomeChange { current -> HomeGrid.moving(current, key, HomeTile.DOCK_PAGE, target.slot, 0) }
+                }
+            }
+            is DropTarget.Cell -> {
+                val targetTile = home.tiles.orEmpty().firstOrNull { tile ->
+                    tile.page == target.page && tile.x == target.x && tile.y == target.y
+                }
+                val targetKey = targetTile?.let(::tileKey)
+                val predicted = when {
+                    key is HomeItemKey.App && targetKey != null -> HomeGrid.droppingOnTile(home, key, targetKey)
+                    key is HomeItemKey.Folder && targetKey != null -> HomeGrid.droppingOnTile(home, key, targetKey)
+                    else -> HomeGrid.moving(home, key, target.page, target.x, target.y)
+                }
+                if (predicted == home) {
+                    haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                    return
+                }
+                onHomeChange { current ->
+                    when {
+                        key is HomeItemKey.App && targetKey != null -> HomeGrid.droppingOnTile(current, key, targetKey)
+                        key is HomeItemKey.Folder && targetKey != null -> HomeGrid.droppingOnTile(current, key, targetKey)
+                        else -> HomeGrid.moving(current, key, target.page, target.x, target.y)
+                    }
+                }
+            }
+        }
+    }
+
+    val finishDrag: () -> Unit = {
+        dragState.finishDrop { dropped, target -> applyDrop(dropped, target) }
+    }
+
+    val handleGesture: (HomeGesture, Offset?) -> Unit = { gesture, anchor ->
+        if (gestureActions[gesture] == GestureAction.HomeMenu) {
+            menuPage = pagerState.currentPage
+        } else {
+            onGesture(gesture, anchor)
+        }
+    }
+    val accessibilityActions = gestureAccessibilityActions(gestureActions, handleGesture)
+
+    BackHandler(enabled = openFolderId != null) { onOpenFolder(null) }
+    BackHandler(enabled = menuPage != null) { menuPage = null }
+    BackHandler(enabled = resizeWidgetId != null) { resizeWidgetId = null }
+    BackHandler(enabled = dragState.isDragging) { dragState.cancel() }
+
+    SharedTransitionLayout(modifier = modifier.fillMaxSize()) {
+        val sharedTransition = this
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
+        ) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val labelLineHeightDp = typography.iconLabel.lineHeight.value * density.fontScale
+                val widthDp = maxWidth.value
+                val heightDp = maxHeight.value
+                val searchChromeDp = HomeMetrics.searchButton.value + HomeMetrics.gap.value * 2f
+                val indicatorDp = HomeMetrics.indicatorBand.value
+                val columns = home.layout.columns
+                val rows = home.layout.rows
+                var metrics: HomeCellMetrics = measureHomeMetrics(
+                    pageWidth = widthDp,
+                    pageAreaHeight = (heightDp - searchChromeDp - indicatorDp).coerceAtLeast(0f),
+                    columns = columns,
+                    rows = rows,
+                    iconScalePercent = home.layout.iconScalePercent,
+                    showLabels = home.layout.showLabels,
+                    labelLineHeight = labelLineHeightDp,
+                )
+                repeat(3) {
+                    val pageArea = (heightDp - searchChromeDp - indicatorDp - metrics.dockHeight).coerceAtLeast(0f)
+                    metrics = measureHomeMetrics(
+                        pageWidth = widthDp,
+                        pageAreaHeight = pageArea,
+                        columns = columns,
+                        rows = rows,
+                        iconScalePercent = home.layout.iconScalePercent,
+                        showLabels = home.layout.showLabels,
+                        labelLineHeight = labelLineHeightDp,
+                    )
+                }
+                val showLabels = home.layout.showLabels
+                val dockTiles = home.tiles.orEmpty()
+                    .filter { tile -> tile.page == HomeTile.DOCK_PAGE && tile.x in 0 until columns }
+                    .sortedBy { tile -> tile.x }
+
+                SideEffect {
+                    dragState.updatePageMetrics(
+                        cellWidth = with(density) { metrics.cellWidth.dp.toPx() },
+                        cellHeight = with(density) { metrics.cellHeight.dp.toPx() },
+                        gap = with(density) { metrics.gap.dp.toPx() },
+                        columns = columns,
+                        rows = rows,
+                        headerRows = HomeGrid.headerRows(home),
+                    )
+                }
+
+                AnimatedVisibility(
+                    visible = true,
+                    enter = EnterTransition.None,
+                    exit = ExitTransition.None,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    val tileVisibilityScope = this
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        HorizontalPager(
+                            state = pagerState,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .onGloballyPositioned { coordinates ->
+                                    val position = coordinates.positionInWindow()
+                                    val padHPx = with(density) { HomeMetrics.padH.toPx() }
+                                    dragState.updatePagePosition(
+                                        left = position.x + padHPx,
+                                        top = position.y,
+                                    )
+                                },
+                            beyondViewportPageCount = 0,
+                            userScrollEnabled = !dragState.isDragging,
+                        ) { page ->
+                            val tileHandlers = HomeTileGestureHandlers(
+                                onDragStart = { key, label, bitmap, position ->
+                                    startDrag(key, label, bitmap, position, page)
+                                },
+                                onDragMove = { position -> dragState.move(position) },
+                                onDragEnd = finishDrag,
+                                onDragCancel = { dragState.cancel() },
+                            )
+                            val widgetHandlers = HomeWidgetGestureHandlers(
+                                onDragStart = { widget, label, position ->
+                                    startDrag(
+                                        key = HomeItemKey.Widget(widget.appWidgetId),
+                                        label = label,
+                                        bitmap = null,
+                                        windowPosition = position,
+                                        page = page,
+                                    )
+                                },
+                                onDragMove = { position -> dragState.move(position) },
+                                onDragEnd = finishDrag,
+                                onDragCancel = { dragState.cancel() },
+                            )
+                            HomePage(
+                                page = page,
+                                home = home,
+                                metrics = metrics,
+                                apps = apps,
+                                hiddenApps = hiddenApps,
+                                icons = icons,
+                                iconStyleKey = iconStyleKey,
+                                badgeCount = badgeCount,
+                                onLaunch = onLaunch,
+                                onOpenFolder = { folder -> onOpenFolder(folder.id) },
+                                tileGestureHandlers = tileHandlers,
+                                widgetGestureHandlers = widgetHandlers,
+                                resizeWidgetId = resizeWidgetId,
+                                onResizeRequested = { appWidgetId -> resizeWidgetId = appWidgetId },
+                                onResizeCommit = { appWidgetId, spanX, spanY ->
+                                    val widget = home.widgets.firstOrNull { it.appWidgetId == appWidgetId }
+                                    if (widget != null && (widget.spanX != spanX || widget.spanY != spanY)) {
+                                        onHomeChange { current -> HomeGrid.resizingWidget(current, appWidgetId, spanX, spanY) }
+                                    }
+                                    resizeWidgetId = null
+                                },
+                                sharedTransition = sharedTransition,
+                                sharedVisibilityScope = tileVisibilityScope,
+                                folderMotionMs = if (openFolderId != null) LauncherMotion.folderOpenMs else LauncherMotion.folderCloseMs,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .homePageGestures(gestureActions, accessibilityActions, handleGesture),
+                            )
+                        }
+                        HomePageIndicator(
+                            pagerState = pagerState,
+                            pageCount = pageCount,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(HomeMetrics.indicatorBand),
+                        )
+                        Dock(
+                            tiles = dockTiles,
+                            apps = apps,
+                            hiddenApps = hiddenApps,
+                            icons = icons,
+                            iconStyleKey = iconStyleKey,
+                            badgeCount = badgeCount,
+                            metrics = metrics,
+                            showLabels = showLabels,
+                            columns = columns,
+                            gestureHandlers = HomeTileGestureHandlers(
+                                onDragStart = { key, label, bitmap, position ->
+                                    startDrag(
+                                        key = key,
+                                        label = label,
+                                        bitmap = bitmap,
+                                        windowPosition = position,
+                                        page = pagerState.currentPage,
+                                    )
+                                },
+                                onDragMove = { position -> dragState.move(position) },
+                                onDragEnd = finishDrag,
+                                onDragCancel = { dragState.cancel() },
+                            ),
+                            onDockBounds = { position ->
+                                val pitchPx = with(density) { (metrics.cellWidth + metrics.gap).dp.toPx() }
+                                dragState.updateDock(
+                                    left = position.x,
+                                    top = position.y,
+                                    cellPitch = pitchPx,
+                                    slots = columns,
+                                )
+                            },
+                            onLaunch = onLaunch,
+                            onOpenFolder = { folder -> onOpenFolder(folder.id) },
+                            sharedTransition = sharedTransition,
+                            sharedVisibilityScope = tileVisibilityScope,
+                            folderMotionMs = if (openFolderId != null) LauncherMotion.folderOpenMs else LauncherMotion.folderCloseMs,
+                        )
+                        HomeSearchButton(
+                            onClick = onOpenSearch,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+
+                HomeDragOverlay(
+                    state = dragState,
+                    metrics = metrics,
+                    showLabels = showLabels,
+                )
+
+                AnimatedVisibility(
+                    visible = openFolderId != null,
+                    enter = fadeIn(tween(LauncherMotion.scrimInMs, easing = LauncherMotion.easing)),
+                    exit = if (closeFolderInstantly) {
+                        ExitTransition.None
+                    } else {
+                        fadeOut(tween(LauncherMotion.scrimOutMs, easing = LauncherMotion.easing))
+                    },
+                ) {
+                    FolderScrim(onDismiss = { onOpenFolder(null) })
+                }
+
+                AnimatedContent(
+                    targetState = openFolderId,
+                    modifier = Modifier.fillMaxSize(),
+                    transitionSpec = {
+                        val closing = targetState == null
+                        if (closing && closeFolderInstantly) {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        } else {
+                            val duration = if (closing) LauncherMotion.folderCloseMs else LauncherMotion.folderOpenMs
+                            fadeIn(tween(duration, easing = LauncherMotion.easing)) togetherWith
+                                fadeOut(tween(duration, easing = LauncherMotion.easing))
+                        }
+                    },
+                    contentAlignment = Alignment.TopStart,
+                    label = "folderCard",
+                ) { folderId ->
+                    val cardScope = this
+                    if (folderId == null) {
+                        Box(modifier = Modifier.fillMaxSize())
+                    } else {
+                        val folder = home.tiles.orEmpty()
+                            .firstNotNullOfOrNull { tile -> tile.folder?.takeIf { it.id == folderId } }
+                        if (folder != null) {
+                            FolderCard(
+                                folder = folder,
+                                apps = apps,
+                                hiddenApps = hiddenApps,
+                                icons = icons,
+                                iconStyleKey = iconStyleKey,
+                                badgeCount = badgeCount,
+                                metrics = metrics,
+                                showLabels = showLabels,
+                                onLaunch = { app ->
+                                    folderCloseInstantly = true
+                                    onOpenFolder(null)
+                                    onLaunch(app)
+                                },
+                                onRename = { title ->
+                                    onHomeChange { current -> HomeGrid.renamingFolder(current, folder.id, title) }
+                                },
+                                sharedTransition = sharedTransition,
+                                animatedVisibilityScope = cardScope,
+                                folderMotionMs = if (openFolderId != null) LauncherMotion.folderOpenMs else LauncherMotion.folderCloseMs,
+                            )
+                        } else {
+                            Box(modifier = Modifier.fillMaxSize())
+                        }
+                    }
+                }
+
+                val currentMenuPage = menuPage
+                if (currentMenuPage != null) {
+                    val canRemovePage = currentMenuPage != 0 &&
+                        home.tiles.orEmpty().none { tile -> tile.page == currentMenuPage } &&
+                        home.widgets.none { widget -> widget.page == currentMenuPage }
+                    HomeMenu(
+                        page = currentMenuPage,
+                        pageCount = pageCount,
+                        canRemovePage = canRemovePage,
+                        onAddWidget = {
+                            menuPage = null
+                            onAddWidget(currentMenuPage)
+                        },
+                        onAddPage = {
+                            menuPage = null
+                            onHomeChange { current -> HomeGrid.addingPage(current) }
+                        },
+                        onRemoveEmptyPage = {
+                            menuPage = null
+                            onHomeChange { current -> HomeGrid.removingEmptyPage(current, currentMenuPage) }
+                        },
+                        onOpenSettings = {
+                            menuPage = null
+                            onOpenSettings(null)
+                        },
+                        onDismiss = { menuPage = null },
+                    )
+                }
+            }
+        }
     }
 }
 
-/** The always-visible Search entry. WP-C restyles it as part of the Home column. */
+/** The always-visible Search entry, 48 dp tall with the field shape and 8 dp above and below. */
 @Composable
 private fun HomeSearchButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = LauncherTheme.colors
@@ -105,7 +584,7 @@ private fun HomeSearchButton(onClick: () -> Unit, modifier: Modifier = Modifier)
 
     Row(
         modifier = modifier
-            .padding(horizontal = HomeMetrics.padH, vertical = 8.dp)
+            .padding(horizontal = HomeMetrics.padH, vertical = HomeMetrics.gap)
             .height(HomeMetrics.searchButton)
             .clip(LauncherTheme.shapes.field)
             .background(colors.backgroundSecondary)
@@ -135,3 +614,145 @@ private fun HomeSearchButton(onClick: () -> Unit, modifier: Modifier = Modifier)
         )
     }
 }
+
+// ---- Previews ---------------------------------------------------------------------------------
+
+private const val PreviewWidthDp = 411
+private const val PreviewHeightDp = 819
+private val PreviewWallpaper = Color(0xFF6B7280)
+
+private val previewApps: Map<String, InstalledApp> = listOf(
+    "Camera", "Chrome", "Maps", "Photos", "Messages", "Phone", "Clock", "Calculator",
+    "Files", "Music", "Notes", "Contacts", "Browser", "Gallery", "Weather",
+).associateWith { label ->
+    val packageName = "com.example." + label.lowercase()
+    InstalledApp(
+        component = ComponentName(packageName, packageName + ".MainActivity"),
+        user = UserHandle.getUserHandleForUid(0),
+        userSerial = 0L,
+        label = label,
+    )
+}
+
+private fun previewAppTile(page: Int, x: Int, y: Int, label: String): HomeTile {
+    val app = previewApps.getValue(label)
+    return HomeTile(kind = TileKind.App, page = page, x = x, y = y, appId = app.id)
+}
+
+private fun previewFolderTile(page: Int, x: Int, y: Int, id: String, title: String, members: List<String>): HomeTile =
+    HomeTile(
+        kind = TileKind.Folder,
+        page = page,
+        x = x,
+        y = y,
+        folder = HomeFolder(
+            id = id,
+            title = title,
+            appIds = members.map { label -> previewApps.getValue(label).id },
+        ),
+    )
+
+private fun previewHomeSettings(): HomeSettings = HomeSettings(
+    pageCount = 2,
+    layout = HomeLayout(columns = 4, rows = 5, iconScalePercent = 100, showLabels = true),
+    widgets = listOf(
+        PlacedWidget(
+            appWidgetId = 1,
+            provider = "com.example.widget/.ClockWidget",
+            heightDp = 240,
+            page = 0,
+            x = 0,
+            y = 2,
+            spanX = 2,
+            spanY = 2,
+        ),
+    ),
+    tiles = listOf(
+        // Page 0 has two header rows reserved; tiles start at row 2.
+        previewAppTile(0, 2, 2, "Chrome"),
+        previewAppTile(0, 3, 2, "Photos"),
+        previewAppTile(0, 2, 3, "Maps"),
+        previewAppTile(0, 3, 3, "Messages"),
+        previewFolderTile(0, 0, 4, "folder-tools", "Tools", listOf("Phone", "Clock", "Calculator", "Files")),
+        previewAppTile(0, 2, 4, "Music"),
+        previewAppTile(0, 3, 4, "Notes"),
+        previewAppTile(HomeTile.DOCK_PAGE, 0, 0, "Contacts"),
+        previewAppTile(HomeTile.DOCK_PAGE, 1, 0, "Browser"),
+        previewAppTile(HomeTile.DOCK_PAGE, 2, 0, "Gallery"),
+        previewAppTile(HomeTile.DOCK_PAGE, 3, 0, "Weather"),
+        previewAppTile(1, 0, 0, "Camera"),
+        previewAppTile(1, 1, 0, "Phone"),
+    ),
+)
+
+private val previewHomeIcons = HomeIcons(
+    cached = { _, _ -> null },
+    lastShown = { null },
+    load = { _, _ -> null },
+)
+
+@Composable
+private fun HomePreview(mode: ThemeMode, openFolderId: String? = null) {
+    val home = previewHomeSettings()
+    NLauncherTheme(ThemeSettings(mode = mode)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(PreviewWallpaper),
+        ) {
+            HomeScreen(
+                home = home,
+                apps = previewApps,
+                hiddenApps = emptySet(),
+                icons = previewHomeIcons,
+                iconStyleKey = "preview",
+                badgeCount = { app ->
+                    when (app.label) {
+                        "Messages" -> 3
+                        "Calculator" -> 2
+                        else -> 0
+                    }
+                },
+                initialPage = 0,
+                resets = 0,
+                resetToFirstPage = false,
+                openFolderId = openFolderId,
+                gestureActions = home.gestureActionsForPreview(),
+                onGesture = { _, _ -> },
+                onPageSettled = {},
+                onOpenFolder = {},
+                onLaunch = {},
+                onOpenSearch = {},
+                onHomeChange = {},
+                onAppInfo = {},
+                onUninstall = {},
+                loadSystemFlags = { null },
+                onAddWidget = {},
+                onOpenSettings = {},
+                onDeleteWidget = {},
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+private fun HomeSettings.gestureActionsForPreview(): Map<HomeGesture, GestureAction> =
+    HomeGesture.entries
+        .associateWith { gesture -> actionFor(gesture) }
+        .filterValues { action -> action != GestureAction.None }
+
+@Preview(name = "Home, dark", widthDp = PreviewWidthDp, heightDp = PreviewHeightDp)
+@Composable
+private fun HomeDarkPreview() = HomePreview(ThemeMode.Dark)
+
+@Preview(name = "Home, light", widthDp = PreviewWidthDp, heightDp = PreviewHeightDp)
+@Composable
+private fun HomeLightPreview() = HomePreview(ThemeMode.Light)
+
+@Preview(name = "Home, folder open, dark", widthDp = PreviewWidthDp, heightDp = PreviewHeightDp)
+@Composable
+private fun HomeFolderOpenPreview() = HomePreview(ThemeMode.Dark, openFolderId = "folder-tools")
+
+@Preview(name = "Home, compact 360x640, dark", widthDp = 360, heightDp = 640)
+@Composable
+private fun HomeCompactPreview() = HomePreview(ThemeMode.Dark)

@@ -1,76 +1,442 @@
 package com.vijayabaskar.nlauncher.ui.home
 
+import android.appwidget.AppWidgetProviderInfo
+import android.content.Context
 import android.graphics.Outline
+import android.os.Build
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
+import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.ui.MinTouchTarget
+import com.vijayabaskar.nlauncher.ui.SeparatorThickness
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
 import com.vijayabaskar.nlauncher.widgets.WidgetHost
 import com.vijayabaskar.nlauncher.widgets.WidgetSizeDp
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.roundToInt
 
-private val WidgetVerticalGap = 4.dp
-
-/** The key of a widget's item in the list. */
+/** The key of a widget's item on Home. */
 fun homeWidgetKey(appWidgetId: Int): String = "home:widget:$appWidgetId"
 
-/** One item per placed widget, in the order the user put them. */
+/**
+ * One placed widget at its span size on the grid. At runtime the span rect wraps the host's
+ * [android.appwidget.AppWidgetHostView] in a [WidgetFrameLayout] that turns a long press into a
+ * move or a resize request; a preview with no widget host draws a plate at the same span instead.
+ */
 @Composable
-internal fun rememberWidgetItems(widgets: List<PlacedWidget>): List<HomeItem> {
-    val host = LocalWidgetHost.current ?: return emptyList()
-    return remember(host, widgets) {
-        // A widget whose provider is gone has nothing to draw; start-up reconciling drops it.
-        widgets.filter { widget -> host.infoFor(widget.appWidgetId) != null }.map { widget ->
-            HomeItem(homeWidgetKey(widget.appWidgetId)) { HomeWidget(host = host, widget = widget) }
+internal fun WidgetCell(
+    widget: PlacedWidget,
+    metrics: HomeCellMetrics,
+    onDragStart: (label: String, windowPosition: Offset) -> Unit,
+    onDragMove: (windowPosition: Offset) -> Unit,
+    onDragEnd: () -> Unit,
+    onDragCancel: () -> Unit,
+    onResizeRequested: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val host = LocalWidgetHost.current
+    val placeholderLabel = stringResource(R.string.home_widget_placeholder)
+    if (host == null) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .clip(LauncherTheme.shapes.row)
+                .background(LauncherTheme.colors.backgroundSecondary),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = placeholderLabel,
+                style = LauncherTheme.typography.subtitle,
+                color = LauncherTheme.colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+        }
+        return
+    }
+    val density = LocalDensity.current
+    val shape = LauncherTheme.shapes.row
+    val appWidgetId = widget.appWidgetId
+    val label = remember(host, appWidgetId, placeholderLabel) {
+        host.labelFor(appWidgetId) ?: placeholderLabel
+    }
+    val currentOnDragStart by rememberUpdatedState(onDragStart)
+    val currentOnDragMove by rememberUpdatedState(onDragMove)
+    val currentOnDragEnd by rememberUpdatedState(onDragEnd)
+    val currentOnDragCancel by rememberUpdatedState(onDragCancel)
+    val currentOnResizeRequested by rememberUpdatedState(onResizeRequested)
+
+    AndroidView(
+        factory = { context ->
+            WidgetFrameLayout(context).apply {
+                host.viewFor(appWidgetId)?.let { widgetView ->
+                    addView(widgetView, MATCH_PARENT, MATCH_PARENT)
+                }
+            }
+        },
+        modifier = Modifier
+            .fillMaxSize()
+            .onSizeChanged { size ->
+                with(density) {
+                    host.reportSize(
+                        appWidgetId,
+                        WidgetSizeDp(
+                            widthDp = size.width.toDp().value.roundToInt(),
+                            heightDp = size.height.toDp().value.roundToInt(),
+                        ),
+                    )
+                }
+            },
+        update = { frame ->
+            if (frame.childCount == 0) {
+                host.viewFor(appWidgetId)?.let { widgetView -> frame.addView(widgetView, MATCH_PARENT, MATCH_PARENT) }
+            }
+            frame.outlineProvider = ShapeOutline(shape, density)
+            frame.clipToOutline = true
+            frame.listener = WidgetTouchListener(
+                onDragStart = { x, y -> currentOnDragStart(label, Offset(x, y)) },
+                onDragMove = { x, y -> currentOnDragMove(Offset(x, y)) },
+                onDragEnd = { currentOnDragEnd() },
+                onDragCancel = { currentOnDragCancel() },
+                onResizeRequested = { currentOnResizeRequested() },
+            )
+        },
+    )
+}
+
+/** The events [WidgetFrameLayout] reports once its own long-press timer has fired. */
+private class WidgetTouchListener(
+    val onDragStart: (Float, Float) -> Unit,
+    val onDragMove: (Float, Float) -> Unit,
+    val onDragEnd: () -> Unit,
+    val onDragCancel: () -> Unit,
+    val onResizeRequested: () -> Unit,
+)
+
+/**
+ * Wraps an [android.appwidget.AppWidgetHostView] so a long press can start a home drag without
+ * stealing the widget's own touches first: DOWN is never consumed, a runnable at the platform
+ * long-press timeout arms the press, and a move past touch slop or a lift cancels it. Once armed,
+ * the first move is intercepted and reported as the drag start; lifting with no move asks for the
+ * resize frame. A widget that handles its own touches keeps them until that point.
+ */
+private class WidgetFrameLayout(context: Context) : FrameLayout(context) {
+    var listener: WidgetTouchListener? = null
+
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private val longPressTimeout = ViewConfiguration.getLongPressTimeout().toLong()
+    private val windowLocation = IntArray(2)
+    private var downX = 0f
+    private var downY = 0f
+    private var waitingForLongPress = false
+    private var longPressed = false
+    private var dragging = false
+
+    private val longPressRunnable = Runnable {
+        if (!waitingForLongPress) return@Runnable
+        longPressed = true
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+    }
+
+    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = ev.rawX
+                downY = ev.rawY
+                waitingForLongPress = true
+                longPressed = false
+                dragging = false
+                removeCallbacks(longPressRunnable)
+                postDelayed(longPressRunnable, longPressTimeout)
+                return false
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (!longPressed) {
+                    val dx = ev.rawX - downX
+                    val dy = ev.rawY - downY
+                    if (dx * dx + dy * dy > touchSlop * touchSlop) cancelPress()
+                    return false
+                }
+                if (!dragging) {
+                    dragging = true
+                    getLocationInWindow(windowLocation)
+                    listener?.onDragStart(ev.x + windowLocation[0], ev.y + windowLocation[1])
+                }
+                return true
+            }
+            MotionEvent.ACTION_UP -> {
+                removeCallbacks(longPressRunnable)
+                waitingForLongPress = false
+                if (longPressed && !dragging) {
+                    // Handled here: after intercepting, the view group does not also receive this UP.
+                    listener?.onResizeRequested()
+                    reset()
+                    return true
+                }
+                if (!dragging) reset()
+                return false
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                cancelPress()
+                if (!dragging) reset()
+                return false
+            }
+        }
+        return false
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_MOVE -> {
+                if (longPressed) {
+                    if (!dragging) {
+                        dragging = true
+                        getLocationInWindow(windowLocation)
+                        listener?.onDragStart(event.x + windowLocation[0], event.y + windowLocation[1])
+                    } else {
+                        getLocationInWindow(windowLocation)
+                        listener?.onDragMove(event.x + windowLocation[0], event.y + windowLocation[1])
+                    }
+                    return true
+                }
+            }
+            MotionEvent.ACTION_UP -> {
+                if (dragging) {
+                    getLocationInWindow(windowLocation)
+                    listener?.onDragEnd()
+                } else if (longPressed) {
+                    listener?.onResizeRequested()
+                }
+                reset()
+                return true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                if (dragging) listener?.onDragCancel()
+                reset()
+                return true
+            }
+        }
+        return super.onTouchEvent(event)
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        if (dragging) listener?.onDragCancel()
+        reset()
+    }
+
+    private fun cancelPress() {
+        removeCallbacks(longPressRunnable)
+        waitingForLongPress = false
+    }
+
+    private fun reset() {
+        removeCallbacks(longPressRunnable)
+        waitingForLongPress = false
+        longPressed = false
+        dragging = false
+    }
+}
+
+/**
+ * The resize frame a long-press release on a widget shows: an accent outline whose handles sit
+ * on the provider's resizable axes. Dragging moves the outline; releasing commits the new span
+ * once through [onCommit]. It fills the whole page cell area it is placed in.
+ */
+@Composable
+internal fun WidgetResizeOverlay(
+    widget: PlacedWidget,
+    metrics: HomeCellMetrics,
+    columns: Int,
+    rows: Int,
+    onCommit: (spanX: Int, spanY: Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val host = LocalWidgetHost.current
+    val info = remember(host, widget.appWidgetId) { host?.infoFor(widget.appWidgetId) }
+    val colors = LauncherTheme.colors
+    val density = LocalDensity.current
+    val strideXDp = metrics.cellWidth + metrics.gap
+    val strideYDp = metrics.cellHeight + metrics.gap
+    val strideXPx = with(density) { strideXDp.dp.toPx() }
+    val strideYPx = with(density) { strideYDp.dp.toPx() }
+    var previewSpanX by remember(widget.appWidgetId) { mutableIntStateOf(widget.spanX) }
+    var previewSpanY by remember(widget.appWidgetId) { mutableIntStateOf(widget.spanY) }
+    val dragTotal = remember(widget.appWidgetId) { floatArrayOf(0f, 0f) }
+
+    val resizeMode = info?.resizeMode ?: AppWidgetProviderInfo.RESIZE_BOTH
+    val canResizeX = resizeMode and AppWidgetProviderInfo.RESIZE_HORIZONTAL != 0
+    val canResizeY = resizeMode and AppWidgetProviderInfo.RESIZE_VERTICAL != 0
+    val providerInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) info else null
+    val minSpanX = if (providerInfo != null && providerInfo.minResizeWidth > 0) {
+        ceil((providerInfo.minResizeWidth.toFloat() + metrics.gap) / strideXDp).toInt().coerceIn(1, columns)
+    } else {
+        1
+    }
+    val maxSpanXRaw = if (providerInfo != null && providerInfo.maxResizeWidth > 0) {
+        floor((providerInfo.maxResizeWidth.toFloat() + metrics.gap) / strideXDp).toInt().coerceIn(1, columns)
+    } else {
+        columns
+    }
+    val maxSpanX = maxSpanXRaw.coerceAtLeast(minSpanX)
+    val minSpanY = if (providerInfo != null && providerInfo.minResizeHeight > 0) {
+        ceil((providerInfo.minResizeHeight.toFloat() + metrics.gap) / strideYDp).toInt().coerceIn(1, rows)
+    } else {
+        1
+    }
+    val maxSpanYRaw = if (providerInfo != null && providerInfo.maxResizeHeight > 0) {
+        floor((providerInfo.maxResizeHeight.toFloat() + metrics.gap) / strideYDp).toInt().coerceIn(1, rows)
+    } else {
+        rows
+    }
+    val maxSpanY = maxSpanYRaw.coerceAtLeast(minSpanY)
+
+    Box(modifier = modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .offset(
+                    x = (widget.x * strideXDp).dp,
+                    y = (widget.y * strideYDp).dp,
+                )
+                .size(
+                    width = metrics.widgetWidth(previewSpanX).dp,
+                    height = metrics.widgetHeight(previewSpanY).dp,
+                )
+                .border(SeparatorThickness, colors.accent, LauncherTheme.shapes.row),
+        )
+        Box(
+            modifier = Modifier
+                .offset(
+                    x = (widget.x * strideXDp).dp,
+                    y = (widget.y * strideYDp).dp,
+                )
+                .size(
+                    width = metrics.widgetWidth(widget.spanX).dp,
+                    height = metrics.widgetHeight(widget.spanY).dp,
+                ),
+        ) {
+            if (canResizeX) {
+                ResizeHandle(
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                    onDragStart = { dragTotal[0] = 0f },
+                    onDrag = { deltaX, _ ->
+                        dragTotal[0] += deltaX
+                        previewSpanX = ResizeRules.spanFor(
+                            startSpan = widget.spanX,
+                            deltaCells = dragTotal[0] / strideXPx,
+                            minSpan = minSpanX,
+                            maxSpan = maxSpanX,
+                            gridSpan = columns,
+                        )
+                    },
+                    onDragEnd = { onCommit(previewSpanX, previewSpanY) },
+                    onDragCancel = {
+                        previewSpanX = widget.spanX
+                        previewSpanY = widget.spanY
+                    },
+                )
+            }
+            if (canResizeY) {
+                ResizeHandle(
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    onDragStart = { dragTotal[1] = 0f },
+                    onDrag = { _, deltaY ->
+                        dragTotal[1] += deltaY
+                        previewSpanY = ResizeRules.spanFor(
+                            startSpan = widget.spanY,
+                            deltaCells = dragTotal[1] / strideYPx,
+                            minSpan = minSpanY,
+                            maxSpan = maxSpanY,
+                            gridSpan = rows,
+                        )
+                    },
+                    onDragEnd = { onCommit(previewSpanX, previewSpanY) },
+                    onDragCancel = {
+                        previewSpanX = widget.spanX
+                        previewSpanY = widget.spanY
+                    },
+                )
+            }
         }
     }
 }
 
-/** A widget as wide as the rows and as tall as the user set it, with the rows' corners. */
 @Composable
-private fun HomeWidget(host: WidgetHost, widget: PlacedWidget) {
-    val density = LocalDensity.current
-    val shape = LauncherTheme.shapes.row
-    val appWidgetId = widget.appWidgetId
-    AndroidView(
-        // The frame clips, not the widget's own view: AppWidgetHostView resets its outline and clip
-        // on every layout to enforce the system's widget corners.
-        factory = { context ->
-            FrameLayout(context).apply {
-                host.viewFor(appWidgetId)?.let { widgetView -> addView(widgetView, MATCH_PARENT, MATCH_PARENT) }
-            }
-        },
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = WidgetVerticalGap)
-            .height(widget.heightDp.dp)
-            .onSizeChanged { size ->
-                with(density) {
-                    host.reportSize(appWidgetId, WidgetSizeDp(size.width.toDp().value.roundToInt(), size.height.toDp().value.roundToInt()))
-                }
+private fun ResizeHandle(
+    onDragStart: () -> Unit,
+    onDrag: (Float, Float) -> Unit,
+    onDragEnd: () -> Unit,
+    onDragCancel: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LauncherTheme.colors
+    val currentOnDragStart by rememberUpdatedState(onDragStart)
+    val currentOnDrag by rememberUpdatedState(onDrag)
+    val currentOnDragEnd by rememberUpdatedState(onDragEnd)
+    val currentOnDragCancel by rememberUpdatedState(onDragCancel)
+    Box(
+        modifier = modifier
+            .size(MinTouchTarget)
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = { currentOnDragStart() },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        currentOnDrag(dragAmount.x, dragAmount.y)
+                    },
+                    onDragEnd = { currentOnDragEnd() },
+                    onDragCancel = { currentOnDragCancel() },
+                )
             },
-        // Compose's clip does not reach a platform view, so the frame clips itself to the shape.
-        update = { view ->
-            view.outlineProvider = ShapeOutline(shape, density)
-            view.clipToOutline = true
-        },
-    )
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(HomeMetrics.gap)
+                .clip(LauncherTheme.shapes.chip)
+                .background(colors.accent),
+        )
+    }
 }
 
 /** A rounded-rectangle outline with [shape]'s top-start corner, which the row shapes use all round. */

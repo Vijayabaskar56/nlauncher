@@ -18,9 +18,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.os.ConfigurationCompat
+import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -28,15 +27,12 @@ import java.util.Locale
 
 const val HOME_CLOCK_KEY = "home:clock"
 
-private val ClockTextSize = 44.sp
-private val ClockVerticalPadding = 12.dp
-
 /** Weekday, day and month, in whatever order the locale writes them. */
 private const val DATE_SKELETON = "EEEEdMMMM"
 private const val TIME_SKELETON_12 = "hm"
 private const val TIME_SKELETON_24 = "Hm"
 
-/** The time and the date, in the phone's own format, lined up with the rows below. */
+/** The time and the date, in the phone's own format, lined up with the grid below. */
 @Composable
 fun HomeClock(modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -47,24 +43,24 @@ fun HomeClock(modifier: Modifier = Modifier) {
         now.format(formatterFor(locale, if (is24Hour) TIME_SKELETON_24 else TIME_SKELETON_12))
     }
     val date = remember(now.toLocalDate(), locale) { now.format(formatterFor(locale, DATE_SKELETON)) }
-    val metrics = LauncherTheme.metrics
+    val typography = LauncherTheme.typography
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = metrics.rowHorizontalPadding, vertical = ClockVerticalPadding)
+            .padding(vertical = HomeMetrics.labelGap)
             // Read as one phrase, not as two unrelated texts.
             .clearAndSetSemantics { contentDescription = "$time, $date" },
     ) {
         Text(
             text = time,
-            style = LauncherTheme.typography.heading.copy(fontSize = ClockTextSize, lineHeight = ClockTextSize),
+            style = typography.clock,
             color = LauncherTheme.colors.text,
             maxLines = 1,
         )
         Text(
             text = date,
-            style = LauncherTheme.typography.subtitle,
+            style = typography.subtitle,
             color = LauncherTheme.colors.textSecondary,
             maxLines = 1,
         )

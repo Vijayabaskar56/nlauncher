@@ -14,4 +14,21 @@
     <string name="home_search">Search</string>
     <string name="home_open_search">Open search</string>
     <string name="home_add_to_home">Add to Home</string>
+    <string name="home_folder_default">Folder</string>
+    <string name="home_folder_rename">Rename folder</string>
+    <string name="home_folder_done">Done</string>
+    <string name="home_widget_placeholder">Widget</string>
+    <!-- Page indicator: %1$d is the current page and %2$d the number of pages. -->
+    <string name="home_page_of">Page %1$d of %2$d</string>
+
+    <!-- Home menu, opened by a long press on empty space -->
+    <string name="home_menu_title">Home menu</string>
+    <string name="home_add_page">Add page</string>
+    <string name="home_remove_empty_page">Remove empty page</string>
+
+    <!-- Drop bar while dragging a tile or widget -->
+    <string name="home_drag_remove">Remove</string>
+    <string name="home_drag_app_info">App info</string>
+    <string name="home_drag_uninstall">Uninstall</string>
+    <string name="home_drag_uninstall_updates">Uninstall updates</string>
 </resources>

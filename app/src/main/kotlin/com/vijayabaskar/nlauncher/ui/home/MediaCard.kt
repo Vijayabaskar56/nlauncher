@@ -42,32 +42,28 @@ import com.vijayabaskar.nlauncher.notifications.MediaCommand
 import com.vijayabaskar.nlauncher.notifications.MediaControls
 import com.vijayabaskar.nlauncher.notifications.NotificationState
 import com.vijayabaskar.nlauncher.notifications.NowPlaying
+import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.ui.MinTouchTarget
 
 const val HOME_MEDIA_KEY = "home:media"
 
-private val CardVerticalMargin = 4.dp
-private val CardVerticalPadding = 8.dp
+private val CardVerticalMargin = HomeMetrics.labelGap
+private val CardVerticalPadding = HomeMetrics.gap
 
 /** The controls bring their own 48dp targets, so the card's end needs only a little room. */
-private val CardEndPadding = 4.dp
-private val ArtworkSize = 48.dp
-private val ControlTargetSize = 48.dp
+private val CardEndPadding = HomeMetrics.labelGap
+private val ArtworkSize = HomeMetrics.baseIcon
+private val ControlTargetSize = MinTouchTarget
 private val ControlGlyphSize = 24.dp
 private val NoteGlyphSize = 24.dp
 
-/** The card for what is playing, or null while nothing is or the launcher cannot see it. */
+/**
+ * The card for what is playing. The session is read here, inside the card, so a track change
+ * redraws only the row and never the page that reserves space for it.
+ */
 @Composable
-internal fun rememberMediaItem(): HomeItem? {
-    val nowPlaying by NotificationState.nowPlaying.collectAsStateWithLifecycle()
-    // One item for as long as a session lasts: the list keys on it, and the card reads the
-    // session itself, so a new track does not replace the item.
-    val item = remember { HomeItem(HOME_MEDIA_KEY) { NowPlayingCard() } }
-    return item.takeIf { nowPlaying != null }
-}
-
-@Composable
-private fun NowPlayingCard() {
+internal fun NowPlayingCard() {
     val nowPlaying by NotificationState.nowPlaying.collectAsStateWithLifecycle()
     val playing = nowPlaying ?: return
     val context = LocalContext.current

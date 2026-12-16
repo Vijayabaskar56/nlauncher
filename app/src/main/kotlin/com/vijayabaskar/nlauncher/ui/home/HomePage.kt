@@ -1,0 +1,214 @@
+package com.vijayabaskar.nlauncher.ui.home
+
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
+import androidx.compose.ui.unit.dp
+import com.vijayabaskar.nlauncher.apps.InstalledApp
+import com.vijayabaskar.nlauncher.homegrid.CellRect
+import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
+import com.vijayabaskar.nlauncher.homegrid.HomeGrid
+import com.vijayabaskar.nlauncher.settings.HomeFolder
+import com.vijayabaskar.nlauncher.settings.HomeSettings
+import com.vijayabaskar.nlauncher.settings.HomeTile
+import com.vijayabaskar.nlauncher.settings.PlacedWidget
+import com.vijayabaskar.nlauncher.theme.HomeMetrics
+import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import kotlin.math.roundToInt
+
+/** Callbacks the widget cells use to join the shared home drag. */
+internal class HomeWidgetGestureHandlers(
+    val onDragStart: (PlacedWidget, String, Offset) -> Unit,
+    val onDragMove: (Offset) -> Unit,
+    val onDragEnd: () -> Unit,
+    val onDragCancel: () -> Unit,
+)
+
+/**
+ * One page of the home grid: a single custom [Layout] that places its children by cell `(x, y)`
+ * and span. Page 0's header rows hold the clock and the media card, placed across the grid width;
+ * the rest are app and folder tiles and widgets at their stored spans. The placement rects are
+ * read only in the measure/place block, never to size or draw a child itself.
+ */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+internal fun HomePage(
+    page: Int,
+    home: HomeSettings,
+    metrics: HomeCellMetrics,
+    apps: Map<String, InstalledApp>?,
+    hiddenApps: Set<String>,
+    icons: HomeIcons,
+    iconStyleKey: Any,
+    badgeCount: (InstalledApp) -> Int,
+    onLaunch: (InstalledApp) -> Unit,
+    onOpenFolder: (HomeFolder) -> Unit,
+    tileGestureHandlers: HomeTileGestureHandlers,
+    widgetGestureHandlers: HomeWidgetGestureHandlers,
+    resizeWidgetId: Int?,
+    onResizeRequested: (Int) -> Unit,
+    onResizeCommit: (Int, Int, Int) -> Unit,
+    sharedTransition: SharedTransitionScope?,
+    sharedVisibilityScope: AnimatedVisibilityScope?,
+    folderMotionMs: Int,
+    modifier: Modifier = Modifier,
+) {
+    val columns = home.layout.columns
+    val rows = home.layout.rows
+    val showLabels = home.layout.showLabels
+    val iconSize = metrics.iconSize.dp
+
+    val entries = buildList {
+        if (page == 0) {
+            var headerRow = 0
+            if (home.showClock) {
+                val row = headerRow++
+                add(
+                    HomePageItem(
+                        key = "header:clock",
+                        rect = CellRect(x = 0, y = row, spanX = columns, spanY = 1),
+                    ) {
+                        Box(modifier = Modifier.fillMaxSize()) { HomeClock() }
+                    },
+                )
+            }
+            if (home.showMedia) {
+                val row = headerRow++
+                add(
+                    HomePageItem(
+                        key = "header:media",
+                        rect = CellRect(x = 0, y = row, spanX = columns, spanY = 1),
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.CenterStart,
+                        ) {
+                            NowPlayingCard()
+                        }
+                    },
+                )
+            }
+        }
+
+        val pageTiles = home.tiles.orEmpty()
+            .filter { tile -> tile.page == page }
+            .sortedWith(compareBy<HomeTile>({ tile -> tile.y }, { tile -> tile.x }, { tile -> tile.appId ?: tile.folder?.id ?: "" }))
+        for (tile in pageTiles) {
+            if (tile.x !in 0 until columns || tile.y !in 0 until rows) continue
+            val view = homeTileView(tile, apps, hiddenApps) ?: continue
+            val key = when (view) {
+                is HomeTileView.App -> "tile:app:${view.tile.appId}"
+                is HomeTileView.Folder -> "tile:folder:${view.folder.id}"
+            }
+            add(
+                HomePageItem(
+                    key = key,
+                    rect = CellRect(x = tile.x, y = tile.y),
+                ) {
+                    HomeTileCell(
+                        view = view,
+                        icons = icons,
+                        iconStyleKey = iconStyleKey,
+                        badgeCount = badgeCount,
+                        iconSize = iconSize,
+                        showLabels = showLabels,
+                        onLaunch = onLaunch,
+                        onOpenFolder = onOpenFolder,
+                        gestureHandlers = tileGestureHandlers,
+                        sharedTransition = sharedTransition,
+                        sharedVisibilityScope = sharedVisibilityScope,
+                        folderMotionMs = folderMotionMs,
+                    )
+                },
+            )
+        }
+
+        val pageWidgets = home.widgets
+            .filter { widget -> widget.page == page && widget.x >= 0 && widget.y >= 0 }
+            .sortedWith(compareBy<PlacedWidget>({ widget -> widget.y }, { widget -> widget.x }, { widget -> widget.appWidgetId }))
+        for (widget in pageWidgets) {
+            add(
+                HomePageItem(
+                    key = homeWidgetKey(widget.appWidgetId),
+                    rect = CellRect(x = widget.x, y = widget.y, spanX = widget.spanX, spanY = widget.spanY),
+                ) {
+                    WidgetCell(
+                        widget = widget,
+                        metrics = metrics,
+                        onDragStart = { label, position -> widgetGestureHandlers.onDragStart(widget, label, position) },
+                        onDragMove = widgetGestureHandlers.onDragMove,
+                        onDragEnd = widgetGestureHandlers.onDragEnd,
+                        onDragCancel = widgetGestureHandlers.onDragCancel,
+                        onResizeRequested = { onResizeRequested(widget.appWidgetId) },
+                    )
+                },
+            )
+        }
+
+        val resizingWidget = resizeWidgetId?.let { id -> pageWidgets.firstOrNull { widget -> widget.appWidgetId == id } }
+        if (resizingWidget != null) {
+            add(
+                HomePageItem(
+                    key = "resize:${resizingWidget.appWidgetId}",
+                    rect = CellRect(x = 0, y = 0, spanX = columns, spanY = rows),
+                ) {
+                    WidgetResizeOverlay(
+                        widget = resizingWidget,
+                        metrics = metrics,
+                        columns = columns,
+                        rows = rows,
+                        onCommit = { spanX, spanY -> onResizeCommit(resizingWidget.appWidgetId, spanX, spanY) },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                },
+            )
+        }
+    }
+
+    val placements = entries.map { item -> item.rect }
+    Layout(
+        content = {
+            for (item in entries) {
+                key(item.key) { item.content() }
+            }
+        },
+        modifier = modifier.fillMaxSize(),
+    ) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        val padHPx = HomeMetrics.padH.toPx()
+        val cellWidthPx = metrics.cellWidth.dp.toPx()
+        val cellHeightPx = metrics.cellHeight.dp.toPx()
+        val gapPx = metrics.gap.dp.toPx()
+        val placeables = measurables.mapIndexed { index, measurable ->
+            val rect = placements[index]
+            val itemWidth = metrics.widgetWidth(rect.spanX).dp.toPx().roundToInt()
+            val itemHeight = metrics.widgetHeight(rect.spanY).dp.toPx().roundToInt()
+            measurable.measure(
+                Constraints.fixed(
+                    width = constraints.constrainWidth(itemWidth),
+                    height = constraints.constrainHeight(itemHeight),
+                ),
+            )
+        }
+        layout(width, height) {
+            placeables.forEachIndexed { index, placeable ->
+                val rect = placements[index]
+                val x = padHPx + rect.x * (cellWidthPx + gapPx)
+                val y = rect.y * (cellHeightPx + gapPx)
+                placeable.placeRelative(x.roundToInt(), y.roundToInt())
+            }
+        }
+    }
+}
