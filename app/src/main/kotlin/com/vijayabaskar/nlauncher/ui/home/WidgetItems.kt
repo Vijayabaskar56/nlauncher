@@ -229,7 +229,7 @@ private class WidgetFrameLayout(context: Context) : FrameLayout(context) {
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
     }
 
-    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = ev.rawX
@@ -240,96 +240,61 @@ private class WidgetFrameLayout(context: Context) : FrameLayout(context) {
                 ownsDrag = false
                 removeCallbacks(longPressRunnable)
                 postDelayed(longPressRunnable, longPressTimeout)
-                return false
+                return super.dispatchTouchEvent(ev)
             }
             MotionEvent.ACTION_MOVE -> {
                 if (!longPressed) {
-                    val dx = ev.rawX - downX
-                    val dy = ev.rawY - downY
-                    if (dx * dx + dy * dy > touchSlop * touchSlop) cancelPress()
-                    return false
+                    if (waitingForLongPress) {
+                        val dx = ev.rawX - downX
+                        val dy = ev.rawY - downY
+                        if (dx * dx + dy * dy > touchSlop * touchSlop) cancelPress()
+                    }
+                    return super.dispatchTouchEvent(ev)
                 }
                 if (!dragging) {
                     getLocationInWindow(windowLocation)
                     val owned = listener?.onDragStart(ev.x + windowLocation[0], ev.y + windowLocation[1]) == true
                     if (!owned) {
                         reset()
-                        return false
+                        return super.dispatchTouchEvent(ev)
                     }
                     dragging = true
                     ownsDrag = true
+                    // Take the rest of the gesture from the widget so its own click cannot fire.
+                    val cancel = MotionEvent.obtain(ev).apply { action = MotionEvent.ACTION_CANCEL }
+                    super.dispatchTouchEvent(cancel)
+                    cancel.recycle()
+                } else {
+                    getLocationInWindow(windowLocation)
+                    listener?.onDragMove(ev.x + windowLocation[0], ev.y + windowLocation[1])
                 }
                 return true
             }
             MotionEvent.ACTION_UP -> {
                 removeCallbacks(longPressRunnable)
                 waitingForLongPress = false
+                if (dragging && ownsDrag) {
+                    getLocationInWindow(windowLocation)
+                    listener?.onDragEnd()
+                    reset()
+                    return true
+                }
                 if (longPressed && !dragging) {
-                    // Handled here: after intercepting, the view group does not also receive this UP.
                     listener?.onResizeRequested()
                     reset()
                     return true
                 }
-                if (!dragging) reset()
-                return false
+                reset()
+                return super.dispatchTouchEvent(ev)
             }
             MotionEvent.ACTION_CANCEL -> {
+                if (dragging && ownsDrag) listener?.onDragCancel()
                 cancelPress()
-                if (dragging && ownsDrag) listener?.onDragCancel()
                 reset()
-                return false
+                return super.dispatchTouchEvent(ev)
             }
         }
-        return false
-    }
-
-    override fun onTouchEvent(event: MotionEvent): Boolean {
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                // Returning true keeps the stream here when no child consumes the DOWN, so the
-                // long-press timer can be cancelled by the matching UP and static widgets drag.
-                return true
-            }
-            MotionEvent.ACTION_MOVE -> {
-                if (!longPressed) {
-                    val dx = event.rawX - downX
-                    val dy = event.rawY - downY
-                    if (dx * dx + dy * dy > touchSlop * touchSlop) cancelPress()
-                    return true
-                }
-                if (!dragging) {
-                    getLocationInWindow(windowLocation)
-                    val owned = listener?.onDragStart(event.x + windowLocation[0], event.y + windowLocation[1]) == true
-                    if (!owned) {
-                        reset()
-                        return true
-                    }
-                    dragging = true
-                    ownsDrag = true
-                }
-                if (ownsDrag) {
-                    getLocationInWindow(windowLocation)
-                    listener?.onDragMove(event.x + windowLocation[0], event.y + windowLocation[1])
-                }
-                return true
-            }
-            MotionEvent.ACTION_UP -> {
-                if (dragging && ownsDrag) {
-                    getLocationInWindow(windowLocation)
-                    listener?.onDragEnd()
-                } else if (longPressed && !dragging) {
-                    listener?.onResizeRequested()
-                }
-                reset()
-                return true
-            }
-            MotionEvent.ACTION_CANCEL -> {
-                if (dragging && ownsDrag) listener?.onDragCancel()
-                reset()
-                return true
-            }
-        }
-        return super.onTouchEvent(event)
+        return super.dispatchTouchEvent(ev)
     }
 
     override fun onDetachedFromWindow() {
