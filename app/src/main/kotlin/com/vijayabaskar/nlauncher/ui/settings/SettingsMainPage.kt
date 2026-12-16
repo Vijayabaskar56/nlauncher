@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.backup.BackupUi
+import com.vijayabaskar.nlauncher.commands.SearchEngine
 import com.vijayabaskar.nlauncher.icons.IconPack
 import com.vijayabaskar.nlauncher.icons.asComposeShape
 import com.vijayabaskar.nlauncher.settings.CustomPalette
@@ -80,6 +81,7 @@ internal fun SettingsMainPage(
     onThemeChange: (transform: (ThemeSettings) -> ThemeSettings) -> Unit,
     onIconsChange: (transform: (IconSettings) -> IconSettings) -> Unit,
     onHomeChange: HomeChange,
+    onSearchEngineChange: (SearchEngine) -> Unit,
     onDuplicatePalette: (isDark: Boolean, source: PaletteChoice) -> Unit,
     onOpenPalette: (paletteId: String) -> Unit,
     onImportPalette: () -> Unit,
@@ -118,6 +120,7 @@ internal fun SettingsMainPage(
         SectionAnchor(LauncherSettingsSection.Widgets, sectionScroll) { WidgetsSection(home = settings.home, onHomeChange = onHomeChange) }
         SectionAnchor(LauncherSettingsSection.Notifications, sectionScroll) { NotificationsSection(home = settings.home, onHomeChange = onHomeChange) }
         SectionAnchor(LauncherSettingsSection.Gestures, sectionScroll) { GesturesSection(home = settings.home, onHomeChange = onHomeChange) }
+        SectionAnchor(LauncherSettingsSection.Search, sectionScroll) { SearchSection(selected = settings.searchEngine, onSearchEngineChange = onSearchEngineChange) }
         SectionAnchor(LauncherSettingsSection.Backup, sectionScroll) { BackupSection(backup = backup) }
         SettingsSection(title = stringResource(R.string.settings_section_reset)) {
             NavigationRow(

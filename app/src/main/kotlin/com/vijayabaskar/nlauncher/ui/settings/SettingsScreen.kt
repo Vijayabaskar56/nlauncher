@@ -211,6 +211,7 @@ fun SettingsScreen(
                 onThemeChange = ::changeTheme,
                 onIconsChange = ::changeIcons,
                 onHomeChange = ::changeHome,
+                onSearchEngineChange = { engine -> onSettingsChange { current -> current.copy(searchEngine = engine) } },
                 onDuplicatePalette = { isDark, source ->
                     val copy = CustomPalette(
                         id = newCustomPaletteId(),

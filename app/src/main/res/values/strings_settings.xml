@@ -129,6 +129,10 @@
     <string name="settings_icon_shape_rounded_square">Rounded</string>
     <string name="settings_icon_shape_square">Square</string>
 
+    <!-- Search -->
+    <string name="settings_section_search">Search</string>
+    <string name="settings_search_engine">Default search engine</string>
+
     <!-- Reset -->
     <string name="settings_reset_appearance">Reset appearance</string>
     <string name="settings_reset_appearance_title">Reset appearance?</string>

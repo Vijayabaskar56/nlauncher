@@ -144,5 +144,6 @@ val SettingsCatalogEntries: List<CatalogEntry> = listOf(
     launcher("launcher-widgets", LauncherSettingsSection.Widgets, R.string.setting_search_launcher_widgets, R.string.setting_search_launcher_widgets_keywords),
     launcher("launcher-notifications", LauncherSettingsSection.Notifications, R.string.setting_search_launcher_notifications, R.string.setting_search_launcher_notifications_keywords),
     launcher("launcher-gestures", LauncherSettingsSection.Gestures, R.string.setting_search_launcher_gestures, R.string.setting_search_launcher_gestures_keywords),
+    launcher("launcher-search", LauncherSettingsSection.Search, R.string.setting_search_launcher_search, R.string.setting_search_launcher_search_keywords),
     launcher("launcher-backup", LauncherSettingsSection.Backup, R.string.setting_search_launcher_backup, R.string.setting_search_launcher_backup_keywords),
 )

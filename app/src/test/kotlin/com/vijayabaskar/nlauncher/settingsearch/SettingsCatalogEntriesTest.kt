@@ -100,6 +100,15 @@ class SettingsCatalogEntriesTest {
     }
 
     @Test
+    fun launcherSearchEntryMentionsSearchEngineAndGoogle() {
+        val entry = SettingsCatalogEntries.single { candidate -> candidate.id == "setting:launcher-search" }
+        val keywords = parseKeywords(text(entry.keywordsRes).orEmpty()).map { keyword -> keyword.lowercase() }
+
+        assertTrue("search engine" in keywords)
+        assertTrue("google" in keywords)
+    }
+
+    @Test
     fun keywordsSplitOnCommasAndDropBlanks() {
         assertEquals(listOf("wifi", "wi-fi", "wireless network"), parseKeywords(" wifi,wi-fi , ,wireless network,"))
     }
