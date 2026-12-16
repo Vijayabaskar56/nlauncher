@@ -1,0 +1,289 @@
+package com.vijayabaskar.nlauncher.ui.home
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DragRulesTest {
+    private val originX = 10f
+    private val originY = 20f
+    private val cellWidth = 90f
+    private val cellHeight = 100f
+    private val gap = 8f
+
+    private fun cellAt(x: Float, y: Float, columns: Int = 4, rows: Int = 5): GridCell? =
+        cellAt(x, y, originX, originY, cellWidth, cellHeight, gap, columns, rows)
+
+    @Test
+    fun `cellAt finds cells with floor division`() {
+        assertEquals(GridCell(0, 0), cellAt(originX, originY))
+
+        val x = originX + 2 * (cellWidth + gap) + 45f
+        val y = originY + 3 * (cellHeight + gap) + 50f
+        assertEquals(GridCell(2, 3), cellAt(x, y))
+
+        // A point in the gap after column 0 still floors to column 0.
+        assertEquals(GridCell(0, 0), cellAt(originX + cellWidth + gap / 2f, originY))
+    }
+
+    @Test
+    fun `cellAt includes the far edges and is null outside the grid`() {
+        val lastRight = originX + 4 * cellWidth + 3 * gap
+        val lastBottom = originY + 5 * cellHeight + 4 * gap
+        assertEquals(GridCell(3, 4), cellAt(lastRight, lastBottom))
+
+        assertNull(cellAt(lastRight + 0.1f, lastBottom))
+        assertNull(cellAt(originX, lastBottom + 0.1f))
+        assertNull(cellAt(originX - 0.1f, originY))
+        assertNull(cellAt(originX, originY - 0.1f))
+        assertNull(cellAt(originX, originY, columns = 0, rows = 5))
+    }
+
+    @Test
+    fun `targetAt prefers the drag bar over the dock and the dock over a cell`() {
+        val bar = BarHit(DragBarAction.Remove, left = 50f, top = 50f, right = 70f, bottom = 70f)
+        val overlapping = DropLayout(
+            barHits = listOf(bar),
+            dockLeft = 0f,
+            dockTop = 0f,
+            dockCellPitch = 100f,
+            dockSlots = 3,
+            page = 0,
+            pageLeft = 0f,
+            pageTop = 0f,
+            cellWidth = 100f,
+            cellHeight = 100f,
+            gap = 0f,
+            columns = 3,
+            rows = 3,
+        )
+        assertEquals(DropTarget.Bar(DragBarAction.Remove), DropRules.targetAt(60f, 60f, overlapping))
+        val noBar = overlapping.copy(barHits = emptyList())
+        assertEquals(DropTarget.Dock(0), DropRules.targetAt(60f, 60f, noBar))
+        assertEquals(DropTarget.Cell(page = 0, x = 0, y = 1), DropRules.targetAt(60f, 160f, noBar))
+        assertEquals(DropTarget.None, DropRules.targetAt(400f, 60f, noBar))
+    }
+
+    @Test
+    fun `a bar hit includes its edges and only its action`() {
+        val bar = BarHit(DragBarAction.Uninstall, left = 10f, top = 20f, right = 50f, bottom = 40f)
+        val layout = DropLayout(barHits = listOf(bar), columns = 0, rows = 0)
+        assertEquals(DropTarget.Bar(DragBarAction.Uninstall), DropRules.targetAt(10f, 20f, layout))
+        assertEquals(DropTarget.Bar(DragBarAction.Uninstall), DropRules.targetAt(50f, 40f, layout))
+        assertEquals(DropTarget.None, DropRules.targetAt(50.1f, 40f, layout))
+        assertEquals(DropTarget.None, DropRules.targetAt(10f, 40.1f, layout))
+    }
+
+    @Test
+    fun `the dock is one row of slots with inclusive edges`() {
+        val layout = DropLayout(
+            dockLeft = 16f,
+            dockTop = 500f,
+            dockCellPitch = 98f,
+            dockSlots = 4,
+            pageLeft = 16f,
+            pageTop = 0f,
+            cellWidth = 90f,
+            cellHeight = 100f,
+            gap = 8f,
+            columns = 4,
+            rows = 4,
+        )
+        assertEquals(DropTarget.Dock(0), DropRules.targetAt(16f, 500f, layout))
+        assertEquals(DropTarget.Dock(0), DropRules.targetAt(61f, 550f, layout))
+        assertEquals(DropTarget.Dock(2), DropRules.targetAt(16f + 2 * 98f + 45f, 550f, layout))
+        assertEquals(DropTarget.Dock(3), DropRules.targetAt(16f + 3 * 98f + 90f, 600f, layout))
+        assertEquals(DropTarget.None, DropRules.targetAt(16f + 3 * 98f + 90.1f, 550f, layout))
+        assertEquals(DropTarget.None, DropRules.targetAt(61f, 600.1f, layout))
+    }
+
+    @Test
+    fun `header rows on page 0 are not drop cells`() {
+        val layout = DropLayout(
+            page = 0,
+            pageLeft = 0f,
+            pageTop = 0f,
+            cellWidth = 100f,
+            cellHeight = 100f,
+            gap = 0f,
+            columns = 3,
+            rows = 5,
+            headerRows = 2,
+        )
+        assertEquals(DropTarget.None, DropRules.targetAt(50f, 50f, layout))
+        assertEquals(DropTarget.None, DropRules.targetAt(50f, 150f, layout))
+        assertEquals(DropTarget.Cell(page = 0, x = 0, y = 2), DropRules.targetAt(50f, 250f, layout))
+        assertEquals(DropTarget.Cell(page = 1, x = 0, y = 0), DropRules.targetAt(50f, 50f, layout.copy(page = 1)))
+    }
+
+    private fun edgeRules() = EdgeFlipRules(bandWidth = 32f, dwellMs = 500L, rearmDistance = 8f, width = 1000f)
+
+    private fun EdgeFlipRules.at(
+        x: Float,
+        nowMs: Long,
+        page: Int = 1,
+        pageCount: Int = 3,
+        hasPendingPage: Boolean = false,
+    ): EdgeFlip? = onDrag(x, page, pageCount, hasPendingPage, nowMs)
+
+    @Test
+    fun `edge flips dwell 500ms in the left band and fire once per arming`() {
+        val rules = edgeRules()
+        assertNull(rules.at(x = 10f, nowMs = 1000L))
+        assertNull(rules.at(x = 12f, nowMs = 1499L))
+        assertEquals(EdgeFlip.Previous, rules.at(x = 12f, nowMs = 1500L))
+        assertNull(rules.at(x = 12f, nowMs = 2000L))
+    }
+
+    @Test
+    fun `edge flips dwell 500ms in the right band`() {
+        val rules = edgeRules()
+        assertNull(rules.at(x = 990f, nowMs = 0L))
+        assertNull(rules.at(x = 988f, nowMs = 499L))
+        assertEquals(EdgeFlip.Next, rules.at(x = 988f, nowMs = 500L))
+        assertNull(rules.at(x = 988f, nowMs = 900L))
+    }
+
+    @Test
+    fun `no flip past the first page or past the last committed page`() {
+        val rules = edgeRules()
+        assertNull(rules.at(x = 10f, nowMs = 0L, page = 0))
+        assertNull(rules.at(x = 10f, nowMs = 1000L, page = 0))
+
+        val pending = edgeRules()
+        assertNull(pending.at(x = 990f, nowMs = 0L, page = 2, hasPendingPage = true))
+        assertNull(pending.at(x = 990f, nowMs = 1000L, page = 2, hasPendingPage = true))
+    }
+
+    @Test
+    fun `the last committed page can ask for the pending page`() {
+        val rules = edgeRules()
+        assertNull(rules.at(x = 990f, nowMs = 100L, page = 2, hasPendingPage = false))
+        assertEquals(EdgeFlip.Next, rules.at(x = 990f, nowMs = 600L, page = 2, hasPendingPage = false))
+        assertNull(rules.at(x = 990f, nowMs = 700L, page = 2, hasPendingPage = true))
+    }
+
+    @Test
+    fun `leaving the band by 8dp rearms after a flip`() {
+        val rules = edgeRules()
+        assertNull(rules.at(10f, 0L))
+        assertEquals(EdgeFlip.Previous, rules.at(10f, 500L))
+
+        // Still armed within 3 dp outside the band.
+        assertNull(rules.at(35f, 600L))
+        assertNull(rules.at(10f, 700L))
+
+        // 8 dp past the band edge rearms; a fresh 500 ms dwell is needed.
+        assertNull(rules.at(40f, 800L))
+        assertNull(rules.at(10f, 900L))
+        assertNull(rules.at(10f, 1399L))
+        assertEquals(EdgeFlip.Previous, rules.at(10f, 1400L))
+    }
+
+    @Test
+    fun `a finished flip rearms the band for a new dwell`() {
+        val rules = edgeRules()
+        assertNull(rules.at(10f, 0L))
+        assertEquals(EdgeFlip.Previous, rules.at(10f, 500L))
+        assertNull(rules.at(10f, 600L))
+        rules.onFlipEnded()
+        assertNull(rules.at(10f, 700L))
+        assertNull(rules.at(10f, 1199L))
+        assertEquals(EdgeFlip.Previous, rules.at(10f, 1200L))
+    }
+
+    @Test
+    fun `ending the drag clears both the dwell and the fired state`() {
+        val rules = edgeRules()
+        assertNull(rules.at(10f, 0L))
+        rules.onEnd()
+        assertNull(rules.at(10f, 100L))
+        assertNull(rules.at(10f, 599L))
+        assertEquals(EdgeFlip.Previous, rules.at(10f, 600L))
+        rules.onEnd()
+        assertNull(rules.at(10f, 700L))
+        assertNull(rules.at(10f, 1199L))
+        assertEquals(EdgeFlip.Previous, rules.at(10f, 1200L))
+    }
+
+    @Test
+    fun `spanFor rounds at half a cell`() {
+        assertEquals(1, ResizeRules.spanFor(1, 0.49f, minSpan = 1, maxSpan = 8, gridSpan = 8))
+        assertEquals(2, ResizeRules.spanFor(1, 0.5f, minSpan = 1, maxSpan = 8, gridSpan = 8))
+        assertEquals(2, ResizeRules.spanFor(2, -0.5f, minSpan = 1, maxSpan = 8, gridSpan = 8))
+        assertEquals(1, ResizeRules.spanFor(2, -0.51f, minSpan = 1, maxSpan = 8, gridSpan = 8))
+        assertEquals(4, ResizeRules.spanFor(2, 1.5f, minSpan = 1, maxSpan = 8, gridSpan = 8))
+    }
+
+    @Test
+    fun `spanFor clamps to the provider limits and the grid`() {
+        assertEquals(4, ResizeRules.spanFor(1, 5f, minSpan = 2, maxSpan = 4, gridSpan = 6))
+        assertEquals(2, ResizeRules.spanFor(3, -5f, minSpan = 2, maxSpan = 4, gridSpan = 6))
+        assertEquals(3, ResizeRules.spanFor(2, 5f, minSpan = 1, maxSpan = 8, gridSpan = 3))
+        assertEquals(3, ResizeRules.spanFor(1, 9f, maxSpan = 3))
+    }
+
+    @Test
+    fun `a drop commits the moved value once for the owning pointer`() {
+        val drag = DragLifecycle("start")
+        assertFalse(drag.isDragging)
+        assertTrue(drag.onDown("finger"))
+        assertTrue(drag.isDragging)
+        drag.onMove("finger", "moved")
+        assertEquals("moved", drag.value)
+
+        val commits = mutableListOf<String>()
+        assertTrue(drag.onDrop("finger") { commits += it })
+        assertFalse(drag.isDragging)
+        assertEquals(listOf("moved"), commits)
+        assertEquals("moved", drag.value)
+
+        assertFalse(drag.onDrop("finger") { commits += it })
+        assertEquals(listOf("moved"), commits)
+    }
+
+    @Test
+    fun `a second finger is ignored while a drag is active`() {
+        val drag = DragLifecycle("start")
+        assertTrue(drag.onDown("first"))
+        assertFalse(drag.onDown("second"))
+        drag.onMove("second", "other")
+        assertEquals("start", drag.value)
+
+        val commits = mutableListOf<String>()
+        assertFalse(drag.onDrop("second") { commits += it })
+        assertTrue(commits.isEmpty())
+        assertFalse(drag.onCancel("second"))
+        assertTrue(drag.isDragging)
+
+        drag.onMove("first", "next")
+        assertEquals("next", drag.value)
+        assertTrue(drag.onDrop("first") { commits += it })
+        assertEquals(listOf("next"), commits)
+    }
+
+    @Test
+    fun `cancel restores the value from before the drag`() {
+        val drag = DragLifecycle(1)
+        assertTrue(drag.onDown("first"))
+        drag.onMove("first", 5)
+        assertTrue(drag.onCancel("first"))
+        assertEquals(1, drag.value)
+        assertFalse(drag.isDragging)
+        assertFalse(drag.onCancel("first"))
+        val commits = mutableListOf<Int>()
+        assertFalse(drag.onDrop("first") { commits += it })
+        assertTrue(commits.isEmpty())
+
+        // A later drag restores the last committed value, not the constructor's initial one.
+        assertTrue(drag.onDown("first"))
+        drag.onMove("first", 7)
+        assertTrue(drag.onDrop("first") { })
+        assertTrue(drag.onDown("second"))
+        drag.onMove("second", 9)
+        assertTrue(drag.onCancel("second"))
+        assertEquals(7, drag.value)
+    }
+}

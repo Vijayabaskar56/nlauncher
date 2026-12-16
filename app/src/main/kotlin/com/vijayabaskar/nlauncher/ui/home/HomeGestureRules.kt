@@ -13,17 +13,34 @@ import com.vijayabaskar.nlauncher.ui.Surface
 /**
  * Follows one vertical drag on a home page and reports the gesture when it passes [threshold].
  * [enabled] names the gestures that do something; distances are in pixels, positive downward.
- * F0 stub: WP-B implements the threshold, direction and one-fire-per-drag rules.
+ * Movement against the current direction subtracts, and a drag reports at most one gesture.
  */
 internal class VerticalSwipeTracker(
     private val threshold: Float,
     private val enabled: Set<HomeGesture>,
 ) {
+    /** Positive is downward travel; negative is upward. */
+    private var travel = 0f
+    private var fired = false
+
     /** A finger went down; a new drag may fire once. */
-    fun onDown() = Unit
+    fun onDown() {
+        travel = 0f
+        fired = false
+    }
 
     /** One move of [deltaY] pixels, positive downward. Returns the gesture to fire, or null. */
-    fun onMove(deltaY: Float): HomeGesture? = null
+    fun onMove(deltaY: Float): HomeGesture? {
+        if (fired) return null
+        travel += deltaY
+        val gesture = when {
+            travel >= threshold && HomeGesture.PullDown in enabled -> HomeGesture.PullDown
+            travel <= -threshold && HomeGesture.SwipeUp in enabled -> HomeGesture.SwipeUp
+            else -> null
+        }
+        if (gesture != null) fired = true
+        return gesture
+    }
 }
 
 /** Android 9, the first version that lets an accessibility service lock the screen. */

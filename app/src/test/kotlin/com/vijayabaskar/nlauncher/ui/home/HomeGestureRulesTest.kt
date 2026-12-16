@@ -6,9 +6,61 @@ import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.ui.Surface
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class HomeGestureRulesTest {
+    private val bothVertical = setOf(HomeGesture.SwipeUp, HomeGesture.PullDown)
+
+    @Test
+    fun aVerticalDragFiresSwipeUpOncePastTheThreshold() {
+        val tracker = VerticalSwipeTracker(threshold = 72f, enabled = bothVertical)
+        tracker.onDown()
+        assertNull(tracker.onMove(-40f))
+        assertEquals(HomeGesture.SwipeUp, tracker.onMove(-32f))
+        assertNull(tracker.onMove(-200f))
+    }
+
+    @Test
+    fun aDownwardDragFiresPullDown() {
+        val tracker = VerticalSwipeTracker(threshold = 72f, enabled = bothVertical)
+        tracker.onDown()
+        assertNull(tracker.onMove(40f))
+        assertEquals(HomeGesture.PullDown, tracker.onMove(32f))
+        assertNull(tracker.onMove(200f))
+    }
+
+    @Test
+    fun travelAgainstTheDirectionSubtractsFromTheThreshold() {
+        val tracker = VerticalSwipeTracker(threshold = 72f, enabled = bothVertical)
+        tracker.onDown()
+        assertNull(tracker.onMove(40f))
+        assertNull(tracker.onMove(-80f))
+        assertEquals(HomeGesture.SwipeUp, tracker.onMove(-32f))
+    }
+
+    @Test
+    fun aGestureThatDoesNothingIsNeverFired() {
+        val upOnly = VerticalSwipeTracker(threshold = 72f, enabled = setOf(HomeGesture.SwipeUp))
+        upOnly.onDown()
+        assertNull(upOnly.onMove(100f))
+
+        val noneEnabled = VerticalSwipeTracker(threshold = 72f, enabled = emptySet())
+        noneEnabled.onDown()
+        assertNull(noneEnabled.onMove(-100f))
+        assertNull(noneEnabled.onMove(100f))
+    }
+
+    @Test
+    fun aNewDragCanFireAgainAfterTheFingerWentDown() {
+        val tracker = VerticalSwipeTracker(threshold = 72f, enabled = bothVertical)
+        tracker.onDown()
+        assertEquals(HomeGesture.SwipeUp, tracker.onMove(-100f))
+        assertNull(tracker.onMove(200f))
+        tracker.onDown()
+        assertEquals(HomeGesture.PullDown, tracker.onMove(100f))
+    }
+
     @Test
     fun onlyGesturesWithAnActionAreActiveOnHome() {
         val home = HomeSettings(

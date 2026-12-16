@@ -1,9 +1,11 @@
 package com.vijayabaskar.nlauncher.ui.home
 
+import kotlin.math.floor
+import kotlin.math.roundToInt
+
 /*
  * The decisions behind dragging tiles and widgets on Home, as plain Kotlin with no Android or
- * Compose imports, so they run in JVM tests. F0 holds the signatures and stubs; WP-B fills them
- * in and adds DragRulesTest.
+ * Compose imports, so they run in JVM tests.
  */
 
 /** The actions the drag bar offers while an app tile is dragged. */
@@ -23,7 +25,7 @@ internal data class GridCell(val x: Int, val y: Int)
 /**
  * The cell at ([x], [y]) in page coordinates: [columns] x [rows] cells of [cellWidth] x
  * [cellHeight] with [gap] between them, starting at ([left], [top]). Uses floor division, edges
- * inclusive, and null outside the grid. F0 stub; WP-B implements.
+ * inclusive, and null outside the grid.
  */
 internal fun cellAt(
     x: Float,
@@ -35,7 +37,15 @@ internal fun cellAt(
     gap: Float,
     columns: Int,
     rows: Int,
-): GridCell? = null
+): GridCell? {
+    if (columns <= 0 || rows <= 0 || cellWidth <= 0f || cellHeight <= 0f || gap < 0f) return null
+    val right = left + columns * cellWidth + (columns - 1) * gap
+    val bottom = top + rows * cellHeight + (rows - 1) * gap
+    if (x < left || x > right || y < top || y > bottom) return null
+    val column = floor((x - left) / (cellWidth + gap)).toInt().coerceIn(0, columns - 1)
+    val row = floor((y - top) / (cellHeight + gap)).toInt().coerceIn(0, rows - 1)
+    return GridCell(column, row)
+}
 
 /** One hit area of the drag bar, in the same pixel coordinates as the drag position. */
 internal data class BarHit(
@@ -46,7 +56,12 @@ internal data class BarHit(
     val bottom: Float,
 )
 
-/** Where the drag bar, dock and current page are, in pixels. */
+/**
+ * Where the drag bar, dock and current page are, in pixels. The dock is one row of [dockSlots]
+ * slots [cellWidth] wide and [cellHeight] tall, starting at ([dockLeft], [dockTop]) and spaced
+ * [dockCellPitch] apart. Page rows are 0..[rows] in grid coordinates, so page 0's first
+ * [headerRows] rows are not drop cells.
+ */
 internal data class DropLayout(
     val barHits: List<BarHit> = emptyList(),
     val dockLeft: Float = 0f,
@@ -67,43 +82,112 @@ internal data class DropLayout(
 internal object DropRules {
     /**
      * Where a drag at ([x], [y]) lands: a bar action wins over the dock, the dock over a page
-     * cell, and outside all of them is [DropTarget.None]. F0 stub; WP-B implements.
+     * cell, and outside all of them is [DropTarget.None]. The far edges of each hit area are
+     * inclusive.
      */
-    fun targetAt(x: Float, y: Float, layout: DropLayout): DropTarget = DropTarget.None
+    fun targetAt(x: Float, y: Float, layout: DropLayout): DropTarget {
+        layout.barHits
+            .firstOrNull { hit -> x >= hit.left && x <= hit.right && y >= hit.top && y <= hit.bottom }
+            ?.let { hit -> return DropTarget.Bar(hit.action) }
+        dockSlotAt(x, y, layout)?.let { slot -> return DropTarget.Dock(slot) }
+        val cell = cellAt(
+            x = x,
+            y = y,
+            left = layout.pageLeft,
+            top = layout.pageTop,
+            cellWidth = layout.cellWidth,
+            cellHeight = layout.cellHeight,
+            gap = layout.gap,
+            columns = layout.columns,
+            rows = layout.rows,
+        ) ?: return DropTarget.None
+        if (layout.page == 0 && cell.y < layout.headerRows) return DropTarget.None
+        return DropTarget.Cell(layout.page, cell.x, cell.y)
+    }
+
+    private fun dockSlotAt(x: Float, y: Float, layout: DropLayout): Int? {
+        if (layout.dockSlots <= 0 || layout.dockCellPitch <= 0f) return null
+        if (layout.cellWidth <= 0f || layout.cellHeight <= 0f) return null
+        if (y < layout.dockTop || y > layout.dockTop + layout.cellHeight) return null
+        val dockRight = layout.dockLeft + (layout.dockSlots - 1) * layout.dockCellPitch + layout.cellWidth
+        if (x < layout.dockLeft || x > dockRight) return null
+        return floor((x - layout.dockLeft) / layout.dockCellPitch).toInt().coerceIn(0, layout.dockSlots - 1)
+    }
 }
 
 /** A page flip asked for by dwelling in an edge band. */
 internal enum class EdgeFlip { Previous, Next }
 
 /**
- * Decides when holding a drag in a side band flips the page: [bandWidth] wide at each edge,
- * after [dwellMs] of dwelling, re-armed once the drag leaves the band by [rearmDistance] or the
- * flip ends. F0 stub; WP-B implements.
+ * Decides when holding a drag in a side band flips the page: [bandWidth] wide at each edge of a
+ * surface [width] pixels wide, after [dwellMs] of dwelling, re-armed once the drag leaves the
+ * band by [rearmDistance] or the flip ends. With no finite [width] the right band never arms.
  */
 internal class EdgeFlipRules(
     private val bandWidth: Float,
     private val dwellMs: Long = 500L,
     private val rearmDistance: Float = 8f,
+    private val width: Float = Float.POSITIVE_INFINITY,
 ) {
+    private var armedFlip: EdgeFlip? = null
+    private var armedAtMs = 0L
+    private var fired = false
+
     /**
      * Feeds the drag position [x] on [page] of [pageCount] committed pages. [hasPendingPage] is
      * true while the empty page past the last one is already showing. Returns the flip to run,
      * or null.
      */
-    fun onDrag(x: Float, page: Int, pageCount: Int, hasPendingPage: Boolean, nowMs: Long): EdgeFlip? = null
+    fun onDrag(x: Float, page: Int, pageCount: Int, hasPendingPage: Boolean, nowMs: Long): EdgeFlip? {
+        val inLeftBand = x <= bandWidth
+        val inRightBand = width.isFinite() && x >= width - bandWidth
+        val insideLeftRearm = x < bandWidth + rearmDistance
+        val insideRightRearm = width.isFinite() && x > width - bandWidth - rearmDistance
+        val band = when {
+            inLeftBand -> EdgeFlip.Previous
+            inRightBand -> EdgeFlip.Next
+            armedFlip == EdgeFlip.Previous && insideLeftRearm -> EdgeFlip.Previous
+            armedFlip == EdgeFlip.Next && insideRightRearm -> EdgeFlip.Next
+            else -> null
+        }
+        if (band == null || !canFlip(band, page, pageCount, hasPendingPage)) {
+            clear()
+            return null
+        }
+        if (band != armedFlip) {
+            armedFlip = band
+            armedAtMs = nowMs
+            fired = false
+            return null
+        }
+        if (fired || nowMs - armedAtMs < dwellMs) return null
+        fired = true
+        return band
+    }
 
     /** The drag left the screen or lifted. */
-    fun onEnd() = Unit
+    fun onEnd() = clear()
 
     /** The flip finished or was cancelled; the bands can arm again. */
-    fun onFlipEnded() = Unit
+    fun onFlipEnded() = clear()
+
+    private fun canFlip(flip: EdgeFlip, page: Int, pageCount: Int, hasPendingPage: Boolean): Boolean = when (flip) {
+        EdgeFlip.Previous -> page > 0
+        EdgeFlip.Next -> page < pageCount - 1 || (page == pageCount - 1 && !hasPendingPage)
+    }
+
+    private fun clear() {
+        armedFlip = null
+        armedAtMs = 0L
+        fired = false
+    }
 }
 
 internal object ResizeRules {
     /**
      * The span a resize becomes after dragging [deltaCells] cells in one axis: rounded at half a
-     * cell, then clamped to [minSpan]..[maxSpan] and the grid's [gridSpan]. F0 stub; WP-B
-     * implements.
+     * cell, then clamped to [minSpan]..[maxSpan] and the grid's [gridSpan]. The grid wins when a
+     * provider's minimum is larger than it.
      */
     fun spanFor(
         startSpan: Int,
@@ -111,12 +195,18 @@ internal object ResizeRules {
         minSpan: Int = 1,
         maxSpan: Int = Int.MAX_VALUE,
         gridSpan: Int = maxSpan,
-    ): Int = startSpan
+    ): Int {
+        val rounded = (startSpan + deltaCells).roundToInt()
+        val lower = minSpan.coerceAtLeast(1)
+        val upper = maxSpan.coerceAtLeast(lower)
+        val grid = gridSpan.coerceAtLeast(1)
+        return rounded.coerceIn(lower, upper).coerceIn(1, grid)
+    }
 }
 
 /**
  * Guards one drag: the first pointer owns it, a second finger is ignored, cancel restores the
- * pre-drag state, and a drop commits at most one mutation. F0 stub; WP-B implements.
+ * pre-drag state, and a drop commits at most one mutation.
  */
 internal class DragLifecycle<T>(initial: T) {
     var value: T = initial
@@ -125,15 +215,40 @@ internal class DragLifecycle<T>(initial: T) {
     var isDragging: Boolean = false
         private set
 
+    private var owner: Any? = null
+    private var valueAtDown: T = initial
+
     /** A finger went down; true only for the first pointer while idle. */
-    fun onDown(pointerId: Any): Boolean = false
+    fun onDown(pointerId: Any): Boolean {
+        if (isDragging) return false
+        owner = pointerId
+        valueAtDown = value
+        isDragging = true
+        return true
+    }
 
     /** Tracks the dragged value without committing it. */
-    fun onMove(pointerId: Any, next: T) = Unit
+    fun onMove(pointerId: Any, next: T) {
+        if (!isDragging || pointerId != owner) return
+        value = next
+    }
 
     /** The finger lifted; runs [commit] once for the owning pointer. */
-    fun onDrop(pointerId: Any, commit: (T) -> Unit): Boolean = false
+    fun onDrop(pointerId: Any, commit: (T) -> Unit): Boolean {
+        if (!isDragging || pointerId != owner) return false
+        val dropped = value
+        owner = null
+        isDragging = false
+        commit(dropped)
+        return true
+    }
 
     /** The drag was cancelled; restores the value from before [onDown]. */
-    fun onCancel(pointerId: Any): Boolean = false
+    fun onCancel(pointerId: Any): Boolean {
+        if (!isDragging || pointerId != owner) return false
+        value = valueAtDown
+        owner = null
+        isDragging = false
+        return true
+    }
 }
