@@ -107,7 +107,11 @@ async function openBackupFile(screen: Screen, device: Device, fileName: string):
     const drawerTitle = screen.getByText('Open from');
     await expect(drawerTitle).toBeVisible({ timeout: 15_000 });
     // The toolbar title can also read "Downloads"; the root is the last match, inside the drawer.
+    // Let the drawer finish sliding in, and tap the row again if the first tap landed mid-animation.
+    await new Promise((resolve) => setTimeout(resolve, 500));
     await screen.getByText('Downloads').last().tap();
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    if (await drawerTitle.isVisible()) await screen.getByText('Downloads').last().tap();
     await expect(drawerTitle).toHaveCount(0, { timeout: 15_000 });
   }
   // Downloads keeps files from earlier runs; the fixture can sit below the fold.
