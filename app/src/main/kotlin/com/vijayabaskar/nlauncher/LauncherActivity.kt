@@ -113,6 +113,7 @@ class LauncherActivity : ComponentActivity() {
                             iconPacks = iconPacks,
                             initialSection = viewModel.settingsSection,
                             onSettingsChange = viewModel::updateSettings,
+                            onClearUsageHistory = viewModel::clearUsageHistory,
                             onBack = viewModel::closeSettings,
                             hiddenApps = rememberHiddenApps(viewModel, settings),
                             backup = backupController.ui(),
