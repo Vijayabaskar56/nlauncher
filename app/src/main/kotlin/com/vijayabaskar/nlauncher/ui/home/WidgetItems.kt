@@ -13,10 +13,13 @@ import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.Text
@@ -35,6 +38,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -47,6 +51,7 @@ import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.ui.MinTouchTarget
 import com.vijayabaskar.nlauncher.ui.SeparatorThickness
+import com.vijayabaskar.nlauncher.ui.selectionIndication
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
 import com.vijayabaskar.nlauncher.widgets.WidgetHost
 import com.vijayabaskar.nlauncher.widgets.WidgetSizeDp
@@ -331,7 +336,15 @@ internal fun WidgetResizeOverlay(
     }
     val maxSpanY = maxSpanYRaw.coerceAtLeast(minSpanY)
 
+    val finishResize: () -> Unit = { onCommit(previewSpanX, previewSpanY) }
+
     Box(modifier = modifier.fillMaxSize()) {
+        // Taps outside the Done button end the resize frame and commit the outline's span.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(interactionSource = null, indication = null, onClick = finishResize),
+        )
         Box(
             modifier = Modifier
                 .offset(
@@ -343,7 +356,31 @@ internal fun WidgetResizeOverlay(
                     height = metrics.widgetHeight(previewSpanY).dp,
                 )
                 .border(SeparatorThickness, colors.accent, LauncherTheme.shapes.row),
-        )
+            contentAlignment = Alignment.TopStart,
+        ) {
+            Box(
+                modifier = Modifier
+                    .padding(HomeMetrics.labelGap)
+                    .heightIn(min = MinTouchTarget)
+                    .clip(LauncherTheme.shapes.chip)
+                    .background(colors.backgroundSecondary)
+                    .clickable(
+                        interactionSource = null,
+                        indication = selectionIndication(),
+                        role = Role.Button,
+                        onClick = finishResize,
+                    )
+                    .padding(horizontal = HomeMetrics.padH),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = stringResource(R.string.home_widget_resize_done),
+                    style = LauncherTheme.typography.title,
+                    color = colors.accent,
+                    maxLines = 1,
+                )
+            }
+        }
         Box(
             modifier = Modifier
                 .offset(

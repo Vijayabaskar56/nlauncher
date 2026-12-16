@@ -18,6 +18,7 @@
     <string name="home_folder_rename">Rename folder</string>
     <string name="home_folder_done">Done</string>
     <string name="home_widget_placeholder">Widget</string>
+    <string name="home_widget_resize_done">Done</string>
     <!-- Page indicator: %1$d is the current page and %2$d the number of pages. -->
     <string name="home_page_of">Page %1$d of %2$d</string>
 
