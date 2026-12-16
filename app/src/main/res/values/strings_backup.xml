@@ -57,6 +57,10 @@
         <item quantity="one">%1$d changed gesture</item>
         <item quantity="other">%1$d changed gestures</item>
     </plurals>
+    <plurals name="backup_count_home_tiles">
+        <item quantity="one">%1$d home tile</item>
+        <item quantity="other">%1$d home tiles</item>
+    </plurals>
 
     <!-- Snackbar messages -->
     <string name="backup_saved">Saved %1$s</string>

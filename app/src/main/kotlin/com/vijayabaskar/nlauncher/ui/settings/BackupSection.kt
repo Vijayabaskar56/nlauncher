@@ -157,6 +157,7 @@ private fun countsText(resources: Resources, counts: BackupCounts): String {
         counts.customPalettes to R.plurals.backup_count_custom_palettes,
         counts.widgets to R.plurals.backup_count_widgets,
         counts.changedGestures to R.plurals.backup_count_changed_gestures,
+        counts.homeTiles to R.plurals.backup_count_home_tiles,
     ).mapNotNull { (count, plural) ->
         if (count == 0) null else resources.getQuantityString(plural, count, count)
     }
@@ -217,6 +218,7 @@ private val previewBackup = Backup(
         customPalettes = 1,
         widgets = 2,
         changedGestures = 1,
+        homeTiles = 4,
     ),
     leftOutEntries = 1,
 )
