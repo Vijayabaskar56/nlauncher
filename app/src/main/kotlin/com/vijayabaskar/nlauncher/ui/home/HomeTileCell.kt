@@ -31,12 +31,18 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.LocalPinnableContainer
+import androidx.compose.ui.layout.PinnableContainer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -115,10 +121,21 @@ internal fun visibleFolderMembers(
 
 /** Callbacks one tile needs to join the shared home drag. */
 internal class HomeTileGestureHandlers(
-    val onDragStart: (HomeItemKey, String, ImageBitmap?, Offset) -> Unit,
+    val onDragStart: (HomeItemKey, String, ImageBitmap?, Offset) -> Boolean,
     val onDragMove: (Offset) -> Unit,
     val onDragEnd: () -> Unit,
     val onDragCancel: () -> Unit,
+    /** The accessibility actions the tile offers, matching the drop bar and move rules. */
+    val actionsFor: (HomeTile, HomeItemKey) -> HomeTileActions = { _, _ -> HomeTileActions() },
+)
+
+/** The accessibility paths a Home tile offers to do what its drag would do. */
+internal class HomeTileActions(
+    val onRemove: (() -> Unit)? = null,
+    val onAppInfo: (() -> Unit)? = null,
+    val onUninstall: (() -> Unit)? = null,
+    val onMoveToDock: (() -> Unit)? = null,
+    val onMoveToPage: (() -> Unit)? = null,
 )
 
 /**
@@ -160,6 +177,44 @@ internal fun HomeTileCell(
     val iconSizePx = with(density) { iconSize.roundToPx() }
     val currentLabel by rememberUpdatedState(label)
     val coordinates = remember { TileCoordinates() }
+    val tileActions = gestureHandlers.actionsFor(view.tile, view.key)
+    val removeLabel = stringResource(R.string.home_drag_remove)
+    val appInfoLabel = stringResource(R.string.home_drag_app_info)
+    val uninstallLabel = stringResource(R.string.home_drag_uninstall)
+    val moveDockLabel = stringResource(R.string.home_tile_move_to_dock)
+    val movePageLabel = stringResource(R.string.home_tile_move_to_page)
+    val accessibilityActions = listOfNotNull(
+        tileActions.onRemove?.let { action ->
+            CustomAccessibilityAction(removeLabel) {
+                action()
+                true
+            }
+        },
+        tileActions.onAppInfo?.let { action ->
+            CustomAccessibilityAction(appInfoLabel) {
+                action()
+                true
+            }
+        },
+        tileActions.onUninstall?.let { action ->
+            CustomAccessibilityAction(uninstallLabel) {
+                action()
+                true
+            }
+        },
+        tileActions.onMoveToDock?.let { action ->
+            CustomAccessibilityAction(moveDockLabel) {
+                action()
+                true
+            }
+        },
+        tileActions.onMoveToPage?.let { action ->
+            CustomAccessibilityAction(movePageLabel) {
+                action()
+                true
+            }
+        },
+    )
 
     val sharedModifier: Modifier = if (
         view is HomeTileView.Folder && sharedTransition != null && sharedVisibilityScope != null
@@ -196,7 +251,11 @@ internal fun HomeTileCell(
         modifier = modifier
             .then(sharedModifier)
             .fillMaxSize()
-            .then(interactionModifier),
+            .then(interactionModifier)
+            .semantics {
+                if (label.isNotEmpty()) contentDescription = label
+                if (accessibilityActions.isNotEmpty()) customActions = accessibilityActions
+            },
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -375,7 +434,7 @@ private fun tileInteraction(
     dragKey: Any,
     enabled: Boolean,
     onClick: () -> Unit,
-    onDragStart: (Offset) -> Unit,
+    onDragStart: (Offset) -> Boolean,
     onDrag: (Offset) -> Unit,
     onDragEnd: () -> Unit,
     onDragCancel: () -> Unit,
@@ -387,22 +446,50 @@ private fun tileInteraction(
     val currentOnDragEnd by rememberUpdatedState(onDragEnd)
     val currentOnDragCancel by rememberUpdatedState(onDragCancel)
     val haptic = LocalHapticFeedback.current
+    val pinnableContainer = LocalPinnableContainer.current
     val dragModifier = Modifier
         .onGloballyPositioned { coordinates.value = it }
         .pointerInput(dragKey) {
+            val owner = DragGestureOwner()
+            var pinned: PinnableContainer.PinnedHandle? = null
+            fun releasePin() {
+                pinned?.release()
+                pinned = null
+            }
             detectDragGesturesAfterLongPress(
                 onDragStart = { local ->
                     val origin = coordinates.value?.positionInWindow() ?: Offset.Zero
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    currentOnDragStart(origin + local)
+                    val handle = pinnableContainer?.pin()
+                    if (owner.onDragStart(currentOnDragStart(origin + local))) {
+                        pinned = handle
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    } else {
+                        handle?.release()
+                    }
                 },
                 onDrag = { change, _ ->
-                    change.consume()
-                    val origin = coordinates.value?.positionInWindow() ?: Offset.Zero
-                    currentOnDrag(origin + change.position)
+                    if (owner.ownsDrag) {
+                        change.consume()
+                        val origin = coordinates.value?.positionInWindow() ?: Offset.Zero
+                        currentOnDrag(origin + change.position)
+                    }
                 },
-                onDragEnd = { currentOnDragEnd() },
-                onDragCancel = { currentOnDragCancel() },
+                onDragEnd = {
+                    val owned = owner.onDragEnd()
+                    try {
+                        if (owned) currentOnDragEnd()
+                    } finally {
+                        releasePin()
+                    }
+                },
+                onDragCancel = {
+                    val owned = owner.onDragCancel()
+                    try {
+                        if (owned) currentOnDragCancel()
+                    } finally {
+                        releasePin()
+                    }
+                },
             )
         }
     val clickModifier = Modifier.clickable(

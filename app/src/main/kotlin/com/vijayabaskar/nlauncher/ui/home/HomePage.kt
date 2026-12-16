@@ -29,10 +29,11 @@ import kotlin.math.roundToInt
 
 /** Callbacks the widget cells use to join the shared home drag. */
 internal class HomeWidgetGestureHandlers(
-    val onDragStart: (PlacedWidget, String, Offset) -> Unit,
+    val onDragStart: (PlacedWidget, String, Offset) -> Boolean,
     val onDragMove: (Offset) -> Unit,
     val onDragEnd: () -> Unit,
     val onDragCancel: () -> Unit,
+    val canStartDrag: () -> Boolean = { true },
 )
 
 /**
@@ -151,6 +152,7 @@ internal fun HomePage(
                         onDragEnd = widgetGestureHandlers.onDragEnd,
                         onDragCancel = widgetGestureHandlers.onDragCancel,
                         onResizeRequested = { onResizeRequested(widget.appWidgetId) },
+                        canStartDrag = widgetGestureHandlers.canStartDrag,
                     )
                 },
             )

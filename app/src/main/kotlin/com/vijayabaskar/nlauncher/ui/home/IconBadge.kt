@@ -15,7 +15,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.notifications.MAX_BADGE_COUNT
 import com.vijayabaskar.nlauncher.notifications.badgeLabel
@@ -24,9 +23,6 @@ import com.vijayabaskar.nlauncher.theme.LauncherTheme
 
 private val BadgeMinSize = HomeMetrics.indicatorBand
 private val BadgeHorizontalPadding = HomeMetrics.labelGap
-
-/** How far the badge hangs past the icon's corner, so it marks the icon without covering it. */
-private val BadgeOverhang = 5.dp
 
 /** The mark on an icon's corner for an app with [count] notifications. Draws nothing for none. */
 @Composable
@@ -42,7 +38,7 @@ internal fun IconBadge(count: Int, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             // An offset moves the drawing without growing the icon's box, so rows keep their layout.
-            .offset(x = BadgeOverhang, y = -BadgeOverhang)
+            .offset(x = HomeMetrics.badgeOverhang, y = -HomeMetrics.badgeOverhang)
             .defaultMinSize(minWidth = BadgeMinSize, minHeight = BadgeMinSize)
             .background(colors.accent, CircleShape)
             .padding(horizontal = BadgeHorizontalPadding)

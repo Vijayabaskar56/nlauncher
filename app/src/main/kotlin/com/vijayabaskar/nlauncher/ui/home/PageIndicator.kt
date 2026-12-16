@@ -16,14 +16,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherMotion
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
-
-private val DotSize = 4.dp
-private val ActiveDotWidth = 16.dp
-private val DotGap = 6.dp
 
 /**
  * The home page dots reading [pagerState]'s current page inside this small scope, so neither
@@ -45,20 +41,20 @@ internal fun PageIndicator(pageCount: Int, currentPage: Int, modifier: Modifier 
         val description = stringResource(R.string.home_page_of, currentPage + 1, pageCount)
         val colors = LauncherTheme.colors
         Row(
-            horizontalArrangement = Arrangement.spacedBy(DotGap),
+            horizontalArrangement = Arrangement.spacedBy(HomeMetrics.pageDotGap),
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.clearAndSetSemantics { contentDescription = description },
         ) {
             repeat(pageCount) { index ->
                 val isActive = index == currentPage
                 val width by animateDpAsState(
-                    targetValue = if (isActive) ActiveDotWidth else DotSize,
+                    targetValue = if (isActive) HomeMetrics.pageActiveDotWidth else HomeMetrics.pageDotSize,
                     animationSpec = tween(LauncherMotion.indicatorMs, easing = LauncherMotion.easing),
                     label = "pageIndicatorDot",
                 )
                 Box(
                     modifier = Modifier
-                        .size(width = width, height = DotSize)
+                        .size(width = width, height = HomeMetrics.pageDotSize)
                         .clip(LauncherTheme.shapes.chip)
                         .background(if (isActive) colors.accent else colors.textTertiary),
                 )

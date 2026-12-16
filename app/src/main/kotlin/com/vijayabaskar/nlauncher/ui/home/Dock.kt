@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -11,10 +12,13 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.dp
@@ -45,6 +49,7 @@ internal fun Dock(
     columns: Int,
     gestureHandlers: HomeTileGestureHandlers,
     onDockBounds: (Offset) -> Unit,
+    onTap: (() -> Unit)? = null,
     onLaunch: (InstalledApp) -> Unit,
     onOpenFolder: (HomeFolder) -> Unit,
     modifier: Modifier = Modifier,
@@ -53,6 +58,7 @@ internal fun Dock(
     folderMotionMs: Int = LauncherMotion.folderOpenMs,
 ) {
     val colors = LauncherTheme.colors
+    val currentOnTap by rememberUpdatedState(onTap)
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -64,7 +70,16 @@ internal fun Dock(
                 .height(metrics.dockHeight.dp)
                 .clip(LauncherTheme.shapes.panel)
                 .background(colors.backgroundSecondary)
-                .onGloballyPositioned { coordinates -> onDockBounds(coordinates.positionInWindow()) },
+                .onGloballyPositioned { coordinates -> onDockBounds(coordinates.positionInWindow()) }
+                .then(
+                    if (onTap != null) {
+                        Modifier.pointerInput(Unit) {
+                            detectTapGestures(onTap = { currentOnTap?.invoke() })
+                        }
+                    } else {
+                        Modifier
+                    },
+                ),
         ) {
             for (tile in tiles) {
                 if (tile.x !in 0 until columns) continue

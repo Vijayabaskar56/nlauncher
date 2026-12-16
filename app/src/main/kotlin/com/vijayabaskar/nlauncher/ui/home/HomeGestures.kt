@@ -23,14 +23,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.GestureAction
 import com.vijayabaskar.nlauncher.settings.HomeGesture
+import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import kotlin.math.abs
-
-/** How far a vertical drag goes before it fires its gesture. */
-private val VerticalSwipeThreshold = 72.dp
 
 /**
  * Reports the home page gestures: a vertical drag past the threshold anywhere on the page, and a
@@ -131,7 +128,7 @@ private suspend fun PointerInputScope.detectVerticalPageSwipe(
     enabled: Set<HomeGesture>,
     onGesture: (HomeGesture, anchor: Offset?) -> Unit,
 ) {
-    val threshold = VerticalSwipeThreshold.toPx()
+    val threshold = HomeMetrics.verticalSwipeThreshold.toPx()
     val touchSlop = viewConfiguration.touchSlop
     awaitEachGesture {
         awaitDetectVerticalSwipe(threshold, touchSlop, enabled, onGesture)

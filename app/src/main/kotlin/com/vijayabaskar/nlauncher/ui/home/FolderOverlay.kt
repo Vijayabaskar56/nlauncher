@@ -60,9 +60,9 @@ import com.vijayabaskar.nlauncher.settings.TileKind
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherMotion
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.ui.MinTouchTarget
 import com.vijayabaskar.nlauncher.ui.selectionIndication
 
-private val FolderCardMaxWidth = 360.dp
 private const val FOLDER_MAX_HEIGHT_FRACTION = 0.6f
 private const val FOLDER_COLUMNS = 4
 
@@ -79,7 +79,7 @@ internal fun FolderScrim(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 /**
- * The open folder card: a panel centred over the scrim, at most [FolderCardMaxWidth] wide and
+ * The open folder card: a panel centred over the scrim, at most [HomeMetrics.folderCardMaxWidth] wide and
  * scrolling past 60% of the height. It holds the renameable title row and a four-column grid of
  * the folder's installed, unhidden apps.
  */
@@ -96,11 +96,12 @@ internal fun FolderCard(
     showLabels: Boolean,
     onLaunch: (InstalledApp) -> Unit,
     onRename: (String?) -> Unit,
-    onMemberDragStart: (HomeItemKey, String, ImageBitmap?, Offset) -> Unit,
+    onMemberDragStart: (HomeItemKey, String, ImageBitmap?, Offset) -> Boolean,
     onMemberDragMove: (Offset) -> Unit,
     onMemberDragEnd: () -> Unit,
     onMemberDragCancel: () -> Unit,
     onCardBounds: (Rect?) -> Unit,
+    memberActionsFor: (HomeTile, HomeItemKey) -> HomeTileActions = { _, _ -> HomeTileActions() },
     modifier: Modifier = Modifier,
     sharedTransition: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
@@ -138,6 +139,7 @@ internal fun FolderCard(
         onDragMove = onMemberDragMove,
         onDragEnd = onMemberDragEnd,
         onDragCancel = onMemberDragCancel,
+        actionsFor = memberActionsFor,
     )
 
     val members = visibleFolderMembers(folder, apps, hiddenApps)
@@ -156,7 +158,7 @@ internal fun FolderCard(
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        val cardWidth = minOf(FolderCardMaxWidth, maxWidth - HomeMetrics.padH - HomeMetrics.padH)
+        val cardWidth = minOf(HomeMetrics.folderCardMaxWidth, maxWidth - HomeMetrics.padH - HomeMetrics.padH)
         val cardMaxHeight = maxHeight * FOLDER_MAX_HEIGHT_FRACTION
         Column(
             modifier = Modifier
@@ -194,7 +196,7 @@ internal fun FolderCard(
                         color = colors.accent,
                         maxLines = 1,
                         modifier = Modifier
-                            .heightIn(min = HomeMetrics.searchButton)
+                            .heightIn(min = MinTouchTarget)
                             .clip(LauncherTheme.shapes.chip)
                             .clickable(
                                 interactionSource = null,
@@ -214,7 +216,7 @@ internal fun FolderCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = HomeMetrics.searchButton)
+                            .heightIn(min = MinTouchTarget)
                             .clip(LauncherTheme.shapes.chip)
                             .clickable(
                                 interactionSource = null,

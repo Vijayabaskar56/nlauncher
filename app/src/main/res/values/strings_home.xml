@@ -32,4 +32,8 @@
     <string name="home_drag_app_info">App info</string>
     <string name="home_drag_uninstall">Uninstall</string>
     <string name="home_drag_uninstall_updates">Uninstall updates</string>
+
+    <!-- Accessibility actions on a Home tile -->
+    <string name="home_tile_move_to_dock">Move to dock</string>
+    <string name="home_tile_move_to_page">Move to page</string>
 </resources>

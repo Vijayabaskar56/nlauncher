@@ -54,6 +54,8 @@ internal data class DragReplica(
     val key: HomeItemKey,
     val label: String,
     val bitmap: ImageBitmap?,
+    val spanX: Int = 1,
+    val spanY: Int = 1,
     /** The open folder a member was dragged out of; null for items already on Home. */
     val fromFolderId: String? = null,
 )
@@ -101,18 +103,26 @@ internal class HomeDragState {
     private var edgeBandWidthPx = 0f
     private var edgeRearmPx = 0f
     private var edgeFlipRules: EdgeFlipRules? = null
+    private var grabOffset = GridCell(0, 0)
 
-    fun start(replica: DragReplica, windowPosition: Offset, page: Int, fromFolderId: String? = null): Boolean {
+    fun start(
+        replica: DragReplica,
+        windowPosition: Offset,
+        page: Int,
+        fromFolderId: String? = null,
+        grabOffset: GridCell = GridCell(0, 0),
+    ): Boolean {
         if (!lifecycle.onDown(dragPointer)) return false
         isDragging = true
         this.replica = replica
+        this.grabOffset = grabOffset
         folderDragId = fromFolderId
         position = windowPosition
         barUninstall = null
         barHits = emptyMap()
         edgeFlipRules?.onEnd()
         dropLayout = dropLayout.copy(page = page, barHits = emptyList())
-        hover = DropRules.targetAt(windowPosition.x, windowPosition.y, dropLayout)
+        hover = dropTargetAt(windowPosition.x, windowPosition.y, dropLayout, grabOffset)
         return true
     }
 
@@ -120,7 +130,7 @@ internal class HomeDragState {
     fun move(windowPosition: Offset, pageCount: Int, hasPendingPage: Boolean, nowMs: Long): EdgeFlip? {
         if (!lifecycle.isDragging) return null
         position = windowPosition
-        val next = DropRules.targetAt(windowPosition.x, windowPosition.y, dropLayout)
+        val next = dropTargetAt(windowPosition.x, windowPosition.y, dropLayout, grabOffset)
         if (next != hover) hover = next
         return edgeFlipRules?.onDrag(windowPosition.x, dropLayout.page, pageCount, hasPendingPage, nowMs)
     }
@@ -128,7 +138,7 @@ internal class HomeDragState {
     fun finishDrop(onDrop: (DragReplica, DropTarget) -> Unit) {
         lifecycle.onDrop(dragPointer) {
             val dropped = replica
-            val target = DropRules.targetAt(position.x, position.y, dropLayout)
+            val target = dropTargetAt(position.x, position.y, dropLayout, grabOffset)
             reset()
             if (dropped != null) onDrop(dropped, target)
         }
@@ -192,12 +202,13 @@ internal class HomeDragState {
         )
     }
 
-    fun updateDock(left: Float, top: Float, cellPitch: Float, slots: Int) {
+    fun updateDock(left: Float, top: Float, cellPitch: Float, slots: Int, dockHeight: Float) {
         dropLayout = dropLayout.copy(
             dockLeft = left,
             dockTop = top,
             dockCellPitch = cellPitch,
             dockSlots = slots,
+            dockHeight = dockHeight,
         )
     }
 
@@ -213,6 +224,7 @@ internal class HomeDragState {
         hover = DropTarget.None
         barUninstall = null
         barHits = emptyMap()
+        grabOffset = GridCell(0, 0)
         edgeFlipRules?.onEnd()
         dropLayout = dropLayout.copy(barHits = emptyList())
     }
@@ -248,12 +260,15 @@ private fun DragReplicaLayer(state: HomeDragState, metrics: HomeCellMetrics, sho
     val labelStyle = typography.iconLabel.copy(
         shadow = colors.iconLabelShadow.toShadow(density),
     )
-    val width = metrics.cellWidth.dp
-    val height = (metrics.iconSize + metrics.labelBlock).dp
+    val spanX = replica.spanX.coerceAtLeast(1)
+    val spanY = replica.spanY.coerceAtLeast(1)
+    val spansCells = spanX > 1 || spanY > 1
+    val width = if (spansCells) metrics.widgetWidth(spanX).dp else metrics.cellWidth.dp
+    val height = if (spansCells) metrics.widgetHeight(spanY).dp else (metrics.iconSize + metrics.labelBlock).dp
     val widthPx = with(density) { width.toPx() }
     val heightPx = with(density) { height.toPx() }
 
-    Column(
+    Box(
         modifier = Modifier
             .graphicsLayer {
                 val origin = state.overlayOriginInWindow
@@ -264,31 +279,55 @@ private fun DragReplicaLayer(state: HomeDragState, metrics: HomeCellMetrics, sho
             }
             .width(width)
             .height(height),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+        contentAlignment = Alignment.Center,
     ) {
-        val iconSize = metrics.iconSize.dp
-        if (replica.bitmap != null) {
-            Image(bitmap = replica.bitmap, contentDescription = null, modifier = Modifier.size(iconSize))
-        } else {
+        if (spansCells) {
             Box(
                 modifier = Modifier
-                    .size(iconSize)
-                    .clip(LauncherTheme.shapes.chip)
-                    .background(colors.selection),
-            )
-        }
-        if (showLabels) {
-            Spacer(modifier = Modifier.height(HomeMetrics.labelGap))
-            Text(
-                text = replica.label,
-                style = labelStyle,
-                color = colors.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.width(width),
-            )
+                    .fillMaxSize()
+                    .clip(LauncherTheme.shapes.row)
+                    .background(colors.backgroundSecondary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = replica.label,
+                    style = typography.title,
+                    color = colors.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(HomeMetrics.labelGap),
+                )
+            }
+        } else {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                val iconSize = metrics.iconSize.dp
+                if (replica.bitmap != null) {
+                    Image(bitmap = replica.bitmap, contentDescription = null, modifier = Modifier.size(iconSize))
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(iconSize)
+                            .clip(LauncherTheme.shapes.chip)
+                            .background(colors.selection),
+                    )
+                }
+                if (showLabels) {
+                    Spacer(modifier = Modifier.height(HomeMetrics.labelGap))
+                    Text(
+                        text = replica.label,
+                        style = labelStyle,
+                        color = colors.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.width(width),
+                    )
+                }
+            }
         }
     }
 }
@@ -354,16 +393,24 @@ private fun DropBar(state: HomeDragState) {
 private fun DropTargetHighlight(state: HomeDragState, metrics: HomeCellMetrics) {
     val hover = state.hover
     val layout = state.dropLayout
+    val replica = state.replica ?: return
     if (layout.cellWidth <= 0f || layout.cellHeight <= 0f) return
     val origin = state.overlayOriginInWindow
     val density = LocalDensity.current
     val colors = LauncherTheme.colors
+    val spanX = replica.spanX.coerceAtLeast(1)
+    val spanY = replica.spanY.coerceAtLeast(1)
     val bounds: Pair<Offset, Pair<Int, Int>> = when (val target = hover) {
         is DropTarget.Cell -> {
             if (target.page != layout.page) return
+            if (target.x < 0 || target.y < 0) return
+            if (target.x + spanX > layout.columns || target.y + spanY > layout.rows) return
+            if (target.page == 0 && target.y < layout.headerRows) return
             val left = layout.pageLeft + target.x * (layout.cellWidth + layout.gap) - origin.x
             val top = layout.pageTop + target.y * (layout.cellHeight + layout.gap) - origin.y
-            Offset(left, top) to (layout.cellWidth.roundToInt() to layout.cellHeight.roundToInt())
+            val width = spanX * layout.cellWidth + (spanX - 1) * layout.gap
+            val height = spanY * layout.cellHeight + (spanY - 1) * layout.gap
+            Offset(left, top) to (width.roundToInt() to height.roundToInt())
         }
         is DropTarget.Dock -> {
             val left = layout.dockLeft + target.slot * layout.dockCellPitch - origin.x
