@@ -683,7 +683,9 @@ fun HomeScreen(
                                         top = position.y,
                                     )
                                 },
-                            beyondViewportPageCount = 0,
+                            // One neighbour stays composed so a swipe's destination is ready before its
+                            // animation starts; a drag keeps its source page through a pin instead.
+                            beyondViewportPageCount = 1,
                             userScrollEnabled = !dragState.isDragging,
                         ) { page ->
                             val tileHandlers = HomeTileGestureHandlers(
