@@ -38,4 +38,15 @@ class DataStoreUsageRepositoryTest {
 
         assertEquals(launched, UsageHistorySerializer.readFrom(file.inputStream()))
     }
+
+    @Test
+    fun clearingWipesTheStoredHistoryAndLeavesAnEmptyOne() = runTest {
+        val repository = repository()
+        repository.update { history -> history.recordingLaunch("maps", query = "ma", nowMs = 10) }
+
+        repository.update { UsageHistory() }
+
+        assertEquals(UsageHistory(), repository.history.first())
+        assertEquals(UsageHistory(), UsageHistorySerializer.readFrom(file.inputStream()))
+    }
 }

@@ -92,6 +92,22 @@ fun UsageHistory.mostUsed(nowMs: Long, limit: Int): List<String> =
         .take(limit)
         .map { (id, _) -> id }
 
+/**
+ * Ids of the items opened most recently, newest first, at most [limit] of them. Items that were
+ * never launched (older entries can carry a zero time) are left out. Equal times fall back to
+ * frecency at [nowMs], then id, so the order is stable.
+ */
+fun UsageHistory.recent(nowMs: Long, limit: Int): List<String> =
+    items.entries
+        .filter { (_, usage) -> usage.lastLaunchedAtMs > 0L }
+        .sortedWith(
+            compareByDescending<Map.Entry<String, ItemUsage>> { (_, usage) -> usage.lastLaunchedAtMs }
+                .thenByDescending { (_, usage) -> usage.frecencyAt(nowMs) }
+                .thenBy { (id, _) -> id },
+        )
+        .take(limit.coerceAtLeast(0))
+        .map { (id, _) -> id }
+
 /** The history with everything about items outside [ids] dropped, such as apps that were uninstalled. */
 fun UsageHistory.retaining(ids: Set<String>): UsageHistory {
     val keptPicks = queryPicks

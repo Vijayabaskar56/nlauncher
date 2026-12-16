@@ -30,8 +30,10 @@ import com.vijayabaskar.nlauncher.icons.LauncherIconSource
 import com.vijayabaskar.nlauncher.search.SearchCandidate
 import com.vijayabaskar.nlauncher.search.UsageHistory
 import com.vijayabaskar.nlauncher.search.mostUsed
+import com.vijayabaskar.nlauncher.search.recent
 import com.vijayabaskar.nlauncher.search.recordingLaunch
 import com.vijayabaskar.nlauncher.search.search
+import com.vijayabaskar.nlauncher.settings.AppListOrder
 import com.vijayabaskar.nlauncher.settings.GestureAction
 import com.vijayabaskar.nlauncher.settings.HomeGesture
 import com.vijayabaskar.nlauncher.settings.AppOverride
@@ -77,8 +79,14 @@ private const val FIRST_SCREEN_WAIT_MS = 250L
 /** Rows in the Suggested section. */
 private const val SUGGESTED_APPS = 4
 
+/** Rows in the Recent section while nothing is typed. */
+private const val RECENT_APPS = 4
+
 /** Most-used ids read to fill Suggested; more than it shows, since shortcuts, settings and favourites are skipped. */
 private const val MOST_USED_SCAN = 64
+
+/** Recent ids read to fill Recent after favourites and missing apps are skipped. */
+private const val RECENT_SCAN = 64
 
 private const val APP_KIND_ORDER = 0
 private const val SHORTCUT_KIND_ORDER = 1
@@ -199,8 +207,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         .map { currentSettings -> AppMarks(currentSettings?.favoriteApps.orEmpty(), currentSettings?.appTags.orEmpty()) }
         .distinctUntilChanged()
 
-    private val searchEngine = settings
-        .map { currentSettings -> currentSettings?.searchEngine ?: SearchEngine.Google }
+    private val searchPreferences = settings
+        .map { currentSettings ->
+            val current = currentSettings ?: LauncherSettings()
+            SearchPreferences(
+                engine = current.searchEngine,
+                appListOrder = current.appListOrder,
+                learnFromUsage = current.learnFromUsage,
+            )
+        }
         .distinctUntilChanged()
 
     /** Null until the stored history is read, so the list is never built without it and then reordered. */
@@ -215,20 +230,21 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         searchCandidates(visibleApps, shortcuts, marks.tags)
     }
 
-    /** The list, top to bottom: favourites, suggestions and every app while nothing is typed, then the matches. */
+    /** The list, top to bottom: favourites, recents, suggestions and every app while nothing is typed, then the matches. */
     val sections: StateFlow<List<ResultSection>> =
         combine(
             apps,
             appMarks,
             candidates,
             usage.filterNotNull(),
-            combine(searchEngine, snapshotFlow { query }) { engine, currentQuery -> engine to currentQuery },
-        ) { visibleApps, marks, searchable, history, engineAndQuery ->
-            val (engine, currentQuery) = engineAndQuery
+            combine(searchPreferences, snapshotFlow { query }) { preferences, currentQuery -> preferences to currentQuery },
+        ) { visibleApps, marks, searchable, history, preferencesAndQuery ->
+            val (preferences, currentQuery) = preferencesAndQuery
+            val historyInUse = effectiveUsage(history, preferences.learnFromUsage)
             if (currentQuery.isBlank()) {
-                homeSections(visibleApps, marks, history).also { home -> drawFirstScreen(home) }
+                homeSections(visibleApps, marks, historyInUse, preferences.appListOrder).also { home -> drawFirstScreen(home) }
             } else {
-                matchSections(searchable, history, currentQuery, engine)
+                matchSections(searchable, historyInUse, currentQuery, preferences.engine)
             }
         }
             .flowOn(Dispatchers.Default)
@@ -389,8 +405,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             }
         }
         viewModelScope.launch {
-            usageRepository.update { history -> history.recordingLaunch(result.id, typed, System.currentTimeMillis()) }
+            if (settings.value?.learnFromUsage != false) {
+                usageRepository.update { history -> history.recordingLaunch(result.id, typed, System.currentTimeMillis()) }
+            }
         }
+    }
+
+    /** Deletes every recorded launch and pick, leaving settings and backups as they are. */
+    fun clearUsageHistory() {
+        viewModelScope.launch { usageRepository.update { UsageHistory() } }
     }
 
     private fun run(command: Command) {
@@ -594,18 +617,35 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     private fun replacementIcon(app: InstalledApp): IconRef? = settings.value?.appOverrides?.get(app.id)?.icon
 
-    private fun homeSections(apps: List<InstalledApp>, marks: AppMarks, history: UsageHistory): List<ResultSection> {
+    private fun homeSections(
+        apps: List<InstalledApp>,
+        marks: AppMarks,
+        history: UsageHistory,
+        appListOrder: AppListOrder,
+    ): List<ResultSection> {
+        val nowMs = System.currentTimeMillis()
+        val mostUsedIds = history.mostUsed(nowMs, maxOf(MOST_USED_SCAN, apps.size))
         val groups = homeGroups(
             items = apps,
             idOf = InstalledApp::id,
             favoriteIds = marks.favorites,
-            mostUsedIds = history.mostUsed(System.currentTimeMillis(), MOST_USED_SCAN),
+            mostUsedIds = mostUsedIds,
             suggestedLimit = SUGGESTED_APPS,
+            recentIds = history.recent(nowMs, RECENT_SCAN),
+            recentLimit = RECENT_APPS,
+        )
+        val applications = orderApplications(
+            items = apps,
+            idOf = InstalledApp::id,
+            labelOf = InstalledApp::label,
+            mostUsedIds = mostUsedIds,
+            order = appListOrder,
         )
         return listOf(
             ResultSection(ResultSectionKind.Favorites, groups.favorites.map(::AppResult)),
+            ResultSection(ResultSectionKind.Recent, groups.recent.map(::AppResult)),
             ResultSection(ResultSectionKind.Suggested, groups.suggested.map(::AppResult)),
-            ResultSection(ResultSectionKind.Applications, apps.map(::AppResult)),
+            ResultSection(ResultSectionKind.Applications, applications.map(::AppResult)),
         ).filter { section -> section.results.isNotEmpty() }
     }
 
@@ -689,6 +729,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** What the user marked apps with, read from settings as one value so the list rebuilds once per change. */
     private data class AppMarks(val favorites: List<String>, val tags: Map<String, List<String>>)
+
+    /** The settings that shape Search: which engine, how the app list is ordered and whether usage counts. */
+    private data class SearchPreferences(
+        val engine: SearchEngine,
+        val appListOrder: AppListOrder,
+        val learnFromUsage: Boolean,
+    )
 
     override fun onCleared() {
         iconSource.close()

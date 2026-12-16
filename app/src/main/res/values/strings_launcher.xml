@@ -5,9 +5,11 @@
     <string name="launcher_search_label">Search apps and settings</string>
     <string name="launcher_clear_query">Clear search</string>
     <string name="launcher_section_favorites">Favourites</string>
+    <string name="launcher_section_recent">Recent</string>
     <string name="launcher_section_suggested">Suggested</string>
     <string name="launcher_section_applications">Applications</string>
     <string name="launcher_section_results">Results</string>
+    <string name="launcher_alphabet_rail_description">Jump to %1$s</string>
     <string name="launcher_kind_application">Application</string>
     <string name="launcher_kind_shortcut">Shortcut</string>
     <string name="launcher_kind_setting">Setting</string>

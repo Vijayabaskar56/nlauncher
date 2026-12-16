@@ -5,6 +5,8 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,7 +35,13 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -43,6 +51,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
@@ -53,6 +63,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.hintText
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -71,6 +83,8 @@ import com.vijayabaskar.nlauncher.commands.OpenLink
 import com.vijayabaskar.nlauncher.commands.WebSearch
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.ui.home.IconBadge
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** Gap between a result row's fill and the screen edge. */
 private val RowInset = 8.dp
@@ -79,6 +93,12 @@ private val ActionBarPadding = 4.dp
 private val KeycapPadding = 4.dp
 private val KeycapGlyphSize = 14.dp
 private val ItemGap = 8.dp
+private val AlphabetRailWidth = 24.dp
+private val AlphabetLetterHeight = 16.dp
+private val AlphabetHintGap = 12.dp
+private val AlphabetHintHorizontalPadding = 14.dp
+private val AlphabetHintVerticalPadding = 8.dp
+private const val AlphabetHintVisibleMs = 600L
 
 /**
  * Where result rows get their icons: a memory lookup cheap enough to call while composing, the
@@ -241,6 +261,7 @@ private fun ResultList(
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
     // A new query reorders the list; the best match must be in view, not wherever the user had scrolled.
     LaunchedEffect(query) { listState.scrollToItem(0) }
 
@@ -251,30 +272,174 @@ private fun ResultList(
         if (isAtTop) listState.requestScrollToItem(0)
     }
 
-    LazyColumn(
-        state = listState,
-        modifier = modifier,
-        contentPadding = PaddingValues(horizontal = RowInset, vertical = RowInset),
-    ) {
-        sections.forEach { section ->
-            item(key = section.kind, contentType = SECTION_HEADER_CONTENT_TYPE) {
-                SectionHeader(title = stringResource(sectionTitle(section.kind)))
+    val applications = if (query.isBlank()) {
+        sections.firstOrNull { section -> section.kind == ResultSectionKind.Applications }
+    } else {
+        null
+    }
+    val railJumps = remember(applications?.results) {
+        applications?.results?.let { results -> alphabetJumps(results.map(LauncherResult::title)) }.orEmpty()
+    }
+    // Lazy-list index of the Applications header: every earlier section's header plus its rows.
+    val applicationsHeaderIndex = remember(sections) {
+        sections.takeWhile { section -> section.kind != ResultSectionKind.Applications }
+            .sumOf { section -> 1 + section.results.size }
+    }
+    var railHint by remember { mutableStateOf<String?>(null) }
+    var railTouching by remember { mutableStateOf(false) }
+    LaunchedEffect(railTouching, railHint) {
+        if (!railTouching && railHint != null) {
+            delay(AlphabetHintVisibleMs)
+            railHint = null
+        }
+    }
+
+    Box(modifier = modifier) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = RowInset,
+                top = RowInset,
+                bottom = RowInset,
+                end = if (railJumps.isEmpty()) RowInset else RowInset + AlphabetRailWidth,
+            ),
+        ) {
+            sections.forEach { section ->
+                item(key = section.kind, contentType = SECTION_HEADER_CONTENT_TYPE) {
+                    SectionHeader(title = stringResource(sectionTitle(section.kind)))
+                }
+                // A favourite is also in the full list, so a row's key names its section as well.
+                items(
+                    items = section.results,
+                    key = { result -> "${section.kind.name}:${result.id}" },
+                    contentType = { RESULT_ROW_CONTENT_TYPE },
+                ) { result ->
+                    ResultRow(
+                        result = result,
+                        isHighlighted = result == highlighted,
+                        onLaunch = onLaunch,
+                        onShowActions = onShowActions,
+                        icons = icons,
+                        iconStyleKey = iconStyleKey,
+                        badgeCount = badgeCount(result),
+                        modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null),
+                    )
+                }
             }
-            // A favourite is also in the full list, so a row's key names its section as well.
-            items(
-                items = section.results,
-                key = { result -> "${section.kind.name}:${result.id}" },
-                contentType = { RESULT_ROW_CONTENT_TYPE },
-            ) { result ->
-                ResultRow(
-                    result = result,
-                    isHighlighted = result == highlighted,
-                    onLaunch = onLaunch,
-                    onShowActions = onShowActions,
-                    icons = icons,
-                    iconStyleKey = iconStyleKey,
-                    badgeCount = badgeCount(result),
-                    modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null),
+        }
+        if (railJumps.isNotEmpty()) {
+            AlphabetRail(
+                jumps = railJumps,
+                activeLetter = railHint,
+                onLetter = { letter -> railHint = letter },
+                onTouchChange = { touching -> railTouching = touching },
+                onJump = { jump ->
+                    // The header sits just above the first app of the section.
+                    val itemIndex = applicationsHeaderIndex + 1 + jump.rowIndex
+                    scope.launch { listState.scrollToItem(itemIndex) }
+                },
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = RowInset),
+            )
+            railHint?.let { letter ->
+                val colors = LauncherTheme.colors
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(end = RowInset + AlphabetRailWidth + AlphabetHintGap)
+                        .clip(LauncherTheme.shapes.panel)
+                        .background(colors.backgroundSecondary)
+                        .padding(horizontal = AlphabetHintHorizontalPadding, vertical = AlphabetHintVerticalPadding)
+                        .clearAndSetSemantics {},
+                ) {
+                    Text(
+                        text = letter,
+                        style = LauncherTheme.typography.heading,
+                        color = colors.text,
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The alphabet jump rail on the right edge of the Applications list. Touching or dragging it jumps
+ * to the first app of the letter under the finger and reports that letter for the floating hint;
+ * every letter is its own accessibility button.
+ */
+@Composable
+private fun AlphabetRail(
+    jumps: List<AlphabetJump>,
+    activeLetter: String?,
+    onLetter: (String) -> Unit,
+    onTouchChange: (Boolean) -> Unit,
+    onJump: (AlphabetJump) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LauncherTheme.colors
+    val currentOnLetter by rememberUpdatedState(onLetter)
+    val currentOnTouchChange by rememberUpdatedState(onTouchChange)
+    val currentOnJump by rememberUpdatedState(onJump)
+    var railHeightPx by remember { mutableIntStateOf(0) }
+
+    Column(
+        modifier = modifier
+            .onSizeChanged { size -> railHeightPx = size.height }
+            .pointerInput(jumps) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    var lastPicked = -1
+                    fun pickAt(y: Float) {
+                        if (railHeightPx <= 0) return
+                        val index = ((y / railHeightPx) * jumps.size).toInt().coerceIn(0, jumps.size - 1)
+                        if (index == lastPicked) return
+                        lastPicked = index
+                        val jump = jumps[index]
+                        currentOnLetter(jump.letter)
+                        currentOnJump(jump)
+                    }
+                    currentOnTouchChange(true)
+                    pickAt(down.position.y)
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { pointer -> pointer.id == down.id } ?: break
+                            if (!change.pressed) break
+                            pickAt(change.position.y)
+                            change.consume()
+                        }
+                    } finally {
+                        currentOnTouchChange(false)
+                    }
+                }
+            },
+    ) {
+        jumps.forEach { jump ->
+            val description = stringResource(R.string.launcher_alphabet_rail_description, jump.letter)
+            Box(
+                modifier = Modifier
+                    .width(AlphabetRailWidth)
+                    .height(AlphabetLetterHeight)
+                    .clearAndSetSemantics {
+                        contentDescription = description
+                        role = Role.Button
+                        onClick(label = description) {
+                            currentOnLetter(jump.letter)
+                            currentOnJump(jump)
+                            true
+                        }
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = jump.letter,
+                    style = LauncherTheme.typography.accessory,
+                    color = if (activeLetter == jump.letter) colors.accent else colors.textSecondary,
+                    maxLines = 1,
                 )
             }
         }
@@ -283,6 +448,7 @@ private fun ResultList(
 
 private fun sectionTitle(kind: ResultSectionKind): Int = when (kind) {
     ResultSectionKind.Favorites -> R.string.launcher_section_favorites
+    ResultSectionKind.Recent -> R.string.launcher_section_recent
     ResultSectionKind.Suggested -> R.string.launcher_section_suggested
     ResultSectionKind.Applications -> R.string.launcher_section_applications
     ResultSectionKind.Answer -> R.string.launcher_section_answer

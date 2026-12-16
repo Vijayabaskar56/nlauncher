@@ -92,7 +92,7 @@ data class CommandResult(val command: Command) : LauncherResult {
 }
 
 /** In the order the list shows them: [Answer] leads the matches and [Web] follows them. */
-enum class ResultSectionKind { Favorites, Suggested, Applications, Answer, Results, Web }
+enum class ResultSectionKind { Favorites, Recent, Suggested, Applications, Answer, Results, Web }
 
 /** A titled run of rows. The same app can sit in two sections, so rows are keyed by section and id. */
 @Immutable

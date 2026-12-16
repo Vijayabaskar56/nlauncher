@@ -86,6 +86,53 @@ class UsageHistoryTest {
     }
 
     @Test
+    fun recentOrdersByLastLaunchNewestFirst() {
+        val history = UsageHistory()
+            .recordingLaunch("maps", query = "", nowMs = 100)
+            .recordingLaunch("camera", query = "", nowMs = 300)
+            .recordingLaunch("clock", query = "", nowMs = 200)
+
+        assertEquals(listOf("camera", "clock", "maps"), history.recent(nowMs = 400, limit = 4))
+    }
+
+    @Test
+    fun recentIsEmptyUntilSomethingWasLaunched() {
+        assertEquals(emptyList<String>(), UsageHistory().recent(nowMs = NOW, limit = 4))
+    }
+
+    @Test
+    fun recentStopsAtTheLimit() {
+        var history = UsageHistory()
+        for (index in 0 until 6) history = history.recordingLaunch("app $index", query = "", nowMs = 10L + index)
+
+        assertEquals(listOf("app 5", "app 4"), history.recent(nowMs = 100, limit = 2))
+        assertEquals(emptyList<String>(), history.recent(nowMs = 100, limit = 0))
+    }
+
+    @Test
+    fun recentBreaksEqualLastLaunchTimesByFrecencyThenId() {
+        val history = UsageHistory(
+            items = mapOf(
+                "beta" to ItemUsage(launches = 2, lastLaunchedAtMs = 100, frecency = 2.0),
+                "alpha" to ItemUsage(launches = 2, lastLaunchedAtMs = 100, frecency = 2.0),
+                "gamma" to ItemUsage(launches = 1, lastLaunchedAtMs = 100, frecency = 1.0),
+                "never" to ItemUsage(launches = 0, lastLaunchedAtMs = 0, frecency = 0.0),
+            ),
+        )
+
+        assertEquals(listOf("alpha", "beta", "gamma"), history.recent(nowMs = 100, limit = 10))
+    }
+
+    @Test
+    fun recentKeepsANewerLaunchAheadOfAnOlderFavourite() {
+        var history = UsageHistory()
+        for (index in 0 until 10) history = history.recordingLaunch("old favourite", query = "", nowMs = 10L + index)
+        history = history.recordingLaunch("fresh", query = "", nowMs = 1_000)
+
+        assertEquals(listOf("fresh", "old favourite"), history.recent(nowMs = 1_000, limit = 2))
+    }
+
+    @Test
     fun mostUsedFavoursThisWeekOverAMonthAgo() {
         var history = UsageHistory()
         for (day in 30 until 60) history = history.recordingLaunch("calendar", query = "", nowMs = NOW - day * DAY_MS)

@@ -1,5 +1,8 @@
 package com.vijayabaskar.nlauncher.ui
 
+import com.vijayabaskar.nlauncher.search.FoldedText
+import com.vijayabaskar.nlauncher.search.UsageHistory
+import com.vijayabaskar.nlauncher.settings.AppListOrder
 import com.vijayabaskar.nlauncher.settings.AppOverride
 import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.settings.HomeSettings
@@ -8,6 +11,12 @@ import com.vijayabaskar.nlauncher.settings.IconRef
 import kotlin.math.roundToInt
 
 private val filterWordSeparator = Regex("[\\s_]+")
+
+/** Fewer apps than this fit on one screen, so the Applications section has nothing to jump through. */
+internal const val ALPHABET_RAIL_MIN_APPS = 10
+
+/** The rail's last stop collects labels that start with a digit, a symbol or a non-Latin letter. */
+const val ALPHABET_RAIL_SYMBOLS = "#"
 
 /** The result that Go and the Open action launch: the top one, null when there are none. */
 fun <T> launchTarget(results: List<T>): T? = results.firstOrNull()
@@ -20,12 +29,17 @@ fun <T> highlightedResult(query: String, results: List<T>): T? =
     if (query.isBlank()) null else launchTarget(results)
 
 /** The apps that lead the list while nothing is typed. */
-data class HomeGroups<T>(val favorites: List<T>, val suggested: List<T>)
+data class HomeGroups<T>(
+    val favorites: List<T>,
+    val recent: List<T> = emptyList(),
+    val suggested: List<T>,
+)
 
 /**
- * Picks [HomeGroups] out of [items]. Favourites keep the order the user starred them in. Suggested
- * follows [mostUsedIds], skips favourites so no app leads the list twice, and stops at
- * [suggestedLimit]. An id with no item, such as an uninstalled app's, is skipped.
+ * Picks [HomeGroups] out of [items]. Favourites keep the order the user starred them in. Recent
+ * follows [recentIds] newest first, skipping favourites, and stops at [recentLimit]. Suggested
+ * follows [mostUsedIds], skips favourites and recent apps so no app leads the list twice, and stops
+ * at [suggestedLimit]. An id with no item, such as an uninstalled app's, is skipped.
  */
 fun <T> homeGroups(
     items: List<T>,
@@ -33,16 +47,76 @@ fun <T> homeGroups(
     favoriteIds: List<String>,
     mostUsedIds: List<String>,
     suggestedLimit: Int,
+    recentIds: List<String> = emptyList(),
+    recentLimit: Int = 0,
 ): HomeGroups<T> {
     val itemsById = items.associateBy(idOf)
     val favoriteIdSet = favoriteIds.toSet()
-    val suggested = mostUsedIds
+    val favorites = favoriteIds.mapNotNull { id -> itemsById[id] }
+    val recent = recentIds
         .asSequence()
         .filterNot { id -> id in favoriteIdSet }
+        .distinct()
+        .mapNotNull { id -> itemsById[id] }
+        .take(recentLimit.coerceAtLeast(0))
+        .toList()
+    val listedAbove = favoriteIdSet + recent.map(idOf)
+    val suggested = mostUsedIds
+        .asSequence()
+        .filterNot { id -> id in listedAbove }
         .mapNotNull { id -> itemsById[id] }
         .take(suggestedLimit)
         .toList()
-    return HomeGroups(favorites = favoriteIds.mapNotNull { id -> itemsById[id] }, suggested = suggested)
+    return HomeGroups(favorites = favorites, recent = recent, suggested = suggested)
+}
+
+/** The blank-query Applications list in the chosen [order]. Typed results are not affected. */
+fun <T> orderApplications(
+    items: List<T>,
+    idOf: (T) -> String,
+    labelOf: (T) -> String,
+    mostUsedIds: List<String>,
+    order: AppListOrder,
+): List<T> = when (order) {
+    AppListOrder.Alphabetical -> items.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER, labelOf))
+    AppListOrder.ReverseAlphabetical -> items.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER, labelOf).reversed())
+    AppListOrder.MostUsed -> {
+        val itemsById = items.associateBy(idOf)
+        val used = mostUsedIds.distinct().mapNotNull { id -> itemsById[id] }
+        val usedIds = used.mapTo(HashSet(), idOf)
+        val alphabetical = items.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER, labelOf))
+        used + alphabetical.filterNot { item -> idOf(item) in usedIds }
+    }
+}
+
+/** The history ranking and suggestions may use: nothing while [learnFromUsage] is off. */
+fun effectiveUsage(history: UsageHistory, learnFromUsage: Boolean): UsageHistory =
+    if (learnFromUsage) history else UsageHistory()
+
+/** One letter on the alphabet rail and the row in Applications it jumps to. */
+data class AlphabetJump(val letter: String, val rowIndex: Int)
+
+/** The rail letter a label files under: its folded first letter A–Z, or [ALPHABET_RAIL_SYMBOLS]. */
+fun alphabetRailLetter(label: String): String {
+    val first = FoldedText.of(label).text.firstOrNull { char -> !char.isWhitespace() }
+    val letter = first?.uppercaseChar()
+    return if (letter != null && letter in 'A'..'Z') letter.toString() else ALPHABET_RAIL_SYMBOLS
+}
+
+/**
+ * The alphabet rail for an ordered Applications list: each letter present in [labels], A–Z then
+ * [ALPHABET_RAIL_SYMBOLS], with the index of its first row. Empty when the list is too short to
+ * have anything to jump through.
+ */
+fun alphabetJumps(labels: List<String>): List<AlphabetJump> {
+    if (labels.size < ALPHABET_RAIL_MIN_APPS) return emptyList()
+    val firstRowByLetter = LinkedHashMap<String, Int>()
+    labels.forEachIndexed { index, label ->
+        firstRowByLetter.getOrPut(alphabetRailLetter(label)) { index }
+    }
+    val letters = ('A'..'Z').map(Char::toString).filter { letter -> letter in firstRowByLetter } +
+        listOf(ALPHABET_RAIL_SYMBOLS).filter { symbol -> symbol in firstRowByLetter }
+    return letters.map { letter -> AlphabetJump(letter, firstRowByLetter.getValue(letter)) }
 }
 
 /**
