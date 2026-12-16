@@ -100,6 +100,11 @@ private val AlphabetHintHorizontalPadding = 14.dp
 private val AlphabetHintVerticalPadding = 8.dp
 private const val AlphabetHintVisibleMs = 600L
 
+/** Whether the gesture on a result row passed touch slop before lifting. */
+private class DragSlopGuard {
+    var dragged = false
+}
+
 /**
  * Where result rows get their icons: a memory lookup cheap enough to call while composing, the
  * icon a row showed last, and a load for a miss. Build one per icon style, so rows can skip
@@ -491,6 +496,9 @@ private fun ResultRow(
     val metrics = LauncherTheme.metrics
     val actionsLabel = stringResource(R.string.launcher_show_actions)
     val openLabel = stringResource(launchVerb(result))
+    // A drag must not count as a tap, and the list still scrolls vertically, so this watches
+    // travel past touch slop without consuming and the click handler refuses a dragged gesture.
+    val dragGuard = remember { DragSlopGuard() }
 
     Row(
         modifier = modifier
@@ -498,6 +506,19 @@ private fun ResultRow(
             .height(metrics.rowHeight)
             .clip(LauncherTheme.shapes.row)
             .then(if (isHighlighted) Modifier.background(colors.selection) else Modifier)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    dragGuard.dragged = false
+                    val touchSlop = viewConfiguration.touchSlop
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if ((change.position - down.position).getDistance() > touchSlop) dragGuard.dragged = true
+                        if (!change.pressed) break
+                    }
+                }
+            }
             .combinedClickable(
                 interactionSource = null,
                 indication = selectionIndication(),
@@ -505,7 +526,7 @@ private fun ResultRow(
                 onClickLabel = openLabel,
                 onLongClickLabel = actionsLabel,
                 onLongClick = { onShowActions(result) },
-                onClick = { onLaunch(result) },
+                onClick = { if (!dragGuard.dragged) onLaunch(result) },
             )
             .semantics {
                 // Only the Go target is marked; "not selected" on every other row would be noise.
