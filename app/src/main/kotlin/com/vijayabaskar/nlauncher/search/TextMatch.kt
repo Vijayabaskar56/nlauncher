@@ -14,7 +14,11 @@ internal enum class MatchClass {
     /** It appears inside the text: "me" in "Camera". */
     Substring,
 
-    /** Its letters appear in the text in order: "clc" in "Calculator". */
+    /**
+     * Its letters appear in order, either all inside one word ("ma" in "Camera") or starting a
+     * word and keeping each later letter in its word or at a word start ("clc" in "Calculator",
+     * "gmaps" in "Google Maps"). Letters never land midway into another word.
+     */
     Subsequence,
 
     /** It is one substituted, missing, extra or swapped letter away from the start of a word: "camrea" for "Camera". */
@@ -72,16 +76,28 @@ private fun FoldedText.acronymRanges(word: String): IntArray? {
     return ranges
 }
 
-/** The letters of [word] found in order, earliest first, with neighbouring letters joined into one range. */
+/**
+ * The letters of [word] found in order, with neighbouring letters joined into one range.
+ *
+ * A match starts at a word start, and each later letter either continues its word or starts a
+ * word, so "gmaps" matches "Google Maps". A match wholly inside one word may begin anywhere in
+ * it, so "ma" still matches "Camera". Every alignment is searched rather than taking the
+ * earliest matching letter, because that letter can strand the rest: "caple" in "Cat Apple"
+ * must skip the "a" in "Cat" to reach "Apple".
+ */
 private fun FoldedText.subsequenceRanges(word: String): IntArray? {
-    val positions = IntArray(word.length)
-    var searchFrom = 0
-    for ((letterIndex, letter) in word.withIndex()) {
-        val position = text.indexOf(letter, searchFrom)
-        if (position < 0) return null
-        positions[letterIndex] = position
-        searchFrom = position + 1
+    val atWordStart = BooleanArray(text.length)
+    for (start in wordStarts) atWordStart[start] = true
+    val wordOf = IntArray(text.length) { NO_WORD }
+    var wordIndex = NO_WORD
+    for (position in text.indices) {
+        if (atWordStart[position]) wordIndex++
+        if (text[position].isLetterOrDigit()) wordOf[position] = wordIndex
     }
+
+    val positions = alignPositions(word, wordOf, atWordStart, startAtWordStart = true, jumpToWordStarts = true)
+        ?: alignPositions(word, wordOf, atWordStart, startAtWordStart = false, jumpToWordStarts = false)
+        ?: return null
 
     val ranges = ArrayList<Int>(word.length * 2)
     var runStart = positions[0]
@@ -94,6 +110,81 @@ private fun FoldedText.subsequenceRanges(word: String): IntArray? {
     }
     return ranges.toIntArray()
 }
+
+/**
+ * Where each letter of [word] can go in this text, earliest first, or null when no alignment
+ * finishes. [canFinish] marks the positions from which the remaining letters still match; the
+ * first position is then the earliest that can finish, and each next one the earliest that can.
+ */
+private fun FoldedText.alignPositions(
+    word: String,
+    wordOf: IntArray,
+    atWordStart: BooleanArray,
+    startAtWordStart: Boolean,
+    jumpToWordStarts: Boolean,
+): IntArray? {
+    val lastLetter = word.length - 1
+    val canFinish = Array(word.length) { BooleanArray(text.length) }
+    val lastRow = canFinish[lastLetter]
+    for (position in text.indices) {
+        lastRow[position] = wordOf[position] != NO_WORD && text[position] == word[lastLetter]
+    }
+    for (letterIndex in lastLetter - 1 downTo 0) {
+        val letter = word[letterIndex]
+        val nextRow = canFinish[letterIndex + 1]
+        val row = canFinish[letterIndex]
+        for (position in text.indices) {
+            if (wordOf[position] == NO_WORD || text[position] != letter) continue
+            for (nextPosition in position + 1 until text.length) {
+                if (!nextRow[nextPosition]) continue
+                if (allowsStep(position, nextPosition, wordOf, atWordStart, jumpToWordStarts)) {
+                    row[position] = true
+                    break
+                }
+            }
+        }
+    }
+
+    val firstRow = canFinish[0]
+    var firstPosition = NO_WORD
+    for (position in text.indices) {
+        if (firstRow[position] && (!startAtWordStart || atWordStart[position])) {
+            firstPosition = position
+            break
+        }
+    }
+    if (firstPosition == NO_WORD) return null
+
+    val positions = IntArray(word.length)
+    positions[0] = firstPosition
+    for (letterIndex in 1..lastLetter) {
+        val previous = positions[letterIndex - 1]
+        val row = canFinish[letterIndex]
+        var nextPosition = NO_WORD
+        for (position in previous + 1 until text.length) {
+            if (row[position] && allowsStep(previous, position, wordOf, atWordStart, jumpToWordStarts)) {
+                nextPosition = position
+                break
+            }
+        }
+        if (nextPosition == NO_WORD) return null
+        positions[letterIndex] = nextPosition
+    }
+    return positions
+}
+
+private fun allowsStep(
+    previous: Int,
+    next: Int,
+    wordOf: IntArray,
+    atWordStart: BooleanArray,
+    jumpToWordStarts: Boolean,
+): Boolean {
+    if (jumpToWordStarts && atWordStart[next]) return true
+    return wordOf[next] == wordOf[previous]
+}
+
+private const val NO_WORD = -1
 
 /**
  * Where a typo match of [word] that begins at [start] ends, or -1 when the text there is more than
