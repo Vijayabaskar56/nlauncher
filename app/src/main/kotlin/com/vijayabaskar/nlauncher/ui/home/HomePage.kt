@@ -12,8 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.constrainHeight
-import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.homegrid.CellRect
@@ -197,12 +195,11 @@ internal fun HomePage(
             val rect = placements[index]
             val itemWidth = metrics.widgetWidth(rect.spanX).dp.toPx().roundToInt()
             val itemHeight = metrics.widgetHeight(rect.spanY).dp.toPx().roundToInt()
-            measurable.measure(
-                Constraints.fixed(
-                    width = constraints.constrainWidth(itemWidth),
-                    height = constraints.constrainHeight(itemHeight),
-                ),
-            )
+            // The pager passes a fixed-size page, so constrainWidth would clamp up to the page's
+            // minimum size and every tile would fill the page; clamp only against the maximum.
+            val childWidth = itemWidth.coerceAtMost(constraints.maxWidth)
+            val childHeight = itemHeight.coerceAtMost(constraints.maxHeight)
+            measurable.measure(Constraints.fixed(width = childWidth, height = childHeight))
         }
         layout(width, height) {
             placeables.forEachIndexed { index, placeable ->
