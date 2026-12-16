@@ -62,8 +62,8 @@ private const val PICKER_CACHE_HEAP_DIVISOR = 16
 
 /** Icons drawn at once. More threads mostly queue on the same AssetManager lock. */
 private const val RENDER_PARALLELISM = 4
-/** Room for a few styles of every app's row icon. */
-private const val ICON_DISK_MAX_BYTES = 48L * 1024 * 1024
+/** Room for every app at both the grid and row size, so one style does not evict the other. */
+private const val ICON_DISK_MAX_BYTES = 64L * 1024 * 1024
 
 /** Room for every icon of a pack the size of Lawnicons, at a few kilobytes each as PNG. */
 private const val PICKER_ICON_DISK_MAX_BYTES = 64L * 1024 * 1024
