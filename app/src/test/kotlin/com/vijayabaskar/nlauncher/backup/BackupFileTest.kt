@@ -326,4 +326,29 @@ class BackupFileTest {
             backupFileName(LocalDateTime.of(2026, 12, 15, 14, 32)),
         )
     }
+
+    @Test
+    fun aVersionOneBackupFixtureWithoutTilesStillDecodes() {
+        val fixture = """
+            {"format":"nlauncher-backup","formatVersion":1,"createdAtMs":1797250800000,"appVersion":"0.1.0",
+             "settings":{"theme":{"mode":"Dark"},"favoriteApps":["app/one","app/two"],
+                         "home":{"showClock":false,
+                                 "widgets":[{"appWidgetId":7,"provider":"com.example/.Widget","heightDp":200}],
+                                 "gestures":{"PullDown":"QuickSettings"}}}}
+        """.trimIndent()
+
+        val backup = readOrFail(fixture)
+
+        assertEquals(1, BACKUP_FORMAT_VERSION)
+        assertEquals(ThemeMode.Dark, backup.settings.theme.mode)
+        assertEquals(listOf("app/one", "app/two"), backup.settings.favoriteApps)
+        assertEquals(false, backup.settings.home.showClock)
+        assertEquals(
+            listOf(PlacedWidget(appWidgetId = 7, provider = "com.example/.Widget", heightDp = 200)),
+            backup.settings.home.widgets,
+        )
+        assertEquals(mapOf(HomeGesture.PullDown to GestureAction.QuickSettings), backup.settings.home.gestures)
+        assertEquals(null, backup.settings.home.tiles)
+        assertEquals(0, backup.leftOutEntries)
+    }
 }

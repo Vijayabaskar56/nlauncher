@@ -1,6 +1,7 @@
 package com.vijayabaskar.nlauncher.settings
 
 import com.vijayabaskar.nlauncher.commands.SearchEngine
+import com.vijayabaskar.nlauncher.homegrid.normalized
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
@@ -22,6 +23,8 @@ private const val SEARCH_ENGINE_KEY = "searchEngine"
 private const val HOME_KEY = "home"
 private const val WIDGETS_KEY = "widgets"
 private const val GESTURES_KEY = "gestures"
+private const val TILES_KEY = "tiles"
+private const val LAYOUT_KEY = "layout"
 
 private val appIdList = ListSerializer(String.serializer())
 
@@ -89,7 +92,10 @@ object SettingsJson {
         )
     }
 
-    /** Widgets and gestures are kept entry by entry, so one this build cannot read costs only itself. */
+    /**
+     * Widgets, tiles and gestures are kept entry by entry, so one this build cannot read costs
+     * only itself. Layout is kept field by field for the same reason.
+     */
     private fun salvageHome(homeObject: JsonObject): HomeSettings {
         val widgets = (homeObject[WIDGETS_KEY] as? JsonArray)
             ?.mapNotNull { element -> decodeOrNull(PlacedWidget.serializer(), element) }
@@ -101,8 +107,19 @@ object SettingsJson {
             }
             ?.toMap()
             .orEmpty()
-        val otherFields = JsonObject(homeObject - WIDGETS_KEY - GESTURES_KEY)
-        return salvageFields(otherFields, HomeSettings.serializer()).copy(widgets = widgets, gestures = gestures)
+        // Kept null when the document has no tiles array, so the dock still seeds on first read.
+        val tiles = (homeObject[TILES_KEY] as? JsonArray)
+            ?.mapNotNull { element -> decodeOrNull(HomeTile.serializer(), element) }
+        val layout = (homeObject[LAYOUT_KEY] as? JsonObject)
+            ?.let { layoutObject -> salvageFields(layoutObject, HomeLayout.serializer()) }
+            ?: HomeLayout()
+        val otherFields = JsonObject(homeObject - WIDGETS_KEY - GESTURES_KEY - TILES_KEY - LAYOUT_KEY)
+        return salvageFields(otherFields, HomeSettings.serializer()).copy(
+            widgets = widgets,
+            gestures = gestures,
+            tiles = tiles,
+            layout = layout,
+        )
     }
 
     private fun salvageTheme(themeObject: JsonObject): ThemeSettings {
@@ -129,22 +146,46 @@ object SettingsJson {
 }
 
 /** Pulls every number back into the range the screens and theme were built for. */
-fun LauncherSettings.sanitized(): LauncherSettings = copy(
-    theme = theme.sanitized(),
+fun LauncherSettings.sanitized(): LauncherSettings {
     // A list key must be unique, and a favourite listed twice would be drawn twice.
-    favoriteApps = favoriteApps.distinct(),
-    appTags = appTags
-        .mapValues { (_, tags) -> tags.map(String::trim).filter(String::isNotEmpty).distinct() }
-        .filterValues { tags -> tags.isNotEmpty() },
-    home = home.sanitized(),
-)
+    val favorites = favoriteApps.distinct()
+    return copy(
+        theme = theme.sanitized(),
+        favoriteApps = favorites,
+        appTags = appTags
+            .mapValues { (_, tags) -> tags.map(String::trim).filter(String::isNotEmpty).distinct() }
+            .filterValues { tags -> tags.isNotEmpty() },
+        home = home.sanitized(favorites),
+    )
+}
 
-private fun HomeSettings.sanitized(): HomeSettings = copy(
-    // A widget id names one view, and a list key must be unique.
-    widgets = widgets
-        .filter { widget -> widget.provider.isNotBlank() }
-        .distinctBy { widget -> widget.appWidgetId }
-        .map { widget -> widget.copy(heightDp = widget.heightDp.coerceIn(PlacedWidget.MIN_HEIGHT_DP, PlacedWidget.MAX_HEIGHT_DP)) },
+private fun HomeSettings.sanitized(favoriteApps: List<String>): HomeSettings {
+    val keptLayout = layout.sanitized()
+    val clamped = copy(
+        pageCount = pageCount.coerceIn(1, HomeSettings.MAX_PAGES),
+        layout = keptLayout,
+        // A widget id names one view, and a list key must be unique.
+        widgets = widgets
+            .filter { widget -> widget.provider.isNotBlank() }
+            .distinctBy { widget -> widget.appWidgetId }
+            .map { widget ->
+                widget.copy(
+                    heightDp = widget.heightDp.coerceIn(PlacedWidget.MIN_HEIGHT_DP, PlacedWidget.MAX_HEIGHT_DP),
+                    page = widget.page.coerceIn(0, HomeSettings.MAX_PAGES - 1),
+                    spanX = widget.spanX.coerceIn(1, keptLayout.columns),
+                    spanY = widget.spanY.coerceIn(1, keptLayout.rows),
+                )
+            },
+    )
+    return clamped.normalized(favoriteApps)
+}
+
+private fun HomeLayout.sanitized(): HomeLayout = copy(
+    columns = columns.coerceIn(HomeLayout.MIN_COLUMNS, HomeLayout.MAX_COLUMNS),
+    rows = rows.coerceIn(HomeLayout.MIN_ROWS, HomeLayout.MAX_ROWS),
+    // Nearest step inside the range, so a hand-edited value still lands on a slider stop.
+    iconScalePercent = (iconScalePercent.coerceIn(HomeLayout.MIN_ICON_SCALE, HomeLayout.MAX_ICON_SCALE) +
+        HomeLayout.ICON_SCALE_STEP / 2) / HomeLayout.ICON_SCALE_STEP * HomeLayout.ICON_SCALE_STEP,
 )
 
 private fun ThemeSettings.sanitized(): ThemeSettings = copy(

@@ -3,25 +3,93 @@ package com.vijayabaskar.nlauncher.settings
 import kotlinx.serialization.Serializable
 
 /**
- * What the launcher shows above its list while nothing is typed, and what its gestures do. Plain
- * Kotlin with no Android imports, like the rest of the settings.
+ * How the home screen is laid out and what its gestures do. Plain Kotlin with no Android
+ * imports, like the rest of the settings.
  */
 @Serializable
 data class HomeSettings(
+    /** The clock row at the top of page 0. */
     val showClock: Boolean = true,
-    /** A card with the playing track and its controls. Needs notification access. */
+    /** The media card row at the top of page 0. */
     val showMedia: Boolean = true,
     /** A count on an app's icon while it has notifications. Needs notification access. */
     val showBadges: Boolean = true,
-    /** App widgets, top to bottom. */
+    /** Flat, as before: BackupFile counts this array and old builds still restore it as a stack. */
     val widgets: List<PlacedWidget> = emptyList(),
     /** Only the gestures the user changed. Read through [actionFor], which fills in the defaults. */
     val gestures: Map<HomeGesture, GestureAction> = emptyMap(),
+    /** Pages side by side, 1..MAX_PAGES. Page 0 is home and is never removed. */
+    val pageCount: Int = 1,
+    val layout: HomeLayout = HomeLayout(),
+    /**
+     * Null until this build first lays home out; then the dock is seeded once from favoriteApps.
+     * The empty list is a real layout with an empty dock, not a missing one.
+     */
+    val tiles: List<HomeTile>? = null,
 ) {
     fun actionFor(gesture: HomeGesture): GestureAction = gestures[gesture] ?: gesture.defaultAction
+
+    companion object {
+        const val MAX_PAGES = 8
+    }
 }
 
-/** One app widget on the home list. */
+/** The grid and icon sizing of the home pages. */
+@Serializable
+data class HomeLayout(
+    val columns: Int = 4,
+    val rows: Int = 5,
+    /** Percent of [BASE_ICON_DP], in steps of [ICON_SCALE_STEP]. */
+    val iconScalePercent: Int = 100,
+    val showLabels: Boolean = true,
+) {
+    companion object {
+        const val MIN_COLUMNS = 3
+        const val MAX_COLUMNS = 6
+        const val MIN_ROWS = 4
+        const val MAX_ROWS = 7
+        const val MIN_ICON_SCALE = 80
+        const val MAX_ICON_SCALE = 120
+        const val ICON_SCALE_STEP = 5
+        const val BASE_ICON_DP = 48
+    }
+}
+
+@Serializable
+enum class TileKind { App, Folder }
+
+/**
+ * One 1x1 icon on a page or in the dock. [kind], [page], [x] and [y] have no default, so a bad
+ * or unknown one drops only this entry when the settings are salvaged.
+ */
+@Serializable
+data class HomeTile(
+    val kind: TileKind,
+    /** The page, or [DOCK_PAGE] for the dock. */
+    val page: Int,
+    val x: Int,
+    val y: Int,
+    /** App: the installed app's id ("<component>@<userSerial>"). */
+    val appId: String? = null,
+    /** Folder: the folder's apps and title. */
+    val folder: HomeFolder? = null,
+) {
+    companion object {
+        const val DOCK_PAGE = -1
+    }
+}
+
+@Serializable
+data class HomeFolder(
+    /** Stable, caller-supplied id; a folder tile's identity. */
+    val id: String,
+    /** Null or blank shows "Folder". */
+    val title: String? = null,
+    /** Ordered and distinct; persisted size is at least 2. */
+    val appIds: List<String>,
+)
+
+/** One app widget on a home page. */
 @Serializable
 data class PlacedWidget(
     /** The id the system gave this widget. It is only valid while the system still holds it. */
@@ -31,28 +99,37 @@ data class PlacedWidget(
      * can be set up again after a restore or after the launcher's data was cleared.
      */
     val provider: String,
+    /** Kept for old builds, which stack widgets by height; synced to [spanY] on every resize. */
     val heightDp: Int = DEFAULT_HEIGHT_DP,
+    val page: Int = 0,
+    /** [UNPLACED]: a legacy widget, laid out on first read. */
+    val x: Int = UNPLACED,
+    val y: Int = UNPLACED,
+    val spanX: Int = 1,
+    val spanY: Int = 1,
 ) {
     companion object {
         const val DEFAULT_HEIGHT_DP = 160
         const val MIN_HEIGHT_DP = 56
         const val MAX_HEIGHT_DP = 640
+        const val UNPLACED = -1
     }
 }
 
-/** A gesture on the launcher's own screen. Rows keep their tap and long press. */
+/**
+ * A gesture on a home page. [PullDown] keeps its key so its stored value survives, now read as
+ * "Swipe down"; [SwipeUp] is the new search default.
+ */
 @Serializable
 enum class HomeGesture(val defaultAction: GestureAction) {
-    /** A pull down on the list while it rests at its top. */
+    /** A swipe down anywhere on a home page. */
     PullDown(GestureAction.Notifications),
-    SwipeLeft(GestureAction.None),
-    SwipeRight(GestureAction.None),
-
-    /** On empty space, off the rows. */
+    /** A swipe up anywhere on a home page. */
+    SwipeUp(GestureAction.OpenSearch),
+    /** On empty space of a page. */
     DoubleTap(GestureAction.None),
-
-    /** On empty space, off the rows. */
-    LongPress(GestureAction.LauncherSettings),
+    /** On empty space of a page. */
+    LongPress(GestureAction.HomeMenu),
 }
 
 /** What a gesture does. Only [LockScreen] needs access the user must grant. */
@@ -65,4 +142,6 @@ enum class GestureAction {
 
     /** Turns the screen off and locks the phone. Needs the launcher's accessibility service. */
     LockScreen,
+    OpenSearch,
+    HomeMenu,
 }

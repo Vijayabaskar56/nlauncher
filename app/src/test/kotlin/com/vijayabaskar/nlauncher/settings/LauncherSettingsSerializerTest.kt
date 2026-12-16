@@ -7,6 +7,7 @@ import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 
@@ -42,6 +43,18 @@ class LauncherSettingsSerializerTest {
             showBadges = false,
             widgets = listOf(PlacedWidget(appWidgetId = 7, provider = "com.example/.Widget", heightDp = 200)),
             gestures = mapOf(HomeGesture.PullDown to GestureAction.QuickSettings, HomeGesture.DoubleTap to GestureAction.LockScreen),
+            pageCount = 2,
+            layout = HomeLayout(columns = 5, rows = 6, iconScalePercent = 110, showLabels = false),
+            tiles = listOf(
+                HomeTile(kind = TileKind.App, page = 0, x = 1, y = 2, appId = "app/two"),
+                HomeTile(
+                    kind = TileKind.Folder,
+                    page = 1,
+                    x = 0,
+                    y = 0,
+                    folder = HomeFolder(id = "folder-1", title = "Work", appIds = listOf("app/one", "app/two")),
+                ),
+            ),
         ),
     )
 
@@ -231,9 +244,85 @@ class LauncherSettingsSerializerTest {
         val home = HomeSettings(gestures = mapOf(HomeGesture.PullDown to GestureAction.None))
 
         assertEquals(GestureAction.None, home.actionFor(HomeGesture.PullDown))
-        assertEquals(GestureAction.LauncherSettings, home.actionFor(HomeGesture.LongPress))
+        assertEquals(GestureAction.HomeMenu, home.actionFor(HomeGesture.LongPress))
         assertEquals(GestureAction.Notifications, HomeSettings().actionFor(HomeGesture.PullDown))
+        assertEquals(GestureAction.OpenSearch, HomeSettings().actionFor(HomeGesture.SwipeUp))
         assertEquals(GestureAction.None, HomeSettings().actionFor(HomeGesture.DoubleTap))
+    }
+
+    @Test
+    fun missingTilesStaysNullSoTheDockSeedsOnce() {
+        assertNull(read("""{"home":{}}""").home.tiles)
+        assertEquals(emptyList<HomeTile>(), read("""{"home":{"tiles":[]}}""").home.tiles)
+    }
+
+    @Test
+    fun salvageDropsOnlyTheUnreadableTileAndKeepsTheRestOfHome() {
+        val settings = read(
+            """
+            {"home":{"showClock":false,"widgets":[{"appWidgetId":2,"provider":"a/b"}],
+                     "tiles":[{"kind":"App","page":0,"x":0,"y":1,"appId":"a/b"},
+                              {"kind":"Sticker","page":0,"x":1,"y":1},
+                              {"kind":"App","x":2,"y":1},
+                              {"kind":"Folder","page":0,"x":2,"y":1,"folder":{"id":"f1","appIds":["a","b"]}}]}}
+            """.trimIndent(),
+        )
+
+        assertEquals(false, settings.home.showClock)
+        assertEquals(listOf(2), settings.home.widgets.map { it.appWidgetId })
+        assertEquals(
+            listOf(
+                HomeTile(kind = TileKind.App, page = 0, x = 0, y = 1, appId = "a/b"),
+                HomeTile(kind = TileKind.Folder, page = 0, x = 2, y = 1, folder = HomeFolder(id = "f1", appIds = listOf("a", "b"))),
+            ),
+            settings.home.tiles,
+        )
+    }
+
+    @Test
+    fun layoutIsSalvagedFieldByFieldAndClamped() {
+        val settings = read(
+            """{"home":{"showClock":false,"layout":{"columns":"wide","rows":99,"iconScalePercent":118,"showLabels":false}}}""",
+        )
+
+        assertEquals(false, settings.home.showClock)
+        assertEquals(HomeLayout(columns = 4, rows = 7, iconScalePercent = 120, showLabels = false), settings.home.layout)
+    }
+
+    @Test
+    fun pageCountWidgetPageAndSpansAreClamped() {
+        val settings = read(
+            """{"home":{"pageCount":99,"layout":{"columns":2,"rows":20},
+                 "widgets":[{"appWidgetId":1,"provider":"a/b","page":-4,"spanX":9,"spanY":0}]}}""",
+        )
+
+        assertEquals(HomeSettings.MAX_PAGES, settings.home.pageCount)
+        assertEquals(HomeLayout(columns = 3, rows = 7), settings.home.layout)
+        val widget = settings.home.widgets.single()
+        assertEquals(0, widget.page)
+        assertEquals(3, widget.spanX)
+        assertEquals(1, widget.spanY)
+    }
+
+    @Test
+    fun oldSidewaysGesturesAreDroppedAlone() {
+        val settings = read(
+            """
+            {"home":{"showClock":false,
+                     "widgets":[{"appWidgetId":1,"provider":"a/b"}],
+                     "gestures":{"PullDown":"QuickSettings","SwipeLeft":"Notifications","SwipeRight":"QuickSettings","SwipeUp":"QuickSettings"}}}
+            """.trimIndent(),
+        )
+
+        assertEquals(false, settings.home.showClock)
+        assertEquals(1, settings.home.widgets.size)
+        assertEquals(
+            mapOf(
+                HomeGesture.PullDown to GestureAction.QuickSettings,
+                HomeGesture.SwipeUp to GestureAction.QuickSettings,
+            ),
+            settings.home.gestures,
+        )
     }
 
     @Test
