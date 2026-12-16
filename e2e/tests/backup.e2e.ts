@@ -218,7 +218,6 @@ test('a bare settings document is refused and changes nothing', async ({ app, de
 });
 
 test('a saved widget comes back on Home after a restore', async ({ app, device, screen }) => {
-  test.skip('waits on the Home grid UI');
   await startFresh(app, screen);
   await addSearchWidget(app, screen);
   await goHome(app, screen);
@@ -234,7 +233,7 @@ test('a saved widget comes back on Home after a restore', async ({ app, device, 
   await searchField(screen).fill('widgets');
   await screen.getByText('Widgets').tap();
   await screen.getByLabel(`Remove ${SEARCH_WIDGET}`).tap();
-  await expect(screen.getByText('No widgets on the home list yet')).toBeVisible();
+  await expect(screen.getByText('No widgets on the home pages yet')).toBeVisible();
   await app.back();
   await goHome(app, screen);
   await expect(screen.getByLabel(SEARCH_WIDGET)).toHaveCount(0);

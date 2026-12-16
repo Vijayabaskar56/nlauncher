@@ -106,6 +106,8 @@ export async function goHome(app: App, screen: Screen): Promise<void> {
     await app.back();
     await expect(button).toBeVisible({ timeout: 20_000 });
   }
+  // Wait out Search's exit transition so its field and rows are not matched on Home.
+  await expect(searchField(screen)).toHaveCount(0, { timeout: 20_000 });
 }
 
 /** Lets the launcher bind widgets without the system's prompt, which a test cannot answer reliably. */
@@ -121,12 +123,16 @@ export function launcherWidgetIds(): number {
 }
 
 /**
- * A result row's title. Rows are unnamed buttons holding two texts, the
- * label and the kind ("Application", "Shortcut", "Setting"); tapping the
- * label taps the row.
+ * A result row's title. Rows are unnamed buttons holding the label and the
+ * kind ("Application", "Shortcut", "Setting"); the web search row also holds
+ * the query as its title, so it is left out. Tapping the locator taps the row.
  */
 export function rowTitle(screen: Screen, label: string) {
-  return screen.getByText(label);
+  const title = new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+  return screen
+    .getByRole('button')
+    .filter({ hasText: title })
+    .filter({ hasNotText: /^Web search$/ });
 }
 
 /**

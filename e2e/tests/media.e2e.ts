@@ -108,7 +108,6 @@ async function playInChrome(app: App, screen: Screen, url: string): Promise<void
 }
 
 test('the media card shows what plays on Home, drives the player and leaves when it stops', async ({ app, screen }) => {
-  test.skip('waits on the Home grid UI');
   emulatorShell('am', 'force-stop', CHROME);
   const url = await servePage();
   await startFresh(app, screen);

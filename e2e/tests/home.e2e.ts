@@ -31,6 +31,8 @@ afterEach(() => {
 
 /** Long-presses empty Home space to open the Home menu. */
 async function openHomeMenu(screen: Screen): Promise<void> {
+  // Let a preceding pager fling finish; its scrollable consumes the touch that stops it.
+  await new Promise((resolve) => setTimeout(resolve, 300));
   const point = { x: '50%', y: '45%' };
   await screen.swipe({ from: point, to: point, duration: 900 });
 }
@@ -45,6 +47,7 @@ async function addPage(screen: Screen): Promise<void> {
 test('the launcher opens on Home with no search field or keyboard', async ({ app, device, screen }) => {
   await startHome(app, device, screen);
   await expect(openSearchButton(screen)).toBeVisible();
+  await expect(screen.getByLabel('Open search')).toBeVisible();
   await expect(searchField(screen)).toHaveCount(0);
   expect(await device.isKeyboardShown()).toBe(false);
 });
@@ -103,7 +106,6 @@ test('the Home key while Search is open returns to Home', async ({ app, device, 
 });
 
 test('swiping up on Home opens Search with the keyboard shown', async ({ app, device, screen }) => {
-  test.skip('waits on the Home grid UI');
   await startHome(app, device, screen);
   await screen.swipe({ from: { x: '50%', y: '70%' }, to: { x: '50%', y: '35%' }, duration: 300 });
 
@@ -113,7 +115,6 @@ test('swiping up on Home opens Search with the keyboard shown', async ({ app, de
 });
 
 test('a page swipe moves to page 2 and the indicator says "Page 2 of 2"', async ({ app, device, screen }) => {
-  test.skip('waits on the Home grid UI');
   await startHome(app, device, screen);
   await addPage(screen);
 
@@ -123,7 +124,6 @@ test('a page swipe moves to page 2 and the indicator says "Page 2 of 2"', async 
 });
 
 test('an app added to Home from search becomes a tile that launches it', async ({ app, device, screen }) => {
-  test.skip('waits on the Home grid UI');
   await startFresh(app, screen);
   await searchField(screen).fill('chrome');
   await expect(screen.getByRole('button', 'Open Chrome')).toBeVisible();
@@ -141,7 +141,6 @@ test('an app added to Home from search becomes a tile that launches it', async (
 });
 
 test('a widget added on page 2 is still on page 2 after a restart', async ({ app, device, screen }) => {
-  test.skip('waits on the Home grid UI');
   grantBind();
   await startHome(app, device, screen);
   await addPage(screen);
@@ -166,7 +165,6 @@ test('dropping an app on another makes a folder that opens, launches and closes 
   device,
   screen,
 }) => {
-  test.skip('waits on the Home grid UI');
   await startHome(app, device, screen);
   for (const label of ['Chrome', 'Files']) {
     await openSearch(screen);

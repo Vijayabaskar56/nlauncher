@@ -28,7 +28,6 @@ function pause(ms: number): Promise<void> {
 }
 
 test('a swipe down from the top of Home opens the notification shade', async ({ app, device, screen }) => {
-  test.skip('waits on the Home grid UI');
   await startHome(app, device, screen);
   const box = await clock(screen).boundingBox();
   if (!box) throw new Error('The clock has no bounds on screen');
@@ -45,7 +44,6 @@ test('a long press on empty Home space opens the Home menu, whose Settings opens
   device,
   screen,
 }) => {
-  test.skip('waits on the Home grid UI');
   await startHome(app, device, screen);
   const point = { x: '50%', y: '50%' };
   await screen.swipe({ from: point, to: point, duration: 900 });

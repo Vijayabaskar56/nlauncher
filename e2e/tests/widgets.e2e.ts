@@ -23,7 +23,6 @@ async function addSearchWidget(app: App, screen: Screen): Promise<void> {
 }
 
 test('a widget added in settings shows on Home', async ({ app, screen }) => {
-  test.skip('waits on the Home grid UI');
   await startFresh(app, screen);
   await addSearchWidget(app, screen);
   await goHome(app, screen);
@@ -33,7 +32,6 @@ test('a widget added in settings shows on Home', async ({ app, screen }) => {
 });
 
 test('a removed widget leaves Home and frees its id', async ({ app, screen }) => {
-  test.skip('waits on the Home grid UI');
   await startFresh(app, screen);
   await addSearchWidget(app, screen);
   await goHome(app, screen);
@@ -42,7 +40,7 @@ test('a removed widget leaves Home and frees its id', async ({ app, screen }) =>
   await openSearch(screen);
   await openWidgetSettings(screen);
   await screen.getByLabel(`Remove ${SEARCH_WIDGET}`).tap();
-  await expect(screen.getByText('No widgets on the home list yet')).toBeVisible();
+  await expect(screen.getByText('No widgets on the home pages yet')).toBeVisible();
   await app.back();
   await goHome(app, screen);
 
@@ -51,7 +49,6 @@ test('a removed widget leaves Home and frees its id', async ({ app, screen }) =>
 });
 
 test('a widget stays on Home while a search query is typed and cleared', async ({ app, screen }) => {
-  test.skip('waits on the Home grid UI');
   await startFresh(app, screen);
   await addSearchWidget(app, screen);
   await goHome(app, screen);
