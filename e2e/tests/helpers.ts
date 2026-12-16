@@ -50,8 +50,7 @@ export function searchField(screen: Screen) {
 
 /** Home's always-visible Search entry; its presence also marks the Home surface. */
 export function openSearchButton(screen: Screen) {
-  // The button's label is exposed on its child group, not on the Role.Button node itself.
-  return screen.getByLabel(OPEN_SEARCH_BUTTON);
+  return screen.getByRole('button', OPEN_SEARCH_BUTTON);
 }
 
 /** Taps Home's Search button and waits for the Search surface to finish loading. */

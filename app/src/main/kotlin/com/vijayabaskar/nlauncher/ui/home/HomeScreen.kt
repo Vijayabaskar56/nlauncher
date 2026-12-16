@@ -67,7 +67,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -979,7 +978,7 @@ private fun HomeSearchButton(onClick: () -> Unit, modifier: Modifier = Modifier)
                 role = Role.Button,
                 onClick = onClick,
             )
-            .semantics { contentDescription = openLabel }
+            .clearAndSetSemantics { contentDescription = openLabel }
             .padding(horizontal = metrics.rowHorizontalPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -995,7 +994,6 @@ private fun HomeSearchButton(onClick: () -> Unit, modifier: Modifier = Modifier)
             style = LauncherTheme.typography.title,
             color = colors.textSecondary,
             maxLines = 1,
-            modifier = Modifier.clearAndSetSemantics {},
         )
     }
 }
