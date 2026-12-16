@@ -41,6 +41,9 @@ npx e2e run tests/search.e2e.ts      # one file
 
 - The engine installs nothing, so build and install the APK by serial first; a run tests
   whatever build is on the emulator.
+- The whole suite takes about 6 minutes. While working, run only the file you are changing, or
+  one test with `npx e2e run tests/<file> --grep "<test name>"`. Run the whole suite once, when
+  the work is otherwise done, to catch what the change broke elsewhere.
 - `e2e.config.ts` pins the engine to `emulator-5554`. Without a `device`, it pools every booted
   Android device, including a phone attached over adb. Keep the pin, and check `npx e2e doctor`
   lists only the emulator before a run. Raw `adb` calls in tests go through `emulatorShell()` in
