@@ -76,6 +76,37 @@ class SearchTest {
     }
 
     @Test
+    fun lettersInOrderDoNotJumpIntoTheMiddleOfAWord() {
+        assertEquals(emptyList<String>(), find(candidates("Notification badges and media"), "tab"))
+        assertEquals(emptyList<String>(), find(candidates("Contactless payments"), "set"))
+    }
+
+    @Test
+    fun lettersInOrderMaySkipInsideAWordAndStartALaterWord() {
+        assertEquals(listOf("Calculator"), find(candidates("Calculator"), "clc"))
+        assertEquals(listOf("Google Maps"), find(candidates("Google Maps"), "gmaps"))
+        assertEquals(listOf("Google Maps"), find(candidates("Google Maps"), "gmap"))
+    }
+
+    @Test
+    fun lettersInOrderFindsAnEarlierLetterThatStillLetsTheRestMatch() {
+        assertEquals(listOf("Cat Apple"), find(candidates("Cat Apple"), "caple"))
+        assertEquals(listOf("C", "Ap", "le"), highlightedText("Cat Apple", "caple"))
+    }
+
+    @Test
+    fun lettersInOrderMaySitWhollyInsideOneWord() {
+        assertEquals(listOf("Camera"), find(candidates("Camera"), "ma"))
+        assertEquals(listOf("m", "a"), highlightedText("Camera", "ma"))
+    }
+
+    @Test
+    fun lettersInOrderHighlightsJumpToTheStartOfALaterWord() {
+        assertEquals(listOf("G", "Maps"), highlightedText("Google Maps", "gmaps"))
+        assertEquals(listOf("G", "Map"), highlightedText("Google Maps", "gmap"))
+    }
+
+    @Test
     fun betterMatchesComeFirst() {
         val labels = candidates("Gmail", "Google Maps", "Maps Go", "Camera")
 
