@@ -50,6 +50,7 @@ class DragRulesTest {
             dockTop = 0f,
             dockCellPitch = 100f,
             dockSlots = 3,
+            dockHeight = 100f,
             page = 0,
             pageLeft = 0f,
             pageTop = 0f,
@@ -83,6 +84,7 @@ class DragRulesTest {
             dockTop = 500f,
             dockCellPitch = 98f,
             dockSlots = 4,
+            dockHeight = 100f,
             pageLeft = 16f,
             pageTop = 0f,
             cellWidth = 90f,
@@ -97,6 +99,32 @@ class DragRulesTest {
         assertEquals(DropTarget.Dock(3), DropRules.targetAt(16f + 3 * 98f + 90f, 600f, layout))
         assertEquals(DropTarget.None, DropRules.targetAt(16f + 3 * 98f + 90.1f, 550f, layout))
         assertEquals(DropTarget.None, DropRules.targetAt(61f, 600.1f, layout))
+    }
+
+    @Test
+    fun `the dock drop area uses dockHeight rather than cellHeight`() {
+        val layout = DropLayout(
+            dockLeft = 16f,
+            dockTop = 500f,
+            dockCellPitch = 98f,
+            dockSlots = 4,
+            dockHeight = 120f,
+            pageLeft = 16f,
+            pageTop = 0f,
+            cellWidth = 90f,
+            cellHeight = 90f,
+            gap = 8f,
+            columns = 4,
+            rows = 4,
+        )
+        // The dock is taller than a page cell: past cellHeight is still a dock slot.
+        assertEquals(DropTarget.Dock(0), DropRules.targetAt(20f, 500f + 90f, layout))
+        assertEquals(DropTarget.Dock(0), DropRules.targetAt(20f, 500f + 110f, layout))
+        assertEquals(DropTarget.None, DropRules.targetAt(20f, 500f + 120.1f, layout))
+
+        // And a shorter dock stops at its own height, before the cell height runs out.
+        val short = layout.copy(dockHeight = 70f)
+        assertEquals(DropTarget.None, DropRules.targetAt(20f, 500f + 75f, short))
     }
 
     @Test

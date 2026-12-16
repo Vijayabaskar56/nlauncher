@@ -190,6 +190,14 @@ class LayoutTokensTest {
         assertEquals(48.dp, HomeMetrics.searchButton)
         assertEquals(16.dp, HomeMetrics.indicatorBand)
         assertEquals(8.dp, HomeMetrics.dockVerticalPadding)
+        assertEquals(32.dp, HomeMetrics.edgeFlipBandWidth)
+        assertEquals(8.dp, HomeMetrics.edgeFlipRearmDistance)
+        assertEquals(72.dp, HomeMetrics.verticalSwipeThreshold)
+        assertEquals(360.dp, HomeMetrics.folderCardMaxWidth)
+        assertEquals(4.dp, HomeMetrics.pageDotSize)
+        assertEquals(16.dp, HomeMetrics.pageActiveDotWidth)
+        assertEquals(6.dp, HomeMetrics.pageDotGap)
+        assertEquals(5.dp, HomeMetrics.badgeOverhang)
     }
 
     @Test
@@ -198,6 +206,7 @@ class LayoutTokensTest {
         assertEquals(180, LauncherMotion.searchExitMs)
         assertEquals(220, LauncherMotion.folderOpenMs)
         assertEquals(180, LauncherMotion.folderCloseMs)
+        assertEquals(400, LauncherMotion.folderDragOutMs)
         assertEquals(150, LauncherMotion.scrimInMs)
         assertEquals(120, LauncherMotion.scrimOutMs)
         assertEquals(150, LauncherMotion.indicatorMs)

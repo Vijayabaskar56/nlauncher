@@ -42,6 +42,14 @@ object HomeMetrics {
     val searchButton = 48.dp
     val indicatorBand = 16.dp
     val dockVerticalPadding = 8.dp
+    val edgeFlipBandWidth = 32.dp
+    val edgeFlipRearmDistance = 8.dp
+    val verticalSwipeThreshold = 72.dp
+    val folderCardMaxWidth = 360.dp
+    val pageDotSize = 4.dp
+    val pageActiveDotWidth = 16.dp
+    val pageDotGap = 6.dp
+    val badgeOverhang = 5.dp
 }
 
 /** How long each home motion runs, shared by every screen that animates the same way. */
@@ -50,6 +58,7 @@ object LauncherMotion {
     const val searchExitMs = 180
     const val folderOpenMs = 220
     const val folderCloseMs = 180
+    const val folderDragOutMs = 400
     const val scrimInMs = 150
     const val scrimOutMs = 120
     const val indicatorMs = 150

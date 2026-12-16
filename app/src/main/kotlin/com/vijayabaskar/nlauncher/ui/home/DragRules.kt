@@ -58,7 +58,7 @@ internal data class BarHit(
 
 /**
  * Where the drag bar, dock and current page are, in pixels. The dock is one row of [dockSlots]
- * slots [cellWidth] wide and [cellHeight] tall, starting at ([dockLeft], [dockTop]) and spaced
+ * slots [cellWidth] wide and [dockHeight] tall, starting at ([dockLeft], [dockTop]) and spaced
  * [dockCellPitch] apart. Page rows are 0..[rows] in grid coordinates, so page 0's first
  * [headerRows] rows are not drop cells.
  */
@@ -68,6 +68,7 @@ internal data class DropLayout(
     val dockTop: Float = 0f,
     val dockCellPitch: Float = 0f,
     val dockSlots: Int = 0,
+    val dockHeight: Float = 0f,
     val page: Int = 0,
     val pageLeft: Float = 0f,
     val pageTop: Float = 0f,
@@ -107,8 +108,8 @@ internal object DropRules {
 
     private fun dockSlotAt(x: Float, y: Float, layout: DropLayout): Int? {
         if (layout.dockSlots <= 0 || layout.dockCellPitch <= 0f) return null
-        if (layout.cellWidth <= 0f || layout.cellHeight <= 0f) return null
-        if (y < layout.dockTop || y > layout.dockTop + layout.cellHeight) return null
+        if (layout.cellWidth <= 0f || layout.dockHeight <= 0f) return null
+        if (y < layout.dockTop || y > layout.dockTop + layout.dockHeight) return null
         val dockRight = layout.dockLeft + (layout.dockSlots - 1) * layout.dockCellPitch + layout.cellWidth
         if (x < layout.dockLeft || x > dockRight) return null
         return floor((x - layout.dockLeft) / layout.dockCellPitch).toInt().coerceIn(0, layout.dockSlots - 1)
