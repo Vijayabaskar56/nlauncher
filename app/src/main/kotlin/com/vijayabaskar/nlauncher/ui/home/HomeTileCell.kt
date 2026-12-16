@@ -237,10 +237,9 @@ internal fun HomeTileCell(
         dragKey = view.key,
         enabled = enabled,
         onClick = onClick,
-        onDragStart = { localOffset ->
-            val origin = coordinates.value?.positionInWindow() ?: Offset.Zero
+        onDragStart = { windowPosition ->
             val bitmap = app?.let { icons.cached(it, iconSizePx) ?: icons.lastShown(it) }
-            gestureHandlers.onDragStart(view.key, currentLabel, bitmap, origin + localOffset)
+            gestureHandlers.onDragStart(view.key, currentLabel, bitmap, windowPosition)
         },
         onDrag = gestureHandlers.onDragMove,
         onDragEnd = gestureHandlers.onDragEnd,
