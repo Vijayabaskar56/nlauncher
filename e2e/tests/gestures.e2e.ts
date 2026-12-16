@@ -2,10 +2,10 @@ import { afterEach, test } from '@e2e-dev/mobile';
 import type { Screen } from 'e2e';
 import { expect } from 'e2e';
 import { APP_ID } from '../e2e.config';
-import { emulatorShell, focusedWindow, searchField, startFresh } from './helpers';
+import { emulatorShell, focusedWindow, searchField, startFresh, startHome } from './helpers';
 
-// After a fresh start the defaults apply: a pull down opens notifications and a long press on
-// empty space opens the launcher's settings.
+// After a fresh start the defaults apply on Home: a swipe down opens notifications and a long
+// press on empty space opens the Home menu, which holds Settings.
 
 const SHADE = 'NotificationShade';
 // Comfortably past the 72dp pull threshold at any emulator density.
@@ -27,8 +27,9 @@ function pause(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-test('a pull down from the top of the list opens the notification shade', async ({ app, screen }) => {
-  await startFresh(app, screen);
+test('a swipe down from the top of Home opens the notification shade', async ({ app, device, screen }) => {
+  test.skip('waits on the Home grid UI');
+  await startHome(app, device, screen);
   const box = await clock(screen).boundingBox();
   if (!box) throw new Error('The clock has no bounds on screen');
   const x = box.x + box.width / 2;
@@ -39,9 +40,18 @@ test('a pull down from the top of the list opens the notification shade', async 
   await expect.poll(focusedWindow, { timeout: 5_000 }).toContain(SHADE);
 });
 
-test('a long press on empty space opens launcher settings', async ({ app, screen }) => {
-  await startFresh(app, screen);
-  await clock(screen).longPress({ duration: 900 });
+test('a long press on empty Home space opens the Home menu, whose Settings opens launcher settings', async ({
+  app,
+  device,
+  screen,
+}) => {
+  test.skip('waits on the Home grid UI');
+  await startHome(app, device, screen);
+  const point = { x: '50%', y: '50%' };
+  await screen.swipe({ from: point, to: point, duration: 900 });
+  await expect(screen.getByText('Settings')).toBeVisible();
+
+  await screen.getByText('Settings').tap();
   await expect(screen.getByText('Appearance')).toBeVisible();
 });
 

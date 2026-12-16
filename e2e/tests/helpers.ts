@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import type { Device } from '@e2e-dev/mobile';
 import type { App, Screen } from 'e2e';
 import { expect } from 'e2e';
 import { APP_ID, EMULATOR } from '../e2e.config';
@@ -41,18 +42,71 @@ export function removeTasksOf(pkg: string): void {
 
 // agent-device reads the placeholder without its trailing ellipsis.
 export const SEARCH_PLACEHOLDER = 'Search apps and settings';
+export const OPEN_SEARCH_BUTTON = 'Open search';
 
 export function searchField(screen: Screen) {
   return screen.getByPlaceholder(SEARCH_PLACEHOLDER);
 }
 
-/** Wipes the launcher's data (favourites, tags, hidden apps, usage history) and opens it. */
-export async function startFresh(app: App, screen: Screen): Promise<void> {
-  await app.clearState();
-  await expect(searchField(screen)).toBeVisible({ timeout: 20_000 });
+/** Home's always-visible Search entry; its presence also marks the Home surface. */
+export function openSearchButton(screen: Screen) {
+  // The button's label is exposed on its child group, not on the Role.Button node itself.
+  return screen.getByLabel(OPEN_SEARCH_BUTTON);
+}
+
+/** Taps Home's Search button and waits for the Search surface to finish loading. */
+export async function openSearch(screen: Screen): Promise<void> {
+  await openSearchButton(screen).tap();
   // The field is drawn before the app list loads, and the screen recomposes
   // when it does; filling before then can lose the field mid-fill.
+  await expect(searchField(screen)).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByRole('heading', 'Applications')).toBeVisible({ timeout: 20_000 });
+}
+
+/**
+ * Whether Android's input method service is showing. The emulator runs agent-device's headless
+ * test IME, which draws no keyboard nodes, so `device.isKeyboardShown()` is false while the IME
+ * is up; the system's own mInputShown still reports it.
+ */
+export function imeShown(): boolean {
+  return /\bmInputShown=true\b/.test(emulatorShell('dumpsys', 'input_method'));
+}
+
+/** Dismisses Android's clipboard preview, which overlays Home's bottom Search button after a copy. */
+async function dismissClipboardPreview(screen: Screen): Promise<void> {
+  const dismiss = screen.getByLabel('Dismiss copied text');
+  if (await dismiss.isVisible()) await dismiss.tap();
+}
+
+/** Clears the launcher's data and waits for Home without opening Search or the keyboard. */
+export async function startHome(app: App, device: Device, screen: Screen): Promise<void> {
+  await app.clearState();
+  await dismissClipboardPreview(screen);
+  await expect(openSearchButton(screen)).toBeVisible({ timeout: 20_000 });
+  expect(await device.isKeyboardShown()).toBe(false);
+  expect(imeShown()).toBe(false);
+}
+
+/** Wipes the launcher's data (favourites, tags, hidden apps, usage history), then opens Search. */
+export async function startFresh(app: App, screen: Screen): Promise<void> {
+  await app.clearState();
+  await dismissClipboardPreview(screen);
+  await expect(openSearchButton(screen)).toBeVisible({ timeout: 20_000 });
+  await openSearch(screen);
+}
+
+/** Leaves Search for Home. Back may first hide the IME while the field is focused. */
+export async function goHome(app: App, screen: Screen): Promise<void> {
+  await app.back();
+  const button = openSearchButton(screen);
+  const homeShown = await button.waitFor({ timeout: 3_000 }).then(
+    () => true,
+    () => false,
+  );
+  if (!homeShown) {
+    await app.back();
+    await expect(button).toBeVisible({ timeout: 20_000 });
+  }
 }
 
 /** Lets the launcher bind widgets without the system's prompt, which a test cannot answer reliably. */

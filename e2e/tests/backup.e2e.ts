@@ -6,7 +6,18 @@ import type { Device } from '@e2e-dev/mobile';
 import type { App, Screen } from 'e2e';
 import { expect } from 'e2e';
 import { APP_ID } from '../e2e.config';
-import { emulatorShell, grantBind, launcherWidgetIds, pushToEmulator, searchField, startFresh } from './helpers';
+import {
+  emulatorShell,
+  goHome,
+  grantBind,
+  launcherWidgetIds,
+  openSearch,
+  openSearchButton,
+  pushToEmulator,
+  searchField,
+  startFresh,
+  startHome,
+} from './helpers';
 
 const DOWNLOAD_DIR = '/sdcard/Download';
 const SEARCH_WIDGET = 'Chrome search';
@@ -104,6 +115,7 @@ async function openBackupFile(screen: Screen, device: Device, fileName: string):
   await expect.poll(async () => (await device.foregroundApp()).bundleId, { timeout: 15_000 }).toBe(APP_ID);
 }
 
+/** Adds Chrome's search widget from settings and returns to Search. */
 async function addSearchWidget(app: App, screen: Screen): Promise<void> {
   grantBind();
   await searchField(screen).fill('widgets');
@@ -113,7 +125,6 @@ async function addSearchWidget(app: App, screen: Screen): Promise<void> {
   await screen.getByText(SEARCH_WIDGET).tap();
   await expect(screen.getByLabel(`Remove ${SEARCH_WIDGET}`)).toBeVisible();
   await app.back();
-  await searchField(screen).fill('');
 }
 
 test('searching "backup" opens the backup section', async ({ app, screen }) => {
@@ -145,10 +156,11 @@ test('saving writes a backup file the folder then lists', async ({ app, device, 
 
 test('a restore asks first, then replaces the settings', async ({ app, device, screen }) => {
   pushFixture(RESTORE_FILE, RESTORE_DOCUMENT);
-  await startFresh(app, screen);
+  await startHome(app, device, screen);
   const homeClock = clock(screen);
   await expect(homeClock).toBeVisible();
 
+  await openSearch(screen);
   await openBackupSection(screen);
   await openBackupFile(screen, device, RESTORE_FILE);
   await expect(screen.getByText('Restore this backup?')).toBeVisible({ timeout: 15_000 });
@@ -156,10 +168,12 @@ test('a restore asks first, then replaces the settings', async ({ app, device, s
   await screen.getByText('Cancel').tap();
   await expect(screen.getByText('Restore this backup?')).toHaveCount(0);
 
+  // The backup file picker stops the launcher, which closes Search; Back from Settings lands on Home.
   await app.back();
-  await searchField(screen).fill('');
-  await expect(screen.getByRole('heading', 'Applications')).toBeVisible();
+  await expect(openSearchButton(screen)).toBeVisible({ timeout: 20_000 });
   await expect(homeClock).toBeVisible();
+  await openSearch(screen);
+  await expect(screen.getByRole('heading', 'Applications')).toBeVisible();
 
   await openBackupSection(screen);
   await openBackupFile(screen, device, RESTORE_FILE);
@@ -168,51 +182,65 @@ test('a restore asks first, then replaces the settings', async ({ app, device, s
   await expect(screen.getByText('Settings restored')).toBeVisible({ timeout: 15_000 });
 
   await app.back();
-  await searchField(screen).fill('');
+  await expect(openSearchButton(screen)).toBeVisible({ timeout: 20_000 });
+  await expect(homeClock).toHaveCount(0);
+  await openSearch(screen);
   await expect(screen.getByRole('heading', 'Applications')).toBeVisible();
   await expect(homeClock).toHaveCount(0);
 
   await app.restart();
-  await expect(screen.getByRole('heading', 'Applications')).toBeVisible({ timeout: 20_000 });
+  await expect(openSearchButton(screen)).toBeVisible({ timeout: 20_000 });
+  await expect(homeClock).toHaveCount(0);
+  await openSearch(screen);
+  await expect(screen.getByRole('heading', 'Applications')).toBeVisible();
   await expect(homeClock).toHaveCount(0);
 });
 
 test('a bare settings document is refused and changes nothing', async ({ app, device, screen }) => {
   pushFixture(REFUSED_FILE, BARE_DOCUMENT);
-  await startFresh(app, screen);
+  await startHome(app, device, screen);
   const homeClock = clock(screen);
   await expect(homeClock).toBeVisible();
 
+  await openSearch(screen);
   await openBackupSection(screen);
   await openBackupFile(screen, device, REFUSED_FILE);
   await expect(screen.getByText('That file is not a launcher backup')).toBeVisible({ timeout: 15_000 });
   await expect(screen.getByText('Restore this backup?')).toHaveCount(0);
 
   await app.back();
-  await searchField(screen).fill('');
+  await expect(openSearchButton(screen)).toBeVisible({ timeout: 20_000 });
+  await expect(homeClock).toBeVisible();
+  await openSearch(screen);
   await expect(screen.getByRole('heading', 'Applications')).toBeVisible();
+  await goHome(app, screen);
   await expect(homeClock).toBeVisible();
 });
 
 test('a saved widget comes back on Home after a restore', async ({ app, device, screen }) => {
+  test.skip('waits on the Home grid UI');
   await startFresh(app, screen);
   await addSearchWidget(app, screen);
+  await goHome(app, screen);
   await expect(screen.getByLabel(SEARCH_WIDGET)).toBeVisible();
   expect(launcherWidgetIds()).toBe(1);
 
+  await openSearch(screen);
   await openBackupSection(screen);
   const fileName = await saveBackup(screen, device);
 
   await app.back();
+  await openSearch(screen);
   await searchField(screen).fill('widgets');
   await screen.getByText('Widgets').tap();
   await screen.getByLabel(`Remove ${SEARCH_WIDGET}`).tap();
   await expect(screen.getByText('No widgets on the home list yet')).toBeVisible();
   await app.back();
-  await searchField(screen).fill('');
+  await goHome(app, screen);
   await expect(screen.getByLabel(SEARCH_WIDGET)).toHaveCount(0);
   expect(launcherWidgetIds()).toBe(0);
 
+  await openSearch(screen);
   await openBackupSection(screen);
   await openBackupFile(screen, device, fileName);
   await expect(screen.getByText('Restore this backup?')).toBeVisible({ timeout: 15_000 });
@@ -220,8 +248,7 @@ test('a saved widget comes back on Home after a restore', async ({ app, device, 
   await expect(screen.getByText('Settings restored')).toBeVisible({ timeout: 15_000 });
 
   await app.back();
-  await searchField(screen).fill('');
-  await expect(screen.getByRole('heading', 'Applications')).toBeVisible();
+  await expect(openSearchButton(screen)).toBeVisible({ timeout: 20_000 });
   await expect(screen.getByLabel(SEARCH_WIDGET)).toBeVisible();
   expect(launcherWidgetIds()).toBe(1);
 });

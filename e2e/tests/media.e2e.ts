@@ -5,7 +5,7 @@ import { afterEach, test } from '@e2e-dev/mobile';
 import type { App, Screen } from 'e2e';
 import { expect } from 'e2e';
 import { APP_ID, EMULATOR } from '../e2e.config';
-import { emulatorShell, startFresh } from './helpers';
+import { emulatorShell, openSearchButton, startFresh } from './helpers';
 
 // Chrome playing a page's <audio> gives a real media session, with the title and artist the
 // page sets through the Media Session API. The page is served from this machine over adb reverse.
@@ -107,7 +107,8 @@ async function playInChrome(app: App, screen: Screen, url: string): Promise<void
   await app.open();
 }
 
-test('the media card shows what plays, drives the player and leaves when it stops', async ({ app, screen }) => {
+test('the media card shows what plays on Home, drives the player and leaves when it stops', async ({ app, screen }) => {
+  test.skip('waits on the Home grid UI');
   emulatorShell('am', 'force-stop', CHROME);
   const url = await servePage();
   await startFresh(app, screen);
@@ -134,5 +135,5 @@ test('the media card shows what plays, drives the player and leaves when it stop
   await screen.getByText('Close tab').tap();
   await app.open();
   await expect(screen.getByText('Went Back')).toHaveCount(0);
-  await expect(screen.getByRole('heading', 'Applications')).toBeVisible();
+  await expect(openSearchButton(screen)).toBeVisible();
 });

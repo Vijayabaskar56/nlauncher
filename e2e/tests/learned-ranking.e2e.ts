@@ -1,6 +1,6 @@
 import { test } from '@e2e-dev/mobile';
 import { expect } from 'e2e';
-import { removeTasksOf, rowTitle, searchField, startFresh } from './helpers';
+import { openSearch, removeTasksOf, rowTitle, searchField, startFresh } from './helpers';
 
 // The bar's "Open <title>" button always names the top result.
 test('a result picked for a query leads that query next time', async ({ app, device, screen }) => {
@@ -19,8 +19,9 @@ test('a result picked for a query leads that query next time', async ({ app, dev
     .poll(async () => (await device.foregroundApp()).bundleId, { timeout: 15_000 })
     .not.toBe('com.vijayabaskar.nlauncher.debug');
 
-  // Back to the launcher without clearing its data, so the pick is remembered.
+  // Back to the launcher without clearing its data, so the pick is remembered. It opens on Home.
   await app.open();
+  await openSearch(screen);
   await searchField(screen).fill('se');
   await expect(screen.getByRole('button', 'Open Security')).toBeVisible();
 });

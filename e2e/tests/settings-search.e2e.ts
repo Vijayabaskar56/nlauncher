@@ -1,7 +1,7 @@
 import { test } from '@e2e-dev/mobile';
 import { expect } from 'e2e';
 import { APP_ID } from '../e2e.config';
-import { emulatorShell, searchField, startFresh } from './helpers';
+import { emulatorShell, openSearch, searchField, startFresh } from './helpers';
 
 test('"wifi" opens the phone\'s Wi-Fi settings', async ({ app, device, screen }) => {
   await startFresh(app, screen);
@@ -35,6 +35,7 @@ test('a settings page opened again shows that page, not the last one', async ({ 
   ] as const;
   for (const [query, row, topResult] of visits) {
     await app.open();
+    await openSearch(screen);
     await searchField(screen).fill(query);
     await expect(screen.getByRole('button', topResult)).toBeVisible();
     await screen.getByText(row).tap();
