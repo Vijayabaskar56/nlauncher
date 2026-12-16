@@ -19,6 +19,7 @@ import com.vijayabaskar.nlauncher.commands.Calculation
 import com.vijayabaskar.nlauncher.commands.Command
 import com.vijayabaskar.nlauncher.commands.Conversion
 import com.vijayabaskar.nlauncher.commands.OpenLink
+import com.vijayabaskar.nlauncher.commands.SearchEngine
 import com.vijayabaskar.nlauncher.commands.WebSearch
 import com.vijayabaskar.nlauncher.commands.commandsFor
 import com.vijayabaskar.nlauncher.icons.IconPack
@@ -153,6 +154,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         .map { currentSettings -> AppMarks(currentSettings?.favoriteApps.orEmpty(), currentSettings?.appTags.orEmpty()) }
         .distinctUntilChanged()
 
+    private val searchEngine = settings
+        .map { currentSettings -> currentSettings?.searchEngine ?: SearchEngine.Google }
+        .distinctUntilChanged()
+
     /** Null until the stored history is read, so the list is never built without it and then reordered. */
     private val usage: StateFlow<UsageHistory?> = usageRepository.history
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -167,12 +172,18 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** The list, top to bottom: favourites, suggestions and every app while nothing is typed, then the matches. */
     val sections: StateFlow<List<ResultSection>> =
-        combine(apps, appMarks, candidates, usage.filterNotNull(), snapshotFlow { query }) {
-                visibleApps, marks, searchable, history, currentQuery ->
+        combine(
+            apps,
+            appMarks,
+            candidates,
+            usage.filterNotNull(),
+            combine(searchEngine, snapshotFlow { query }) { engine, currentQuery -> engine to currentQuery },
+        ) { visibleApps, marks, searchable, history, engineAndQuery ->
+            val (engine, currentQuery) = engineAndQuery
             if (currentQuery.isBlank()) {
                 homeSections(visibleApps, marks, history).also { home -> drawFirstScreen(home) }
             } else {
-                matchSections(searchable, history, currentQuery)
+                matchSections(searchable, history, currentQuery, engine)
             }
         }
             .flowOn(Dispatchers.Default)
@@ -449,9 +460,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         candidates: List<SearchCandidate<LauncherResult>>,
         history: UsageHistory,
         query: String,
+        defaultEngine: SearchEngine,
     ): List<ResultSection> {
         val matches = search(candidates, query, history, nowMs = System.currentTimeMillis())
-        val commands = commandsFor(query)
+        val commands = commandsFor(query, defaultEngine)
         return listOf(
             ResultSection(ResultSectionKind.Answer, listOfNotNull(commands.answer).map(::CommandResult)),
             ResultSection(ResultSectionKind.Results, matches.map { match -> match.item.withHighlights(match.labelHighlights) }),
