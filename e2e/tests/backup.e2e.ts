@@ -77,19 +77,28 @@ async function saveBackup(screen: Screen, device: Device): Promise<string> {
   return fileName;
 }
 
-/** Opens DocumentsUI, browses to Downloads and picks a file backed up there. */
+/** Opens DocumentsUI and picks a file in Downloads, browsing there first if the picker starts elsewhere. */
 async function openBackupFile(screen: Screen, device: Device, fileName: string): Promise<void> {
   await screen.getByText('Restore from a file').tap();
   await waitForPicker(device);
   await expect(screen.getByLabel('Show roots')).toBeVisible({ timeout: 15_000 });
-  await screen.getByLabel('Show roots').tap();
-  // The toolbar title also reads "Downloads", so tap the root only once the drawer is open, and the
-  // file only once it has shut again; otherwise a tap lands on whatever is under the moving drawer.
-  const drawerTitle = screen.getByText('Open from');
-  await expect(drawerTitle).toBeVisible({ timeout: 15_000 });
-  await screen.getByText('Downloads').last().tap();
-  await expect(drawerTitle).toHaveCount(0, { timeout: 15_000 });
-  const file = screen.getByText(fileName);
+  // The picker reopens the folder it used last, often Downloads already. Picking the root that is
+  // already open leaves the drawer over the list, so go through the drawer only when needed.
+  // Backup names go down to the minute, so an earlier save can share the name; the picker lists the
+  // newest first.
+  const file = screen.getByText(fileName).first();
+  const listed = await file.waitFor({ timeout: 5_000 }).then(
+    () => true,
+    () => false,
+  );
+  if (!listed) {
+    await screen.getByLabel('Show roots').tap();
+    const drawerTitle = screen.getByText('Open from');
+    await expect(drawerTitle).toBeVisible({ timeout: 15_000 });
+    // The toolbar title can also read "Downloads"; the root is the last match, inside the drawer.
+    await screen.getByText('Downloads').last().tap();
+    await expect(drawerTitle).toHaveCount(0, { timeout: 15_000 });
+  }
   await expect(file).toBeVisible({ timeout: 15_000 });
   await file.tap();
   await expect.poll(async () => (await device.foregroundApp()).bundleId, { timeout: 15_000 }).toBe(APP_ID);
