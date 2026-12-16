@@ -2,6 +2,7 @@ package com.vijayabaskar.nlauncher
 
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -57,8 +58,8 @@ import com.vijayabaskar.nlauncher.ui.settings.SettingsScreen
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetAdder
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
 import com.vijayabaskar.nlauncher.widgets.WidgetAdder
+import com.vijayabaskar.nlauncher.widgets.WidgetPlacement
 import com.vijayabaskar.nlauncher.widgets.WidgetHost
-import com.vijayabaskar.nlauncher.widgets.adding
 import com.vijayabaskar.nlauncher.widgets.applyingReconciliation
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -75,9 +76,13 @@ class LauncherActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         widgetHost = WidgetHost(this)
-        widgetAdder = WidgetAdder(this, widgetHost) { placed ->
-            viewModel.updateSettings { current -> current.copy(home = current.home.copy(widgets = current.home.widgets.adding(placed))) }
-        }
+        // A new widget takes a free spot on the grid through HomeGrid; with no room its id is freed.
+        val widgetPlacement = WidgetPlacement(
+            currentHome = { viewModel.settings.value?.home },
+            updateHome = { transform -> viewModel.updateSettings { current -> current.copy(home = transform(current.home)) } },
+            onNoRoom = { Toast.makeText(this, R.string.action_add_to_home_no_room, Toast.LENGTH_SHORT).show() },
+        )
+        widgetAdder = WidgetAdder(this, widgetHost, widgetPlacement)
         backupController = BackupController(this, viewModel, widgetHost, widgetAdder)
         enableEdgeToEdge()
         setContent {
