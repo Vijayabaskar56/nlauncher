@@ -109,6 +109,21 @@ class SettingsCatalogEntriesTest {
     }
 
     @Test
+    fun homeLayoutAndPageEntriesAreFindable() {
+        val homeEntries = SettingsCatalogEntries.filter { entry ->
+            val target = entry.target as? SettingTarget.Launcher
+            target?.section == LauncherSettingsSection.Home
+        }
+        val titles = homeEntries.map { entry -> text(entry.titleRes).orEmpty().lowercase() }
+        val keywords = homeEntries.map { entry -> text(entry.keywordsRes).orEmpty().lowercase() }
+
+        listOf("columns", "rows", "icon size", "labels", "pages").forEach { term ->
+            assertTrue("no Home entry title matches \"$term\"", titles.any { title -> term in title })
+            assertTrue("no Home entry keywords match \"$term\"", keywords.any { text -> term in text })
+        }
+    }
+
+    @Test
     fun keywordsSplitOnCommasAndDropBlanks() {
         assertEquals(listOf("wifi", "wi-fi", "wireless network"), parseKeywords(" wifi,wi-fi , ,wireless network,"))
     }

@@ -133,6 +133,17 @@
     <string name="settings_section_search">Search</string>
     <string name="settings_search_engine">Default search engine</string>
 
+    <!-- Home layout -->
+    <string name="settings_section_home_layout">Home layout</string>
+    <string name="settings_home_columns">Columns</string>
+    <string name="settings_home_rows">Rows</string>
+    <string name="settings_home_icon_size">Icon size</string>
+    <string name="settings_home_show_labels">Show labels</string>
+    <string name="settings_home_show_labels_description">Show app names under home icons</string>
+    <string name="settings_home_grid_no_room_title">Grid not changed</string>
+    <string name="settings_home_grid_no_room_message">There isn\'t room on %1$d pages for everything at that grid size. Your current grid is kept.</string>
+    <string name="settings_ok">OK</string>
+
     <!-- Reset -->
     <string name="settings_reset_appearance">Reset appearance</string>
     <string name="settings_reset_appearance_title">Reset appearance?</string>

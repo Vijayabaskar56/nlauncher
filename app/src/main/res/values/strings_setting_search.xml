@@ -156,6 +156,16 @@
     <string name="setting_search_launcher_hidden_apps_keywords">hidden apps, hide, unhide, show hidden</string>
     <string name="setting_search_launcher_home">Home clock</string>
     <string name="setting_search_launcher_home_keywords">clock, time, date, home screen</string>
+    <string name="setting_search_launcher_home_columns">Grid columns</string>
+    <string name="setting_search_launcher_home_columns_keywords">home layout, home screen, grid, columns, icons per row, row width, layout</string>
+    <string name="setting_search_launcher_home_rows">Grid rows</string>
+    <string name="setting_search_launcher_home_rows_keywords">home layout, home screen, grid, rows, icons per column, layout</string>
+    <string name="setting_search_launcher_home_icon_size">Icon size</string>
+    <string name="setting_search_launcher_home_icon_size_keywords">home layout, icon size, icons, app icons, bigger icons, smaller icons, scale</string>
+    <string name="setting_search_launcher_home_labels">App labels</string>
+    <string name="setting_search_launcher_home_labels_keywords">home layout, labels, app labels, icon labels, names, app names, show labels, hide labels</string>
+    <string name="setting_search_launcher_home_pages">Home pages</string>
+    <string name="setting_search_launcher_home_pages_keywords">home layout, home pages, pages, screens, page count, add page, swipe pages</string>
     <string name="setting_search_launcher_widgets">Widgets</string>
     <string name="setting_search_launcher_widgets_keywords">widget, add widget, home screen</string>
     <string name="setting_search_launcher_notifications">Notification badges and media</string>
