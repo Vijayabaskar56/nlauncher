@@ -11,6 +11,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
+import com.vijayabaskar.nlauncher.homegrid.HomeGrid
+import com.vijayabaskar.nlauncher.homegrid.HomeResult
+import com.vijayabaskar.nlauncher.settings.HomeLayout
+import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
 
 /**
@@ -20,8 +24,33 @@ import com.vijayabaskar.nlauncher.settings.PlacedWidget
  */
 private const val REQUEST_CONFIGURE_WIDGET = 0x57
 
+/** The row height old builds stack widgets with; [PlacedWidget.heightDp] stays in step with spans. */
+private const val LEGACY_ROW_DP = 110
+private const val LEGACY_ROW_GUTTER_DP = 8
+
 /** A widget whose id is allocated but which is not placed yet. */
-internal data class PendingWidget(val appWidgetId: Int, val provider: String, val minHeightDp: Int)
+internal data class PendingWidget(
+    val appWidgetId: Int,
+    val provider: String,
+    val minHeightDp: Int,
+    val minWidthDp: Int = 0,
+    val targetColumns: Int? = null,
+    val targetRows: Int? = null,
+    val page: Int = 0,
+) {
+    /** The provider's default size in cells, from its minimum size and Android 12+ target cells. */
+    val span: WidgetCells get() = cellsFor(minWidthDp, minHeightDp, targetColumns, targetRows)
+}
+
+/**
+ * Where an added widget goes on the home grid. [currentHome] reads the settings that own the grid,
+ * [updateHome] applies a transform to them, and [onNoRoom] tells the user that every page is full.
+ */
+class WidgetPlacement(
+    val currentHome: () -> HomeSettings?,
+    val updateHome: ((HomeSettings) -> HomeSettings) -> Unit,
+    val onNoRoom: () -> Unit = {},
+)
 
 /**
  * Holds the add in progress while the bind prompt or the configure screen is open, so it
@@ -34,13 +63,15 @@ class PendingWidgetViewModel : ViewModel() {
 
 /**
  * Adds a widget: allocates an id, binds it (asking the user when the launcher may not bind on its
- * own), opens the widget's configure screen when it has one, then reports the placed widget.
- * Every step that is cancelled or fails frees the id, so none leaks.
+ * own), opens the widget's configure screen when it has one, then places it on the home grid.
+ * Every step that is cancelled or fails frees the id, so none leaks. Without a [WidgetPlacement]
+ * the widget is only reported through [onPlaced], which keeps previews and tests working.
  */
 class WidgetAdder(
     private val activity: ComponentActivity,
     private val host: WidgetHost,
-    private val onPlaced: (PlacedWidget) -> Unit,
+    private val placement: WidgetPlacement? = null,
+    private val onPlaced: (PlacedWidget) -> Unit = {},
 ) {
     private val state = ViewModelProvider(activity)[PendingWidgetViewModel::class.java]
 
@@ -51,12 +82,26 @@ class WidgetAdder(
     /** The id an add in progress owns, which reconciling must leave alone. */
     val pendingIds: Set<Int> get() = setOfNotNull(state.pending?.appWidgetId)
 
-    fun add(widget: AvailableWidget) {
+    fun add(widget: AvailableWidget, page: Int = 0) {
         // A second add replaces the first, whose prompt the user left without answering.
         cancelPending()
         val info = widget.info
+        val option = widget.option
         val appWidgetId = host.appWidgetHost.allocateAppWidgetId()
-        state.pending = PendingWidget(appWidgetId, widget.option.provider, widget.option.minHeightDp)
+        val (targetColumns, targetRows) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            info.targetCellWidth.takeIf { width -> width > 0 } to info.targetCellHeight.takeIf { height -> height > 0 }
+        } else {
+            null to null
+        }
+        state.pending = PendingWidget(
+            appWidgetId = appWidgetId,
+            provider = option.provider,
+            minHeightDp = option.minHeightDp,
+            minWidthDp = option.minWidthDp,
+            targetColumns = targetColumns,
+            targetRows = targetRows,
+            page = page.coerceIn(0, HomeSettings.MAX_PAGES - 1),
+        )
         if (host.bindIfAllowed(appWidgetId, info)) {
             configureOrPlace()
             return
@@ -102,7 +147,27 @@ class WidgetAdder(
     private fun place() {
         val pending = state.pending ?: return
         state.pending = null
-        onPlaced(PlacedWidget(pending.appWidgetId, pending.provider, initialHeightDp(pending.minHeightDp)))
+        val placement = placement
+        if (placement == null) {
+            onPlaced(pending.toPlacedWidget(layout = null))
+            return
+        }
+        val home = placement.currentHome()
+        if (home == null) {
+            host.deleteWidget(pending.appWidgetId)
+            placement.onNoRoom()
+            return
+        }
+        val widget = pending.toPlacedWidget(home.layout)
+        when (val result = HomeGrid.addingWidget(home, widget, pending.page)) {
+            is HomeResult.Placed -> placement.updateHome { result.home }
+            HomeResult.NoRoom -> {
+                host.deleteWidget(pending.appWidgetId)
+                placement.onNoRoom()
+            }
+            // An id the system just allocated is never placed already; free it rather than leak it.
+            is HomeResult.AlreadyThere -> host.deleteWidget(pending.appWidgetId)
+        }
     }
 
     private fun cancelPending() {
@@ -111,6 +176,25 @@ class WidgetAdder(
         host.deleteWidget(pending.appWidgetId)
     }
 }
+
+private fun PendingWidget.toPlacedWidget(layout: HomeLayout?): PlacedWidget {
+    val cells = span
+    val spanX = if (layout == null) cells.columns.coerceAtLeast(1) else cells.columns.coerceIn(1, layout.columns)
+    val spanY = if (layout == null) cells.rows.coerceAtLeast(1) else cells.rows.coerceIn(1, layout.rows)
+    return PlacedWidget(
+        appWidgetId = appWidgetId,
+        provider = provider,
+        heightDp = heightDpForSpan(spanY),
+        page = page,
+        spanX = spanX,
+        spanY = spanY,
+    )
+}
+
+/** Keeps the old-build height in step with the row span, as every grid resize does. */
+private fun heightDpForSpan(spanY: Int): Int =
+    (spanY * LEGACY_ROW_DP + (spanY - 1) * LEGACY_ROW_GUTTER_DP)
+        .coerceIn(PlacedWidget.MIN_HEIGHT_DP, PlacedWidget.MAX_HEIGHT_DP)
 
 /** A configure screen is needed unless the widget says it works without one (Android 12+). */
 private fun AppWidgetProviderInfo.needsConfiguring(): Boolean {

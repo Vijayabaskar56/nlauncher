@@ -2,23 +2,37 @@
 <resources>
     <!-- Widgets: app widgets on the home list -->
     <string name="settings_section_widgets">Widgets</string>
-    <string name="widgets_none">No widgets on the home list yet</string>
+    <string name="widgets_none">No widgets on the home pages yet</string>
     <string name="widgets_add">Add widget</string>
     <string name="widgets_add_description">Choose from the widgets your apps offer</string>
     <string name="widgets_missing">Widget no longer available</string>
+    <string name="widgets_width">Width</string>
     <string name="widgets_height">Height</string>
-    <string name="widgets_move_up">Up</string>
-    <string name="widgets_move_down">Down</string>
+    <!-- A width or height span, in grid cells. -->
+    <string name="widgets_cells">%1$d cells</string>
+    <string name="widgets_cells_spoken">%1$d cells</string>
+    <string name="widgets_width_decrease_spoken">Make %1$s narrower</string>
+    <string name="widgets_width_increase_spoken">Make %1$s wider</string>
+    <string name="widgets_height_decrease_spoken">Make %1$s shorter</string>
+    <string name="widgets_height_increase_spoken">Make %1$s taller</string>
+    <string name="widgets_move_page">Move</string>
+    <string name="widgets_move_page_spoken">Move %1$s to another page</string>
+    <string name="widgets_move_page_title">Move %1$s to</string>
     <string name="widgets_remove">Remove</string>
-    <!-- Spoken for the move and remove buttons, which show only a verb. %1$s is the widget's name. -->
-    <string name="widgets_move_up_spoken">Move %1$s up</string>
-    <string name="widgets_move_down_spoken">Move %1$s down</string>
+    <!-- Spoken for the remove button, which shows only a verb. %1$s is the widget's name. -->
     <string name="widgets_remove_spoken">Remove %1$s</string>
+
+    <!-- Page groups -->
+    <string name="widgets_page_heading">Page %1$d</string>
+    <string name="widgets_page_option">Page %1$d</string>
+    <string name="widgets_page_of">Page %1$d of %2$d</string>
 
     <!-- The picker -->
     <string name="widgets_picker_title">Add widget</string>
     <string name="widgets_picker_loading">Loading widgets…</string>
     <string name="widgets_picker_empty">No app on this phone offers a widget</string>
+    <string name="widgets_picker_page">Add to page</string>
+    <string name="widgets_picker_page_title">Which page?</string>
     <!-- A widget's size on a home-screen grid: %1$d columns by %2$d rows. -->
     <string name="widgets_picker_cells">%1$d × %2$d</string>
     <string name="widgets_picker_cells_spoken">%1$d by %2$d cells</string>

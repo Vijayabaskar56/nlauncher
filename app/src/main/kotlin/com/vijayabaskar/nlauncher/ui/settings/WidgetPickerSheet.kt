@@ -15,13 +15,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,11 +67,37 @@ private val DragHandleWidth = 32.dp
 private val DragHandleHeight = 4.dp
 
 /** Every widget the phone's apps offer, in every profile, grouped by app. Picking one starts the add. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun WidgetPickerSheet(host: WidgetHost, onPick: (AvailableWidget) -> Unit, onDismiss: () -> Unit) {
+    WidgetPickerSheet(
+        host = host,
+        pageCount = 1,
+        initialPage = 0,
+        onPick = { widget, _ -> onPick(widget) },
+        onDismiss = onDismiss,
+    )
+}
+
+/**
+ * Picks a widget and the home page to add it to. The page survives the picker, so the add lands
+ * on the page the user chose.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun WidgetPickerSheet(
+    host: WidgetHost,
+    pageCount: Int,
+    initialPage: Int,
+    onPick: (AvailableWidget, page: Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
     val colors = LauncherTheme.colors
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val pageCountSafe = pageCount.coerceAtLeast(1)
+    var selectedPage by rememberSaveable { mutableIntStateOf(initialPage.coerceIn(0, pageCountSafe - 1)) }
+    val page = selectedPage.coerceIn(0, pageCountSafe - 1)
+    var isChoosingPage by rememberSaveable { mutableStateOf(false) }
+    val pageRowInset = (SheetPadding - LauncherTheme.metrics.rowHorizontalPadding).coerceAtLeast(0.dp)
     val available by produceState<List<AvailableWidget>?>(initialValue = null, host) {
         value = withContext(Dispatchers.IO) { host.availableWidgets() }
     }
@@ -96,6 +128,16 @@ internal fun WidgetPickerSheet(host: WidgetHost, onPick: (AvailableWidget) -> Un
                     modifier = Modifier.padding(horizontal = SheetPadding).semantics { heading() },
                 )
             }
+            if (pageCountSafe > 1) {
+                item(key = "page") {
+                    NavigationRow(
+                        label = stringResource(R.string.widgets_picker_page),
+                        description = stringResource(R.string.widgets_page_of, page + 1, pageCountSafe),
+                        onClick = { isChoosingPage = true },
+                        modifier = Modifier.padding(horizontal = pageRowInset),
+                    )
+                }
+            }
             when {
                 groups == null -> item(key = "loading") { PickerMessage(stringResource(R.string.widgets_picker_loading)) }
                 groups.isEmpty() -> item(key = "empty") { PickerMessage(stringResource(R.string.widgets_picker_empty)) }
@@ -104,11 +146,46 @@ internal fun WidgetPickerSheet(host: WidgetHost, onPick: (AvailableWidget) -> Un
                         GroupHeader(group = group, isWork = group.userSerial != personalSerial)
                     }
                     items(items = widgets, key = { widget -> "widget:${widget.option.provider}:${widget.option.userSerial}" }) { widget ->
-                        WidgetOptionRow(host = host, widget = widget, onClick = { onPick(widget) })
+                        WidgetOptionRow(host = host, widget = widget, onClick = { onPick(widget, page) })
                     }
                 }
             }
         }
+    }
+
+    if (isChoosingPage) {
+        AlertDialog(
+            onDismissRequest = { isChoosingPage = false },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { isChoosingPage = false }) {
+                    Text(
+                        text = stringResource(R.string.settings_cancel),
+                        style = LauncherTheme.typography.title,
+                        color = colors.textSecondary,
+                    )
+                }
+            },
+            title = { Text(text = stringResource(R.string.widgets_picker_page_title), style = LauncherTheme.typography.heading) },
+            text = {
+                RadioGroup {
+                    for (index in 0 until pageCountSafe) {
+                        RadioRow(
+                            label = stringResource(R.string.widgets_page_option, index + 1),
+                            selected = index == page,
+                            onClick = {
+                                selectedPage = index
+                                isChoosingPage = false
+                            },
+                        )
+                    }
+                }
+            },
+            shape = LauncherTheme.shapes.panel,
+            containerColor = colors.backgroundSecondary,
+            titleContentColor = colors.text,
+            textContentColor = colors.textSecondary,
+        )
     }
 }
 
