@@ -42,6 +42,8 @@ function clearMessagesNotifications(): void {
 // Runs even when the test fails, so the emulator is left as other projects expect it.
 afterEach(() => {
   clearMessagesNotifications();
+  // Drop the test SMS so a later run cannot post a notification for an old conversation.
+  emulatorShell('content', 'delete', '--uri', 'content://sms');
   emulatorShell('cmd', 'notification', 'disallow_listener', LISTENER);
   if (messagesWasDisabled) emulatorShell('pm', 'disable-user', MESSAGES);
   messagesWasDisabled = false;
