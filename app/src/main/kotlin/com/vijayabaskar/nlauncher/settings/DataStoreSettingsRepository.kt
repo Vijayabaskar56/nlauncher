@@ -63,17 +63,20 @@ class DataStoreSettingsRepository internal constructor(
     }
 }
 
+/** The document a fresh install starts from: an empty Home that never seeds its dock from favourites. */
+private val FreshSettings = LauncherSettings(home = HomeSettings(tiles = emptyList()))
+
 /** Creates a DataStore for settings. Call it once per file per process; [DataStoreSettingsRepository.getInstance] does. */
 internal fun createSettingsDataStore(scope: CoroutineScope, produceFile: () -> File): DataStore<LauncherSettings> =
     DataStoreFactory.create(
         serializer = LauncherSettingsSerializer,
-        corruptionHandler = ReplaceFileCorruptionHandler { LauncherSettings() },
+        corruptionHandler = ReplaceFileCorruptionHandler { FreshSettings },
         scope = scope,
         produceFile = produceFile,
     )
 
 internal object LauncherSettingsSerializer : Serializer<LauncherSettings> {
-    override val defaultValue: LauncherSettings = LauncherSettings()
+    override val defaultValue: LauncherSettings = FreshSettings
 
     override suspend fun readFrom(input: InputStream): LauncherSettings {
         val text = try {

@@ -48,7 +48,7 @@ object SettingsJson {
 
     /** Empty text is a document nobody has written yet, so it reads as defaults. */
     fun decode(text: String): LauncherSettings {
-        if (text.isBlank()) return LauncherSettings()
+        if (text.isBlank()) return LauncherSettings().sanitized()
 
         val root = try {
             json.parseToJsonElement(text)

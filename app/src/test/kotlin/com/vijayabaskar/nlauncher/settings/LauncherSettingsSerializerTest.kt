@@ -7,12 +7,12 @@ import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LauncherSettingsSerializerTest {
+    private val defaults = LauncherSettings(home = HomeSettings(tiles = emptyList()))
     private val samplePalette = CustomPalette(
         id = "custom:one",
         name = "Ocean",
@@ -88,12 +88,12 @@ class LauncherSettingsSerializerTest {
 
     @Test
     fun emptyFileReadsAsDefaults() {
-        assertEquals(LauncherSettings(), read(""))
+        assertEquals(defaults, read(""))
     }
 
     @Test
     fun emptyObjectReadsAsDefaults() {
-        assertEquals(LauncherSettings(), read("{}"))
+        assertEquals(defaults, read("{}"))
     }
 
     @Test
@@ -102,7 +102,7 @@ class LauncherSettingsSerializerTest {
 
         val settings = read(olderFile)
 
-        assertEquals(LauncherSettings(theme = ThemeSettings(mode = ThemeMode.Dark)), settings)
+        assertEquals(defaults.copy(theme = ThemeSettings(mode = ThemeMode.Dark)), settings)
     }
 
     @Test
@@ -296,8 +296,8 @@ class LauncherSettingsSerializerTest {
     }
 
     @Test
-    fun missingTilesStaysNullSoTheDockSeedsOnce() {
-        assertNull(read("""{"home":{}}""").home.tiles)
+    fun missingTilesBecomesAnEmptyListSoTheDockSeedsOnlyOnce() {
+        assertEquals(emptyList<HomeTile>(), read("""{"home":{}}""").home.tiles)
         assertEquals(emptyList<HomeTile>(), read("""{"home":{"tiles":[]}}""").home.tiles)
     }
 

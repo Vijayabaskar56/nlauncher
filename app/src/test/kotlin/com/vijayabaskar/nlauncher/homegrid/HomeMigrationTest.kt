@@ -7,7 +7,6 @@ import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.settings.SettingsJson
 import com.vijayabaskar.nlauncher.settings.TileKind
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -80,9 +79,39 @@ class HomeMigrationTest {
     }
 
     @Test
-    fun `missing tiles stay null when there are no favourites to seed the dock with`() {
-        assertNull(HomeSettings().normalized(emptyList()).tiles)
-        assertNull(HomeSettings().normalized(listOf(" ", "")).tiles)
+    fun `missing tiles become an empty dock when there are no favourites to seed it with`() {
+        assertEquals(emptyList<HomeTile>(), HomeSettings().normalized(emptyList()).tiles)
+        assertEquals(emptyList<HomeTile>(), HomeSettings().normalized(listOf(" ", "")).tiles)
+    }
+
+    @Test
+    fun `an old document with eight full-height widgets keeps every widget`() {
+        val widgets = (1..8).joinToString(",") { id ->
+            """{"appWidgetId":$id,"provider":"p/.W$id","heightDp":640}"""
+        }
+        val settings = SettingsJson.decode("""{"home":{"widgets":[$widgets]}}""")
+
+        assertEquals((1..8).toList(), settings.home.widgets.map { widget -> widget.appWidgetId })
+        assertEquals(7, settings.home.widgets.count { widget -> widget.x >= 0 })
+        val unplaced = settings.home.widgets.single { widget -> widget.x == PlacedWidget.UNPLACED }
+        assertEquals(8, unplaced.appWidgetId)
+        val once = settings.home.normalized(emptyList())
+        assertEquals(once, once.normalized(emptyList()))
+    }
+
+    @Test
+    fun `an old document with sixteen two-row widgets keeps every widget`() {
+        val widgets = (1..16).joinToString(",") { id ->
+            """{"appWidgetId":$id,"provider":"p/.W$id","heightDp":160}"""
+        }
+        val settings = SettingsJson.decode("""{"home":{"widgets":[$widgets]}}""")
+
+        assertEquals((1..16).toList(), settings.home.widgets.map { widget -> widget.appWidgetId })
+        assertEquals(15, settings.home.widgets.count { widget -> widget.x >= 0 })
+        val unplaced = settings.home.widgets.single { widget -> widget.x == PlacedWidget.UNPLACED }
+        assertEquals(16, unplaced.appWidgetId)
+        val once = settings.home.normalized(emptyList())
+        assertEquals(once, once.normalized(emptyList()))
     }
 
     @Test

@@ -26,17 +26,16 @@ internal fun syncedHeightDp(spanY: Int): Int {
 
 /**
  * The dock seeded once from search's favourites: the first [columns] distinct, non-blank ids.
- * Null when there is nothing to seed, so a home with no favourites keeps tiles == null and does
- * not need an empty list written.
+ * Empty when there is nothing to seed; the caller still writes the list, so an empty dock is
+ * never seeded again on a later read.
  */
-internal fun seededDock(favoriteApps: List<String>, columns: Int): List<HomeTile>? {
+internal fun seededDock(favoriteApps: List<String>, columns: Int): List<HomeTile> {
     val apps = favoriteApps
         .asSequence()
         .filter { appId -> appId.isNotBlank() }
         .distinct()
         .take(columns)
         .toList()
-    if (apps.isEmpty()) return null
     return apps.mapIndexed { index, appId ->
         HomeTile(
             kind = TileKind.App,

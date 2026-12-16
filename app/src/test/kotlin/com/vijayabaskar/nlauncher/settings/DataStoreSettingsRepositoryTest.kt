@@ -11,6 +11,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class DataStoreSettingsRepositoryTest {
+    private val defaults = LauncherSettings(home = HomeSettings(tiles = emptyList()))
     private val directory: File = Files.createTempDirectory("settings-test").toFile()
     private val file = File(directory, "settings.json")
 
@@ -20,15 +21,15 @@ class DataStoreSettingsRepositoryTest {
 
     @Test
     fun missingFileReadsAsDefaults() = runTest {
-        assertEquals(LauncherSettings(), repository().settings.first())
+        assertEquals(defaults, repository().settings.first())
     }
 
     @Test
     fun corruptFileReadsAsDefaultsAndIsReplaced() = runTest {
         file.writeBytes(byteArrayOf(0x7B, 0x22, 0xFF.toByte(), 0x00))
 
-        assertEquals(LauncherSettings(), repository().settings.first())
-        assertEquals(LauncherSettings(), SettingsJson.decode(file.readText()))
+        assertEquals(defaults, repository().settings.first())
+        assertEquals(defaults, SettingsJson.decode(file.readText()))
     }
 
     @Test

@@ -519,6 +519,58 @@ class HomeGridTest {
     }
 
     @Test
+    fun `turning the clock or media on with full pages keeps every item`() {
+        val layout = HomeLayout(columns = 4, rows = 5)
+        val pageZeroTiles = (0 until 20)
+            .filter { index -> index != 0 }
+            .map { index -> appTile("p0-$index", page = 0, x = index % 4, y = index / 4) }
+        val otherTiles = (1 until HomeSettings.MAX_PAGES).flatMap { page ->
+            fullPage(page, layout, "p")
+        }
+        val base = home(
+            layout = layout,
+            showClock = false,
+            showMedia = false,
+            pageCount = HomeSettings.MAX_PAGES,
+            tiles = pageZeroTiles + otherTiles,
+            widgets = listOf(widget(1, page = 0, x = 0, y = 0)),
+        )
+        val tileCount = base.tiles!!.size
+
+        listOf(base.copy(showClock = true), base.copy(showMedia = true)).forEach { toggled ->
+            val normalized = toggled.normalized(emptyList())
+
+            assertEquals(tileCount, normalized.tiles!!.size)
+            assertEquals(1, normalized.widgets.size)
+            assertTrue(normalized.tiles!!.any { tile -> tile.x == PlacedWidget.UNPLACED })
+            assertEquals(PlacedWidget.UNPLACED, normalized.widgets.single().x)
+            assertEquals(normalized, normalized.normalized(emptyList()))
+        }
+    }
+
+    @Test
+    fun `an unplaced item is retried when room opens on the next read`() {
+        val layout = HomeLayout(columns = 3, rows = 4)
+        val full = (0 until HomeSettings.MAX_PAGES).flatMap { page -> fullPage(page, layout, "a") }
+        val crowded = home(
+            layout = layout,
+            showClock = true,
+            showMedia = false,
+            pageCount = HomeSettings.MAX_PAGES,
+            tiles = full,
+            widgets = listOf(widget(1, page = 0, x = 0, y = 0)),
+        )
+        val first = crowded.normalized(emptyList())
+        assertEquals(PlacedWidget.UNPLACED, first.widgets.single().x)
+
+        val room = first.copy(tiles = first.tiles!!.drop(HomeSettings.MAX_PAGES), showClock = false)
+        val second = room.normalized(emptyList())
+        assertEquals(0, second.widgets.single().page)
+        assertEquals(0, second.widgets.single().x)
+        assertEquals(0, second.widgets.single().y)
+    }
+
+    @Test
     fun `removingEmptyPage refuses page zero and non-empty pages and renumbers later pages`() {
         val layout = HomeLayout(columns = 4, rows = 4)
         val home = home(

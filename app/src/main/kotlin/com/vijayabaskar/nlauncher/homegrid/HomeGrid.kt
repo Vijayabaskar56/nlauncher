@@ -10,7 +10,8 @@ import java.util.UUID
 
 /*
  * The rules of the home grid as plain Kotlin, so they run in JVM tests. Nothing the user placed
- * is dropped: an item that no longer fits spills to a later page, up to MAX_PAGES.
+ * is dropped: an item that no longer fits spills to a later page, and one with no room on any
+ * page stays unplaced at UNPLACED so the next read can retry it.
  */
 
 /** The cells a home page offers: [columns] wide, [rows] tall; page 0 starts below [headerRows]. */
@@ -505,12 +506,7 @@ internal fun HomeSettings.normalized(favoriteApps: List<String>): HomeSettings {
     val basePageCount = pageCount.coerceIn(1, HomeSettings.MAX_PAGES)
     val spec = GridSpec(columns = columns, rows = rows, headerRows = HomeGrid.headerRows(this))
 
-    val seeded = if (tiles == null) seededDock(favoriteApps, columns) else null
-    val shapedTiles = when {
-        tiles != null -> normalizeTiles(tiles, columns)
-        seeded != null -> normalizeTiles(seeded, columns)
-        else -> emptyList()
-    }
+    val shapedTiles = normalizeTiles(tiles ?: seededDock(favoriteApps, columns), columns)
     val shapedWidgets = normalizeWidgets(widgets, columns, rows)
 
     var workingPages = basePageCount
@@ -594,7 +590,11 @@ internal fun HomeSettings.normalized(favoriteApps: List<String>): HomeSettings {
 
     for (index in pendingTiles) {
         val tile = shapedTiles[index]
-        val placement = placeTile(tile.page) ?: continue
+        val placement = placeTile(tile.page)
+        if (placement == null) {
+            placedTiles[index] = tile.copy(x = PlacedWidget.UNPLACED, y = PlacedWidget.UNPLACED)
+            continue
+        }
         placedTiles[index] = tile.copy(page = placement.page, x = placement.rect.x, y = placement.rect.y)
         reserve(placement.page, placement.rect)
         if (placement.page >= 0) workingPages = maxOf(workingPages, placement.page + 1)
@@ -603,21 +603,26 @@ internal fun HomeSettings.normalized(favoriteApps: List<String>): HomeSettings {
         val item = shapedWidgets[index]
         val widget = item.widget
         val preferred = if (item.legacy) 0 else widget.page
-        val placement = placeWidget(preferred, widget.spanX, widget.spanY) ?: continue
+        val placement = placeWidget(preferred, widget.spanX, widget.spanY)
+        if (placement == null) {
+            // A 1x1 widget at page 0 would look like an unmigrated legacy widget to the next read,
+            // so keep a y marker that stops the legacy rule turning it full width.
+            val looksLegacy = !item.legacy && widget.page == 0 && widget.spanX == 1 && widget.spanY == 1
+            placedWidgets[index] = widget.copy(
+                x = PlacedWidget.UNPLACED,
+                y = if (looksLegacy) 0 else PlacedWidget.UNPLACED,
+            )
+            continue
+        }
         placedWidgets[index] = widget.copy(page = placement.page, x = placement.rect.x, y = placement.rect.y)
         reserve(placement.page, placement.rect)
         workingPages = maxOf(workingPages, placement.page + 1)
     }
 
-    val resultTiles: List<HomeTile>? = if (tiles == null && seeded == null) {
-        null
-    } else {
-        placedTiles.mapNotNull { tile -> tile }
-    }
     return copy(
         layout = keptLayout,
         pageCount = workingPages.coerceIn(1, HomeSettings.MAX_PAGES),
-        tiles = resultTiles,
+        tiles = placedTiles.mapNotNull { tile -> tile },
         widgets = placedWidgets.mapNotNull { widget -> widget },
     )
 }
@@ -669,7 +674,11 @@ private fun normalizeWidgets(source: List<PlacedWidget>, columns: Int, rows: Int
         .filter { widget -> seenIds.add(widget.appWidgetId) }
         .map { widget ->
             val heightDp = widget.heightDp.coerceIn(PlacedWidget.MIN_HEIGHT_DP, PlacedWidget.MAX_HEIGHT_DP)
-            val legacy = widget.x == PlacedWidget.UNPLACED
+            val legacy = widget.x == PlacedWidget.UNPLACED &&
+                widget.y == PlacedWidget.UNPLACED &&
+                widget.page == 0 &&
+                widget.spanX == 1 &&
+                widget.spanY == 1
             if (legacy) {
                 NormalizedWidget(
                     widget = widget.copy(
