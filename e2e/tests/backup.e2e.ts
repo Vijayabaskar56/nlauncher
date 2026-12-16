@@ -110,6 +110,8 @@ async function openBackupFile(screen: Screen, device: Device, fileName: string):
     await screen.getByText('Downloads').last().tap();
     await expect(drawerTitle).toHaveCount(0, { timeout: 15_000 });
   }
+  // Downloads keeps files from earlier runs; the fixture can sit below the fold.
+  await screen.scrollUntilVisible(file, { direction: 'down', timeout: 10_000 });
   await expect(file).toBeVisible({ timeout: 15_000 });
   await file.tap();
   await expect.poll(async () => (await device.foregroundApp()).bundleId, { timeout: 15_000 }).toBe(APP_ID);
