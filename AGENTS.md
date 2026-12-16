@@ -50,7 +50,11 @@ npx e2e run tests/search.e2e.ts      # one file
   try to replace their daemon. Run any `npx agent-device` command in `e2e/` with
   `AGENT_DEVICE_STATE_DIR=~/.agent-device-e2e`.
 - Each test starts with `app.clearState()`, which wipes the launcher's favourites, tags, hidden
-  apps and usage history on the emulator.
+  apps and usage history on the emulator. The app then opens on Home: `startHome()` in
+  `tests/helpers.ts` waits there, and `startFresh()` also taps "Open search".
+- The emulator runs agent-device's headless test keyboard, which draws no nodes, so
+  `device.isKeyboardShown()` is false even while it is up. Check the keyboard with `imeShown()`,
+  which reads `dumpsys input_method`.
 - Write locators from the tree in a failing test's `.e2e/results/*/trace.md`. It differs from
   TalkBack's names: a result row is an unnamed button holding two texts, such as `Chrome` and
   `Application`, so find rows with `getByText(label)`.
@@ -104,12 +108,20 @@ hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` r
 
 ### Home screen
 
-- While the query is blank, the list starts with `HomeItem`s: the clock, the media card and the
-  placed widgets, built in `LauncherActivity.rememberHomeItems`. Typing hides them. `ui/home/`
-  draws them and detects gestures.
-- `settings/HomeSettings.kt` stores what the home screen shows: the switches, the placed widgets
-  and what each gesture does. `SettingsJson.kt` salvages it entry by entry, so one bad widget or
-  gesture does not lose the rest.
+- The launcher opens on Home, not Search. `LauncherViewModel` holds which surface shows
+  (`Surface.Home` or `Surface.Search`); `LauncherActivity` swaps them, with Settings above either.
+  Search opens from Home's "Open search" button or a configured swipe, with the keyboard up, and
+  Back or the Home button returns to Home.
+- Home is a fixed grid on a `HorizontalPager` (up to 8 pages): app tiles, 1×1 folders and widgets
+  with spans, plus a dock. `ui/home/` draws it and handles drag, edge flips, folders and the resize
+  frame. Page 0 keeps its top rows for the clock and, while it is on, the media card.
+- `homegrid/` holds the grid's rules as plain Kotlin with JVM tests: placement, moves, spill to a
+  later page, dock seeding from favourites and the migration from the old widget list. Nothing the
+  user placed is dropped; an item with no room stays unplaced so the next read retries it. The
+  drop and drag rules in `ui/home/*Rules.kt` are plain Kotlin too. Change a rule test-first.
+- `settings/HomeSettings.kt` stores Home: the switches, the grid layout, the tiles, the placed
+  widgets (one flat list with page, cell and span) and what each gesture does. `SettingsJson.kt`
+  salvages it entry by entry, so one bad tile, widget or gesture does not lose the rest.
 - `widgets/` hosts third-party app widgets. `WidgetHost` belongs to the activity and keeps one
   view per widget id; nothing outside the activity holds a widget view. At start,
   `WidgetReconciler` frees host ids that are not stored and rebinds or drops stored ids the
