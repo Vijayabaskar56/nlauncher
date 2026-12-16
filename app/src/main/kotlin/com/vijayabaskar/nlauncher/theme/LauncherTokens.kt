@@ -2,9 +2,13 @@ package com.vijayabaskar.nlauncher.theme
 
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 /** Every design value a screen may use. Screens read these through [LauncherTheme], never a raw value. */
 @Immutable
@@ -39,7 +43,24 @@ data class LauncherColors(
     val purple: Color,
     val magenta: Color,
     val isDark: Boolean,
+    /** Shadow under labels drawn over the wallpaper. */
+    val iconLabelShadow: LauncherShadow,
 )
+
+/** The panel colour at full opacity, for surfaces that cover the panel completely. */
+val LauncherColors.panelOpaque: Color get() = background.copy(alpha = 1f)
+
+/** A text shadow in design units, converted to pixels where density is known. */
+@Immutable
+data class LauncherShadow(
+    val color: Color,
+    val offsetY: Dp,
+    val blurRadius: Dp,
+) {
+    fun toShadow(density: Density): Shadow = with(density) {
+        Shadow(color = color, offset = Offset(0f, offsetY.toPx()), blurRadius = blurRadius.toPx())
+    }
+}
 
 @Immutable
 data class LauncherShapes(
@@ -64,6 +85,12 @@ data class LauncherTypography(
     val body: TextStyle,
     /** A screen or sheet title. */
     val heading: TextStyle,
+    /** An app name under a home grid icon. */
+    val iconLabel: TextStyle,
+    /** The home clock's time. */
+    val clock: TextStyle,
+    /** A notification count on an icon. */
+    val badge: TextStyle,
 )
 
 @Immutable

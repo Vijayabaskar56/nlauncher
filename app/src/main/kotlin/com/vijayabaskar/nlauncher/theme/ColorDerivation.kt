@@ -3,6 +3,7 @@ package com.vijayabaskar.nlauncher.theme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.settings.PaletteColors
 import kotlin.math.max
 import kotlin.math.min
@@ -99,5 +100,10 @@ internal fun deriveColors(palette: PaletteColors, backgroundOpacity: Float, isDa
         purple = Color(palette.purple),
         magenta = Color(palette.magenta),
         isDark = isDark,
+        iconLabelShadow = LauncherShadow(
+            color = if (isDark) Color.Black.copy(alpha = 0.55f) else Color.White.copy(alpha = 0.65f),
+            offsetY = 1.dp,
+            blurRadius = 2.dp,
+        ),
     )
 }
