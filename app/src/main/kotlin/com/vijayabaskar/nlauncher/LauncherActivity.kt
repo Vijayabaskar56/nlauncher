@@ -23,6 +23,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,6 +47,8 @@ import com.vijayabaskar.nlauncher.ui.LauncherViewModel
 import com.vijayabaskar.nlauncher.ui.ResultActionPanel
 import com.vijayabaskar.nlauncher.ui.RowIcons
 import com.vijayabaskar.nlauncher.ui.Surface
+import com.vijayabaskar.nlauncher.ui.appIsOnHome
+import com.vijayabaskar.nlauncher.ui.gridIconSizeDp
 import com.vijayabaskar.nlauncher.ui.home.HomeIcons
 import com.vijayabaskar.nlauncher.ui.home.HomeScreen
 import com.vijayabaskar.nlauncher.ui.home.activeGestureActions
@@ -75,18 +79,26 @@ class LauncherActivity : ComponentActivity() {
             viewModel.updateSettings { current -> current.copy(home = current.home.copy(widgets = current.home.widgets.adding(placed))) }
         }
         backupController = BackupController(this, viewModel, widgetHost, widgetAdder)
-        reconcileWidgets()
         enableEdgeToEdge()
         setContent {
             // Until the stored settings are read only the wallpaper shows, never the wrong theme.
             val settings = viewModel.settings.collectAsStateWithLifecycle().value ?: return@setContent
-            LaunchedEffect(Unit) {
-                withFrameNanos { }
-                viewModel.warmSearch()
-            }
             CompositionLocalProvider(LocalWidgetHost provides widgetHost, LocalWidgetAdder provides widgetAdder) {
                 NLauncherTheme(settings.theme) {
                     SystemBarsEffect()
+                    val iconStyle = rememberIconStyle(settings)
+                    val density = LocalDensity.current
+                    val rowIconSizePx = with(density) { LauncherTheme.metrics.rowIconSize.roundToPx() }
+                    val gridIconSizePx = with(density) { gridIconSizeDp(settings.home).dp.roundToPx() }
+                    LaunchedEffect(Unit) {
+                        withFrameNanos { }
+                        viewModel.warmSearch(iconStyle, rowIconSizePx, gridIconSizePx)
+                        reconcileWidgets()
+                    }
+                    val focusManager = LocalFocusManager.current
+                    LaunchedEffect(viewModel.surface, viewModel.isSettingsOpen) {
+                        if (viewModel.surface == Surface.Home || viewModel.isSettingsOpen) focusManager.clearFocus()
+                    }
                     if (viewModel.isSettingsOpen) {
                         val iconPacks by viewModel.iconPacks.collectAsStateWithLifecycle()
                         SettingsScreen(
@@ -99,6 +111,7 @@ class LauncherActivity : ComponentActivity() {
                             backup = backupController.ui(),
                         )
                     } else {
+                        val searchFromTop = viewModel.searchFromTop
                         AnimatedContent(
                             targetState = viewModel.surface,
                             transitionSpec = {
@@ -106,7 +119,7 @@ class LauncherActivity : ComponentActivity() {
                                 val enter = if (openingSearch) {
                                     slideInVertically(
                                         animationSpec = tween(LauncherMotion.searchEnterMs, easing = LauncherMotion.easing),
-                                    ) { height -> height } + fadeIn(tween(LauncherMotion.searchEnterMs, easing = LauncherMotion.easing))
+                                    ) { height -> if (searchFromTop) -height else height }
                                 } else {
                                     fadeIn(tween(LauncherMotion.searchExitMs, easing = LauncherMotion.easing))
                                 }
@@ -115,7 +128,7 @@ class LauncherActivity : ComponentActivity() {
                                 } else {
                                     slideOutVertically(
                                         animationSpec = tween(LauncherMotion.searchExitMs, easing = LauncherMotion.easing),
-                                    ) { height -> height } + fadeOut(tween(LauncherMotion.searchExitMs, easing = LauncherMotion.easing))
+                                    ) { height -> if (searchFromTop) -height else height }
                                 }
                                 enter togetherWith exit
                             },
@@ -136,9 +149,9 @@ class LauncherActivity : ComponentActivity() {
     }
 
     /**
-     * Once per activity, against the first stored settings: an unread list would look empty and
-     * free every widget. Not in onStart, which also runs on return from the bind prompt and the
-     * configure screen; the add in progress is left out besides.
+     * Once per activity, after the first frame, against the first stored settings: an unread list
+     * would look empty and free every widget. Not in onStart, which also runs on return from the
+     * bind prompt and the configure screen; the add in progress is left out besides.
      */
     private fun reconcileWidgets() {
         lifecycleScope.launch {
@@ -304,14 +317,6 @@ private fun Launcher(viewModel: LauncherViewModel, settings: LauncherSettings) {
         )
     }
 
-    // Draws every row's icon ahead of the list, at the size the rows ask for. A new key cancels the
-    // old warm-up and starts again; icons already drawn come straight from the cache.
-    val apps by viewModel.apps.collectAsStateWithLifecycle()
-    val rowIconSizePx = with(LocalDensity.current) { LauncherTheme.metrics.rowIconSize.roundToPx() }
-    LaunchedEffect(apps, rowIconSizePx, iconReloadKey) {
-        viewModel.warmIcons(apps, rowIconSizePx, iconStyle)
-    }
-
     val badges by NotificationState.badges.collectAsStateWithLifecycle()
     val showBadges = settings.home.showBadges
 
@@ -333,12 +338,14 @@ private fun Launcher(viewModel: LauncherViewModel, settings: LauncherSettings) {
         ResultActionPanel(
             result = target,
             isFavorite = targetAppId in settings.favoriteApps,
+            isOnHome = targetAppId != null && appIsOnHome(settings.home, targetAppId),
             tags = targetAppId?.let { id -> settings.appTags[id] }.orEmpty(),
             loadSystemFlags = viewModel::systemFlags,
             icons = rowIcons,
             iconStyleKey = iconReloadKey,
             onOpen = viewModel::launch,
             onSetFavorite = viewModel::setFavorite,
+            onAddToHome = viewModel::addToHome,
             onSaveTags = viewModel::setTags,
             onCustomize = viewModel::startCustomizing,
             onHide = { app -> viewModel.setHidden(app, isHidden = true) },

@@ -18,6 +18,7 @@ enum class ActionTargetKind {
 /** One entry of the action panel, in the order the panel lists them. */
 enum class ResultAction {
     Open,
+    AddToHome,
     Copy,
     AddToFavourites,
     RemoveFromFavourites,
@@ -34,13 +35,15 @@ enum class ResultAction {
 /**
  * The actions the panel offers for a row.
  *
- * An app gets the full set. A shortcut can be opened, and its app's details shown when the shortcut
- * has an app in the list ([hasOwnerApp]). A setting, a web search and a typed address can only be
+ * An app gets the full set, minus [ResultAction.AddToHome] when it is already on Home
+ * ([isOnHome]). A shortcut can be opened, and its app's details shown when the shortcut has an
+ * app in the list ([hasOwnerApp]). A setting, a web search and a typed address can only be
  * opened, and an answer only copied. The uninstall entry follows [uninstallAction].
  */
 fun resultActions(
     kind: ActionTargetKind,
     isFavorite: Boolean = false,
+    isOnHome: Boolean = false,
     hasOwnerApp: Boolean = false,
     isSystemApp: Boolean = false,
     isUpdatedSystemApp: Boolean = false,
@@ -50,6 +53,7 @@ fun resultActions(
     ActionTargetKind.Shortcut -> if (hasOwnerApp) listOf(ResultAction.Open, ResultAction.AppInfo) else listOf(ResultAction.Open)
     ActionTargetKind.App -> listOfNotNull(
         ResultAction.Open,
+        if (isOnHome) null else ResultAction.AddToHome,
         if (isFavorite) ResultAction.RemoveFromFavourites else ResultAction.AddToFavourites,
         ResultAction.EditTags,
         ResultAction.Customise,
@@ -58,6 +62,9 @@ fun resultActions(
         uninstallAction(isSystemApp, isUpdatedSystemApp),
     )
 }
+
+/** What asking for an app to be placed on Home did, for the action panel to report. */
+enum class AddToHomeOutcome { Added, AlreadyThere, NoRoom }
 
 /**
  * How an app can be removed, from its `ApplicationInfo` flags. An app the user installed is

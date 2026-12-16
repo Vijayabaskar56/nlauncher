@@ -1,6 +1,7 @@
 package com.vijayabaskar.nlauncher.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -10,6 +11,7 @@ class ActionRulesTest {
         assertEquals(
             listOf(
                 ResultAction.Open,
+                ResultAction.AddToHome,
                 ResultAction.AddToFavourites,
                 ResultAction.EditTags,
                 ResultAction.Customise,
@@ -19,6 +21,22 @@ class ActionRulesTest {
             ),
             resultActions(ActionTargetKind.App, isFavorite = false),
         )
+    }
+
+    @Test
+    fun resultActions_hideAddToHomeForAnAppAlreadyOnHome() {
+        val actions = resultActions(ActionTargetKind.App, isOnHome = true)
+
+        assertFalse(ResultAction.AddToHome in actions)
+        assertEquals(ResultAction.AddToFavourites, actions[1])
+    }
+
+    @Test
+    fun resultActions_offerAddToHomeOnlyForAnApp() {
+        assertFalse(ResultAction.AddToHome in resultActions(ActionTargetKind.Shortcut, hasOwnerApp = true))
+        assertFalse(ResultAction.AddToHome in resultActions(ActionTargetKind.Setting))
+        assertFalse(ResultAction.AddToHome in resultActions(ActionTargetKind.Answer))
+        assertFalse(ResultAction.AddToHome in resultActions(ActionTargetKind.Web))
     }
 
     @Test

@@ -81,12 +81,14 @@ fun ResultActionPanel(
     result: LauncherResult,
     /** Read from the live settings, not from [result], which is a snapshot from the long press. */
     isFavorite: Boolean,
+    isOnHome: Boolean,
     tags: List<String>,
     loadSystemFlags: suspend (InstalledApp) -> AppSystemFlags?,
     icons: RowIcons,
     iconStyleKey: Any?,
     onOpen: (LauncherResult) -> Unit,
     onSetFavorite: (InstalledApp, Boolean) -> Unit,
+    onAddToHome: (InstalledApp) -> AddToHomeOutcome,
     onSaveTags: (InstalledApp, List<String>) -> Unit,
     onCustomize: (InstalledApp) -> Unit,
     onHide: (InstalledApp) -> Unit,
@@ -105,6 +107,7 @@ fun ResultActionPanel(
             is AppResult -> resultActions(
                 kind = ActionTargetKind.App,
                 isFavorite = isFavorite,
+                isOnHome = isOnHome,
                 // An app whose flags could not be read gets no uninstall entry rather than one that may fail.
                 isSystemApp = flags?.isSystemApp ?: true,
                 isUpdatedSystemApp = flags?.isUpdatedSystemApp ?: false,
@@ -125,6 +128,7 @@ fun ResultActionPanel(
         iconStyleKey = iconStyleKey,
         onOpen = onOpen,
         onSetFavorite = onSetFavorite,
+        onAddToHome = onAddToHome,
         onSaveTags = onSaveTags,
         onCustomize = onCustomize,
         onHide = onHide,
@@ -151,6 +155,7 @@ private fun ActionSheet(
     iconStyleKey: Any?,
     onOpen: (LauncherResult) -> Unit,
     onSetFavorite: (InstalledApp, Boolean) -> Unit,
+    onAddToHome: (InstalledApp) -> AddToHomeOutcome,
     onSaveTags: (InstalledApp, List<String>) -> Unit,
     onCustomize: (InstalledApp) -> Unit,
     onHide: (InstalledApp) -> Unit,
@@ -183,6 +188,14 @@ private fun ActionSheet(
             ResultAction.Open, ResultAction.Copy -> {
                 onOpen(result)
                 onDismiss()
+            }
+            ResultAction.AddToHome -> {
+                when (app?.let(onAddToHome)) {
+                    AddToHomeOutcome.AlreadyThere -> Toast.makeText(context, R.string.action_add_to_home_already, Toast.LENGTH_SHORT).show()
+                    AddToHomeOutcome.NoRoom -> Toast.makeText(context, R.string.action_add_to_home_no_room, Toast.LENGTH_SHORT).show()
+                    AddToHomeOutcome.Added, null -> Unit
+                }
+                slideAway()
             }
             ResultAction.AddToFavourites, ResultAction.RemoveFromFavourites -> {
                 app?.let { onSetFavorite(it, action == ResultAction.AddToFavourites) }
@@ -385,6 +398,7 @@ private fun ActionRow(action: ResultAction, onClick: () -> Unit) {
 @StringRes
 private fun ResultAction.label(): Int = when (this) {
     ResultAction.Open -> R.string.action_open
+    ResultAction.AddToHome -> R.string.home_add_to_home
     ResultAction.Copy -> R.string.action_copy
     ResultAction.AddToFavourites -> R.string.action_add_favourite
     ResultAction.RemoveFromFavourites -> R.string.action_remove_favourite
@@ -398,6 +412,7 @@ private fun ResultAction.label(): Int = when (this) {
 
 private fun ResultAction.glyph(): ImageVector = when (this) {
     ResultAction.Open -> ActionGlyphs.Open
+    ResultAction.AddToHome -> ActionGlyphs.Add
     ResultAction.Copy -> ActionGlyphs.Copy
     ResultAction.AddToFavourites -> ActionGlyphs.Favourite
     ResultAction.RemoveFromFavourites -> ActionGlyphs.Unfavourite

@@ -1,6 +1,7 @@
 package com.vijayabaskar.nlauncher.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -32,13 +33,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -56,6 +62,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.commands.Calculation
 import com.vijayabaskar.nlauncher.commands.Conversion
@@ -104,7 +112,19 @@ fun LauncherScreen(
     /** How many notifications a row's app is showing; 0 draws no badge. */
     badgeCount: (LauncherResult) -> Int = { 0 },
 ) {
-    BackHandler { onClose() }
+    val focusManager = LocalFocusManager.current
+    val focusRequester = remember { FocusRequester() }
+    val view = LocalView.current
+    val window = LocalActivity.current?.window
+    LaunchedEffect(Unit) {
+        if (view.isInEditMode) return@LaunchedEffect
+        focusRequester.requestFocus()
+        window?.let { WindowCompat.getInsetsController(it, view).show(WindowInsetsCompat.Type.ime()) }
+    }
+    BackHandler {
+        focusManager.clearFocus()
+        onClose()
+    }
 
     val topResults = sections.firstOrNull()?.results.orEmpty()
     val launchTarget = launchTarget(topResults)
@@ -120,6 +140,7 @@ fun LauncherScreen(
                 query = query,
                 onQueryChange = onQueryChange,
                 onGo = { launchTarget?.let(onLaunch) },
+                focusRequester = focusRequester,
             )
             Separator()
             ResultList(
@@ -144,6 +165,7 @@ private fun SearchField(
     query: String,
     onQueryChange: (String) -> Unit,
     onGo: () -> Unit,
+    focusRequester: FocusRequester,
 ) {
     val colors = LauncherTheme.colors
     val metrics = LauncherTheme.metrics
@@ -155,6 +177,7 @@ private fun SearchField(
         modifier = Modifier
             .fillMaxWidth()
             .height(metrics.searchFieldHeight)
+            .focusRequester(focusRequester)
             .semantics { hintText = searchLabel },
         singleLine = true,
         textStyle = LauncherTheme.typography.query.copy(color = colors.text),

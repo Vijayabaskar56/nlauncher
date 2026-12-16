@@ -22,6 +22,8 @@ import com.vijayabaskar.nlauncher.commands.OpenLink
 import com.vijayabaskar.nlauncher.commands.SearchEngine
 import com.vijayabaskar.nlauncher.commands.WebSearch
 import com.vijayabaskar.nlauncher.commands.commandsFor
+import com.vijayabaskar.nlauncher.homegrid.HomeGrid
+import com.vijayabaskar.nlauncher.homegrid.HomeResult
 import com.vijayabaskar.nlauncher.icons.IconPack
 import com.vijayabaskar.nlauncher.icons.IconStyle
 import com.vijayabaskar.nlauncher.icons.LauncherIconSource
@@ -47,6 +49,7 @@ import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,11 +58,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 private const val STOP_SHARING_AFTER_MS = 5_000L
 
@@ -79,6 +84,9 @@ private const val MOST_USED_SCAN = 64
 private const val APP_KIND_ORDER = 0
 private const val SHORTCUT_KIND_ORDER = 1
 private const val SETTING_KIND_ORDER = 2
+
+/** Matches the comfortable row icon when Search warms itself without the UI's metrics. */
+private const val DEFAULT_ROW_ICON_DP = 32
 
 /** The two top-level launcher surfaces. Settings opens over whichever one is showing. */
 enum class Surface { Home, Search }
@@ -125,6 +133,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** The surface showing under Settings. Starts on Home, with no search field or keyboard. */
     var surface by mutableStateOf(Surface.Home)
+        private set
+
+    /** True when the next Search opening slides down from the top; false rises from the bottom. */
+    var searchFromTop by mutableStateOf(false)
         private set
 
     /** The page Home last settled on. */
@@ -201,7 +213,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** Null until the stored history is read, so the list is never built without it and then reordered. */
     private val usage: StateFlow<UsageHistory?> = usageRepository.history
-        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), null)
 
     /**
      * Everything a query can find. Built when the apps, shortcuts or tags change and kept between
@@ -240,6 +252,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     @Volatile
     private var rowIconRequest: RowIconRequest? = null
 
+    private var searchOpened = false
+    private var warmStarted = false
+    private var warmSectionsJob: Job? = null
+
     fun onQueryChange(newQuery: String) {
         query = newQuery
     }
@@ -248,8 +264,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         query = ""
     }
 
-    /** Shows Search. Called by the Home search button and a gesture set to Open search. */
+    /** Shows Search, rising from the bottom. Called by the Home search button. */
     fun openSearch() {
+        openSearch(fromTop = false)
+    }
+
+    private fun openSearch(fromTop: Boolean) {
+        searchFromTop = fromTop
+        searchOpened = true
+        warmSectionsJob?.cancel()
+        warmSectionsJob = null
         surface = Surface.Search
     }
 
@@ -259,8 +283,58 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         query = ""
     }
 
-    /** Starts the search sections and candidates chain once, after Home's first frame. F0 stub. */
-    fun warmSearch() = Unit
+    /** Starts the search chain once, after Home's first frame. */
+    fun warmSearch() = warmSearch(style = null, rowIconSizePx = 0, gridIconSizePx = 0)
+
+    /**
+     * Warms what Search needs once Home's first frame is drawn: the dock and current page at the
+     * grid's icon size first, then the rest of the grid, then the row-size icons and the sections
+     * that back Search. [style] and the sizes come from the screen drawing Home; when omitted
+     * they fall back to the stored icon settings and default dp sizes.
+     */
+    fun warmSearch(style: IconStyle?, rowIconSizePx: Int, gridIconSizePx: Int) {
+        if (warmStarted) return
+        warmStarted = true
+        viewModelScope.launch {
+            iconSource.trimDiskCache()
+            val currentSettings = settings.filterNotNull().first()
+            val iconStyle = style ?: IconStyle(settings = currentSettings.icons)
+            val density = getApplication<Application>().resources.displayMetrics.density
+            val gridSizePx = gridIconSizePx.takeIf { size -> size > 0 }
+                ?: (gridIconSizeDp(currentSettings.home) * density).roundToInt()
+            val rowSizePx = rowIconSizePx.takeIf { size -> size > 0 }
+                ?: (DEFAULT_ROW_ICON_DP * density).roundToInt()
+            val appsById = homeApps.filterNotNull().first()
+            warmInOrder(
+                apps = homeWarmOrder(currentSettings.home, homePage).mapNotNull(appsById::get),
+                sizePx = gridSizePx,
+                style = iconStyle,
+            )
+            val visibleApps = appsById.values.filterNot { app -> app.id in currentSettings.hiddenApps }
+            warmIcons(visibleApps, rowSizePx, iconStyle)
+            if (!searchOpened) {
+                warmSectionsJob = viewModelScope.launch {
+                    sections.collect { }
+                }
+            }
+        }
+    }
+
+    /** Draws [apps]' icons at [sizePx] in order, [WARM_WORKERS] at a time. */
+    private suspend fun warmInOrder(apps: List<InstalledApp>, sizePx: Int, style: IconStyle) {
+        if (apps.isEmpty()) return
+        val next = AtomicInteger()
+        coroutineScope {
+            repeat(WARM_WORKERS) {
+                launch {
+                    while (true) {
+                        val app = apps.getOrNull(next.getAndIncrement()) ?: break
+                        loadIcon(app, sizePx, style)
+                    }
+                }
+            }
+        }
+    }
 
     fun onHomePageSettled(page: Int) {
         homePage = page
@@ -326,7 +400,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             GestureAction.LauncherSettings -> openSettings()
             // Without access the gesture would do nothing; the Gestures page says how to turn it on.
             GestureAction.LockScreen -> if (!systemActions.lockScreen()) openSettings(LauncherSettingsSection.Gestures)
-            GestureAction.OpenSearch -> openSearch()
+            GestureAction.OpenSearch -> openSearch(fromTop = gesture == HomeGesture.PullDown)
             // The Home menu belongs to the Home screen's own state.
             GestureAction.HomeMenu, GestureAction.None, null -> Unit
         }
@@ -340,6 +414,19 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun closeSettings() {
         isSettingsOpen = false
         settingsSection = null
+    }
+
+    /** Places [app] on Home at the current page, or says why it could not be. */
+    fun addToHome(app: InstalledApp): AddToHomeOutcome {
+        val currentHome = settings.value?.home ?: return AddToHomeOutcome.NoRoom
+        return when (val result = HomeGrid.addingApp(currentHome, app.id, preferredPage = homePage)) {
+            is HomeResult.Placed -> {
+                updateSettings { current -> current.copy(home = result.home) }
+                AddToHomeOutcome.Added
+            }
+            is HomeResult.AlreadyThere -> AddToHomeOutcome.AlreadyThere
+            HomeResult.NoRoom -> AddToHomeOutcome.NoRoom
+        }
     }
 
     fun showActions(result: LauncherResult) {

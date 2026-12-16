@@ -14,6 +14,8 @@
     <string name="action_uninstall_updates">Uninstall updates</string>
     <string name="action_app_info_failed">Couldn’t open app info</string>
     <string name="action_uninstall_failed">Couldn’t start the uninstall</string>
+    <string name="action_add_to_home_already">Already on Home</string>
+    <string name="action_add_to_home_no_room">No room on Home</string>
 
     <!-- Tag editor -->
     <string name="tags_title">Tags for %1$s</string>

@@ -182,7 +182,6 @@ class LauncherIconSource(
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         launcherApps.registerCallback(launcherAppsCallback, eventHandler)
-        scope.launch { disk.trim() }
     }
 
     override val iconPacks: Flow<List<IconPack>> = packageChanges
@@ -221,6 +220,11 @@ class LauncherIconSource(
         if (sizePx <= 0) return null
         cachedPackIcon(icon, sizePx)?.let { return it }
         return withContext(pickerRenderer) { orNullOnFailure { packIcon(icon, sizePx) } }?.image
+    }
+
+    /** Trims the disk cache to its budget, off the first-frame path. */
+    fun trimDiskCache() {
+        scope.launch { disk.trim() }
     }
 
     /** Stops listening for package changes and abandons loads in flight. */
