@@ -26,6 +26,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,7 +37,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -47,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
+import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
 import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.settings.TileKind
@@ -89,6 +96,11 @@ internal fun FolderCard(
     showLabels: Boolean,
     onLaunch: (InstalledApp) -> Unit,
     onRename: (String?) -> Unit,
+    onMemberDragStart: (HomeItemKey, String, ImageBitmap?, Offset) -> Unit,
+    onMemberDragMove: (Offset) -> Unit,
+    onMemberDragEnd: () -> Unit,
+    onMemberDragCancel: () -> Unit,
+    onCardBounds: (Rect?) -> Unit,
     modifier: Modifier = Modifier,
     sharedTransition: SharedTransitionScope? = null,
     animatedVisibilityScope: AnimatedVisibilityScope? = null,
@@ -113,9 +125,20 @@ internal fun FolderCard(
 
     BackHandler(enabled = isEditing) { commitRename() }
 
+    DisposableEffect(folder.id) {
+        onDispose { onCardBounds(null) }
+    }
+
     LaunchedEffect(isEditing) {
         if (isEditing) focusRequester.requestFocus()
     }
+
+    val memberGestureHandlers = HomeTileGestureHandlers(
+        onDragStart = onMemberDragStart,
+        onDragMove = onMemberDragMove,
+        onDragEnd = onMemberDragEnd,
+        onDragCancel = onMemberDragCancel,
+    )
 
     val members = visibleFolderMembers(folder, apps, hiddenApps)
     val sharedModifier: Modifier = if (sharedTransition != null && animatedVisibilityScope != null) {
@@ -138,6 +161,7 @@ internal fun FolderCard(
         Column(
             modifier = Modifier
                 .then(sharedModifier)
+                .onGloballyPositioned { coordinates -> onCardBounds(coordinates.boundsInWindow()) }
                 .width(cardWidth)
                 .heightIn(max = cardMaxHeight)
                 .clip(LauncherTheme.shapes.panel)
@@ -231,6 +255,7 @@ internal fun FolderCard(
                                         iconSize = metrics.iconSize,
                                         showLabels = showLabels,
                                         onLaunch = onLaunch,
+                                        gestureHandlers = memberGestureHandlers,
                                     )
                                 }
                             }
@@ -251,6 +276,7 @@ private fun FolderMemberTile(
     iconSize: Float,
     showLabels: Boolean,
     onLaunch: (InstalledApp) -> Unit,
+    gestureHandlers: HomeTileGestureHandlers,
 ) {
     val tile = remember(app.id) {
         HomeTile(
@@ -259,16 +285,6 @@ private fun FolderMemberTile(
             x = 0,
             y = 0,
             appId = app.id,
-        )
-    }
-    // Drag-out from an open folder arrives with the folder drag work; for now a member taps to
-    // launch and long-press does nothing.
-    val inertDrag = remember {
-        HomeTileGestureHandlers(
-            onDragStart = { _, _, _, _ -> },
-            onDragMove = {},
-            onDragEnd = {},
-            onDragCancel = {},
         )
     }
     HomeTileCell(
@@ -280,6 +296,6 @@ private fun FolderMemberTile(
         showLabels = showLabels,
         onLaunch = onLaunch,
         onOpenFolder = {},
-        gestureHandlers = inertDrag,
+        gestureHandlers = gestureHandlers,
     )
 }

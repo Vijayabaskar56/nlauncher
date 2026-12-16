@@ -40,6 +40,7 @@ import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
+import com.vijayabaskar.nlauncher.theme.LauncherMotion
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.ui.MinTouchTarget
 import com.vijayabaskar.nlauncher.ui.ResultAction
@@ -53,6 +54,8 @@ internal data class DragReplica(
     val key: HomeItemKey,
     val label: String,
     val bitmap: ImageBitmap?,
+    /** The open folder a member was dragged out of; null for items already on Home. */
+    val fromFolderId: String? = null,
 )
 
 /**
@@ -63,10 +66,19 @@ internal data class DragReplica(
  */
 @Stable
 internal class HomeDragState {
+    // Home is not mutated until a drop commits, so a cancel only has to restore the UI to idle;
+    // the lifecycle still ignores a second pickup and makes the drop commit at most once.
+    private val lifecycle = DragLifecycle(Unit)
+    private val dragPointer = Any()
+
     var isDragging by mutableStateOf(false)
         private set
 
     var replica by mutableStateOf<DragReplica?>(null)
+        private set
+
+    /** The folder a dragged member came from, while that drag is active; null for other drags. */
+    var folderDragId by mutableStateOf<String?>(null)
         private set
 
     /** Finger position in window pixels; read only inside the replica's graphicsLayer lambda. */
@@ -80,38 +92,82 @@ internal class HomeDragState {
     var barUninstall by mutableStateOf<ResultAction?>(null)
 
     var dropLayout: DropLayout = DropLayout()
+        private set
 
     var overlayOriginInWindow: Offset = Offset.Zero
 
     private var barHits: Map<DragBarAction, BarHit> = emptyMap()
+    private var surfaceWidthPx = 0f
+    private var edgeBandWidthPx = 0f
+    private var edgeRearmPx = 0f
+    private var edgeFlipRules: EdgeFlipRules? = null
 
-    fun start(replica: DragReplica, windowPosition: Offset, page: Int) {
+    fun start(replica: DragReplica, windowPosition: Offset, page: Int, fromFolderId: String? = null): Boolean {
+        if (!lifecycle.onDown(dragPointer)) return false
         isDragging = true
         this.replica = replica
+        folderDragId = fromFolderId
         position = windowPosition
         barUninstall = null
         barHits = emptyMap()
+        edgeFlipRules?.onEnd()
         dropLayout = dropLayout.copy(page = page, barHits = emptyList())
         hover = DropRules.targetAt(windowPosition.x, windowPosition.y, dropLayout)
+        return true
     }
 
-    fun move(windowPosition: Offset) {
-        if (!isDragging) return
+    /** Moves the drag; returns the edge flip the dwell asked for, if any. */
+    fun move(windowPosition: Offset, pageCount: Int, hasPendingPage: Boolean, nowMs: Long): EdgeFlip? {
+        if (!lifecycle.isDragging) return null
         position = windowPosition
         val next = DropRules.targetAt(windowPosition.x, windowPosition.y, dropLayout)
         if (next != hover) hover = next
+        return edgeFlipRules?.onDrag(windowPosition.x, dropLayout.page, pageCount, hasPendingPage, nowMs)
     }
 
     fun finishDrop(onDrop: (DragReplica, DropTarget) -> Unit) {
-        if (!isDragging) return
-        val dropped = replica
-        val target = DropRules.targetAt(position.x, position.y, dropLayout)
-        reset()
-        if (dropped != null) onDrop(dropped, target)
+        lifecycle.onDrop(dragPointer) {
+            val dropped = replica
+            val target = DropRules.targetAt(position.x, position.y, dropLayout)
+            reset()
+            if (dropped != null) onDrop(dropped, target)
+        }
     }
 
     fun cancel() {
-        if (isDragging) reset()
+        if (!lifecycle.onCancel(dragPointer)) return
+        reset()
+    }
+
+    /** Switches the page the drag is over, after an edge flip moved the pager. */
+    fun setPage(page: Int) {
+        dropLayout = dropLayout.copy(page = page)
+    }
+
+    val page: Int get() = dropLayout.page
+
+    /** The flip animation finished or was cancelled, so the edge bands can arm again. */
+    fun edgeFlipEnded() {
+        edgeFlipRules?.onFlipEnded()
+    }
+
+    /** Keeps the edge bands measured against the surface the drag position lives in. */
+    fun updateSurfaceWidth(widthPx: Float, bandWidthPx: Float, rearmDistancePx: Float) {
+        if (widthPx <= 0f) return
+        val unchanged = edgeFlipRules != null &&
+            widthPx == surfaceWidthPx &&
+            bandWidthPx == edgeBandWidthPx &&
+            rearmDistancePx == edgeRearmPx
+        if (unchanged) return
+        surfaceWidthPx = widthPx
+        edgeBandWidthPx = bandWidthPx
+        edgeRearmPx = rearmDistancePx
+        edgeFlipRules = EdgeFlipRules(
+            bandWidth = bandWidthPx,
+            dwellMs = LauncherMotion.pageFlipDwellMs.toLong(),
+            rearmDistance = rearmDistancePx,
+            width = widthPx,
+        )
     }
 
     fun updatePagePosition(left: Float, top: Float) {
@@ -153,9 +209,11 @@ internal class HomeDragState {
     private fun reset() {
         isDragging = false
         replica = null
+        folderDragId = null
         hover = DropTarget.None
         barUninstall = null
         barHits = emptyMap()
+        edgeFlipRules?.onEnd()
         dropLayout = dropLayout.copy(barHits = emptyList())
     }
 }
