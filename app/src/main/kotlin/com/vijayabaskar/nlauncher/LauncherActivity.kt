@@ -19,7 +19,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
@@ -55,6 +57,7 @@ import com.vijayabaskar.nlauncher.ui.home.HomeScreen
 import com.vijayabaskar.nlauncher.ui.home.activeGestureActions
 import com.vijayabaskar.nlauncher.ui.settings.HiddenApps
 import com.vijayabaskar.nlauncher.ui.settings.SettingsScreen
+import com.vijayabaskar.nlauncher.ui.settings.WidgetPickerSheet
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetAdder
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
 import com.vijayabaskar.nlauncher.widgets.WidgetAdder
@@ -269,9 +272,16 @@ private fun HomeSurface(viewModel: LauncherViewModel, settings: LauncherSettings
         )
     }
     val apps by viewModel.homeApps.collectAsStateWithLifecycle()
-    val badges by NotificationState.badges.collectAsStateWithLifecycle()
-    val showBadges = settings.home.showBadges
+    // Collected as a State but read only inside the badge leaves, so a badge change never
+    // recomposes HomeScreen. Off means no collection at all.
+    val badges = if (settings.home.showBadges) {
+        NotificationState.badges.collectAsStateWithLifecycle()
+    } else {
+        null
+    }
     val host = LocalWidgetHost.current
+    val adder = LocalWidgetAdder.current
+    var pickerPage by remember { mutableStateOf<Int?>(null) }
 
     HomeScreen(
         home = settings.home,
@@ -280,7 +290,7 @@ private fun HomeSurface(viewModel: LauncherViewModel, settings: LauncherSettings
         icons = icons,
         iconStyleKey = iconReloadKey,
         badgeCount = { app ->
-            if (showBadges) badges[NotifyingApp(app.component.packageName, app.userSerial)] ?: 0 else 0
+            badges?.value?.get(NotifyingApp(app.component.packageName, app.userSerial)) ?: 0
         },
         initialPage = viewModel.homePage,
         resets = viewModel.homeResets,
@@ -296,12 +306,25 @@ private fun HomeSurface(viewModel: LauncherViewModel, settings: LauncherSettings
         onAppInfo = { app -> viewModel.openAppInfo(app) },
         onUninstall = { app -> viewModel.uninstall(app) },
         loadSystemFlags = viewModel::systemFlags,
-        // WP-C's home menu opens the widget picker; F0 leaves the callback inert.
-        onAddWidget = { },
+        onAddWidget = { page -> pickerPage = page },
         onOpenSettings = { section -> viewModel.openSettings(section) },
         onDeleteWidget = { appWidgetId -> host?.deleteWidget(appWidgetId) },
         modifier = Modifier.fillMaxSize(),
     )
+
+    val addWidgetPage = pickerPage
+    if (addWidgetPage != null && host != null && adder != null) {
+        WidgetPickerSheet(
+            host = host,
+            pageCount = settings.home.pageCount,
+            initialPage = addWidgetPage,
+            onPick = { widget, page ->
+                pickerPage = null
+                adder.add(widget, page)
+            },
+            onDismiss = { pickerPage = null },
+        )
+    }
 }
 
 @Composable
