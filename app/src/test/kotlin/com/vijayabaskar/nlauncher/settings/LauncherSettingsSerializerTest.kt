@@ -1,6 +1,7 @@
 package com.vijayabaskar.nlauncher.settings
 
 import androidx.datastore.core.CorruptionException
+import com.vijayabaskar.nlauncher.commands.SearchEngine
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.runBlocking
@@ -34,6 +35,7 @@ class LauncherSettingsSerializerTest {
         favoriteApps = listOf("app/two", "app/one"),
         hiddenApps = setOf("app/three"),
         appTags = mapOf("app/one" to listOf("work", "chat")),
+        searchEngine = SearchEngine.DuckDuckGo,
         home = HomeSettings(
             showClock = false,
             showMedia = false,
@@ -107,6 +109,35 @@ class LauncherSettingsSerializerTest {
     @Test
     fun unknownFontTakesDefault() {
         assertEquals(FontChoice.System, read("""{"theme":{"font":"Handwriting"}}""").theme.font)
+    }
+
+    @Test
+    fun missingOrUnknownSearchEngineTakesGoogleAndKeepsTheRest() {
+        assertEquals(SearchEngine.Google, read("""{"theme":{"mode":"Dark"}}""").searchEngine)
+
+        val unknown = read("""{"searchEngine":"Bing","theme":{"mode":"Dark"},"favoriteApps":["a"]}""")
+        assertEquals(SearchEngine.Google, unknown.searchEngine)
+        assertEquals(ThemeMode.Dark, unknown.theme.mode)
+        assertEquals(listOf("a"), unknown.favoriteApps)
+
+        val wrongType = read("""{"searchEngine":7,"favoriteApps":["a"]}""")
+        assertEquals(SearchEngine.Google, wrongType.searchEngine)
+        assertEquals(listOf("a"), wrongType.favoriteApps)
+    }
+
+    @Test
+    fun searchEngineSurvivesABrokenFieldElsewhere() {
+        val settings = read(
+            """{"searchEngine":"duckduckgo","theme":{"backgroundOpacity":"lots"},"favoriteApps":["a"]}""",
+        )
+
+        assertEquals(SearchEngine.DuckDuckGo, settings.searchEngine)
+        assertEquals(ThemeSettings.DEFAULT_BACKGROUND_OPACITY, settings.theme.backgroundOpacity)
+        assertEquals(listOf("a"), settings.favoriteApps)
+
+        val unknownEngine = read("""{"searchEngine":"Bing","theme":{"backgroundOpacity":"lots"},"favoriteApps":["a"]}""")
+        assertEquals(SearchEngine.Google, unknownEngine.searchEngine)
+        assertEquals(listOf("a"), unknownEngine.favoriteApps)
     }
 
     @Test

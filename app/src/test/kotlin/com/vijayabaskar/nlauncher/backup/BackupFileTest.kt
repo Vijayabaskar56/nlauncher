@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.backup
 
+import com.vijayabaskar.nlauncher.commands.SearchEngine
 import com.vijayabaskar.nlauncher.settings.AppOverride
 import com.vijayabaskar.nlauncher.settings.CustomPalette
 import com.vijayabaskar.nlauncher.settings.FontChoice
@@ -68,6 +69,7 @@ class BackupFileTest {
         favoriteApps = listOf("app/two", "app/one"),
         hiddenApps = setOf("app/three"),
         appTags = mapOf("app/one" to listOf("work", "chat")),
+        searchEngine = SearchEngine.DuckDuckGo,
         home = HomeSettings(
             showClock = false,
             showMedia = false,
@@ -222,6 +224,13 @@ class BackupFileTest {
         assertEquals(5L, backup.createdAtMs)
         assertEquals("1", backup.appVersion)
         assertEquals(0, backup.leftOutEntries)
+    }
+
+    @Test
+    fun searchEngineAloneMakesASettingsObjectABackup() {
+        val backup = readOrFail(envelope("""{"searchEngine":"duckduckgo"}"""))
+
+        assertEquals(SearchEngine.DuckDuckGo, backup.settings.searchEngine)
     }
 
     @Test

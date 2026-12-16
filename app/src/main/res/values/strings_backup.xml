@@ -3,7 +3,7 @@
     <!-- Backup and restore -->
     <string name="settings_section_backup">Backup</string>
     <string name="backup_save">Save to a file</string>
-    <string name="backup_save_description">Theme, icons, app changes, favourites, tags, hidden apps, home screen and gestures</string>
+    <string name="backup_save_description">Theme, icons, app changes, favourites, tags, hidden apps, home screen, gestures and search engine</string>
     <string name="backup_restore">Restore from a file</string>
     <string name="backup_restore_description">Replaces these settings with a saved copy</string>
     <string name="backup_not_saved_note">Not saved: usage history, notification access and the lock screen service.</string>
@@ -12,7 +12,7 @@
     <string name="backup_restore_title">Restore this backup?</string>
     <string name="backup_restore_confirm">Replace</string>
     <string name="backup_restore_saved_on">Saved on %1$s.</string>
-    <string name="backup_restore_summary">Your theme, icons, app changes, favourites, tags, hidden apps, home screen and gestures are replaced with the backup\'s: %1$s.</string>
+    <string name="backup_restore_summary">Your theme, icons, app changes, favourites, tags, hidden apps, home screen, gestures and search engine are replaced with the backup\'s: %1$s.</string>
     <string name="backup_restore_default_settings">default settings</string>
     <plurals name="backup_restore_widgets_replaced">
         <item quantity="one">The %1$d widget on this phone now is replaced by the backup\'s.</item>

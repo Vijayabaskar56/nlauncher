@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.settings
 
+import com.vijayabaskar.nlauncher.commands.SearchEngine
 import kotlinx.serialization.Serializable
 
 /**
@@ -18,6 +19,8 @@ data class LauncherSettings(
     val hiddenApps: Set<String> = emptySet(),
     /** The user's own words for an app, keyed by `InstalledApp.id`. Typing one finds the app. */
     val appTags: Map<String, List<String>> = emptyMap(),
+    /** The engine an unprefixed web search uses. A typed prefix still picks its own. */
+    val searchEngine: SearchEngine = SearchEngine.Google,
     val home: HomeSettings = HomeSettings(),
 )
 

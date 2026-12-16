@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.settings
 
+import com.vijayabaskar.nlauncher.commands.SearchEngine
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
@@ -17,6 +18,7 @@ private const val CUSTOM_PALETTES_KEY = "customPalettes"
 private const val FAVORITE_APPS_KEY = "favoriteApps"
 private const val HIDDEN_APPS_KEY = "hiddenApps"
 private const val APP_TAGS_KEY = "appTags"
+private const val SEARCH_ENGINE_KEY = "searchEngine"
 private const val HOME_KEY = "home"
 private const val WIDGETS_KEY = "widgets"
 private const val GESTURES_KEY = "gestures"
@@ -71,6 +73,9 @@ object SettingsJson {
             ?.mapNotNull { (appId, value) -> decodeOrNull(appIdList, value)?.let { appId to it } }
             ?.toMap()
             .orEmpty()
+        val searchEngine = root[SEARCH_ENGINE_KEY]
+            ?.let { element -> decodeOrNull(SearchEngine.serializer(), element) }
+            ?: SearchEngine.Google
         val home = (root[HOME_KEY] as? JsonObject)?.let(::salvageHome) ?: HomeSettings()
         return LauncherSettings(
             theme = theme,
@@ -79,6 +84,7 @@ object SettingsJson {
             favoriteApps = favorites,
             hiddenApps = hidden.toSet(),
             appTags = tags,
+            searchEngine = searchEngine,
             home = home,
         )
     }

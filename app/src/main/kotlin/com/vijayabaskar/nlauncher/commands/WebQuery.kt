@@ -1,24 +1,39 @@
 package com.vijayabaskar.nlauncher.commands
 
 import java.net.URLEncoder
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
 /**
- * A site the web search row can search. [id] is stored in settings, [prefix] picks it when typed
- * first, and its URL template holds [TERMS_PLACEHOLDER] where the encoded terms go.
+ * A site the web search row can search. Its serialized id is stored in settings, [prefix] picks it
+ * when typed first, and its URL template holds [TERMS_PLACEHOLDER] where the encoded terms go.
  */
+@Serializable
 enum class SearchEngine(
-    val id: String,
     val displayName: String,
     val prefix: String,
     val urlTemplate: String,
 ) {
-    Google("google", "Google", "g", "https://www.google.com/search?q={terms}"),
-    DuckDuckGo("duckduckgo", "DuckDuckGo", "ddg", "https://duckduckgo.com/?q={terms}"),
-    YouTube("youtube", "YouTube", "yt", "https://www.youtube.com/results?search_query={terms}"),
-    Wikipedia("wikipedia", "Wikipedia", "w", "https://en.wikipedia.org/w/index.php?search={terms}"),
-    GoogleMaps("google-maps", "Google Maps", "maps", "https://www.google.com/maps/search/?api=1&query={terms}"),
-    GitHub("github", "GitHub", "gh", "https://github.com/search?q={terms}"),
-    GooglePlay("google-play", "Google Play", "play", "https://play.google.com/store/search?q={terms}&c=apps"),
+    @SerialName("google")
+    Google("Google", "g", "https://www.google.com/search?q={terms}"),
+
+    @SerialName("duckduckgo")
+    DuckDuckGo("DuckDuckGo", "ddg", "https://duckduckgo.com/?q={terms}"),
+
+    @SerialName("youtube")
+    YouTube("YouTube", "yt", "https://www.youtube.com/results?search_query={terms}"),
+
+    @SerialName("wikipedia")
+    Wikipedia("Wikipedia", "w", "https://en.wikipedia.org/w/index.php?search={terms}"),
+
+    @SerialName("google-maps")
+    GoogleMaps("Google Maps", "maps", "https://www.google.com/maps/search/?api=1&query={terms}"),
+
+    @SerialName("github")
+    GitHub("GitHub", "gh", "https://github.com/search?q={terms}"),
+
+    @SerialName("google-play")
+    GooglePlay("Google Play", "play", "https://play.google.com/store/search?q={terms}&c=apps"),
 }
 
 /** Engines a user may pick as the default: the ones that search the whole web, not one site. */
