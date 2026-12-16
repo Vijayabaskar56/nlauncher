@@ -104,6 +104,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 private const val FolderDragOutPollMs = 16L
+private const val EdgeDwellPollMs = 50L
 
 private data class PageScrollRequest(val page: Int, val sequence: Int)
 
@@ -562,6 +563,22 @@ fun HomeScreen(
                 pendingPageCommitted = false
                 requestPageScroll(pending - 1)
             }
+        }
+    }
+
+    val edgePageCount by rememberUpdatedState(pageCount)
+    val edgeHasPendingPage by rememberUpdatedState(hasPendingPage)
+    val currentStartPageFlip by rememberUpdatedState(::startPageFlip)
+    LaunchedEffect(dragState.isDragging) {
+        while (dragState.isDragging) {
+            delay(EdgeDwellPollMs)
+            if (!dragState.isDragging) break
+            val flip = dragState.pollEdgeFlip(
+                pageCount = edgePageCount,
+                hasPendingPage = edgeHasPendingPage,
+                nowMs = SystemClock.uptimeMillis(),
+            )
+            if (flip != null) currentStartPageFlip(flip)
         }
     }
 

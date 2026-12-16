@@ -135,6 +135,12 @@ internal class HomeDragState {
         return edgeFlipRules?.onDrag(windowPosition.x, dropLayout.page, pageCount, hasPendingPage, nowMs)
     }
 
+    /** Re-checks the edge bands while the finger dwells still; pointer moves alone cannot expire the dwell. */
+    fun pollEdgeFlip(pageCount: Int, hasPendingPage: Boolean, nowMs: Long): EdgeFlip? {
+        if (!lifecycle.isDragging) return null
+        return edgeFlipRules?.onDrag(position.x, dropLayout.page, pageCount, hasPendingPage, nowMs)
+    }
+
     fun finishDrop(onDrop: (DragReplica, DropTarget) -> Unit) {
         lifecycle.onDrop(dragPointer) {
             val dropped = replica
