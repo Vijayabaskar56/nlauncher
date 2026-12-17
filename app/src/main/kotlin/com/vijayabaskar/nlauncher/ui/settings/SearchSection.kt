@@ -1,6 +1,5 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -102,9 +101,9 @@ private fun SearchEngineDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = LauncherTheme.colors
-    AlertDialog(
+    SettingsDialog(
         onDismissRequest = onDismiss,
-        confirmButton = {},
+        title = stringResource(R.string.settings_search_engine),
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text(
@@ -114,7 +113,6 @@ private fun SearchEngineDialog(
                 )
             }
         },
-        title = { Text(text = stringResource(R.string.settings_search_engine), style = LauncherTheme.typography.heading) },
         text = {
             RadioGroup {
                 defaultSearchEngines.forEach { engine ->
@@ -126,9 +124,5 @@ private fun SearchEngineDialog(
                 }
             }
         },
-        shape = LauncherTheme.shapes.panel,
-        containerColor = colors.backgroundSecondary,
-        titleContentColor = colors.text,
-        textContentColor = colors.textSecondary,
     )
 }

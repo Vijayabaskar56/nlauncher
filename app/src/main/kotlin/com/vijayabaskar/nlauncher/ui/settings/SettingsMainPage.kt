@@ -358,6 +358,7 @@ private fun IconsSection(
                 onClick = { onIconsChange { current -> current.copy(iconPackPackage = null) } },
             )
             iconPacks.forEach { pack ->
+                SettingsDivider()
                 RadioRow(
                     label = pack.label,
                     selected = pack.packageName == selectedPack,
@@ -366,6 +367,7 @@ private fun IconsSection(
             }
             // A pack uninstalled since it was chosen stays visible, so the user can see why icons look plain.
             if (selectedPackMissing) {
+                SettingsDivider()
                 RadioRow(
                     label = selectedPack,
                     description = stringResource(R.string.settings_icon_pack_missing),
@@ -435,7 +437,7 @@ private fun IconShapeOption(shape: IconShape, selected: Boolean, onClick: () -> 
     val colors = LauncherTheme.colors
     val optionShape = LauncherTheme.shapes.row
     val selectionBorder = if (selected) {
-        Modifier.border(SelectedShapeBorderWidth, colors.accent, optionShape)
+        Modifier.border(SelectedShapeBorderWidth, colors.inverse, optionShape)
     } else {
         Modifier
     }
@@ -456,7 +458,7 @@ private fun IconShapeOption(shape: IconShape, selected: Boolean, onClick: () -> 
             Box(
                 modifier = sampleModifier
                     .clip(LauncherTheme.shapes.chip)
-                    .background(colors.selection),
+                    .background(colors.surfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -467,7 +469,7 @@ private fun IconShapeOption(shape: IconShape, selected: Boolean, onClick: () -> 
                 )
             }
         } else {
-            Box(modifier = sampleModifier.clip(outline).background(colors.accent))
+            Box(modifier = sampleModifier.clip(outline).background(colors.inverse))
         }
         Text(
             text = iconShapeLabel(shape),

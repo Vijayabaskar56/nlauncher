@@ -108,7 +108,7 @@ internal fun PaletteEditorPage(
                 val useLabel = stringResource(
                     if (palette.isDark) R.string.settings_palette_editor_use_dark else R.string.settings_palette_editor_use_light,
                 )
-                NavigationRow(label = useLabel, onClick = onUse, showChevron = false, labelColor = LauncherTheme.colors.accent)
+                NavigationRow(label = useLabel, onClick = onUse, showChevron = false, labelColor = LauncherTheme.colors.text)
             }
         }
 
@@ -176,11 +176,11 @@ private fun PaletteNameField(paletteId: String, name: String, onRename: (String)
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
         colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = colors.accent,
+            focusedBorderColor = colors.inverse,
             unfocusedBorderColor = colors.separator,
-            focusedLabelColor = colors.accent,
+            focusedLabelColor = colors.inverse,
             unfocusedLabelColor = colors.textSecondary,
-            cursorColor = colors.accent,
+            cursorColor = colors.inverse,
             focusedTextColor = colors.text,
             unfocusedTextColor = colors.text,
         ),

@@ -174,7 +174,7 @@ private fun PreviewAppIcon() {
         modifier = Modifier
             .size(LauncherTheme.metrics.rowIconSize)
             .clip(LauncherTheme.shapes.chip)
-            .background(LauncherTheme.colors.accent),
+            .background(LauncherTheme.colors.surfaceVariant),
     )
 }
 
