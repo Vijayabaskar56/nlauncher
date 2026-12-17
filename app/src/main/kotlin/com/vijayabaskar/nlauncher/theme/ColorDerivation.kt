@@ -2,6 +2,7 @@ package com.vijayabaskar.nlauncher.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.settings.PaletteColors
@@ -20,6 +21,12 @@ internal const val TEXT_ALPHA_STEP = 0.04f
 internal const val SECONDARY_TEXT_ALPHA = 0.64f
 internal const val TERTIARY_TEXT_ALPHA = 0.4f
 private const val SEPARATOR_ALPHA = 0.1f
+
+/** How far the variant surface leans from the surface toward the text colour. */
+private const val SURFACE_VARIANT_MIX = 0.06f
+
+/** Glass lets this much of the surface through; blur behind the window shows in the rest. */
+internal const val GLASS_ALPHA = 0.78f
 
 /** WCAG relative-luminance offset that models the flare of a real screen. */
 private const val LUMINANCE_FLARE = 0.05f
@@ -85,6 +92,11 @@ internal fun deriveColors(palette: PaletteColors, backgroundOpacity: Float, isDa
     return LauncherColors(
         background = background.copy(alpha = backgroundOpacity),
         backgroundSecondary = backgroundSecondary,
+        surfaceVariant = lerp(backgroundSecondary, text, SURFACE_VARIANT_MIX),
+        inverse = text,
+        onInverse = background,
+        glass = backgroundSecondary.copy(alpha = GLASS_ALPHA),
+        glassSolid = backgroundSecondary,
         text = text,
         textSecondary = text.copy(alpha = secondaryAlpha),
         textTertiary = text.copy(alpha = tertiaryAlpha),

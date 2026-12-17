@@ -24,36 +24,62 @@ class LayoutTokensTest {
         isDark = isDark,
     )
 
-    private fun LauncherTypography.all() =
-        listOf(query, title, subtitle, section, accessory, body, heading, iconLabel, clock, badge)
+    private fun LauncherTypography.all() = uiStyles() + roleStyles()
+
+    /** The styles that follow the Font setting. */
+    private fun LauncherTypography.uiStyles() =
+        listOf(query, title, subtitle, accessory, body, heading, iconLabel, badge)
+
+    /** The styles whose family is part of the design: serif headlines, dot figures, mono labels. */
+    private fun LauncherTypography.roleStyles() =
+        listOf(section, clock, pageTitle, cardHeader, widgetTitle, answerValue, data, caption)
 
     @Test
-    fun cornerRadiusScalesAllFourShapes() {
+    fun cornerRadiusScalesTheRoundedShapes() {
         val shapes = tokensFor(ThemeSettings(cornerRadiusDp = 8)).shapes
 
         assertEquals(RoundedCornerShape(12.dp), shapes.panel)
-        assertEquals(RoundedCornerShape(6.dp), shapes.row)
-        assertEquals(RoundedCornerShape(8.dp), shapes.field)
-        assertEquals(RoundedCornerShape(4.dp), shapes.chip)
+        assertEquals(RoundedCornerShape(8.dp), shapes.row)
+        assertEquals(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp), shapes.sheet)
+        assertEquals(RoundedCornerShape(4.dp), shapes.badge)
+    }
+
+    @Test
+    fun fieldsChipsAndPillsAreFullyRoundedUnlessCornersAreSquare() {
+        val rounded = tokensFor(ThemeSettings(cornerRadiusDp = 8)).shapes
+        assertEquals(RoundedCornerShape(50), rounded.pill)
+        assertEquals(rounded.pill, rounded.field)
+        assertEquals(rounded.pill, rounded.chip)
+
+        val square = tokensFor(ThemeSettings(cornerRadiusDp = 0)).shapes
+        assertEquals(RoundedCornerShape(0.dp), square.pill)
+        assertEquals(square.pill, square.field)
+        assertEquals(square.pill, square.chip)
+    }
+
+    @Test
+    fun theDefaultCornerRadiusGivesTwentyFourDpTiles() {
+        assertEquals(16, ThemeSettings.DEFAULT_CORNER_RADIUS_DP)
+        assertEquals(RoundedCornerShape(24.dp), tokensFor(ThemeSettings()).shapes.panel)
     }
 
     @Test
     fun cornerRadiusIsClampedToZeroAndTheMaximum() {
         assertEquals(tokensFor(ThemeSettings(cornerRadiusDp = 0)).shapes, tokensFor(ThemeSettings(cornerRadiusDp = -5)).shapes)
-        assertEquals(RoundedCornerShape(0.dp), tokensFor(ThemeSettings(cornerRadiusDp = -5)).shapes.field)
+        assertEquals(RoundedCornerShape(0.dp), tokensFor(ThemeSettings(cornerRadiusDp = -5)).shapes.row)
 
         val max = ThemeSettings.MAX_CORNER_RADIUS_DP
         assertEquals(tokensFor(ThemeSettings(cornerRadiusDp = max)).shapes, tokensFor(ThemeSettings(cornerRadiusDp = 400)).shapes)
-        assertEquals(RoundedCornerShape(max.dp), tokensFor(ThemeSettings(cornerRadiusDp = 400)).shapes.field)
+        assertEquals(RoundedCornerShape(max.dp), tokensFor(ThemeSettings(cornerRadiusDp = 400)).shapes.row)
     }
 
     @Test
-    fun comfortableKeepsTheOriginalMetrics() {
+    fun comfortableHasTheDesignMetrics() {
         val expected = LauncherMetrics(
             screenEdgePadding = 16.dp,
             searchFieldHeight = 56.dp,
             rowHeight = 52.dp,
-            rowIconSize = 32.dp,
+            rowIconSize = 36.dp,
             rowHorizontalPadding = 12.dp,
             rowIconGap = 12.dp,
             sectionHeaderHeight = 32.dp,
@@ -82,17 +108,41 @@ class LayoutTokensTest {
     }
 
     @Test
-    fun fontChoiceSetsTheFamilyOnEveryStyle() {
+    fun fontChoiceSetsTheFamilyOnEveryUiStyle() {
         val expected = mapOf(
-            FontChoice.System to FontFamily.Default,
-            FontChoice.Monospace to FontFamily.Monospace,
+            FontChoice.System to LauncherFonts.ui,
+            FontChoice.Monospace to LauncherFonts.mono,
             FontChoice.Serif to FontFamily.Serif,
         )
         for ((font, family) in expected) {
-            for (style in tokensFor(ThemeSettings(font = font)).typography.all()) {
+            for (style in tokensFor(ThemeSettings(font = font)).typography.uiStyles()) {
                 assertEquals(font.name, family, style.fontFamily)
             }
         }
+    }
+
+    @Test
+    fun roleStylesKeepTheirFamilyWhateverTheFontChoice() {
+        for (font in FontChoice.entries) {
+            val typography = tokensFor(ThemeSettings(font = font)).typography
+            assertEquals(LauncherFonts.mono, typography.section.fontFamily)
+            assertEquals(LauncherFonts.mono, typography.data.fontFamily)
+            assertEquals(LauncherFonts.mono, typography.caption.fontFamily)
+            assertEquals(LauncherFonts.dot, typography.clock.fontFamily)
+            assertEquals(LauncherFonts.dot, typography.answerValue.fontFamily)
+            assertEquals(LauncherFonts.serif, typography.pageTitle.fontFamily)
+            assertEquals(LauncherFonts.serif, typography.cardHeader.fontFamily)
+            assertEquals(LauncherFonts.serif, typography.widgetTitle.fontFamily)
+        }
+    }
+
+    @Test
+    fun dataUsesTabularFiguresAndLabelsAreTracked() {
+        val typography = tokensFor(ThemeSettings()).typography
+
+        assertEquals("tnum", typography.data.fontFeatureSettings)
+        assertEquals(0.08f, typography.section.letterSpacing.value, 0.001f)
+        assertTrue(typography.section.letterSpacing.isEm)
     }
 
     @Test
@@ -141,8 +191,10 @@ class LayoutTokensTest {
         assertEquals(12f, typography.iconLabel.fontSize.value, 0.001f)
         assertEquals(16f, typography.iconLabel.lineHeight.value, 0.001f)
         assertEquals(FontWeight.Medium, typography.iconLabel.fontWeight)
-        assertEquals(44f, typography.clock.fontSize.value, 0.001f)
-        assertEquals(FontWeight.SemiBold, typography.clock.fontWeight)
+        assertEquals(48f, typography.clock.fontSize.value, 0.001f)
+        assertEquals(FontWeight.Bold, typography.clock.fontWeight)
+        assertEquals(44f, typography.answerValue.fontSize.value, 0.001f)
+        assertEquals(34f, typography.pageTitle.fontSize.value, 0.001f)
         assertEquals(10f, typography.badge.fontSize.value, 0.001f)
         assertEquals(FontWeight.SemiBold, typography.badge.fontWeight)
     }
@@ -153,8 +205,22 @@ class LayoutTokensTest {
 
         assertEquals(14.4f, scaled.iconLabel.fontSize.value, 0.001f)
         assertEquals(19.2f, scaled.iconLabel.lineHeight.value, 0.001f)
-        assertEquals(52.8f, scaled.clock.fontSize.value, 0.001f)
+        assertEquals(57.6f, scaled.clock.fontSize.value, 0.001f)
         assertEquals(12f, scaled.badge.fontSize.value, 0.001f)
+    }
+
+    @Test
+    fun inverseAndGlassComeFromThePalette() {
+        for (isDark in listOf(true, false)) {
+            val colors = tokensFor(ThemeSettings(), isDark = isDark).colors
+
+            assertEquals(colors.text, colors.inverse)
+            assertEquals(colors.panelOpaque, colors.onInverse)
+            assertEquals(colors.backgroundSecondary.copy(alpha = 1f), colors.glass.copy(alpha = 1f))
+            assertTrue(colors.glass.alpha < 1f)
+            assertEquals(1f, colors.glassSolid.alpha, 0.001f)
+            assertNotEquals(colors.backgroundSecondary, colors.surfaceVariant)
+        }
     }
 
     @Test
@@ -194,9 +260,9 @@ class LayoutTokensTest {
         assertEquals(8.dp, HomeMetrics.edgeFlipRearmDistance)
         assertEquals(72.dp, HomeMetrics.verticalSwipeThreshold)
         assertEquals(360.dp, HomeMetrics.folderCardMaxWidth)
-        assertEquals(4.dp, HomeMetrics.pageDotSize)
+        assertEquals(6.dp, HomeMetrics.pageDotSize)
         assertEquals(16.dp, HomeMetrics.pageActiveDotWidth)
-        assertEquals(6.dp, HomeMetrics.pageDotGap)
+        assertEquals(8.dp, HomeMetrics.pageDotGap)
         assertEquals(5.dp, HomeMetrics.badgeOverhang)
     }
 

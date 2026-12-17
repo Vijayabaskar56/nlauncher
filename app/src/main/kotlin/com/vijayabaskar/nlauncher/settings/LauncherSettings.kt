@@ -52,7 +52,7 @@ data class ThemeSettings(
 ) {
     companion object {
         const val DEFAULT_BACKGROUND_OPACITY = 0.88f
-        const val DEFAULT_CORNER_RADIUS_DP = 12
+        const val DEFAULT_CORNER_RADIUS_DP = 16
         const val MAX_CORNER_RADIUS_DP = 28
         const val MAX_WALLPAPER_BLUR_DP = 40
         const val MIN_TEXT_SCALE = 0.85f

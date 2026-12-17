@@ -42,9 +42,21 @@ class ColorDerivationTest {
     }
 
     @Test
-    fun builtInRedAccentsTakeBlackText() {
+    fun builtInAccentsTakeTheReadableTextColour() {
         assertEquals(Color.Black, colorsFor(BuiltInPalettes.Dark.colors).onAccent)
-        assertEquals(Color.Black, colorsFor(BuiltInPalettes.Light.colors, isDark = false).onAccent)
+        assertEquals(Color.White, colorsFor(BuiltInPalettes.Light.colors, isDark = false).onAccent)
+    }
+
+    @Test
+    fun builtInPalettesAreTheMonochromeDesign() {
+        assertEquals(0xFFF2F2F2.toInt(), BuiltInPalettes.Light.colors.background)
+        assertEquals(0xFFFFFFFF.toInt(), BuiltInPalettes.Light.colors.backgroundSecondary)
+        assertEquals(0xFF111111.toInt(), BuiltInPalettes.Light.colors.text)
+        assertEquals(0xFFC8102E.toInt(), BuiltInPalettes.Light.colors.accent)
+        assertEquals(0xFF0A0A0A.toInt(), BuiltInPalettes.Dark.colors.background)
+        assertEquals(0xFF161616.toInt(), BuiltInPalettes.Dark.colors.backgroundSecondary)
+        assertEquals(0xFFF2F2F2.toInt(), BuiltInPalettes.Dark.colors.text)
+        assertEquals(0xFFFF5A52.toInt(), BuiltInPalettes.Dark.colors.accent)
     }
 
     @Test

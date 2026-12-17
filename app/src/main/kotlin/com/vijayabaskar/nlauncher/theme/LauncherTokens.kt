@@ -25,6 +25,20 @@ data class LauncherColors(
     val background: Color,
     /** Opaque surfaces on top of the panel: fields, cards, sheets. */
     val backgroundSecondary: Color,
+    /** A quieter surface for chips, badges, unit symbols and inactive circles. */
+    val surfaceVariant: Color,
+    /** Fill of a selected chip, a switch that is on, the active page dot. */
+    val inverse: Color,
+    /** Text and icons drawn on [inverse]. */
+    val onInverse: Color,
+    /**
+     * Frosted surfaces that float above something: the search pill, the dock bar, folders,
+     * sheets. Translucent, so blur behind the window shows through it; draw a [separator]
+     * hairline around it.
+     */
+    val glass: Color,
+    /** [glass] made opaque, for where nothing behind it is blurred and text must stay readable. */
+    val glassSolid: Color,
     val text: Color,
     val textSecondary: Color,
     /** Placeholders and disabled text. */
@@ -64,10 +78,20 @@ data class LauncherShadow(
 
 @Immutable
 data class LauncherShapes(
+    /** Cards, widget tiles, folders and settings groups. */
     val panel: CornerBasedShape,
+    /** A highlighted row and small cards. */
     val row: CornerBasedShape,
+    /** Text fields, including the search field: a pill. */
     val field: CornerBasedShape,
+    /** Chips and small buttons: a pill. */
     val chip: CornerBasedShape,
+    /** Bottom sheets and the open folder, rounded at the top only. */
+    val sheet: CornerBasedShape,
+    /** Fully rounded ends: bars, chips, 2x1 widgets, switches. Square when corners are 0. */
+    val pill: CornerBasedShape,
+    /** Unit-symbol badges and keycaps. */
+    val badge: CornerBasedShape,
 )
 
 @Immutable
@@ -78,7 +102,7 @@ data class LauncherTypography(
     val title: TextStyle,
     /** A result row's second line. */
     val subtitle: TextStyle,
-    /** A list section header. */
+    /** A list section header: small tracked mono, written in capitals by the caller. */
     val section: TextStyle,
     /** Trailing text on a row, such as the result's kind. */
     val accessory: TextStyle,
@@ -87,10 +111,22 @@ data class LauncherTypography(
     val heading: TextStyle,
     /** An app name under a home grid icon. */
     val iconLabel: TextStyle,
-    /** The home clock's time. */
+    /** The home clock's time, in the dot face. */
     val clock: TextStyle,
     /** A notification count on an icon. */
     val badge: TextStyle,
+    /** A settings page's title, in the serif. */
+    val pageTitle: TextStyle,
+    /** The header of a result card or an open folder, in the serif. */
+    val cardHeader: TextStyle,
+    /** A widget's title, in the serif. */
+    val widgetTitle: TextStyle,
+    /** The value of a calculator answer or a countdown, in the dot face. */
+    val answerValue: TextStyle,
+    /** Figures to compare: conversion values, expressions. Mono with tabular figures. */
+    val data: TextStyle,
+    /** Small mono notes: captions, keycaps, sizes. */
+    val caption: TextStyle,
 )
 
 @Immutable

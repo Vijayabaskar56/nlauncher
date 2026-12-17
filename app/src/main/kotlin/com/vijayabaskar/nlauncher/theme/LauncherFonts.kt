@@ -1,0 +1,52 @@
+package com.vijayabaskar.nlauncher.theme
+
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
+import com.vijayabaskar.nlauncher.R
+
+/** Doto's roundness axis: 0 draws square dots, 100 round ones. */
+private const val DOT_ROUNDNESS = 100f
+
+/**
+ * The four bundled families, all under the SIL Open Font License 1.1 (licences in
+ * `assets/licenses`). Each role keeps its family whatever the Font setting says, except [ui], which
+ * that setting swaps.
+ *
+ * - [ui]: Space Grotesk, for everything read in a list: rows, buttons, body, the query.
+ * - [serif]: Instrument Serif, the voice: page titles, card headers, widget titles.
+ * - [dot]: Doto, a dot-matrix face for figures only: the clock, an answer's value. 24sp and up.
+ * - [mono]: Geist Mono, for section labels, units, expressions and captions.
+ */
+object LauncherFonts {
+    val ui: FontFamily = variableFamily(R.font.space_grotesk, FontWeight.Light, FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold)
+
+    val mono: FontFamily = variableFamily(R.font.geist_mono, FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold)
+
+    val serif: FontFamily = FontFamily(
+        Font(R.font.instrument_serif, FontWeight.Normal),
+        Font(R.font.instrument_serif_italic, FontWeight.Normal, FontStyle.Italic),
+    )
+
+    val dot: FontFamily = FontFamily(
+        listOf(FontWeight.Normal, FontWeight.SemiBold, FontWeight.Bold).map { weight ->
+            Font(
+                R.font.doto,
+                weight,
+                variationSettings = FontVariation.Settings(
+                    FontVariation.weight(weight.weight),
+                    FontVariation.Setting("ROND", DOT_ROUNDNESS),
+                ),
+            )
+        },
+    )
+
+    /** One variable file registered once per weight, so each weight draws at its own axis value. */
+    private fun variableFamily(resId: Int, vararg weights: FontWeight): FontFamily = FontFamily(
+        weights.map { weight ->
+            Font(resId, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
+        },
+    )
+}
