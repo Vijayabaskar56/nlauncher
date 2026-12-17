@@ -232,14 +232,7 @@ private fun DragHandle() {
 
 @Composable
 private fun SheetSectionHeader(title: String, modifier: Modifier = Modifier) {
-    Text(
-        text = title.uppercase(),
-        style = LauncherTheme.typography.section,
-        color = LauncherTheme.colors.textTertiary,
-        modifier = modifier
-            .padding(bottom = ChipGap)
-            .semantics { heading() },
-    )
+    SectionLabel(title = title, modifier = modifier.padding(bottom = ChipGap))
 }
 
 @OptIn(ExperimentalFoundationApi::class) // The grid's cache window.

@@ -489,17 +489,13 @@ private const val RESULT_ROW_CONTENT_TYPE = "result-row"
 @Composable
 private fun SectionHeader(title: String) {
     val metrics = LauncherTheme.metrics
-    Text(
-        text = title.uppercase(),
-        style = LauncherTheme.typography.section,
-        color = LauncherTheme.colors.textTertiary,
-        maxLines = 1,
+    SectionLabel(
+        title = title,
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = metrics.sectionHeaderHeight)
             .padding(horizontal = metrics.rowHorizontalPadding)
-            .wrapContentHeight(Alignment.CenterVertically)
-            .semantics { heading() },
+            .wrapContentHeight(Alignment.CenterVertically),
     )
 }
 
