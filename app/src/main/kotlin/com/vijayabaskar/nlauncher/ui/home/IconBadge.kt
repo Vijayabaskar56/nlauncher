@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -40,7 +39,7 @@ internal fun IconBadge(count: Int, modifier: Modifier = Modifier) {
             // An offset moves the drawing without growing the icon's box, so rows keep their layout.
             .offset(x = HomeMetrics.badgeOverhang, y = -HomeMetrics.badgeOverhang)
             .defaultMinSize(minWidth = BadgeMinSize, minHeight = BadgeMinSize)
-            .background(colors.accent, CircleShape)
+            .background(colors.accent, LauncherTheme.shapes.pill)
             .padding(horizontal = BadgeHorizontalPadding)
             // Joins the row's spoken text; the title text that finds the row stays untouched.
             .clearAndSetSemantics { contentDescription = spoken },

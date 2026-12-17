@@ -171,8 +171,18 @@ class LauncherSettingsSerializerTest {
     fun unknownIconShapeTakesDefaultAndKeepsTheRest() {
         val settings = read("""{"icons":{"shape":"Hexagon","themedIcons":true}}""")
 
-        assertEquals(IconShape.System, settings.icons.shape)
+        assertEquals(IconShape.Circle, settings.icons.shape)
         assertEquals(true, settings.icons.themedIcons)
+    }
+
+    @Test
+    fun freshInstallDefaultsHideLabelsAndUseCircleIcons() {
+        val defaults = LauncherSettings()
+
+        assertEquals(false, defaults.home.layout.showLabels)
+        assertEquals(IconShape.Circle, defaults.icons.shape)
+        assertEquals(false, read("{}").home.layout.showLabels)
+        assertEquals(IconShape.Circle, read("{}").icons.shape)
     }
 
     @Test

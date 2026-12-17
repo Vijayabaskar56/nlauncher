@@ -15,7 +15,9 @@ class IconDiskFormatTest {
         appId = "org.example/org.example.Home@0",
         appPackage = "org.example",
         sizePx = 96,
-        style = IconStyle(IconSettings(iconPackPackage = "app.lawnchair.lawnicons", themedIcons = true)),
+        style = IconStyle(
+            IconSettings(iconPackPackage = "app.lawnchair.lawnicons", themedIcons = true, shape = IconShape.System),
+        ),
         override = null,
     )
     private val versions = IconSourceVersions(app = "/data/app/~~a/org.example-1/base.apk", pack = "/data/app/~~b/lawnicons/base.apk", overridePack = null)

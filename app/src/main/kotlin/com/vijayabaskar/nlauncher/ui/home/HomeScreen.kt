@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,7 +29,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -92,6 +90,7 @@ import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherMotion
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
+import com.vijayabaskar.nlauncher.theme.glass
 import com.vijayabaskar.nlauncher.ui.GlyphSize
 import com.vijayabaskar.nlauncher.ui.LauncherGlyphs
 import com.vijayabaskar.nlauncher.ui.selectionIndication
@@ -985,32 +984,34 @@ private fun HomeSearchButton(onClick: () -> Unit, modifier: Modifier = Modifier)
     val metrics = LauncherTheme.metrics
     val openLabel = stringResource(R.string.home_open_search)
 
-    Row(
+    val shape = LauncherTheme.shapes.pill
+    Box(
         modifier = modifier
             .padding(horizontal = HomeMetrics.padH, vertical = HomeMetrics.gap)
             .height(HomeMetrics.searchButton)
-            .clip(LauncherTheme.shapes.field)
-            .background(colors.backgroundSecondary)
+            .clip(shape)
+            .glass(shape)
             .clickable(
                 interactionSource = null,
                 indication = selectionIndication(),
                 role = Role.Button,
                 onClick = onClick,
             )
-            .clearAndSetSemantics { contentDescription = openLabel }
-            .padding(horizontal = metrics.rowHorizontalPadding),
-        verticalAlignment = Alignment.CenterVertically,
+            .clearAndSetSemantics { contentDescription = openLabel },
+        contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = LauncherGlyphs.Search,
             contentDescription = null,
-            tint = colors.textTertiary,
-            modifier = Modifier.size(GlyphSize),
+            tint = colors.textSecondary,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = metrics.rowHorizontalPadding)
+                .size(GlyphSize),
         )
-        Spacer(modifier = Modifier.width(metrics.rowIconGap))
         Text(
             text = stringResource(R.string.home_search),
-            style = LauncherTheme.typography.title,
+            style = LauncherTheme.typography.subtitle,
             color = colors.textSecondary,
             maxLines = 1,
         )

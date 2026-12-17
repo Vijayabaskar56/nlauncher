@@ -64,7 +64,7 @@ fun HomeClock(modifier: Modifier = Modifier) {
         )
         Text(
             text = date,
-            style = typography.subtitle.copy(shadow = shadow),
+            style = typography.widgetTitle.copy(shadow = shadow),
             color = colors.textSecondary,
             maxLines = 1,
         )

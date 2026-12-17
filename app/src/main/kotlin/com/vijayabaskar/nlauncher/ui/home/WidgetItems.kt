@@ -86,7 +86,7 @@ internal fun WidgetCell(
         Box(
             modifier = modifier
                 .fillMaxSize()
-                .clip(LauncherTheme.shapes.row)
+                .clip(LauncherTheme.shapes.panel)
                 .background(LauncherTheme.colors.backgroundSecondary),
             contentAlignment = Alignment.Center,
         ) {
@@ -102,7 +102,7 @@ internal fun WidgetCell(
         return
     }
     val density = LocalDensity.current
-    val shape = LauncherTheme.shapes.row
+    val shape = LauncherTheme.shapes.panel
     val appWidgetId = widget.appWidgetId
     val label = remember(host, appWidgetId, placeholderLabel) {
         host.labelFor(appWidgetId) ?: placeholderLabel
@@ -393,7 +393,7 @@ internal fun WidgetResizeOverlay(
                     width = metrics.widgetWidth(previewSpanX).dp,
                     height = metrics.widgetHeight(previewSpanY).dp,
                 )
-                .border(SeparatorThickness, colors.accent, LauncherTheme.shapes.row),
+                .border(SeparatorThickness, colors.accent, LauncherTheme.shapes.panel),
             contentAlignment = Alignment.TopStart,
         ) {
             Box(
