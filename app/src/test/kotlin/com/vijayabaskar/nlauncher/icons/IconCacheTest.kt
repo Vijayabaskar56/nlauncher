@@ -11,7 +11,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class IconCacheTest {
-    private val style = IconStyle(IconSettings(iconPackPackage = "app.lawnchair.lawnicons", themedIcons = true))
+    private val style = IconStyle(
+        IconSettings(iconPackPackage = "app.lawnchair.lawnicons", themedIcons = true, shape = IconShape.System),
+    )
     private val key = AppIconKey(
         appId = "org.example/org.example.Home@0",
         appPackage = "org.example",

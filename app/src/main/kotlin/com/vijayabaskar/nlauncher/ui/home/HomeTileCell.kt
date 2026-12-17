@@ -57,6 +57,7 @@ import com.vijayabaskar.nlauncher.settings.TileKind
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherMotion
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.glass
 import com.vijayabaskar.nlauncher.ui.AsyncIcon
 import com.vijayabaskar.nlauncher.ui.selectionIndication
 
@@ -345,8 +346,8 @@ private fun FolderPreview(
     Box(
         modifier = Modifier
             .size(size)
-            .clip(LauncherTheme.shapes.row)
-            .background(colors.backgroundSecondary)
+            .clip(LauncherTheme.shapes.panel)
+            .glass(LauncherTheme.shapes.panel)
             .padding(previewPadding),
         contentAlignment = Alignment.Center,
     ) {

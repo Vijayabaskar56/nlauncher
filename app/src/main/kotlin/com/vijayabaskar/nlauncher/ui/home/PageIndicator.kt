@@ -56,7 +56,7 @@ internal fun PageIndicator(pageCount: Int, currentPage: Int, modifier: Modifier 
                     modifier = Modifier
                         .size(width = width, height = HomeMetrics.pageDotSize)
                         .clip(LauncherTheme.shapes.chip)
-                        .background(if (isActive) colors.accent else colors.textTertiary),
+                        .background(if (isActive) colors.inverse else colors.text.copy(alpha = 0.35f)),
                 )
             }
         }

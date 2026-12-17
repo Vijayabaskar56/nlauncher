@@ -60,6 +60,7 @@ import com.vijayabaskar.nlauncher.settings.TileKind
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherMotion
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.glass
 import com.vijayabaskar.nlauncher.ui.MinTouchTarget
 import com.vijayabaskar.nlauncher.ui.selectionIndication
 
@@ -167,7 +168,7 @@ internal fun FolderCard(
                 .width(cardWidth)
                 .heightIn(max = cardMaxHeight)
                 .clip(LauncherTheme.shapes.panel)
-                .background(colors.backgroundSecondary)
+                .glass(LauncherTheme.shapes.panel, solid = true)
                 .verticalScroll(rememberScrollState())
                 .padding(HomeMetrics.padH),
             verticalArrangement = Arrangement.spacedBy(HomeMetrics.gap),
@@ -181,7 +182,7 @@ internal fun FolderCard(
                         value = draft,
                         onValueChange = { value -> draft = value },
                         singleLine = true,
-                        textStyle = LauncherTheme.typography.title.copy(color = colors.text),
+                        textStyle = LauncherTheme.typography.cardHeader.copy(color = colors.text),
                         cursorBrush = SolidColor(colors.accent),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                         keyboardActions = KeyboardActions(onDone = { commitRename() }),
@@ -210,7 +211,7 @@ internal fun FolderCard(
                     val title = folder.title?.takeIf { it.isNotBlank() } ?: folderDefault
                     Text(
                         text = title,
-                        style = LauncherTheme.typography.heading,
+                        style = LauncherTheme.typography.cardHeader,
                         color = colors.text,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

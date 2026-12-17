@@ -21,6 +21,7 @@ import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.glass
 import com.vijayabaskar.nlauncher.ui.selectionIndication
 
 internal const val HOME_SCRIM_ALPHA = 0.5f
@@ -56,7 +57,7 @@ internal fun HomeMenu(
                 .fillMaxWidth()
                 .padding(horizontal = HomeMetrics.padH)
                 .clip(LauncherTheme.shapes.panel)
-                .background(colors.backgroundSecondary)
+                .glass(LauncherTheme.shapes.panel, solid = true)
                 .semantics { paneTitle = title }
                 .padding(vertical = HomeMetrics.gap),
         ) {

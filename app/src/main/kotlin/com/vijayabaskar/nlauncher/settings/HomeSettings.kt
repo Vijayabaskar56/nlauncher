@@ -41,7 +41,7 @@ data class HomeLayout(
     val rows: Int = 5,
     /** Percent of [BASE_ICON_DP], in steps of [ICON_SCALE_STEP]. */
     val iconScalePercent: Int = 100,
-    val showLabels: Boolean = true,
+    val showLabels: Boolean = false,
 ) {
     companion object {
         const val MIN_COLUMNS = 3

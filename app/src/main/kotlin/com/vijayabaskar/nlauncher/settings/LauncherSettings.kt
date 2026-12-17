@@ -111,7 +111,7 @@ data class IconSettings(
     val iconPackPackage: String? = null,
     /** Draw an icon's monochrome layer in theme colours when the app ships one. */
     val themedIcons: Boolean = false,
-    val shape: IconShape = IconShape.System,
+    val shape: IconShape = IconShape.Circle,
 )
 
 /** [System] keeps the mask the device already uses. */
