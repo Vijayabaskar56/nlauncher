@@ -55,7 +55,6 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private const val SCRIM_ALPHA = 0.5f
 private val SheetPadding = 16.dp
 private val SectionGap = 12.dp
 private val PreviewWidth = 96.dp
@@ -119,7 +118,7 @@ internal fun WidgetPickerSheet(
         containerColor = Color.Transparent,
         contentColor = colors.text,
         tonalElevation = SheetTonalElevation,
-        scrimColor = colors.background.copy(alpha = SCRIM_ALPHA),
+        scrimColor = colors.scrim,
         dragHandle = { DragHandle() },
     ) {
         LazyColumn(modifier = Modifier.fillMaxWidth().padding(bottom = SheetPadding)) {

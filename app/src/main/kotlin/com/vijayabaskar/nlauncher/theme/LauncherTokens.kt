@@ -32,13 +32,21 @@ data class LauncherColors(
     /** Text and icons drawn on [inverse]. */
     val onInverse: Color,
     /**
-     * Frosted surfaces that float above something: the search pill, the dock bar, folders,
-     * sheets. Translucent, so blur behind the window shows through it; draw a [separator]
-     * hairline around it.
+     * Glass for chrome that floats over blur: the search pill, the action bar, widget tiles and
+     * folders. Draw it through `Modifier.glass`, which falls back to [glassStrong] where nothing
+     * behind is blurred, so text on it stays readable.
      */
     val glass: Color,
-    /** [glass] made opaque, for where nothing behind it is blurred and text must stay readable. */
-    val glassSolid: Color,
+    /** Strong glass: app circles, lenses, sheets, and the twin of [glass] without blur behind. */
+    val glassStrong: Color,
+    /** A faint glass wash over blur. */
+    val glassLite: Color,
+    /** The accent at a low alpha, behind an accent glyph or a "needs attention" row. */
+    val accentSoft: Color,
+    /** Dims what is behind a sheet or menu. */
+    val scrim: Color,
+    /** A lighter dim, behind an open folder over Home. */
+    val scrimSoft: Color,
     val text: Color,
     val textSecondary: Color,
     /** Placeholders and disabled text. */

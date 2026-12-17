@@ -60,7 +60,6 @@ import kotlinx.coroutines.launch
 private val SheetPadding = 16.dp
 private val HeaderGap = 12.dp
 private val ActionDescriptionGap = 2.dp
-private const val SCRIM_ALPHA = 0.5f
 
 /** Material tints raised surfaces with its primary colour; the sheet keeps the theme's own fill. */
 private val SheetTonalElevation = 0.dp
@@ -279,7 +278,7 @@ private fun ActionPanelSheet(
         containerColor = Color.Transparent,
         contentColor = colors.text,
         tonalElevation = SheetTonalElevation,
-        scrimColor = colors.background.copy(alpha = SCRIM_ALPHA),
+        scrimColor = colors.scrim,
         dragHandle = { ActionSheetDragHandle() },
     ) {
         content()

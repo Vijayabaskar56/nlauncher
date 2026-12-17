@@ -48,15 +48,17 @@ class ColorDerivationTest {
     }
 
     @Test
-    fun builtInPalettesAreTheMonochromeDesign() {
-        assertEquals(0xFFF2F2F2.toInt(), BuiltInPalettes.Light.colors.background)
+    fun builtInPalettesAreTheWarmNeutralDesign() {
+        assertEquals(0xFFF2F1EF.toInt(), BuiltInPalettes.Light.colors.background)
         assertEquals(0xFFFFFFFF.toInt(), BuiltInPalettes.Light.colors.backgroundSecondary)
         assertEquals(0xFF111111.toInt(), BuiltInPalettes.Light.colors.text)
         assertEquals(0xFFC8102E.toInt(), BuiltInPalettes.Light.colors.accent)
-        assertEquals(0xFF0A0A0A.toInt(), BuiltInPalettes.Dark.colors.background)
-        assertEquals(0xFF161616.toInt(), BuiltInPalettes.Dark.colors.backgroundSecondary)
-        assertEquals(0xFFF2F2F2.toInt(), BuiltInPalettes.Dark.colors.text)
+        assertEquals(0xFF0A0908.toInt(), BuiltInPalettes.Dark.colors.background)
+        assertEquals(0xFF171513.toInt(), BuiltInPalettes.Dark.colors.backgroundSecondary)
+        assertEquals(0xFFF4F1EC.toInt(), BuiltInPalettes.Dark.colors.text)
         assertEquals(0xFFFF5A52.toInt(), BuiltInPalettes.Dark.colors.accent)
+        assertEquals(0xFFDDD9D4.toInt(), BuiltInPalettes.Light.colors.selection)
+        assertEquals(0xFF302B27.toInt(), BuiltInPalettes.Dark.colors.selection)
     }
 
     @Test

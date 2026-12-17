@@ -24,8 +24,6 @@ import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.glass
 import com.vijayabaskar.nlauncher.ui.selectionIndication
 
-internal const val HOME_SCRIM_ALPHA = 0.5f
-
 /**
  * The menu a long press on empty home space opens: add a widget, add a page, remove an empty
  * page or open settings. Back, a tap on the scrim or picking an item closes it.
@@ -49,7 +47,7 @@ internal fun HomeMenu(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(colors.background.copy(alpha = HOME_SCRIM_ALPHA))
+                .background(colors.scrim)
                 .clickable(interactionSource = null, indication = null, onClick = onDismiss),
         )
         Column(

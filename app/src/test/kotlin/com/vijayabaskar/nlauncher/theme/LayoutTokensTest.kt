@@ -4,6 +4,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Typography
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -194,7 +195,7 @@ class LayoutTokensTest {
         assertEquals(48f, typography.clock.fontSize.value, 0.001f)
         assertEquals(FontWeight.Bold, typography.clock.fontWeight)
         assertEquals(44f, typography.answerValue.fontSize.value, 0.001f)
-        assertEquals(34f, typography.pageTitle.fontSize.value, 0.001f)
+        assertEquals(40f, typography.pageTitle.fontSize.value, 0.001f)
         assertEquals(10f, typography.badge.fontSize.value, 0.001f)
         assertEquals(FontWeight.SemiBold, typography.badge.fontWeight)
     }
@@ -216,11 +217,42 @@ class LayoutTokensTest {
 
             assertEquals(colors.text, colors.inverse)
             assertEquals(colors.panelOpaque, colors.onInverse)
-            assertEquals(colors.backgroundSecondary.copy(alpha = 1f), colors.glass.copy(alpha = 1f))
-            assertTrue(colors.glass.alpha < 1f)
-            assertEquals(1f, colors.glassSolid.alpha, 0.001f)
+            for (glass in listOf(colors.glassLite, colors.glass, colors.glassStrong)) {
+                assertEquals(colors.backgroundSecondary.copy(alpha = 1f), glass.copy(alpha = 1f))
+            }
+            assertTrue(colors.glassLite.alpha < colors.glass.alpha && colors.glass.alpha < colors.glassStrong.alpha)
+            assertEquals(colors.accent.copy(alpha = 1f), colors.accentSoft.copy(alpha = 1f))
+            assertEquals(0.15f, colors.accentSoft.alpha, 0.01f)
+            assertEquals(Color.Black.copy(alpha = 0.5f), colors.scrim)
+            assertEquals(Color.Black.copy(alpha = 0.4f), colors.scrimSoft)
             assertNotEquals(colors.backgroundSecondary, colors.surfaceVariant)
         }
+    }
+
+    @Test
+    fun glassIsMoreOpaqueInDarkThanInLight() {
+        val light = tokensFor(ThemeSettings(), isDark = false).colors
+        val dark = tokensFor(ThemeSettings(), isDark = true).colors
+
+        assertEquals(0.42f, light.glass.alpha, 0.01f)
+        assertEquals(0.84f, light.glassStrong.alpha, 0.01f)
+        assertEquals(0.27f, light.glassLite.alpha, 0.01f)
+        assertEquals(0.65f, dark.glass.alpha, 0.01f)
+        assertEquals(0.90f, dark.glassStrong.alpha, 0.01f)
+        assertEquals(0.35f, dark.glassLite.alpha, 0.01f)
+    }
+
+    @Test
+    fun theVariantSurfaceMatchesTheDesignSystem() {
+        fun Color.hex() = String.format("%06X", toArgb() and 0xFFFFFF)
+        fun close(expected: Int, actual: Color) {
+            val e = Color(expected)
+            for ((x, y) in listOf(e.red to actual.red, e.green to actual.green, e.blue to actual.blue)) {
+                assertEquals("${actual.hex()} vs ${e.hex()}", x, y, 4f / 255f)
+            }
+        }
+        close(0xFFEAE7E3.toInt(), tokensFor(ThemeSettings(), isDark = false).colors.surfaceVariant)
+        close(0xFF24211E.toInt(), tokensFor(ThemeSettings(), isDark = true).colors.surfaceVariant)
     }
 
     @Test

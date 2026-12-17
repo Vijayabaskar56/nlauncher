@@ -18,10 +18,10 @@ object BuiltInPalettes {
         id = PaletteIds.DARK,
         isDark = true,
         colors = PaletteColors(
-            background = 0xFF0A0A0A.toInt(),
-            backgroundSecondary = 0xFF161616.toInt(),
-            text = 0xFFF2F2F2.toInt(),
-            selection = 0xFF2C2C2C.toInt(),
+            background = 0xFF0A0908.toInt(),
+            backgroundSecondary = 0xFF171513.toInt(),
+            text = 0xFFF4F1EC.toInt(),
+            selection = 0xFF302B27.toInt(),
             accent = 0xFFFF5A52.toInt(),
             red = 0xFFFF453A.toInt(),
             orange = 0xFFFF9F0A.toInt(),
@@ -37,10 +37,10 @@ object BuiltInPalettes {
         id = PaletteIds.LIGHT,
         isDark = false,
         colors = PaletteColors(
-            background = 0xFFF2F2F2.toInt(),
+            background = 0xFFF2F1EF.toInt(),
             backgroundSecondary = 0xFFFFFFFF.toInt(),
             text = 0xFF111111.toInt(),
-            selection = 0xFFDCDCDC.toInt(),
+            selection = 0xFFDDD9D4.toInt(),
             accent = 0xFFC8102E.toInt(),
             red = 0xFFD92D20.toInt(),
             orange = 0xFFC2540A.toInt(),
@@ -57,8 +57,8 @@ object BuiltInPalettes {
         isDark = true,
         colors = Dark.colors.copy(
             background = 0xFF000000.toInt(),
-            backgroundSecondary = 0xFF0E0E0E.toInt(),
-            selection = 0xFF242424.toInt(),
+            backgroundSecondary = 0xFF100E0C.toInt(),
+            selection = 0xFF26221F.toInt(),
         ),
     )
 

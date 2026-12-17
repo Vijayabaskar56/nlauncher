@@ -136,7 +136,7 @@ fun AppCustomizeSheet(
         containerColor = Color.Transparent,
         contentColor = colors.text,
         tonalElevation = SheetTonalElevation,
-        scrimColor = colors.background.copy(alpha = SCRIM_ALPHA),
+        scrimColor = colors.scrim,
         dragHandle = { DragHandle() },
     ) {
         Column(modifier = Modifier.padding(horizontal = SheetPadding).padding(bottom = SheetPadding)) {
@@ -212,7 +212,6 @@ fun AppCustomizeSheet(
     }
 }
 
-private const val SCRIM_ALPHA = 0.5f
 
 /** Material tints raised surfaces with its primary colour; the sheet keeps the theme's own fill. */
 private val SheetTonalElevation = 0.dp

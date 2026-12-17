@@ -2,7 +2,6 @@ package com.vijayabaskar.nlauncher.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.settings.PaletteColors
@@ -22,11 +21,24 @@ internal const val SECONDARY_TEXT_ALPHA = 0.64f
 internal const val TERTIARY_TEXT_ALPHA = 0.4f
 private const val SEPARATOR_ALPHA = 0.1f
 
-/** How far the variant surface leans from the surface toward the text colour. */
-private const val SURFACE_VARIANT_MIX = 0.06f
+/**
+ * How far the variant surface leans from the panel toward the text colour. A dark panel needs a
+ * bigger step for the same visible difference.
+ */
+private const val SURFACE_VARIANT_MIX_LIGHT = 0.045f
+private const val SURFACE_VARIANT_MIX_DARK = 0.1f
 
-/** Glass lets this much of the surface through; blur behind the window shows in the rest. */
-internal const val GLASS_ALPHA = 0.78f
+/** Glass alphas over blur, per appearance; dark glass needs more body to read as a surface. */
+private const val GLASS_ALPHA_LIGHT = 0.42f
+private const val GLASS_ALPHA_DARK = 0.65f
+private const val GLASS_STRONG_ALPHA_LIGHT = 0.84f
+private const val GLASS_STRONG_ALPHA_DARK = 0.9f
+private const val GLASS_LITE_ALPHA_LIGHT = 0.27f
+private const val GLASS_LITE_ALPHA_DARK = 0.35f
+
+private const val ACCENT_SOFT_ALPHA = 0.15f
+private const val SCRIM_ALPHA = 0.5f
+private const val SCRIM_SOFT_ALPHA = 0.4f
 
 /** WCAG relative-luminance offset that models the flare of a real screen. */
 private const val LUMINANCE_FLARE = 0.05f
@@ -42,6 +54,17 @@ internal fun contrastRatio(foreground: Color, background: Color): Float {
     val darker = min(drawn.luminance(), opaqueBackground.luminance())
     return (lighter + LUMINANCE_FLARE) / (darker + LUMINANCE_FLARE)
 }
+
+/**
+ * [from] moved [fraction] of the way to [to], channel by channel in sRGB, so a mix lands on the
+ * hex a designer computed. Compose's own lerp mixes in Oklab, which reads darker on dark colours.
+ */
+internal fun mixSrgb(from: Color, to: Color, fraction: Float): Color = Color(
+    red = from.red + (to.red - from.red) * fraction,
+    green = from.green + (to.green - from.green) * fraction,
+    blue = from.blue + (to.blue - from.blue) * fraction,
+    alpha = from.alpha + (to.alpha - from.alpha) * fraction,
+)
 
 /** Black or white, whichever reads better on [fill]. */
 internal fun blackOrWhiteOn(fill: Color): Color {
@@ -92,11 +115,15 @@ internal fun deriveColors(palette: PaletteColors, backgroundOpacity: Float, isDa
     return LauncherColors(
         background = background.copy(alpha = backgroundOpacity),
         backgroundSecondary = backgroundSecondary,
-        surfaceVariant = lerp(backgroundSecondary, text, SURFACE_VARIANT_MIX),
+        surfaceVariant = mixSrgb(background, text, if (isDark) SURFACE_VARIANT_MIX_DARK else SURFACE_VARIANT_MIX_LIGHT),
         inverse = text,
         onInverse = background,
-        glass = backgroundSecondary.copy(alpha = GLASS_ALPHA),
-        glassSolid = backgroundSecondary,
+        glass = backgroundSecondary.copy(alpha = if (isDark) GLASS_ALPHA_DARK else GLASS_ALPHA_LIGHT),
+        glassStrong = backgroundSecondary.copy(alpha = if (isDark) GLASS_STRONG_ALPHA_DARK else GLASS_STRONG_ALPHA_LIGHT),
+        glassLite = backgroundSecondary.copy(alpha = if (isDark) GLASS_LITE_ALPHA_DARK else GLASS_LITE_ALPHA_LIGHT),
+        accentSoft = accent.copy(alpha = ACCENT_SOFT_ALPHA),
+        scrim = Color.Black.copy(alpha = SCRIM_ALPHA),
+        scrimSoft = Color.Black.copy(alpha = SCRIM_SOFT_ALPHA),
         text = text,
         textSecondary = text.copy(alpha = secondaryAlpha),
         textTertiary = text.copy(alpha = tertiaryAlpha),

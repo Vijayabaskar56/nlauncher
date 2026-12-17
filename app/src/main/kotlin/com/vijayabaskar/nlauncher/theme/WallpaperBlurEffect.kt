@@ -22,11 +22,12 @@ import java.util.function.Consumer
  * [radiusDp] (clamped to [ThemeSettings.MAX_WALLPAPER_BLUR_DP]). Does nothing before Android 12,
  * at radius 0, or while the device has cross-window blur turned off (unsupported GPU, battery
  * saver); it follows that switch while shown, and clears the blur when it leaves composition.
+ * Returns whether the blur is on, so glass drawn over it can be lighter.
  */
 @Composable
-fun WallpaperBlurEffect(radiusDp: Int) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-    val window = LocalActivity.current?.window ?: return
+fun WallpaperBlurEffect(radiusDp: Int): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
+    val window = LocalActivity.current?.window ?: return false
     val radiusPx = with(LocalDensity.current) {
         radiusDp.coerceIn(0, ThemeSettings.MAX_WALLPAPER_BLUR_DP).dp.roundToPx()
     }
@@ -46,6 +47,7 @@ fun WallpaperBlurEffect(radiusDp: Int) {
     // function, and the listener reports the switch only after the first composition.
     val appliedRadiusPx = if (blurEnabled) radiusPx else 0
     SideEffect { window.setBlurBehind(appliedRadiusPx) }
+    return appliedRadiusPx > 0
 }
 
 /**
