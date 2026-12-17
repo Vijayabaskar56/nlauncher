@@ -59,6 +59,20 @@ class HomeDropRulesTest {
     }
 
     @Test
+    fun `dropping a member on the page's first free cell moves it out to that cell`() {
+        val home = home(tiles = listOf(folderTile("f", listOf("a", "b", "c"))))
+
+        val result = dropFromFolder(home, "f", "b", DropTarget.Cell(0, 1, 0), targetTileKey = null)
+
+        val tiles = result.tiles!!
+        assertEquals(listOf("a", "c"), tiles.single { it.folder?.id == "f" }.folder!!.appIds)
+        val moved = tiles.single { it.appId == "b" && it.folder == null }
+        assertEquals(0, moved.page)
+        assertEquals(1, moved.x)
+        assertEquals(0, moved.y)
+    }
+
+    @Test
     fun `dragging the last member of a two-member folder dissolves it in place`() {
         val home = home(tiles = listOf(folderTile("f", listOf("a", "b"), x = 1, y = 2)))
 

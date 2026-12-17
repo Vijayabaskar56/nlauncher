@@ -41,5 +41,11 @@ internal fun dropFromFolder(
         }
         DropTarget.None, is DropTarget.Bar -> return home
     }
-    return if (placed == added) home else placed
+    // addingApp may already have put the app on the target cell, making the move a no-op.
+    val landed = placed != added ||
+        (target is DropTarget.Cell && targetTileKey == null && added.hasAppAt(appId, target))
+    return if (landed) placed else home
 }
+
+private fun HomeSettings.hasAppAt(appId: String, cell: DropTarget.Cell): Boolean =
+    tiles.orEmpty().any { it.appId == appId && it.page == cell.page && it.x == cell.x && it.y == cell.y }
