@@ -1,0 +1,517 @@
+package com.vijayabaskar.nlauncher.ui.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.selection.toggleable
+import com.vijayabaskar.nlauncher.settings.ThemeMode
+import com.vijayabaskar.nlauncher.settings.ThemeSettings
+import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.NLauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Spacing
+import com.vijayabaskar.nlauncher.theme.V2Surface
+import kotlin.math.roundToInt
+
+/**
+ * The 3 x 3 dot mark: plus-shaped lit dots with a red centre. [onInverse] swaps the lit and off
+ * dots to the inverse-surface pair for a white/black pill.
+ */
+@Composable
+fun V2AiMark(
+    modifier: Modifier = Modifier,
+    size: Dp = V2Spacing.markSize,
+    onInverse: Boolean = false,
+) {
+    val colors = LauncherTheme.colors
+    val lit = if (onInverse) colors.onInverse else colors.text
+    val off = if (onInverse) colors.onInverseDot else colors.dotOff
+    val accent = colors.accent
+    Canvas(modifier.size(size).semantics { contentDescription = "Assistant mark" }) {
+        val cell = this.size.minDimension / 3f
+        val radius = cell * 0.46f
+        val mask = intArrayOf(0, 1, 0, 1, 2, 1, 0, 1, 0)
+        for (row in 0 until 3) {
+            for (col in 0 until 3) {
+                val dotColor = when (mask[row * 3 + col]) {
+                    2 -> accent
+                    1 -> lit
+                    else -> off
+                }
+                drawCircle(
+                    color = dotColor,
+                    radius = radius,
+                    center = Offset((col + 0.5f) * cell, (row + 0.5f) * cell),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun V2PageTitle(
+    title: String,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    color: Color = LauncherTheme.colors.text,
+) {
+    val typography = LauncherTheme.typography
+    Text(
+        text = title,
+        style = if (compact) typography.pageTitleCompact else typography.pageTitle,
+        color = color,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier,
+    )
+}
+
+/** Whether a section label row sits on a launcher backdrop or on a page ground. */
+enum class V2SectionTone { Launcher, Page }
+
+/** A section label row: tracked uppercase mono at the start, optional meta at the end. */
+@Composable
+fun V2SectionLabelRow(
+    title: String,
+    modifier: Modifier = Modifier,
+    meta: String? = null,
+    tone: V2SectionTone = V2SectionTone.Launcher,
+) {
+    val colors = LauncherTheme.colors
+    val typography = LauncherTheme.typography
+    val isPage = tone == V2SectionTone.Page
+    val color = if (isPage) colors.text3 else colors.text2
+    val height = if (isPage) V2Spacing.sectionRowHeightPage else V2Spacing.sectionRowHeight
+    val padding = if (isPage) V2Spacing.sectionPaddingPage else V2Spacing.sectionPadding
+    Row(
+        modifier = modifier
+            .height(height)
+            .padding(horizontal = padding),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = title.uppercase(),
+            style = typography.section,
+            color = color,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics {
+                heading()
+                text = AnnotatedString(title)
+            },
+        )
+        if (meta != null) {
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = meta.uppercase(),
+                style = typography.section,
+                color = color,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(meta) },
+            )
+        }
+    }
+}
+
+/** A circular status dot row: active page is a 16 x 6 pill, the others 6 x 6 dots. */
+@Composable
+fun V2PageDots(
+    count: Int,
+    activeIndex: Int,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LauncherTheme.colors
+    Row(
+        modifier = modifier.semantics { contentDescription = "Page ${activeIndex + 1} of $count" },
+        horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageDotGap),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (index in 0 until count) {
+            val active = index == activeIndex
+            Box(
+                Modifier
+                    .size(
+                        width = if (active) V2Spacing.pageActiveDotWidth else V2Spacing.pageDotSize,
+                        height = V2Spacing.pageDotSize,
+                    )
+                    .background(if (active) colors.text else colors.dotOff, launcherPill),
+            )
+        }
+    }
+}
+
+private val launcherPill = RoundedCornerShape(50)
+
+/** A single row of dots filled from the left: a level, a battery, or a progress line. */
+@Composable
+fun V2DotBar(
+    filled: Int,
+    modifier: Modifier = Modifier,
+    count: Int = 20,
+    dotSize: Dp = V2Spacing.barDotSize,
+    height: Dp = V2Spacing.barHeight,
+    accentIndexes: Set<Int> = emptySet(),
+    onInverse: Boolean = false,
+) {
+    val colors = LauncherTheme.colors
+    val lit = if (onInverse) colors.onInverse else colors.text
+    val off = if (onInverse) colors.onInverseDot else colors.dotOff
+    Row(
+        modifier = modifier
+            .height(height)
+            .padding(horizontal = 1.dp)
+            .semantics { contentDescription = "$filled of $count" },
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (index in 0 until count) {
+            val color = when {
+                index in accentIndexes -> colors.accent
+                index < filled -> lit
+                else -> off
+            }
+            Box(Modifier.size(dotSize).background(color, launcherPill))
+        }
+    }
+}
+
+/** Columns of dots counted from the bottom; [accentColumn] is the red "now" column. */
+@Composable
+fun V2DotChart(
+    levels: List<Int>,
+    modifier: Modifier = Modifier,
+    rows: Int = 3,
+    dotSize: Dp = 6.dp,
+    gap: Dp = 4.dp,
+    accentColumn: Int? = null,
+    onInverse: Boolean = false,
+) {
+    val colors = LauncherTheme.colors
+    val lit = if (onInverse) colors.onInverse else colors.text
+    val off = if (onInverse) colors.onInverseDot else colors.dotOff
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
+        for (row in 0 until rows) {
+            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                levels.forEachIndexed { column, level ->
+                    val fromBottom = rows - row
+                    val on = level >= fromBottom
+                    val color = when {
+                        column == accentColumn && on -> colors.accent
+                        on -> lit
+                        else -> off
+                    }
+                    Box(Modifier.size(dotSize).background(color, launcherPill))
+                }
+            }
+        }
+    }
+}
+
+/** A setting slider drawn as [steps] dots with its value updated by tapping or dragging along it. */
+@Composable
+fun V2DotSlider(
+    value: Float,
+    modifier: Modifier = Modifier,
+    steps: Int = 13,
+    onValueChange: ((Float) -> Unit)? = null,
+) {
+    val colors = LauncherTheme.colors
+    val clamped = value.coerceIn(0f, 1f)
+    val filled = (clamped * steps).roundToInt().coerceIn(0, steps)
+    val sliderModifier = if (onValueChange != null) {
+        modifier.pointerInput(steps, onValueChange) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                val width = size.width.toFloat().coerceAtLeast(1f)
+                onValueChange((down.position.x / width).coerceIn(0f, 1f))
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull() ?: break
+                    if (!change.pressed) break
+                    onValueChange((change.position.x / width).coerceIn(0f, 1f))
+                    change.consume()
+                }
+            }
+        }
+    } else {
+        modifier
+    }
+    Row(
+        modifier = sliderModifier.semantics { contentDescription = "Slider ${(clamped * 100).roundToInt()} percent" },
+        horizontalArrangement = Arrangement.spacedBy(V2Spacing.sliderDotGap),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (index in 0 until steps) {
+            Box(
+                Modifier
+                    .size(width = V2Spacing.sliderDotSize, height = V2Spacing.sliderDotHeight)
+                    .background(if (index < filled) colors.text else colors.dotOff, launcherPill),
+            )
+        }
+    }
+}
+
+/** iOS-style / v2 pill switch: 52 x 32 with a 24 dp thumb. */
+@Composable
+fun V2Switch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LauncherTheme.colors
+    val shape = RoundedCornerShape(50)
+    Box(
+        modifier = modifier
+            .size(V2Spacing.switchWidth, V2Spacing.switchHeight)
+            .clip(shape)
+            .background(if (checked) colors.inverse else colors.tile3)
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .padding(4.dp),
+        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
+    ) {
+        Box(
+            Modifier
+                .size(V2Spacing.switchThumb)
+                .background(if (checked) colors.onInverse else colors.text2, shape),
+        )
+    }
+}
+
+/** A filter or tag chip, 36 high: selected fills inverse, unselected is an outlined pill. */
+@Composable
+fun V2Chip(
+    label: String,
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    leading: (@Composable () -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
+) {
+    val colors = LauncherTheme.colors
+    val shapes = LauncherTheme.shapes
+    val typography = LauncherTheme.typography
+    val contentColor = if (selected) colors.onInverse else colors.text2
+    val shape = shapes.pill
+    var chipModifier = modifier
+        .height(V2Spacing.chipHeight)
+        .clip(shape)
+    if (selected) chipModifier = chipModifier.background(colors.inverse) else chipModifier = chipModifier.border(1.dp, colors.line, shape)
+    if (onClick != null) chipModifier = chipModifier.clickable(role = Role.Button, onClick = onClick)
+    Row(
+        modifier = chipModifier.padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides contentColor) {
+            if (leading != null) {
+                Box(Modifier.size(V2Spacing.iconSmall), contentAlignment = Alignment.Center) { leading() }
+            }
+            Text(
+                text = label,
+                style = if (selected) typography.chipLabelSelected else typography.chipLabel,
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** A pill action button: 44 high for Done, or compact 36 high with an icon for Copy/Send actions. */
+enum class V2ActionStyle { Primary, Secondary }
+
+@Composable
+fun V2ActionButton(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    style: V2ActionStyle = V2ActionStyle.Primary,
+    leading: (@Composable () -> Unit)? = null,
+) {
+    val colors = LauncherTheme.colors
+    val shapes = LauncherTheme.shapes
+    val typography = LauncherTheme.typography
+    val contentColor = when {
+        style == V2ActionStyle.Primary -> colors.onInverse
+        else -> colors.text2
+    }
+    val shape = shapes.pill
+    val height = if (compact) V2Spacing.chipHeight else 44.dp
+    val horizontal = if (compact) 14.dp else 22.dp
+    var buttonModifier = modifier.height(height).clip(shape)
+    buttonModifier = when (style) {
+        V2ActionStyle.Primary -> buttonModifier.background(colors.inverse)
+        V2ActionStyle.Secondary -> buttonModifier.border(1.dp, colors.line, shape)
+    }
+    Row(
+        modifier = buttonModifier.clickable(role = Role.Button, onClick = onClick).padding(horizontal = horizontal),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides contentColor) {
+            if (leading != null) {
+                Box(Modifier.size(V2Spacing.iconSmall), contentAlignment = Alignment.Center) { leading() }
+            }
+            Text(
+                text = label,
+                style = if (compact) typography.chipLabelSelected else typography.button,
+                color = contentColor,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/** The 30 x 24 keycap-style hint shown on the top hit row. */
+@Composable
+fun V2KeycapHint(
+    modifier: Modifier = Modifier,
+    glyph: (@Composable () -> Unit)? = null,
+) {
+    val colors = LauncherTheme.colors
+    val shape = LauncherTheme.shapes.hint
+    Box(
+        modifier = modifier
+            .size(V2Spacing.hintWidth, V2Spacing.hintHeight)
+            .border(1.dp, colors.line, shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (glyph != null) glyph() else V2Icon(V2Glyphs.Return, V2Spacing.hintGlyph, colors.text2)
+    }
+}
+
+/** The head of an answer or action card: glyph, tracked kicker and an optional end meta. */
+@Composable
+fun V2CardHead(
+    kicker: String,
+    modifier: Modifier = Modifier,
+    trailing: String? = null,
+    trailingColor: Color = LauncherTheme.colors.text2,
+    glyph: @Composable () -> Unit = { V2AiMark() },
+) {
+    val colors = LauncherTheme.colors
+    Row(
+        modifier = modifier.height(V2Spacing.markSize),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(Modifier.size(V2Spacing.markSize), contentAlignment = Alignment.Center) { glyph() }
+        Text(
+            text = kicker.uppercase(),
+            style = LauncherTheme.typography.section,
+            color = colors.text2,
+            maxLines = 1,
+            modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(kicker) },
+        )
+        if (trailing != null) {
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = trailing.uppercase(),
+                style = LauncherTheme.typography.section,
+                color = trailingColor,
+                maxLines = 1,
+                modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(trailing) },
+            )
+        }
+    }
+}
+
+/** The 412 x 36 status bar drawn by the design boards. The system draws the real one on device. */
+@Composable
+fun V2StatusBar(
+    clock: String = "12:45",
+    modifier: Modifier = Modifier,
+) {
+    val colors = LauncherTheme.colors
+    Row(
+        modifier = modifier
+            .height(V2Spacing.statusBarHeight)
+            .padding(horizontal = 24.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(clock, style = LauncherTheme.typography.statusClock, color = colors.text, maxLines = 1)
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            V2Icon(V2Glyphs.Signal, 16.dp, colors.text)
+            V2Icon(V2Glyphs.Wifi, 16.dp, colors.text)
+            V2Icon(V2Glyphs.Battery, 16.dp, colors.text)
+        }
+    }
+}
+
+/** A settings-style row with a leading glyph, title, optional subtitle and trailing control. */
+enum class V2SwitchSlot { None, Switch, Value }
+
+@Preview(name = "Atoms / dark", widthDp = 412, heightDp = 520)
+@Composable
+private fun AtomsPreview() {
+    NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+        Column(
+            Modifier.background(LauncherTheme.colors.bg).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            V2StatusBar(modifier = Modifier.width(380.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                V2AiMark()
+                V2AiMark(onInverse = true)
+                V2PageDots(count = 3, activeIndex = 1)
+            }
+            V2SectionLabelRow("Results", meta = "6 matches · best at the bottom", modifier = Modifier.width(380.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                V2Chip("Shortcuts", leading = { V2Icon(V2Glyphs.Star, 16.dp, LauncherTheme.colors.text2) })
+                V2Chip("Apps", selected = true, leading = { V2Icon(V2Glyphs.Grid, 16.dp, LauncherTheme.colors.onInverse) })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                V2Switch(checked = false, onCheckedChange = {})
+                V2Switch(checked = true, onCheckedChange = {})
+                V2KeycapHint()
+            }
+            V2PageTitle("Settings")
+            V2DotBar(filled = 17, modifier = Modifier.width(200.dp))
+            V2DotChart(levels = listOf(2, 3, 1, 2, 3, 1), rows = 3, accentColumn = 5)
+            V2DotSlider(value = 10f / 13f, modifier = Modifier.width(104.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                V2ActionButton("Done", onClick = {})
+                V2ActionButton("Copy", onClick = {}, compact = true, leading = { V2Icon(V2Glyphs.Copy, 16.dp, LauncherTheme.colors.onInverse) })
+                V2ActionButton("Edit", onClick = {}, compact = true, style = V2ActionStyle.Secondary)
+            }
+        }
+    }
+}

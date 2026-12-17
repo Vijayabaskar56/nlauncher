@@ -65,6 +65,23 @@ object V2Spacing {
     val switchThumb = 24.dp
     val iconSmall = 16.dp
     val touchTarget = 48.dp
+    val hintWidth = 30.dp
+    val hintHeight = 24.dp
+    val hintGlyph = 14.dp
+    val sectionPaddingPage = 18.dp
+    val sectionRowHeightPage = 34.dp
+    val pageDotSize = 6.dp
+    val pageActiveDotWidth = 16.dp
+    val pageDotGap = 6.dp
+    val markSize = 18.dp
+    val cursorWidth = 2.dp
+    val cursorHeight = 22.dp
+    val barDotSize = 8.dp
+    val barHeight = 10.dp
+    val sliderDotSize = 6.dp
+    val sliderDotHeight = 8.dp
+    val sliderDotGap = 2.dp
+    val hairline = 1.dp
 
     val wallpaperDimAlpha = 0.149f
 }

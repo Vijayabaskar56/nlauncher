@@ -29,6 +29,7 @@ class LayoutTokensTest {
     private fun LauncherTypography.uiStyles() = listOf(
         query, queryActive, title, titleStrong, subtitle, option, optionSelected,
         menuItem, menuItemStrong, body, button, smallLabel, heading, iconLabel, key, badge,
+        statusClock, chipLabel, chipLabelSelected, compactOption, compactOptionSelected,
     )
 
     /** The styles whose family is part of the design: serif titles, dot figures, mono labels. */

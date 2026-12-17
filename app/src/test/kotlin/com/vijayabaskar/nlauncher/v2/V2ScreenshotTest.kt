@@ -1,12 +1,5 @@
 package com.vijayabaskar.nlauncher.v2
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -25,6 +18,7 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp-mdpi")
+@Suppress("DEPRECATION")
 class V2ScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
@@ -39,16 +33,57 @@ class V2ScreenshotTest {
 
     @Test
     @Config(qualifiers = "w1700dp-h937dp-mdpi")
-    fun componentSheet_placeholder() {
+    fun componentSheet() {
         V2Screenshot.capture(
             rule = composeRule,
             screen = "components-v2",
             widthDp = 1700,
             heightDp = 937,
         ) {
-            Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.TopStart) {
-                Text("Components v2", color = Color.White)
-            }
+            V2ComponentSheet()
+        }
+    }
+
+    @Test
+    fun launcherComponents() {
+        V2Screenshot.capture(rule = composeRule, screen = "v2-launcher-components") {
+            V2LauncherComponentsSample()
+        }
+    }
+
+    @Test
+    fun homeTiles() {
+        V2Screenshot.capture(rule = composeRule, screen = "v2-home-tiles") {
+            V2HomeTilesSample()
+        }
+    }
+
+    @Test
+    fun pageComponents() {
+        V2Screenshot.capture(rule = composeRule, screen = "v2-page-components") {
+            V2PageComponentsSample()
+        }
+    }
+
+    @Test
+    fun wallpaperHarness() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "v2-wallpaper-harness",
+            wallpaper = true,
+        ) {}
+    }
+
+    @Test
+    @Config(qualifiers = "w200dp-h500dp-mdpi")
+    fun azRail() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "v2-az-rail",
+            widthDp = 200,
+            heightDp = 500,
+        ) {
+            V2AZRailSample()
         }
     }
 }

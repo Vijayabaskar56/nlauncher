@@ -236,6 +236,18 @@ data class LauncherTypography(
     val railLetter: TextStyle,
     /** Event time or calculator expression: Geist Mono 13, not uppercase. */
     val eventTime: TextStyle,
+    /** Status bar clock: ui 13 500. */
+    val statusClock: TextStyle,
+    /** Chip label: ui 13 400. */
+    val chipLabel: TextStyle,
+    /** Selected chip label: ui 13 500. */
+    val chipLabelSelected: TextStyle,
+    /** Compact segmented option: ui 12 400. */
+    val compactOption: TextStyle,
+    /** Selected compact segmented option: ui 12 500. */
+    val compactOptionSelected: TextStyle,
+    /** Board or showcase title: Instrument Serif 44. */
+    val displayTitle: TextStyle,
 )
 
 @Immutable
