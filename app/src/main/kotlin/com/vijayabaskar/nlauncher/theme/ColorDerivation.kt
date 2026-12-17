@@ -19,29 +19,15 @@ internal const val TEXT_ALPHA_STEP = 0.04f
 
 internal const val SECONDARY_TEXT_ALPHA = 0.64f
 internal const val TERTIARY_TEXT_ALPHA = 0.4f
-private const val SEPARATOR_ALPHA = 0.1f
-
-/**
- * How far the variant surface leans from the panel toward the text colour. A dark panel needs a
- * bigger step for the same visible difference.
- */
-private const val SURFACE_VARIANT_MIX_LIGHT = 0.045f
-private const val SURFACE_VARIANT_MIX_DARK = 0.1f
-
-/** Glass alphas over blur, per appearance; dark glass needs more body to read as a surface. */
-private const val GLASS_ALPHA_LIGHT = 0.42f
-private const val GLASS_ALPHA_DARK = 0.65f
-private const val GLASS_STRONG_ALPHA_LIGHT = 0.84f
-private const val GLASS_STRONG_ALPHA_DARK = 0.9f
-private const val GLASS_LITE_ALPHA_LIGHT = 0.27f
-private const val GLASS_LITE_ALPHA_DARK = 0.35f
-
-private const val ACCENT_SOFT_ALPHA = 0.15f
-private const val SCRIM_ALPHA = 0.5f
-private const val SCRIM_SOFT_ALPHA = 0.4f
 
 /** WCAG relative-luminance offset that models the flare of a real screen. */
 private const val LUMINANCE_FLARE = 0.05f
+
+/** How far custom-palette v2-tile-3 leans from v2-tile-2 toward text. */
+private const val TILE_3_MIX = 0.07f
+
+/** Custom-palette on-inverse-2 leans this far from on-inverse toward inverse. */
+private const val ON_INVERSE_2_MIX = 0.36f
 
 /**
  * WCAG contrast ratio of [foreground] drawn on [background], from 1 to 21. A translucent
@@ -96,41 +82,102 @@ internal fun readableTextAlpha(
     return alpha
 }
 
-/**
- * Every colour token, derived from the twelve palette colours. Text contrast is measured against
- * the opaque surfaces text sits on (panel, secondary surface, selected row), not against the
- * wallpaper showing through a translucent panel.
- */
-internal fun deriveColors(palette: PaletteColors, backgroundOpacity: Float, isDark: Boolean): LauncherColors {
-    val background = Color(palette.background).copy(alpha = 1f)
-    val backgroundSecondary = Color(palette.backgroundSecondary).copy(alpha = 1f)
-    val selection = Color(palette.selection).copy(alpha = 1f)
-    val text = Color(palette.text).copy(alpha = 1f)
-    val accent = Color(palette.accent).copy(alpha = 1f)
-    val textSurfaces = listOf(background, backgroundSecondary, selection)
+/** True when [palette] is the exact v2 built-in palette for [isDark]. */
+internal fun isV2BuiltInPalette(palette: PaletteColors, isDark: Boolean): Boolean =
+    palette == if (isDark) BuiltInPalettes.Dark.colors else BuiltInPalettes.Light.colors
 
-    val secondaryAlpha = readableTextAlpha(text, textSurfaces, SECONDARY_TEXT_ALPHA, MIN_TEXT_CONTRAST)
-    val tertiaryAlpha = readableTextAlpha(text, textSurfaces, TERTIARY_TEXT_ALPHA, MIN_TERTIARY_TEXT_CONTRAST)
+/**
+ * Every v2 colour token. Built-in dark and light palettes produce the exact values in
+ * variables-v2.json. A custom palette overrides the palette-driven tokens (ground, tiles, text,
+ * accent and hues) and derives readable secondary text and the remaining tokens from them.
+ */
+internal fun deriveColors(
+    palette: PaletteColors,
+    backgroundOpacity: Float,
+    isDark: Boolean,
+): LauncherColors {
+    val exact = isV2BuiltInPalette(palette, isDark)
+    val tokens = v2ColorSet(isDark)
+    fun token(name: String): Color = Color(tokens[name])
+
+    val paletteBg = Color(palette.background).copy(alpha = 1f)
+    val paletteTile = Color(palette.backgroundSecondary).copy(alpha = 1f)
+    val paletteTile2 = Color(palette.selection).copy(alpha = 1f)
+    val paletteText = Color(palette.text).copy(alpha = 1f)
+    val paletteAccent = Color(palette.accent).copy(alpha = 1f)
+
+    val bg: Color
+    val tile: Color
+    val tile2: Color
+    val tile3: Color
+    val line: Color
+    val text: Color
+    val text2: Color
+    val text3: Color
+    val accent: Color
+    val onAccent: Color
+    val inverse: Color
+    val onInverse: Color
+    val onInverse2: Color
+
+    if (exact) {
+        bg = paletteBg
+        tile = paletteTile
+        tile2 = paletteTile2
+        tile3 = token("v2-tile-3")
+        line = token("v2-line")
+        text = paletteText
+        text2 = token("v2-text-2")
+        text3 = token("v2-text-3")
+        accent = paletteAccent
+        onAccent = token("v2-on-accent")
+        inverse = token("v2-inverse")
+        onInverse = token("v2-on-inverse")
+        onInverse2 = token("v2-on-inverse-2")
+    } else {
+        bg = paletteBg
+        tile = paletteTile
+        tile2 = paletteTile2
+        tile3 = mixSrgb(paletteTile2, paletteText, TILE_3_MIX)
+        line = paletteText.copy(alpha = if (isDark) 0.141f else 0.122f)
+        text = paletteText
+        val surfaces = listOf(paletteBg, paletteTile, paletteTile2)
+        val secondaryAlpha = readableTextAlpha(paletteText, surfaces, SECONDARY_TEXT_ALPHA, MIN_TEXT_CONTRAST)
+        val tertiaryAlpha = readableTextAlpha(paletteText, surfaces, TERTIARY_TEXT_ALPHA, MIN_TERTIARY_TEXT_CONTRAST)
+        text2 = paletteText.copy(alpha = secondaryAlpha)
+        text3 = paletteText.copy(alpha = tertiaryAlpha)
+        accent = paletteAccent
+        onAccent = blackOrWhiteOn(paletteAccent)
+        inverse = paletteText
+        onInverse = blackOrWhiteOn(paletteText)
+        onInverse2 = mixSrgb(onInverse, inverse, ON_INVERSE_2_MIX)
+    }
 
     return LauncherColors(
-        background = background.copy(alpha = backgroundOpacity),
-        backgroundSecondary = backgroundSecondary,
-        surfaceVariant = mixSrgb(background, text, if (isDark) SURFACE_VARIANT_MIX_DARK else SURFACE_VARIANT_MIX_LIGHT),
-        inverse = text,
-        onInverse = background,
-        glass = backgroundSecondary.copy(alpha = if (isDark) GLASS_ALPHA_DARK else GLASS_ALPHA_LIGHT),
-        glassStrong = backgroundSecondary.copy(alpha = if (isDark) GLASS_STRONG_ALPHA_DARK else GLASS_STRONG_ALPHA_LIGHT),
-        glassLite = backgroundSecondary.copy(alpha = if (isDark) GLASS_LITE_ALPHA_DARK else GLASS_LITE_ALPHA_LIGHT),
-        accentSoft = accent.copy(alpha = ACCENT_SOFT_ALPHA),
-        scrim = Color.Black.copy(alpha = SCRIM_ALPHA),
-        scrimSoft = Color.Black.copy(alpha = SCRIM_SOFT_ALPHA),
+        bg = bg,
+        tile = tile,
+        tile2 = tile2,
+        tile3 = tile3,
+        line = line,
         text = text,
-        textSecondary = text.copy(alpha = secondaryAlpha),
-        textTertiary = text.copy(alpha = tertiaryAlpha),
-        selection = selection,
-        separator = text.copy(alpha = SEPARATOR_ALPHA),
+        text2 = text2,
+        text3 = text3,
+        dotOff = token("v2-dot-off"),
         accent = accent,
-        onAccent = blackOrWhiteOn(accent),
+        onAccent = onAccent,
+        inverse = inverse,
+        onInverse = onInverse,
+        onInverse2 = onInverse2,
+        onInverseDot = token("v2-on-inverse-dot"),
+        scrim = token("v2-scrim"),
+        glass = token("v2-glass"),
+        glass2 = token("v2-glass-2"),
+        glassLine = token("v2-glass-line"),
+        scrimGlass = token("v2-scrim-glass"),
+        wallpaperDim = token("v2-wallpaper-dim"),
+        kbd = token("v2-kbd"),
+        key = token("v2-key"),
+        key2 = token("v2-key-2"),
         red = Color(palette.red),
         orange = Color(palette.orange),
         yellow = Color(palette.yellow),
@@ -144,5 +191,6 @@ internal fun deriveColors(palette: PaletteColors, backgroundOpacity: Float, isDa
             offsetY = 1.dp,
             blurRadius = 2.dp,
         ),
+        backgroundOpacity = backgroundOpacity,
     )
 }

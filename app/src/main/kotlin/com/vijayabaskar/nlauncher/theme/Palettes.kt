@@ -14,15 +14,16 @@ data class BuiltInPalette(
 )
 
 object BuiltInPalettes {
+    /** v2 dark: v2-bg #000000, v2-tile #141414, v2-tile-2 #212121, v2-text #FFFFFF, v2-accent #EB2A32. */
     val Dark = BuiltInPalette(
         id = PaletteIds.DARK,
         isDark = true,
         colors = PaletteColors(
-            background = 0xFF0A0908.toInt(),
-            backgroundSecondary = 0xFF171513.toInt(),
-            text = 0xFFF4F1EC.toInt(),
-            selection = 0xFF302B27.toInt(),
-            accent = 0xFFFF5A52.toInt(),
+            background = 0xFF000000.toInt(),
+            backgroundSecondary = 0xFF141414.toInt(),
+            text = 0xFFFFFFFF.toInt(),
+            selection = 0xFF212121.toInt(),
+            accent = 0xFFEB2A32.toInt(),
             red = 0xFFFF453A.toInt(),
             orange = 0xFFFF9F0A.toInt(),
             yellow = 0xFFFFD60A.toInt(),
@@ -33,15 +34,16 @@ object BuiltInPalettes {
         ),
     )
 
+    /** v2 light: v2-bg #E9E9E6, v2-tile #FFFFFF, v2-tile-2 #E2E2DE, v2-text #0A0A0A, v2-accent #D71921. */
     val Light = BuiltInPalette(
         id = PaletteIds.LIGHT,
         isDark = false,
         colors = PaletteColors(
-            background = 0xFFF2F1EF.toInt(),
+            background = 0xFFE9E9E6.toInt(),
             backgroundSecondary = 0xFFFFFFFF.toInt(),
-            text = 0xFF111111.toInt(),
-            selection = 0xFFDDD9D4.toInt(),
-            accent = 0xFFC8102E.toInt(),
+            text = 0xFF0A0A0A.toInt(),
+            selection = 0xFFE2E2DE.toInt(),
+            accent = 0xFFD71921.toInt(),
             red = 0xFFD92D20.toInt(),
             orange = 0xFFC2540A.toInt(),
             yellow = 0xFF946200.toInt(),
@@ -55,11 +57,7 @@ object BuiltInPalettes {
     val Black = BuiltInPalette(
         id = PaletteIds.BLACK,
         isDark = true,
-        colors = Dark.colors.copy(
-            background = 0xFF000000.toInt(),
-            backgroundSecondary = 0xFF100E0C.toInt(),
-            selection = 0xFF26221F.toInt(),
-        ),
+        colors = Dark.colors,
     )
 
     val Wallpaper = BuiltInPalette(id = PaletteIds.WALLPAPER, isDark = null, colors = Dark.colors)

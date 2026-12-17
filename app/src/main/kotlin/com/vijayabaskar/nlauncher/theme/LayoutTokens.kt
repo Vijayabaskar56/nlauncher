@@ -9,65 +9,86 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
 import com.vijayabaskar.nlauncher.settings.FontChoice
 import com.vijayabaskar.nlauncher.settings.LayoutDensity
+import com.vijayabaskar.nlauncher.settings.ThemeSettings
+import kotlin.math.roundToInt
 
-private const val PANEL_RADIUS_FACTOR = 1.5f
-private const val ROW_RADIUS_FACTOR = 1f
-private const val SHEET_RADIUS_FACTOR = 1.75f
-private const val BADGE_RADIUS_FACTOR = 0.5f
 private const val PILL_PERCENT = 50
+private const val DEFAULT_BASE_RADIUS_DP = 16f
 
-private const val QUERY_TEXT_SP = 20f
+private const val QUERY_TEXT_SP = 18f
 private const val TITLE_TEXT_SP = 16f
 private const val SUBTITLE_TEXT_SP = 13f
-private const val ACCESSORY_TEXT_SP = 13f
+private const val OPTION_TEXT_SP = 14f
+private const val MENU_ITEM_TEXT_SP = 15f
 private const val BODY_TEXT_SP = 15f
-private const val HEADING_TEXT_SP = 22f
-private const val ICON_LABEL_TEXT_SP = 12f
-private const val ICON_LABEL_LINE_HEIGHT_SP = 16f
-private const val CLOCK_TEXT_SP = 48f
-private const val BADGE_TEXT_SP = 10f
-private const val PAGE_TITLE_TEXT_SP = 40f
-private const val PAGE_TITLE_LINE_HEIGHT_SP = 44f
-private const val CARD_HEADER_TEXT_SP = 24f
-private const val CARD_HEADER_LINE_HEIGHT_SP = 28f
-private const val WIDGET_TITLE_TEXT_SP = 20f
-private const val WIDGET_TITLE_LINE_HEIGHT_SP = 24f
-private const val ANSWER_VALUE_TEXT_SP = 44f
-private const val ANSWER_VALUE_LINE_HEIGHT_SP = 48f
+private const val BUTTON_TEXT_SP = 15f
+private const val SMALL_LABEL_TEXT_SP = 11f
 private const val SECTION_LABEL_TEXT_SP = 11f
-private const val SECTION_LABEL_LINE_HEIGHT_SP = 16f
-private const val SECTION_LABEL_TRACKING_EM = 0.08f
-private const val DATA_TEXT_SP = 14f
-private const val DATA_LINE_HEIGHT_SP = 20f
-private const val CAPTION_TEXT_SP = 11f
-private const val CAPTION_LINE_HEIGHT_SP = 14f
-private const val CAPTION_TRACKING_EM = 0.04f
+private const val SECTION_LABEL_LINE_HEIGHT_SP = 14f
+private const val SECTION_LABEL_TRACKING_SP = 1f
+private const val ACCESSORY_TEXT_SP = 11f
+private const val ACCESSORY_LINE_HEIGHT_SP = 14f
+private const val ACCESSORY_TRACKING_SP = 1f
+private const val HEADING_TEXT_SP = 16f
+private const val ICON_LABEL_TEXT_SP = 12f
+private const val ICON_LABEL_LINE_HEIGHT_SP = 15f
+private const val KEY_TEXT_SP = 17f
+private const val KEY_LINE_HEIGHT_SP = 22f
+private const val CLOCK_TEXT_SP = 112f
+private const val CLOCK_LINE_HEIGHT_SP = 117.6f
+private const val CLOCK_TRACKING_SP = -2f
+private const val CLOCK_PAGE_TEXT_SP = 216f
+private const val BADGE_TEXT_SP = 10f
+private const val PAGE_TITLE_TEXT_SP = 42f
+private const val PAGE_TITLE_COMPACT_SP = 40f
+private const val FOLDER_TITLE_SP = 32f
+private const val SHEET_TITLE_SP = 38f
+private const val CARD_HEADER_TEXT_SP = 24f
+private const val WIDGET_TITLE_TEXT_SP = 24f
+private const val SMALL_TITLE_TEXT_SP = 20f
+private const val ANSWER_VALUE_TEXT_SP = 60f
+private const val ANSWER_VALUE_TRACKING_SP = -1f
+private const val ANSWER_FIGURE_TEXT_SP = 44f
+private const val ANSWER_FIGURE_TRACKING_SP = -1f
+private const val STATUS_VALUE_TEXT_SP = 64f
+private const val STATUS_VALUE_LINE_HEIGHT_SP = 64f
+private const val WIDGET_FIGURE_TEXT_SP = 40f
+private const val COMPACT_FIGURE_TEXT_SP = 30f
+private const val MINI_FIGURE_TEXT_SP = 24f
+private const val DATA_TEXT_SP = 13f
+private const val DATA_LINE_HEIGHT_SP = 17f
+private const val CAPTION_TEXT_SP = 10f
+private const val CAPTION_LINE_HEIGHT_SP = 13f
+private const val CAPTION_TRACKING_SP = 0.6f
+private const val RAIL_LETTER_TEXT_SP = 10f
+private const val RAIL_LETTER_LINE_HEIGHT_SP = 13f
+private const val EVENT_TIME_TEXT_SP = 13f
+private const val EVENT_TIME_LINE_HEIGHT_SP = 17f
 private const val TABULAR_FIGURES = "tnum"
 
 /** The smallest height a tappable row or field may have, from Android's accessibility guidance. */
 internal const val MIN_TOUCH_TARGET_DP = 48
 
-/** Fixed spacing and sizing of the home grid, in dp. */
+/** Fixed spacing and sizing of the home grid, in dp. v2: 24 + 4 × 82 + 3 × 12 + 24 = 412. */
 object HomeMetrics {
-    val padH = 16.dp
-    val gap = 8.dp
-    val labelGap = 4.dp
-    val baseIcon = 48.dp
-    val searchButton = 48.dp
+    val padH = 24.dp
+    val gap = 12.dp
+    val labelGap = 8.dp
+    val baseIcon = 64.dp
+    val searchButton = 60.dp
     val indicatorBand = 16.dp
     val dockVerticalPadding = 8.dp
     val edgeFlipBandWidth = 32.dp
     val edgeFlipRearmDistance = 8.dp
     val verticalSwipeThreshold = 72.dp
-    val folderCardMaxWidth = 360.dp
+    val folderCardMaxWidth = 380.dp
     val pageDotSize = 6.dp
     val pageActiveDotWidth = 16.dp
-    val pageDotGap = 8.dp
+    val pageDotGap = 6.dp
     val badgeOverhang = 5.dp
 }
 
@@ -86,21 +107,33 @@ object LauncherMotion {
 }
 
 /**
- * Every rounded shape scales from one base radius, so they stay in proportion. Pills are fully
- * rounded whatever the base, except at 0, where a user who chose square corners gets square pills.
+ * Every rounded shape scales from the corner radius setting around the v2 defaults. At the
+ * default 16 dp the tokens are the exact v2 radii (widget 32, card 28, group 24, row 18, key 8,
+ * hint 6). Pills are fully rounded whatever the base, except at 0, where square corners win.
  */
 internal fun shapesFor(cornerRadiusDp: Int): LauncherShapes {
-    val radius = cornerRadiusDp.dp
-    val sheetRadius = radius * SHEET_RADIUS_FACTOR
     val pill = if (cornerRadiusDp == 0) RoundedCornerShape(0.dp) else RoundedCornerShape(PILL_PERCENT)
+    val scale = if (cornerRadiusDp == 0) 0f else cornerRadiusDp / DEFAULT_BASE_RADIUS_DP
+    fun radius(base: Int) = (base * scale).roundToInt().dp
+    val widget = radius(32)
+    val card = radius(28)
+    val group = radius(24)
+    val row = radius(18)
+    val key = radius(8)
+    val hint = radius(6)
     return LauncherShapes(
-        panel = RoundedCornerShape(radius * PANEL_RADIUS_FACTOR),
-        row = RoundedCornerShape(radius * ROW_RADIUS_FACTOR),
+        widget = RoundedCornerShape(widget),
+        card = RoundedCornerShape(card),
+        group = RoundedCornerShape(group),
+        panel = RoundedCornerShape(group),
+        row = RoundedCornerShape(row),
+        key = RoundedCornerShape(key),
+        hint = RoundedCornerShape(hint),
         field = pill,
         chip = pill,
-        sheet = RoundedCornerShape(topStart = sheetRadius, topEnd = sheetRadius),
+        sheet = RoundedCornerShape(topStart = widget, topEnd = widget),
         pill = pill,
-        badge = RoundedCornerShape(radius * BADGE_RADIUS_FACTOR),
+        badge = RoundedCornerShape(key),
     )
 }
 
@@ -118,58 +151,71 @@ internal fun typographyFor(font: FontChoice, textScale: Float): LauncherTypograp
         weight: FontWeight = FontWeight.Normal,
         lineHeightSp: Float? = null,
         family: FontFamily = uiFamily,
-        trackingEm: Float? = null,
+        trackingSp: Float? = null,
         features: String? = null,
     ): TextStyle {
         val base = TextStyle(
             fontFamily = family,
             fontSize = (sizeSp * textScale).sp,
             fontWeight = weight,
-            letterSpacing = if (trackingEm == null) TextUnit.Unspecified else trackingEm.em,
+            letterSpacing = if (trackingSp == null) TextUnit.Unspecified else (trackingSp * textScale).sp,
             fontFeatureSettings = features,
         )
         return if (lineHeightSp == null) base else base.copy(lineHeight = (lineHeightSp * textScale).sp)
     }
 
+    fun mono(
+        sizeSp: Float,
+        lineHeightSp: Float? = null,
+        trackingSp: Float? = null,
+        weight: FontWeight = FontWeight.Normal,
+        features: String? = null,
+    ) = style(sizeSp, weight, lineHeightSp, LauncherFonts.mono, trackingSp, features)
+
+    fun serif(sizeSp: Float, lineHeightSp: Float? = null) =
+        style(sizeSp, FontWeight.Normal, lineHeightSp, LauncherFonts.serif)
+
+    fun figure(sizeSp: Float, lineHeightSp: Float? = null, trackingSp: Float? = null) =
+        style(sizeSp, FontWeight.ExtraBold, lineHeightSp, LauncherFonts.dot, trackingSp)
+
     return LauncherTypography(
         query = style(QUERY_TEXT_SP),
-        title = style(TITLE_TEXT_SP, FontWeight.Medium),
+        queryActive = style(QUERY_TEXT_SP, FontWeight.Medium),
+        title = style(TITLE_TEXT_SP),
+        titleStrong = style(TITLE_TEXT_SP, FontWeight.Medium),
         subtitle = style(SUBTITLE_TEXT_SP),
-        section = style(
-            SECTION_LABEL_TEXT_SP,
-            FontWeight.Medium,
-            lineHeightSp = SECTION_LABEL_LINE_HEIGHT_SP,
-            family = LauncherFonts.mono,
-            trackingEm = SECTION_LABEL_TRACKING_EM,
-        ),
-        accessory = style(ACCESSORY_TEXT_SP),
+        option = style(OPTION_TEXT_SP),
+        optionSelected = style(OPTION_TEXT_SP, FontWeight.Medium),
+        menuItem = style(MENU_ITEM_TEXT_SP),
+        menuItemStrong = style(MENU_ITEM_TEXT_SP, FontWeight.Medium),
         body = style(BODY_TEXT_SP),
-        heading = style(HEADING_TEXT_SP, FontWeight.SemiBold),
-        iconLabel = style(ICON_LABEL_TEXT_SP, FontWeight.Medium, lineHeightSp = ICON_LABEL_LINE_HEIGHT_SP),
-        clock = style(CLOCK_TEXT_SP, FontWeight.Bold, lineHeightSp = CLOCK_TEXT_SP, family = LauncherFonts.dot),
-        badge = style(BADGE_TEXT_SP, FontWeight.SemiBold, lineHeightSp = BADGE_TEXT_SP),
-        pageTitle = style(PAGE_TITLE_TEXT_SP, lineHeightSp = PAGE_TITLE_LINE_HEIGHT_SP, family = LauncherFonts.serif),
-        cardHeader = style(CARD_HEADER_TEXT_SP, lineHeightSp = CARD_HEADER_LINE_HEIGHT_SP, family = LauncherFonts.serif),
-        widgetTitle = style(WIDGET_TITLE_TEXT_SP, lineHeightSp = WIDGET_TITLE_LINE_HEIGHT_SP, family = LauncherFonts.serif),
-        answerValue = style(
-            ANSWER_VALUE_TEXT_SP,
-            FontWeight.Bold,
-            lineHeightSp = ANSWER_VALUE_LINE_HEIGHT_SP,
-            family = LauncherFonts.dot,
-        ),
-        data = style(
-            DATA_TEXT_SP,
-            FontWeight.Medium,
-            lineHeightSp = DATA_LINE_HEIGHT_SP,
-            family = LauncherFonts.mono,
-            features = TABULAR_FIGURES,
-        ),
-        caption = style(
-            CAPTION_TEXT_SP,
-            lineHeightSp = CAPTION_LINE_HEIGHT_SP,
-            family = LauncherFonts.mono,
-            trackingEm = CAPTION_TRACKING_EM,
-        ),
+        button = style(BUTTON_TEXT_SP, FontWeight.Medium),
+        smallLabel = style(SMALL_LABEL_TEXT_SP),
+        section = mono(SECTION_LABEL_TEXT_SP, SECTION_LABEL_LINE_HEIGHT_SP, SECTION_LABEL_TRACKING_SP),
+        accessory = mono(ACCESSORY_TEXT_SP, ACCESSORY_LINE_HEIGHT_SP, ACCESSORY_TRACKING_SP),
+        heading = style(HEADING_TEXT_SP, FontWeight.Medium),
+        iconLabel = style(ICON_LABEL_TEXT_SP, FontWeight.Normal, ICON_LABEL_LINE_HEIGHT_SP),
+        key = style(KEY_TEXT_SP, FontWeight.Normal, KEY_LINE_HEIGHT_SP),
+        clock = figure(CLOCK_TEXT_SP, CLOCK_LINE_HEIGHT_SP, CLOCK_TRACKING_SP),
+        clockPage = figure(CLOCK_PAGE_TEXT_SP),
+        badge = style(BADGE_TEXT_SP, FontWeight.Medium, BADGE_TEXT_SP),
+        pageTitle = serif(PAGE_TITLE_TEXT_SP),
+        pageTitleCompact = serif(PAGE_TITLE_COMPACT_SP),
+        folderTitle = serif(FOLDER_TITLE_SP),
+        sheetTitle = serif(SHEET_TITLE_SP),
+        cardHeader = serif(CARD_HEADER_TEXT_SP),
+        widgetTitle = serif(WIDGET_TITLE_TEXT_SP),
+        smallTitle = serif(SMALL_TITLE_TEXT_SP),
+        answerValue = figure(ANSWER_VALUE_TEXT_SP, trackingSp = ANSWER_VALUE_TRACKING_SP),
+        answerFigure = figure(ANSWER_FIGURE_TEXT_SP, trackingSp = ANSWER_FIGURE_TRACKING_SP),
+        statusValue = figure(STATUS_VALUE_TEXT_SP, STATUS_VALUE_LINE_HEIGHT_SP),
+        widgetFigure = figure(WIDGET_FIGURE_TEXT_SP),
+        compactFigure = figure(COMPACT_FIGURE_TEXT_SP),
+        miniFigure = figure(MINI_FIGURE_TEXT_SP),
+        data = mono(DATA_TEXT_SP, DATA_LINE_HEIGHT_SP, weight = FontWeight.Normal, features = TABULAR_FIGURES),
+        caption = mono(CAPTION_TEXT_SP, CAPTION_LINE_HEIGHT_SP, CAPTION_TRACKING_SP),
+        railLetter = mono(RAIL_LETTER_TEXT_SP, RAIL_LETTER_LINE_HEIGHT_SP),
+        eventTime = mono(EVENT_TIME_TEXT_SP, EVENT_TIME_LINE_HEIGHT_SP),
     )
 }
 
@@ -230,24 +276,25 @@ private val CompactMetrics = LauncherMetrics(
     sectionHeaderHeight = 28.dp,
 )
 
+/** The v2 comfortable metrics: list margin 16, pill 60, row 56, leading plate 40, section row 30. */
 private val ComfortableMetrics = LauncherMetrics(
     screenEdgePadding = 16.dp,
-    searchFieldHeight = 56.dp,
-    rowHeight = 52.dp,
-    rowIconSize = 36.dp,
-    rowHorizontalPadding = 12.dp,
+    searchFieldHeight = 60.dp,
+    rowHeight = 56.dp,
+    rowIconSize = 40.dp,
+    rowHorizontalPadding = 14.dp,
     rowIconGap = 12.dp,
-    sectionHeaderHeight = 32.dp,
+    sectionHeaderHeight = 30.dp,
 )
 
 private val SpaciousMetrics = LauncherMetrics(
     screenEdgePadding = 20.dp,
-    searchFieldHeight = 64.dp,
-    rowHeight = 60.dp,
-    rowIconSize = 44.dp,
-    rowHorizontalPadding = 16.dp,
+    searchFieldHeight = 72.dp,
+    rowHeight = 64.dp,
+    rowIconSize = 48.dp,
+    rowHorizontalPadding = 18.dp,
     rowIconGap = 16.dp,
-    sectionHeaderHeight = 40.dp,
+    sectionHeaderHeight = 36.dp,
 )
 
 internal fun metricsFor(density: LayoutDensity): LauncherMetrics = when (density) {

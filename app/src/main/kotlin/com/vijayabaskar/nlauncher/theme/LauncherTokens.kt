@@ -17,46 +17,59 @@ data class LauncherTokens(
     val shapes: LauncherShapes,
     val typography: LauncherTypography,
     val metrics: LauncherMetrics,
+    val surface: V2Surface = V2Surface.Page,
 )
 
 @Immutable
 data class LauncherColors(
-    /** The launcher panel over the wallpaper. The background opacity setting is already applied. */
-    val background: Color,
-    /** Opaque surfaces on top of the panel: fields, cards, sheets. */
-    val backgroundSecondary: Color,
-    /** A quieter surface for chips, badges, unit symbols and inactive circles. */
-    val surfaceVariant: Color,
-    /** Fill of a selected chip, a switch that is on, the active page dot. */
-    val inverse: Color,
-    /** Text and icons drawn on [inverse]. */
-    val onInverse: Color,
-    /**
-     * Glass for chrome that floats over blur: the search pill, the action bar, widget tiles and
-     * folders. Draw it through `Modifier.glass`, which falls back to [glassStrong] where nothing
-     * behind is blurred, so text on it stays readable.
-     */
-    val glass: Color,
-    /** Strong glass: app circles, lenses, sheets, and the twin of [glass] without blur behind. */
-    val glassStrong: Color,
-    /** A faint glass wash over blur. */
-    val glassLite: Color,
-    /** The accent at a low alpha, behind an accent glyph or a "needs attention" row. */
-    val accentSoft: Color,
-    /** Dims what is behind a sheet or menu. */
-    val scrim: Color,
-    /** A lighter dim, behind an open folder over Home. */
-    val scrimSoft: Color,
+    /** v2-bg: page ground. */
+    val bg: Color,
+    /** v2-tile: tile, card, sheet on a page. */
+    val tile: Color,
+    /** v2-tile-2: top hit, nested tile. */
+    val tile2: Color,
+    /** v2-tile-3: plate on tile-2, switch track off. */
+    val tile3: Color,
+    /** v2-line: hairline, chip outline. */
+    val line: Color,
+    /** v2-text: primary text and glyphs, lit dot. */
     val text: Color,
-    val textSecondary: Color,
-    /** Placeholders and disabled text. */
-    val textTertiary: Color,
-    /** Fill of the highlighted or pressed row. */
-    val selection: Color,
-    val separator: Color,
+    /** v2-text-2: secondary text. */
+    val text2: Color,
+    /** v2-text-3: labels, meta, hints. */
+    val text3: Color,
+    /** v2-dot-off: unlit dot. */
+    val dotOff: Color,
+    /** v2-accent: the one signal. */
     val accent: Color,
-    /** Text and icons drawn on [accent]. */
+    /** v2-on-accent: glyph on the accent. */
     val onAccent: Color,
+    /** v2-inverse: typing pill, selected chip, switch on, lens. */
+    val inverse: Color,
+    /** v2-on-inverse: text on inverse. */
+    val onInverse: Color,
+    /** v2-on-inverse-2: hint on inverse. */
+    val onInverse2: Color,
+    /** v2-on-inverse-dot: unlit dot on inverse. */
+    val onInverseDot: Color,
+    /** v2-scrim: dim over a solid page. */
+    val scrim: Color,
+    /** v2-glass: glass tile, card, resting pill, app circle. */
+    val glass: Color,
+    /** v2-glass-2: circle or plate sitting on glass. */
+    val glass2: Color,
+    /** v2-glass-line: 1 px inner edge of a glass tile. */
+    val glassLine: Color,
+    /** v2-scrim-glass: backdrop behind an overlay. */
+    val scrimGlass: Color,
+    /** v2-wallpaper-dim: laid over the wallpaper first. */
+    val wallpaperDim: Color,
+    /** Sample keyboard ground. */
+    val kbd: Color,
+    /** Sample keyboard letter key. */
+    val key: Color,
+    /** Sample keyboard modifier key. */
+    val key2: Color,
     val red: Color,
     val orange: Color,
     val yellow: Color,
@@ -67,10 +80,45 @@ data class LauncherColors(
     val isDark: Boolean,
     /** Shadow under labels drawn over the wallpaper. */
     val iconLabelShadow: LauncherShadow,
-)
+    /** The background opacity setting, applied only to the legacy [background] alias. */
+    val backgroundOpacity: Float = 1f,
+) {
+    /** Legacy alias kept for existing screens; v2 screens use [bg]. */
+    val background: Color get() = bg.copy(alpha = backgroundOpacity)
 
-/** The panel colour at full opacity, for surfaces that cover the panel completely. */
-val LauncherColors.panelOpaque: Color get() = background.copy(alpha = 1f)
+    /** Legacy alias: solid tile surface. */
+    val backgroundSecondary: Color get() = tile
+
+    /** Legacy alias: nested/top-hit tile. */
+    val surfaceVariant: Color get() = tile2
+
+    /** Legacy alias: selected row fill. */
+    val selection: Color get() = tile2
+
+    /** Legacy alias: hairline separator. */
+    val separator: Color get() = line
+
+    /** Legacy alias. */
+    val textSecondary: Color get() = text2
+
+    /** Legacy alias. */
+    val textTertiary: Color get() = text3
+
+    /** Legacy alias. */
+    val glassStrong: Color get() = glass2
+
+    /** Legacy alias. */
+    val glassLite: Color get() = glass
+
+    /** Legacy alias: low-alpha accent wash. */
+    val accentSoft: Color get() = accent.copy(alpha = 0.15f)
+
+    /** Legacy alias. */
+    val scrimSoft: Color get() = scrimGlass
+}
+
+/** The ground colour at full opacity, for surfaces that cover the ground completely. */
+val LauncherColors.panelOpaque: Color get() = bg
 
 /** A text shadow in design units, converted to pixels where density is known. */
 @Immutable
@@ -86,10 +134,20 @@ data class LauncherShadow(
 
 @Immutable
 data class LauncherShapes(
-    /** Cards, widget tiles, folders and settings groups. */
+    /** Widget tile and folder: 32 dp. */
+    val widget: CornerBasedShape,
+    /** Card and square widget: 28 dp. */
+    val card: CornerBasedShape,
+    /** Brief, settings group, picker plate: 24 dp. */
+    val group: CornerBasedShape,
+    /** Legacy panel shape: the settings group radius. */
     val panel: CornerBasedShape,
-    /** A highlighted row and small cards. */
+    /** Result row and row container: 18 dp. */
     val row: CornerBasedShape,
+    /** Key: 8 dp. */
+    val key: CornerBasedShape,
+    /** Enter hint: 6 dp. */
+    val hint: CornerBasedShape,
     /** Text fields, including the search field: a pill. */
     val field: CornerBasedShape,
     /** Chips and small buttons: a pill. */
@@ -104,37 +162,80 @@ data class LauncherShapes(
 
 @Immutable
 data class LauncherTypography(
-    /** The text typed into the search field. */
+    /** The text typed into the search field, and its placeholder: ui 18. */
     val query: TextStyle,
-    /** A result row's main line. */
+    /** The typed query while Enter has something to run: ui 18 medium. */
+    val queryActive: TextStyle,
+    /** A result row's main line: ui 16 400. */
     val title: TextStyle,
-    /** A result row's second line. */
+    /** The leading line of a card or the top hit: ui 16 500. */
+    val titleStrong: TextStyle,
+    /** A result row's second line: ui 13. */
     val subtitle: TextStyle,
-    /** A list section header: small tracked mono, written in capitals by the caller. */
-    val section: TextStyle,
-    /** Trailing text on a row, such as the result's kind. */
-    val accessory: TextStyle,
+    /** A settings or menu option: ui 14. */
+    val option: TextStyle,
+    /** Selected option: ui 14 500. */
+    val optionSelected: TextStyle,
+    /** Long-press menu item: ui 15. */
+    val menuItem: TextStyle,
+    /** Highlighted menu item: ui 15 500. */
+    val menuItemStrong: TextStyle,
+    /** A paragraph or detail line: ui 15. */
     val body: TextStyle,
-    /** A screen or sheet title. */
+    /** A pill button label such as Done: ui 15 500. */
+    val button: TextStyle,
+    /** A small label: ui 11. */
+    val smallLabel: TextStyle,
+    /** A list section header: Geist Mono 11, tracked 1, written in capitals by the caller. */
+    val section: TextStyle,
+    /** Trailing text on a row, metal value: Geist Mono 11, tracked 1. */
+    val accessory: TextStyle,
+    /** Screen or sheet title: Instrument Serif 42. */
     val heading: TextStyle,
-    /** An app name under a home grid icon. */
+    /** An app name under a home grid icon: ui 12, 15 line height. */
     val iconLabel: TextStyle,
-    /** The home clock's time, in the dot face. */
+    /** Keyboard key label: ui 17, 22 line height. */
+    val key: TextStyle,
+    /** The home clock's time, in the dot face: Doto 800 112, tracked -2, 1.05 line height. */
     val clock: TextStyle,
+    /** The full-height clock page figure: Doto 800 216. */
+    val clockPage: TextStyle,
     /** A notification count on an icon. */
     val badge: TextStyle,
-    /** A settings page's title, in the serif. */
+    /** A settings page's title, in the serif: Instrument Serif 42. */
     val pageTitle: TextStyle,
-    /** The header of a result card or an open folder, in the serif. */
+    /** A launcher page's title: Instrument Serif 40. */
+    val pageTitleCompact: TextStyle,
+    /** A folder or sheet title: Instrument Serif 32. */
+    val folderTitle: TextStyle,
+    /** A large sheet title: Instrument Serif 38. */
+    val sheetTitle: TextStyle,
+    /** A card or widget header, in the serif: Instrument Serif 24. */
     val cardHeader: TextStyle,
-    /** A widget's title, in the serif. */
+    /** A widget's title, in the serif: Instrument Serif 24. */
     val widgetTitle: TextStyle,
-    /** The value of a calculator answer or a countdown, in the dot face. */
+    /** A title in a small tile: Instrument Serif 20. */
+    val smallTitle: TextStyle,
+    /** The value of a calculator answer: Doto 800 60, tracked -1. */
     val answerValue: TextStyle,
-    /** Figures to compare: conversion values, expressions. Mono with tabular figures. */
+    /** A figure inside an answer card: Doto 800 44, tracked -1. */
+    val answerFigure: TextStyle,
+    /** A status figure: Doto 800 64, 1.0 line height. */
+    val statusValue: TextStyle,
+    /** A widget figure: Doto 800 40. */
+    val widgetFigure: TextStyle,
+    /** A compact figure: Doto 800 30. */
+    val compactFigure: TextStyle,
+    /** A mini figure: Doto 800 24. */
+    val miniFigure: TextStyle,
+    /** Figures to compare: Geist Mono 13 with tabular figures. */
     val data: TextStyle,
-    /** Small mono notes: captions, keycaps, sizes. */
+    /** Small mono notes such as keycaps and captions: Geist Mono 10, tracked 0.6. */
     val caption: TextStyle,
+    /** A-Z rail letter: Geist Mono 10. */
+    val railLetter: TextStyle,
+    /** Event time or calculator expression: Geist Mono 13, not uppercase. */
+    val eventTime: TextStyle,
 )
 
 @Immutable

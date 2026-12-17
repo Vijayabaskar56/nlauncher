@@ -38,24 +38,37 @@ object LauncherTheme {
 
     val metrics: LauncherMetrics
         @Composable @ReadOnlyComposable get() = LocalLauncherTokens.current.metrics
+
+    /** Which v2 ground this screen sits on. */
+    val surface: V2Surface
+        @Composable @ReadOnlyComposable get() = LocalLauncherTokens.current.surface
+
+    val isLauncher: Boolean
+        @Composable @ReadOnlyComposable get() = LocalLauncherTokens.current.surface == V2Surface.Launcher
 }
 
 /**
  * Provides [LauncherTheme] and a matching Material colour scheme, so Material components placed
  * inside follow the same palette.
+ *
+ * [surface] chooses the v2 ground: a [V2Surface.Launcher] screen is always drawn with the dark
+ * values whatever [ThemeSettings.mode] or the system theme says; a [V2Surface.Page] screen
+ * follows them. The default is [V2Surface.Page].
  */
 @Composable
 fun NLauncherTheme(
     settings: ThemeSettings = ThemeSettings(),
+    surface: V2Surface = V2Surface.Page,
     content: @Composable () -> Unit,
 ) {
-    val isDark = isDarkAppearance(settings.mode, isSystemInDarkTheme())
+    val systemIsDark = isSystemInDarkTheme()
+    val isDark = isDarkForSurface(surface, settings.mode, systemIsDark)
     val context = LocalContext.current
     val paletteId = paletteIdFor(settings, isDark)
     val palette = remember(context, paletteId, settings.customPalettes, isDark) {
         resolvePalette(context, paletteId, settings.customPalettes, isDark)
     }
-    val tokens = remember(palette, settings, isDark) { resolveTokens(palette, settings, isDark) }
+    val tokens = remember(palette, settings, isDark, surface) { resolveTokens(palette, settings, isDark, surface) }
     val materialColors = remember(tokens.colors) { tokens.colors.toMaterialColorScheme() }
     val materialTypography = remember(settings.font, settings.textScale) {
         materialTypographyFor(settings.font, clampedTextScale(settings.textScale))
@@ -75,6 +88,12 @@ internal fun isDarkAppearance(mode: ThemeMode, systemIsDark: Boolean): Boolean =
     ThemeMode.System -> systemIsDark
     ThemeMode.Light -> false
     ThemeMode.Dark -> true
+}
+
+/** Launcher surfaces always use dark values; Page surfaces follow the mode and system theme. */
+fun isDarkForSurface(surface: V2Surface, mode: ThemeMode, systemIsDark: Boolean): Boolean = when (surface) {
+    V2Surface.Launcher -> true
+    V2Surface.Page -> isDarkAppearance(mode, systemIsDark)
 }
 
 internal fun paletteIdFor(settings: ThemeSettings, isDark: Boolean): String =
@@ -138,7 +157,12 @@ private fun dynamicColorScheme(context: Context, isDark: Boolean): ColorScheme? 
 }
 
 /** Turns a palette and the theme settings into every token a screen reads. */
-fun resolveTokens(palette: PaletteColors, settings: ThemeSettings, isDark: Boolean): LauncherTokens {
+fun resolveTokens(
+    palette: PaletteColors,
+    settings: ThemeSettings,
+    isDark: Boolean,
+    surface: V2Surface = V2Surface.Page,
+): LauncherTokens {
     val backgroundOpacity = settings.backgroundOpacity
         .coerceInOrDefault(0f, 1f, ThemeSettings.DEFAULT_BACKGROUND_OPACITY)
     val cornerRadiusDp = settings.cornerRadiusDp.coerceIn(0, ThemeSettings.MAX_CORNER_RADIUS_DP)
@@ -148,6 +172,7 @@ fun resolveTokens(palette: PaletteColors, settings: ThemeSettings, isDark: Boole
         shapes = shapesFor(cornerRadiusDp),
         typography = typographyFor(settings.font, clampedTextScale(settings.textScale)),
         metrics = metricsFor(settings.density),
+        surface = surface,
     )
 }
 

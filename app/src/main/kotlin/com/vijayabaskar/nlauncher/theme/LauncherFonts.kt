@@ -16,9 +16,9 @@ private const val DOT_ROUNDNESS = 100f
  * that setting swaps.
  *
  * - [ui]: Space Grotesk, for everything read in a list: rows, buttons, body, the query.
- * - [serif]: Instrument Serif, the voice: page titles, card headers, widget titles.
- * - [dot]: Doto, a dot-matrix face for figures only: the clock, an answer's value. 24sp and up.
- * - [mono]: Geist Mono, for section labels, units, expressions and captions.
+ * - [serif]: Instrument Serif, titles.
+ * - [dot]: Doto, a dot-matrix face for figures only at weight 800: the clock, an answer's value.
+ * - [mono]: Geist Mono, for labels, metadata, units, expressions and captions.
  */
 object LauncherFonts {
     val ui: FontFamily = variableFamily(R.font.space_grotesk, FontWeight.Light, FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold)
@@ -31,7 +31,7 @@ object LauncherFonts {
     )
 
     val dot: FontFamily = FontFamily(
-        listOf(FontWeight.Normal, FontWeight.SemiBold, FontWeight.Bold).map { weight ->
+        listOf(FontWeight.Normal, FontWeight.SemiBold, FontWeight.Bold, FontWeight.ExtraBold).map { weight ->
             Font(
                 R.font.doto,
                 weight,
