@@ -12,6 +12,7 @@ import com.vijayabaskar.nlauncher.settings.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
+import com.vijayabaskar.nlauncher.theme.glass
 
 private const val PREVIEW_WIDTH_DP = 411
 private const val PANEL_HEIGHT_DP = 620
@@ -28,8 +29,7 @@ private fun PreviewSheet(mode: ThemeMode, content: @Composable () -> Unit) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(LauncherTheme.shapes.panel)
-                .background(LauncherTheme.colors.backgroundSecondary),
+                .glass(LauncherTheme.shapes.sheet, solid = true),
         ) {
             content()
         }
@@ -43,7 +43,7 @@ private fun PreviewIcon() {
         modifier = Modifier
             .size(LauncherTheme.metrics.rowIconSize)
             .clip(LauncherTheme.shapes.chip)
-            .background(LauncherTheme.colors.accent),
+            .background(LauncherTheme.colors.surfaceVariant),
     )
 }
 

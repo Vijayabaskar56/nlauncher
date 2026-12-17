@@ -1,6 +1,7 @@
 package com.vijayabaskar.nlauncher.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,6 +52,7 @@ private val EditorPadding = 16.dp
 private val EditorGap = 12.dp
 private val ChipGap = 8.dp
 private val ChipTextPadding = 12.dp
+private val ChipOutlineWidth = 1.dp
 private val FieldHeight = 48.dp
 private val ButtonGap = 8.dp
 private val ChipAreaMaxHeight = 168.dp
@@ -99,7 +101,7 @@ internal fun TagEditorContent(
     ) {
         Text(
             text = stringResource(R.string.tags_title, appLabel),
-            style = LauncherTheme.typography.heading,
+            style = LauncherTheme.typography.cardHeader,
             color = colors.text,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -165,7 +167,8 @@ private fun TagChip(tag: String, onRemove: () -> Unit) {
         modifier = Modifier
             .heightIn(min = MinTouchTarget)
             .clip(LauncherTheme.shapes.chip)
-            .background(colors.background),
+            .background(colors.surfaceVariant)
+            .border(ChipOutlineWidth, colors.separator, LauncherTheme.shapes.chip),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
@@ -244,10 +247,16 @@ private fun EditorButton(text: String, isPrimary: Boolean, onClick: () -> Unit) 
         modifier = Modifier
             .heightIn(min = MinTouchTarget)
             .clip(LauncherTheme.shapes.field)
-            .then(if (isPrimary) Modifier.background(colors.accent) else Modifier)
+            .then(
+                if (isPrimary) {
+                    Modifier.background(colors.inverse)
+                } else {
+                    Modifier.border(ChipOutlineWidth, colors.separator, LauncherTheme.shapes.field)
+                },
+            )
             .clickable(
                 interactionSource = null,
-                // The selection fill would hide the accent, so the primary button darkens instead.
+                // The selection fill would hide the inverse fill, so the primary button darkens instead.
                 indication = if (isPrimary) FillIndication(colors.separator) else selectionIndication(),
                 role = Role.Button,
                 onClick = onClick,
@@ -258,7 +267,7 @@ private fun EditorButton(text: String, isPrimary: Boolean, onClick: () -> Unit) 
         Text(
             text = text,
             style = LauncherTheme.typography.title,
-            color = if (isPrimary) colors.onAccent else colors.text,
+            color = if (isPrimary) colors.onInverse else colors.text,
             maxLines = 1,
         )
     }
