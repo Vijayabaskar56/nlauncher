@@ -1,0 +1,12 @@
+{
+  "name": "nlauncher-tear",
+  "private": true,
+  "description": "tear model tests over the launcher's plain-Kotlin rules",
+  "scripts": {
+    "build:home-grid": "../gradlew -q -p home-grid installDist -Ptear.android=false",
+    "test:tear": "npm run build:home-grid && tear test --host home-grid/build/install/home-grid/bin/home-grid --runs 300 --max-steps 30"
+  },
+  "devDependencies": {
+    "@anomaly/tear": "^0.4.0"
+  }
+}
