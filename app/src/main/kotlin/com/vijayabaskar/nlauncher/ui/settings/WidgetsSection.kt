@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
+import com.vijayabaskar.nlauncher.ui.SectionLabel
 import android.appwidget.AppWidgetProviderInfo
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
@@ -132,10 +133,8 @@ private fun moveWidgetToPage(home: HomeSettings, appWidgetId: Int, page: Int): H
 
 @Composable
 private fun PageHeading(page: Int) {
-    Text(
-        text = stringResource(R.string.widgets_page_heading, page + 1).uppercase(),
-        style = LauncherTheme.typography.section,
-        color = LauncherTheme.colors.textTertiary,
+    SectionLabel(
+        title = stringResource(R.string.widgets_page_heading, page + 1),
         modifier = Modifier
             .fillMaxWidth()
             .padding(
@@ -143,8 +142,7 @@ private fun PageHeading(page: Int) {
                 end = LauncherTheme.metrics.rowHorizontalPadding,
                 top = RowVerticalPadding,
                 bottom = RowVerticalPadding / 2,
-            )
-            .semantics { heading() },
+            ),
     )
 }
 

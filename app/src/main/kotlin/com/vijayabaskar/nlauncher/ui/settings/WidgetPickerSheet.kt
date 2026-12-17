@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
+import com.vijayabaskar.nlauncher.ui.SectionLabel
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -189,14 +190,11 @@ internal fun WidgetPickerSheet(
 @Composable
 private fun GroupHeader(group: WidgetGroup, isWork: Boolean) {
     val title = if (isWork) stringResource(R.string.widgets_picker_work, group.appLabel) else group.appLabel
-    Text(
-        text = title.uppercase(),
-        style = LauncherTheme.typography.section,
-        color = LauncherTheme.colors.textTertiary,
+    SectionLabel(
+        title = title,
         modifier = Modifier
             .padding(horizontal = SheetPadding)
-            .padding(top = SectionGap * 2, bottom = SectionGap / 2)
-            .semantics { heading() },
+            .padding(top = SectionGap * 2, bottom = SectionGap / 2),
     )
 }
 

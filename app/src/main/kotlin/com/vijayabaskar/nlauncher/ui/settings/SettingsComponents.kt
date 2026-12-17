@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
+import com.vijayabaskar.nlauncher.ui.SectionLabel
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -115,14 +116,11 @@ internal fun SettingsTopBar(title: String, onBack: () -> Unit, modifier: Modifie
 internal fun SettingsSection(title: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val metrics = LauncherTheme.metrics
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = metrics.screenEdgePadding)) {
-        Text(
-            text = title.uppercase(),
-            style = LauncherTheme.typography.section,
-            color = LauncherTheme.colors.textTertiary,
+        SectionLabel(
+            title = title,
             modifier = Modifier
                 .heightIn(min = metrics.sectionHeaderHeight)
-                .padding(horizontal = metrics.rowHorizontalPadding)
-                .semantics { heading() },
+                .padding(horizontal = metrics.rowHorizontalPadding),
         )
         Column(
             modifier = Modifier
