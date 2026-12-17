@@ -3,6 +3,7 @@ package com.vijayabaskar.nlauncher.ui.settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -54,34 +55,57 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.glass
 
 internal val RowVerticalPadding = 10.dp
 internal val SectionSpacing = 24.dp
+internal val SettingsRowMinHeight = 56.dp
 private val DescriptionSpacing = 2.dp
 private val ChoiceSpacing = 8.dp
 private val ChevronSize = 20.dp
+private val TitleStartPadding = 24.dp
+private val TitleBottomPadding = 8.dp
+private val DividerStartInset = 16.dp
+private val DividerThickness = 1.dp
+private val AttentionDotSize = 8.dp
+private val AttentionDotGap = 8.dp
+private val DialogTonalElevation = 0.dp
 private const val DISABLED_ALPHA = 0.38f
 
 @Composable
 internal fun SettingsTopBar(title: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = LauncherTheme.colors
     val metrics = LauncherTheme.metrics
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = metrics.searchFieldHeight)
-            .padding(horizontal = metrics.screenEdgePadding - metrics.rowHorizontalPadding),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onBack) {
-            Icon(imageVector = SettingsIcons.Back, contentDescription = stringResource(R.string.settings_back))
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = metrics.searchFieldHeight)
+                .padding(horizontal = metrics.screenEdgePadding - metrics.rowHorizontalPadding),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(
+                    imageVector = SettingsIcons.Back,
+                    contentDescription = stringResource(R.string.settings_back),
+                    tint = colors.text,
+                )
+            }
         }
         Text(
             text = title,
-            style = LauncherTheme.typography.heading,
-            color = LauncherTheme.colors.text,
+            style = LauncherTheme.typography.pageTitle,
+            color = colors.text,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.semantics { heading() },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = TitleStartPadding,
+                    end = metrics.screenEdgePadding,
+                    bottom = TitleBottomPadding,
+                )
+                .semantics { heading() },
         )
     }
 }
@@ -92,9 +116,9 @@ internal fun SettingsSection(title: String, modifier: Modifier = Modifier, conte
     val metrics = LauncherTheme.metrics
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = metrics.screenEdgePadding)) {
         Text(
-            text = title,
+            text = title.uppercase(),
             style = LauncherTheme.typography.section,
-            color = LauncherTheme.colors.textSecondary,
+            color = LauncherTheme.colors.textTertiary,
             modifier = Modifier
                 .heightIn(min = metrics.sectionHeaderHeight)
                 .padding(horizontal = metrics.rowHorizontalPadding)
@@ -113,7 +137,8 @@ internal fun SettingsSection(title: String, modifier: Modifier = Modifier, conte
 @Composable
 internal fun SettingsDivider() {
     HorizontalDivider(
-        modifier = Modifier.padding(horizontal = LauncherTheme.metrics.rowHorizontalPadding),
+        modifier = Modifier.padding(start = DividerStartInset),
+        thickness = DividerThickness,
         color = LauncherTheme.colors.separator,
     )
 }
@@ -125,7 +150,7 @@ internal fun RowLabel(label: String, description: String?, modifier: Modifier = 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(DescriptionSpacing)) {
         Text(
             text = label,
-            style = LauncherTheme.typography.body,
+            style = LauncherTheme.typography.title,
             color = if (enabled) colors.text else colors.textTertiary,
         )
         if (description != null) {
@@ -144,7 +169,7 @@ private fun Modifier.rowPadding(horizontal: Dp): Modifier =
 @Composable
 private fun Modifier.settingsRow(): Modifier = this
     .fillMaxWidth()
-    .heightIn(min = LauncherTheme.metrics.rowHeight)
+    .heightIn(min = SettingsRowMinHeight)
     .rowPadding(LauncherTheme.metrics.rowHorizontalPadding)
 
 /** A row that opens something: another page, or a dialog. */
@@ -157,6 +182,7 @@ internal fun NavigationRow(
     leading: (@Composable () -> Unit)? = null,
     showChevron: Boolean = true,
     labelColor: Color? = null,
+    needsAttention: Boolean = false,
 ) {
     Row(
         modifier = modifier
@@ -173,10 +199,19 @@ internal fun NavigationRow(
         } else {
             Text(
                 text = label,
-                style = LauncherTheme.typography.body,
+                style = LauncherTheme.typography.title,
                 color = labelColor,
                 modifier = Modifier.weight(1f),
             )
+        }
+        if (needsAttention) {
+            Box(
+                modifier = Modifier
+                    .size(AttentionDotSize)
+                    .clip(LauncherTheme.shapes.pill)
+                    .background(LauncherTheme.colors.accent),
+            )
+            if (showChevron) Spacer(modifier = Modifier.width(AttentionDotGap))
         }
         if (showChevron) {
             Icon(
@@ -210,12 +245,12 @@ internal fun SwitchRow(
             checked = checked,
             onCheckedChange = null,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = colors.onAccent,
-                checkedTrackColor = colors.accent,
-                checkedBorderColor = colors.accent,
+                checkedThumbColor = colors.onInverse,
+                checkedTrackColor = colors.inverse,
+                checkedBorderColor = Color.Transparent,
                 uncheckedThumbColor = colors.textTertiary,
-                uncheckedTrackColor = colors.selection,
-                uncheckedBorderColor = colors.textTertiary,
+                uncheckedTrackColor = colors.surfaceVariant,
+                uncheckedBorderColor = Color.Transparent,
             ),
         )
     }
@@ -239,7 +274,7 @@ internal fun RadioRow(
             selected = selected,
             onClick = null,
             colors = RadioButtonDefaults.colors(
-                selectedColor = LauncherTheme.colors.accent,
+                selectedColor = LauncherTheme.colors.inverse,
                 unselectedColor = LauncherTheme.colors.textTertiary,
             ),
         )
@@ -259,13 +294,14 @@ internal fun <T> ChoiceRow(
     modifier: Modifier = Modifier,
 ) {
     val colors = LauncherTheme.colors
+    val pillShape = LauncherTheme.shapes.pill
     val segmentColors = SegmentedButtonDefaults.colors(
-        activeContainerColor = colors.selection,
-        activeContentColor = colors.text,
-        activeBorderColor = colors.separator,
-        inactiveContainerColor = Color.Transparent,
+        activeContainerColor = colors.inverse,
+        activeContentColor = colors.onInverse,
+        activeBorderColor = Color.Transparent,
+        inactiveContainerColor = colors.surfaceVariant,
         inactiveContentColor = colors.textSecondary,
-        inactiveBorderColor = colors.separator,
+        inactiveBorderColor = Color.Transparent,
     )
     Column(
         modifier = modifier.settingsRow(),
@@ -277,12 +313,17 @@ internal fun <T> ChoiceRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .semantics { contentDescription = label },
+            space = ChoiceSpacing,
         ) {
             options.forEachIndexed { index, option ->
                 SegmentedButton(
                     selected = option == selected,
                     onClick = { onSelect(option) },
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
+                    shape = SegmentedButtonDefaults.itemShape(
+                        index = index,
+                        count = options.size,
+                        baseShape = pillShape,
+                    ),
                     colors = segmentColors,
                     icon = {},
                     label = {
@@ -360,8 +401,8 @@ internal fun SliderRow(
 internal fun settingsSliderColors(): SliderColors {
     val colors = LauncherTheme.colors
     return SliderDefaults.colors(
-        thumbColor = colors.accent,
-        activeTrackColor = colors.accent,
+        thumbColor = colors.inverse,
+        activeTrackColor = colors.inverse,
         inactiveTrackColor = colors.selection,
         // Sliders here have up to forty steps; tick marks that dense read as noise.
         activeTickColor = Color.Transparent,
@@ -375,6 +416,32 @@ internal fun settingsSliderColors(): SliderColors {
 }
 
 @Composable
+internal fun SettingsDialog(
+    onDismissRequest: () -> Unit,
+    title: String,
+    modifier: Modifier = Modifier,
+    confirmButton: @Composable () -> Unit = {},
+    dismissButton: (@Composable () -> Unit)? = null,
+    text: @Composable () -> Unit,
+) {
+    val colors = LauncherTheme.colors
+    val shape = LauncherTheme.shapes.panel
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        confirmButton = confirmButton,
+        modifier = modifier.glass(shape, solid = true),
+        dismissButton = dismissButton,
+        title = { Text(text = title, style = LauncherTheme.typography.cardHeader) },
+        text = text,
+        shape = shape,
+        containerColor = Color.Transparent,
+        titleContentColor = colors.text,
+        textContentColor = colors.textSecondary,
+        tonalElevation = DialogTonalElevation,
+    )
+}
+
+@Composable
 internal fun ConfirmDialog(
     title: String,
     message: String,
@@ -384,14 +451,15 @@ internal fun ConfirmDialog(
     destructive: Boolean = false,
 ) {
     val colors = LauncherTheme.colors
-    AlertDialog(
+    SettingsDialog(
         onDismissRequest = onDismiss,
+        title = title,
         confirmButton = {
             TextButton(onClick = onConfirm) {
                 Text(
                     text = confirmLabel,
                     style = LauncherTheme.typography.title,
-                    color = if (destructive) colors.red else colors.accent,
+                    color = if (destructive) colors.red else colors.text,
                 )
             }
         },
@@ -404,12 +472,7 @@ internal fun ConfirmDialog(
                 )
             }
         },
-        title = { Text(text = title, style = LauncherTheme.typography.heading) },
         text = { Text(text = message, style = LauncherTheme.typography.body) },
-        shape = LauncherTheme.shapes.panel,
-        containerColor = colors.backgroundSecondary,
-        titleContentColor = colors.text,
-        textContentColor = colors.textSecondary,
     )
 }
 

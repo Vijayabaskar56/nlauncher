@@ -135,7 +135,7 @@ private fun HiddenAppRow(label: String, icon: @Composable () -> Unit, onUnhide: 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = metrics.rowHeight)
+            .heightIn(min = SettingsRowMinHeight)
             .padding(horizontal = metrics.rowHorizontalPadding, vertical = RowVerticalPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -143,7 +143,7 @@ private fun HiddenAppRow(label: String, icon: @Composable () -> Unit, onUnhide: 
         Spacer(modifier = Modifier.width(metrics.rowIconGap))
         Text(
             text = label,
-            style = LauncherTheme.typography.body,
+            style = LauncherTheme.typography.title,
             color = LauncherTheme.colors.text,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -175,7 +175,7 @@ private fun UnhideButton(appLabel: String, onClick: () -> Unit) {
         Text(
             text = stringResource(R.string.hidden_apps_unhide),
             style = LauncherTheme.typography.title,
-            color = LauncherTheme.colors.accent,
+            color = LauncherTheme.colors.text,
             maxLines = 1,
         )
     }

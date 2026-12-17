@@ -1,6 +1,5 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,6 +42,7 @@ internal fun GesturesSection(home: HomeSettings, onHomeChange: HomeChange) {
                 label = stringResource(R.string.settings_lock_screen_access),
                 description = stringResource(R.string.settings_lock_screen_access_missing),
                 onClick = { openLockScreenAccessSettings(context) },
+                needsAttention = true,
             )
             SettingsDivider()
         }
@@ -78,9 +78,9 @@ private fun GestureActionDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = LauncherTheme.colors
-    AlertDialog(
+    SettingsDialog(
         onDismissRequest = onDismiss,
-        confirmButton = {},
+        title = stringResource(gestureLabel(gesture)),
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text(
@@ -90,7 +90,6 @@ private fun GestureActionDialog(
                 )
             }
         },
-        title = { Text(text = stringResource(gestureLabel(gesture)), style = LauncherTheme.typography.heading) },
         text = {
             RadioGroup {
                 gestureWhere(gesture)?.let { where ->
@@ -105,10 +104,6 @@ private fun GestureActionDialog(
                 }
             }
         },
-        shape = LauncherTheme.shapes.panel,
-        containerColor = colors.backgroundSecondary,
-        titleContentColor = colors.text,
-        textContentColor = colors.textSecondary,
     )
 }
 

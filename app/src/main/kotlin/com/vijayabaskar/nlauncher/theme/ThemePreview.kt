@@ -101,6 +101,9 @@ private fun ColorSwatches() {
     val swatches = listOf(
         "background" to colors.background,
         "backgroundSecondary" to colors.backgroundSecondary,
+        "surfaceVariant" to colors.surfaceVariant,
+        "inverse" to colors.inverse,
+        "glass" to colors.glass,
         "text" to colors.text,
         "textSecondary" to colors.textSecondary,
         "textTertiary" to colors.textTertiary,
@@ -139,6 +142,9 @@ private fun Swatch(name: String, color: Color) {
 private fun TextStyles() {
     val typography = LauncherTheme.typography
     val styles = listOf(
+        "pageTitle" to typography.pageTitle,
+        "cardHeader" to typography.cardHeader,
+        "widgetTitle" to typography.widgetTitle,
         "heading" to typography.heading,
         "query" to typography.query,
         "title" to typography.title,
@@ -146,6 +152,9 @@ private fun TextStyles() {
         "subtitle" to typography.subtitle,
         "accessory" to typography.accessory,
         "section" to typography.section,
+        "data" to typography.data,
+        "caption" to typography.caption,
+        "answerValue" to typography.answerValue,
     )
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for ((name, style) in styles) StyleSample(name, style)

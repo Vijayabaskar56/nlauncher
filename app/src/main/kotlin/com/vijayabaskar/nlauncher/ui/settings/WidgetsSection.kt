@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -134,9 +133,9 @@ private fun moveWidgetToPage(home: HomeSettings, appWidgetId: Int, page: Int): H
 @Composable
 private fun PageHeading(page: Int) {
     Text(
-        text = stringResource(R.string.widgets_page_heading, page + 1),
+        text = stringResource(R.string.widgets_page_heading, page + 1).uppercase(),
         style = LauncherTheme.typography.section,
-        color = LauncherTheme.colors.textSecondary,
+        color = LauncherTheme.colors.textTertiary,
         modifier = Modifier
             .fillMaxWidth()
             .padding(
@@ -180,7 +179,7 @@ private fun PlacedWidgetRow(
         ) {
             Text(
                 text = label,
-                style = LauncherTheme.typography.body,
+                style = LauncherTheme.typography.title,
                 color = LauncherTheme.colors.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -293,7 +292,7 @@ private fun StepperButton(text: String, spoken: String, enabled: Boolean, onClic
             // The button speaks [spoken], which names the axis and the widget.
             modifier = Modifier.clearAndSetSemantics {},
             style = LauncherTheme.typography.title,
-            color = if (enabled) colors.accent else colors.textTertiary,
+            color = if (enabled) colors.text else colors.textTertiary,
         )
     }
 }
@@ -307,9 +306,9 @@ private fun MovePageDialog(
     onDismiss: () -> Unit,
 ) {
     val colors = LauncherTheme.colors
-    AlertDialog(
+    SettingsDialog(
         onDismissRequest = onDismiss,
-        confirmButton = {},
+        title = stringResource(R.string.widgets_move_page_title, widgetLabel),
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text(
@@ -319,7 +318,6 @@ private fun MovePageDialog(
                 )
             }
         },
-        title = { Text(text = stringResource(R.string.widgets_move_page_title, widgetLabel), style = LauncherTheme.typography.heading) },
         text = {
             RadioGroup {
                 for (page in 0 until pageCount) {
@@ -331,10 +329,6 @@ private fun MovePageDialog(
                 }
             }
         },
-        shape = LauncherTheme.shapes.panel,
-        containerColor = colors.backgroundSecondary,
-        titleContentColor = colors.text,
-        textContentColor = colors.textSecondary,
     )
 }
 
@@ -370,7 +364,7 @@ private fun WidgetAction(text: String, spoken: String, onClick: () -> Unit, enab
             color = when {
                 !enabled -> colors.textTertiary
                 isDestructive -> colors.red
-                else -> colors.accent
+                else -> colors.text
             },
         )
     }

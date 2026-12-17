@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -31,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -44,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.glass
 import com.vijayabaskar.nlauncher.widgets.AvailableWidget
 import com.vijayabaskar.nlauncher.widgets.WidgetGroup
 import com.vijayabaskar.nlauncher.widgets.WidgetHost
@@ -92,6 +92,7 @@ internal fun WidgetPickerSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = LauncherTheme.colors
+    val sheetShape = LauncherTheme.shapes.sheet
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val pageCountSafe = pageCount.coerceAtLeast(1)
     var selectedPage by rememberSaveable { mutableIntStateOf(initialPage.coerceIn(0, pageCountSafe - 1)) }
@@ -111,9 +112,10 @@ internal fun WidgetPickerSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        modifier = Modifier.glass(sheetShape, solid = true),
         sheetState = sheetState,
-        shape = LauncherTheme.shapes.panel,
-        containerColor = colors.backgroundSecondary,
+        shape = sheetShape,
+        containerColor = Color.Transparent,
         contentColor = colors.text,
         tonalElevation = SheetTonalElevation,
         scrimColor = colors.background.copy(alpha = SCRIM_ALPHA),
@@ -123,7 +125,7 @@ internal fun WidgetPickerSheet(
             item(key = "title") {
                 Text(
                     text = stringResource(R.string.widgets_picker_title),
-                    style = LauncherTheme.typography.heading,
+                    style = LauncherTheme.typography.cardHeader,
                     color = colors.text,
                     modifier = Modifier.padding(horizontal = SheetPadding).semantics { heading() },
                 )
@@ -154,9 +156,9 @@ internal fun WidgetPickerSheet(
     }
 
     if (isChoosingPage) {
-        AlertDialog(
+        SettingsDialog(
             onDismissRequest = { isChoosingPage = false },
-            confirmButton = {},
+            title = stringResource(R.string.widgets_picker_page_title),
             dismissButton = {
                 TextButton(onClick = { isChoosingPage = false }) {
                     Text(
@@ -166,7 +168,6 @@ internal fun WidgetPickerSheet(
                     )
                 }
             },
-            title = { Text(text = stringResource(R.string.widgets_picker_page_title), style = LauncherTheme.typography.heading) },
             text = {
                 RadioGroup {
                     for (index in 0 until pageCountSafe) {
@@ -181,10 +182,6 @@ internal fun WidgetPickerSheet(
                     }
                 }
             },
-            shape = LauncherTheme.shapes.panel,
-            containerColor = colors.backgroundSecondary,
-            titleContentColor = colors.text,
-            textContentColor = colors.textSecondary,
         )
     }
 }
@@ -193,9 +190,9 @@ internal fun WidgetPickerSheet(
 private fun GroupHeader(group: WidgetGroup, isWork: Boolean) {
     val title = if (isWork) stringResource(R.string.widgets_picker_work, group.appLabel) else group.appLabel
     Text(
-        text = title,
+        text = title.uppercase(),
         style = LauncherTheme.typography.section,
-        color = LauncherTheme.colors.textSecondary,
+        color = LauncherTheme.colors.textTertiary,
         modifier = Modifier
             .padding(horizontal = SheetPadding)
             .padding(top = SectionGap * 2, bottom = SectionGap / 2)
@@ -220,7 +217,7 @@ private fun WidgetOptionRow(host: WidgetHost, widget: AvailableWidget, onClick: 
         WidgetPreview(host = host, widget = widget)
         Spacer(modifier = Modifier.width(PreviewGap))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(text = option.label, style = LauncherTheme.typography.body, color = LauncherTheme.colors.text)
+            Text(text = option.label, style = LauncherTheme.typography.title, color = LauncherTheme.colors.text)
             Text(
                 text = sizeText,
                 style = LauncherTheme.typography.subtitle,
@@ -272,7 +269,7 @@ private fun DragHandle() {
         modifier = Modifier
             .padding(vertical = SectionGap)
             .size(width = DragHandleWidth, height = DragHandleHeight)
-            .clip(CircleShape)
+            .clip(LauncherTheme.shapes.pill)
             .background(LauncherTheme.colors.textTertiary),
     )
 }

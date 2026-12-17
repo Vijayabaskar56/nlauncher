@@ -160,7 +160,7 @@ internal fun PalettePickerRow(
                 Text(
                     text = stringResource(R.string.settings_palette_duplicate),
                     style = LauncherTheme.typography.title,
-                    color = LauncherTheme.colors.accent,
+                    color = LauncherTheme.colors.text,
                 )
             }
             if (selected.isCustom) {
@@ -172,7 +172,7 @@ internal fun PalettePickerRow(
                     Text(
                         text = stringResource(R.string.settings_palette_edit),
                         style = LauncherTheme.typography.title,
-                        color = LauncherTheme.colors.accent,
+                        color = LauncherTheme.colors.text,
                     )
                 }
             }
@@ -218,7 +218,7 @@ private fun PaletteCard(choice: PaletteChoice, selected: Boolean, onClick: () ->
 private fun PaletteThumbnail(colors: PaletteColors, selected: Boolean) {
     val shape = LauncherTheme.shapes.row
     val border = if (selected) {
-        Modifier.border(SelectedBorderWidth, LauncherTheme.colors.accent, shape)
+        Modifier.border(SelectedBorderWidth, LauncherTheme.colors.inverse, shape)
     } else {
         Modifier.border(UnselectedBorderWidth, LauncherTheme.colors.separator, shape)
     }

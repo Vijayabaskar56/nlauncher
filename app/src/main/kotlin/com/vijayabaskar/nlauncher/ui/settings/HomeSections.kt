@@ -2,7 +2,6 @@ package com.vijayabaskar.nlauncher.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -119,27 +118,23 @@ private fun HomeLayoutSection(home: HomeSettings, onHomeChange: HomeChange) {
 @Composable
 private fun GridNoRoomDialog(onDismiss: () -> Unit) {
     val colors = LauncherTheme.colors
-    AlertDialog(
+    SettingsDialog(
         onDismissRequest = onDismiss,
+        title = stringResource(R.string.settings_home_grid_no_room_title),
         confirmButton = {
             TextButton(onClick = onDismiss) {
                 Text(
                     text = stringResource(R.string.settings_ok),
                     style = LauncherTheme.typography.title,
-                    color = colors.accent,
+                    color = colors.text,
                 )
             }
         },
-        title = { Text(text = stringResource(R.string.settings_home_grid_no_room_title), style = LauncherTheme.typography.heading) },
         text = {
             Text(
                 text = stringResource(R.string.settings_home_grid_no_room_message, HomeSettings.MAX_PAGES),
                 style = LauncherTheme.typography.body,
             )
         },
-        shape = LauncherTheme.shapes.panel,
-        containerColor = colors.backgroundSecondary,
-        titleContentColor = colors.text,
-        textContentColor = colors.textSecondary,
     )
 }

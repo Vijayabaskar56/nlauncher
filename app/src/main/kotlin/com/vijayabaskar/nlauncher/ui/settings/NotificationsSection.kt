@@ -32,6 +32,7 @@ internal fun NotificationsSection(home: HomeSettings, onHomeChange: HomeChange) 
                 if (hasAccess) R.string.settings_notification_access_granted else R.string.settings_notification_access_missing,
             ),
             onClick = { openNotificationAccessSettings(context) },
+            needsAttention = !hasAccess,
         )
         SettingsDivider()
         SwitchRow(
