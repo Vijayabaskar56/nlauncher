@@ -82,6 +82,7 @@ import com.vijayabaskar.nlauncher.commands.Conversion
 import com.vijayabaskar.nlauncher.commands.OpenLink
 import com.vijayabaskar.nlauncher.commands.WebSearch
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.glass
 import com.vijayabaskar.nlauncher.ui.home.IconBadge
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -89,15 +90,17 @@ import kotlinx.coroutines.launch
 /** Gap between a result row's fill and the screen edge. */
 private val RowInset = 8.dp
 private val ActionBarHeight = 56.dp
+private val ActionBarVerticalPadding = 8.dp
 private val ActionBarPadding = 4.dp
 private val KeycapPadding = 4.dp
 private val KeycapGlyphSize = 14.dp
 private val ItemGap = 8.dp
+private val AnswerCardPadding = 16.dp
 private val AlphabetRailWidth = 24.dp
 private val AlphabetLetterHeight = 16.dp
+private val AlphabetHintSize = 64.dp
 private val AlphabetHintGap = 12.dp
-private val AlphabetHintHorizontalPadding = 14.dp
-private val AlphabetHintVerticalPadding = 8.dp
+private val SearchFieldVerticalPadding = 8.dp
 private const val AlphabetHintVisibleMs = 600L
 
 /** Whether the gesture on a result row passed touch slop before lifting. */
@@ -167,7 +170,6 @@ fun LauncherScreen(
                 onGo = { launchTarget?.let(onLaunch) },
                 focusRequester = focusRequester,
             )
-            Separator()
             ResultList(
                 query = query,
                 sections = sections,
@@ -179,7 +181,6 @@ fun LauncherScreen(
                 badgeCount = badgeCount,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
-            Separator()
             ActionBar(launchTarget = launchTarget, onLaunch = onLaunch, onOpenSettings = onOpenSettings)
         }
     }
@@ -194,6 +195,7 @@ private fun SearchField(
 ) {
     val colors = LauncherTheme.colors
     val metrics = LauncherTheme.metrics
+    val shapes = LauncherTheme.shapes
     val searchLabel = stringResource(R.string.launcher_search_label)
 
     BasicTextField(
@@ -201,7 +203,11 @@ private fun SearchField(
         onValueChange = onQueryChange,
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = RowInset)
+            .padding(vertical = SearchFieldVerticalPadding)
             .height(metrics.searchFieldHeight)
+            .clip(shapes.field)
+            .glass(shapes.field)
             .focusRequester(focusRequester)
             .semantics { hintText = searchLabel },
         singleLine = true,
@@ -211,7 +217,7 @@ private fun SearchField(
         keyboardActions = KeyboardActions(onGo = { onGo() }),
         decorationBox = { innerTextField ->
             Row(
-                modifier = Modifier.fillMaxSize().padding(start = RowInset + metrics.rowHorizontalPadding),
+                modifier = Modifier.fillMaxSize().padding(start = metrics.rowHorizontalPadding),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // Centred on the row icons below so the field and the list share one column.
@@ -320,16 +326,30 @@ private fun ResultList(
                     key = { result -> "${section.kind.name}:${result.id}" },
                     contentType = { RESULT_ROW_CONTENT_TYPE },
                 ) { result ->
-                    ResultRow(
-                        result = result,
-                        isHighlighted = result == highlighted,
-                        onLaunch = onLaunch,
-                        onShowActions = onShowActions,
-                        icons = icons,
-                        iconStyleKey = iconStyleKey,
-                        badgeCount = badgeCount(result),
-                        modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null),
-                    )
+                    val rowModifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null)
+                    val calculation = ((result as? CommandResult)?.command) as? Calculation
+                    if (calculation != null) {
+                        AnswerCard(
+                            result = result,
+                            expression = calculation.expression,
+                            answer = calculation.answer,
+                            isHighlighted = result == highlighted,
+                            onLaunch = onLaunch,
+                            onShowActions = onShowActions,
+                            modifier = rowModifier,
+                        )
+                    } else {
+                        ResultRow(
+                            result = result,
+                            isHighlighted = result == highlighted,
+                            onLaunch = onLaunch,
+                            onShowActions = onShowActions,
+                            icons = icons,
+                            iconStyleKey = iconStyleKey,
+                            badgeCount = badgeCount(result),
+                            modifier = rowModifier,
+                        )
+                    }
                 }
             }
         }
@@ -350,18 +370,20 @@ private fun ResultList(
             )
             railHint?.let { letter ->
                 val colors = LauncherTheme.colors
+                val shapes = LauncherTheme.shapes
                 Box(
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
                         .padding(end = RowInset + AlphabetRailWidth + AlphabetHintGap)
-                        .clip(LauncherTheme.shapes.panel)
-                        .background(colors.backgroundSecondary)
-                        .padding(horizontal = AlphabetHintHorizontalPadding, vertical = AlphabetHintVerticalPadding)
+                        .size(AlphabetHintSize)
+                        .clip(shapes.pill)
+                        .glass(shapes.pill)
                         .clearAndSetSemantics {},
+                    contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = letter,
-                        style = LauncherTheme.typography.heading,
+                        style = LauncherTheme.typography.answerValue,
                         color = colors.text,
                         maxLines = 1,
                     )
@@ -442,8 +464,8 @@ private fun AlphabetRail(
             ) {
                 Text(
                     text = jump.letter,
-                    style = LauncherTheme.typography.accessory,
-                    color = if (activeLetter == jump.letter) colors.accent else colors.textSecondary,
+                    style = LauncherTheme.typography.caption,
+                    color = if (activeLetter == jump.letter) colors.accent else colors.textTertiary,
                     maxLines = 1,
                 )
             }
@@ -468,9 +490,9 @@ private const val RESULT_ROW_CONTENT_TYPE = "result-row"
 private fun SectionHeader(title: String) {
     val metrics = LauncherTheme.metrics
     Text(
-        text = title,
+        text = title.uppercase(),
         style = LauncherTheme.typography.section,
-        color = LauncherTheme.colors.textSecondary,
+        color = LauncherTheme.colors.textTertiary,
         maxLines = 1,
         modifier = Modifier
             .fillMaxWidth()
@@ -547,9 +569,10 @@ private fun ResultRow(
         }
         Spacer(modifier = Modifier.width(metrics.rowIconGap))
         Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            val isConversion = ((result as? CommandResult)?.command) is Conversion
             Text(
-                text = highlightedTitle(result.title, result.titleHighlights, colors.accent),
-                style = LauncherTheme.typography.title,
+                text = highlightedTitle(result.title, result.titleHighlights, colors.text),
+                style = if (isConversion) LauncherTheme.typography.data else LauncherTheme.typography.title,
                 color = colors.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -571,9 +594,104 @@ private fun ResultRow(
         Text(
             text = stringResource(kindLabel(result)),
             style = LauncherTheme.typography.accessory,
-            color = colors.textSecondary,
+            color = colors.textTertiary,
             maxLines = 1,
         )
+    }
+}
+
+/** A calculation's answer as a card: the expression above, the value large below, and the same clicks as a row. */
+@Composable
+private fun AnswerCard(
+    result: LauncherResult,
+    expression: String,
+    answer: String,
+    isHighlighted: Boolean,
+    onLaunch: (LauncherResult) -> Unit,
+    onShowActions: (LauncherResult) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LauncherTheme.colors
+    val actionsLabel = stringResource(R.string.launcher_show_actions)
+    val openLabel = stringResource(launchVerb(result))
+    val dragGuard = remember { DragSlopGuard() }
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(LauncherTheme.shapes.panel)
+            .background(colors.backgroundSecondary)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    dragGuard.dragged = false
+                    val touchSlop = viewConfiguration.touchSlop
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if ((change.position - down.position).getDistance() > touchSlop) dragGuard.dragged = true
+                        if (!change.pressed) break
+                    }
+                }
+            }
+            .combinedClickable(
+                interactionSource = null,
+                indication = selectionIndication(),
+                role = Role.Button,
+                onClickLabel = openLabel,
+                onLongClickLabel = actionsLabel,
+                onLongClick = { onShowActions(result) },
+                onClick = { if (!dragGuard.dragged) onLaunch(result) },
+            )
+            .semantics {
+                if (isHighlighted) selected = true
+                customActions = listOf(
+                    CustomAccessibilityAction(actionsLabel) {
+                        onShowActions(result)
+                        true
+                    },
+                )
+            }
+            .padding(AnswerCardPadding),
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = expression,
+                style = LauncherTheme.typography.data,
+                color = colors.textSecondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(modifier = Modifier.width(ItemGap))
+            Text(
+                text = stringResource(kindLabel(result)),
+                style = LauncherTheme.typography.accessory,
+                color = colors.textTertiary,
+                maxLines = 1,
+            )
+        }
+        Spacer(modifier = Modifier.height(ItemGap))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "=",
+                style = LauncherTheme.typography.heading,
+                color = colors.accent,
+                maxLines = 1,
+            )
+            Spacer(modifier = Modifier.width(ItemGap))
+            Text(
+                text = answer,
+                style = LauncherTheme.typography.answerValue,
+                color = colors.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -628,7 +746,10 @@ private fun ActionBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .padding(horizontal = RowInset, vertical = ActionBarVerticalPadding)
             .height(ActionBarHeight)
+            .clip(LauncherTheme.shapes.pill)
+            .glass(LauncherTheme.shapes.pill)
             .padding(horizontal = ActionBarPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -688,14 +809,14 @@ private fun OpenAction(
         Spacer(modifier = Modifier.width(ItemGap))
         Box(
             modifier = Modifier
-                .clip(LauncherTheme.shapes.chip)
-                .background(colors.backgroundSecondary)
+                .clip(LauncherTheme.shapes.badge)
+                .background(colors.accent)
                 .padding(KeycapPadding),
         ) {
             Icon(
                 imageVector = LauncherGlyphs.Return,
                 contentDescription = null,
-                tint = colors.textSecondary,
+                tint = colors.onAccent,
                 modifier = Modifier.size(KeycapGlyphSize),
             )
         }

@@ -54,6 +54,7 @@ import com.vijayabaskar.nlauncher.commands.Conversion
 import com.vijayabaskar.nlauncher.commands.OpenLink
 import com.vijayabaskar.nlauncher.commands.WebSearch
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.glass
 import kotlinx.coroutines.launch
 
 private val SheetPadding = 16.dp
@@ -258,8 +259,8 @@ private fun LauncherResult.ownerApp(): InstalledApp? = when (this) {
 }
 
 /**
- * The launcher's bottom sheet: the theme's panel fill and shape, a dimmed scrim and a slim drag
- * handle. It has no half-open stop, so a swipe down closes it in one move.
+ * The launcher's bottom sheet: the theme's glass fill and sheet shape, a dimmed scrim and a slim
+ * drag handle. It has no half-open stop, so a swipe down closes it in one move.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -269,11 +270,13 @@ private fun ActionPanelSheet(
     content: @Composable () -> Unit,
 ) {
     val colors = LauncherTheme.colors
+    val shape = LauncherTheme.shapes.sheet
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        modifier = Modifier.glass(shape, solid = true),
         sheetState = sheetState,
-        shape = LauncherTheme.shapes.panel,
-        containerColor = colors.backgroundSecondary,
+        shape = shape,
+        containerColor = Color.Transparent,
         contentColor = colors.text,
         tonalElevation = SheetTonalElevation,
         scrimColor = colors.background.copy(alpha = SCRIM_ALPHA),
@@ -326,7 +329,7 @@ internal fun ActionPanelContent(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = LauncherTheme.typography.heading,
+                    style = LauncherTheme.typography.cardHeader,
                     color = colors.text,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -343,7 +346,6 @@ internal fun ActionPanelContent(
                 }
             }
         }
-        Separator()
         Spacer(modifier = Modifier.height(ActionDescriptionGap))
         actions.forEach { action ->
             ActionRow(action = action, onClick = { onAction(action) })
@@ -356,7 +358,7 @@ private fun ActionRow(action: ResultAction, onClick: () -> Unit) {
     val colors = LauncherTheme.colors
     val metrics = LauncherTheme.metrics
     val isDestructive = action == ResultAction.Uninstall || action == ResultAction.UninstallUpdates
-    val tint: Color = if (isDestructive) colors.red else colors.textSecondary
+    val tint: Color = if (isDestructive) colors.accent else colors.textSecondary
     val description = if (action == ResultAction.Hide) stringResource(R.string.action_hide_description) else null
     Row(
         modifier = Modifier
@@ -386,7 +388,7 @@ private fun ActionRow(action: ResultAction, onClick: () -> Unit) {
             Text(
                 text = stringResource(action.label()),
                 style = LauncherTheme.typography.title,
-                color = if (isDestructive) colors.red else colors.text,
+                color = if (isDestructive) colors.accent else colors.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

@@ -46,7 +46,7 @@ private fun GlyphIcon(glyph: ImageVector, size: Dp, modifier: Modifier = Modifie
         modifier = modifier
             .size(size)
             .clip(LauncherTheme.shapes.chip)
-            .background(colors.backgroundSecondary),
+            .background(colors.surfaceVariant),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

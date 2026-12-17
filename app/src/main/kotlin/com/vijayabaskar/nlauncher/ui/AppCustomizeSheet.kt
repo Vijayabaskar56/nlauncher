@@ -47,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
@@ -67,6 +68,7 @@ import com.vijayabaskar.nlauncher.icons.IconPack
 import com.vijayabaskar.nlauncher.settings.AppOverride
 import com.vijayabaskar.nlauncher.settings.IconRef
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.glass
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -84,6 +86,7 @@ private val SelectedBorderWidth = 2.dp
 private val SelectedBadgeSize = 16.dp
 private val SelectedBadgeGlyphSize = 12.dp
 private val ChipGap = 8.dp
+private val ChipOutlineWidth = 1.dp
 private val ButtonGap = 8.dp
 
 /**
@@ -124,11 +127,13 @@ fun AppCustomizeSheet(
         scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
     }
 
+    val shape = LauncherTheme.shapes.sheet
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        modifier = Modifier.glass(shape, solid = true),
         sheetState = sheetState,
-        shape = LauncherTheme.shapes.panel,
-        containerColor = colors.backgroundSecondary,
+        shape = shape,
+        containerColor = Color.Transparent,
         contentColor = colors.text,
         tonalElevation = SheetTonalElevation,
         scrimColor = colors.background.copy(alpha = SCRIM_ALPHA),
@@ -137,7 +142,7 @@ fun AppCustomizeSheet(
         Column(modifier = Modifier.padding(horizontal = SheetPadding).padding(bottom = SheetPadding)) {
             Text(
                 text = stringResource(R.string.customize_title),
-                style = LauncherTheme.typography.heading,
+                style = LauncherTheme.typography.cardHeader,
                 color = colors.text,
                 modifier = Modifier.semantics { heading() },
             )
@@ -228,9 +233,9 @@ private fun DragHandle() {
 @Composable
 private fun SheetSectionHeader(title: String, modifier: Modifier = Modifier) {
     Text(
-        text = title,
+        text = title.uppercase(),
         style = LauncherTheme.typography.section,
-        color = LauncherTheme.colors.textSecondary,
+        color = LauncherTheme.colors.textTertiary,
         modifier = modifier
             .padding(bottom = ChipGap)
             .semantics { heading() },
@@ -314,7 +319,7 @@ private fun ColumnScope.IconPicker(
                 columns = GridCells.Adaptive(GridCellSize),
                 state = gridState,
                 modifier = gridModifier
-                    .clip(LauncherTheme.shapes.field)
+                    .clip(LauncherTheme.shapes.panel)
                     .background(colors.background)
                     .selectableGroup(),
             ) {
@@ -376,7 +381,8 @@ private fun PackChips(
                 modifier = Modifier
                     .heightIn(min = MinTouchTarget)
                     .clip(LauncherTheme.shapes.chip)
-                    .background(if (isSelected) colors.accent else colors.background)
+                    .background(if (isSelected) colors.inverse else colors.surfaceVariant)
+                    .border(ChipOutlineWidth, colors.separator, LauncherTheme.shapes.chip)
                     .selectable(
                         selected = isSelected,
                         interactionSource = null,
@@ -390,7 +396,7 @@ private fun PackChips(
                 Text(
                     text = pack.label,
                     style = LauncherTheme.typography.subtitle,
-                    color = if (isSelected) colors.onAccent else colors.text,
+                    color = if (isSelected) colors.onInverse else colors.text,
                     maxLines = 1,
                 )
             }
@@ -425,7 +431,7 @@ private fun IconCell(
                 if (isSelected) {
                     Modifier
                         .background(colors.selection)
-                        .border(SelectedBorderWidth, colors.accent, LauncherTheme.shapes.row)
+                        .border(SelectedBorderWidth, colors.text, LauncherTheme.shapes.row)
                 } else {
                     Modifier
                 },
@@ -448,13 +454,13 @@ private fun IconCell(
                     .padding(SelectedBorderWidth)
                     .size(SelectedBadgeSize)
                     .clip(CircleShape)
-                    .background(colors.accent),
+                    .background(colors.inverse),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = LauncherGlyphs.Check,
                     contentDescription = null,
-                    tint = colors.onAccent,
+                    tint = colors.onInverse,
                     modifier = Modifier.size(SelectedBadgeGlyphSize),
                 )
             }
@@ -524,10 +530,16 @@ private fun SheetButton(text: String, isPrimary: Boolean, onClick: () -> Unit) {
         modifier = Modifier
             .heightIn(min = MinTouchTarget)
             .clip(LauncherTheme.shapes.field)
-            .then(if (isPrimary) Modifier.background(colors.accent) else Modifier)
+            .then(
+                if (isPrimary) {
+                    Modifier.background(colors.inverse)
+                } else {
+                    Modifier.border(ChipOutlineWidth, colors.separator, LauncherTheme.shapes.field)
+                },
+            )
             .clickable(
                 interactionSource = null,
-                // The selection fill would hide the accent, so the primary button darkens instead.
+                // The selection fill would hide the inverse fill, so the primary button darkens instead.
                 indication = if (isPrimary) FillIndication(colors.separator) else selectionIndication(),
                 role = Role.Button,
                 onClick = onClick,
@@ -538,7 +550,7 @@ private fun SheetButton(text: String, isPrimary: Boolean, onClick: () -> Unit) {
         Text(
             text = text,
             style = LauncherTheme.typography.title,
-            color = if (isPrimary) colors.onAccent else colors.text,
+            color = if (isPrimary) colors.onInverse else colors.text,
             maxLines = 1,
         )
     }
