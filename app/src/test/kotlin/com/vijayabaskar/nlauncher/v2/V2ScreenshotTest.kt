@@ -99,6 +99,18 @@ class V2ScreenshotTest {
     }
 
     @Test
+    fun searchCalculator() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-calculator",
+            wallpaper = true,
+            blurredWallpaper = true,
+        ) {
+            SearchCalculatorFixture()
+        }
+    }
+
+    @Test
     @Config(qualifiers = "w200dp-h500dp-mdpi")
     fun azRail() {
         V2Screenshot.capture(

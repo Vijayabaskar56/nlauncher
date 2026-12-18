@@ -1,9 +1,17 @@
 package com.vijayabaskar.nlauncher.v2
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -16,8 +24,13 @@ import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.ui.SearchSurfaceV2
 import com.vijayabaskar.nlauncher.ui.V2QuickAction
 import com.vijayabaskar.nlauncher.ui.V2QuickActionsRow
+import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
+import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.V2AiMark
+import com.vijayabaskar.nlauncher.ui.components.V2AnswerCard
+import com.vijayabaskar.nlauncher.ui.components.V2AnswerFigureRow
 import com.vijayabaskar.nlauncher.ui.components.V2AskPillMode
+import com.vijayabaskar.nlauncher.ui.components.V2GlassCard
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2Keyboard
@@ -128,6 +141,85 @@ fun SearchResultsFixture() {
             )
             FixtureRow("Chess", kind = "App", glyph = V2Glyphs.Chess)
             FixtureRow("Chrome", glyph = V2Glyphs.Chrome, topHit = true)
+        }
+    }
+}
+
+@Composable
+private fun EarlierHistoryCardFixture() {
+    val colors = LauncherTheme.colors
+    val typography = LauncherTheme.typography
+    val shapes = LauncherTheme.shapes
+    V2GlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = shapes.card,
+        contentPadding = PaddingValues(start = 20.dp, top = 14.dp, end = 20.dp, bottom = 6.dp),
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(24.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text("EARLIER TODAY", style = typography.section, color = colors.text2, maxLines = 1)
+                Text("TAP TO REUSE", style = typography.section, color = colors.text2, maxLines = 1)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text("18% of 2,450", style = typography.eventTime, color = colors.text2, maxLines = 1)
+                Text("441", style = typography.titleStrong, color = colors.text, maxLines = 1)
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
+            Row(
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text("1,299 / 3", style = typography.eventTime, color = colors.text2, maxLines = 1)
+                Text("433", style = typography.titleStrong, color = colors.text, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+fun SearchCalculatorFixture() {
+    LaunchTheme {
+        val colors = LauncherTheme.colors
+        SearchSurfaceV2(
+            query = "400 x 12",
+            mode = V2AskPillMode.Typing,
+            placeholder = "Search or ask",
+            actionLabel = "Copy",
+            onQueryChange = null,
+            bottomMargin = 279.dp,
+            keyboard = { V2Keyboard(showNumberRow = true) },
+        ) {
+            FixtureRow("Calculator", kind = "App", glyph = V2Glyphs.Calculator)
+            Spacer(Modifier.height(8.dp))
+            EarlierHistoryCardFixture()
+            Spacer(Modifier.height(10.dp))
+            V2AnswerCard(
+                modifier = Modifier.fillMaxWidth(),
+                kicker = "Answer",
+                trailing = "400 × 12",
+                leading = { V2Icon(V2Glyphs.Calculator, 18.dp, colors.text2) },
+                actions = {
+                    V2ActionButton(
+                        label = "Copy",
+                        onClick = {},
+                        compact = true,
+                        leading = { V2Icon(V2Glyphs.Copy, 16.dp, colors.onInverse) },
+                    )
+                    V2ActionButton("Save as note", onClick = {}, compact = true, style = V2ActionStyle.Secondary)
+                    V2ActionButton("History", onClick = {}, compact = true, style = V2ActionStyle.Secondary)
+                },
+            ) {
+                V2AnswerFigureRow("4,800")
+            }
         }
     }
 }
