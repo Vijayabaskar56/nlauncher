@@ -116,9 +116,9 @@ object V2Spacing {
     val cursorHeight = 22.dp
     val barDotSize = 8.dp
     val barHeight = 10.dp
-    val sliderDotSize = 6.dp
+    /** Slider dot diameter as a share of its cell; dots.js uses size 0.7. */
+    const val sliderDotScale = 0.7f
     val sliderDotHeight = 8.dp
-    val sliderDotGap = 2.dp
     val hairline = 1.dp
     val searchGap = 10.dp
     val stackGap = 8.dp

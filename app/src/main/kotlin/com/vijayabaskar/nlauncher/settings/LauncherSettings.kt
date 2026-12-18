@@ -55,7 +55,7 @@ data class ThemeSettings(
         const val DEFAULT_CORNER_RADIUS_DP = 16
         const val MAX_CORNER_RADIUS_DP = 28
         const val MAX_WALLPAPER_BLUR_DP = 40
-        const val MIN_TEXT_SCALE = 0.85f
+        const val MIN_TEXT_SCALE = 0.7f
         const val MAX_TEXT_SCALE = 1.3f
     }
 }

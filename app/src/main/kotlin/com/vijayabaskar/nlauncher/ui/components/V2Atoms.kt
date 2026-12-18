@@ -249,7 +249,7 @@ fun V2DotChart(
     }
 }
 
-/** A setting slider drawn as [steps] dots with its value updated by tapping or dragging along it. */
+/** A setting slider drawn as [steps] circles spread over its width, lit up to [value]. */
 @Composable
 fun V2DotSlider(
     value: Float,
@@ -294,20 +294,25 @@ fun V2DotSlider(
     } else {
         modifier
     }
-    Row(
-        modifier = sliderModifier.semantics {
-            contentDescription = sliderDescription ?: "Slider ${(clamped * 100).roundToInt()} percent"
-            if (sliderStateDescription != null) stateDescription = sliderStateDescription
-        },
-        horizontalArrangement = Arrangement.spacedBy(V2Spacing.sliderDotGap),
-        verticalAlignment = Alignment.CenterVertically,
+    Box(
+        modifier = sliderModifier
+            .height(V2Spacing.sliderDotHeight)
+            .semantics {
+                contentDescription = sliderDescription ?: "Slider ${(clamped * 100).roundToInt()} percent"
+                if (sliderStateDescription != null) stateDescription = sliderStateDescription
+            },
     ) {
-        for (index in 0 until steps) {
-            Box(
-                Modifier
-                    .size(width = V2Spacing.sliderDotSize, height = V2Spacing.sliderDotHeight)
-                    .background(if (index < filled) colors.text else colors.dotOff, launcherPill),
-            )
+        Canvas(Modifier.matchParentSize()) {
+            val cell = size.width / steps.coerceAtLeast(1)
+            val diameter = minOf(cell, size.height) * V2Spacing.sliderDotScale
+            val radius = diameter / 2f
+            for (index in 0 until steps) {
+                drawCircle(
+                    color = if (index < filled) colors.text else colors.dotOff,
+                    radius = radius,
+                    center = Offset(cell * (index + 0.5f), size.height / 2f),
+                )
+            }
         }
     }
 }

@@ -59,6 +59,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 private val TextScaleStep = 0.05f
 private const val PERCENT = 100
@@ -149,15 +150,17 @@ internal fun SettingsAppearancePage(
             // The v2 control shows the visible group corner: 24 dp at the default 16 dp base radius.
             val cornerRatio = 1.5f
             val shownGroupCorner = shownCorner * cornerRatio
+            // The drawn slider lights 10 of 13 dots at the default 24 dp; a square-root curve keeps
+            // the whole 0..max range while landing the default there.
             V2DotSliderRow(
                 title = stringResource(R.string.settings_corner_radius),
                 valueLabel = resources.getString(R.string.settings_value_dp, shownGroupCorner.roundToInt()),
-                value = (shownCorner / maxCorner).coerceIn(0f, 1f),
+                value = sqrt((shownCorner / maxCorner).coerceIn(0f, 1f)),
                 leading = { V2Icon(V2Glyphs.CornerRadius, V2Spacing.pageGlyph, colors.text) },
-                onValueChange = { fraction -> cornerDrag = fraction * maxCorner },
+                onValueChange = { fraction -> cornerDrag = fraction * fraction * maxCorner },
                 onValueChangeFinished = { fraction ->
                     cornerDrag = null
-                    val next = (fraction * maxCorner).roundToInt().coerceIn(0, ThemeSettings.MAX_CORNER_RADIUS_DP)
+                    val next = (fraction * fraction * maxCorner).roundToInt().coerceIn(0, ThemeSettings.MAX_CORNER_RADIUS_DP)
                     onThemeChange { current -> current.copy(cornerRadiusDp = next) }
                 },
                 sliderDescription = stringResource(R.string.settings_corner_radius),
