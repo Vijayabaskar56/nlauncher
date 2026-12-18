@@ -394,6 +394,28 @@ object V2Glyphs {
         moveTo(6f, 11f); lineTo(18f, 11f); lineTo(16f, 8f); lineTo(8f, 8f); close()
         moveTo(9f, 8f); lineTo(12f, 4f); lineTo(15f, 8f)
     }
+
+    val ShieldCheck: ImageVector = v2Glyph("shield-check") {
+        moveTo(12f, 3.5f); lineTo(19f, 6.5f); lineTo(19f, 11.5f)
+        curveTo(19f, 16f, 16f, 19f, 12f, 20.5f)
+        curveTo(8f, 19f, 5f, 16f, 5f, 11.5f); lineTo(5f, 6.5f); close()
+        moveTo(9f, 12f); lineTo(11.2f, 14.2f); lineTo(15f, 10.2f)
+    }
+
+    val Bank: ImageVector = v2Glyph("bank") {
+        moveTo(4f, 9f); lineTo(12f, 4.5f); lineTo(20f, 9f); close()
+        moveTo(6f, 10f); lineTo(6f, 17f); moveTo(10f, 10f); lineTo(10f, 17f)
+        moveTo(14f, 10f); lineTo(14f, 17f); moveTo(18f, 10f); lineTo(18f, 17f)
+        moveTo(4f, 18f); lineTo(20f, 18f); moveTo(3.5f, 20.5f); lineTo(20.5f, 20.5f)
+    }
+
+    val Book: ImageVector = v2Glyph("book") {
+        moveTo(12f, 7f)
+        curveTo(10f, 5.5f, 7.5f, 5f, 4f, 5.5f); lineTo(4f, 18.5f)
+        curveTo(7.5f, 18f, 10f, 18.5f, 12f, 20f)
+        curveTo(14f, 18.5f, 16.5f, 18f, 20f, 18.5f); lineTo(20f, 5.5f)
+        curveTo(16.5f, 5f, 14f, 5.5f, 12f, 7f); lineTo(12f, 20f)
+    }
 }
 
 /** Draws one of the bundled v2 glyphs in [tint]. */

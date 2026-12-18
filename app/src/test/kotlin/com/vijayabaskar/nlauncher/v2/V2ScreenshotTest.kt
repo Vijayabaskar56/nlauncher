@@ -135,6 +135,18 @@ class V2ScreenshotTest {
     }
 
     @Test
+    fun allAppsAToZ() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "all-apps-a-to-z",
+            wallpaper = true,
+            blurredWallpaper = true,
+        ) {
+            AllAppsFixture()
+        }
+    }
+
+    @Test
     @Config(qualifiers = "w200dp-h500dp-mdpi")
     fun azRail() {
         V2Screenshot.capture(

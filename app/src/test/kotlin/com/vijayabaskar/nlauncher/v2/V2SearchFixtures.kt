@@ -24,13 +24,16 @@ import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.ui.SearchSurfaceV2
+import com.vijayabaskar.nlauncher.ui.AllAppsSurfaceV2
 import com.vijayabaskar.nlauncher.ui.V2FilterChipsRow
 import com.vijayabaskar.nlauncher.ui.V2FavouritesCard
 import com.vijayabaskar.nlauncher.ui.V2GridApp
 import com.vijayabaskar.nlauncher.ui.V2QuickAction
+import com.vijayabaskar.nlauncher.ui.V2LetterHeader
 import com.vijayabaskar.nlauncher.ui.V2QuickActionsRow
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
+import com.vijayabaskar.nlauncher.ui.components.V2AZRail
 import com.vijayabaskar.nlauncher.ui.components.V2AiMark
 import com.vijayabaskar.nlauncher.ui.components.V2AnswerCard
 import com.vijayabaskar.nlauncher.ui.components.V2AnswerFigureRow
@@ -367,6 +370,60 @@ fun SearchTagsFixture() {
                 onEdit = {},
                 editDescription = "Edit tags",
             )
+        }
+    }
+}
+
+@Composable
+fun AllAppsFixture() {
+    LaunchTheme {
+        val colors = LauncherTheme.colors
+        val shapes = LauncherTheme.shapes
+        AllAppsSurfaceV2(
+            title = "All apps",
+            countLabel = "64 apps",
+            placeholder = "Search apps",
+            bottomMargin = 26.dp,
+            bottomBar = {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 11.dp)
+                        .size(width = 108.dp, height = 4.dp)
+                        .background(colors.text3, shapes.pill),
+                )
+            },
+            chips = {
+                V2FilterChipsRow(
+                    labels = listOf("All", "Work", "Games", "Media"),
+                    selectedIndex = 0,
+                    onSelect = {},
+                    onEdit = {},
+                    editDescription = "Edit tags",
+                )
+            },
+            rail = {
+                V2AZRail(
+                    activeLetter = 'C',
+                    showBubble = true,
+                    onSelect = {},
+                )
+            },
+        ) {
+            V2LetterHeader("A")
+            FixtureRow("Authenticator", glyph = V2Glyphs.ShieldCheck)
+            V2LetterHeader("B")
+            FixtureRow("Bank", glyph = V2Glyphs.Bank)
+            FixtureRow("Books", glyph = V2Glyphs.Book)
+            V2LetterHeader("C")
+            FixtureRow("Calculator", glyph = V2Glyphs.Calculator)
+            FixtureRow("Calendar", glyph = V2Glyphs.Calendar)
+            FixtureRow("Camera", glyph = V2Glyphs.Camera)
+            FixtureRow("Chrome", glyph = V2Glyphs.Chrome)
+            FixtureRow("Clock", glyph = V2Glyphs.Clock)
+            FixtureRow("Contacts", glyph = V2Glyphs.Contact)
+            V2LetterHeader("D")
+            FixtureRow("Documents", glyph = V2Glyphs.Folder)
         }
     }
 }
