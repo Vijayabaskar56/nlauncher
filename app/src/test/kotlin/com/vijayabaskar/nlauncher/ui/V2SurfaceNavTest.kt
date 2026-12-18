@@ -146,6 +146,22 @@ class V2SurfaceNavTest {
     }
 
     @Test
+    fun canceledBackSpringsBackToSearchAndRestoresFocusWhenSettled() {
+        val (state, scope) = setStack()
+        follow(scope, state, 0.45f)
+        rule.mainClock.advanceTimeByFrame()
+        assertFalse(state.focusReady)
+        rule.runOnIdle { scope.launch { state.resumeAfterBackCancel() } }
+        rule.mainClock.advanceTimeBy(32)
+        val mid = state.progress.value
+        assertTrue("cancelled back springs toward Search from $mid", mid > 0.45f && mid < 1f)
+        assertFalse("focus returns only when the spring settles", state.focusReady)
+        rule.mainClock.advanceTimeBy(1500)
+        assertEquals(1f, state.progress.value, 0.001f)
+        assertTrue("focus and keyboard return after cancel", state.focusReady)
+    }
+
+    @Test
     fun swipeUpFollowDoesNotRecomposePerFrame() {
         lateinit var state: V2SearchNavState
         lateinit var scope: CoroutineScope
