@@ -2,12 +2,15 @@ package com.vijayabaskar.nlauncher.ui
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,9 +21,12 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -66,13 +72,20 @@ import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.AllAppsLayout
@@ -131,6 +144,7 @@ internal fun SearchSurfaceV2(
     bottomMargin: Dp = 0.dp,
     bottomPadding: Dp = V2Spacing.cardGap,
     railWidth: Dp = 0.dp,
+    horizontalInset: Dp = 0.dp,
     autoScrollKey: Any? = null,
     scrollToBottom: Boolean = false,
     scrollState: ScrollState = rememberScrollState(),
@@ -157,7 +171,7 @@ internal fun SearchSurfaceV2(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = topInset, bottom = bottomMargin),
+                .padding(start = horizontalInset, end = horizontalInset, top = topInset, bottom = bottomMargin),
         ) {
             BoxWithConstraints(
                 modifier = Modifier
@@ -238,6 +252,7 @@ internal fun AllAppsSurfaceV2(
     overflowActions: List<V2OverflowAction> = emptyList(),
     onPillClick: (() -> Unit)? = null,
     bottomBar: (@Composable BoxScope.() -> Unit)? = null,
+    horizontalInset: Dp = 0.dp,
     scrollState: ScrollState = rememberScrollState(),
     chips: @Composable () -> Unit,
     rail: @Composable () -> Unit,
@@ -256,7 +271,7 @@ internal fun AllAppsSurfaceV2(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(top = topInset, bottom = bottomMargin),
+                .padding(start = horizontalInset, end = horizontalInset, top = topInset, bottom = bottomMargin),
         ) {
             Column(
                 modifier = Modifier
@@ -279,7 +294,9 @@ internal fun AllAppsSurfaceV2(
                         style = typography.section,
                         color = colors.text2,
                         maxLines = 1,
-                        modifier = Modifier.align(Alignment.BottomEnd),
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
                 Spacer(Modifier.height(V2Spacing.cardGap))
@@ -369,8 +386,10 @@ data class V2GridApp(
     val icon: (@Composable (Color) -> Unit)? = null,
 )
 
-private val GridColumns = 5
+private const val GridColumns = 5
 private const val AllAppsGridColumns = 4
+private val GridCellWidth = V2Spacing.appCircle + V2Spacing.stackGap
+private val ProfileSwitchWidth = 133.dp
 
 @Composable
 internal fun V2FavouritesCard(
@@ -382,6 +401,8 @@ internal fun V2FavouritesCard(
     selectedProfile: Int = 0,
     onProfileSelect: (Int) -> Unit = {},
     onAppClick: (V2GridApp) -> Unit = {},
+    emptyTitle: String? = null,
+    emptyHint: String? = null,
 ) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
@@ -410,42 +431,66 @@ internal fun V2FavouritesCard(
                         selectedIndex = selectedProfile,
                         onSelect = onProfileSelect,
                         compact = true,
+                        modifier = Modifier.width(ProfileSwitchWidth),
                     )
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(V2Spacing.overviewGap)) {
-                val enter = rememberV2EnterOnce()
-                val rows = apps.chunked(GridColumns)
-                rows.forEachIndexed { rowIndex, rowApps ->
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        repeat(GridColumns) { column ->
-                            val app = rowApps.getOrNull(column)
-                            Box(
-                                modifier = Modifier.weight(1f),
-                                contentAlignment = Alignment.Center,
+            if (apps.isEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(V2Spacing.overviewLabelGap)) {
+                    Text(
+                        text = emptyTitle ?: stringResource(R.string.launcher_favourites_empty),
+                        style = typography.body,
+                        color = colors.text2,
+                    )
+                    if (emptyHint != null) {
+                        Text(
+                            text = emptyHint,
+                            style = typography.subtitle,
+                            color = colors.text2,
+                        )
+                    }
+                }
+            } else {
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val columns = if (maxWidth < 360.dp) 4 else GridColumns
+                    Column(verticalArrangement = Arrangement.spacedBy(V2Spacing.overviewGap)) {
+                        val enter = rememberV2EnterOnce()
+                        val rows = apps.chunked(columns)
+                        rows.forEachIndexed { rowIndex, rowApps ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap),
                             ) {
-                                if (app != null) {
-                                    val enterKey = "fav-${rowIndex * GridColumns + column}-${app.label}"
-                                    V2AppCircle(
-                                        modifier = Modifier.v2ListEnter(
-                                            index = enter.indexFor(enterKey),
-                                            state = enter.stateFor(enterKey),
-                                        ),
-                                        label = app.label,
-                                        surface = V2AppCircleSurface.OnGlass,
-                                        size = V2Spacing.folderCircle,
-                                        iconSize = V2Spacing.overviewIcon,
-                                        compactLabel = true,
-                                        labelGap = V2Spacing.overviewLabelGap,
-                                        onClick = { onAppClick(app) },
-                                        icon = { tint ->
-                                            if (app.icon != null) {
-                                                app.icon.invoke(tint)
-                                            } else if (app.glyph != null) {
-                                                V2Icon(app.glyph, V2Spacing.overviewIcon, tint)
-                                            }
-                                        },
-                                    )
+                                repeat(columns) { column ->
+                                    val app = rowApps.getOrNull(column)
+                                    Box(
+                                        modifier = Modifier.weight(1f),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (app != null) {
+                                            val enterKey = "fav-${rowIndex * columns + column}-${app.label}"
+                                            V2AppCircle(
+                                                modifier = Modifier.v2ListEnter(
+                                                    index = enter.indexFor(enterKey),
+                                                    state = enter.stateFor(enterKey),
+                                                ),
+                                                label = app.label,
+                                                surface = V2AppCircleSurface.OnGlass,
+                                                size = V2Spacing.folderCircle,
+                                                iconSize = V2Spacing.overviewIcon,
+                                                compactLabel = true,
+                                                labelGap = V2Spacing.overviewLabelGap,
+                                                onClick = { onAppClick(app) },
+                                                icon = { tint ->
+                                                    if (app.icon != null) {
+                                                        app.icon.invoke(tint)
+                                                    } else if (app.glyph != null) {
+                                                        V2Icon(app.glyph, V2Spacing.overviewIcon, tint)
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -456,26 +501,41 @@ internal fun V2FavouritesCard(
     }
 }
 
-/** The 36 dp glass circle holding the pencil that edits tags, built from the shared [V2Chip]. */
+/** The 36 dp glass circle holding the pencil that edits tags; one named button node. */
 @Composable
 internal fun V2EditTagsButton(
     onClick: () -> Unit,
     description: String,
     modifier: Modifier = Modifier,
 ) {
-    val editModifier = if (description.isNotBlank()) {
-        modifier.semantics { contentDescription = description }
-    } else {
-        modifier
+    val colors = LauncherTheme.colors
+    val shape = LauncherTheme.shapes.pill
+    var editModifier = modifier
+        .height(V2Spacing.touchTarget)
+        .v2PressScale()
+        .clickable(role = Role.Button, onClick = onClick)
+    if (description.isNotBlank()) {
+        editModifier = editModifier.clearAndSetSemantics {
+            contentDescription = description
+            role = Role.Button
+            onClick(label = description) {
+                onClick()
+                true
+            }
+        }
     }
-    V2Chip(
-        label = "",
-        onClick = onClick,
-        modifier = editModifier,
-        leading = {
-            V2Icon(V2Glyphs.Edit, V2Spacing.editGlyph, LauncherTheme.colors.text)
-        },
-    )
+    Box(modifier = editModifier, contentAlignment = Alignment.Center) {
+        Row(
+            modifier = Modifier
+                .height(V2Spacing.chipHeight)
+                .clip(shape)
+                .border(1.dp, colors.line, shape)
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            V2Icon(V2Glyphs.Edit, V2Spacing.editGlyph, colors.text)
+        }
+    }
 }
 
 /** The filter chips row: pills followed by the square edit button. */
@@ -493,17 +553,28 @@ internal fun V2FilterChipsRow(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = V2Spacing.touchTarget),
-        horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        labels.forEachIndexed { index, label ->
-            V2Chip(
-                label = label,
-                selected = index == selectedIndex,
-                onClick = { onSelect(index) },
-            )
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .horizontalScroll(rememberScrollState())
+                .selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            labels.forEachIndexed { index, label ->
+                V2Chip(
+                    label = label,
+                    selected = index == selectedIndex,
+                    onClick = { onSelect(index) },
+                )
+            }
         }
-        if (showEdit) V2EditTagsButton(onClick = onEdit, description = editDescription)
+        if (showEdit) {
+            Spacer(Modifier.width(V2Spacing.stackGap))
+            V2EditTagsButton(onClick = onEdit, description = editDescription)
+        }
     }
 }
 
@@ -600,8 +671,12 @@ internal fun AllAppsScreenV2(
     enter: V2EnterOnce = rememberV2EnterOnce(),
 ) {
     val density = LocalDensity.current
-    val statusTop = statusBarInset ?: with(density) { WindowInsets.statusBars.getTop(this).toDp() }
-    val navBottom = navigationBarInset ?: with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
+    val systemBars = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    val statusTop = statusBarInset ?: with(density) { systemBars.getTop(this).toDp() }
+    val navBottom = navigationBarInset ?: with(density) { systemBars.getBottom(this).toDp() }
+    val sideInset = with(density) {
+        maxOf(systemBars.getLeft(this, LayoutDirection.Ltr), systemBars.getRight(this, LayoutDirection.Ltr)).toDp()
+    }
     val allLabel = stringResource(R.string.launcher_filter_all)
     val editLabel = stringResource(R.string.launcher_edit_tags)
     val labels = listOf(allLabel) + tags
@@ -657,10 +732,11 @@ internal fun AllAppsScreenV2(
     val placementSpec = spring<IntOffset>(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)
     AllAppsSurfaceV2(
         title = stringResource(R.string.launcher_title_all_apps),
-        countLabel = stringResource(R.string.launcher_all_apps_count, visibleApps.size),
+        countLabel = pluralStringResource(R.plurals.launcher_all_apps_count, visibleApps.size, visibleApps.size),
         placeholder = stringResource(R.string.launcher_search_placeholder_all_apps),
         topInset = statusTop,
         bottomMargin = navBottom,
+        horizontalInset = sideInset,
         overflowActions = overflowActions,
         onPillClick = onOpenSearch,
         chips = {
@@ -683,9 +759,20 @@ internal fun AllAppsScreenV2(
             )
         },
         lazyContent = {
+            if (visibleApps.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Text(
+                        text = stringResource(
+                            if (selectedIndex == 0) R.string.launcher_all_apps_none else R.string.launcher_all_apps_empty,
+                        ),
+                        style = LauncherTheme.typography.body,
+                        color = LauncherTheme.colors.text2,
+                    )
+                }
+            } else {
             Crossfade(
                 targetState = layout,
-                animationSpec = tween(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing),
+                animationSpec = if (animationsOff) snap() else tween(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing),
                 label = "allAppsLayout",
             ) { shownLayout ->
                 val state = if (shownLayout == AllAppsLayout.Grid) gridState else listState
@@ -746,13 +833,14 @@ internal fun AllAppsScreenV2(
                                     .fillMaxWidth()
                                     .padding(bottom = V2Spacing.gridGap)
                                     .animateItem(placementSpec = placementSpec),
+                                horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.Top,
                             ) {
                                 entry.results.forEach { result ->
                                     val enterKey = result.id
                                     Box(
                                         modifier = Modifier
-                                            .weight(1f)
+                                            .width(GridCellWidth)
                                             .v2ListEnter(
                                                 index = enter.indexFor(enterKey),
                                                 state = enter.stateFor(enterKey),
@@ -770,12 +858,13 @@ internal fun AllAppsScreenV2(
                                     }
                                 }
                                 repeat(AllAppsGridColumns - entry.results.size) {
-                                    Spacer(Modifier.weight(1f))
+                                    Spacer(Modifier.width(GridCellWidth))
                                 }
                             }
                         }
                     }
                 }
+            }
             }
         },
     ) {}
@@ -796,6 +885,8 @@ private fun AllAppsGridCell(
     val openLabel = stringResource(launchVerb(result))
     val liftState = rememberV2LiftState()
     val scope = rememberCoroutineScope()
+    val animationsDisabled = rememberAnimationsDisabled()
+    var liftJob by remember { mutableStateOf<Job?>(null) }
     Box(
         modifier = modifier
             .v2Lift(liftState, LauncherTheme.shapes.card)
@@ -807,11 +898,11 @@ private fun AllAppsGridCell(
                 onClickLabel = openLabel,
                 onLongClickLabel = actionsLabel,
                 onLongClick = {
-                    scope.launch {
-                        liftState.animateLifted(true)
+                    liftJob?.cancel()
+                    liftJob = scope.launch {
+                        liftState.animateLifted(true, animationsDisabled)
                         onShowActions(result)
-                        delay(120L)
-                        liftState.animateLifted(false)
+                        liftState.animateLifted(false, animationsDisabled)
                     }
                 },
                 onClick = { onLaunch(result) },
@@ -868,19 +959,24 @@ internal fun SearchTagsScreenV2(
     statusBarInset: Dp? = null,
     navigationBarInset: Dp? = null,
     imeInset: Dp? = null,
+    focusReady: Boolean = true,
     overflowActions: List<V2OverflowAction> = emptyList(),
 ) {
     val density = LocalDensity.current
-    val statusTop = statusBarInset ?: with(density) { WindowInsets.statusBars.getTop(this).toDp() }
+    val systemBars = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    val statusTop = statusBarInset ?: with(density) { systemBars.getTop(this).toDp() }
     val imeBottom = imeInset ?: with(density) { WindowInsets.ime.getBottom(this).toDp() }
-    val navBottom = navigationBarInset ?: with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
+    val navBottom = navigationBarInset ?: with(density) { systemBars.getBottom(this).toDp() }
+    val sideInset = with(density) {
+        maxOf(systemBars.getLeft(this, LayoutDirection.Ltr), systemBars.getRight(this, LayoutDirection.Ltr)).toDp()
+    }
     val bottomMargin = maxOf(imeBottom, navBottom)
     val bottomPadding = if (imeBottom > 0.dp) V2Spacing.cardGap else 0.dp
     val focusRequester = remember { FocusRequester() }
     val view = LocalView.current
     val window = LocalActivity.current?.window
-    LaunchedEffect(Unit) {
-        if (onQueryChange == null || view.isInEditMode) return@LaunchedEffect
+    LaunchedEffect(focusReady) {
+        if (!focusReady || onQueryChange == null || view.isInEditMode) return@LaunchedEffect
         focusRequester.requestFocus()
         window?.let { WindowCompat.getInsetsController(it, view).show(WindowInsetsCompat.Type.ime()) }
     }
@@ -902,12 +998,13 @@ internal fun SearchTagsScreenV2(
         topInset = statusTop,
         bottomMargin = bottomMargin,
         bottomPadding = bottomPadding,
+        horizontalInset = sideInset,
     ) {
         V2FavouritesCard(
             kicker = if (selectedIndex == 0) {
-                stringResource(R.string.launcher_favourites_card, shown.size)
+                pluralStringResource(R.plurals.launcher_favourites_card, shown.size, shown.size)
             } else {
-                "${labels[selectedIndex]} · ${shown.size}"
+                pluralStringResource(R.plurals.launcher_tag_card, shown.size, labels[selectedIndex], shown.size)
             },
             apps = shown.map { result ->
                 V2GridApp(
@@ -926,6 +1023,12 @@ internal fun SearchTagsScreenV2(
             onAppClick = { app ->
                 shown.firstOrNull { it.title == app.label }?.let(onLaunch)
             },
+            emptyTitle = if (selectedIndex == 0) {
+                stringResource(R.string.launcher_favourites_empty)
+            } else {
+                stringResource(R.string.launcher_tag_empty)
+            },
+            emptyHint = if (selectedIndex == 0) stringResource(R.string.launcher_favourites_empty_hint) else null,
         )
         Spacer(Modifier.height(V2Spacing.searchGap))
         V2FilterChipsRow(

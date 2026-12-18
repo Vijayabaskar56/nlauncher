@@ -1,5 +1,13 @@
 package com.vijayabaskar.nlauncher.ui.components
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,17 +29,28 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,6 +61,7 @@ import com.vijayabaskar.nlauncher.settings.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.V2Surface
 
@@ -85,37 +105,89 @@ fun V2AskPill(
     val shape = shapes.pill
     val resting = mode == V2AskPillMode.Resting
     val onInverse = !resting
+    val disabled = rememberAnimationsDisabled()
+    val density = LocalDensity.current
+    val modeFraction = remember { Animatable(if (resting) 0f else 1f) }
+    LaunchedEffect(resting, disabled) {
+        val target = if (resting) 0f else 1f
+        if (disabled) {
+            modeFraction.snapTo(target)
+        } else {
+            modeFraction.animateTo(
+                target,
+                tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing),
+            )
+        }
+    }
+    val borderStroke = remember(density) { Stroke(width = with(density) { 1.dp.toPx() }) }
     var pillModifier = modifier
         .height(V2Spacing.askPillHeight)
         .clip(shape)
-    if (resting) {
-        pillModifier = pillModifier.background(colors.glass).border(1.dp, colors.glassLine, shape)
-    } else {
-        pillModifier = pillModifier.background(colors.inverse)
-    }
+        .drawBehind {
+            val fraction = modeFraction.value.coerceIn(0f, 1f)
+            val radius = CornerRadius(size.height / 2f)
+            if (fraction < 1f) {
+                drawRoundRect(
+                    color = colors.glass,
+                    topLeft = Offset.Zero,
+                    size = size,
+                    cornerRadius = radius,
+                    alpha = 1f - fraction,
+                )
+                val inset = 0.5.dp.toPx()
+                drawRoundRect(
+                    color = colors.glassLine,
+                    topLeft = Offset(inset, inset),
+                    size = Size(size.width - inset * 2f, size.height - inset * 2f),
+                    cornerRadius = radius,
+                    alpha = 1f - fraction,
+                    style = borderStroke,
+                )
+            }
+            if (fraction > 0f) {
+                drawRoundRect(
+                    color = colors.inverse,
+                    topLeft = Offset.Zero,
+                    size = size,
+                    cornerRadius = radius,
+                    alpha = fraction,
+                )
+            }
+        }
     // A labelled pill takes its tap on a layer behind the content: clickable plus
     // clearAndSetSemantics there makes one button named by the label, while the overflow button
     // drawn on top stays its own button.
     val pressState = rememberV2PressState()
-    val labelledClick = onPillClick != null && contentDescription != null
-    if (onPillClick != null) {
+    val pillClick = onPillClick
+    val pillLabel = contentDescription
+    val labelledClick = pillClick != null && pillLabel != null
+    if (pillClick != null) {
         pillModifier = pillModifier.v2PressLayer(pressState)
         if (!labelledClick) {
             pillModifier = pillModifier
                 .v2PressTracking(pressState)
-                .clickable(role = Role.Button, onClick = onPillClick)
+                .clickable(role = Role.Button, onClick = pillClick)
         }
-    } else if (contentDescription != null) {
-        pillModifier = pillModifier.semantics { this.contentDescription = contentDescription }
+    } else if (pillLabel != null) {
+        pillModifier = pillModifier.semantics { this.contentDescription = pillLabel }
     }
     Box(modifier = pillModifier) {
         if (labelledClick) {
+            val click = pillClick!!
+            val label = pillLabel!!
             Box(
                 Modifier
                     .matchParentSize()
                     .v2PressTracking(pressState)
-                    .clickable(role = Role.Button, onClick = onPillClick!!)
-                    .clearAndSetSemantics { this.contentDescription = contentDescription!! },
+                    .clickable(role = Role.Button, onClick = click)
+                    .clearAndSetSemantics {
+                        this.contentDescription = label
+                        role = Role.Button
+                        onClick(label = label) {
+                            click()
+                            true
+                        }
+                    },
             )
         }
         Row(
@@ -125,127 +197,187 @@ fun V2AskPill(
         ) {
             Spacer(Modifier.size(V2Spacing.markSize))
             if (onQueryChange != null) {
-            val fieldColor = when {
-                mode == V2AskPillMode.Typing -> colors.onInverse
-                resting -> colors.text2
-                else -> colors.onInverse2
-            }
-            val textStyle = (if (mode == V2AskPillMode.Typing) typography.queryActive else typography.query)
-                .copy(color = fieldColor)
-            BasicTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                modifier = Modifier.weight(1f).then(fieldModifier),
-                singleLine = true,
-                textStyle = textStyle,
-                cursorBrush = SolidColor(colors.accent),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                keyboardActions = KeyboardActions(onGo = { onGo?.invoke() }),
-                decorationBox = { innerTextField ->
-                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                        if (query.isEmpty()) {
+                val textStyle = (if (mode == V2AskPillMode.Typing) typography.queryActive else typography.query)
+                    .copy(color = colors.onInverse)
+                BasicTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    modifier = Modifier.weight(1f).then(fieldModifier),
+                    singleLine = true,
+                    textStyle = textStyle,
+                    cursorBrush = SolidColor(colors.accent),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                    keyboardActions = KeyboardActions(onGo = { onGo?.invoke() }),
+                    decorationBox = { innerTextField ->
+                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                            if (query.isEmpty()) {
+                                Text(
+                                    text = placeholder,
+                                    style = typography.query,
+                                    color = colors.text2,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .graphicsLayer { alpha = 1f - modeFraction.value }
+                                        .clearAndSetSemantics {},
+                                )
+                                Text(
+                                    text = placeholder,
+                                    style = typography.query,
+                                    color = colors.onInverse2,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .graphicsLayer { alpha = modeFraction.value }
+                                        .clearAndSetSemantics {},
+                                )
+                            }
+                            innerTextField()
+                        }
+                    },
+                )
+            } else {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    if (mode == V2AskPillMode.Typing) {
+                        Text(
+                            text = query,
+                            style = typography.queryActive,
+                            color = colors.onInverse,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        Box(
+                            Modifier
+                                .size(width = 2.dp, height = 22.dp)
+                                .background(colors.accent),
+                        )
+                    } else {
+                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                             Text(
                                 text = placeholder,
                                 style = typography.query,
-                                color = fieldColor,
+                                color = colors.text2,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.clearAndSetSemantics {},
+                                // A pill with its own label reads that alone, not label plus placeholder.
+                                modifier = Modifier
+                                    .graphicsLayer { alpha = 1f - modeFraction.value }
+                                    .then(if (contentDescription != null) Modifier.clearAndSetSemantics {} else Modifier),
+                            )
+                            Text(
+                                text = placeholder,
+                                style = typography.query,
+                                color = colors.onInverse2,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .graphicsLayer { alpha = modeFraction.value }
+                                    .clearAndSetSemantics {},
                             )
                         }
-                        innerTextField()
+                    }
+                }
+            }
+            if (mode == V2AskPillMode.Typing && actionLabel != null) {
+                Text(
+                    text = actionLabel.uppercase(),
+                    style = typography.accessory,
+                    color = colors.onInverse2,
+                    maxLines = 1,
+                )
+            }
+            val trailingShape = shapes.pill
+            val showEnterButton = mode == V2AskPillMode.Typing && showEnter
+            AnimatedContent(
+                targetState = showEnterButton,
+                transitionSpec = {
+                    if (disabled) {
+                        fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                    } else {
+                        val enter = fadeIn(tween(V2Motion.menuEnterMs, easing = V2Motion.menuEasing)) +
+                            scaleIn(
+                                animationSpec = tween(V2Motion.menuEnterMs, easing = V2Motion.menuEasing),
+                                initialScale = 0.9f,
+                            )
+                        val exit = fadeOut(tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing)) +
+                            scaleOut(
+                                animationSpec = tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing),
+                                targetScale = 0.9f,
+                            )
+                        enter togetherWith exit
                     }
                 },
-            )
-        } else {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                if (mode == V2AskPillMode.Typing) {
-                    Text(
-                        text = query,
-                        style = typography.queryActive,
-                        color = colors.onInverse,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                    Box(
-                        Modifier
-                            .size(width = 2.dp, height = 22.dp)
-                            .background(colors.accent),
-                    )
+                label = "askPillTrailing",
+            ) { typing ->
+                if (typing) {
+                    val enterLabel = enterContentDescription
+                    val enterClick = onEnterClick
+                    var enterModifier = Modifier
+                        .size(V2Spacing.touchTarget)
+                        .v2PressScale()
+                        .clickable(role = Role.Button, onClick = { enterClick?.invoke() })
+                    if (enterLabel != null) {
+                        enterModifier = enterModifier.clearAndSetSemantics {
+                            this.contentDescription = enterLabel
+                            role = Role.Button
+                            onClick {
+                                enterClick?.invoke()
+                                true
+                            }
+                        }
+                    }
+                    Box(modifier = enterModifier, contentAlignment = Alignment.Center) {
+                        Box(
+                            modifier = Modifier
+                                .size(V2Spacing.lens)
+                                .clip(trailingShape)
+                                .background(colors.accent),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            V2Icon(V2Glyphs.Return, 20.dp, colors.onAccent)
+                        }
+                    }
                 } else {
-                    Text(
-                        text = placeholder,
-                        style = typography.query,
-                        color = if (resting) colors.text2 else colors.onInverse2,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        // A pill with its own label reads that alone, not label plus placeholder.
-                        modifier = if (contentDescription != null) Modifier.clearAndSetSemantics {} else Modifier,
-                    )
-                }
-            }
-        }
-        if (mode == V2AskPillMode.Typing && actionLabel != null) {
-            Text(
-                text = actionLabel.uppercase(),
-                style = typography.accessory,
-                color = colors.onInverse2,
-                maxLines = 1,
-            )
-        }
-        val trailingShape = shapes.pill
-        if (mode == V2AskPillMode.Typing && showEnter) {
-            var enterModifier = Modifier
-                .size(V2Spacing.touchTarget)
-                .v2PopOnChange(key = enterContentDescription ?: actionLabel)
-                .v2PressScale()
-                .clickable(role = Role.Button, onClick = { onEnterClick?.invoke() })
-            if (enterContentDescription != null) {
-                // Cleared after the click so the button itself carries the name, not a child node.
-                enterModifier = enterModifier.clearAndSetSemantics { this.contentDescription = enterContentDescription }
-            }
-            Box(modifier = enterModifier, contentAlignment = Alignment.Center) {
-                Box(
-                    modifier = Modifier
-                        .size(V2Spacing.lens)
+                    val overflowClick = onOverflowClick
+                    var overflowModifier = Modifier
+                        .size(V2Spacing.touchTarget)
                         .clip(trailingShape)
-                        .background(colors.accent),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    V2Icon(V2Glyphs.Return, 20.dp, colors.onAccent)
+                    if (overflowClick != null) {
+                        overflowModifier = overflowModifier
+                            .v2PressScale()
+                            .clickable(role = Role.Button, onClick = overflowClick)
+                    }
+                    overflowModifier = overflowModifier
+                        .clearAndSetSemantics {
+                            this.contentDescription = overflowLabel
+                            if (overflowClick != null) {
+                                role = Role.Button
+                                onClick {
+                                    overflowClick.invoke()
+                                    true
+                                }
+                            }
+                        }
+                        .onGloballyPositioned { coordinates -> onOverflowAnchor(coordinates.boundsInWindow()) }
+                    // A 48 dp touch target around the 44 dp trailing circle keeps the glyph centred.
+                    Box(modifier = overflowModifier, contentAlignment = Alignment.Center) {
+                        Box(
+                            modifier = Modifier
+                                .size(V2Spacing.lens)
+                                .clip(trailingShape)
+                                .then(if (resting) Modifier.background(colors.inverse) else Modifier),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            V2Icon(V2Glyphs.MoreDots, 22.dp, colors.onInverse)
+                        }
+                    }
                 }
             }
-        } else {
-            // A 48 dp touch target around the 44 dp trailing circle keeps the glyph centred.
-            var overflowModifier = Modifier
-                .size(V2Spacing.touchTarget)
-                .clip(trailingShape)
-            if (onOverflowClick != null) {
-                overflowModifier = overflowModifier
-                    .v2PressScale()
-                    .clickable(role = Role.Button, onClick = onOverflowClick)
-            }
-            // clearAndSetSemantics after the click names the button itself, not a child node.
-            overflowModifier = overflowModifier
-                .clearAndSetSemantics { this.contentDescription = overflowLabel }
-                .onGloballyPositioned { coordinates -> onOverflowAnchor(coordinates.boundsInWindow()) }
-            Box(modifier = overflowModifier, contentAlignment = Alignment.Center) {
-                Box(
-                    modifier = Modifier
-                        .size(V2Spacing.lens)
-                        .clip(trailingShape)
-                        .then(if (resting) Modifier.background(colors.inverse) else Modifier),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    V2Icon(V2Glyphs.MoreDots, 22.dp, colors.onInverse)
-                }
-            }
-        }
         }
         Box(
             modifier = Modifier

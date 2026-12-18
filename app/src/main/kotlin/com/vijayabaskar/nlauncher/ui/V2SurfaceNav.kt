@@ -37,11 +37,28 @@ class V2SearchNavState(initialSearch: Boolean = false) {
         searchComposed = true
     }
 
+    /** Finger follow setup, written once at drag start rather than on every pointer move. */
+    fun prepareFollow() {
+        if (!searchComposed) searchComposed = true
+        if (focusReady) focusReady = false
+    }
+
+    /** Snaps progress to [value] without touching focus or composition flags. */
+    suspend fun snapProgress(value: Float) {
+        progress.snapTo(value)
+    }
+
     /** Finger follow: snap progress to [value] without focus or keyboard. */
     suspend fun follow(value: Float) {
-        searchComposed = true
+        prepareFollow()
+        snapProgress(value)
+    }
+
+    /** Drops a lost swipe back to Home and releases the Search layer. */
+    suspend fun cancel() {
         focusReady = false
-        progress.snapTo(value)
+        progress.snapTo(0f)
+        searchComposed = false
     }
 
     /** Drives progress from wherever it is now to [target], then drops the layer if hidden. */

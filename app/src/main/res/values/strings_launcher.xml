@@ -12,13 +12,30 @@
     <string name="launcher_section_continue">Continue</string>
     <string name="launcher_section_results_meta">%1$d matches · best at the bottom</string>
     <string name="launcher_title_all_apps">All apps</string>
-    <string name="launcher_all_apps_count">%1$d apps</string>
+    <plurals name="launcher_all_apps_count">
+        <item quantity="one">%1$d app</item>
+        <item quantity="other">%1$d apps</item>
+    </plurals>
     <string name="launcher_filter_all">All</string>
     <string name="launcher_edit_tags">Edit tags</string>
-    <string name="launcher_favourites_card">Favourites · %1$d apps</string>
+    <plurals name="launcher_favourites_card">
+        <item quantity="one">Favourites · %1$d app</item>
+        <item quantity="other">Favourites · %1$d apps</item>
+    </plurals>
+    <plurals name="launcher_tag_card">
+        <item quantity="one">%1$s · %2$d app</item>
+        <item quantity="other">%1$s · %2$d apps</item>
+    </plurals>
+    <string name="launcher_favourites_empty">No favourites yet</string>
+    <string name="launcher_favourites_empty_hint">Long-press an app and add it to favourites</string>
+    <string name="launcher_tag_empty">No apps with this tag</string>
+    <string name="launcher_all_apps_empty">No apps match this tag</string>
+    <string name="launcher_all_apps_none">No apps to show</string>
+    <string name="launcher_no_results">No apps or commands match “%1$s”</string>
     <string name="launcher_section_applications">Applications</string>
     <string name="launcher_section_results">Results</string>
     <string name="launcher_alphabet_rail_description">Jump to %1$s</string>
+    <string name="launcher_alphabet_rail_label">Alphabet index</string>
     <string name="launcher_kind_application">Application</string>
     <string name="launcher_kind_shortcut">Shortcut</string>
     <string name="launcher_kind_setting">Setting</string>

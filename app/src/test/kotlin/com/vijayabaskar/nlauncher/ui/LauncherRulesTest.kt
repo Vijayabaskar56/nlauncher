@@ -121,6 +121,41 @@ class LauncherRulesTest {
     }
 
     @Test
+    fun alphabetRailLetter_keepsNonLatinLeadingLettersAsTheirOwnBuckets() {
+        assertEquals("カ", alphabetRailLetter("カメラ"))
+        assertEquals("邮", alphabetRailLetter("邮件"))
+        assertEquals("ا", alphabetRailLetter("الخرائط"))
+        assertEquals("Γ", alphabetRailLetter("Γάμμα"))
+        assertEquals("К", alphabetRailLetter("Карты"))
+    }
+
+    @Test
+    fun alphabetJumps_listsNonLatinBucketsBeforeTheSymbolsBucket() {
+        val labels = listOf(
+            "alpha", "Beta", "Γάμμα", "カメラ", "الخرائط", "Delta",
+            "Echo", "Foxtrot", "Golf", "Hotel", "India", "3D",
+        )
+
+        assertEquals(
+            listOf(
+                AlphabetJump("A", 0),
+                AlphabetJump("B", 1),
+                AlphabetJump("D", 5),
+                AlphabetJump("E", 6),
+                AlphabetJump("F", 7),
+                AlphabetJump("G", 8),
+                AlphabetJump("H", 9),
+                AlphabetJump("I", 10),
+                AlphabetJump("Γ", 2),
+                AlphabetJump("カ", 3),
+                AlphabetJump("ا", 4),
+                AlphabetJump("#", 11),
+            ),
+            alphabetJumps(labels),
+        )
+    }
+
+    @Test
     fun alphabetJumps_listsPresentLettersInOrderWithTheirFirstRow() {
         val labels = listOf(
             "alpha", "Amp", "Beta", "3D", "Gamma", "#tag", "Delta",

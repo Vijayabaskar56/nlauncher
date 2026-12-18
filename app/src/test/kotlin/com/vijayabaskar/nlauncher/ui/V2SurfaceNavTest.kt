@@ -162,6 +162,19 @@ class V2SurfaceNavTest {
     }
 
     @Test
+    fun cancelSnapsBackToHomeAndDropsTheSearchLayer() {
+        val (state, scope) = setStack()
+        follow(scope, state, 0.45f)
+        rule.mainClock.advanceTimeByFrame()
+        assertTrue(state.searchComposed)
+        rule.runOnIdle { scope.launch { state.cancel() } }
+        rule.mainClock.advanceTimeByFrame()
+        assertEquals(0f, state.progress.value, 0.001f)
+        assertFalse(state.searchComposed)
+        assertFalse(state.focusReady)
+    }
+
+    @Test
     fun swipeUpFollowDoesNotRecomposePerFrame() {
         lateinit var state: V2SearchNavState
         lateinit var scope: CoroutineScope

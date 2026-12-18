@@ -1,5 +1,7 @@
 package com.vijayabaskar.nlauncher.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -35,6 +38,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -47,9 +51,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
+import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 import com.vijayabaskar.nlauncher.ui.components.v2RiseIn
+import kotlinx.coroutines.launch
 
 private val EditorPadding = V2Spacing.pageMargin
 private val EditorGap = V2Spacing.cardGap
@@ -100,6 +107,7 @@ internal fun TagEditorContent(
         modifier = modifier
             .fillMaxWidth()
             .v2RiseIn()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = EditorPadding)
             .padding(bottom = EditorPadding),
     ) {
@@ -128,7 +136,6 @@ internal fun TagEditorContent(
             FlowRow(
                 modifier = Modifier
                     .heightIn(max = ChipAreaMaxHeight)
-                    .weight(1f, fill = false)
                     .verticalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(ChipGap),
                 verticalArrangement = Arrangement.spacedBy(ChipGap),
@@ -167,9 +174,29 @@ internal fun TagEditorContent(
 @Composable
 private fun TagChip(tag: String, onRemove: () -> Unit) {
     val colors = LauncherTheme.colors
+    val disabled = rememberAnimationsDisabled()
+    val enter = remember { Animatable(if (disabled) 1f else 0f) }
+    val exit = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    var removing by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!disabled && enter.value < 1f) {
+            enter.animateTo(1f, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
+        } else {
+            enter.snapTo(1f)
+        }
+    }
     Row(
         modifier = Modifier
             .heightIn(min = MinTouchTarget)
+            .graphicsLayer {
+                val e = enter.value.coerceIn(0f, 1f)
+                val x = exit.value.coerceIn(0f, 1f)
+                alpha = e * (1f - x)
+                val scale = (0.9f + 0.1f * e) * (1f - 0.08f * x)
+                scaleX = scale
+                scaleY = scale
+            }
             .clip(LauncherTheme.shapes.chip)
             .background(colors.surfaceVariant)
             .border(ChipOutlineWidth, colors.separator, LauncherTheme.shapes.chip),
@@ -180,12 +207,27 @@ private fun TagChip(tag: String, onRemove: () -> Unit) {
             style = LauncherTheme.typography.subtitle,
             color = colors.text,
             maxLines = 1,
-            modifier = Modifier.padding(start = ChipTextPadding),
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .padding(start = ChipTextPadding),
         )
         GlyphButton(
             glyph = LauncherGlyphs.Clear,
             contentDescription = stringResource(R.string.tags_remove, tag),
-            onClick = onRemove,
+            onClick = {
+                if (!removing) {
+                    removing = true
+                    scope.launch {
+                        if (disabled) {
+                            exit.snapTo(1f)
+                        } else {
+                            exit.animateTo(1f, tween(V2Motion.scrimExitMs, easing = V2Motion.surfaceEasing))
+                        }
+                        onRemove()
+                    }
+                }
+            },
         )
     }
 }

@@ -450,8 +450,8 @@ class SearchMotionTest {
             Snapshot.sendApplyNotifications()
             rule.mainClock.advanceTimeByFrame()
             rule.mainClock.advanceTimeByFrame()
-            rule.onNodeWithText("Settings").assertExists()
-            rule.onNodeWithText("Settings").performClick()
+            rule.onNodeWithContentDescription("Settings").assertExists()
+            rule.onNodeWithContentDescription("Settings").performClick()
             rule.runOnIdle {}
             assertTrue("action ran on tap", settingsClicked)
             assertFalse("menu dismisses on action", open.value)
