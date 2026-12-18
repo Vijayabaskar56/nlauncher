@@ -125,8 +125,8 @@ internal fun HomeLiftedTile(
     }
 }
 
-/** Blur radius for the backdrop under a menu or folder, matching the design's 22 dp. */
-internal val HomeBackdropBlurRadius = 22.dp
+/** Blur radius for the backdrop under a menu or folder: v2-blur-backdrop, 30 dp. */
+internal val HomeBackdropBlurRadius = com.vijayabaskar.nlauncher.theme.V2Blur.backdrop.dp
 
 /** Blurs what sits behind a menu or folder when one is open. */
 internal fun Modifier.homeBackdropBlur(active: Boolean): Modifier =

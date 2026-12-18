@@ -1,8 +1,5 @@
 package com.vijayabaskar.nlauncher.ui.home
 
-import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,7 +41,6 @@ internal class HomeWidgetGestureHandlers(
  * the rest are app and folder tiles and widgets at their stored spans. The placement rects are
  * read only in the measure/place block, never to size or draw a child itself.
  */
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun HomePage(
     page: Int,
@@ -62,9 +58,6 @@ internal fun HomePage(
     resizeWidgetId: Int?,
     onResizeRequested: (Int) -> Unit,
     onResizeCommit: (Int, Int, Int) -> Unit,
-    sharedTransition: SharedTransitionScope?,
-    sharedVisibilityScope: AnimatedVisibilityScope?,
-    folderMotionMs: Int,
     modifier: Modifier = Modifier,
     editing: Boolean = false,
     selectedKey: HomeItemKey? = null,
@@ -133,9 +126,6 @@ internal fun HomePage(
                         onLaunch = onLaunch,
                         onOpenFolder = onOpenFolder,
                         gestureHandlers = tileGestureHandlers,
-                        sharedTransition = sharedTransition,
-                        sharedVisibilityScope = sharedVisibilityScope,
-                        folderMotionMs = folderMotionMs,
                         editing = editing,
                         selected = selectedKey == view.key,
                         onSelect = { onSelectTile(view.key) },

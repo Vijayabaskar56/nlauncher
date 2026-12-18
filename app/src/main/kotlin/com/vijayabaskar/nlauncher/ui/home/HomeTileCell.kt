@@ -1,9 +1,5 @@
 package com.vijayabaskar.nlauncher.ui.home
 
-import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -56,7 +52,6 @@ import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.settings.TileKind
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
-import com.vijayabaskar.nlauncher.theme.LauncherMotion
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.AsyncIcon
@@ -150,7 +145,6 @@ internal class HomeTileActions(
  * notification badge, tap and long-press drag. In edit mode it also draws its remove badge and
  * selected frame. The cell fills whatever bounds the page layout gives it.
  */
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun HomeTileCell(
     view: HomeTileView,
@@ -163,9 +157,6 @@ internal fun HomeTileCell(
     onOpenFolder: (HomeFolder) -> Unit,
     gestureHandlers: HomeTileGestureHandlers,
     modifier: Modifier = Modifier,
-    sharedTransition: SharedTransitionScope? = null,
-    sharedVisibilityScope: AnimatedVisibilityScope? = null,
-    folderMotionMs: Int = LauncherMotion.folderOpenMs,
     editing: Boolean = false,
     selected: Boolean = false,
     onSelect: (() -> Unit)? = null,
@@ -231,22 +222,6 @@ internal fun HomeTileCell(
         },
     )
 
-    val sharedModifier: Modifier = if (
-        view is HomeTileView.Folder && sharedTransition != null && sharedVisibilityScope != null
-    ) {
-        with(sharedTransition) {
-            Modifier.sharedBounds(
-                sharedContentState = rememberSharedContentState("folder:${view.folder.id}"),
-                animatedVisibilityScope = sharedVisibilityScope,
-                boundsTransform = { _, _ ->
-                    tween(durationMillis = folderMotionMs, easing = LauncherMotion.easing)
-                },
-            )
-        }
-    } else {
-        Modifier
-    }
-
     val interactionModifier = tileInteraction(
         coordinates = coordinates,
         dragKey = view.key,
@@ -263,7 +238,6 @@ internal fun HomeTileCell(
 
     Box(
         modifier = modifier
-            .then(sharedModifier)
             .fillMaxSize()
             .then(interactionModifier)
             .semantics(mergeDescendants = true) {

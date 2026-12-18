@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
@@ -43,7 +42,7 @@ internal fun HomeMenu(
     val colors = LauncherTheme.colors
     val title = stringResource(R.string.home_menu_title)
 
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -52,8 +51,7 @@ internal fun HomeMenu(
         )
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
+                .padding(start = 24.dp, top = 380.dp)
                 .widthIn(max = 300.dp)
                 .semantics { paneTitle = title },
             verticalArrangement = Arrangement.spacedBy(6.dp),
