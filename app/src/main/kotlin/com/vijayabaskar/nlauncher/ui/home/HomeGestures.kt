@@ -12,28 +12,37 @@ import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.SuspendingPointerInputModifierNode
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DelegatingNode
 import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.platform.InspectorInfo
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Density
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.GestureAction
 import com.vijayabaskar.nlauncher.settings.HomeGesture
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import kotlin.math.abs
+import kotlin.math.max
 
 /**
  * Reports the home page gestures: a vertical drag past the threshold anywhere on the page, and a
  * double tap or long press on empty space. [gestures] are the actions that do something; a
  * gesture missing from it gets no detector. [accessibilityActions] are put on the page for
  * screen readers.
+ *
+ * When Swipe up opens Search and [onSwipeUpFollow] is given, an upward drag is reported
+ * continuously as a 0..1 progress (with rubber-band overshoot past 1) and its release as a
+ * commit/cancel decision, instead of firing once at the threshold. Every other gesture keeps its
+ * configured threshold action.
  *
  * The vertical detector runs in the Main pass before the enclosing pager. It waits for the first
  * move past touch slop, then either claims the drag for a vertical gesture or returns without
@@ -45,17 +54,29 @@ internal fun Modifier.homePageGestures(
     gestures: Map<HomeGesture, GestureAction>,
     accessibilityActions: List<CustomAccessibilityAction>,
     onGesture: (HomeGesture, anchor: Offset?) -> Unit,
+    onSwipeUpFollow: ((Float) -> Unit)? = null,
+    onSwipeUpRelease: ((Boolean) -> Unit)? = null,
 ): Modifier = this
-    .then(HomePageGesturesElement(gestures, onGesture))
+    .then(
+        HomePageGesturesElement(
+            gestures = gestures,
+            onGesture = onGesture,
+            onSwipeUpFollow = onSwipeUpFollow,
+            onSwipeUpRelease = onSwipeUpRelease,
+        ),
+    )
     .semantics { customActions = accessibilityActions }
 
 private data class HomePageGesturesElement(
     val gestures: Map<HomeGesture, GestureAction>,
     val onGesture: (HomeGesture, anchor: Offset?) -> Unit,
+    val onSwipeUpFollow: ((Float) -> Unit)?,
+    val onSwipeUpRelease: ((Boolean) -> Unit)?,
 ) : ModifierNodeElement<HomePageGesturesNode>() {
-    override fun create() = HomePageGesturesNode(gestures, onGesture)
+    override fun create() = HomePageGesturesNode(gestures, onGesture, onSwipeUpFollow, onSwipeUpRelease)
 
-    override fun update(node: HomePageGesturesNode) = node.update(gestures, onGesture)
+    override fun update(node: HomePageGesturesNode) =
+        node.update(gestures, onGesture, onSwipeUpFollow, onSwipeUpRelease)
 
     override fun InspectorInfo.inspectableProperties() {
         name = "homePageGestures"
@@ -66,8 +87,10 @@ private data class HomePageGesturesElement(
 private class HomePageGesturesNode(
     gestures: Map<HomeGesture, GestureAction>,
     private var onGesture: (HomeGesture, anchor: Offset?) -> Unit,
+    private var onSwipeUpFollow: ((Float) -> Unit)?,
+    private var onSwipeUpRelease: ((Boolean) -> Unit)?,
 ) : DelegatingNode(), CompositionLocalConsumerModifierNode {
-    private var gestures = activeGestures(gestures)
+    private var gestures = activeGestureActions(gestures)
     private var dragDetector: DelegatableNode? = null
     private var tapDetector: DelegatableNode? = null
 
@@ -75,9 +98,16 @@ private class HomePageGesturesNode(
         install()
     }
 
-    fun update(gestures: Map<HomeGesture, GestureAction>, onGesture: (HomeGesture, anchor: Offset?) -> Unit) {
+    fun update(
+        gestures: Map<HomeGesture, GestureAction>,
+        onGesture: (HomeGesture, anchor: Offset?) -> Unit,
+        onSwipeUpFollow: ((Float) -> Unit)?,
+        onSwipeUpRelease: ((Boolean) -> Unit)?,
+    ) {
         this.onGesture = onGesture
-        val active = activeGestures(gestures)
+        this.onSwipeUpFollow = onSwipeUpFollow
+        this.onSwipeUpRelease = onSwipeUpRelease
+        val active = activeGestureActions(gestures)
         if (active == this.gestures) return
         uninstall()
         this.gestures = active
@@ -85,10 +115,22 @@ private class HomePageGesturesNode(
     }
 
     private fun install() {
-        val enabled = gestures
+        val actions = gestures
+        val enabled = actions.keys
+        val followsSwipeUp = onSwipeUpFollow != null && onSwipeUpRelease != null &&
+            actions[HomeGesture.SwipeUp] == GestureAction.OpenSearch
         if (HomeGesture.SwipeUp in enabled || HomeGesture.PullDown in enabled) {
             dragDetector = delegate(SuspendingPointerInputModifierNode {
-                detectVerticalPageSwipe(enabled) { gesture, anchor -> fire(gesture, anchor) }
+                val minVelocity = SwipeUpRule.CommitVelocityDpPerSec * density
+                detectVerticalPageSwipe(
+                    enabled = enabled,
+                    followSwipeUp = followsSwipeUp,
+                    minVelocityPxPerSec = minVelocity,
+                    density = this,
+                    onGesture = { gesture, anchor -> fire(gesture, anchor) },
+                    onFollow = { progress -> onSwipeUpFollow?.invoke(progress) },
+                    onRelease = { commit -> onSwipeUpRelease?.invoke(commit) },
+                )
             })
         }
         val doubleTap = HomeGesture.DoubleTap in enabled
@@ -119,19 +161,33 @@ private class HomePageGesturesNode(
     }
 
     private companion object {
-        fun activeGestures(gestures: Map<HomeGesture, GestureAction>): Set<HomeGesture> =
-            gestures.filterValues { action -> action != GestureAction.None }.keys
+        fun activeGestureActions(gestures: Map<HomeGesture, GestureAction>): Map<HomeGesture, GestureAction> =
+            gestures.filterValues { action -> action != GestureAction.None }
     }
 }
 
 private suspend fun PointerInputScope.detectVerticalPageSwipe(
     enabled: Set<HomeGesture>,
+    followSwipeUp: Boolean,
+    minVelocityPxPerSec: Float,
+    density: Density,
     onGesture: (HomeGesture, anchor: Offset?) -> Unit,
+    onFollow: (Float) -> Unit,
+    onRelease: (Boolean) -> Unit,
 ) {
-    val threshold = HomeMetrics.verticalSwipeThreshold.toPx()
+    val threshold = with(density) { HomeMetrics.verticalSwipeThreshold.toPx() }
     val touchSlop = viewConfiguration.touchSlop
     awaitEachGesture {
-        awaitDetectVerticalSwipe(threshold, touchSlop, enabled, onGesture)
+        awaitDetectVerticalSwipe(
+            threshold = threshold,
+            touchSlop = touchSlop,
+            enabled = enabled,
+            followSwipeUp = followSwipeUp,
+            minVelocityPxPerSec = minVelocityPxPerSec,
+            onGesture = onGesture,
+            onFollow = onFollow,
+            onRelease = onRelease,
+        )
     }
 }
 
@@ -139,17 +195,42 @@ private suspend fun AwaitPointerEventScope.awaitDetectVerticalSwipe(
     threshold: Float,
     touchSlop: Float,
     enabled: Set<HomeGesture>,
+    followSwipeUp: Boolean,
+    minVelocityPxPerSec: Float,
     onGesture: (HomeGesture, anchor: Offset?) -> Unit,
+    onFollow: (Float) -> Unit,
+    onRelease: (Boolean) -> Unit,
 ) {
     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
     val tracker = VerticalSwipeTracker(threshold, enabled)
     tracker.onDown()
+    val velocityTracker = VelocityTracker()
+    velocityTracker.addPosition(down.uptimeMillis, down.position)
     var isClaimed = false
+    var following = false
     var fedY = 0f
+    var lastY = down.position.y
+    val heightPx = size.height.toFloat()
     while (true) {
         val event = awaitPointerEvent(PointerEventPass.Main)
         val change = event.changes.firstOrNull { it.id == down.id } ?: break
-        if (!change.pressed) break
+        velocityTracker.addPosition(change.uptimeMillis, change.position)
+        lastY = change.position.y
+        if (!change.pressed) {
+            if (following) {
+                val velocity = velocityTracker.calculateVelocity()
+                val upward = down.position.y - lastY
+                onRelease(
+                    SwipeUpRule.shouldCommit(
+                        upwardPx = upward,
+                        heightPx = heightPx,
+                        upwardVelocityPxPerSec = max(0f, -velocity.y),
+                        minVelocityPxPerSec = minVelocityPxPerSec,
+                    ),
+                )
+            }
+            break
+        }
         if (!isClaimed) {
             if (change.isConsumed) break
             val travel = change.position - down.position
@@ -159,12 +240,21 @@ private suspend fun AwaitPointerEventScope.awaitDetectVerticalSwipe(
             isClaimed = true
             change.consume()
             fedY = travel.y
-            tracker.onMove(fedY)?.let { gesture -> onGesture(gesture, down.position) }
+            if (followSwipeUp && travel.y < 0f) {
+                following = true
+                onFollow(SwipeUpRule.progress(-travel.y, heightPx))
+            } else {
+                tracker.onMove(fedY)?.let { gesture -> onGesture(gesture, down.position) }
+            }
         } else {
             if (change.isConsumed) break
             change.consume()
             val totalY = change.position.y - down.position.y
-            tracker.onMove(totalY - fedY)?.let { gesture -> onGesture(gesture, down.position) }
+            if (following) {
+                onFollow(SwipeUpRule.progress(max(0f, -totalY), heightPx))
+            } else {
+                tracker.onMove(totalY - fedY)?.let { gesture -> onGesture(gesture, down.position) }
+            }
             fedY = totalY
         }
     }

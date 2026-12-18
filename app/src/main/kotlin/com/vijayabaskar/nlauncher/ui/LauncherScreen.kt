@@ -1,6 +1,5 @@
 package com.vijayabaskar.nlauncher.ui
 
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -144,19 +143,21 @@ fun LauncherScreen(
     imeInset: Dp? = null,
     /** How many notifications a row's app is showing; 0 draws no badge. */
     badgeCount: (LauncherResult) -> Int = { 0 },
+    /**
+     * When false the field does not take focus or open the keyboard yet: the swipe-up transition
+     * composes Search while the finger drives it and flips this true only once the commit settles.
+     * Back is handled by the hosting activity so it can preview the return with the back gesture.
+     */
+    focusReady: Boolean = true,
 ) {
-    val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
     val view = LocalView.current
     val window = LocalActivity.current?.window
-    LaunchedEffect(Unit) {
+    LaunchedEffect(focusReady) {
+        if (!focusReady) return@LaunchedEffect
         if (view.isInEditMode) return@LaunchedEffect
         focusRequester.requestFocus()
         window?.let { WindowCompat.getInsetsController(it, view).show(WindowInsetsCompat.Type.ime()) }
-    }
-    BackHandler {
-        focusManager.clearFocus()
-        onClose()
     }
 
     val topResults = sections.firstOrNull()?.results.orEmpty()

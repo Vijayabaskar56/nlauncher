@@ -43,6 +43,46 @@ internal class VerticalSwipeTracker(
     }
 }
 
+/**
+ * The swipe-up-to-Search transition rules. A finger drag drives the transition 1:1 by the share
+ * of the screen height it covers, rubber-banding past the end; on release it commits past
+ * [CommitFraction] of the height or when the upward flick is faster than the minimum velocity.
+ */
+internal object SwipeUpRule {
+    /** Share of the screen height a drag must cover to commit on release. */
+    const val CommitFraction = 1f / 3f
+
+    /** Upward release speed that commits regardless of distance. */
+    const val CommitVelocityDpPerSec = 900f
+
+    /** How far past the end the rubber band lets the progress go at most. */
+    const val MaxOverdrag = 1f
+
+    /**
+     * Transition progress for an upward drag of [upwardPx] on a surface [heightPx] tall: 0 at the
+     * start, 1 when the drag covers the whole height, and a damped rubber-band overshoot above 1.
+     */
+    fun progress(upwardPx: Float, heightPx: Float): Float {
+        if (heightPx <= 0f || upwardPx <= 0f) return 0f
+        val raw = upwardPx / heightPx
+        if (raw <= 1f) return raw
+        val overshoot = raw - 1f
+        val factor = 0.35f
+        return 1f + factor * overshoot / (1f + factor * overshoot)
+    }
+
+    /** Whether releasing after [upwardPx] of travel at [upwardVelocityPxPerSec] opens the target. */
+    fun shouldCommit(
+        upwardPx: Float,
+        heightPx: Float,
+        upwardVelocityPxPerSec: Float,
+        minVelocityPxPerSec: Float,
+    ): Boolean {
+        if (heightPx <= 0f) return false
+        return upwardPx >= heightPx * CommitFraction || upwardVelocityPxPerSec >= minVelocityPxPerSec
+    }
+}
+
 /** Android 9, the first version that lets an accessibility service lock the screen. */
 private const val LOCK_SCREEN_MIN_SDK = 28
 

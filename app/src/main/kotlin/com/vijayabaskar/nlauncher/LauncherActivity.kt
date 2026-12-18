@@ -4,17 +4,19 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -22,14 +24,17 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineStart
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vijayabaskar.nlauncher.backup.BackupController
@@ -39,9 +44,9 @@ import com.vijayabaskar.nlauncher.notifications.NotifyingApp
 import com.vijayabaskar.nlauncher.settings.AppOverride
 import com.vijayabaskar.nlauncher.settings.LauncherSettings
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
-import com.vijayabaskar.nlauncher.theme.LauncherMotion
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.SystemBarsEffect
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.theme.LocalBackdropBlurred
@@ -58,6 +63,8 @@ import com.vijayabaskar.nlauncher.ui.RowIcons
 import com.vijayabaskar.nlauncher.ui.SearchPanel
 import com.vijayabaskar.nlauncher.ui.SearchTagsScreenV2
 import com.vijayabaskar.nlauncher.ui.Surface
+import com.vijayabaskar.nlauncher.ui.V2SearchNavState
+import com.vijayabaskar.nlauncher.ui.V2SearchSurfaceStack
 import com.vijayabaskar.nlauncher.ui.appIsOnHome
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowAction
@@ -114,64 +121,165 @@ class LauncherActivity : ComponentActivity() {
                         viewModel.warmSearch(iconStyle, rowIconSizePx, gridIconSizePx)
                     }
                     val focusManager = LocalFocusManager.current
+                    val scope = rememberCoroutineScope()
+                    val searchNav = remember {
+                        V2SearchNavState(initialSearch = viewModel.surface == Surface.Search)
+                    }
+                    val settingsPresence = remember {
+                        Animatable(if (viewModel.isSettingsOpen) 1f else 0f)
+                    }
+                    var settingsComposed by remember { mutableStateOf(viewModel.isSettingsOpen) }
+                    var settingsAtRoot by remember { mutableStateOf(true) }
+
                     LaunchedEffect(viewModel.surface, viewModel.isSettingsOpen) {
                         if (viewModel.surface == Surface.Home || viewModel.isSettingsOpen) focusManager.clearFocus()
                     }
-                    if (viewModel.isSettingsOpen) {
-                        val iconPacks by viewModel.iconPacks.collectAsStateWithLifecycle()
-                        SettingsScreen(
-                            settings = settings,
-                            iconPacks = iconPacks,
-                            initialSection = viewModel.settingsSection,
-                            onSettingsChange = viewModel::updateSettings,
-                            onClearUsageHistory = viewModel::clearUsageHistory,
-                            onBack = viewModel::closeSettings,
-                            hiddenApps = rememberHiddenApps(viewModel, settings),
-                            backup = backupController.ui(),
-                            onSearchSettings = viewModel::openSearchFromSettings,
-                            onOpenHome = viewModel::openHomeFromSettings,
-                            onOpenAllApps = viewModel::openAllAppsFromSettings,
-                            onOpenWallpaper = viewModel::openWallpaper,
-                            onOpenTags = viewModel::openTagsFromSettings,
-                        )
-                    } else {
-                        val searchFromTop = viewModel.searchFromTop
-                        AnimatedContent(
-                            targetState = viewModel.surface,
-                            transitionSpec = {
-                                val openingSearch = targetState == Surface.Search
-                                val enter = if (openingSearch) {
-                                    slideInVertically(
-                                        animationSpec = tween(LauncherMotion.searchEnterMs, easing = LauncherMotion.easing),
-                                    ) { height -> if (searchFromTop) -height else height }
-                                } else {
-                                    fadeIn(tween(LauncherMotion.searchExitMs, easing = LauncherMotion.easing))
-                                }
-                                val exit = if (openingSearch) {
-                                    fadeOut(tween(LauncherMotion.searchEnterMs, easing = LauncherMotion.easing))
-                                } else {
-                                    slideOutVertically(
-                                        animationSpec = tween(LauncherMotion.searchExitMs, easing = LauncherMotion.easing),
-                                    ) { height -> if (searchFromTop) -height else height }
-                                }
-                                enter togetherWith exit
-                            },
-                            label = "surface",
-                        ) { surface ->
-                            when (surface) {
-                                Surface.Home -> NLauncherTheme(settings.theme, surface = V2Surface.Launcher) {
-                                    SystemBarsEffect()
-                                    HomeSurface(viewModel, settings)
-                                }
-                                Surface.Search -> {
+                    LaunchedEffect(viewModel.surface) {
+                        if (viewModel.surface == Surface.Search) {
+                            searchNav.reveal()
+                            searchNav.focusReady = true
+                            if (searchNav.progress.value < 0.999f) {
+                                searchNav.animateTo(
+                                    1f,
+                                    tween(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing),
+                                )
+                            }
+                        } else {
+                            searchNav.focusReady = false
+                            if (searchNav.searchComposed) {
+                                searchNav.animateTo(
+                                    0f,
+                                    tween(V2Motion.surfaceExitMs, easing = V2Motion.surfaceEasing),
+                                )
+                            }
+                        }
+                    }
+                    LaunchedEffect(viewModel.isSettingsOpen) {
+                        if (viewModel.isSettingsOpen) {
+                            settingsComposed = true
+                            settingsPresence.animateTo(
+                                1f,
+                                tween(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing),
+                            )
+                        } else {
+                            settingsPresence.animateTo(
+                                0f,
+                                tween(V2Motion.surfaceExitMs, easing = V2Motion.surfaceEasing),
+                            )
+                            settingsComposed = false
+                        }
+                    }
+                    // Predictive back from Search drags the return: progress drives the same
+                    // Home/Search layers the swipe-up gesture does, and cancelling springs back.
+                    PredictiveBackHandler(
+                        enabled = viewModel.surface == Surface.Search &&
+                            viewModel.searchPanel == SearchPanel.Search &&
+                            !viewModel.isSettingsOpen,
+                    ) { backProgress ->
+                        var completed = false
+                        try {
+                            backProgress.collect { event ->
+                                searchNav.follow((1f - event.progress).coerceIn(0f, 1f))
+                            }
+                            completed = true
+                        } finally {
+                            if (completed) {
+                                focusManager.clearFocus()
+                                viewModel.closeSearch()
+                            } else {
+                                scope.launch { searchNav.animateTo(1f, V2Motion.flingSpring) }
+                            }
+                        }
+                    }
+                    // Predictive back from the Settings root slides the whole Settings surface
+                    // back down with the finger and cancels cleanly.
+                    PredictiveBackHandler(enabled = viewModel.isSettingsOpen && settingsAtRoot) { backProgress ->
+                        var completed = false
+                        try {
+                            backProgress.collect { event ->
+                                settingsPresence.snapTo((1f - event.progress).coerceIn(0f, 1f))
+                            }
+                            completed = true
+                        } finally {
+                            if (completed) {
+                                viewModel.closeSettings()
+                            } else {
+                                scope.launch { settingsPresence.animateTo(1f, V2Motion.flingSpring) }
+                            }
+                        }
+                    }
+
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    val presence = settingsPresence.value.coerceIn(0f, 1f)
+                                    val scale = 1f - 0.03f * presence
+                                    scaleX = scale
+                                    scaleY = scale
+                                    alpha = 1f - 0.2f * presence
+                                },
+                        ) {
+                            V2SearchSurfaceStack(
+                                state = searchNav,
+                                fromTop = viewModel.searchFromTop,
+                                modifier = Modifier.fillMaxSize(),
+                                home = {
+                                    HomeSurface(
+                                        viewModel = viewModel,
+                                        settings = settings,
+                                        onSwipeUpFollow = { progress ->
+                                            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                                                searchNav.follow(progress)
+                                            }
+                                        },
+                                        onSwipeUpRelease = { commit ->
+                                            scope.launch {
+                                                searchNav.release(commit)
+                                                if (commit) viewModel.openSearch()
+                                            }
+                                        },
+                                    )
+                                },
+                                search = {
                                     val blurred = WallpaperBlurEffect(searchBackdropBlurDp(settings.theme.wallpaperBlurDp))
                                     CompositionLocalProvider(LocalBackdropBlurred provides blurred) {
                                         NLauncherTheme(settings.theme, surface = V2Surface.Launcher) {
                                             SystemBarsEffect()
-                                            Launcher(viewModel, settings)
+                                            Launcher(viewModel, settings, searchNav)
                                         }
                                     }
-                                }
+                                },
+                            )
+                        }
+                        if (settingsComposed) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer {
+                                        val presence = settingsPresence.value.coerceIn(0f, 1f)
+                                        alpha = presence
+                                        translationY = (1f - presence) * size.height
+                                    },
+                            ) {
+                                val iconPacks by viewModel.iconPacks.collectAsStateWithLifecycle()
+                                SettingsScreen(
+                                    settings = settings,
+                                    iconPacks = iconPacks,
+                                    initialSection = viewModel.settingsSection,
+                                    onSettingsChange = viewModel::updateSettings,
+                                    onClearUsageHistory = viewModel::clearUsageHistory,
+                                    onBack = viewModel::closeSettings,
+                                    hiddenApps = rememberHiddenApps(viewModel, settings),
+                                    backup = backupController.ui(),
+                                    onSearchSettings = viewModel::openSearchFromSettings,
+                                    onOpenHome = viewModel::openHomeFromSettings,
+                                    onOpenAllApps = viewModel::openAllAppsFromSettings,
+                                    onOpenWallpaper = viewModel::openWallpaper,
+                                    onOpenTags = viewModel::openTagsFromSettings,
+                                    onAtRootChanged = { atRoot -> settingsAtRoot = atRoot },
+                                )
                             }
                         }
                     }
@@ -237,6 +345,12 @@ class LauncherActivity : ComponentActivity() {
     }
 }
 
+/** How deep each Search panel sits: the results list is the root, browsers open above it. */
+private fun panelDepth(panel: SearchPanel): Int = when (panel) {
+    SearchPanel.Search -> 0
+    SearchPanel.AllApps, SearchPanel.Tags -> 1
+}
+
 /** Everything that changes an icon's pixels. Rows reload their icons when it changes. */
 private data class IconReloadKey(
     val style: IconStyle,
@@ -280,7 +394,12 @@ private fun Map<NotifyingApp, Int>.countFor(result: LauncherResult): Int {
 }
 
 @Composable
-private fun HomeSurface(viewModel: LauncherViewModel, settings: LauncherSettings) {
+private fun HomeSurface(
+    viewModel: LauncherViewModel,
+    settings: LauncherSettings,
+    onSwipeUpFollow: (Float) -> Unit = {},
+    onSwipeUpRelease: (Boolean) -> Unit = {},
+) {
     val iconStyle = rememberIconStyle(settings)
     val iconReloadKey = IconReloadKey(
         style = iconStyle,
@@ -349,6 +468,8 @@ private fun HomeSurface(viewModel: LauncherViewModel, settings: LauncherSettings
             }
         },
         onLaunchShortcut = viewModel::launchShortcut,
+        onSwipeUpFollow = onSwipeUpFollow,
+        onSwipeUpRelease = onSwipeUpRelease,
         modifier = Modifier.fillMaxSize(),
     )
 
@@ -368,7 +489,11 @@ private fun HomeSurface(viewModel: LauncherViewModel, settings: LauncherSettings
 }
 
 @Composable
-private fun Launcher(viewModel: LauncherViewModel, settings: LauncherSettings) {
+private fun Launcher(
+    viewModel: LauncherViewModel,
+    settings: LauncherSettings,
+    searchNav: V2SearchNavState,
+) {
     val sections by viewModel.sections.collectAsStateWithLifecycle()
     val iconStyle = rememberIconStyle(settings)
     val iconReloadKey = IconReloadKey(
@@ -403,71 +528,122 @@ private fun Launcher(viewModel: LauncherViewModel, settings: LauncherSettings) {
     val searchOverflowActions = listOf(settingsAction, allAppsAction, wallpaperAction, hiddenAppsAction, tagsAction)
     val allAppsOverflowActions = listOf(settingsAction, wallpaperAction, hiddenAppsAction, tagsAction)
 
-    when (viewModel.searchPanel) {
-        SearchPanel.Search -> LauncherScreen(
-            query = viewModel.query,
-            sections = sections,
-            onQueryChange = viewModel::onQueryChange,
-            onLaunch = viewModel::launch,
-            icons = rowIcons,
-            iconStyleKey = iconReloadKey,
-            onOpenSettings = { viewModel.openSettings() },
-            onShowActions = viewModel::showActions,
-            onClose = viewModel::closeSearch,
-            badgeCount = badgeCount,
-            onOpenAllApps = viewModel::openAllApps,
-            onOpenWallpaper = viewModel::openWallpaper,
-            onOpenHiddenApps = { viewModel.openSettings(LauncherSettingsSection.Apps) },
-            onOpenTags = viewModel::openTags,
-        )
-        SearchPanel.AllApps -> {
-            val apps by viewModel.apps.collectAsStateWithLifecycle()
-            val appTags = settings.appTags
-            val tags = appTags.values.flatten().distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
-            BackHandler(onBack = viewModel::closeSearchPanel)
-            AllAppsScreenV2(
-                apps = apps.map(::AppResult),
-                tags = tags,
-                appTags = appTags,
-                icons = rowIcons,
-                iconStyleKey = iconReloadKey,
-                badgeCount = badgeCount,
-                onLaunch = viewModel::launch,
-                onShowActions = viewModel::showActions,
-                onEditTags = viewModel::openTags,
-                onOpenSettings = { viewModel.openSettings() },
-                onOpenSearch = viewModel::closeSearchPanel,
-                layout = settings.allAppsLayout,
-                overflowActions = allAppsOverflowActions,
-            )
-        }
-        SearchPanel.Tags -> {
-            val apps by viewModel.apps.collectAsStateWithLifecycle()
-            val appTags = settings.appTags
-            val tagOrder = appTags.values.flatten().distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
-            val favorites = settings.favoriteApps.mapNotNull { id -> apps.firstOrNull { app -> app.id == id } }.map(::AppResult)
-            val tagApps = tagOrder.associateWith { tag ->
-                apps.filter { app -> appTags[app.id].orEmpty().any { value -> value.equals(tag, ignoreCase = true) } }.map(::AppResult)
+    val scope = rememberCoroutineScope()
+    val panelBack = remember { Animatable(0f) }
+    PredictiveBackHandler(
+        enabled = viewModel.searchPanel != SearchPanel.Search && !viewModel.isSettingsOpen,
+    ) { backProgress ->
+        var completed = false
+        try {
+            backProgress.collect { event ->
+                panelBack.snapTo((1f - event.progress).coerceIn(0f, 1f))
             }
-            BackHandler(onBack = viewModel::closeSearchPanel)
-            SearchTagsScreenV2(
-                favorites = favorites,
-                tagApps = tagApps,
-                icons = rowIcons,
-                iconStyleKey = iconReloadKey,
-                badgeCount = badgeCount,
-                onLaunch = viewModel::launch,
-                onEditTags = {},
-                onOpenSettings = { viewModel.openSettings() },
-                onOpenSearch = viewModel::closeSearchPanel,
-                showEditTags = false,
-                query = viewModel.query,
-                onQueryChange = { typed ->
-                    viewModel.onQueryChange(typed)
-                    if (typed.isNotEmpty()) viewModel.closeSearchPanel()
-                },
-                overflowActions = searchOverflowActions,
-            )
+            completed = true
+        } finally {
+            if (completed) {
+                scope.launch {
+                    panelBack.snapTo(0f)
+                    viewModel.closeSearchPanel()
+                }
+            } else {
+                scope.launch { panelBack.animateTo(0f, V2Motion.flingSpring) }
+            }
+        }
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                val back = panelBack.value.coerceIn(0f, 1f)
+                val scale = 1f - 0.04f * back
+                scaleX = scale
+                scaleY = scale
+                translationY = back * size.height * 0.12f
+            },
+    ) {
+        AnimatedContent(
+            targetState = viewModel.searchPanel,
+            modifier = Modifier.fillMaxSize(),
+            transitionSpec = {
+                val forward = panelDepth(targetState) >= panelDepth(initialState)
+                val enter = fadeIn(tween(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing)) +
+                    slideInVertically(tween(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing)) { height ->
+                        if (forward) height else -height / 4
+                    }
+                val exit = fadeOut(tween(V2Motion.surfaceExitMs, easing = V2Motion.surfaceEasing)) +
+                    slideOutVertically(tween(V2Motion.surfaceExitMs, easing = V2Motion.surfaceEasing)) { height ->
+                        if (forward) -height / 4 else height
+                    }
+                enter togetherWith exit
+            },
+            label = "searchPanel",
+        ) { panel ->
+            when (panel) {
+                SearchPanel.Search -> LauncherScreen(
+                    query = viewModel.query,
+                    sections = sections,
+                    onQueryChange = viewModel::onQueryChange,
+                    onLaunch = viewModel::launch,
+                    icons = rowIcons,
+                    iconStyleKey = iconReloadKey,
+                    onOpenSettings = { viewModel.openSettings() },
+                    onShowActions = viewModel::showActions,
+                    onClose = viewModel::closeSearch,
+                    badgeCount = badgeCount,
+                    onOpenAllApps = viewModel::openAllApps,
+                    onOpenWallpaper = viewModel::openWallpaper,
+                    onOpenHiddenApps = { viewModel.openSettings(LauncherSettingsSection.Apps) },
+                    onOpenTags = viewModel::openTags,
+                    focusReady = searchNav.focusReady,
+                )
+                SearchPanel.AllApps -> {
+                    val apps by viewModel.apps.collectAsStateWithLifecycle()
+                    val appTags = settings.appTags
+                    val tags = appTags.values.flatten().distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
+                    AllAppsScreenV2(
+                        apps = apps.map(::AppResult),
+                        tags = tags,
+                        appTags = appTags,
+                        icons = rowIcons,
+                        iconStyleKey = iconReloadKey,
+                        badgeCount = badgeCount,
+                        onLaunch = viewModel::launch,
+                        onShowActions = viewModel::showActions,
+                        onEditTags = viewModel::openTags,
+                        onOpenSettings = { viewModel.openSettings() },
+                        onOpenSearch = viewModel::closeSearchPanel,
+                        layout = settings.allAppsLayout,
+                        overflowActions = allAppsOverflowActions,
+                    )
+                }
+                SearchPanel.Tags -> {
+                    val apps by viewModel.apps.collectAsStateWithLifecycle()
+                    val appTags = settings.appTags
+                    val tagOrder = appTags.values.flatten().distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
+                    val favorites = settings.favoriteApps.mapNotNull { id -> apps.firstOrNull { app -> app.id == id } }.map(::AppResult)
+                    val tagApps = tagOrder.associateWith { tag ->
+                        apps.filter { app -> appTags[app.id].orEmpty().any { value -> value.equals(tag, ignoreCase = true) } }.map(::AppResult)
+                    }
+                    SearchTagsScreenV2(
+                        favorites = favorites,
+                        tagApps = tagApps,
+                        icons = rowIcons,
+                        iconStyleKey = iconReloadKey,
+                        badgeCount = badgeCount,
+                        onLaunch = viewModel::launch,
+                        onEditTags = {},
+                        onOpenSettings = { viewModel.openSettings() },
+                        onOpenSearch = viewModel::closeSearchPanel,
+                        showEditTags = false,
+                        query = viewModel.query,
+                        onQueryChange = { typed ->
+                            viewModel.onQueryChange(typed)
+                            if (typed.isNotEmpty()) viewModel.closeSearchPanel()
+                        },
+                        overflowActions = searchOverflowActions,
+                    )
+                }
+            }
         }
     }
 

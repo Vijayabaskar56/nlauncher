@@ -1,6 +1,12 @@
 package com.vijayabaskar.nlauncher.ui.components
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,10 +19,14 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -27,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import kotlin.math.roundToInt
 
@@ -42,6 +53,10 @@ data class V2OverflowAction(
  * The search pill's overflow menu: the same glass menu pills as Home's long-press menu, anchored
  * to the three-dot button above it (or below when there is no room above) over a scrim.
  * [anchor] is the button's bounds in window coordinates.
+ *
+ * It opens from the button (scale [V2Motion.menuInitialScale] + fade with the button as transform
+ * origin) over [V2Motion.menuEnterMs], and closes faster over [V2Motion.menuExitMs]. Dismissing
+ * to pick an item starts the destination transition while the menu closes, never flashing.
  */
 @Composable
 fun V2OverflowMenuOverlay(
@@ -51,7 +66,10 @@ fun V2OverflowMenuOverlay(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (!open || anchor == null || actions.isEmpty()) return
+    if (anchor == null || actions.isEmpty()) return
+    var everOpened by remember { mutableStateOf(open) }
+    SideEffect { if (open) everOpened = true }
+    if (!open && !everOpened) return
     val colors = LauncherTheme.colors
     val density = LocalDensity.current
     val menuTitle = stringResource(R.string.launcher_more_options)
@@ -63,7 +81,7 @@ fun V2OverflowMenuOverlay(
     val menuHeightPx = actions.size * itemHeightPx + (actions.size - 1) * pillGapPx
     val origin = remember { mutableStateOf(IntOffset.Zero) }
 
-    BackHandler(onBack = onDismiss)
+    BackHandler(enabled = open, onBack = onDismiss)
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -72,44 +90,71 @@ fun V2OverflowMenuOverlay(
                 origin.value = IntOffset(position.x.roundToInt(), position.y.roundToInt())
             },
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(colors.scrimGlass)
-                .clickable(interactionSource = null, indication = null, onClick = onDismiss),
-        )
-        val localAnchor = PixelRect(
-            left = (anchor.left - origin.value.x).roundToInt(),
-            top = (anchor.top - origin.value.y).roundToInt(),
-            right = (anchor.right - origin.value.x).roundToInt(),
-            bottom = (anchor.bottom - origin.value.y).roundToInt(),
-        )
-        val placement = overflowMenuPlacement(
-            anchor = localAnchor,
-            menuWidth = menuWidthPx,
-            menuHeight = menuHeightPx,
-            boundsWidth = constraints.maxWidth,
-            boundsHeight = constraints.maxHeight,
-            gap = gapPx,
-            margin = marginPx,
-        )
-        Column(
-            modifier = Modifier
-                .offset { IntOffset(placement.x, placement.y) }
-                .width(V2Spacing.overflowMenuWidth)
-                .semantics { paneTitle = menuTitle },
-            verticalArrangement = Arrangement.spacedBy(V2Spacing.overflowMenuGap),
+        AnimatedVisibility(
+            visible = open,
+            enter = fadeIn(tween(V2Motion.scrimEnterMs, easing = V2Motion.menuEasing)),
+            exit = fadeOut(tween(V2Motion.scrimExitMs, easing = V2Motion.menuEasing)),
         ) {
-            actions.forEach { action ->
-                V2MenuItemPill(
-                    label = action.label,
-                    leading = { V2Icon(action.glyph, V2Spacing.leadingGlyph, colors.text) },
-                    onClick = {
-                        onDismiss()
-                        action.onClick()
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(colors.scrimGlass)
+                    .clickable(interactionSource = null, indication = null, onClick = onDismiss),
+            )
+        }
+        if (open || everOpened) {
+            val localAnchor = PixelRect(
+                left = (anchor.left - origin.value.x).roundToInt(),
+                top = (anchor.top - origin.value.y).roundToInt(),
+                right = (anchor.right - origin.value.x).roundToInt(),
+                bottom = (anchor.bottom - origin.value.y).roundToInt(),
+            )
+            val placement = overflowMenuPlacement(
+                anchor = localAnchor,
+                menuWidth = menuWidthPx,
+                menuHeight = menuHeightPx,
+                boundsWidth = constraints.maxWidth,
+                boundsHeight = constraints.maxHeight,
+                gap = gapPx,
+                margin = marginPx,
+            )
+            val opensAbove = placement.y + menuHeightPx <= localAnchor.top
+            // Scale from the button's edge: trailing edge x, and the menu edge nearest the button y.
+            val transformOrigin = TransformOrigin(1f, if (opensAbove) 1f else 0f)
+            AnimatedVisibility(
+                visible = open,
+                modifier = Modifier.offset { IntOffset(placement.x, placement.y) },
+                enter = fadeIn(tween(V2Motion.menuEnterMs, easing = V2Motion.menuEasing)) +
+                    scaleIn(
+                        animationSpec = tween(V2Motion.menuEnterMs, easing = V2Motion.menuEasing),
+                        initialScale = V2Motion.menuInitialScale,
+                        transformOrigin = transformOrigin,
+                    ),
+                exit = fadeOut(tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing)) +
+                    scaleOut(
+                        animationSpec = tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing),
+                        targetScale = V2Motion.menuInitialScale,
+                        transformOrigin = transformOrigin,
+                    ),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .width(V2Spacing.overflowMenuWidth)
+                        .semantics { paneTitle = menuTitle },
+                    verticalArrangement = Arrangement.spacedBy(V2Spacing.overflowMenuGap),
+                ) {
+                    actions.forEach { action ->
+                        V2MenuItemPill(
+                            label = action.label,
+                            leading = { V2Icon(action.glyph, V2Spacing.leadingGlyph, colors.text) },
+                            onClick = {
+                                onDismiss()
+                                action.onClick()
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
             }
         }
     }

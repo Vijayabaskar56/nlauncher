@@ -1,0 +1,177 @@
+package com.vijayabaskar.nlauncher.ui
+
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.dp
+import com.vijayabaskar.nlauncher.theme.V2Motion
+import com.vijayabaskar.nlauncher.ui.home.SwipeUpRule
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w412dp-h915dp-mdpi")
+class V2SurfaceNavTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private fun setStack(): Pair<V2SearchNavState, CoroutineScope> {
+        lateinit var state: V2SearchNavState
+        lateinit var scope: CoroutineScope
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            state = remember { V2SearchNavState() }
+            scope = rememberCoroutineScope()
+            V2SearchSurfaceStack(
+                state = state,
+                fromTop = false,
+                home = { Box(Modifier.size(100.dp).testTag("home")) },
+                search = { Box(Modifier.size(100.dp).testTag("search")) },
+            )
+        }
+        rule.mainClock.advanceTimeByFrame()
+        return state to scope
+    }
+
+    private fun follow(scope: CoroutineScope, state: V2SearchNavState, progress: Float) {
+        rule.runOnIdle {
+            scope.launch(start = CoroutineStart.UNDISPATCHED) { state.follow(progress) }
+        }
+    }
+
+    @Test
+    fun swipeUpFollowDrivesTheLayersAndRubberBandsPastTheEnd() {
+        val (state, scope) = setStack()
+        assertFalse(state.searchComposed)
+        assertEquals(1f, v2SearchHomeScale(0f), 0.0001f)
+        assertEquals(915f, v2SearchTranslationY(0f, height = 915f, fromTop = false), 0.0001f)
+        assertEquals(0f, v2SearchTranslationY(1f, height = 915f, fromTop = false), 0.0001f)
+
+        follow(scope, state, 0.25f)
+        rule.mainClock.advanceTimeByFrame()
+        assertEquals(0.25f, state.progress.value, 0.001f)
+        assertTrue(state.searchComposed)
+        assertFalse("finger follow must not ready focus", state.focusReady)
+        assertEquals(0.99f, v2SearchHomeScale(state.progress.value), 0.0001f)
+        assertEquals(0.75f, v2SearchHomeAlpha(state.progress.value), 0.0001f)
+        assertEquals(0.25f, v2SearchLayerAlpha(state.progress.value), 0.0001f)
+        assertEquals(686.25f, v2SearchTranslationY(state.progress.value, height = 915f, fromTop = false), 0.01f)
+        // Coming from the top translates negatively before settling.
+        assertEquals(-686.25f, v2SearchTranslationY(0.25f, height = 915f, fromTop = true), 0.01f)
+
+        // Moving past the full height keeps following with rubber-band resistance.
+        val banded = SwipeUpRule.progress(1.8f * 915f, 915f)
+        follow(scope, state, banded)
+        rule.mainClock.advanceTimeByFrame()
+        val overdrag = state.progress.value
+        assertTrue("rubber band keeps following past the end, was $overdrag", overdrag > 1f)
+        assertTrue("rubber band resists extra travel, was $overdrag", overdrag < 1.5f)
+        assertEquals(banded, overdrag, 0.001f)
+        assertEquals(0f, v2SearchHomeAlpha(overdrag), 0.0001f)
+        assertEquals(1f, v2SearchLayerAlpha(overdrag), 0.0001f)
+        assertFalse(state.focusReady)
+    }
+
+    @Test
+    fun swipeUpCommitSpringsToSearchAndReadiesFocusOnlyAfterSettling() {
+        val (state, scope) = setStack()
+        follow(scope, state, 0.45f)
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnIdle { scope.launch { state.release(commit = true) } }
+        rule.mainClock.advanceTimeBy(32)
+        val mid = state.progress.value
+        assertTrue("commit springs toward 1 from $mid", mid > 0.45f && mid < 1f)
+        assertFalse("no focus during the settle", state.focusReady)
+
+        rule.mainClock.advanceTimeBy(1500)
+        assertEquals(1f, state.progress.value, 0.001f)
+        assertTrue("focus and keyboard after the commit settles", state.focusReady)
+        assertTrue(state.searchComposed)
+    }
+
+    @Test
+    fun swipeUpCancelSpringsBackToHomeAndDropsSearch() {
+        val (state, scope) = setStack()
+        follow(scope, state, 0.4f)
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnIdle { scope.launch { state.release(commit = false) } }
+        rule.mainClock.advanceTimeBy(32)
+        val mid = state.progress.value
+        assertTrue("cancel springs back from $mid", mid < 0.4f && mid >= 0f)
+        assertFalse(state.focusReady)
+
+        rule.mainClock.advanceTimeBy(2500)
+        assertEquals(0f, state.progress.value, 0.001f)
+        assertFalse(state.focusReady)
+        assertFalse("Search layer is dropped after cancel", state.searchComposed)
+    }
+
+    @Test
+    fun backMidTransitionReversesFromCurrentProgressWithoutJumping() {
+        val (state, scope) = setStack()
+        val enterSpec = tween<Float>(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing)
+        val exitSpec = tween<Float>(V2Motion.surfaceExitMs, easing = V2Motion.surfaceEasing)
+        rule.runOnIdle { scope.launch { state.animateTo(1f, enterSpec) } }
+        rule.mainClock.advanceTimeBy(80)
+        val mid = state.progress.value
+        assertTrue("forward transition is mid-way, was $mid", mid > 0.2f && mid < 0.99f)
+
+        // Back arrives mid-transition: reverse from wherever the animation is now.
+        rule.runOnIdle { scope.launch { state.animateTo(0f, exitSpec) } }
+        val reversedAt = state.progress.value
+        assertEquals("reversal must not jump", mid, reversedAt, 0.02f)
+        rule.mainClock.advanceTimeBy(48)
+        val reversing = state.progress.value
+        assertTrue("reversing should move toward Home, was $reversing", reversing < reversedAt)
+        assertTrue(reversing >= 0f)
+
+        rule.mainClock.advanceTimeBy(400)
+        assertEquals(0f, state.progress.value, 0.001f)
+        assertFalse(state.searchComposed)
+    }
+
+    @Test
+    fun swipeUpFollowDoesNotRecomposePerFrame() {
+        lateinit var state: V2SearchNavState
+        lateinit var scope: CoroutineScope
+        var compositions = 0
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            compositions++
+            state = remember { V2SearchNavState() }
+            scope = rememberCoroutineScope()
+            V2SearchSurfaceStack(
+                state = state,
+                fromTop = false,
+                home = { Box(Modifier.size(100.dp).testTag("home")) },
+                search = { Box(Modifier.size(100.dp).testTag("search")) },
+            )
+        }
+        rule.mainClock.advanceTimeByFrame()
+        follow(scope, state, 0.05f)
+        rule.mainClock.advanceTimeByFrame()
+        val baseline = compositions
+
+        for (step in 1..20) {
+            follow(scope, state, step / 20f)
+            rule.mainClock.advanceTimeByFrame()
+        }
+        assertEquals("follow must only invalidate draw layers, not recompose", baseline, compositions)
+        assertTrue(state.progress.value > 0.9f)
+    }
+}

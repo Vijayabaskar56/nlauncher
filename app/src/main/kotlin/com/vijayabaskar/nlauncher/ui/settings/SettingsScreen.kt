@@ -3,6 +3,13 @@ package com.vijayabaskar.nlauncher.ui.settings
 import android.content.ClipData
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -49,6 +56,7 @@ import com.vijayabaskar.nlauncher.settings.selectPalette
 import com.vijayabaskar.nlauncher.settings.setCustomPaletteColor
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Motion
 import kotlinx.coroutines.launch
 
 private enum class SettingsPage {
@@ -81,6 +89,23 @@ private fun rootPageFor(section: LauncherSettingsSection?): SettingsPage = when 
     LauncherSettingsSection.Backup -> SettingsPage.Backup
 }
 
+private val SettingsPage.depth: Int
+    get() = when (this) {
+        SettingsPage.Main -> 0
+        SettingsPage.Appearance,
+        SettingsPage.HomeScreen,
+        SettingsPage.Search,
+        SettingsPage.Gestures,
+        SettingsPage.Widgets,
+        SettingsPage.Notifications,
+        SettingsPage.Backup,
+        SettingsPage.About,
+        SettingsPage.HiddenApps,
+        -> 1
+        SettingsPage.PaletteEditor -> 2
+        SettingsPage.ColorEditor -> 3
+    }
+
 /**
  * Every launcher setting. It shows [settings] and reports each change through [onSettingsChange];
  * hosted inside `NLauncherTheme(settings.theme)`, each change restyles this screen at once. Each
@@ -108,6 +133,7 @@ fun SettingsScreen(
     onOpenAllApps: () -> Unit = {},
     onOpenWallpaper: () -> Unit = {},
     onOpenTags: () -> Unit = {},
+    onAtRootChanged: (Boolean) -> Unit = {},
 ) {
     val rootPage = rememberSaveable { mutableStateOf(rootPageFor(initialSection)) }
     var selectedPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
@@ -159,7 +185,11 @@ fun SettingsScreen(
         onSettingsChange { current -> current.copy(home = transform(current.home)) }
     }
 
-    BackHandler(onBack = ::goUp)
+    // At a root page the hosting activity owns Back so its predictive gesture can slide the
+    // whole Settings surface away; inside Settings the page stack pops one level at a time.
+    val atRoot = selectedPage == null && editorRoleName == null && editorPaletteId == null && !isHiddenAppsOpen
+    LaunchedEffect(atRoot) { onAtRootChanged(atRoot) }
+    BackHandler(enabled = !atRoot, onBack = ::goUp)
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -244,6 +274,23 @@ fun SettingsScreen(
         },
     ) { innerPadding ->
         val pageModifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)
+        AnimatedContent(
+            targetState = page,
+            modifier = pageModifier.fillMaxSize(),
+            transitionSpec = {
+                val forward = targetState.depth >= initialState.depth
+                val enter = fadeIn(tween(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing)) +
+                    slideInVertically(tween(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing)) { height ->
+                        if (forward) height else -height / 4
+                    }
+                val exit = fadeOut(tween(V2Motion.surfaceExitMs, easing = V2Motion.surfaceEasing)) +
+                    slideOutVertically(tween(V2Motion.surfaceExitMs, easing = V2Motion.surfaceEasing)) { height ->
+                        if (forward) -height / 4 else height
+                    }
+                enter togetherWith exit
+            },
+            label = "settingsPage",
+        ) { page ->
         when (page) {
             SettingsPage.Main -> SettingsMainPage(
                 summary = mainSummary,
@@ -257,7 +304,7 @@ fun SettingsScreen(
                 onOpenBackup = { selectedPage = SettingsPage.Backup },
                 onOpenAbout = { selectedPage = SettingsPage.About },
                 onOpenHiddenApps = { isHiddenAppsOpen = true },
-                modifier = pageModifier,
+                modifier = Modifier.fillMaxSize(),
                 scrollToHiddenApps = scrollToHiddenApps,
                 searchSettings = onSearchSettings,
                 onOpenHome = onOpenHome,
@@ -284,20 +331,20 @@ fun SettingsScreen(
                 onOpenPalette = ::openPalette,
                 onImportPalette = ::importPalette,
                 onBack = ::goUp,
-                modifier = pageModifier,
+                modifier = Modifier.fillMaxSize(),
                 initialAnchor = initialAnchor,
             )
             SettingsPage.HomeScreen -> SettingsHomeScreenPage(
                 home = settings.home,
                 onHomeChange = ::changeHome,
                 onBack = ::goUp,
-                modifier = pageModifier,
+                modifier = Modifier.fillMaxSize(),
                 initialScrollToClock = initialHomeScroll,
             )
             SettingsPage.Search -> SettingsSectionPage(
                 title = stringResource(R.string.settings_section_search),
                 onBack = ::goUp,
-                modifier = pageModifier,
+                modifier = Modifier.fillMaxSize(),
             ) {
                 SearchSection(
                     searchEngine = settings.searchEngine,
@@ -315,28 +362,28 @@ fun SettingsScreen(
             SettingsPage.Gestures -> SettingsSectionPage(
                 title = stringResource(R.string.settings_section_gestures),
                 onBack = ::goUp,
-                modifier = pageModifier,
+                modifier = Modifier.fillMaxSize(),
             ) {
                 GesturesSection(home = settings.home, onHomeChange = ::changeHome, showTitle = false)
             }
             SettingsPage.Widgets -> SettingsSectionPage(
                 title = stringResource(R.string.settings_section_widgets),
                 onBack = ::goUp,
-                modifier = pageModifier,
+                modifier = Modifier.fillMaxSize(),
             ) {
                 WidgetsSection(home = settings.home, onHomeChange = ::changeHome, showTitle = false)
             }
             SettingsPage.Notifications -> SettingsSectionPage(
                 title = stringResource(R.string.settings_section_notifications),
                 onBack = ::goUp,
-                modifier = pageModifier,
+                modifier = Modifier.fillMaxSize(),
             ) {
                 NotificationsSection(home = settings.home, onHomeChange = ::changeHome, showTitle = false)
             }
             SettingsPage.Backup -> SettingsSectionPage(
                 title = stringResource(R.string.settings_section_backup),
                 onBack = ::goUp,
-                modifier = pageModifier,
+                modifier = Modifier.fillMaxSize(),
             ) {
                 BackupSection(backup = backup, showTitle = false)
             }
@@ -345,14 +392,13 @@ fun SettingsScreen(
                 onThemeChange = ::changeTheme,
                 onIconsChange = ::changeIcons,
                 onBack = ::goUp,
-                modifier = pageModifier,
+                modifier = Modifier.fillMaxSize(),
             )
-            SettingsPage.PaletteEditor -> {
-                val palette = editedPalette ?: return@Scaffold
+            SettingsPage.PaletteEditor -> editedPalette?.let { palette ->
                 SettingsDetailPage(
                     title = palette.name,
                     onBack = ::goUp,
-                    modifier = pageModifier,
+                    modifier = Modifier.fillMaxSize(),
                 ) {
                     PaletteEditorPage(
                         palette = palette,
@@ -369,13 +415,13 @@ fun SettingsScreen(
                     )
                 }
             }
-            SettingsPage.ColorEditor -> {
-                val palette = editedPalette ?: return@Scaffold
-                val role = editedRole ?: return@Scaffold
+            SettingsPage.ColorEditor -> if (editedPalette != null && editedRole != null) {
+                val palette = editedPalette
+                val role = editedRole
                 SettingsDetailPage(
                     title = paletteRoleName(role),
                     onBack = ::goUp,
-                    modifier = pageModifier,
+                    modifier = Modifier.fillMaxSize(),
                 ) {
                     ColorEditorPage(
                         palette = palette,
@@ -388,10 +434,12 @@ fun SettingsScreen(
             SettingsPage.HiddenApps -> SettingsDetailPage(
                 title = stringResource(R.string.hidden_apps_title),
                 onBack = ::goUp,
-                modifier = pageModifier,
+                modifier = Modifier.fillMaxSize(),
             ) {
                 HiddenAppsPage(hiddenApps = hiddenApps, modifier = Modifier.weight(1f))
             }
+        }
+
         }
     }
 }
