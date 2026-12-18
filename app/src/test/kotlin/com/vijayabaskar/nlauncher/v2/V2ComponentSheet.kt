@@ -62,7 +62,7 @@ fun V2ComponentSheet() {
                     V2AskPill(
                         modifier = Modifier.fillMaxWidth(),
                         mode = V2AskPillMode.Idle,
-                        placeholder = "Search or ask",
+                        placeholder = "Search",
                     )
                     V2AskPill(
                         modifier = Modifier.fillMaxWidth(),

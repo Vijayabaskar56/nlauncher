@@ -83,7 +83,7 @@ fun SearchEmptyFixture() {
         SearchSurfaceV2(
             query = "",
             mode = V2AskPillMode.Idle,
-            placeholder = "Search or ask",
+            placeholder = "Search",
             actionLabel = null,
             onQueryChange = null,
             bottomMargin = 230.dp,
@@ -116,7 +116,7 @@ fun SearchResultsFixture() {
         SearchSurfaceV2(
             query = "ch",
             mode = V2AskPillMode.Typing,
-            placeholder = "Search or ask",
+            placeholder = "Search",
             actionLabel = "Open Chrome",
             onQueryChange = null,
             bottomMargin = 230.dp,
@@ -201,7 +201,7 @@ fun SearchCalculatorFixture() {
         SearchSurfaceV2(
             query = "400 x 12",
             mode = V2AskPillMode.Typing,
-            placeholder = "Search or ask",
+            placeholder = "Search",
             actionLabel = "Copy",
             onQueryChange = null,
             bottomMargin = 279.dp,
@@ -242,7 +242,7 @@ fun SearchActionFixture() {
         SearchSurfaceV2(
             query = "text maya 10 min late",
             mode = V2AskPillMode.Typing,
-            placeholder = "Search or ask",
+            placeholder = "Search",
             actionLabel = "Send",
             onQueryChange = null,
             bottomMargin = 230.dp,

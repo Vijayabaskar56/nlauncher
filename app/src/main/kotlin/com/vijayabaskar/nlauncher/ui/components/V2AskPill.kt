@@ -55,7 +55,7 @@ fun V2AskPill(
     modifier: Modifier = Modifier,
     mode: V2AskPillMode = V2AskPillMode.Resting,
     query: String = "",
-    placeholder: String = "Search or ask",
+    placeholder: String = "Search",
     actionLabel: String? = null,
     showEnter: Boolean = actionLabel != null,
     onEnterClick: (() -> Unit)? = null,

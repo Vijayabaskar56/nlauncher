@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Launcher screen -->
-    <string name="launcher_search_placeholder">Search or ask</string>
+    <string name="launcher_search_placeholder">Search</string>
     <string name="launcher_search_placeholder_tags">Search apps, actions, tags</string>
     <string name="launcher_search_placeholder_all_apps">Search apps</string>
     <string name="launcher_search_label">Search apps and settings</string>
