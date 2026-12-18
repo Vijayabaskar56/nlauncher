@@ -2,6 +2,13 @@ package com.vijayabaskar.nlauncher.ui
 
 import android.widget.Toast
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -49,10 +56,12 @@ import com.vijayabaskar.nlauncher.commands.Conversion
 import com.vijayabaskar.nlauncher.commands.OpenLink
 import com.vijayabaskar.nlauncher.commands.WebSearch
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.glass
 import com.vijayabaskar.nlauncher.ui.components.V2BottomSheet
 import com.vijayabaskar.nlauncher.ui.components.V2SheetState
+import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.rememberV2SheetState
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 import kotlinx.coroutines.launch
@@ -214,29 +223,46 @@ private fun ActionSheet(
         }
     }
 
+    val animationsDisabled = rememberAnimationsDisabled()
     ActionPanelSheet(sheetState = sheetState, onDismiss = onDismiss) {
         val app = (result as? AppResult)?.app
-        if (isEditingTags && app != null) {
-            TagEditorContent(
-                appLabel = app.label,
-                initialTags = tags,
-                onSave = { newTags ->
-                    onSaveTags(app, newTags)
-                    slideAway()
-                },
-                onCancel = { isEditingTags = false },
-            )
-        } else {
-            ActionPanelContent(
-                title = result.title,
-                subtitle = result.subtitle,
-                actions = actions,
-                onAction = ::perform,
-                icon = {
-                    val metrics = LauncherTheme.metrics
-                    ResultIcon(result = result, size = metrics.rowIconSize, icons = icons, iconStyleKey = iconStyleKey)
-                },
-            )
+        AnimatedContent(
+            targetState = isEditingTags && app != null,
+            transitionSpec = {
+                if (animationsDisabled) {
+                    fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                } else {
+                    val enter = fadeIn(tween(V2Motion.menuEnterMs, easing = V2Motion.surfaceEasing)) +
+                        slideInVertically(tween(V2Motion.menuEnterMs, easing = V2Motion.surfaceEasing)) { height -> height / 10 }
+                    val exit = fadeOut(tween(V2Motion.menuExitMs, easing = V2Motion.surfaceEasing)) +
+                        slideOutVertically(tween(V2Motion.menuExitMs, easing = V2Motion.surfaceEasing)) { height -> height / 14 }
+                    enter togetherWith exit
+                }
+            },
+            label = "actionPanelBody",
+        ) { editingTags ->
+            if (editingTags && app != null) {
+                TagEditorContent(
+                    appLabel = app.label,
+                    initialTags = tags,
+                    onSave = { newTags ->
+                        onSaveTags(app, newTags)
+                        slideAway()
+                    },
+                    onCancel = { isEditingTags = false },
+                )
+            } else {
+                ActionPanelContent(
+                    title = result.title,
+                    subtitle = result.subtitle,
+                    actions = actions,
+                    onAction = ::perform,
+                    icon = {
+                        val metrics = LauncherTheme.metrics
+                        ResultIcon(result = result, size = metrics.rowIconSize, icons = icons, iconStyleKey = iconStyleKey)
+                    },
+                )
+            }
         }
     }
 }

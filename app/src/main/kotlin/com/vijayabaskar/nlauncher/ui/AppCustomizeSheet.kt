@@ -74,6 +74,8 @@ import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.glass
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.ui.components.V2BottomSheet
+import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
+import com.vijayabaskar.nlauncher.ui.components.V2SectionTone
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.rememberV2SheetState
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
@@ -211,7 +213,11 @@ fun AppCustomizeSheet(
 /** Material tints raised surfaces with its primary colour; the sheet keeps the theme's own fill. */
 @Composable
 private fun SheetSectionHeader(title: String, modifier: Modifier = Modifier) {
-    SectionLabel(title = title, modifier = modifier.padding(bottom = ChipGap))
+    V2SectionLabelRow(
+        title = title,
+        tone = V2SectionTone.Page,
+        modifier = modifier.padding(bottom = ChipGap),
+    )
 }
 
 @OptIn(ExperimentalFoundationApi::class) // The grid's cache window.

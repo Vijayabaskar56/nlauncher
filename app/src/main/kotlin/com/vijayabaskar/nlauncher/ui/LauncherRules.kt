@@ -96,11 +96,15 @@ fun effectiveUsage(history: UsageHistory, learnFromUsage: Boolean): UsageHistory
 /** One letter on the alphabet rail and the row in Applications it jumps to. */
 data class AlphabetJump(val letter: String, val rowIndex: Int)
 
-/** The rail letter a label files under: its folded first letter A–Z, or [ALPHABET_RAIL_SYMBOLS]. */
+/**
+ * The rail letter a label files under: its folded first letter, A–Z or the leading letter of
+ * another script (CJK, Arabic, Greek, Cyrillic...) so each script gets its own buckets instead of
+ * one giant "#"; digits, symbols and punctuation file under [ALPHABET_RAIL_SYMBOLS].
+ */
 fun alphabetRailLetter(label: String): String {
-    val first = FoldedText.of(label).text.firstOrNull { char -> !char.isWhitespace() }
-    val letter = first?.uppercaseChar()
-    return if (letter != null && letter in 'A'..'Z') letter.toString() else ALPHABET_RAIL_SYMBOLS
+    val first = FoldedText.of(label).text.firstOrNull { char -> !char.isWhitespace() } ?: return ALPHABET_RAIL_SYMBOLS
+    val letter = first.uppercaseChar()
+    return if (letter.isLetter()) letter.toString() else ALPHABET_RAIL_SYMBOLS
 }
 
 /**
@@ -114,9 +118,12 @@ fun alphabetJumps(labels: List<String>): List<AlphabetJump> {
     labels.forEachIndexed { index, label ->
         firstRowByLetter.getOrPut(alphabetRailLetter(label)) { index }
     }
-    val letters = ('A'..'Z').map(Char::toString).filter { letter -> letter in firstRowByLetter } +
-        listOf(ALPHABET_RAIL_SYMBOLS).filter { symbol -> symbol in firstRowByLetter }
-    return letters.map { letter -> AlphabetJump(letter, firstRowByLetter.getValue(letter)) }
+    val latin = ('A'..'Z').map(Char::toString).filter { letter -> letter in firstRowByLetter }
+    val latinSet = latin.toSet()
+    // Other scripts stay in the order they first appear in the sorted list.
+    val other = firstRowByLetter.keys.filter { key -> key != ALPHABET_RAIL_SYMBOLS && key !in latinSet }
+    val symbols = listOf(ALPHABET_RAIL_SYMBOLS).filter { symbol -> symbol in firstRowByLetter }
+    return (latin + other + symbols).map { letter -> AlphabetJump(letter, firstRowByLetter.getValue(letter)) }
 }
 
 /**

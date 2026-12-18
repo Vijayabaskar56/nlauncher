@@ -8,6 +8,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,16 +36,21 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -51,7 +58,7 @@ import kotlin.math.roundToInt
 private const val RailActiveScale = 1.25f
 private const val BubbleEnterScale = 0.72f
 private const val BubbleSwapDistanceDp = 10f
-private const val BubbleEnterMs = 180
+private val RailHitWidth = 48.dp
 
 /**
  * Hoisted state for [V2AZRail]. Every animated value is read only in draw/layout lambdas, so
@@ -104,6 +111,7 @@ fun V2AZRail(
     val typography = LauncherTheme.typography
     val density = LocalDensity.current
     val disabled = rememberAnimationsDisabled()
+    val railDescription = stringResource(R.string.launcher_alphabet_rail_label)
     val haptic = LocalHapticFeedback.current
     val itemHeight = 13.dp
     val gap = 1.dp
@@ -135,7 +143,7 @@ fun V2AZRail(
                     launch {
                         state.bubble.animateTo(
                             1f,
-                            tween(BubbleEnterMs, easing = V2Motion.smallStateEasing),
+                            tween(V2Motion.menuEnterMs, easing = V2Motion.smallStateEasing),
                         )
                     }
                 }
@@ -171,17 +179,46 @@ fun V2AZRail(
             state.previousLetter = null
             state.letterSwap.snapTo(1f)
         } else if (shown != active) {
-            state.previousLetter = shown
-            state.displayedLetter = active
-            if (disabled) {
-                state.letterSwap.snapTo(1f)
-            } else {
-                state.letterSwap.snapTo(0f)
-                state.letterSwap.animateTo(
-                    1f,
-                    tween(V2Motion.pressDurationMs, easing = V2Motion.smallStateEasing),
-                )
+            val fraction = state.letterSwap.value
+            when {
+                disabled -> {
+                    state.previousLetter = shown
+                    state.displayedLetter = active
+                    state.letterSwap.snapTo(1f)
+                }
+                // Settled: start the usual outgoing/incoming slide.
+                fraction >= 0.999f -> {
+                    state.previousLetter = shown
+                    state.displayedLetter = active
+                    state.letterSwap.snapTo(0f)
+                    state.letterSwap.animateTo(
+                        1f,
+                        tween(V2Motion.pressDurationMs, easing = V2Motion.smallStateEasing),
+                    )
+                }
+                // Still swapping: keep the letter the eye already sees and retarget from here.
+                fraction < 0.5f -> {
+                    state.displayedLetter = active
+                    state.letterSwap.animateTo(
+                        1f,
+                        tween(V2Motion.pressDurationMs, easing = V2Motion.smallStateEasing),
+                    )
+                }
+                else -> {
+                    state.previousLetter = shown
+                    state.displayedLetter = active
+                    state.letterSwap.snapTo(1f - fraction)
+                    state.letterSwap.animateTo(
+                        1f,
+                        tween(V2Motion.pressDurationMs, easing = V2Motion.smallStateEasing),
+                    )
+                }
             }
+        } else if (!disabled && state.letterSwap.value < 0.999f) {
+            state.letterSwap.animateTo(
+                1f,
+                tween(V2Motion.pressDurationMs, easing = V2Motion.smallStateEasing),
+            )
         }
     }
 
@@ -207,7 +244,12 @@ fun V2AZRail(
         }
     }
 
-    Box(modifier = modifier.width(90.dp).height(railHeight)) {
+    Box(
+        modifier = modifier
+            .width(90.dp)
+            .height(railHeight)
+            .semantics { contentDescription = railDescription },
+    ) {
         if (state.displayedLetter != null) {
             Box(
                 modifier = Modifier
@@ -260,8 +302,9 @@ fun V2AZRail(
         val currentHaptic by rememberUpdatedState(haptic)
         var columnModifier = Modifier
             .align(Alignment.TopEnd)
-            .width(20.dp)
+            .width(RailHitWidth)
             .height(railHeight)
+            .selectableGroup()
         if (onTouchChange != null) {
             columnModifier = columnModifier
                 .onSizeChanged { size -> railHeightPx = size.height }
@@ -305,10 +348,11 @@ fun V2AZRail(
                 val isActive = active != null && letter.uppercaseChar() == active
                 val description = letterDescription?.invoke(letter)
                 val progress = letterProgress[index]
-                var itemModifier = Modifier.size(width = 20.dp, height = itemHeight)
+                var itemModifier = Modifier.size(width = RailHitWidth, height = itemHeight)
                 itemModifier = if (description != null) {
                     itemModifier.clearAndSetSemantics {
                         contentDescription = description
+                        selected = isActive
                         role = Role.Button
                         onClick(label = description) {
                             currentOnSelect(letter)
@@ -316,34 +360,45 @@ fun V2AZRail(
                         }
                     }
                 } else {
-                    itemModifier.clickable(role = Role.Button, onClick = { currentOnSelect(letter) })
+                    itemModifier.selectable(
+                        selected = isActive,
+                        role = Role.Button,
+                        onClick = { currentOnSelect(letter) },
+                    )
                 }
                 Box(
-                    modifier = itemModifier.graphicsLayer {
-                        val p = progress.value
-                        val scale = 1f + (RailActiveScale - 1f) * p
-                        scaleX = scale
-                        scaleY = scale
-                    },
-                    contentAlignment = Alignment.Center,
+                    modifier = itemModifier,
+                    contentAlignment = Alignment.CenterEnd,
                 ) {
-                    Text(
-                        text = letter.uppercase(),
-                        style = typography.railLetter,
-                        color = colors.text2,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                    )
-                    Text(
-                        text = letter.uppercase(),
-                        style = typography.railLetter,
-                        color = colors.accent,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
+                    Box(
                         modifier = Modifier
-                            .graphicsLayer { alpha = progress.value }
-                            .clearAndSetSemantics {},
-                    )
+                            .size(width = V2Spacing.alphabetRailWidth, height = itemHeight)
+                            .graphicsLayer {
+                                val p = progress.value
+                                val scale = 1f + (RailActiveScale - 1f) * p
+                                scaleX = scale
+                                scaleY = scale
+                            },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = letter.uppercase(),
+                            style = typography.railLetter,
+                            color = colors.text2,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = letter.uppercase(),
+                            style = typography.railLetter,
+                            color = colors.accent,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .graphicsLayer { alpha = progress.value }
+                                .clearAndSetSemantics {},
+                        )
+                    }
                 }
             }
         }

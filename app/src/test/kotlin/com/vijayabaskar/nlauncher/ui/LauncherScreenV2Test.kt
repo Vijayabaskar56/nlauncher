@@ -114,11 +114,11 @@ class LauncherScreenV2Test {
         rule.onAllNodesWithContentDescription("Assistant mark").assertCountEquals(0)
         rule.onAllNodesWithContentDescription("Settings").assertCountEquals(0)
         rule.onNodeWithContentDescription("More options").performClick()
-        rule.onNodeWithText("Settings").performClick()
+        rule.onNodeWithContentDescription("Settings").performClick()
         assertTrue(settingsOpened)
 
         rule.onNodeWithContentDescription("More options").performClick()
-        rule.onNodeWithText("All apps").performClick()
+        rule.onNodeWithContentDescription("All apps").performClick()
         assertTrue(allAppsOpened)
     }
 

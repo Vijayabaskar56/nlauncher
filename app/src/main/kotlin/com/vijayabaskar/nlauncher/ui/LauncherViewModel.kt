@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.vijayabaskar.nlauncher.apps.AppRepository
@@ -45,7 +46,11 @@ import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.settingsearch.SettingTarget
 import com.vijayabaskar.nlauncher.settingsearch.SettingsCatalog
 import com.vijayabaskar.nlauncher.system.SystemActions
+import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.theme.metricsFor
+import com.vijayabaskar.nlauncher.theme.paletteIdFor
+import com.vijayabaskar.nlauncher.theme.resolvePalette
+import com.vijayabaskar.nlauncher.theme.resolveTokens
 import com.vijayabaskar.nlauncher.usage.DataStoreUsageRepository
 import com.vijayabaskar.nlauncher.usage.UsageRepository
 import java.time.LocalDate
@@ -322,20 +327,20 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     /** Starts the search chain once, after Home's first frame. */
-    fun warmSearch() = warmSearch(style = null, rowIconSizePx = 0, gridIconSizePx = 0)
+    fun warmSearch() = warmSearch(rowIconSizePx = 0, gridIconSizePx = 0)
 
     /**
      * Warms what Home and Search need once Home's first frame is drawn: the dock and current page
      * at the grid's icon size first, then the rest of the grid, then the row-size icons. Warms
      * again, cancelling the previous warm-up, whenever the icon style, the icon sizes or the
-     * installed app set change. The sections that back Search warm once. [style] and the sizes
-     * come from the screen drawing Home; when omitted they fall back to stored settings and
-     * densities computed here.
+     * installed app set change. The sections that back Search warm once. The icon style is
+     * derived from the current settings on every emission, so palette changes never warm under
+     * an old style; the sizes fall back to stored settings and densities computed here.
      */
-    fun warmSearch(style: IconStyle?, rowIconSizePx: Int, gridIconSizePx: Int) {
+    fun warmSearch(rowIconSizePx: Int, gridIconSizePx: Int) {
         if (warmStarted) return
         warmStarted = true
-        val initialStyle = style
+        val context = getApplication<Application>()
         viewModelScope.launch {
             iconSource.trimDiskCache()
             combine(
@@ -346,8 +351,19 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 // every drag and Home edit, so this must not parse or sort on the UI thread.
                 .flowOn(Dispatchers.Default)
                 .collect { (currentSettings, installed) ->
-                    val iconStyle = initialStyle?.copy(settings = currentSettings.icons)
-                        ?: IconStyle(settings = currentSettings.icons)
+                    val theme = currentSettings.theme
+                    val palette = resolvePalette(
+                        context = context,
+                        paletteId = paletteIdFor(theme, isDark = true),
+                        customPalettes = theme.customPalettes,
+                        isDark = true,
+                    )
+                    val colors = resolveTokens(palette, theme, isDark = true, surface = V2Surface.Launcher).colors
+                    val iconStyle = IconStyle(
+                        settings = currentSettings.icons,
+                        themedBackgroundArgb = colors.backgroundSecondary.toArgb(),
+                        themedForegroundArgb = colors.accent.toArgb(),
+                    )
                     val density = getApplication<Application>().resources.displayMetrics.density
                     val gridSizePx = (gridIconSizeDp(currentSettings.home) * density).roundToInt()
                         .takeIf { size -> size > 0 } ?: gridIconSizePx

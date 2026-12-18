@@ -95,13 +95,17 @@ fun addTypedTags(current: List<String>, typed: String, commitAll: Boolean): TagI
     return TagInput(tags = cleanTags(current + finished), remainder = remainder)
 }
 
+/** Longest tag kept or created; stops a long word making a chip wider than the sheet. */
+const val MAX_TAG_LENGTH = 40
+
 /**
- * Tags as they are stored: trimmed, never blank, and never repeated. Two tags that differ only in
- * case are the same tag, since search ignores case; the first one keeps its spelling.
+ * Tags as they are stored: trimmed, capped at [MAX_TAG_LENGTH], never blank, and never repeated.
+ * Two tags that differ only in case are the same tag, since search ignores case; the first one
+ * keeps its spelling.
  */
 fun cleanTags(tags: List<String>): List<String> =
     tags.asSequence()
-        .map { tag -> tag.trim() }
+        .map { tag -> tag.trim().take(MAX_TAG_LENGTH).trim() }
         .filter { tag -> tag.isNotEmpty() }
         .distinctBy { tag -> tag.lowercase(Locale.ROOT) }
         .toList()

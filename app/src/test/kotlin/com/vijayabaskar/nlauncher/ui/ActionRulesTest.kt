@@ -132,4 +132,11 @@ class ActionRulesTest {
     fun cleanTags_trimsDropsBlanksAndRepeats() {
         assertEquals(listOf("Mail", "chat"), cleanTags(listOf(" Mail ", "", "  ", "mail", "chat", "CHAT")))
     }
+
+    @Test
+    fun cleanTags_capsOverlongTags() {
+        val long = "a".repeat(60)
+        assertEquals(listOf("a".repeat(MAX_TAG_LENGTH)), cleanTags(listOf(long)))
+        assertEquals(listOf("work"), addTypedTags(emptyList(), " work,", commitAll = false).tags)
+    }
 }

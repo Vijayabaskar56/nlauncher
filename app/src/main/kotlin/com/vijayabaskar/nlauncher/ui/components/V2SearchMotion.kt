@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
@@ -65,9 +66,10 @@ fun rememberV2EnterOnce(): V2EnterOnce = remember { V2EnterOnce() }
 // ---------------------------------------------------------------------------------------------
 
 /**
- * Pops the element with a short spring when [key] changes non-null, or when it first composes with
- * a non-null key. The scale is read only in the graphics layer, so no recomposition happens per
- * frame. Interrupting mid-pop retargets the same [Animatable] from its current value.
+ * Pops the element once when it first appears with a non-null [key] (null -> non-null), never on
+ * every label change: keyboard-driven labels change on almost every keystroke, so they get no
+ * per-key pop. The scale is read only in the graphics layer, and a disabled animation or a key
+ * becoming null snaps straight to rest. Retargeting mid-pop continues from the current value.
  */
 @Composable
 fun Modifier.v2PopOnChange(
@@ -75,25 +77,22 @@ fun Modifier.v2PopOnChange(
     enabled: Boolean = true,
 ): Modifier {
     val disabled = rememberAnimationsDisabled()
-    val active = enabled && !disabled && key != null
+    val active = enabled && !disabled
+    val present = key != null
     val scale = remember { Animatable(1f) }
-    var lastKey by remember { mutableStateOf<Any?>(null) }
-    LaunchedEffect(key, active) {
-        if (!active) {
-            lastKey = null
+    LaunchedEffect(present, active) {
+        if (!active || !present) {
             scale.snapTo(1f)
             return@LaunchedEffect
         }
-        if (key == lastKey) return@LaunchedEffect
-        lastKey = key
-        scale.snapTo(0.78f)
+        scale.animateTo(0.9f, tween(60, easing = V2Motion.smallStateEasing))
         scale.animateTo(
             targetValue = 1f,
             animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
         )
     }
     return graphicsLayer {
-        if (active) {
+        if (active && present) {
             scaleX = scale.value
             scaleY = scale.value
         }
@@ -180,6 +179,8 @@ fun Modifier.v2HighlightPlate(
     cornerRadius: Dp = V2Radii.row,
 ): Modifier {
     val colors = LauncherTheme.colors
+    val density = LocalDensity.current
+    val stroke = remember(density) { Stroke(width = with(density) { 1.dp.toPx() }) }
     return drawBehind {
         val alpha = state.alphaValue
         if (alpha <= 0f) return@drawBehind
@@ -204,7 +205,7 @@ fun Modifier.v2HighlightPlate(
             size = size,
             cornerRadius = radius,
             alpha = alpha,
-            style = Stroke(width = 1.dp.toPx()),
+            style = stroke,
         )
     }
 }

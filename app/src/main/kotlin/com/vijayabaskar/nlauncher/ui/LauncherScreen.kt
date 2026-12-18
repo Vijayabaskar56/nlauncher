@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
@@ -20,6 +21,8 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,12 +49,15 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.hintText
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -186,9 +192,13 @@ fun LauncherScreen(
     )
 
     val density = LocalDensity.current
-    val statusTop = statusBarInset ?: with(density) { WindowInsets.statusBars.getTop(this).toDp() }
+    val systemBars = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    val statusTop = statusBarInset ?: with(density) { systemBars.getTop(this).toDp() }
     val imeBottom = imeInset ?: with(density) { WindowInsets.ime.getBottom(this).toDp() }
-    val navBottom = navigationBarInset ?: with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
+    val navBottom = navigationBarInset ?: with(density) { systemBars.getBottom(this).toDp() }
+    val sideInset = with(density) {
+        maxOf(systemBars.getLeft(this, LayoutDirection.Ltr), systemBars.getRight(this, LayoutDirection.Ltr)).toDp()
+    }
     val bottomMargin = maxOf(imeBottom, navBottom)
     val bottomPadding = if (imeBottom > 0.dp) V2Spacing.cardGap else 0.dp
     val pillMode = when {
@@ -218,6 +228,7 @@ fun LauncherScreen(
     }
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
+    val animationsOff = rememberAnimationsDisabled()
     val appRowOffsets = remember { mutableStateMapOf<String, Int>() }
     val railScrollJob = remember { mutableStateOf<Job?>(null) }
     val railNearThresholdPx = with(density) { V2Spacing.railNearThreshold.toPx() }
@@ -232,7 +243,8 @@ fun LauncherScreen(
         val offset = appRowOffsets[result.id] ?: return
         railScrollJob.value?.cancel()
         railScrollJob.value = scope.launch {
-            if (kotlin.math.abs(offset - scrollState.value) <= railNearThresholdPx) {
+            val nearby = kotlin.math.abs(offset - scrollState.value) <= railNearThresholdPx
+            if (nearby && !animationsOff) {
                 scrollState.animateScrollTo(offset, tween(V2Motion.pageChangeMs, easing = V2Motion.pageChangeEasing))
             } else {
                 scrollState.scrollTo(offset)
@@ -272,6 +284,7 @@ fun LauncherScreen(
         topInset = statusTop,
         bottomMargin = bottomMargin,
         bottomPadding = bottomPadding,
+        horizontalInset = sideInset,
         railWidth = if (railContent != null) V2Spacing.alphabetRailWidth else 0.dp,
         autoScrollKey = query,
         scrollToBottom = query.isNotBlank(),
@@ -295,6 +308,7 @@ fun LauncherScreen(
             )
         } else {
             TypedQueryContent(
+                query = query,
                 sections = sections,
                 highlighted = highlighted,
                 icons = icons,
@@ -410,6 +424,7 @@ private fun ColumnScope.BlankQueryContent(
 
 @Composable
 private fun ColumnScope.TypedQueryContent(
+    query: String,
     sections: List<ResultSection>,
     highlighted: LauncherResult?,
     icons: RowIcons,
@@ -468,7 +483,9 @@ private fun ColumnScope.TypedQueryContent(
             V2SectionLabelRow(
                 title = stringResource(R.string.launcher_section_results),
                 meta = stringResource(R.string.launcher_section_results_meta, results.results.size),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { liveRegion = LiveRegionMode.Polite },
             )
             results.results.reversed().forEach { result ->
                 ProductionResultRow(
@@ -520,6 +537,16 @@ private fun ColumnScope.TypedQueryContent(
                     )
                 }
             }
+        }
+        if (web == null && results == null && answer == null) {
+            Text(
+                text = stringResource(R.string.launcher_no_results, query),
+                style = LauncherTheme.typography.body,
+                color = LauncherTheme.colors.text2,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = V2Spacing.cardGap, vertical = V2Spacing.cardGap),
+            )
         }
     }
 }
@@ -587,6 +614,8 @@ internal fun ProductionResultRow(
     val dragGuard = remember { DragSlopGuard() }
     val liftState = rememberV2LiftState()
     val scope = rememberCoroutineScope()
+    val animationsDisabled = rememberAnimationsDisabled()
+    var liftJob by remember { mutableStateOf<Job?>(null) }
     val shape = LauncherTheme.shapes.row
     Box(
         modifier = modifier
@@ -613,11 +642,11 @@ internal fun ProductionResultRow(
                 onClickLabel = openLabel,
                 onLongClickLabel = actionsLabel,
                 onLongClick = {
-                    scope.launch {
-                        liftState.animateLifted(true)
+                    liftJob?.cancel()
+                    liftJob = scope.launch {
+                        liftState.animateLifted(true, animationsDisabled)
                         onShowActions(result)
-                        delay(120L)
-                        liftState.animateLifted(false)
+                        liftState.animateLifted(false, animationsDisabled)
                     }
                 },
                 onClick = { if (!dragGuard.dragged) onLaunch(result) },
@@ -693,6 +722,8 @@ private fun ProductionAnswerCard(
     val dragGuard = remember { DragSlopGuard() }
     val liftState = rememberV2LiftState()
     val scope = rememberCoroutineScope()
+    val animationsDisabled = rememberAnimationsDisabled()
+    var liftJob by remember { mutableStateOf<Job?>(null) }
     val shape = LauncherTheme.shapes.card
     val expression = when (command) {
         is Calculation -> command.expression
@@ -729,11 +760,11 @@ private fun ProductionAnswerCard(
                 onClickLabel = openLabel,
                 onLongClickLabel = actionsLabel,
                 onLongClick = {
-                    scope.launch {
-                        liftState.animateLifted(true)
+                    liftJob?.cancel()
+                    liftJob = scope.launch {
+                        liftState.animateLifted(true, animationsDisabled)
                         onShowActions(result)
-                        delay(120L)
-                        liftState.animateLifted(false)
+                        liftState.animateLifted(false, animationsDisabled)
                     }
                 },
                 onClick = { if (!dragGuard.dragged) onLaunch(result) },
