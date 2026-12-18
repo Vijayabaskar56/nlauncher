@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -44,6 +45,7 @@ import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.theme.LocalBackdropBlurred
 import com.vijayabaskar.nlauncher.theme.WallpaperBlurEffect
 import com.vijayabaskar.nlauncher.theme.searchBackdropBlurDp
+import com.vijayabaskar.nlauncher.ui.AllAppsScreenV2
 import com.vijayabaskar.nlauncher.ui.AppCustomizeSheet
 import com.vijayabaskar.nlauncher.ui.AppResult
 import com.vijayabaskar.nlauncher.ui.LauncherResult
@@ -51,6 +53,8 @@ import com.vijayabaskar.nlauncher.ui.LauncherScreen
 import com.vijayabaskar.nlauncher.ui.LauncherViewModel
 import com.vijayabaskar.nlauncher.ui.ResultActionPanel
 import com.vijayabaskar.nlauncher.ui.RowIcons
+import com.vijayabaskar.nlauncher.ui.SearchPanel
+import com.vijayabaskar.nlauncher.ui.SearchTagsScreenV2
 import com.vijayabaskar.nlauncher.ui.Surface
 import com.vijayabaskar.nlauncher.ui.appIsOnHome
 import com.vijayabaskar.nlauncher.ui.gridIconSizeDp
@@ -363,19 +367,64 @@ private fun Launcher(viewModel: LauncherViewModel, settings: LauncherSettings) {
 
     val badges by NotificationState.badges.collectAsStateWithLifecycle()
     val showBadges = settings.home.showBadges
+    val badgeCount: (LauncherResult) -> Int = { result -> if (showBadges) badges.countFor(result) else 0 }
 
-    LauncherScreen(
-        query = viewModel.query,
-        sections = sections,
-        onQueryChange = viewModel::onQueryChange,
-        onLaunch = viewModel::launch,
-        icons = rowIcons,
-        iconStyleKey = iconReloadKey,
-        onOpenSettings = { viewModel.openSettings() },
-        onShowActions = viewModel::showActions,
-        onClose = viewModel::closeSearch,
-        badgeCount = { result -> if (showBadges) badges.countFor(result) else 0 },
-    )
+    when (viewModel.searchPanel) {
+        SearchPanel.Search -> LauncherScreen(
+            query = viewModel.query,
+            sections = sections,
+            onQueryChange = viewModel::onQueryChange,
+            onLaunch = viewModel::launch,
+            icons = rowIcons,
+            iconStyleKey = iconReloadKey,
+            onOpenSettings = { viewModel.openSettings() },
+            onShowActions = viewModel::showActions,
+            onClose = viewModel::closeSearch,
+            badgeCount = badgeCount,
+            onOpenAllApps = viewModel::openAllApps,
+        )
+        SearchPanel.AllApps -> {
+            val apps by viewModel.apps.collectAsStateWithLifecycle()
+            val appTags = settings.appTags
+            val tags = appTags.values.flatten().distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
+            BackHandler(onBack = viewModel::closeSearchPanel)
+            AllAppsScreenV2(
+                apps = apps.map(::AppResult),
+                tags = tags,
+                appTags = appTags,
+                icons = rowIcons,
+                iconStyleKey = iconReloadKey,
+                badgeCount = badgeCount,
+                onLaunch = viewModel::launch,
+                onShowActions = viewModel::showActions,
+                onEditTags = viewModel::openTags,
+                onOpenSettings = { viewModel.openSettings() },
+                onOpenSearch = viewModel::closeSearchPanel,
+            )
+        }
+        SearchPanel.Tags -> {
+            val apps by viewModel.apps.collectAsStateWithLifecycle()
+            val appTags = settings.appTags
+            val tagOrder = appTags.values.flatten().distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
+            val favorites = settings.favoriteApps.mapNotNull { id -> apps.firstOrNull { app -> app.id == id } }.map(::AppResult)
+            val tagApps = tagOrder.associateWith { tag ->
+                apps.filter { app -> appTags[app.id].orEmpty().any { value -> value.equals(tag, ignoreCase = true) } }.map(::AppResult)
+            }
+            BackHandler(onBack = viewModel::closeSearchPanel)
+            SearchTagsScreenV2(
+                favorites = favorites,
+                tagApps = tagApps,
+                icons = rowIcons,
+                iconStyleKey = iconReloadKey,
+                badgeCount = badgeCount,
+                onLaunch = viewModel::launch,
+                onEditTags = {},
+                onOpenSettings = { viewModel.openSettings() },
+                onOpenSearch = viewModel::closeSearchPanel,
+                showEditTags = false,
+            )
+        }
+    }
 
     viewModel.actionTarget?.let { target ->
         val targetAppId = (target as? AppResult)?.app?.id

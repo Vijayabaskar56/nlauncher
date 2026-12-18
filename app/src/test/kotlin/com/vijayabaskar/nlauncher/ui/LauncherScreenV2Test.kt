@@ -11,7 +11,9 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import org.junit.Assert.assertTrue
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.settingsearch.SettingCategory
@@ -79,6 +81,32 @@ class LauncherScreenV2Test {
                 node.config.contains(SemanticsProperties.HintText)
             },
         ).assertExists()
+    }
+
+    @Test
+    fun thePillLeadingMarkOpensSettingsAndTheLensOpensAllApps() {
+        var settingsOpened = false
+        var allAppsOpened = false
+        rule.setContent {
+            NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+                LauncherScreen(
+                    query = "",
+                    sections = emptyList(),
+                    onQueryChange = {},
+                    onLaunch = {},
+                    icons = emptyIcons,
+                    iconStyleKey = 0,
+                    onOpenSettings = { settingsOpened = true },
+                    onShowActions = {},
+                    onClose = {},
+                    onOpenAllApps = { allAppsOpened = true },
+                )
+            }
+        }
+        rule.onNodeWithContentDescription("Settings").performClick()
+        rule.onNodeWithContentDescription("All apps").performClick()
+        assertTrue(settingsOpened)
+        assertTrue(allAppsOpened)
     }
 
     @Test

@@ -115,6 +115,7 @@ fun LauncherScreen(
     onShowActions: (LauncherResult) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenAllApps: () -> Unit = {},
     /** How many notifications a row's app is showing; 0 draws no badge. */
     badgeCount: (LauncherResult) -> Int = { 0 },
 ) {
@@ -136,6 +137,8 @@ fun LauncherScreen(
     val launchTarget = launchTarget(topResults)
     val highlighted = highlightedResult(query, topResults)
     val searchLabel = stringResource(R.string.launcher_search_label)
+    val settingsLabel = stringResource(R.string.launcher_settings)
+    val allAppsLabel = stringResource(R.string.launcher_title_all_apps)
     val placeholder = stringResource(R.string.launcher_search_placeholder)
     val actionLabel = enterActionLabel(launchTarget)
     val enterDescription = launchTarget?.let { result -> launchDescription(result) }
@@ -209,6 +212,12 @@ fun LauncherScreen(
         onQueryChange = onQueryChange,
         onEnter = { launchTarget?.let(onLaunch) },
         onGo = { launchTarget?.let(onLaunch) },
+        onTrailingClick = if (query.isBlank()) onOpenAllApps else null,
+        markGlyph = V2Glyphs.Settings,
+        markContentDescription = settingsLabel,
+        onMarkClick = onOpenSettings,
+        trailingGlyph = if (query.isBlank()) V2Glyphs.Grid else V2Glyphs.Mic,
+        trailingContentDescription = if (query.isBlank()) allAppsLabel else null,
         fieldModifier = Modifier
             .focusRequester(focusRequester)
             .semantics { hintText = searchLabel },
