@@ -87,3 +87,47 @@ fun SearchEmptyFixture() {
         }
     }
 }
+
+@Composable
+fun SearchResultsFixture() {
+    LaunchTheme {
+        SearchSurfaceV2(
+            query = "ch",
+            mode = V2AskPillMode.Typing,
+            placeholder = "Search or ask",
+            actionLabel = "Open Chrome",
+            onQueryChange = null,
+            bottomMargin = 230.dp,
+            keyboard = { V2Keyboard() },
+        ) {
+            V2SectionLabelRow("Ask", modifier = Modifier.fillMaxWidth())
+            FixtureRow(
+                "Ask “ch”",
+                subtitle = "Answered on this phone",
+                kind = "Assistant",
+                mark = true,
+            )
+            FixtureRow(
+                "Search the web for “ch”",
+                kind = "Web",
+                glyph = V2Glyphs.Search,
+            )
+            V2SectionLabelRow(
+                "Results",
+                meta = "6 matches · best at the bottom",
+                modifier = Modifier.fillMaxWidth(),
+            )
+            FixtureRow("Charging", subtitle = "Battery", kind = "Setting", glyph = V2Glyphs.Charging)
+            FixtureRow("New incognito tab", subtitle = "Chrome", kind = "Shortcut", glyph = V2Glyphs.Incognito)
+            FixtureRow("Chromecast", subtitle = "Connected devices", kind = "Setting", glyph = V2Glyphs.Chromecast)
+            FixtureRow(
+                "Chloe Martin",
+                subtitle = "Mobile · last called Tuesday",
+                kind = "Contact",
+                glyph = V2Glyphs.Contact,
+            )
+            FixtureRow("Chess", kind = "App", glyph = V2Glyphs.Chess)
+            FixtureRow("Chrome", glyph = V2Glyphs.Chrome, topHit = true)
+        }
+    }
+}

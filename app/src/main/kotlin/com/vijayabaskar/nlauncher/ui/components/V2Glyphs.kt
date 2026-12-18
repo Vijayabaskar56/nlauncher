@@ -371,6 +371,29 @@ object V2Glyphs {
         moveTo(5f, 11f); lineTo(5f, 20f); lineTo(19f, 20f); lineTo(19f, 11f)
         moveTo(10f, 20f); lineTo(10f, 15f); lineTo(14f, 15f); lineTo(14f, 20f)
     }
+
+    val Charging: ImageVector = v2Glyph("charging") {
+        moveTo(8f, 4f); lineTo(15f, 4f); lineTo(15f, 8f); lineTo(17f, 8f)
+        lineTo(17f, 20f); lineTo(7f, 20f); lineTo(7f, 8f); lineTo(8f, 8f); close()
+        moveTo(12.5f, 9f); lineTo(10.5f, 13f); lineTo(13.5f, 13f); lineTo(11.5f, 18f)
+    }
+
+    val Incognito: ImageVector = v2Glyph("incognito") {
+        moveTo(4f, 10f); lineTo(20f, 10f)
+        moveTo(7f, 10f); curveTo(8f, 6f, 16f, 6f, 17f, 10f)
+        moveTo(7f, 15.5f); arcToRelative(2.5f, 2.5f, 0f, true, true, 0f, 5f)
+        arcToRelative(2.5f, 2.5f, 0f, true, true, 0f, -5f)
+        moveTo(17f, 15.5f); arcToRelative(2.5f, 2.5f, 0f, true, true, 0f, 5f)
+        arcToRelative(2.5f, 2.5f, 0f, true, true, 0f, -5f)
+        moveTo(9.5f, 18f); lineTo(14.5f, 18f)
+    }
+
+    val Chess: ImageVector = v2Glyph("chess") {
+        moveTo(7f, 20f); lineTo(17f, 20f)
+        moveTo(8f, 17f); lineTo(16f, 17f); lineTo(16f, 11f); lineTo(8f, 11f); close()
+        moveTo(6f, 11f); lineTo(18f, 11f); lineTo(16f, 8f); lineTo(8f, 8f); close()
+        moveTo(9f, 8f); lineTo(12f, 4f); lineTo(15f, 8f)
+    }
 }
 
 /** Draws one of the bundled v2 glyphs in [tint]. */
