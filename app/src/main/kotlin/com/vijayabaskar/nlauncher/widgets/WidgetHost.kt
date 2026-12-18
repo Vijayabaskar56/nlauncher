@@ -7,6 +7,8 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Bundle
@@ -16,6 +18,8 @@ import android.os.UserManager
 import android.util.SizeF
 import android.view.ViewGroup
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
 
 /** The launcher's host id with the system. Any constant works; it only has to stay the same. */
@@ -80,6 +84,15 @@ class WidgetHost(private val activity: Activity) {
         val view = views.getOrPut(appWidgetId) { appWidgetHost.createView(activity, appWidgetId, info) }
         (view.parent as? ViewGroup)?.removeView(view)
         return view
+    }
+
+    /** A bitmap of the widget view as it is drawn now, for the raised copy under its long-press menu. */
+    fun snapshot(appWidgetId: Int): ImageBitmap? {
+        val view = views[appWidgetId] ?: return null
+        if (view.width <= 0 || view.height <= 0) return null
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        return bitmap.asImageBitmap()
     }
 
     /** Tells the widget how much room it has, so it lays itself out for it. Repeats are dropped. */

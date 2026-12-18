@@ -32,6 +32,7 @@ import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.HomeTile
+import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.settings.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.settings.TileKind
@@ -178,11 +179,12 @@ private fun folderTile(id: String, title: String, page: Int, x: Int, y: Int, lab
     folder = HomeFolder(id = id, title = title, appIds = labels.map { label -> app(label).id }),
 )
 
-private fun productionHome(): HomeSettings = HomeSettings(
+private fun productionHome(widgets: List<PlacedWidget> = emptyList()): HomeSettings = HomeSettings(
     showClock = true,
     showMedia = true,
     pageCount = 3,
     layout = HomeLayout(columns = 4, rows = 5, iconScalePercent = 100, showLabels = false),
+    widgets = widgets,
     tiles = listOf(
         folderTile("work", "Work", page = 0, x = 0, y = 2, labels = FolderLabels),
         appTile("Chrome", page = 0, x = 1, y = 2),
@@ -210,8 +212,12 @@ private fun ProductionLauncherFrame(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun ProductionHome(openFolderId: String? = null, onOpenFolder: (String?) -> Unit = {}) {
-    val home = productionHome()
+private fun ProductionHome(
+    openFolderId: String? = null,
+    onOpenFolder: (String?) -> Unit = {},
+    widgets: List<PlacedWidget> = emptyList(),
+) {
+    val home = productionHome(widgets)
     ProductionLauncherFrame {
         HomeScreen(
             home = home,
@@ -267,6 +273,25 @@ fun ProductionFolderOpenFixture() {
     ProductionHome(openFolderId = openFolderId, onOpenFolder = { openFolderId = it })
 }
 
+/** The shipped Home with one widget placed on page 0, for its long-press menu. */
+@Composable
+fun ProductionHomeWidgetFixture() {
+    ProductionHome(
+        widgets = listOf(
+            PlacedWidget(
+                appWidgetId = 99,
+                provider = "com.example.widget/.ClockWidget",
+                heightDp = 176,
+                page = 0,
+                x = 1,
+                y = 3,
+                spanX = 2,
+                spanY = 2,
+            ),
+        ),
+    )
+}
+
 /** Taps the page's Work folder tile to open it. */
 fun openWorkFolder(rule: ComposeContentTestRule) {
     rule.onNodeWithContentDescription("Work").performTouchInput { click() }
@@ -280,6 +305,12 @@ fun openEditMode(rule: ComposeContentTestRule) {
     rule.onNodeWithText("Edit Home").performClick()
     rule.waitForIdle()
     rule.onNodeWithContentDescription("Work").performClick()
+    rule.waitForIdle()
+}
+
+/** Long-presses the page's widget to open its raised menu beside it. */
+fun openWidgetMenu(rule: ComposeContentTestRule) {
+    rule.onNodeWithContentDescription("Widget").performTouchInput { longClick() }
     rule.waitForIdle()
 }
 

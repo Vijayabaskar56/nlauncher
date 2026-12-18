@@ -1,6 +1,8 @@
 package com.vijayabaskar.nlauncher.v2
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -77,6 +79,33 @@ class V2ScreenshotTest {
             screen = "home-long-press-prod",
             interact = { openTileMenu(this) },
         ) { ProductionHomeLongPressFixture() }
+    }
+
+    @Test
+    fun homePillOverflowProduction() {
+        V2Screenshot.capture(rule = composeRule, screen = "home-pill-overflow-production") {
+            ProductionHomeFixture()
+        }
+    }
+
+    @Test
+    fun homeOverflowMenuProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "home-overflow-menu-production",
+            interact = {
+                onNodeWithContentDescription("More options").performClick()
+            },
+        ) { ProductionHomeFixture() }
+    }
+
+    @Test
+    fun homeWidgetLongPressProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "home-widget-long-press-production",
+            interact = { openWidgetMenu(this) },
+        ) { ProductionHomeWidgetFixture() }
     }
 
     @Test
@@ -240,6 +269,33 @@ class V2ScreenshotTest {
     }
 
     @Test
+    fun searchOverflowMenuProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-overflow-menu-production",
+            wallpaper = true,
+            blurredWallpaper = true,
+            interact = {
+                onNodeWithContentDescription("More options").performClick()
+            },
+        ) {
+            SearchEmptyProductionFixture()
+        }
+    }
+
+    @Test
+    fun searchRowsKindSubtitlesProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-rows-kind-subtitles-production",
+            wallpaper = true,
+            blurredWallpaper = true,
+        ) {
+            SearchResultsProductionFixture()
+        }
+    }
+
+    @Test
     fun searchCalculatorProduction() {
         V2Screenshot.capture(
             rule = composeRule,
@@ -284,6 +340,30 @@ class V2ScreenshotTest {
             blurredWallpaper = true,
         ) {
             AllAppsProductionFixture()
+        }
+    }
+
+    @Test
+    fun allAppsListProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "all-apps-list-production",
+            wallpaper = true,
+            blurredWallpaper = true,
+        ) {
+            AllAppsProductionFixture()
+        }
+    }
+
+    @Test
+    fun allAppsGridProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "all-apps-grid-production",
+            wallpaper = true,
+            blurredWallpaper = true,
+        ) {
+            AllAppsGridProductionFixture()
         }
     }
 

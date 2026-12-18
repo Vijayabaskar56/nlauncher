@@ -606,33 +606,34 @@ internal fun AllAppsScreenV2(
         if (layout == AllAppsLayout.Grid) {
             letterGroups.forEach { (letter, letterApps) ->
                 V2LetterHeader(letter)
-                Column(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = V2Spacing.gridGap),
-                    verticalArrangement = Arrangement.spacedBy(V2Spacing.gridGap),
-                ) {
-                    letterApps.chunked(AllAppsGridColumns).forEach { rowApps ->
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                            rowApps.forEach { result ->
-                                Box(
-                                    modifier = Modifier.weight(1f),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    AllAppsGridCell(
-                                        result = result,
-                                        icons = icons,
-                                        iconStyleKey = iconStyleKey,
-                                        badgeCount = badgeCount(result),
-                                        onLaunch = onLaunch,
-                                        onShowActions = onShowActions,
-                                        modifier = Modifier.onGloballyPositioned { coordinates ->
-                                            rowOffsets[result.id] = coordinates.positionInParent().y.toInt()
-                                        },
-                                    )
-                                }
+                letterApps.chunked(AllAppsGridColumns).forEach { rowApps ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = V2Spacing.gridGap)
+                            .onGloballyPositioned { coordinates ->
+                                val top = coordinates.positionInParent().y.toInt()
+                                rowApps.forEach { result -> rowOffsets[result.id] = top }
+                            },
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        rowApps.forEach { result ->
+                            Box(
+                                modifier = Modifier.weight(1f),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                AllAppsGridCell(
+                                    result = result,
+                                    icons = icons,
+                                    iconStyleKey = iconStyleKey,
+                                    badgeCount = badgeCount(result),
+                                    onLaunch = onLaunch,
+                                    onShowActions = onShowActions,
+                                )
                             }
-                            repeat(AllAppsGridColumns - rowApps.size) {
-                                Spacer(Modifier.weight(1f))
-                            }
+                        }
+                        repeat(AllAppsGridColumns - rowApps.size) {
+                            Spacer(Modifier.weight(1f))
                         }
                     }
                 }

@@ -109,6 +109,7 @@ import com.vijayabaskar.nlauncher.ui.GlyphSize
 import com.vijayabaskar.nlauncher.ui.LauncherGlyphs
 import com.vijayabaskar.nlauncher.ui.selectionIndication
 import com.vijayabaskar.nlauncher.ui.uninstallAction
+import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -176,6 +177,8 @@ fun HomeScreen(
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val dragState = remember { HomeDragState() }
+    val widgetHost = LocalWidgetHost.current
+    val widgetPlaceholderLabel = stringResource(R.string.home_widget_placeholder)
     val pageCount = home.pageCount.coerceIn(1, HomeSettings.MAX_PAGES)
     var pendingPageIndex by remember { mutableStateOf<Int?>(null) }
     var pendingPageCommitted by remember { mutableStateOf(false) }
@@ -197,6 +200,9 @@ fun HomeScreen(
     var selectedKey by remember { mutableStateOf<HomeItemKey?>(null) }
     var tileMenuKey by remember { mutableStateOf<HomeItemKey?>(null) }
     var tileMenuLabel by remember { mutableStateOf("") }
+    var widgetMenuId by remember { mutableStateOf<Int?>(null) }
+    var widgetMenuLabel by remember { mutableStateOf("") }
+    var widgetMenuSnapshot by remember { mutableStateOf<ImageBitmap?>(null) }
     var overflowOpen by remember { mutableStateOf(false) }
     var overflowAnchor by remember { mutableStateOf<Rect?>(null) }
     val overflowActions = listOf(
@@ -217,7 +223,10 @@ fun HomeScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) resizeWidgetId = null
+            if (event == Lifecycle.Event.ON_STOP) {
+                resizeWidgetId = null
+                widgetMenuId = null
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -295,6 +304,7 @@ fun HomeScreen(
         }
         menuPage = null
         resizeWidgetId = null
+        widgetMenuId = null
         editing = false
         selectedKey = null
         tileMenuKey = null
@@ -670,6 +680,7 @@ fun HomeScreen(
     BackHandler(enabled = openFolderId != null) { onOpenFolder(null) }
     BackHandler(enabled = menuPage != null) { menuPage = null }
     BackHandler(enabled = resizeWidgetId != null) { resizeWidgetId = null }
+    BackHandler(enabled = widgetMenuId != null) { widgetMenuId = null }
     BackHandler(enabled = dragState.isDragging) { cancelDrag() }
     BackHandler(enabled = editing) {
         editing = false
@@ -747,7 +758,7 @@ fun HomeScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .homeBackdropBlur(openFolderId != null || tileMenuKey != null)
+                        .homeBackdropBlur(openFolderId != null || tileMenuKey != null || widgetMenuId != null)
                         .padding(top = HomeMetrics.topBand),
                 ) {
                     HorizontalPager(
@@ -808,8 +819,13 @@ fun HomeScreen(
                             tileGestureHandlers = tileHandlers,
                             widgetGestureHandlers = widgetHandlers,
                             resizeWidgetId = resizeWidgetId,
-                            onResizeRequested = { appWidgetId ->
-                                if (!dragState.isDragging) resizeWidgetId = appWidgetId
+                            onWidgetMenuRequested = { appWidgetId ->
+                                if (!dragState.isDragging) {
+                                    resizeWidgetId = null
+                                    widgetMenuId = appWidgetId
+                                    widgetMenuLabel = widgetHost?.labelFor(appWidgetId) ?: widgetPlaceholderLabel
+                                    widgetMenuSnapshot = widgetHost?.snapshot(appWidgetId)
+                                }
                             },
                             onResizeCommit = { appWidgetId, spanX, spanY ->
                                 onHomeChange { current ->
@@ -1093,6 +1109,32 @@ fun HomeScreen(
                         selectedKey = null
                     },
                     onDismiss = { menuPage = null },
+                )
+            }
+            val widgetMenuWidget = widgetMenuId?.let { id ->
+                home.widgets.firstOrNull { widget -> widget.appWidgetId == id }
+            }
+            if (widgetMenuWidget != null) {
+                val widgetLeft = HomeMetrics.padH.value + widgetMenuWidget.x * (metrics.cellWidth + metrics.gap)
+                val widgetTop = HomeMetrics.topBand.value + widgetMenuWidget.y * (metrics.cellHeight + metrics.gap)
+                HomeWidgetMenuOverlay(
+                    label = widgetMenuLabel,
+                    snapshot = widgetMenuSnapshot,
+                    widgetLeftDp = widgetLeft,
+                    widgetTopDp = widgetTop,
+                    widgetWidthDp = metrics.widgetWidth(widgetMenuWidget.spanX),
+                    widgetHeightDp = metrics.widgetHeight(widgetMenuWidget.spanY),
+                    screenWidthDp = maxWidth.value,
+                    screenHeightDp = maxHeight.value,
+                    onResize = {
+                        widgetMenuId = null
+                        resizeWidgetId = widgetMenuWidget.appWidgetId
+                    },
+                    onRemove = {
+                        widgetMenuId = null
+                        removeKey(HomeItemKey.Widget(widgetMenuWidget.appWidgetId))
+                    },
+                    onDismiss = { widgetMenuId = null },
                 )
             }
             V2OverflowMenuOverlay(

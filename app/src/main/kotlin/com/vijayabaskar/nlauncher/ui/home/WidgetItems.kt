@@ -16,6 +16,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
@@ -42,6 +43,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -76,7 +79,7 @@ internal fun WidgetCell(
     onDragMove: (windowPosition: Offset) -> Unit,
     onDragEnd: () -> Unit,
     onDragCancel: () -> Unit,
-    onResizeRequested: () -> Unit,
+    onMenuRequested: () -> Unit,
     modifier: Modifier = Modifier,
     canStartDrag: () -> Boolean = { true },
 ) {
@@ -87,7 +90,11 @@ internal fun WidgetCell(
             modifier = modifier
                 .fillMaxSize()
                 .clip(LauncherTheme.shapes.panel)
-                .background(LauncherTheme.colors.backgroundSecondary),
+                .background(LauncherTheme.colors.backgroundSecondary)
+                .pointerInput(widget.appWidgetId) {
+                    detectTapGestures(onLongPress = { onMenuRequested() })
+                }
+                .semantics { contentDescription = placeholderLabel },
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -111,7 +118,7 @@ internal fun WidgetCell(
     val currentOnDragMove by rememberUpdatedState(onDragMove)
     val currentOnDragEnd by rememberUpdatedState(onDragEnd)
     val currentOnDragCancel by rememberUpdatedState(onDragCancel)
-    val currentOnResizeRequested by rememberUpdatedState(onResizeRequested)
+    val currentOnMenuRequested by rememberUpdatedState(onMenuRequested)
     val currentCanStartDrag by rememberUpdatedState(canStartDrag)
     val pinnableContainer = LocalPinnableContainer.current
     val pinned = remember { PinnedDragHandle() }
@@ -165,7 +172,7 @@ internal fun WidgetCell(
                         pinned.release()
                     }
                 },
-                onResizeRequested = { currentOnResizeRequested() },
+                onMenuRequested = { currentOnMenuRequested() },
                 canStartDrag = { currentCanStartDrag() },
             )
         },
@@ -193,7 +200,7 @@ private class WidgetTouchListener(
     val onDragMove: (Float, Float) -> Unit,
     val onDragEnd: () -> Unit,
     val onDragCancel: () -> Unit,
-    val onResizeRequested: () -> Unit,
+    val onMenuRequested: () -> Unit,
     val canStartDrag: () -> Boolean,
 )
 
@@ -280,7 +287,7 @@ private class WidgetFrameLayout(context: Context) : FrameLayout(context) {
                     return true
                 }
                 if (longPressed && !dragging) {
-                    listener?.onResizeRequested()
+                    listener?.onMenuRequested()
                     reset()
                     return true
                 }
