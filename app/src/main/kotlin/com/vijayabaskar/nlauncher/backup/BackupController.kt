@@ -4,8 +4,9 @@ import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import com.vijayabaskar.nlauncher.settings.DataStoreSettingsRepository
 import com.vijayabaskar.nlauncher.ui.LauncherViewModel
 import com.vijayabaskar.nlauncher.widgets.WidgetAdder
 import com.vijayabaskar.nlauncher.widgets.WidgetHost
@@ -24,6 +25,7 @@ class BackupController(
     private val widgetAdder: WidgetAdder,
 ) {
     private val viewModel: BackupViewModel = ViewModelProvider(activity)[BackupViewModel::class.java]
+    private val settingsRepository = DataStoreSettingsRepository.getInstance(activity.applicationContext)
 
     private val saveLauncher = activity.registerForActivityResult(ActivityResultContracts.CreateDocument(BACKUP_MIME_TYPE)) { uri ->
         if (uri != null) saveTo(uri)
@@ -56,8 +58,7 @@ class BackupController(
     }
 
     private fun saveTo(uri: Uri) {
-        val settings = launcherViewModel.settings.value ?: return
-        viewModel.save(uri, settings)
+        viewModel.save(uri) { launcherViewModel.settings.filterNotNull().first() }
     }
 
     private fun readFrom(uri: Uri) {
@@ -68,16 +69,17 @@ class BackupController(
 
     private fun applyRestore() {
         val preview = viewModel.takePending() ?: return
-        val imported = preview.backup.settings
-        activity.lifecycleScope.launch {
-            // Reconcile before writing: the list then holds only ids this host has bound, so Home shows
-            // the restored widgets without a restart, and the old widgets' ids are freed in the same pass.
-            val outcome = widgetHost.reconcile(imported.home.widgets, widgetAdder.pendingIds)
-            val widgets = imported.home.widgets.applyingReconciliation(outcome.rebound, outcome.dropped)
-            launcherViewModel.updateSettings { _ ->
-                imported.copy(home = imported.home.copy(widgets = widgets))
+        viewModel.restore(preview) { imported ->
+            // Hold the widget lock across both reconcile and the settings write, so a rotation
+            // cannot reconcile or write a different list in between.
+            widgetHost.withReconcileLock {
+                val outcome = widgetHost.reconcileLocked(imported.home.widgets, widgetAdder.pendingIds)
+                val widgets = imported.home.widgets.applyingReconciliation(outcome.rebound, outcome.dropped)
+                settingsRepository.update { _ ->
+                    imported.copy(home = imported.home.copy(widgets = widgets))
+                }
+                outcome
             }
-            viewModel.show(restoredCounts(imported.home.widgets, outcome))
         }
     }
 }

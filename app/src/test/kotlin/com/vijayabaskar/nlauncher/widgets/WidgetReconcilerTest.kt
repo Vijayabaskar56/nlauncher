@@ -2,6 +2,7 @@ package com.vijayabaskar.nlauncher.widgets
 
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WidgetReconcilerTest {
@@ -182,5 +183,26 @@ class WidgetReconcilerTest {
 
         val dropped = listOf(placed).applyingReconciliation(rebound = emptyMap(), dropped = setOf(1))
         assertEquals(emptyList<PlacedWidget>(), dropped)
+    }
+
+    @Test
+    fun `reconciling after the rebound ids were applied makes no further changes`() {
+        val first = reconcile(
+            stored = listOf(clock),
+            hostIds = emptySet(),
+            installedProviders = setOf(clock.provider),
+        )
+        assertEquals(listOf(clock), first.toRebind)
+
+        val rebound = clock.copy(appWidgetId = 11)
+        val second = reconcile(
+            stored = listOf(rebound),
+            hostIds = setOf(11),
+            boundProviders = mapOf(11 to clock.provider),
+            installedProviders = setOf(clock.provider),
+        )
+        assertTrue(second.changesList.not())
+        assertEquals(emptyList<PlacedWidget>(), second.toRebind)
+        assertEquals(emptySet<Int>(), second.toDrop)
     }
 }

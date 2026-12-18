@@ -1,6 +1,5 @@
 package com.vijayabaskar.nlauncher.apps
 
-import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Context
 import android.content.pm.LauncherApps
@@ -19,6 +18,8 @@ import com.vijayabaskar.nlauncher.icons.ByteBoundedLruCache
 import com.vijayabaskar.nlauncher.icons.IconPainter
 import com.vijayabaskar.nlauncher.icons.toArt
 import com.vijayabaskar.nlauncher.settings.IconShape
+import com.vijayabaskar.nlauncher.system.attemptSystemCall
+import com.vijayabaskar.nlauncher.system.systemCallOr
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
@@ -132,16 +133,11 @@ class ShortcutRepository(context: Context) {
     }
 
     fun launch(shortcut: AppShortcut) {
-        try {
-            launcherApps.startShortcut(shortcut.packageName, shortcut.shortcutId, null, null, shortcut.user)
-        } catch (failure: ActivityNotFoundException) {
-            Log.w(TAG, "Shortcut ${shortcut.id} has no activity to open", failure)
-        } catch (failure: SecurityException) {
-            // Thrown when this app stopped being Home between the read and the tap.
-            Log.w(TAG, "Not allowed to open shortcut ${shortcut.id}", failure)
-        } catch (failure: IllegalStateException) {
-            // Thrown when the shortcut's profile is locked or paused, or the shortcut was just removed.
+        attemptSystemCall(onFailure = { failure ->
+            // A stale shortcut, a locked profile, a lost Home role or a binder failure all land here.
             Log.w(TAG, "Cannot open shortcut ${shortcut.id} now", failure)
+        }) {
+            launcherApps.startShortcut(shortcut.packageName, shortcut.shortcutId, null, null, shortcut.user)
         }
     }
 
@@ -171,7 +167,11 @@ class ShortcutRepository(context: Context) {
     @Synchronized
     fun close() {
         if (!isClosed.compareAndSet(false, true)) return
-        if (isListening.get()) launcherApps.unregisterCallback(callback)
+        if (isListening.get()) {
+            attemptSystemCall(onFailure = { failure -> Log.w(TAG, "Cannot stop listening for shortcuts", failure) }) {
+                launcherApps.unregisterCallback(callback)
+            }
+        }
     }
 
     // Synchronized with close(): the first collection starts on a background thread, and must not
@@ -179,7 +179,12 @@ class ShortcutRepository(context: Context) {
     @Synchronized
     private fun startListening() {
         if (isClosed.get() || !isListening.compareAndSet(false, true)) return
-        launcherApps.registerCallback(callback, Handler(Looper.getMainLooper()))
+        val registered = attemptSystemCall(onFailure = { failure ->
+            Log.w(TAG, "Cannot listen for shortcut changes", failure)
+        }) {
+            launcherApps.registerCallback(callback, Handler(Looper.getMainLooper()))
+        }
+        if (!registered) isListening.set(false)
     }
 
     private fun onShortcutsMayHaveChanged(packageName: String) {
@@ -190,20 +195,29 @@ class ShortcutRepository(context: Context) {
         refresh()
     }
 
-    private fun readShortcuts(): List<AppShortcut> {
-        if (isClosed.get() || !hasHostPermission()) return emptyList()
-        return keptShortcuts(launcherApps.profiles.flatMap(::readProfile)).map { row -> row.toAppShortcut() }
-    }
+    private fun readShortcuts(): List<AppShortcut> =
+        systemCallOr(fallback = emptyList(), onFailure = { failure ->
+            Log.w(TAG, "Cannot read shortcuts", failure)
+        }) {
+            if (isClosed.get() || !hasHostPermission()) return@systemCallOr emptyList()
+            val profiles = systemCallOr(fallback = emptyList(), onFailure = { failure ->
+                Log.w(TAG, "Cannot read the profiles list", failure)
+            }) { launcherApps.profiles }
+            keptShortcuts(profiles.flatMap(::readProfile)).map { row -> row.toAppShortcut() }
+        }
 
     /**
      * Reads one profile at a time, so a locked or paused work profile, which throws, leaves the
      * personal profile's shortcuts in place.
      */
-    private fun readProfile(user: UserHandle): List<ShortcutRecord<ShortcutInfo>> {
-        val infos = queryShortcuts(ShortcutQuery().setQueryFlags(LISTED_SHORTCUTS), user) ?: return emptyList()
-        val userSerial = userManager.getSerialNumberForUser(user)
-        return infos.map { info -> info.toRecord(userSerial) }
-    }
+    private fun readProfile(user: UserHandle): List<ShortcutRecord<ShortcutInfo>> =
+        systemCallOr(fallback = emptyList(), onFailure = { failure ->
+            Log.w(TAG, "Cannot read shortcuts of a profile", failure)
+        }) {
+            val infos = queryShortcuts(ShortcutQuery().setQueryFlags(LISTED_SHORTCUTS), user) ?: return@systemCallOr emptyList()
+            val userSerial = userManager.getSerialNumberForUser(user)
+            infos.map { info -> info.toRecord(userSerial) }
+        }
 
     /**
      * Null when Android refuses. It throws [SecurityException] once this app is no longer Home and
@@ -211,21 +225,14 @@ class ShortcutRepository(context: Context) {
      */
     private fun queryShortcuts(query: ShortcutQuery, user: UserHandle): List<ShortcutInfo>? = try {
         launcherApps.getShortcuts(query, user)
-    } catch (failure: SecurityException) {
-        Log.w(TAG, "Not allowed to read shortcuts", failure)
-        null
-    } catch (failure: IllegalStateException) {
-        Log.w(TAG, "Shortcuts of a locked profile cannot be read", failure)
+    } catch (failure: RuntimeException) {
+        Log.w(TAG, "Cannot read shortcuts now", failure)
         null
     }
 
-    private fun hasHostPermission(): Boolean = try {
-        launcherApps.hasShortcutHostPermission()
-    } catch (failure: SecurityException) {
-        false
-    } catch (failure: IllegalStateException) {
-        false
-    }
+    private fun hasHostPermission(): Boolean = systemCallOr(fallback = false, onFailure = { failure ->
+        Log.w(TAG, "Cannot check the shortcut host role", failure)
+    }) { launcherApps.hasShortcutHostPermission() }
 
     private fun renderIcon(shortcut: AppShortcut, sizePx: Int): ImageBitmap? {
         val info = findShortcut(shortcut) ?: return null

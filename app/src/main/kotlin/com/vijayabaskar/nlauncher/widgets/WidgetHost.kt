@@ -15,17 +15,26 @@ import android.os.Bundle
 import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
+import android.util.DisplayMetrics
+import android.util.Log
 import android.util.SizeF
 import android.view.ViewGroup
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import com.vijayabaskar.nlauncher.settings.DataStoreSettingsRepository
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
+import com.vijayabaskar.nlauncher.system.attemptSystemCall
+import com.vijayabaskar.nlauncher.system.systemCallOr
 
 /** The launcher's host id with the system. Any constant works; it only has to stay the same. */
 private const val HOST_ID = 0x4E4C
+private const val TAG = "WidgetHost"
 
 /** A widget's size in dp, as the widget is told it. */
 data class WidgetSizeDp(val widthDp: Int, val heightDp: Int)
@@ -51,9 +60,35 @@ data class ReconcileOutcome(
  */
 class WidgetHost(private val activity: Activity) {
     val manager: AppWidgetManager = AppWidgetManager.getInstance(activity)
-    val appWidgetHost = AppWidgetHost(activity, HOST_ID)
+    val appWidgetHost: AppWidgetHost = object : AppWidgetHost(activity, HOST_ID) {
+        override fun onProviderChanged(appWidgetId: Int, info: AppWidgetProviderInfo?) {
+            super.onProviderChanged(appWidgetId, info)
+            notifyProvidersChanged()
+        }
+
+        override fun onProvidersChanged() {
+            super.onProvidersChanged()
+            notifyProvidersChanged()
+        }
+    }
     private val userManager = activity.getSystemService(UserManager::class.java)
     private val launcherApps = activity.getSystemService(LauncherApps::class.java)
+    private val settingsRepository = DataStoreSettingsRepository.getInstance(activity)
+
+    /**
+     * Called when the system reports that a widget provider changed or was removed, on the main
+     * thread, so Home can reconcile and drop tiles whose provider is gone.
+     */
+    var onProvidersChanged: (() -> Unit)? = null
+
+    private fun notifyProvidersChanged() {
+        val dead = views.keys.filter { id -> infoFor(id) == null }
+        dead.forEach { id ->
+            views.remove(id)
+            reportedSizes.remove(id)
+        }
+        onProvidersChanged?.invoke()
+    }
 
     /**
      * One view per widget, kept for the activity's life. A lazy list disposes an item's
@@ -66,90 +101,150 @@ class WidgetHost(private val activity: Activity) {
     private val views = mutableMapOf<Int, AppWidgetHostView>()
     private val reportedSizes = mutableMapOf<Int, WidgetSizeDp>()
 
-    fun startListening() = appWidgetHost.startListening()
+    fun startListening() = attemptSystemCall(onFailure = { error ->
+        Log.w(TAG, "Cannot start listening for widget changes", error)
+    }) { appWidgetHost.startListening() }
 
-    fun stopListening() = appWidgetHost.stopListening()
+    fun stopListening() = attemptSystemCall(onFailure = { error ->
+        Log.w(TAG, "Cannot stop listening for widget changes", error)
+    }) { appWidgetHost.stopListening() }
 
     fun destroy() {
         views.clear()
         reportedSizes.clear()
+        onProvidersChanged = null
     }
 
-    fun infoFor(appWidgetId: Int): AppWidgetProviderInfo? = manager.getAppWidgetInfo(appWidgetId)
+    fun infoFor(appWidgetId: Int): AppWidgetProviderInfo? =
+        systemCallOr<AppWidgetProviderInfo?>(fallback = null, onFailure = { error ->
+            Log.w(TAG, "Cannot read widget info for $appWidgetId", error)
+        }) { manager.getAppWidgetInfo(appWidgetId) }
 
     /** The widget's name as its provider gives it; null once the provider is gone. */
-    fun labelFor(appWidgetId: Int): String? = infoFor(appWidgetId)?.loadLabel(activity.packageManager)
+    fun labelFor(appWidgetId: Int): String? = infoFor(appWidgetId)?.let { info ->
+        systemCallOr<String?>(fallback = null, onFailure = { error ->
+            Log.w(TAG, "Cannot read the widget label", error)
+        }) { info.loadLabel(activity.packageManager) }
+    }
 
     /** The widget's view, detached from wherever it was shown before; null once its provider is gone. */
     fun viewFor(appWidgetId: Int): AppWidgetHostView? {
-        val info = infoFor(appWidgetId) ?: return null
-        val view = views.getOrPut(appWidgetId) { appWidgetHost.createView(activity, appWidgetId, info) }
+        val info = infoFor(appWidgetId) ?: run {
+            views.remove(appWidgetId)
+            reportedSizes.remove(appWidgetId)
+            return null
+        }
+        val view = views[appWidgetId] ?: createView(appWidgetId, info)?.also { created -> views[appWidgetId] = created } ?: return null
         (view.parent as? ViewGroup)?.removeView(view)
         return view
+    }
+
+    /** Creates the view, trying once more with fresh provider info if the first call fails. */
+    private fun createView(appWidgetId: Int, info: AppWidgetProviderInfo): AppWidgetHostView? {
+        val first = systemCallOr<AppWidgetHostView?>(fallback = null, onFailure = { error ->
+            Log.w(TAG, "Cannot create widget view for $appWidgetId", error)
+        }) { appWidgetHost.createView(activity, appWidgetId, info) }
+        if (first != null) return first
+        val refreshed = infoFor(appWidgetId) ?: return null
+        return systemCallOr<AppWidgetHostView?>(fallback = null, onFailure = { error ->
+            Log.w(TAG, "Cannot create widget view for $appWidgetId after refresh", error)
+        }) { appWidgetHost.createView(activity, appWidgetId, refreshed) }
     }
 
     /** A bitmap of the widget view as it is drawn now, for the raised copy under its long-press menu. */
     fun snapshot(appWidgetId: Int): ImageBitmap? {
         val view = views[appWidgetId] ?: return null
         if (view.width <= 0 || view.height <= 0) return null
-        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-        view.draw(Canvas(bitmap))
-        return bitmap.asImageBitmap()
+        return systemCallOr<ImageBitmap?>(fallback = null, onFailure = { error ->
+            Log.w(TAG, "Cannot capture widget $appWidgetId", error)
+        }) {
+            val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+            view.draw(Canvas(bitmap))
+            bitmap.asImageBitmap()
+        }
     }
 
     /** Tells the widget how much room it has, so it lays itself out for it. Repeats are dropped. */
     fun reportSize(appWidgetId: Int, size: WidgetSizeDp) {
         if (reportedSizes[appWidgetId] == size) return
         val view = views[appWidgetId] ?: return
-        reportedSizes[appWidgetId] = size
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            view.updateAppWidgetSize(Bundle(), listOf(SizeF(size.widthDp.toFloat(), size.heightDp.toFloat())))
-        } else {
-            @Suppress("DEPRECATION") // The only way to report a size before Android 12.
-            view.updateAppWidgetSize(null, size.widthDp, size.heightDp, size.widthDp, size.heightDp)
+        val reported = attemptSystemCall(onFailure = { error ->
+            Log.w(TAG, "Cannot report the size of widget $appWidgetId", error)
+        }) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                view.updateAppWidgetSize(Bundle(), listOf(SizeF(size.widthDp.toFloat(), size.heightDp.toFloat())))
+            } else {
+                @Suppress("DEPRECATION") // The only way to report a size before Android 12.
+                view.updateAppWidgetSize(null, size.widthDp, size.heightDp, size.widthDp, size.heightDp)
+            }
         }
+        if (reported) reportedSizes[appWidgetId] = size
     }
 
     /** Frees a widget's id with the system and forgets its view. */
     fun deleteWidget(appWidgetId: Int) {
-        appWidgetHost.deleteAppWidgetId(appWidgetId)
+        attemptSystemCall(onFailure = { error ->
+            Log.w(TAG, "Cannot delete widget $appWidgetId", error)
+        }) { appWidgetHost.deleteAppWidgetId(appWidgetId) }
         views.remove(appWidgetId)
         reportedSizes.remove(appWidgetId)
     }
 
     /** Every widget provider in every profile. Binder calls; run off the main thread. */
-    fun availableWidgets(): List<AvailableWidget> {
-        val packageManager = activity.packageManager
-        val metrics = activity.resources.displayMetrics
-        return userManager.userProfiles.flatMap { user ->
-            val userSerial = userManager.getSerialNumberForUser(user)
-            manager.getInstalledProvidersForProfile(user).map { info ->
-                val (targetColumns, targetRows) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    info.targetCellWidth to info.targetCellHeight
-                } else {
-                    null to null
+    fun availableWidgets(): List<AvailableWidget> =
+        systemCallOr(fallback = emptyList(), onFailure = { error ->
+            Log.w(TAG, "Cannot list available widgets", error)
+        }) {
+            val packageManager = activity.packageManager
+            val metrics = activity.resources.displayMetrics
+            val profiles = systemCallOr(fallback = emptyList(), onFailure = { error ->
+                Log.w(TAG, "Cannot list widget profiles", error)
+            }) { userManager.userProfiles }
+            profiles.flatMap { user ->
+                systemCallOr(fallback = emptyList(), onFailure = { error ->
+                    Log.w(TAG, "Cannot read widgets of a profile", error)
+                }) {
+                    val userSerial = userManager.getSerialNumberForUser(user)
+                    val providers = systemCallOr(fallback = emptyList(), onFailure = { error ->
+                        Log.w(TAG, "Cannot read widget providers of a profile", error)
+                    }) { manager.getInstalledProvidersForProfile(user) }
+                    providers.mapNotNull { info -> availableWidget(info, user, userSerial, packageManager, metrics) }
                 }
-                val option = WidgetOption(
-                    provider = info.provider.flattenToString(),
-                    packageName = info.provider.packageName,
-                    userSerial = userSerial,
-                    label = info.loadLabel(packageManager),
-                    appLabel = appLabel(info.provider.packageName, user),
-                    minWidthDp = pxToDp(info.minWidth, metrics.density),
-                    minHeightDp = pxToDp(info.minHeight, metrics.density),
-                    targetColumns = targetColumns,
-                    targetRows = targetRows,
-                )
-                AvailableWidget(option, info)
             }
         }
+
+    /** One provider as the picker lists it; null when its details cannot be read. */
+    private fun availableWidget(
+        info: AppWidgetProviderInfo,
+        user: UserHandle,
+        userSerial: Long,
+        packageManager: PackageManager,
+        metrics: DisplayMetrics,
+    ): AvailableWidget? = systemCallOr<AvailableWidget?>(fallback = null, onFailure = { error ->
+        Log.w(TAG, "Skipping a widget provider that cannot be read", error)
+    }) {
+        val (targetColumns, targetRows) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            info.targetCellWidth to info.targetCellHeight
+        } else {
+            null to null
+        }
+        val option = WidgetOption(
+            provider = info.provider.flattenToString(),
+            packageName = info.provider.packageName,
+            userSerial = userSerial,
+            label = info.loadLabel(packageManager),
+            appLabel = appLabel(info.provider.packageName, user),
+            minWidthDp = pxToDp(info.minWidth, metrics.density),
+            minHeightDp = pxToDp(info.minHeight, metrics.density),
+            targetColumns = targetColumns,
+            targetRows = targetRows,
+        )
+        AvailableWidget(option, info)
     }
 
     /** The app's name in [user]'s profile; its package name when the launcher cannot see it. */
-    private fun appLabel(packageName: String, user: UserHandle): String = try {
+    private fun appLabel(packageName: String, user: UserHandle): String = systemCallOr(fallback = packageName) {
         activity.packageManager.getApplicationLabel(launcherApps.getApplicationInfo(packageName, 0, user)).toString()
-    } catch (error: PackageManager.NameNotFoundException) {
-        packageName
     }
 
     /** The provider's preview image, or its icon when it has none. */
@@ -163,7 +258,9 @@ class WidgetHost(private val activity: Activity) {
      * the system's bind prompt is needed.
      */
     fun bindIfAllowed(appWidgetId: Int, info: AppWidgetProviderInfo): Boolean =
-        manager.bindAppWidgetIdIfAllowed(appWidgetId, info.profile, info.provider, null)
+        systemCallOr(fallback = false, onFailure = { error ->
+            Log.w(TAG, "Cannot bind widget $appWidgetId", error)
+        }) { manager.bindAppWidgetIdIfAllowed(appWidgetId, info.profile, info.provider, null) }
 
     /**
      * Brings the system's ids and [stored] back in line; see [reconcileWidgets]. A lost widget is
@@ -172,18 +269,56 @@ class WidgetHost(private val activity: Activity) {
      * activity. The binder queries that list every installed provider run off the main thread,
      * since they block start-up; the id changes apply back on the main thread.
      */
-    suspend fun reconcile(stored: List<PlacedWidget>, pendingIds: Set<Int>): ReconcileOutcome {
-        val system = withContext(Dispatchers.IO) {
-            val hostIds = appWidgetHost.appWidgetIds.toSet()
-            val boundProviders = hostIds.mapNotNull { id -> infoFor(id)?.let { info -> id to info.provider.flattenToString() } }.toMap()
-            // A stored widget names no profile, so a provider in two profiles rebinds to the personal one.
-            val installed = linkedMapOf<String, AppWidgetProviderInfo>()
-            userManager.userProfiles
-                .sortedByDescending { user -> user == Process.myUserHandle() }
-                .flatMap { user -> manager.getInstalledProvidersForProfile(user) }
-                .forEach { info -> installed.putIfAbsent(info.provider.flattenToString(), info) }
-            SystemWidgets(hostIds, boundProviders, installed)
+    suspend fun reconcile(stored: List<PlacedWidget>, pendingIds: Set<Int>): ReconcileOutcome =
+        reconcileMutex.withLock {
+            // Read the stored list under the lock: a reconcile from before a rotation or a restore
+            // must not run against ids another pass already changed.
+            val current = systemCallOr<List<PlacedWidget>?>(fallback = null, onFailure = { error ->
+                Log.w(TAG, "Cannot read stored widgets", error)
+            }) { settingsRepository.settings.first().home.widgets } ?: stored
+            val outcome = reconcileLocked(current, pendingIds)
+            if (outcome.changesList) {
+                settingsRepository.update { settings ->
+                    settings.copy(
+                        home = settings.home.copy(
+                            widgets = settings.home.widgets.applyingReconciliation(outcome.rebound, outcome.dropped),
+                        ),
+                    )
+                }
+            }
+            outcome
         }
+
+    /** Holds the reconcile lock across a restore's reconcile and settings write. */
+    internal suspend fun <T> withReconcileLock(block: suspend () -> T): T = reconcileMutex.withLock { block() }
+
+    /**
+     * Reconciles [stored] against the system. The caller holds [reconcileMutex]; backup restore
+     * calls this inside [withReconcileLock] so its settings write cannot race another pass.
+     */
+    internal suspend fun reconcileLocked(stored: List<PlacedWidget>, pendingIds: Set<Int>): ReconcileOutcome {
+        val system = withContext(Dispatchers.IO) {
+            systemCallOr<SystemWidgets?>(fallback = null, onFailure = { error ->
+                Log.w(TAG, "Cannot read host widgets", error)
+            }) {
+                val hostIds = appWidgetHost.appWidgetIds.toSet()
+                val boundProviders = hostIds.mapNotNull { id -> infoFor(id)?.let { info -> id to info.provider.flattenToString() } }.toMap()
+                // A stored widget names no profile, so a provider in two profiles rebinds to the personal one.
+                val installed = linkedMapOf<String, AppWidgetProviderInfo>()
+                val profiles = systemCallOr(fallback = emptyList(), onFailure = { error ->
+                    Log.w(TAG, "Cannot list widget profiles", error)
+                }) { userManager.userProfiles }
+                profiles
+                    .sortedByDescending { user -> user == Process.myUserHandle() }
+                    .forEach { user ->
+                        systemCallOr(fallback = emptyList(), onFailure = { error ->
+                            Log.w(TAG, "Cannot read installed providers of a profile", error)
+                        }) { manager.getInstalledProvidersForProfile(user) }
+                            .forEach { info -> installed.putIfAbsent(info.provider.flattenToString(), info) }
+                    }
+                SystemWidgets(hostIds, boundProviders, installed)
+            }
+        } ?: return ReconcileOutcome(emptyMap(), emptySet())
         val plan = reconcileWidgets(stored, HostWidgets(system.hostIds, system.boundProviders, system.installed.keys), pendingIds)
         plan.idsToDelete.forEach(::deleteWidget)
 
@@ -191,12 +326,14 @@ class WidgetHost(private val activity: Activity) {
         val dropped = plan.toDrop.toMutableSet()
         val refused = mutableSetOf<Int>()
         plan.toRebind.forEach { widget ->
-            val info = system.installed.getValue(widget.provider)
-            val newId = appWidgetHost.allocateAppWidgetId()
-            if (bindIfAllowed(newId, info)) {
+            val info = system.installed[widget.provider] ?: return@forEach
+            val newId = systemCallOr<Int?>(fallback = null, onFailure = { error ->
+                Log.w(TAG, "Cannot allocate an id to restore widget ${widget.appWidgetId}", error)
+            }) { appWidgetHost.allocateAppWidgetId() }
+            if (newId != null && bindIfAllowed(newId, info)) {
                 rebound[widget.appWidgetId] = newId
             } else {
-                deleteWidget(newId)
+                if (newId != null) deleteWidget(newId)
                 dropped += widget.appWidgetId
                 refused += widget.appWidgetId
             }
@@ -209,6 +346,11 @@ class WidgetHost(private val activity: Activity) {
         val boundProviders: Map<Int, String>,
         val installed: Map<String, AppWidgetProviderInfo>,
     )
+
+    private companion object {
+        /** One reconcile at a time, even across an activity rotation or two widget host instances. */
+        val reconcileMutex = Mutex()
+    }
 }
 
 private fun pxToDp(px: Int, density: Float): Int = (px / density).toInt()
