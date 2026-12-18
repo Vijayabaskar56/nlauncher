@@ -16,6 +16,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -49,6 +50,7 @@ internal fun Dock(
     onOpenFolder: (HomeFolder) -> Unit,
     modifier: Modifier = Modifier,
     dockHeightDp: Float = metrics.dockHeight,
+    onTileBounds: (com.vijayabaskar.nlauncher.homegrid.HomeItemKey, Rect) -> Unit = { _, _ -> },
 ) {
     val currentOnTap by rememberUpdatedState(onTap)
     val iconSize = metrics.iconSize.dp
@@ -98,6 +100,7 @@ internal fun Dock(
                                         onLaunch = onLaunch,
                                         onOpenFolder = onOpenFolder,
                                         gestureHandlers = gestureHandlers,
+                                        onBounds = { rect -> onTileBounds(view.key, rect) },
                                     )
                                 }
                             }

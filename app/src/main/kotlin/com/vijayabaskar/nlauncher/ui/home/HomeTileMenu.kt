@@ -12,9 +12,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
@@ -44,18 +52,46 @@ internal fun HomeTileMenuOverlay(
     onLaunchShortcut: (AppShortcut) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    anchor: Offset? = null,
+    visible: Boolean = true,
+    onHidden: () -> Unit = {},
+    motion: PopMotion? = null,
 ) {
     val colors = LauncherTheme.colors
+    val pop = motion ?: rememberPopMotion(initialOpen = false)
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    var menuHeightPx by remember { mutableStateOf(0f) }
+    LaunchedEffect(visible) {
+        if (visible) {
+            pop.open()
+        } else {
+            pop.close()
+            onHidden()
+        }
+    }
+    val leftPx = with(density) { HomeMetrics.menuStart.toPx() }
+    val topPx = with(density) { HomeMetrics.menuTop.toPx() }
+    val widthPx = with(density) { HomeMetrics.menuWidth.toPx() }
     Box(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer { alpha = pop.fraction }
                 .bleedIntoSystemBars()
                 .background(colors.scrimGlass)
                 .clickable(interactionSource = null, indication = null, onClick = onDismiss),
         )
         Column(
             modifier = Modifier
+                .onSizeChanged { size -> menuHeightPx = size.height.toFloat() }
+                .graphicsLayer {
+                    val fraction = pop.fraction
+                    alpha = popAlpha(fraction)
+                    val scale = popScale(fraction)
+                    scaleX = scale
+                    scaleY = scale
+                    transformOrigin = popOrigin(anchor, leftPx, topPx, widthPx, menuHeightPx)
+                }
                 .padding(start = HomeMetrics.menuStart, top = HomeMetrics.menuTop)
                 .width(HomeMetrics.menuWidth),
             verticalArrangement = Arrangement.spacedBy(HomeMetrics.menuGap),

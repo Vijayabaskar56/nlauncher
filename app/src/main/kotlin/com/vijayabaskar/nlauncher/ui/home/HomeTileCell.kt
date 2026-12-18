@@ -23,11 +23,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.layout.PinnableContainer
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -59,6 +60,9 @@ import com.vijayabaskar.nlauncher.ui.components.V2AppCircle
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
 import com.vijayabaskar.nlauncher.ui.components.V2FolderSize
 import com.vijayabaskar.nlauncher.ui.components.V2FolderTile
+import com.vijayabaskar.nlauncher.ui.components.V2HapticType
+import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
+import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 import com.vijayabaskar.nlauncher.ui.selectionIndication
 
 /** What a stored tile looks like once the live app list and hidden set are applied. */
@@ -162,6 +166,7 @@ internal fun HomeTileCell(
     onSelect: (() -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
     circleSurface: V2AppCircleSurface = V2AppCircleSurface.Glass,
+    onBounds: (Rect) -> Unit = {},
 ) {
     val colors = LauncherTheme.colors
     val shapes = LauncherTheme.shapes
@@ -234,11 +239,13 @@ internal fun HomeTileCell(
         onDrag = gestureHandlers.onDragMove,
         onDragEnd = gestureHandlers.onDragEnd,
         onDragCancel = gestureHandlers.onDragCancel,
+        onBounds = onBounds,
     )
 
     Box(
         modifier = modifier
             .fillMaxSize()
+            .v2PressScale(enabled = enabled)
             .then(interactionModifier)
             .semantics(mergeDescendants = true) {
                 if (label.isNotEmpty()) contentDescription = label
@@ -407,6 +414,7 @@ private fun tileInteraction(
     onDrag: (Offset) -> Unit,
     onDragEnd: () -> Unit,
     onDragCancel: () -> Unit,
+    onBounds: (Rect) -> Unit,
 ): Modifier {
     if (!enabled) return Modifier
     val currentOnClick by rememberUpdatedState(onClick)
@@ -415,9 +423,13 @@ private fun tileInteraction(
     val currentOnDragEnd by rememberUpdatedState(onDragEnd)
     val currentOnDragCancel by rememberUpdatedState(onDragCancel)
     val haptic = LocalHapticFeedback.current
+    val currentOnBounds by rememberUpdatedState(onBounds)
     val pinnableContainer = LocalPinnableContainer.current
     val dragModifier = Modifier
-        .onGloballyPositioned { coordinates.value = it }
+        .onGloballyPositioned { layout ->
+            coordinates.value = layout
+            currentOnBounds(layout.boundsInWindow())
+        }
         .pointerInput(dragKey) {
             val owner = DragGestureOwner()
             var pinned: PinnableContainer.PinnedHandle? = null
@@ -431,7 +443,7 @@ private fun tileInteraction(
                     val handle = pinnableContainer?.pin()
                     if (owner.onDragStart(currentOnDragStart(origin + local))) {
                         pinned = handle
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        haptic.performV2Haptic(V2HapticType.Lift)
                     } else {
                         handle?.release()
                     }

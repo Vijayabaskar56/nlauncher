@@ -1,18 +1,29 @@
 package com.vijayabaskar.nlauncher.ui.home
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector2D
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.vijayabaskar.nlauncher.theme.V2Motion
+import kotlin.math.roundToInt
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.homegrid.CellRect
 import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
@@ -63,6 +74,8 @@ internal fun HomePage(
     selectedKey: HomeItemKey? = null,
     onSelectTile: (HomeItemKey) -> Unit = {},
     onRemoveTile: (HomeItemKey) -> Unit = {},
+    dragState: HomeDragState? = null,
+    onTileBounds: (HomeItemKey, Rect) -> Unit = { _, _ -> },
 ) {
     val columns = home.layout.columns
     val rows = home.layout.rows
@@ -116,21 +129,32 @@ internal fun HomePage(
                     key = key,
                     rect = CellRect(x = tile.x, y = tile.y),
                 ) {
-                    HomeTileCell(
-                        view = view,
-                        icons = icons,
-                        iconStyleKey = iconStyleKey,
-                        badgeCount = badgeCount,
-                        iconSize = iconSize,
-                        showLabels = showLabels,
-                        onLaunch = onLaunch,
-                        onOpenFolder = onOpenFolder,
-                        gestureHandlers = tileGestureHandlers,
-                        editing = editing,
-                        selected = selectedKey == view.key,
-                        onSelect = { onSelectTile(view.key) },
-                        onRemove = { onRemoveTile(view.key) },
-                    )
+                    MakeRoomForDrag(
+                        dragState = dragState,
+                        tileKey = view.key,
+                        page = page,
+                        tileX = tile.x,
+                        tileY = tile.y,
+                        cellPitchX = (metrics.cellWidth + metrics.gap).dp,
+                        cellPitchY = (metrics.cellHeight + metrics.gap).dp,
+                    ) {
+                        HomeTileCell(
+                            view = view,
+                            icons = icons,
+                            iconStyleKey = iconStyleKey,
+                            badgeCount = badgeCount,
+                            iconSize = iconSize,
+                            showLabels = showLabels,
+                            onLaunch = onLaunch,
+                            onOpenFolder = onOpenFolder,
+                            gestureHandlers = tileGestureHandlers,
+                            editing = editing,
+                            selected = selectedKey == view.key,
+                            onSelect = { onSelectTile(view.key) },
+                            onRemove = { onRemoveTile(view.key) },
+                            onBounds = { rect -> onTileBounds(view.key, rect) },
+                        )
+                    }
                 },
             )
         }
@@ -235,5 +259,55 @@ internal fun HomePage(
                 placeable.placeRelative(x.roundToInt(), y.roundToInt())
             }
         }
+    }
+}
+
+/**
+ * Sprang offset for a tile that makes room when the drag hovers its cell: it slides over to the
+ * dragged item's source cell and springs back when the drag leaves. The offset target is read in
+ * composition only when the hovered target changes; the animation itself is read in layout.
+ */
+@Composable
+private fun MakeRoomForDrag(
+    dragState: HomeDragState?,
+    tileKey: HomeItemKey,
+    page: Int,
+    tileX: Int,
+    tileY: Int,
+    cellPitchX: androidx.compose.ui.unit.Dp,
+    cellPitchY: androidx.compose.ui.unit.Dp,
+    content: @Composable () -> Unit,
+) {
+    val target = if (
+        dragState != null &&
+        dragState.displacedKey == tileKey &&
+        dragState.sourcePage == page &&
+        dragState.sourceCell != null
+    ) {
+        val source = dragState.sourceCell!!
+        val dx = with(androidx.compose.ui.platform.LocalDensity.current) {
+            ((source.x - tileX) * cellPitchX.toPx()).toDouble()
+        }
+        val dy = with(androidx.compose.ui.platform.LocalDensity.current) {
+            ((source.y - tileY) * cellPitchY.toPx()).toDouble()
+        }
+        Offset(dx.toFloat(), dy.toFloat())
+    } else {
+        Offset.Zero
+    }
+    val anim = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
+    LaunchedEffect(target) {
+        anim.animateTo(
+            targetValue = target,
+            animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium),
+        )
+    }
+    Box(
+        modifier = Modifier.offset {
+            val value = anim.value
+            IntOffset(value.x.roundToInt(), value.y.roundToInt())
+        },
+    ) {
+        content()
     }
 }
