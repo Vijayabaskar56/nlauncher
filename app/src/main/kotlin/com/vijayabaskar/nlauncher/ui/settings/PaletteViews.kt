@@ -19,9 +19,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -35,7 +33,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.CustomPalette
 import com.vijayabaskar.nlauncher.settings.PaletteColors
@@ -43,25 +40,10 @@ import com.vijayabaskar.nlauncher.settings.PaletteIds
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.BuiltInPalettes
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.resolvePalette
-
-private val PaletteCardWidth = 104.dp
-private val PaletteThumbnailHeight = 64.dp
-private val PaletteThumbnailPadding = 8.dp
-private val PaletteCardSpacing = 10.dp
-private val PaletteCardLabelSpacing = 6.dp
-private val SelectedBorderWidth = 2.dp
-private val UnselectedBorderWidth = 1.dp
-private val AccentBarWidth = 20.dp
-private val AccentBarHeight = 4.dp
-private val SwatchDotSize = 8.dp
-private val SwatchDotSpacing = 3.dp
-private val PreviewPadding = 12.dp
-private val PreviewItemSpacing = 6.dp
-private val PreviewFieldHeight = 36.dp
-private val PreviewRowHeight = 36.dp
-private val PreviewIconSize = 20.dp
-private const val PREVIEW_PLACEHOLDER_ALPHA = 0.45f
+import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
+import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 
 /** One palette the user can pick, with its colours already resolved for the appearance. */
 internal data class PaletteChoice(
@@ -128,53 +110,54 @@ internal fun PalettePickerRow(
     onEdit: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val metrics = LauncherTheme.metrics
     // An id that no longer exists shows as its appearance's built-in palette, as the theme does.
     val selected = choices.firstOrNull { choice -> choice.id == selectedId } ?: choices.first()
 
-    Column(modifier = modifier.fillMaxWidth().padding(vertical = RowVerticalPadding)) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(top = V2Spacing.pageNotePadding, bottom = V2Spacing.pageNotePadding),
+    ) {
         RowLabel(
             label = label,
             description = null,
-            modifier = Modifier.padding(horizontal = metrics.rowHorizontalPadding),
+            modifier = Modifier.padding(horizontal = V2Spacing.pageRowPadding),
         )
-        Spacer(modifier = Modifier.height(PaletteCardLabelSpacing))
+        Spacer(Modifier.height(V2Spacing.paletteCardLabelSpacing))
         LazyRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .selectableGroup()
                 .semantics { contentDescription = label },
-            contentPadding = PaddingValues(horizontal = metrics.rowHorizontalPadding),
-            horizontalArrangement = Arrangement.spacedBy(PaletteCardSpacing),
+            contentPadding = PaddingValues(horizontal = V2Spacing.pageRowPadding),
+            horizontalArrangement = Arrangement.spacedBy(V2Spacing.paletteCardSpacing),
         ) {
             items(choices, key = { choice -> choice.id }) { choice ->
                 PaletteCard(choice = choice, selected = choice.id == selected.id, onClick = { onSelect(choice.id) })
             }
         }
-        Row(modifier = Modifier.padding(horizontal = metrics.rowHorizontalPadding - PaletteCardLabelSpacing)) {
+        Spacer(Modifier.height(V2Spacing.fieldLabelGap))
+        Row(
+            modifier = Modifier.padding(horizontal = V2Spacing.pageRowPadding),
+            horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap),
+        ) {
             val duplicateDescription = stringResource(R.string.settings_palette_duplicate_description, selected.name)
-            TextButton(
+            V2ActionButton(
+                label = stringResource(R.string.settings_palette_duplicate),
                 onClick = { onDuplicate(selected) },
+                compact = true,
+                style = V2ActionStyle.Secondary,
                 modifier = Modifier.semantics { contentDescription = duplicateDescription },
-            ) {
-                Text(
-                    text = stringResource(R.string.settings_palette_duplicate),
-                    style = LauncherTheme.typography.title,
-                    color = LauncherTheme.colors.text,
-                )
-            }
+            )
             if (selected.isCustom) {
                 val editDescription = stringResource(R.string.settings_palette_edit_description, selected.name)
-                TextButton(
+                V2ActionButton(
+                    label = stringResource(R.string.settings_palette_edit),
                     onClick = { onEdit(selected.id) },
+                    compact = true,
+                    style = V2ActionStyle.Secondary,
                     modifier = Modifier.semantics { contentDescription = editDescription },
-                ) {
-                    Text(
-                        text = stringResource(R.string.settings_palette_edit),
-                        style = LauncherTheme.typography.title,
-                        color = LauncherTheme.colors.text,
-                    )
-                }
+                )
             }
         }
     }
@@ -185,19 +168,19 @@ private fun PaletteCard(choice: PaletteChoice, selected: Boolean, onClick: () ->
     val colors = LauncherTheme.colors
     Column(
         modifier = Modifier
-            .width(PaletteCardWidth)
+            .width(V2Spacing.paletteCardWidth)
             .clip(LauncherTheme.shapes.row)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .semantics(mergeDescendants = true) {}
-            .padding(PaletteCardLabelSpacing / 2),
-        verticalArrangement = Arrangement.spacedBy(PaletteCardLabelSpacing),
+            .padding(V2Spacing.paletteCardLabelSpacing / 2f),
+        verticalArrangement = Arrangement.spacedBy(V2Spacing.paletteCardLabelSpacing),
     ) {
         PaletteThumbnail(colors = choice.colors, selected = selected)
         Column {
             Text(
                 text = choice.name,
                 style = LauncherTheme.typography.subtitle,
-                color = if (selected) colors.text else colors.textSecondary,
+                color = if (selected) colors.text else colors.text2,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -205,7 +188,7 @@ private fun PaletteCard(choice: PaletteChoice, selected: Boolean, onClick: () ->
                 Text(
                     text = choice.note,
                     style = LauncherTheme.typography.subtitle,
-                    color = colors.textTertiary,
+                    color = colors.text3,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -218,18 +201,18 @@ private fun PaletteCard(choice: PaletteChoice, selected: Boolean, onClick: () ->
 private fun PaletteThumbnail(colors: PaletteColors, selected: Boolean) {
     val shape = LauncherTheme.shapes.row
     val border = if (selected) {
-        Modifier.border(SelectedBorderWidth, LauncherTheme.colors.inverse, shape)
+        Modifier.border(V2Spacing.paletteSelectedBorder, LauncherTheme.colors.inverse, shape)
     } else {
-        Modifier.border(UnselectedBorderWidth, LauncherTheme.colors.separator, shape)
+        Modifier.border(V2Spacing.hairline, LauncherTheme.colors.line, shape)
     }
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .height(PaletteThumbnailHeight)
+            .height(V2Spacing.paletteThumbnailHeight)
             .clip(shape)
             .background(Color(colors.background))
             .then(border)
-            .padding(PaletteThumbnailPadding)
+            .padding(V2Spacing.paletteThumbnailPadding)
             .clearAndSetSemantics {},
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -239,11 +222,11 @@ private fun PaletteThumbnail(colors: PaletteColors, selected: Boolean) {
                 style = LauncherTheme.typography.title,
                 color = Color(colors.text),
             )
-            Spacer(modifier = Modifier.weight(1f))
+            Spacer(Modifier.weight(1f))
             Box(
                 modifier = Modifier
-                    .size(width = AccentBarWidth, height = AccentBarHeight)
-                    .clip(CircleShape)
+                    .size(width = V2Spacing.paletteAccentBarWidth, height = V2Spacing.paletteAccentBarHeight)
+                    .clip(LauncherTheme.shapes.pill)
                     .background(Color(colors.accent)),
             )
         }
@@ -253,12 +236,12 @@ private fun PaletteThumbnail(colors: PaletteColors, selected: Boolean) {
 
 @Composable
 internal fun SwatchDots(colors: List<Int>, modifier: Modifier = Modifier) {
-    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(SwatchDotSpacing)) {
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(V2Spacing.paletteDotGap)) {
         colors.forEach { argb ->
             Box(
                 modifier = Modifier
-                    .size(SwatchDotSize)
-                    .clip(CircleShape)
+                    .size(V2Spacing.paletteDotSize)
+                    .clip(LauncherTheme.shapes.pill)
                     .background(Color(argb)),
             )
         }
@@ -277,26 +260,26 @@ internal fun PalettePreviewPanel(colors: PaletteColors, modifier: Modifier = Mod
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(shapes.panel)
+            .clip(shapes.group)
             .background(Color(colors.background))
-            .border(UnselectedBorderWidth, LauncherTheme.colors.separator, shapes.panel)
-            .padding(PreviewPadding)
+            .border(V2Spacing.hairline, LauncherTheme.colors.line, shapes.group)
+            .padding(V2Spacing.palettePreviewPadding)
             .clearAndSetSemantics { contentDescription = description },
-        verticalArrangement = Arrangement.spacedBy(PreviewItemSpacing),
+        verticalArrangement = Arrangement.spacedBy(V2Spacing.palettePreviewItemGap),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(PreviewFieldHeight)
-                .clip(shapes.field)
+                .height(V2Spacing.palettePreviewFieldHeight)
+                .clip(shapes.pill)
                 .background(Color(colors.backgroundSecondary))
-                .padding(horizontal = PreviewPadding),
+                .padding(horizontal = V2Spacing.palettePreviewPadding),
             contentAlignment = Alignment.CenterStart,
         ) {
             Text(
                 text = stringResource(R.string.settings_palette_preview_search),
                 style = LauncherTheme.typography.subtitle,
-                color = text.copy(alpha = PREVIEW_PLACEHOLDER_ALPHA),
+                color = text.copy(alpha = V2Spacing.palettePreviewPlaceholderAlpha),
             )
         }
         PreviewRow(
@@ -311,7 +294,10 @@ internal fun PalettePreviewPanel(colors: PaletteColors, modifier: Modifier = Mod
             textColor = text,
             fill = Color.Transparent,
         )
-        SwatchDots(colors = colors.hues(), modifier = Modifier.padding(horizontal = PreviewItemSpacing))
+        SwatchDots(
+            colors = colors.hues(),
+            modifier = Modifier.padding(horizontal = V2Spacing.palettePreviewItemGap),
+        )
     }
 }
 
@@ -320,19 +306,19 @@ private fun PreviewRow(label: String, iconColor: Color, textColor: Color, fill: 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(PreviewRowHeight)
+            .height(V2Spacing.palettePreviewRowHeight)
             .clip(LauncherTheme.shapes.row)
             .background(fill)
-            .padding(horizontal = PreviewItemSpacing),
+            .padding(horizontal = V2Spacing.palettePreviewItemGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
             modifier = Modifier
-                .size(PreviewIconSize)
-                .clip(LauncherTheme.shapes.chip)
+                .size(V2Spacing.palettePreviewIconSize)
+                .clip(LauncherTheme.shapes.pill)
                 .background(iconColor),
         )
-        Spacer(modifier = Modifier.width(PreviewPadding))
+        Spacer(Modifier.width(V2Spacing.palettePreviewPadding))
         Text(text = label, style = LauncherTheme.typography.subtitle, color = textColor)
     }
 }

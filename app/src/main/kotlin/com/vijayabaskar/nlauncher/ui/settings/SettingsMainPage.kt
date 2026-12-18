@@ -170,6 +170,10 @@ internal fun SettingsMainPage(
                     onClick = onOpenAbout,
                 )
             }
+            // The design fixture ends after the assistant group, so its tail space sits before
+            // the shipping app's hidden-apps group; the shipping page puts the tail after it.
+            val hasFixtureAssistant = fixtureAssistantGroup != null
+            if (hasFixtureAssistant) Spacer(Modifier.height(V2Spacing.pageTailMain))
             V2SectionLabelRow(
                 title = stringResource(R.string.hidden_apps_section),
                 tone = V2SectionTone.Page,
@@ -185,7 +189,7 @@ internal fun SettingsMainPage(
                     onClick = onOpenHiddenApps,
                 )
             }
-            Spacer(Modifier.height(V2Spacing.pageTailMain))
+            if (!hasFixtureAssistant) Spacer(Modifier.height(V2Spacing.pageTailMain))
             Spacer(Modifier.height(SectionSpacing))
         }
         V2AskPill(

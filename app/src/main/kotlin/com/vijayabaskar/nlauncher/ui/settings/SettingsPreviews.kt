@@ -27,7 +27,6 @@ private const val PREVIEW_WIDTH_DP = 411
 private const val PREVIEW_HEIGHT_DP = 2400
 private const val EDITOR_HEIGHT_DP = 1400
 private const val HIDDEN_APPS_HEIGHT_DP = 600
-private const val OPAQUE = 1f
 
 private val previewDarkPalette = CustomPalette(
     id = "custom:preview-dark",
@@ -70,10 +69,10 @@ private fun SettingsScreenPreview(mode: ThemeMode) {
     }
 }
 
-/** The same opaque page colour the settings screen uses, so these previews match it. */
+/** The same page ground the settings screen uses, so these previews match it. */
 @Composable
 private fun PreviewPage(content: @Composable () -> Unit) {
-    Box(modifier = Modifier.fillMaxSize().background(LauncherTheme.colors.background.copy(alpha = OPAQUE))) {
+    Box(modifier = Modifier.fillMaxSize().background(LauncherTheme.colors.bg)) {
         content()
     }
 }
@@ -172,9 +171,9 @@ private fun HiddenAppsPreview(mode: ThemeMode, labels: List<String>) {
 private fun PreviewAppIcon() {
     Box(
         modifier = Modifier
-            .size(LauncherTheme.metrics.rowIconSize)
-            .clip(LauncherTheme.shapes.chip)
-            .background(LauncherTheme.colors.surfaceVariant),
+            .size(com.vijayabaskar.nlauncher.theme.V2Spacing.leadingPlate)
+            .clip(LauncherTheme.shapes.pill)
+            .background(LauncherTheme.colors.tile3),
     )
 }
 

@@ -203,4 +203,136 @@ class V2ScreenshotTest {
             V2SettingsHomeScreenSample()
         }
     }
+
+    @Test
+    fun settingsProduction() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-production") {
+            V2SettingsProductionMainLight()
+        }
+    }
+
+    @Test
+    fun settingsProductionDark() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-production-dark") {
+            V2SettingsProductionMainDark()
+        }
+    }
+
+    @Test
+    fun settingsAppearanceProduction() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-appearance-production") {
+            V2SettingsProductionAppearanceLight()
+        }
+    }
+
+    @Test
+    fun settingsAppearanceProductionDark() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-appearance-production-dark") {
+            V2SettingsProductionAppearanceDark()
+        }
+    }
+
+    @Test
+    fun settingsHomeScreenProduction() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-home-screen-production") {
+            V2SettingsProductionHomeScreenLight()
+        }
+    }
+
+    @Test
+    fun settingsHomeScreenProductionDark() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-home-screen-production-dark") {
+            V2SettingsProductionHomeScreenDark()
+        }
+    }
+
+    @Test
+    fun settingsGestures() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-gestures") { V2SettingsGesturesLight() }
+    }
+
+    @Test
+    fun settingsGesturesDark() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-gestures-dark") { V2SettingsGesturesDark() }
+    }
+
+    @Test
+    fun settingsSearch() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-search") { V2SettingsSearchLight() }
+    }
+
+    @Test
+    fun settingsSearchDark() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-search-dark") { V2SettingsSearchDark() }
+    }
+
+    @Test
+    fun settingsWidgets() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-widgets") { V2SettingsWidgetsLight() }
+    }
+
+    @Test
+    fun settingsWidgetsDark() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-widgets-dark") { V2SettingsWidgetsDark() }
+    }
+
+    @Test
+    fun settingsNotifications() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-notifications") { V2SettingsNotificationsLight() }
+    }
+
+    @Test
+    fun settingsNotificationsDark() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-notifications-dark") { V2SettingsNotificationsDark() }
+    }
+
+    @Test
+    fun settingsBackup() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-backup") { V2SettingsBackupLight() }
+    }
+
+    @Test
+    fun settingsBackupDark() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-backup-dark") { V2SettingsBackupDark() }
+    }
+
+    @Test
+    fun settingsAbout() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-about") { V2SettingsAboutLight() }
+    }
+
+    @Test
+    fun settingsAboutDark() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-about-dark") { V2SettingsAboutDark() }
+    }
+
+    @Test
+    fun settingsHiddenApps() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-hidden-apps") { V2SettingsHiddenAppsLight() }
+    }
+
+    @Test
+    fun settingsHiddenAppsDark() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-hidden-apps-dark") { V2SettingsHiddenAppsDark() }
+    }
+
+    @Test
+    fun settingsPaletteEditor() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-palette-editor") { V2SettingsPaletteEditorLight() }
+    }
+
+    @Test
+    fun settingsPaletteEditorDark() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-palette-editor-dark") { V2SettingsPaletteEditorDark() }
+    }
+
+    @Test
+    fun settingsColorEditor() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-color-editor") { V2SettingsColorEditorLight() }
+    }
+
+    @Test
+    fun settingsColorEditorDark() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-color-editor-dark") { V2SettingsColorEditorDark() }
+    }
 }

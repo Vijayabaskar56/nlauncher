@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,6 +43,8 @@ import com.vijayabaskar.nlauncher.theme.LauncherFonts
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2AccentRow
+import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
+import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.V2DotSliderRow
 import com.vijayabaskar.nlauncher.ui.components.V2FontTile
 import com.vijayabaskar.nlauncher.ui.components.V2FontTilesRow
@@ -237,7 +238,9 @@ internal fun SettingsAppearancePage(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        Spacer(Modifier.height(V2Spacing.pageTailAppearance))
+        // In the design fixture the rest of appearance sits below the drawn page's tail space;
+        // in the shipping page it follows the type controls directly.
+        if (extraThemeRows != null) Spacer(Modifier.height(V2Spacing.pageTailAppearance))
 
         // The rest of appearance stays reachable below the drawn page.
         V2SectionLabelRow(
@@ -269,13 +272,7 @@ internal fun SettingsAppearancePage(
         )
         V2SettingsGroupCard(Modifier.fillMaxWidth()) {
             if (theme.customPalettes.isEmpty()) {
-                Box(modifier = Modifier.padding(horizontal = V2Spacing.pageRowPadding, vertical = V2Spacing.pageNotePadding)) {
-                    Text(
-                        text = stringResource(R.string.settings_custom_palettes_empty),
-                        style = LauncherTheme.typography.subtitle,
-                        color = colors.text2,
-                    )
-                }
+                SettingsNote(stringResource(R.string.settings_custom_palettes_empty))
             } else {
                 theme.customPalettes.forEach { palette ->
                     V2SettingsRow(
@@ -454,13 +451,11 @@ private fun IconShapeDialog(selected: IconShape, onSelect: (IconShape) -> Unit, 
         onDismissRequest = onDismiss,
         title = stringResource(R.string.settings_icon_shape),
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(
-                    text = stringResource(R.string.settings_cancel),
-                    style = LauncherTheme.typography.title,
-                    color = colors.text2,
-                )
-            }
+            V2ActionButton(
+                label = stringResource(R.string.settings_cancel),
+                onClick = onDismiss,
+                style = V2ActionStyle.Secondary,
+            )
         },
         text = {
             RadioGroup {

@@ -3,6 +3,7 @@ package com.vijayabaskar.nlauncher.ui.settings
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import androidx.compose.runtime.getValue
@@ -37,7 +38,7 @@ internal fun NotificationsSection(home: HomeSettings, onHomeChange: HomeChange, 
             ),
             onClick = { openNotificationAccessSettings(context) },
             needsAttention = !hasAccess,
-            leading = { V2Icon(V2Glyphs.Bell, 22.dp, LauncherTheme.colors.text) },
+            leading = { V2Icon(V2Glyphs.Bell, V2Spacing.pageGlyph, LauncherTheme.colors.text) },
         )
         SettingsDivider()
         SwitchRow(
@@ -45,7 +46,7 @@ internal fun NotificationsSection(home: HomeSettings, onHomeChange: HomeChange, 
             description = if (hasAccess) stringResource(R.string.settings_home_badges_description) else needsAccess,
             checked = home.showBadges,
             onCheckedChange = { isOn -> onHomeChange { current -> current.copy(showBadges = isOn) } },
-            leading = { V2Icon(V2Glyphs.Bell, 22.dp, LauncherTheme.colors.text) },
+            leading = { V2Icon(V2Glyphs.Bell, V2Spacing.pageGlyph, LauncherTheme.colors.text) },
         )
         SettingsDivider()
         SwitchRow(
@@ -53,7 +54,7 @@ internal fun NotificationsSection(home: HomeSettings, onHomeChange: HomeChange, 
             description = if (hasAccess) stringResource(R.string.settings_home_media_description) else needsAccess,
             checked = home.showMedia,
             onCheckedChange = { isOn -> onHomeChange { current -> current.copy(showMedia = isOn) } },
-            leading = { V2Icon(V2Glyphs.Play, 22.dp, LauncherTheme.colors.text) },
+            leading = { V2Icon(V2Glyphs.Play, V2Spacing.pageGlyph, LauncherTheme.colors.text) },
         )
     }
 }

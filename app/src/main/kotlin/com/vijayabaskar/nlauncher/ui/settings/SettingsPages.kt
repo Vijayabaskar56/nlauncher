@@ -104,8 +104,8 @@ internal fun SettingsAboutPage(
         SettingsSection(title = stringResource(R.string.settings_title_about), showTitle = false) {
             V2SettingsRow(
                 title = stringResource(R.string.settings_title_about),
-                subtitle = stringResource(R.string.settings_subtitle_about),
-                trailing = V2SettingsTrailing.Value,
+                subtitle = stringResource(R.string.app_name),
+                trailing = V2SettingsTrailing.ValueOnly,
                 value = versionLabel,
                 leading = { V2Icon(V2Glyphs.Info, V2Spacing.pageGlyph, colors.text) },
             )

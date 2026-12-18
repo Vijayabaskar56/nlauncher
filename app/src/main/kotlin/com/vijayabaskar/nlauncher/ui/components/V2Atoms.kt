@@ -397,12 +397,15 @@ fun V2ActionButton(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
     style: V2ActionStyle = V2ActionStyle.Primary,
+    destructive: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
 ) {
     val colors = LauncherTheme.colors
     val shapes = LauncherTheme.shapes
     val typography = LauncherTheme.typography
     val contentColor = when {
+        destructive && style == V2ActionStyle.Primary -> colors.onAccent
+        destructive -> colors.accent
         style == V2ActionStyle.Primary -> colors.onInverse
         else -> colors.text2
     }
@@ -411,7 +414,7 @@ fun V2ActionButton(
     val horizontal = if (compact) 14.dp else 22.dp
     var buttonModifier = modifier.height(height).clip(shape)
     buttonModifier = when (style) {
-        V2ActionStyle.Primary -> buttonModifier.background(colors.inverse)
+        V2ActionStyle.Primary -> buttonModifier.background(if (destructive) colors.accent else colors.inverse)
         V2ActionStyle.Secondary -> buttonModifier.border(1.dp, colors.line, shape)
     }
     Row(

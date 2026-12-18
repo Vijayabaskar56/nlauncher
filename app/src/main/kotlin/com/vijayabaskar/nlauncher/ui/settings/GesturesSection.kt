@@ -1,7 +1,6 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import android.os.Build
 import androidx.compose.runtime.getValue
@@ -20,6 +19,9 @@ import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.system.hasLockScreenAccess
 import com.vijayabaskar.nlauncher.system.openLockScreenAccessSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Spacing
+import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
+import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.home.gestureActionLabel
@@ -46,7 +48,7 @@ internal fun GesturesSection(home: HomeSettings, onHomeChange: HomeChange, showT
                 description = stringResource(R.string.settings_lock_screen_access_missing),
                 onClick = { openLockScreenAccessSettings(context) },
                 needsAttention = true,
-                leading = { V2Icon(V2Glyphs.Settings, 22.dp, LauncherTheme.colors.text) },
+                leading = { V2Icon(V2Glyphs.Settings, V2Spacing.pageGlyph, LauncherTheme.colors.text) },
             )
             SettingsDivider()
         }
@@ -56,7 +58,7 @@ internal fun GesturesSection(home: HomeSettings, onHomeChange: HomeChange, showT
                 label = stringResource(gestureLabel(gesture)),
                 description = stringResource(gestureActionLabel(home.actionFor(gesture))),
                 onClick = { choosingFor = gesture },
-                leading = { V2Icon(V2Glyphs.Gestures, 22.dp, LauncherTheme.colors.text) },
+                leading = { V2Icon(V2Glyphs.Gestures, V2Spacing.pageGlyph, LauncherTheme.colors.text) },
             )
         }
     }
@@ -87,13 +89,11 @@ private fun GestureActionDialog(
         onDismissRequest = onDismiss,
         title = stringResource(gestureLabel(gesture)),
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(
-                    text = stringResource(R.string.settings_cancel),
-                    style = LauncherTheme.typography.title,
-                    color = colors.textSecondary,
-                )
-            }
+            V2ActionButton(
+                label = stringResource(R.string.settings_cancel),
+                onClick = onDismiss,
+                style = V2ActionStyle.Secondary,
+            )
         },
         text = {
             RadioGroup {

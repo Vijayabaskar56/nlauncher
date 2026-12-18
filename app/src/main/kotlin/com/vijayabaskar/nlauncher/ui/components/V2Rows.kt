@@ -129,7 +129,7 @@ fun V2ResultRow(
 }
 
 /** What sits at the end of a settings row. */
-enum class V2SettingsTrailing { None, Chevron, Switch, Value }
+enum class V2SettingsTrailing { None, Chevron, Switch, Value, ValueOnly }
 
 /** A settings row, 64 high, with a leading glyph and a chevron, switch or value trailing. */
 @Composable
@@ -211,6 +211,14 @@ fun V2SettingsRow(
                     )
                 }
                 V2Icon(V2Glyphs.ChevronRight, 20.dp, colors.text3)
+            }
+            V2SettingsTrailing.ValueOnly -> if (value != null) {
+                Text(
+                    text = value.uppercase(),
+                    style = typography.accessory,
+                    color = colors.text2,
+                    maxLines = 1,
+                )
             }
         }
     }

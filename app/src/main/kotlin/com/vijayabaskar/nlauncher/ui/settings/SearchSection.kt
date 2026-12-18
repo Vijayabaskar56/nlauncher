@@ -1,7 +1,5 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,6 +12,9 @@ import com.vijayabaskar.nlauncher.commands.SearchEngine
 import com.vijayabaskar.nlauncher.commands.defaultSearchEngines
 import com.vijayabaskar.nlauncher.settings.AppListOrder
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Spacing
+import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
+import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 
@@ -38,7 +39,7 @@ internal fun SearchSection(
             label = stringResource(R.string.settings_search_engine),
             description = searchEngine.displayName,
             onClick = { isChoosing = true },
-            leading = { V2Icon(V2Glyphs.Search, 22.dp, colors.text) },
+            leading = { V2Icon(V2Glyphs.Search, V2Spacing.pageGlyph, colors.text) },
         )
         SettingsDivider()
         ChoiceRow(
@@ -54,7 +55,7 @@ internal fun SearchSection(
             description = stringResource(R.string.settings_learn_usage_description),
             checked = learnFromUsage,
             onCheckedChange = onLearnFromUsageChange,
-            leading = { V2Icon(V2Glyphs.Star, 22.dp, colors.text) },
+            leading = { V2Icon(V2Glyphs.Star, V2Spacing.pageGlyph, colors.text) },
         )
         SettingsDivider()
         NavigationRow(
@@ -62,7 +63,7 @@ internal fun SearchSection(
             onClick = { isConfirmingClear = true },
             showChevron = false,
             labelColor = colors.red,
-            leading = { V2Icon(V2Glyphs.Remove, 22.dp, colors.red) },
+            leading = { V2Icon(V2Glyphs.Remove, V2Spacing.pageGlyph, colors.red) },
         )
     }
 
@@ -112,13 +113,11 @@ private fun SearchEngineDialog(
         onDismissRequest = onDismiss,
         title = stringResource(R.string.settings_search_engine),
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(
-                    text = stringResource(R.string.settings_cancel),
-                    style = LauncherTheme.typography.title,
-                    color = colors.textSecondary,
-                )
-            }
+            V2ActionButton(
+                label = stringResource(R.string.settings_cancel),
+                onClick = onDismiss,
+                style = V2ActionStyle.Secondary,
+            )
         },
         text = {
             RadioGroup {

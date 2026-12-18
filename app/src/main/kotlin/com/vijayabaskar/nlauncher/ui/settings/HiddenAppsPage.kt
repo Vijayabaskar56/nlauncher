@@ -1,7 +1,6 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,16 +22,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.AsyncIcon
-import com.vijayabaskar.nlauncher.ui.MinTouchTarget
-import com.vijayabaskar.nlauncher.ui.selectionIndication
+import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
+import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
+import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupCard
 
 /**
  * The apps the user hid, and how settings draws and unhides them. The activity builds it, the way
@@ -55,7 +55,7 @@ class HiddenApps(
 /** Lists the hidden apps, each with an Unhide button, or says that none are hidden. */
 @Composable
 internal fun HiddenAppsPage(hiddenApps: HiddenApps, modifier: Modifier = Modifier) {
-    val iconSize = LauncherTheme.metrics.rowIconSize
+    val iconSize = V2Spacing.leadingPlate
     HiddenAppsList(
         items = hiddenApps.apps,
         key = { app -> app.id },
@@ -86,29 +86,25 @@ internal fun <T> HiddenAppsList(
     onUnhide: (T) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val metrics = LauncherTheme.metrics
     if (items.isEmpty()) {
-        Box(modifier = modifier.fillMaxWidth().padding(horizontal = metrics.screenEdgePadding, vertical = SectionSpacing)) {
-            Text(
-                text = stringResource(R.string.hidden_apps_empty),
-                style = LauncherTheme.typography.body,
-                color = LauncherTheme.colors.textSecondary,
-            )
+        Box(modifier = modifier.fillMaxWidth().padding(horizontal = V2Spacing.pageMargin)) {
+            V2SettingsGroupCard(Modifier.fillMaxWidth()) {
+                SettingsNote(stringResource(R.string.hidden_apps_empty))
+            }
         }
         return
     }
     // Lazy, so a phone with many hidden apps loads only the icons on screen. Each row clips its own
     // part of the card, since a lazy list cannot wrap its rows in one clipped column.
     LazyColumn(modifier = modifier.fillMaxWidth()) {
-        item { Spacer(modifier = Modifier.height(metrics.sectionHeaderHeight)) }
         itemsIndexed(items, key = { _, item -> key(item) }) { index, item ->
             val isFirst = index == 0
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = metrics.screenEdgePadding)
-                    .clip(LauncherTheme.shapes.panel.cardPart(isFirst = isFirst, isLast = index == items.lastIndex))
-                    .background(LauncherTheme.colors.backgroundSecondary),
+                    .padding(horizontal = V2Spacing.pageMargin)
+                    .clip(LauncherTheme.shapes.group.cardPart(isFirst = isFirst, isLast = index == items.lastIndex))
+                    .background(LauncherTheme.colors.tile),
             ) {
                 if (!isFirst) SettingsDivider()
                 HiddenAppRow(label = label(item), icon = { icon(item) }, onUnhide = { onUnhide(item) })
@@ -131,16 +127,15 @@ private fun CornerBasedShape.cardPart(isFirst: Boolean, isLast: Boolean): Corner
 
 @Composable
 private fun HiddenAppRow(label: String, icon: @Composable () -> Unit, onUnhide: () -> Unit) {
-    val metrics = LauncherTheme.metrics
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = SettingsRowMinHeight)
-            .padding(horizontal = metrics.rowHorizontalPadding, vertical = RowVerticalPadding),
+            .heightIn(min = V2Spacing.settingsRowHeight)
+            .padding(horizontal = V2Spacing.pageRowPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         icon()
-        Spacer(modifier = Modifier.width(metrics.rowIconGap))
+        Spacer(modifier = Modifier.width(V2Spacing.pageRowGap))
         Text(
             text = label,
             style = LauncherTheme.typography.title,
@@ -149,7 +144,7 @@ private fun HiddenAppRow(label: String, icon: @Composable () -> Unit, onUnhide: 
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
-        Spacer(modifier = Modifier.width(metrics.rowIconGap))
+        Spacer(modifier = Modifier.width(V2Spacing.pageRowGap))
         UnhideButton(appLabel = label, onClick = onUnhide)
     }
 }
@@ -157,26 +152,11 @@ private fun HiddenAppRow(label: String, icon: @Composable () -> Unit, onUnhide: 
 @Composable
 private fun UnhideButton(appLabel: String, onClick: () -> Unit) {
     val spokenLabel = stringResource(R.string.hidden_apps_unhide_app, appLabel)
-    Box(
-        modifier = Modifier
-            .heightIn(min = MinTouchTarget)
-            .clip(LauncherTheme.shapes.field)
-            .clickable(
-                interactionSource = null,
-                indication = selectionIndication(),
-                role = Role.Button,
-                onClick = onClick,
-            )
-            // "Unhide" alone would not say which app, since the name is a separate node.
-            .semantics { contentDescription = spokenLabel }
-            .padding(horizontal = LauncherTheme.metrics.rowHorizontalPadding),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = stringResource(R.string.hidden_apps_unhide),
-            style = LauncherTheme.typography.title,
-            color = LauncherTheme.colors.text,
-            maxLines = 1,
-        )
-    }
+    V2ActionButton(
+        label = stringResource(R.string.hidden_apps_unhide),
+        onClick = onClick,
+        compact = true,
+        style = V2ActionStyle.Secondary,
+        modifier = Modifier.semantics { contentDescription = spokenLabel },
+    )
 }

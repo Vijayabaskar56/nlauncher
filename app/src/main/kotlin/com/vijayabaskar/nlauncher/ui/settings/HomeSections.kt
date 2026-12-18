@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,6 +30,7 @@ import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
+import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2HomePreviewCard
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
@@ -147,6 +147,7 @@ internal fun SettingsHomeScreenPage(
                 fixtureFolderSizeRow()
             }
         }
+        val hasFixtureExtras = fixtureAssistantSection != null || fixtureSearchSection != null
         if (fixtureAssistantSection != null) {
             V2SectionLabelRow(
                 title = "Assistant on Home",
@@ -163,7 +164,9 @@ internal fun SettingsHomeScreenPage(
             )
             fixtureSearchSection()
         }
-        Spacer(Modifier.height(V2Spacing.pageTailHome))
+        // The design fixture ends after the fixture-only sections, so its tail space sits here;
+        // the shipping page flows through its own sections and ends with the tail space.
+        if (hasFixtureExtras) Spacer(Modifier.height(V2Spacing.pageTailHome))
 
         V2SectionLabelRow(
             title = stringResource(R.string.settings_section_home),
@@ -225,6 +228,7 @@ internal fun SettingsHomeScreenPage(
                 leading = { V2Icon(V2Glyphs.Grid, V2Spacing.pageGlyph, colors.text) },
             )
         }
+        if (!hasFixtureExtras) Spacer(Modifier.height(V2Spacing.pageTailHome))
         Spacer(Modifier.height(SectionSpacing))
     }
 
@@ -233,13 +237,10 @@ internal fun SettingsHomeScreenPage(
             onDismissRequest = { showNoRoom = false },
             title = stringResource(R.string.settings_home_grid_no_room_title),
             confirmButton = {
-                TextButton(onClick = { showNoRoom = false }) {
-                    Text(
-                        text = stringResource(R.string.settings_ok),
-                        style = LauncherTheme.typography.title,
-                        color = colors.text,
-                    )
-                }
+                V2ActionButton(
+                    label = stringResource(R.string.settings_ok),
+                    onClick = { showNoRoom = false },
+                )
             },
             text = {
                 Text(

@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,6 +44,8 @@ import androidx.core.graphics.drawable.toBitmap
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.glass
+import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
+import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.widgets.AvailableWidget
 import com.vijayabaskar.nlauncher.widgets.WidgetGroup
 import com.vijayabaskar.nlauncher.widgets.WidgetHost
@@ -160,13 +161,11 @@ internal fun WidgetPickerSheet(
             onDismissRequest = { isChoosingPage = false },
             title = stringResource(R.string.widgets_picker_page_title),
             dismissButton = {
-                TextButton(onClick = { isChoosingPage = false }) {
-                    Text(
-                        text = stringResource(R.string.settings_cancel),
-                        style = LauncherTheme.typography.title,
-                        color = colors.textSecondary,
-                    )
-                }
+                V2ActionButton(
+                    label = stringResource(R.string.settings_cancel),
+                    onClick = { isChoosingPage = false },
+                    style = V2ActionStyle.Secondary,
+                )
             },
             text = {
                 RadioGroup {

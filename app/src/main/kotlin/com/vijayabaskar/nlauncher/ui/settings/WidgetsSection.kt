@@ -1,17 +1,22 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
-import com.vijayabaskar.nlauncher.ui.SectionLabel
 import android.appwidget.AppWidgetProviderInfo
 import android.os.Build
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,11 +25,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,14 +44,19 @@ import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Spacing
+import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
+import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
+import com.vijayabaskar.nlauncher.ui.components.V2SectionTone
+import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupCard
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetAdder
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
 import com.vijayabaskar.nlauncher.widgets.cellsFor
 import kotlin.math.roundToInt
 
-private val SpanValueWidth = 64.dp
 private const val MINUS = "\u2212"
 private const val PLUS = "+"
 
@@ -64,50 +77,58 @@ internal fun WidgetsSection(home: HomeSettings, onHomeChange: HomeChange, showTi
     }
     val pages = home.widgets.groupBy { widget -> widget.page }.toList().sortedBy { (page, _) -> page }
 
-    SettingsSection(title = stringResource(R.string.settings_section_widgets), showTitle = showTitle) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = V2Spacing.pageMargin)) {
+        if (showTitle) {
+            V2SectionLabelRow(
+                title = stringResource(R.string.settings_section_widgets),
+                tone = V2SectionTone.Page,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         if (home.widgets.isEmpty()) {
-            Box(modifier = Modifier.padding(horizontal = LauncherTheme.metrics.rowHorizontalPadding, vertical = RowVerticalPadding)) {
-                Text(
-                    text = stringResource(R.string.widgets_none),
-                    style = LauncherTheme.typography.subtitle,
-                    color = LauncherTheme.colors.textSecondary,
+            V2SettingsGroupCard(Modifier.fillMaxWidth()) {
+                SettingsNote(stringResource(R.string.widgets_none))
+                SettingsDivider()
+                AddWidgetRow(onClick = { isPickerOpen = true })
+            }
+        } else {
+            pages.forEachIndexed { pageIndex, (page, widgets) ->
+                if (pageIndex > 0) Spacer(Modifier.height(V2Spacing.pageGroupGap))
+                V2SectionLabelRow(
+                    title = stringResource(R.string.widgets_page_heading, page + 1),
+                    tone = V2SectionTone.Page,
+                    modifier = Modifier.fillMaxWidth(),
                 )
+                V2SettingsGroupCard(Modifier.fillMaxWidth()) {
+                    widgets.forEachIndexed { index, widget ->
+                        if (index > 0) SettingsDivider()
+                        val id = widget.appWidgetId
+                        PlacedWidgetRow(
+                            widget = widget,
+                            label = labels[id] ?: missingLabel,
+                            pageCount = home.pageCount,
+                            maxColumns = home.layout.columns,
+                            maxRows = home.layout.rows,
+                            providerInfo = providerInfos[id],
+                            onMoveToPage = { targetPage ->
+                                onHomeChange { current -> moveWidgetToPage(current, id, targetPage) }
+                            },
+                            onResize = { spanX, spanY ->
+                                onHomeChange { current -> HomeGrid.resizingWidget(current, id, spanX, spanY) }
+                            },
+                            onRemove = {
+                                onHomeChange { current -> HomeGrid.removing(current, HomeItemKey.Widget(id)) }
+                                host?.deleteWidget(id)
+                            },
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(V2Spacing.pageGroupGap))
+            V2SettingsGroupCard(Modifier.fillMaxWidth()) {
+                AddWidgetRow(onClick = { isPickerOpen = true })
             }
         }
-        pages.forEachIndexed { pageIndex, (page, widgets) ->
-            if (pageIndex > 0) SettingsDivider()
-            PageHeading(page = page)
-            widgets.forEachIndexed { index, widget ->
-                if (index > 0) SettingsDivider()
-                val id = widget.appWidgetId
-                PlacedWidgetRow(
-                    widget = widget,
-                    label = labels[id] ?: missingLabel,
-                    pageCount = home.pageCount,
-                    maxColumns = home.layout.columns,
-                    maxRows = home.layout.rows,
-                    providerInfo = providerInfos[id],
-                    onMoveToPage = { targetPage ->
-                        onHomeChange { current -> moveWidgetToPage(current, id, targetPage) }
-                    },
-                    onResize = { spanX, spanY ->
-                        onHomeChange { current -> HomeGrid.resizingWidget(current, id, spanX, spanY) }
-                    },
-                    onRemove = {
-                        onHomeChange { current -> HomeGrid.removing(current, HomeItemKey.Widget(id)) }
-                        host?.deleteWidget(id)
-                    },
-                )
-            }
-        }
-        if (home.widgets.isNotEmpty()) SettingsDivider()
-        NavigationRow(
-            label = stringResource(R.string.widgets_add),
-            description = stringResource(R.string.widgets_add_description),
-            onClick = { isPickerOpen = true },
-            showChevron = false,
-            leading = { V2Icon(V2Glyphs.Widgets, 22.dp, LauncherTheme.colors.text) },
-        )
     }
 
     if (isPickerOpen && host != null && adder != null) {
@@ -124,6 +145,18 @@ internal fun WidgetsSection(home: HomeSettings, onHomeChange: HomeChange, showTi
     }
 }
 
+@Composable
+private fun AddWidgetRow(onClick: () -> Unit) {
+    val colors = LauncherTheme.colors
+    NavigationRow(
+        label = stringResource(R.string.widgets_add),
+        description = stringResource(R.string.widgets_add_description),
+        onClick = onClick,
+        showChevron = false,
+        leading = { V2Icon(V2Glyphs.Widgets, V2Spacing.pageGlyph, colors.text) },
+    )
+}
+
 /** Moves a widget to the first free spot on [page], leaving it where it is when the page is full. */
 private fun moveWidgetToPage(home: HomeSettings, appWidgetId: Int, page: Int): HomeSettings {
     val widget = home.widgets.firstOrNull { candidate -> candidate.appWidgetId == appWidgetId } ?: return home
@@ -132,21 +165,6 @@ private fun moveWidgetToPage(home: HomeSettings, appWidgetId: Int, page: Int): H
     val occupied = HomeGrid.occupants(home, page).mapTo(mutableSetOf()) { occupant -> occupant.placement.rect }
     val spot = HomeGrid.firstFreeSpot(spec, occupied, page, widget.spanX, widget.spanY) ?: return home
     return HomeGrid.moving(home, HomeItemKey.Widget(appWidgetId), page, spot.x, spot.y)
-}
-
-@Composable
-private fun PageHeading(page: Int) {
-    SectionLabel(
-        title = stringResource(R.string.widgets_page_heading, page + 1),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(
-                start = LauncherTheme.metrics.rowHorizontalPadding,
-                end = LauncherTheme.metrics.rowHorizontalPadding,
-                top = RowVerticalPadding,
-                bottom = RowVerticalPadding / 2,
-            ),
-    )
 }
 
 @Composable
@@ -164,6 +182,7 @@ private fun PlacedWidgetRow(
     var isChoosingPage by rememberSaveable(widget.appWidgetId) { mutableStateOf(false) }
     val resources = LocalResources.current
     val density = resources.displayMetrics.density
+    val colors = LauncherTheme.colors
     val widthRange = remember(providerInfo, maxColumns, density) {
         spanRange(maxColumns, providerInfo?.minResizeWidth ?: 0, providerInfo?.maxResizeWidth ?: 0, density)
     }
@@ -175,30 +194,44 @@ private fun PlacedWidgetRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = LauncherTheme.metrics.rowHorizontalPadding, top = RowVerticalPadding),
+                .padding(
+                    start = V2Spacing.pageRowPadding,
+                    end = V2Spacing.pageRowPadding,
+                    top = V2Spacing.pageNotePadding,
+                ),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageRowGap),
         ) {
+            Box(Modifier.size(V2Spacing.pageGlyph), contentAlignment = Alignment.Center) {
+                V2Icon(V2Glyphs.Widgets, V2Spacing.pageGlyph, colors.text)
+            }
             Text(
                 text = label,
                 style = LauncherTheme.typography.title,
-                color = LauncherTheme.colors.text,
+                color = colors.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
-            Row(horizontalArrangement = Arrangement.End) {
+            Row(horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap)) {
                 if (pageCount > 1) {
-                    WidgetAction(
-                        text = stringResource(R.string.widgets_move_page),
-                        spoken = stringResource(R.string.widgets_move_page_spoken, label),
+                    val spoken = stringResource(R.string.widgets_move_page_spoken, label)
+                    V2ActionButton(
+                        label = stringResource(R.string.widgets_move_page),
                         onClick = { isChoosingPage = true },
+                        compact = true,
+                        style = V2ActionStyle.Secondary,
+                        modifier = Modifier.semantics { contentDescription = spoken },
                     )
                 }
-                WidgetAction(
-                    text = stringResource(R.string.widgets_remove),
-                    spoken = stringResource(R.string.widgets_remove_spoken, label),
+                val spoken = stringResource(R.string.widgets_remove_spoken, label)
+                V2ActionButton(
+                    label = stringResource(R.string.widgets_remove),
                     onClick = onRemove,
-                    isDestructive = true,
+                    compact = true,
+                    style = V2ActionStyle.Secondary,
+                    destructive = true,
+                    modifier = Modifier.semantics { contentDescription = spoken },
                 )
             }
         }
@@ -222,6 +255,7 @@ private fun PlacedWidgetRow(
             spokenIncrease = stringResource(R.string.widgets_height_increase_spoken, label),
             onChange = { spanY -> onResize(widget.spanX, spanY) },
         )
+        Spacer(Modifier.height(V2Spacing.pageNotePadding))
     }
 
     if (isChoosingPage) {
@@ -252,27 +286,29 @@ private fun SpanStepper(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = LauncherTheme.metrics.rowHorizontalPadding),
+            .heightIn(min = V2Spacing.touchTarget)
+            .padding(horizontal = V2Spacing.pageRowPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Spacer(Modifier.width(V2Spacing.pageGlyph + V2Spacing.pageRowGap))
         RowLabel(label = label, description = null, modifier = Modifier.weight(1f))
         StepperButton(
-            text = MINUS,
+            glyph = V2Glyphs.Remove,
             spoken = spokenDecrease,
             enabled = value > range.first,
             onClick = { onChange(value - 1) },
         )
         Text(
             text = valueText(value),
-            style = LauncherTheme.typography.body,
+            style = LauncherTheme.typography.title,
             color = LauncherTheme.colors.text,
             textAlign = TextAlign.Center,
             modifier = Modifier
-                .widthIn(min = SpanValueWidth)
+                .widthIn(min = V2Spacing.spanValueWidth)
                 .clearAndSetSemantics { contentDescription = spokenValue(value) },
         )
         StepperButton(
-            text = PLUS,
+            glyph = V2Glyphs.Plus,
             spoken = spokenIncrease,
             enabled = value < range.last,
             onClick = { onChange(value + 1) },
@@ -281,20 +317,29 @@ private fun SpanStepper(
 }
 
 @Composable
-private fun StepperButton(text: String, spoken: String, enabled: Boolean, onClick: () -> Unit) {
+private fun StepperButton(glyph: ImageVector, spoken: String, enabled: Boolean, onClick: () -> Unit) {
     val colors = LauncherTheme.colors
-    TextButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.semantics { contentDescription = spoken },
+    val shape = LauncherTheme.shapes.pill
+    Box(
+        modifier = Modifier
+            .size(V2Spacing.touchTarget)
+            .clip(shape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics {
+                contentDescription = spoken
+                if (!enabled) disabled()
+            },
+        contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = text,
-            // The button speaks [spoken], which names the axis and the widget.
-            modifier = Modifier.clearAndSetSemantics {},
-            style = LauncherTheme.typography.title,
-            color = if (enabled) colors.text else colors.textTertiary,
-        )
+        Box(
+            modifier = Modifier
+                .size(V2Spacing.smallIcon)
+                .clip(shape)
+                .border(V2Spacing.hairline, colors.line, shape),
+            contentAlignment = Alignment.Center,
+        ) {
+            V2Icon(glyph, V2Spacing.iconSmall, if (enabled) colors.text else colors.text3)
+        }
     }
 }
 
@@ -306,18 +351,15 @@ private fun MovePageDialog(
     onSelect: (Int) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val colors = LauncherTheme.colors
     SettingsDialog(
         onDismissRequest = onDismiss,
         title = stringResource(R.string.widgets_move_page_title, widgetLabel),
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(
-                    text = stringResource(R.string.settings_cancel),
-                    style = LauncherTheme.typography.title,
-                    color = colors.textSecondary,
-                )
-            }
+            V2ActionButton(
+                label = stringResource(R.string.settings_cancel),
+                onClick = onDismiss,
+                style = V2ActionStyle.Secondary,
+            )
         },
         text = {
             RadioGroup {
@@ -347,26 +389,4 @@ private fun spanRange(maxCells: Int, minPx: Int, maxPx: Int, density: Float): In
 private fun cellsForDp(px: Int, density: Float): Int {
     val dp = (px / density).roundToInt()
     return cellsFor(dp, 0).columns
-}
-
-@Composable
-private fun WidgetAction(text: String, spoken: String, onClick: () -> Unit, enabled: Boolean = true, isDestructive: Boolean = false) {
-    val colors = LauncherTheme.colors
-    TextButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = Modifier.semantics { contentDescription = spoken },
-    ) {
-        Text(
-            text = text,
-            // The button speaks [spoken], which names the widget; the bare verb would repeat it.
-            modifier = Modifier.clearAndSetSemantics {},
-            style = LauncherTheme.typography.accessory,
-            color = when {
-                !enabled -> colors.textTertiary
-                isDestructive -> colors.red
-                else -> colors.text
-            },
-        )
-    }
 }
