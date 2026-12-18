@@ -342,6 +342,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 settings.filterNotNull(),
                 installedApps.filterNotNull(),
             ) { currentSettings, installed -> currentSettings to installed }
+                // Relabelling and sorting every app runs off the main thread; settings change on
+                // every drag and Home edit, so this must not parse or sort on the UI thread.
+                .flowOn(Dispatchers.Default)
                 .collect { (currentSettings, installed) ->
                     val iconStyle = initialStyle?.copy(settings = currentSettings.icons)
                         ?: IconStyle(settings = currentSettings.icons)

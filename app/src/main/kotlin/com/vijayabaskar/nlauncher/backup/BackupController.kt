@@ -4,6 +4,8 @@ import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import com.vijayabaskar.nlauncher.ui.LauncherViewModel
 import com.vijayabaskar.nlauncher.widgets.WidgetAdder
 import com.vijayabaskar.nlauncher.widgets.WidgetHost
@@ -67,13 +69,15 @@ class BackupController(
     private fun applyRestore() {
         val preview = viewModel.takePending() ?: return
         val imported = preview.backup.settings
-        // Reconcile before writing: the list then holds only ids this host has bound, so Home shows
-        // the restored widgets without a restart, and the old widgets' ids are freed in the same pass.
-        val outcome = widgetHost.reconcile(imported.home.widgets, widgetAdder.pendingIds)
-        val widgets = imported.home.widgets.applyingReconciliation(outcome.rebound, outcome.dropped)
-        launcherViewModel.updateSettings { _ ->
-            imported.copy(home = imported.home.copy(widgets = widgets))
+        activity.lifecycleScope.launch {
+            // Reconcile before writing: the list then holds only ids this host has bound, so Home shows
+            // the restored widgets without a restart, and the old widgets' ids are freed in the same pass.
+            val outcome = widgetHost.reconcile(imported.home.widgets, widgetAdder.pendingIds)
+            val widgets = imported.home.widgets.applyingReconciliation(outcome.rebound, outcome.dropped)
+            launcherViewModel.updateSettings { _ ->
+                imported.copy(home = imported.home.copy(widgets = widgets))
+            }
+            viewModel.show(restoredCounts(imported.home.widgets, outcome))
         }
-        viewModel.show(restoredCounts(imported.home.widgets, outcome))
     }
 }

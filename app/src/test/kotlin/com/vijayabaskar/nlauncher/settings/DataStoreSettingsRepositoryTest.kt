@@ -5,7 +5,9 @@ import java.nio.file.Files
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -53,5 +55,17 @@ class DataStoreSettingsRepositoryTest {
         repository().update { current -> current.copy(icons = current.icons.copy(themedIcons = true)) }
 
         assertEquals(true, SettingsJson.decode(file.readText()).icons.themedIcons)
+    }
+
+    @Test
+    fun equalUpdateDoesNotReemit() = runTest {
+        val repository = repository()
+        val seen = mutableListOf<LauncherSettings>()
+        val job = launch(UnconfinedTestDispatcher(testScheduler)) { repository.settings.collect { seen += it } }
+        repository.update { it }
+        testScheduler.advanceUntilIdle()
+
+        assertEquals(1, seen.size)
+        job.cancel()
     }
 }

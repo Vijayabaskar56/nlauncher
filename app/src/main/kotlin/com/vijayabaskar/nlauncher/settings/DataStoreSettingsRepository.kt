@@ -17,6 +17,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 private const val SETTINGS_FILE_NAME = "launcher_settings.json"
 private const val LOG_TAG = "SettingsRepository"
@@ -34,7 +35,7 @@ class DataStoreSettingsRepository internal constructor(
         if (error !is IOException) throw error
         Log.w(LOG_TAG, "Settings could not be read; showing defaults", error)
         emit(LauncherSettings())
-    }
+    }.distinctUntilChanged()
 
     override suspend fun update(transform: (LauncherSettings) -> LauncherSettings) {
         try {
