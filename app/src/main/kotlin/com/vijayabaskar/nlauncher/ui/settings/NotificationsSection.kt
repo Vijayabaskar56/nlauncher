@@ -1,6 +1,10 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
+import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
+import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -15,7 +19,7 @@ import com.vijayabaskar.nlauncher.settings.HomeSettings
 
 /** Badges and the media card. Both read the phone's notifications, so access comes first. */
 @Composable
-internal fun NotificationsSection(home: HomeSettings, onHomeChange: HomeChange) {
+internal fun NotificationsSection(home: HomeSettings, onHomeChange: HomeChange, showTitle: Boolean = true) {
     val context = LocalContext.current
     var hasAccess by remember { mutableStateOf(hasNotificationAccess(context)) }
     // The user grants access on a system page, so look again whenever they come back.
@@ -25,7 +29,7 @@ internal fun NotificationsSection(home: HomeSettings, onHomeChange: HomeChange) 
     }
     val needsAccess = stringResource(R.string.settings_needs_notification_access)
 
-    SettingsSection(title = stringResource(R.string.settings_section_notifications)) {
+    SettingsSection(title = stringResource(R.string.settings_section_notifications), showTitle = showTitle) {
         NavigationRow(
             label = stringResource(R.string.settings_notification_access),
             description = stringResource(
@@ -33,6 +37,7 @@ internal fun NotificationsSection(home: HomeSettings, onHomeChange: HomeChange) 
             ),
             onClick = { openNotificationAccessSettings(context) },
             needsAttention = !hasAccess,
+            leading = { V2Icon(V2Glyphs.Bell, 22.dp, LauncherTheme.colors.text) },
         )
         SettingsDivider()
         SwitchRow(
@@ -40,6 +45,7 @@ internal fun NotificationsSection(home: HomeSettings, onHomeChange: HomeChange) 
             description = if (hasAccess) stringResource(R.string.settings_home_badges_description) else needsAccess,
             checked = home.showBadges,
             onCheckedChange = { isOn -> onHomeChange { current -> current.copy(showBadges = isOn) } },
+            leading = { V2Icon(V2Glyphs.Bell, 22.dp, LauncherTheme.colors.text) },
         )
         SettingsDivider()
         SwitchRow(
@@ -47,6 +53,7 @@ internal fun NotificationsSection(home: HomeSettings, onHomeChange: HomeChange) 
             description = if (hasAccess) stringResource(R.string.settings_home_media_description) else needsAccess,
             checked = home.showMedia,
             onCheckedChange = { isOn -> onHomeChange { current -> current.copy(showMedia = isOn) } },
+            leading = { V2Icon(V2Glyphs.Play, 22.dp, LauncherTheme.colors.text) },
         )
     }
 }

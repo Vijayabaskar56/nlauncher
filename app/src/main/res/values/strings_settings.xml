@@ -164,4 +164,40 @@
     <string name="settings_reset_confirm">Reset</string>
     <string name="settings_delete_confirm">Delete</string>
     <string name="settings_cancel">Cancel</string>
+
+    <!-- v2 page surfaces -->
+    <string name="settings_title_home_screen">Home screen</string>
+    <string name="settings_title_about">About</string>
+    <string name="settings_subtitle_appearance">Theme, type, icon shape</string>
+    <string name="settings_subtitle_home_screen">Grid, labels, folders</string>
+    <string name="settings_subtitle_search">Sources, ranking, web</string>
+    <string name="settings_subtitle_gestures">Swipe and double tap</string>
+    <string name="settings_subtitle_notifications">Badges and media</string>
+    <string name="settings_subtitle_backup">Save or restore a copy</string>
+    <string name="settings_subtitle_about">Palette, type, icon shape</string>
+    <string name="settings_subtitle_placeholder">Palette, type, icon shape</string>
+    <string name="settings_search_placeholder">Search settings</string>
+    <string name="settings_page_theme">Theme</string>
+    <string name="settings_page_shape">Shape</string>
+    <string name="settings_page_type">Type</string>
+    <string name="settings_page_layout">Layout</string>
+    <string name="settings_appearance_accent">Accent</string>
+    <string name="settings_themed_icons_v2">Monochrome icons</string>
+    <string name="settings_themed_icons_description_v2">Palette, type, icon shape</string>
+    <string name="settings_font_space_grotesk">Space Grotesk</string>
+    <string name="settings_font_geist">Geist</string>
+    <string name="settings_font_serif_label">Instrument Serif</string>
+    <string name="settings_value_scale">%1$s×</string>
+    <string name="settings_widgets_summary">%1$d active on %2$d pages</string>
+    <string name="settings_widgets_summary_none">No widgets yet</string>
+    <string name="settings_home_preview_page">Page %1$d of %2$d</string>
+    <string name="settings_home_preview_description">Clock and brief on top, your tiles in the middle, suggestions and search under your thumb.</string>
+    <string name="settings_home_grid">Grid</string>
+    <string name="settings_home_grid_value">%1$d × %2$d</string>
+    <string name="settings_home_app_labels">App labels</string>
+    <string name="settings_palettes_section">Palettes</string>
+    <plurals name="settings_home_pages_with_widgets">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
 </resources>

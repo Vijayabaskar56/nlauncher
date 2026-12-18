@@ -36,6 +36,8 @@ import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
+import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetAdder
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
 import com.vijayabaskar.nlauncher.widgets.cellsFor
@@ -47,7 +49,7 @@ private const val PLUS = "+"
 
 /** The app widgets on the home grid, grouped by page: add, resize, move between pages and remove. */
 @Composable
-internal fun WidgetsSection(home: HomeSettings, onHomeChange: HomeChange) {
+internal fun WidgetsSection(home: HomeSettings, onHomeChange: HomeChange, showTitle: Boolean = true) {
     val host = LocalWidgetHost.current
     val adder = LocalWidgetAdder.current
     var isPickerOpen by rememberSaveable { mutableStateOf(false) }
@@ -62,7 +64,7 @@ internal fun WidgetsSection(home: HomeSettings, onHomeChange: HomeChange) {
     }
     val pages = home.widgets.groupBy { widget -> widget.page }.toList().sortedBy { (page, _) -> page }
 
-    SettingsSection(title = stringResource(R.string.settings_section_widgets)) {
+    SettingsSection(title = stringResource(R.string.settings_section_widgets), showTitle = showTitle) {
         if (home.widgets.isEmpty()) {
             Box(modifier = Modifier.padding(horizontal = LauncherTheme.metrics.rowHorizontalPadding, vertical = RowVerticalPadding)) {
                 Text(
@@ -104,6 +106,7 @@ internal fun WidgetsSection(home: HomeSettings, onHomeChange: HomeChange) {
             description = stringResource(R.string.widgets_add_description),
             onClick = { isPickerOpen = true },
             showChevron = false,
+            leading = { V2Icon(V2Glyphs.Widgets, 22.dp, LauncherTheme.colors.text) },
         )
     }
 
