@@ -1,8 +1,9 @@
 package com.vijayabaskar.nlauncher.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -19,19 +21,28 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Radii
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 
@@ -40,21 +51,15 @@ import com.vijayabaskar.nlauncher.theme.V2Spacing
 fun V2BackButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    contentDescription: String = "Back",
+    contentDescription: String = "",
 ) {
     val colors = LauncherTheme.colors
+    val description = contentDescription.ifEmpty { stringResource(R.string.v2_back) }
     Box(
         modifier = modifier
             .size(V2Spacing.touchTarget)
             .v2PressScale()
-            .clickable(role = Role.Button, onClick = onClick)
-            .then(
-                if (contentDescription.isNotEmpty()) {
-                    Modifier.semantics { this.contentDescription = contentDescription }
-                } else {
-                    Modifier
-                },
-            ),
+            .v2NamedButton(label = description, onClickAction = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Box(
@@ -75,7 +80,7 @@ fun V2PageHeader(
     title: String,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
-    backDescription: String = "Back",
+    backDescription: String = "",
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         if (onBack != null) {
@@ -129,7 +134,9 @@ fun V2AccentRow(
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
     Row(
-        modifier = modifier.height(V2Spacing.settingsRowHeight).padding(start = V2Spacing.pageRowPadding, end = 14.dp),
+        modifier = modifier
+            .heightIn(min = V2Spacing.settingsRowHeight)
+            .padding(start = V2Spacing.pageRowPadding, end = V2Spacing.sectionPageEndPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageRowGap),
     ) {
@@ -151,27 +158,52 @@ fun V2AccentRow(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             swatchColors.forEachIndexed { index, color ->
-                Box(
-                    modifier = Modifier
-                        .size(V2Spacing.accentSwatch)
-                        .clip(LauncherTheme.shapes.pill)
-                        .then(
-                            if (index == selectedIndex) {
-                                Modifier.border(1.5.dp, colors.text, LauncherTheme.shapes.pill)
-                            } else {
-                                Modifier
-                            },
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        Modifier
-                            .size(V2Spacing.accentSwatchInner)
-                            .background(color, LauncherTheme.shapes.pill),
-                    )
-                }
+                V2AccentSwatch(color = color, selected = index == selectedIndex)
             }
         }
+    }
+}
+
+@Composable
+private fun V2AccentSwatch(color: Color, selected: Boolean) {
+    val colors = LauncherTheme.colors
+    val shape = LauncherTheme.shapes.pill
+    val disabled = rememberAnimationsDisabled()
+    val selection = remember { Animatable(if (selected) 1f else 0f) }
+    LaunchedEffect(selected, disabled) {
+        val target = if (selected) 1f else 0f
+        if (disabled) {
+            selection.snapTo(target)
+        } else {
+            selection.animateTo(target, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
+        }
+    }
+    val density = LocalDensity.current
+    val hairlinePx = with(density) { V2Spacing.hairline.toPx() }
+    val outlinePx = with(density) { V2Spacing.radioOutline.toPx() }
+    Box(
+        modifier = Modifier
+            .size(V2Spacing.accentSwatch)
+            .clip(shape)
+            .drawBehind {
+                val progress = selection.value
+                if (progress > 0f) {
+                    val strokeWidth = hairlinePx + (outlinePx - hairlinePx) * progress
+                    drawCircle(
+                        color = colors.text,
+                        alpha = progress,
+                        radius = (size.minDimension - strokeWidth) / 2f,
+                        style = Stroke(width = strokeWidth),
+                    )
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .size(V2Spacing.accentSwatchInner)
+                .background(color, shape),
+        )
     }
 }
 
@@ -188,12 +220,42 @@ fun V2FontTile(
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
     val shape = LauncherTheme.shapes.group
+    val disabled = rememberAnimationsDisabled()
+    val selection = remember { Animatable(if (selected) 1f else 0f) }
+    LaunchedEffect(selected, disabled) {
+        val target = if (selected) 1f else 0f
+        if (disabled) {
+            selection.snapTo(target)
+        } else {
+            selection.animateTo(target, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
+        }
+    }
+    val density = LocalDensity.current
+    val outlinePx = with(density) { V2Spacing.radioOutline.toPx() }
     Column(
         modifier = modifier
-            .height(V2Spacing.fontTileHeight)
+            .heightIn(min = V2Spacing.fontTileHeight)
             .clip(shape)
             .background(colors.tile, shape)
-            .then(if (selected) Modifier.border(1.5.dp, colors.text, shape) else Modifier)
+            .drawBehind {
+                val progress = selection.value
+                if (progress > 0f) {
+                    val strokeWidth = outlinePx * progress
+                    val inset = strokeWidth / 2f
+                    val baseCorner = shape.topStart.toPx(size, this)
+                    drawRoundRect(
+                        color = colors.text,
+                        alpha = progress,
+                        topLeft = Offset(inset, inset),
+                        size = Size(size.width - strokeWidth, size.height - strokeWidth),
+                        cornerRadius = CornerRadius(
+                            (baseCorner - inset).coerceAtLeast(0f),
+                            (baseCorner - inset).coerceAtLeast(0f),
+                        ),
+                        style = Stroke(width = strokeWidth),
+                    )
+                }
+            }
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = V2Spacing.fontTilePaddingHorizontal, vertical = V2Spacing.fontTilePaddingVertical),
         verticalArrangement = Arrangement.SpaceBetween,
@@ -255,7 +317,7 @@ fun V2HomePreviewCard(
         MiniHomePhone()
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(V2Spacing.pagePreviewGap),
         ) {
             Text(
                 text = kicker.uppercase(),
@@ -284,7 +346,7 @@ private fun MiniHomePhone() {
             .size(V2Spacing.previewPhoneWidth, V2Spacing.previewPhoneHeight)
             .clip(phoneShape)
             .background(colors.bg, phoneShape)
-            .border(1.dp, colors.line, phoneShape)
+            .border(V2Spacing.hairline, colors.line, phoneShape)
             .clearAndSetSemantics {},
     ) {
         Text(

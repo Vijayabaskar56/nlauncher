@@ -61,7 +61,7 @@ object V2Glyphs {
         lineTo(11f, 16f)
     }
 
-    val ArrowLeft: ImageVector = v2Glyph("arrow-left") {
+    val ArrowLeft: ImageVector = v2Glyph("arrow-left", autoMirror = true) {
         moveTo(19f, 12f); lineTo(5f, 12f)
         moveTo(11f, 6f); lineTo(5f, 12f); lineTo(11f, 18f)
     }
@@ -131,7 +131,7 @@ object V2Glyphs {
         moveTo(16f, 9.5f); arcToRelative(1f, 1f, 0f, true, true, 0f, 2f); arcToRelative(1f, 1f, 0f, true, true, 0f, -2f)
     }
 
-    val ChevronRight: ImageVector = v2Glyph("chevron-right") {
+    val ChevronRight: ImageVector = v2Glyph("chevron-right", autoMirror = true) {
         moveTo(9f, 5.5f); lineTo(15.5f, 12f); lineTo(9f, 18.5f)
     }
 
@@ -618,13 +618,18 @@ fun V2Icon(vector: ImageVector, size: Dp, tint: Color, modifier: Modifier = Modi
 }
 
 /** A 24-unit line glyph in the palette's stroke; callers tint it through [V2Icon]. */
-internal fun v2Glyph(name: String, pathBuilder: PathBuilder.() -> Unit): ImageVector =
+internal fun v2Glyph(
+    name: String,
+    autoMirror: Boolean = false,
+    pathBuilder: PathBuilder.() -> Unit,
+): ImageVector =
     ImageVector.Builder(
         name = name,
         defaultWidth = 24.dp,
         defaultHeight = 24.dp,
         viewportWidth = 24f,
         viewportHeight = 24f,
+        autoMirror = autoMirror,
     )
         .path(
             fill = null,

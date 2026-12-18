@@ -16,9 +16,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,8 +46,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.text.AnnotatedString
@@ -51,10 +61,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.V2Surface
 
@@ -84,15 +96,23 @@ fun V2ResultRow(
     val shapes = LauncherTheme.shapes
     val typography = LauncherTheme.typography
     val shape = shapes.row
+    // Grow with the user's font scale; at the default scale the row keeps its 56 dp design height.
+    val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
     var rowModifier = modifier
-        .height(V2Spacing.resultRowHeight)
+        .then(
+            if (fontScale > 1.01f) {
+                Modifier.heightIn(min = V2Spacing.resultRowHeight)
+            } else {
+                Modifier.height(V2Spacing.resultRowHeight)
+            },
+        )
         .clip(shape)
     if (highlight) {
         when (surface) {
             V2ResultSurface.Solid -> rowModifier = rowModifier.background(colors.tile2, shape)
             V2ResultSurface.Glass -> rowModifier = rowModifier
                 .background(colors.glass, shape)
-                .border(1.dp, colors.glassLine, shape)
+                .border(V2Spacing.hairline, colors.glassLine, shape)
         }
     }
     if (onClick != null) rowModifier = rowModifier.v2PressScale().clickable(role = Role.Button, onClick = onClick)
@@ -101,9 +121,14 @@ fun V2ResultRow(
         V2ResultSurface.Glass -> colors.glass2
     }
     Row(
-        modifier = rowModifier.padding(start = 8.dp, end = 14.dp),
+        modifier = rowModifier.padding(
+            start = V2Spacing.resultRowPaddingStart,
+            end = V2Spacing.resultRowPaddingEnd,
+            top = V2Spacing.resultRowVerticalPadding,
+            bottom = V2Spacing.resultRowVerticalPadding,
+        ),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(V2Spacing.resultRowGap),
     ) {
         Box(
             modifier = Modifier
@@ -113,12 +138,12 @@ fun V2ResultRow(
         ) {
             when {
                 leading != null -> leading()
-                glyph != null -> V2Icon(glyph, 20.dp, colors.text)
+                glyph != null -> V2Icon(glyph, V2Spacing.leadingGlyph, colors.text)
             }
         }
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(1.dp),
+            verticalArrangement = Arrangement.spacedBy(V2Spacing.hairline),
         ) {
             Text(
                 text = title,
@@ -127,53 +152,36 @@ fun V2ResultRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            ResultSecondLine(
-                kind = kind,
-                subtitle = subtitle,
-                // The keycap already speaks the top hit's kind; its second line is visual only.
-                quietKind = topHit,
-            )
+            ResultSecondLine(kind = kind, subtitle = subtitle)
         }
         if (topHit && showHint) {
-            // The keycap stands in for the kind, so it carries the kind for screen readers. It pops
-            // when this row becomes the best match.
-            Box(modifier = Modifier.v2PopOnChange(key = title)) {
-                V2KeycapHint(
-                    modifier = if (kind != null) {
-                        Modifier.clearAndSetSemantics { text = AnnotatedString(kind) }
-                    } else {
-                        Modifier
-                    },
-                )
-            }
+            // Decorative: its glyph carries no description and the row's second line speaks kind.
+            V2KeycapHint()
         }
     }
 }
 
 /** The subtitle line under a result title: the kind alone, a subtitle alone, or kind · subtitle. */
 @Composable
-private fun ResultSecondLine(kind: String?, subtitle: String?, quietKind: Boolean = false) {
+private fun ResultSecondLine(kind: String?, subtitle: String?) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
-    val kindModifier = if (quietKind) Modifier.clearAndSetSemantics {} else Modifier
     when {
         kind != null && subtitle != null -> Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap / 2),
         ) {
             Text(
                 text = kind,
                 style = typography.subtitle,
                 color = colors.text2,
                 maxLines = 1,
-                modifier = kindModifier,
             )
             Text(
                 text = "·",
                 style = typography.subtitle,
                 color = colors.text2,
                 maxLines = 1,
-                modifier = Modifier.clearAndSetSemantics {},
             )
             Text(
                 text = subtitle,
@@ -190,7 +198,6 @@ private fun ResultSecondLine(kind: String?, subtitle: String?, quietKind: Boolea
             color = colors.text2,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = kindModifier,
         )
         subtitle != null -> Text(
             text = subtitle,
@@ -249,28 +256,35 @@ fun V2SettingsRow(
     val typography = LauncherTheme.typography
     val enterIndex = rememberV2ListEnterIndex()
     val interactive = trailing == V2SettingsTrailing.Switch || onClick != null
+    val switchStateText = stringResource(if (checked) R.string.v2_on else R.string.v2_off)
+    val attentionLabel = stringResource(R.string.v2_needs_attention)
     var rowModifier = modifier
         .v2SettingsEnter(enterIndex)
-        .height(V2Spacing.settingsRowHeight)
+        .heightIn(min = V2Spacing.settingsRowHeight)
         .v2PressScale(enabled = interactive)
     if (trailing == V2SettingsTrailing.Switch) {
-        rowModifier = rowModifier.toggleable(
-            value = checked,
-            role = Role.Switch,
-            onValueChange = onCheckedChange ?: {},
-        )
+        rowModifier = rowModifier
+            .toggleable(
+                value = checked,
+                role = Role.Switch,
+                onValueChange = onCheckedChange ?: {},
+            )
+            .semantics { stateDescription = switchStateText }
     } else if (onClick != null) {
         rowModifier = rowModifier.clickable(role = Role.Button, onClick = onClick)
     }
     Row(
-        modifier = rowModifier.padding(horizontal = V2Spacing.pageRowPadding),
+        modifier = rowModifier.padding(
+            horizontal = V2Spacing.pageRowPadding,
+            vertical = V2Spacing.pageRowVerticalPadding,
+        ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageRowGap),
     ) {
         if (leading != null) {
             Box(Modifier.size(V2Spacing.pageGlyph), contentAlignment = Alignment.Center) { leading() }
         }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(V2Spacing.hairline)) {
             Text(
                 text = title,
                 style = typography.title,
@@ -291,13 +305,16 @@ fun V2SettingsRow(
         if (attention) {
             Box(
                 Modifier
-                    .size(8.dp)
-                    .background(colors.accent, LauncherTheme.shapes.pill),
+                    .size(V2Spacing.attentionDot)
+                    .background(colors.accent, LauncherTheme.shapes.pill)
+                    .clearAndSetSemantics { contentDescription = attentionLabel },
             )
         }
         when (trailing) {
             V2SettingsTrailing.None -> Unit
-            V2SettingsTrailing.Chevron -> if (onClick != null) V2Icon(V2Glyphs.ChevronRight, 20.dp, colors.text3)
+            V2SettingsTrailing.Chevron -> if (onClick != null) {
+                V2Icon(V2Glyphs.ChevronRight, V2Spacing.leadingGlyph, colors.text3)
+            }
             V2SettingsTrailing.Switch -> V2Switch(
                 checked = checked,
                 onCheckedChange = null,
@@ -312,8 +329,12 @@ fun V2SettingsRow(
                     style = typography.accessory,
                     color = colors.text2,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = V2Spacing.settingsValueMaxWidth),
                 )
-                if (onClick != null) V2Icon(V2Glyphs.ChevronRight, 20.dp, colors.text3)
+                if (onClick != null) {
+                    V2Icon(V2Glyphs.ChevronRight, V2Spacing.leadingGlyph, colors.text3)
+                }
             }
             V2SettingsTrailing.ValueOnly -> if (value != null) {
                 Text(
@@ -321,6 +342,8 @@ fun V2SettingsRow(
                     style = typography.accessory,
                     color = colors.text2,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = V2Spacing.settingsValueMaxWidth),
                 )
             }
         }
@@ -364,24 +387,31 @@ fun V2MenuItemPill(
     note: String? = null,
     highlighted: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
-    leadingSize: Dp = 20.dp,
+    leadingSize: Dp = V2Spacing.leadingGlyph,
     onClick: () -> Unit = {},
 ) {
     val colors = LauncherTheme.colors
     val shapes = LauncherTheme.shapes
     val typography = LauncherTheme.typography
     val shape = shapes.pill
-    Row(
-        modifier = modifier
-            .height(V2Spacing.menuItemHeight)
-            .clip(shape)
+    val isLauncher = LauncherTheme.isLauncher
+    var pillModifier = modifier
+        .heightIn(min = V2Spacing.menuItemHeight)
+        .clip(shape)
+    pillModifier = if (isLauncher) {
+        pillModifier
             .background(if (highlighted) colors.glass2 else colors.glass, shape)
-            .border(1.dp, colors.glassLine, shape)
+            .border(V2Spacing.hairline, colors.glassLine, shape)
+    } else {
+        pillModifier.background(if (highlighted) colors.tile2 else colors.tile, shape)
+    }
+    Row(
+        modifier = pillModifier
             .v2PressScale()
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = V2Spacing.menuItemPaddingHorizontal),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(V2Spacing.menuItemGap),
     ) {
         if (leading != null) {
             Box(Modifier.size(leadingSize), contentAlignment = Alignment.Center) { leading() }
@@ -400,6 +430,8 @@ fun V2MenuItemPill(
                 style = typography.accessory,
                 color = colors.text2,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = V2Spacing.menuItemNoteMaxWidth),
             )
         }
     }
@@ -434,12 +466,8 @@ class V2SegmentedState {
             return
         }
         kotlinx.coroutines.coroutineScope {
-            launch {
-                left.animateTo(x, spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium))
-            }
-            launch {
-                width.animateTo(w, spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium))
-            }
+            launch { left.animateTo(x, V2Motion.smallStateSpring) }
+            launch { width.animateTo(w, V2Motion.smallStateSpring) }
         }
     }
 }
@@ -460,8 +488,8 @@ fun V2SegmentedControl(
     val shape = shapes.pill
     val disabled = rememberAnimationsDisabled()
     val segmentState = state ?: remember { V2SegmentedState() }
-    val visualHeight = if (compact) 32.dp else 44.dp
-    val optionHeight = if (compact) 26.dp else 36.dp
+    val visualHeight = if (compact) V2Spacing.segmentedCompactHeight else V2Spacing.segmentedVisualHeight
+    val optionHeight = if (compact) V2Spacing.segmentedCompactOptionHeight else V2Spacing.segmentedOptionHeight
     val trackColor = if (compact) colors.glass2 else colors.tile
     val positions = remember { mutableStateMapOf<Int, Pair<Float, Float>>() }
     val target = positions[selectedIndex]
@@ -471,22 +499,27 @@ fun V2SegmentedControl(
     val density = androidx.compose.ui.platform.LocalDensity.current
     val optionHeightPx = with(density) { optionHeight.toPx() }
     Box(
-        modifier = modifier.height(V2Spacing.touchTarget),
+        modifier = modifier.heightIn(min = V2Spacing.touchTarget),
         contentAlignment = Alignment.Center,
     ) {
         Box(
             Modifier
-                .fillMaxWidth()
-                .height(visualHeight)
+                .matchParentSize()
+                .padding(vertical = (V2Spacing.touchTarget - visualHeight) / 2)
                 .clip(shape)
                 .background(trackColor, shape),
         )
+        var rowModifier = Modifier
+            .height(V2Spacing.touchTarget)
+            .padding(horizontal = if (compact) V2Spacing.segmentedCompactTrackPadding else V2Spacing.segmentedTrackPadding)
+            .selectableGroup()
+        rowModifier = if (compact) {
+            rowModifier.horizontalScroll(rememberScrollState())
+        } else {
+            rowModifier.fillMaxWidth()
+        }
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(V2Spacing.touchTarget)
-                .padding(horizontal = if (compact) 3.dp else 4.dp)
-                .drawBehind {
+            modifier = rowModifier.drawBehind {
                     val widthPx = segmentState.pillWidthPx
                     if (widthPx > 0f) {
                         val top = (size.height - optionHeightPx) / 2f
@@ -512,8 +545,11 @@ fun V2SegmentedControl(
                         }
                         .clip(shape)
                         .v2PressScale()
-                        .clickable(role = Role.Tab, onClick = { onSelect(index) })
-                        .padding(horizontal = if (compact) 12.dp else 0.dp),
+                        .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(index) })
+                        .padding(
+                            horizontal = V2Spacing.segmentedOptionPaddingHorizontal,
+                            vertical = V2Spacing.segmentedOptionPaddingVertical,
+                        ),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -526,6 +562,7 @@ fun V2SegmentedControl(
                         },
                         color = if (selected) colors.onInverse else colors.text2,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
@@ -554,8 +591,8 @@ fun V2DotSliderRow(
     Row(
         modifier = modifier
             .v2SettingsEnter(enterIndex)
-            .height(V2Spacing.settingsRowHeight)
-            .padding(horizontal = V2Spacing.pageRowPadding),
+            .heightIn(min = V2Spacing.settingsRowHeight)
+            .padding(horizontal = V2Spacing.pageRowPadding, vertical = V2Spacing.pageRowVerticalPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageRowGap),
     ) {
@@ -563,7 +600,7 @@ fun V2DotSliderRow(
             Box(Modifier.size(V2Spacing.pageGlyph), contentAlignment = Alignment.Center) { leading() }
         }
         if (subtitle != null) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(V2Spacing.hairline)) {
                 Text(title, style = typography.title, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(subtitle, style = typography.subtitle, color = colors.text2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
@@ -582,7 +619,7 @@ fun V2DotSliderRow(
             steps = steps,
             onValueChange = onValueChange,
             onValueChangeFinished = onValueChangeFinished,
-            sliderDescription = sliderDescription,
+            sliderDescription = sliderDescription ?: title,
             sliderStateDescription = sliderStateDescription,
             modifier = Modifier.width(V2Spacing.sliderWidth),
         )

@@ -70,7 +70,6 @@ object V2Spacing {
     val previewPaddingHorizontal = 20.dp
     val previewGap = 20.dp
     val pageTailMain = 99.dp
-    val pageTailAppearance = 83.dp
     val pageTailHome = 55.dp
     val pageNotePadding = 14.dp
 
@@ -84,16 +83,105 @@ object V2Spacing {
 
     val askPillHeight = 60.dp
     val resultRowHeight = 56.dp
+    val resultRowPaddingStart = 8.dp
+    val resultRowPaddingEnd = 14.dp
+    val resultRowGap = 12.dp
+    val resultRowVerticalPadding = 4.dp
     val settingsRowHeight = 64.dp
+    val pageRowVerticalPadding = 8.dp
+    val settingsValueMaxWidth = 140.dp
+    val attentionDot = 8.dp
     val chipHeight = 36.dp
+    val chipPaddingHorizontal = 14.dp
+    val chipGap = 6.dp
     val keyHeight = 42.dp
     val menuItemHeight = 52.dp
-    val overflowMenuWidth = 240.dp
+    val menuItemPaddingHorizontal = 18.dp
+    val menuItemGap = 12.dp
+    val menuItemNoteMaxWidth = 140.dp
+    val overflowMenuWidth = 300.dp
     val overflowMenuGap = 6.dp
     val overflowMenuAnchorGap = 8.dp
     val overflowMenuMargin = 16.dp
     val sectionRowHeight = 30.dp
     val sectionPadding = 14.dp
+    val sectionLabelGap = 8.dp
+    val sectionMetaMaxWidth = 140.dp
+    val sectionPageEndPadding = 14.dp
+    val sectionVerticalPadding = 4.dp
+
+    // Sheet and dialog chrome.
+    val sheetHandleWidth = 32.dp
+    val sheetHandleHeight = 4.dp
+    val sheetHandleVerticalPadding = 12.dp
+    val dialogPaddingHorizontal = 24.dp
+    val dialogPaddingVertical = 32.dp
+    val dialogMaxWidth = 340.dp
+    val dialogPadding = 24.dp
+    val dialogSpacing = 16.dp
+
+    // Action and edit-bar geometry.
+    val actionButtonHeight = 44.dp
+    val actionButtonPaddingHorizontal = 22.dp
+    val actionButtonCompactPaddingHorizontal = 14.dp
+    val actionButtonGap = 6.dp
+    val editBarHeight = 64.dp
+    val editBarPaddingStart = 24.dp
+    val editBarPaddingEnd = 10.dp
+    val editBarActionGap = 20.dp
+    val editBarIcon = 20.dp
+    val editBarIconGap = 4.dp
+
+    // Card and tile paddings and gaps.
+    val answerCardPaddingStart = 20.dp
+    val answerCardPaddingTop = 18.dp
+    val answerCardPaddingEnd = 20.dp
+    val answerCardPaddingBottom = 20.dp
+    val answerCardSpacing = 16.dp
+    val answerCardActionGap = 8.dp
+    val answerEqualsGap = 14.dp
+    val briefCardPaddingStart = 18.dp
+    val briefCardPaddingTop = 14.dp
+    val briefCardPaddingEnd = 14.dp
+    val briefCardPaddingBottom = 14.dp
+    val briefCardActionSize = 40.dp
+    val briefCardGap = 14.dp
+    val focusTilePaddingStart = 18.dp
+    val focusTilePaddingTop = 16.dp
+    val focusTilePaddingEnd = 16.dp
+    val focusTilePaddingBottom = 18.dp
+    val focusPlaySize = 36.dp
+    val focusPlayGlyph = 15.dp
+    val focusTitleGap = 8.dp
+    val batteryPillWidth = 176.dp
+    val batteryPillHeight = 82.dp
+    val batteryPillPaddingHorizontal = 22.dp
+    val batteryPillGap = 10.dp
+    val batteryDotSize = 5.dp
+    val batteryBarHeight = 7.dp
+
+    // Segmented control geometry.
+    val segmentedVisualHeight = 44.dp
+    val segmentedCompactHeight = 32.dp
+    val segmentedOptionHeight = 36.dp
+    val segmentedCompactOptionHeight = 26.dp
+    val segmentedTrackPadding = 4.dp
+    val segmentedCompactTrackPadding = 3.dp
+    val segmentedOptionPaddingHorizontal = 12.dp
+    val segmentedOptionPaddingVertical = 4.dp
+
+    // Small component literals.
+    val dotBarPadding = 1.dp
+    val dotChartSize = 6.dp
+    val dotChartGap = 4.dp
+    val metaGap = 8.dp
+    val folderGridGapLarge = 12.dp
+    val folderGridGapSmall = 8.dp
+    val folderGridPaddingLarge = 16.dp
+    val folderGridPaddingSmall = 10.dp
+    val folderGridIconLarge = 17.dp
+    val folderGridIconSmall = 13.dp
+    val pagePreviewGap = 10.dp
 
     /** Control diameters, named by height. */
     val leadingPlate = 40.dp
@@ -195,7 +283,7 @@ internal val V2DarkColors = V2ColorSet(
         "v2-line" to 0x24FFFFFF,
         "v2-text" to 0xFFFFFFFF,
         "v2-text-2" to 0xFFA6A6A6,
-        "v2-text-3" to 0xFF7D7D7D,
+        "v2-text-3" to 0xFF8A8A8A,
         "v2-dot-off" to 0x2BFFFFFF,
         "v2-accent" to 0xFFEB2A32,
         "v2-on-accent" to 0xFFFFFFFF,
@@ -207,7 +295,7 @@ internal val V2DarkColors = V2ColorSet(
         "v2-glass" to 0x1CFFFFFF,
         "v2-glass-2" to 0x26FFFFFF,
         "v2-glass-line" to 0x2BFFFFFF,
-        "v2-scrim-glass" to 0xE0000000,
+        "v2-scrim-glass" to 0x73000000,
         "v2-wallpaper-dim" to 0x26000000,
         "v2-kbd" to 0xFF000000,
         "v2-key" to 0xFF212121,
@@ -224,9 +312,9 @@ internal val V2LightColors = V2ColorSet(
         "v2-line" to 0x1F000000,
         "v2-text" to 0xFF0A0A0A,
         "v2-text-2" to 0xFF575757,
-        "v2-text-3" to 0xFF6E6E6E,
+        "v2-text-3" to 0xFF5C5C5C,
         "v2-dot-off" to 0x24000000,
-        "v2-accent" to 0xFFD71921,
+        "v2-accent" to 0xFFC4141B,
         "v2-on-accent" to 0xFFFFFFFF,
         "v2-inverse" to 0xFF0A0A0A,
         "v2-on-inverse" to 0xFFFFFFFF,

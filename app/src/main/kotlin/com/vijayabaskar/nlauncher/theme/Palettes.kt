@@ -34,7 +34,7 @@ object BuiltInPalettes {
         ),
     )
 
-    /** v2 light: v2-bg #E9E9E6, v2-tile #FFFFFF, v2-tile-2 #E2E2DE, v2-text #0A0A0A, v2-accent #D71921. */
+    /** v2 light: v2-bg #E9E9E6, v2-tile #FFFFFF, v2-tile-2 #E2E2DE, v2-text #0A0A0A; accent #C4141B for 4.5:1 on bg. */
     val Light = BuiltInPalette(
         id = PaletteIds.LIGHT,
         isDark = false,
@@ -43,7 +43,7 @@ object BuiltInPalettes {
             backgroundSecondary = 0xFFFFFFFF.toInt(),
             text = 0xFF0A0A0A.toInt(),
             selection = 0xFFE2E2DE.toInt(),
-            accent = 0xFFD71921.toInt(),
+            accent = 0xFFC4141B.toInt(),
             red = 0xFFD92D20.toInt(),
             orange = 0xFFC2540A.toInt(),
             yellow = 0xFF946200.toInt(),
