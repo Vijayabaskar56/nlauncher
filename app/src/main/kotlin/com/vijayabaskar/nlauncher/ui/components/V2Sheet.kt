@@ -1,6 +1,9 @@
 package com.vijayabaskar.nlauncher.ui.components
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animate
@@ -180,6 +183,10 @@ fun V2BottomSheet(
 
     BackHandler { state.requestClose() }
 
+    val density = LocalDensity.current
+    val windowHeight = LocalWindowInfo.current.containerSize.height
+    val maxPanelHeight = with(density) { (windowHeight * MaxSheetFraction).toDp() }
+
     Box(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
@@ -198,6 +205,9 @@ fun V2BottomSheet(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
+                    // A cap from the window, not the parent: a sheet opened inside a scrolling
+                    // page gets unbounded height, and a lazy list in it would crash measuring.
+                    .heightIn(max = maxPanelHeight)
                     .onSizeChanged { panelHeight.intValue = it.height }
                     .offset {
                         val heightPx = panelHeight.intValue.toFloat()
@@ -358,6 +368,10 @@ fun V2Dialog(
 
     BackHandler { state.requestClose() }
 
+    val density = LocalDensity.current
+    val windowHeight = LocalWindowInfo.current.containerSize.height
+    val maxPanelHeight = with(density) { (windowHeight * MaxSheetFraction).toDp() }
+
     Box(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
@@ -372,6 +386,7 @@ fun V2Dialog(
                 .padding(horizontal = 24.dp, vertical = 32.dp)
                 .widthIn(max = 340.dp)
                 .fillMaxWidth()
+                .heightIn(max = maxPanelHeight)
                 .graphicsLayer {
                     val progress = state.scaleProgress.value
                     alpha = progress
@@ -392,3 +407,6 @@ fun V2Dialog(
         )
     }
 }
+
+/** The tallest a bottom sheet's panel grows, as a share of the window height. */
+private const val MaxSheetFraction = 0.9f
