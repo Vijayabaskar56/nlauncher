@@ -2,6 +2,8 @@ package com.vijayabaskar.nlauncher.ui.settings
 
 import android.appwidget.AppWidgetProviderInfo
 import android.os.Build
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -21,11 +23,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -33,6 +37,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,6 +50,7 @@ import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
@@ -51,14 +58,19 @@ import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
 import com.vijayabaskar.nlauncher.ui.components.V2SectionTone
+import com.vijayabaskar.nlauncher.ui.components.V2PlacementState
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupCard
+import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.rememberV2ListEnterIndex
+import com.vijayabaskar.nlauncher.ui.components.rememberV2PlacementState
+import com.vijayabaskar.nlauncher.ui.components.v2AnimatePlacement
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 import com.vijayabaskar.nlauncher.ui.components.v2SettingsEnter
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetAdder
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
 import com.vijayabaskar.nlauncher.widgets.cellsFor
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /** The app widgets on the home grid, grouped by page: add, resize, move between pages and remove. */
 @Composable
@@ -76,6 +88,7 @@ internal fun WidgetsSection(home: HomeSettings, onHomeChange: HomeChange, showTi
         widgetIds.associateWith { id -> host?.infoFor(id) }
     }
     val pages = home.widgets.groupBy { widget -> widget.page }.toList().sortedBy { (page, _) -> page }
+    val placement = rememberV2PlacementState()
 
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = V2Spacing.pageMargin)) {
         if (showTitle) {
@@ -105,6 +118,7 @@ internal fun WidgetsSection(home: HomeSettings, onHomeChange: HomeChange, showTi
                         val id = widget.appWidgetId
                         PlacedWidgetRow(
                             widget = widget,
+                            placement = placement,
                             label = labels[id] ?: missingLabel,
                             pageCount = home.pageCount,
                             maxColumns = home.layout.columns,
@@ -170,6 +184,7 @@ private fun moveWidgetToPage(home: HomeSettings, appWidgetId: Int, page: Int): H
 @Composable
 private fun PlacedWidgetRow(
     widget: PlacedWidget,
+    placement: V2PlacementState,
     label: String,
     pageCount: Int,
     maxColumns: Int,
@@ -190,8 +205,35 @@ private fun PlacedWidgetRow(
         spanRange(maxRows, providerInfo?.minResizeHeight ?: 0, providerInfo?.maxResizeHeight ?: 0, density)
     }
     val enterIndex = rememberV2ListEnterIndex()
+    val disabled = rememberAnimationsDisabled()
+    val scope = rememberCoroutineScope()
+    val exit = remember { Animatable(0f) }
+    var leaving by remember(widget.appWidgetId) { mutableStateOf(false) }
+    fun leave(then: () -> Unit) {
+        if (leaving) return
+        if (disabled) {
+            then()
+        } else {
+            leaving = true
+            scope.launch {
+                exit.animateTo(1f, tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing))
+                then()
+            }
+        }
+    }
 
-    Column(modifier = Modifier.fillMaxWidth().v2SettingsEnter(enterIndex)) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .v2SettingsEnter(enterIndex)
+            .v2AnimatePlacement(widget.appWidgetId, placement)
+            .graphicsLayer {
+                val p = exit.value
+                alpha = 1f - p
+                scaleX = 1f - 0.03f * p
+                scaleY = 1f - 0.03f * p
+            },
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -216,23 +258,21 @@ private fun PlacedWidgetRow(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap)) {
                 if (pageCount > 1) {
-                    val spoken = stringResource(R.string.widgets_move_page_spoken, label)
-                    V2ActionButton(
+                    NamedActionButton(
                         label = stringResource(R.string.widgets_move_page),
+                        spokenLabel = stringResource(R.string.widgets_move_page_spoken, label),
                         onClick = { isChoosingPage = true },
                         compact = true,
                         style = V2ActionStyle.Secondary,
-                        modifier = Modifier.semantics { contentDescription = spoken },
                     )
                 }
-                val spoken = stringResource(R.string.widgets_remove_spoken, label)
-                V2ActionButton(
+                NamedActionButton(
                     label = stringResource(R.string.widgets_remove),
-                    onClick = onRemove,
+                    spokenLabel = stringResource(R.string.widgets_remove_spoken, label),
+                    onClick = { leave(onRemove) },
                     compact = true,
                     style = V2ActionStyle.Secondary,
                     destructive = true,
-                    modifier = Modifier.semantics { contentDescription = spoken },
                 )
             }
         }
@@ -240,8 +280,8 @@ private fun PlacedWidgetRow(
             label = stringResource(R.string.widgets_width),
             value = widget.spanX,
             range = widthRange,
-            valueText = { value -> resources.getString(R.string.widgets_cells, value) },
-            spokenValue = { value -> resources.getString(R.string.widgets_cells_spoken, value) },
+            valueText = { value -> resources.getQuantityString(R.plurals.widgets_cells, value, value) },
+            spokenValue = { value -> resources.getQuantityString(R.plurals.widgets_cells_spoken, value, value) },
             spokenDecrease = stringResource(R.string.widgets_width_decrease_spoken, label),
             spokenIncrease = stringResource(R.string.widgets_width_increase_spoken, label),
             onChange = { spanX -> onResize(spanX, widget.spanY) },
@@ -250,8 +290,8 @@ private fun PlacedWidgetRow(
             label = stringResource(R.string.widgets_height),
             value = widget.spanY,
             range = heightRange,
-            valueText = { value -> resources.getString(R.string.widgets_cells, value) },
-            spokenValue = { value -> resources.getString(R.string.widgets_cells_spoken, value) },
+            valueText = { value -> resources.getQuantityString(R.plurals.widgets_cells, value, value) },
+            spokenValue = { value -> resources.getQuantityString(R.plurals.widgets_cells_spoken, value, value) },
             spokenDecrease = stringResource(R.string.widgets_height_decrease_spoken, label),
             spokenIncrease = stringResource(R.string.widgets_height_increase_spoken, label),
             onChange = { spanY -> onResize(widget.spanX, spanY) },
@@ -266,7 +306,7 @@ private fun PlacedWidgetRow(
             currentPage = widget.page,
             onSelect = { page ->
                 isChoosingPage = false
-                onMoveToPage(page)
+                leave { onMoveToPage(page) }
             },
             onDismiss = { isChoosingPage = false },
         )
@@ -327,9 +367,18 @@ private fun StepperButton(glyph: ImageVector, spoken: String, enabled: Boolean, 
             .clip(shape)
             .v2PressScale(enabled = enabled)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics {
+            .clearAndSetSemantics {
                 contentDescription = spoken
+                role = Role.Button
                 if (!enabled) disabled()
+                onClick {
+                    if (enabled) {
+                        onClick()
+                        true
+                    } else {
+                        false
+                    }
+                }
             },
         contentAlignment = Alignment.Center,
     ) {

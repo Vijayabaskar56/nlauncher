@@ -28,7 +28,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
@@ -51,7 +51,6 @@ import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.resolvePalette
-import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.rememberV2ListEnterIndex
@@ -157,21 +156,21 @@ internal fun PalettePickerRow(
             horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap),
         ) {
             val duplicateDescription = stringResource(R.string.settings_palette_duplicate_description, selected.name)
-            V2ActionButton(
+            NamedActionButton(
                 label = stringResource(R.string.settings_palette_duplicate),
+                spokenLabel = duplicateDescription,
                 onClick = { onDuplicate(selected) },
                 compact = true,
                 style = V2ActionStyle.Secondary,
-                modifier = Modifier.semantics { contentDescription = duplicateDescription },
             )
             if (selected.isCustom) {
                 val editDescription = stringResource(R.string.settings_palette_edit_description, selected.name)
-                V2ActionButton(
+                NamedActionButton(
                     label = stringResource(R.string.settings_palette_edit),
+                    spokenLabel = editDescription,
                     onClick = { onEdit(selected.id) },
                     compact = true,
                     style = V2ActionStyle.Secondary,
-                    modifier = Modifier.semantics { contentDescription = editDescription },
                 )
             }
         }
@@ -234,13 +233,19 @@ internal fun Modifier.v2SelectionRing(
             progress.animateTo(target, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
         }
     }
-    return this.drawWithContent {
-        drawContent()
-        val p = progress.value
-        val color = lerp(unselectedColor, selectedColor, p)
-        val width = (V2Spacing.hairline.value + (V2Spacing.paletteSelectedBorder.value - V2Spacing.hairline.value) * p) * density
+    return this.drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
-        drawOutline(outline = outline, color = color, style = Stroke(width = width))
+        val minWidth = V2Spacing.hairline.toPx()
+        val maxWidth = V2Spacing.paletteSelectedBorder.toPx()
+        onDrawWithContent {
+            drawContent()
+            val p = progress.value
+            drawOutline(
+                outline = outline,
+                color = lerp(unselectedColor, selectedColor, p),
+                style = Stroke(width = minWidth + (maxWidth - minWidth) * p),
+            )
+        }
     }
 }
 
