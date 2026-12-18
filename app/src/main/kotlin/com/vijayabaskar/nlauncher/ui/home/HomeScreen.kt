@@ -61,13 +61,12 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import com.vijayabaskar.nlauncher.apps.AppShortcut
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircle
+import com.vijayabaskar.nlauncher.ui.components.V2AskPill
+import com.vijayabaskar.nlauncher.ui.components.V2AskPillMode
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
 import com.vijayabaskar.nlauncher.ui.components.V2EditBar
 import com.vijayabaskar.nlauncher.ui.components.V2EditBarAction
@@ -76,12 +75,14 @@ import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2MenuItemPill
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowAction
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowMenuOverlay
+import com.vijayabaskar.nlauncher.ui.components.V2PageDots
+import com.vijayabaskar.nlauncher.ui.components.V2Scrim
+import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.V2HapticType
 import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -104,13 +105,10 @@ import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.settings.TileKind
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
-import com.vijayabaskar.nlauncher.theme.LauncherMotion
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.V2Surface
-import com.vijayabaskar.nlauncher.theme.glass
-import com.vijayabaskar.nlauncher.ui.GlyphSize
-import com.vijayabaskar.nlauncher.ui.LauncherGlyphs
 import com.vijayabaskar.nlauncher.ui.selectionIndication
 import com.vijayabaskar.nlauncher.ui.uninstallAction
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
@@ -182,6 +180,7 @@ fun HomeScreen(
     val density = LocalDensity.current
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
+    val animationsDisabled = rememberAnimationsDisabled()
     val dragState = remember { HomeDragState() }
     val widgetHost = LocalWidgetHost.current
     val widgetPlaceholderLabel = stringResource(R.string.home_widget_placeholder)
@@ -220,9 +219,9 @@ fun HomeScreen(
     val tileBounds = remember { HashMap<HomeItemKey, Rect>() }
     val rootOrigin = remember { mutableStateOf(Offset.Zero) }
     var editBarShown by remember { mutableStateOf(editing) }
-    LaunchedEffect(editing) {
+    LaunchedEffect(editing, animationsDisabled) {
         if (editing) editBarShown = true
-        editMotion.animateTo(editing)
+        editMotion.animateTo(editing, animationsDisabled)
         if (!editing) editBarShown = false
     }
     var overflowOpen by remember { mutableStateOf(false) }
@@ -312,16 +311,20 @@ fun HomeScreen(
         }
     }
 
-    LaunchedEffect(openFolderId) {
+    LaunchedEffect(openFolderId, animationsDisabled) {
         if (openFolderId != null) {
             if (renderedFolderId != openFolderId) {
                 renderedFolderId = openFolderId
                 folderMotion.snapTo(0f)
             }
-            folderMotion.animateTo(1f, V2Motion.folderOpenMs)
+            if (animationsDisabled) {
+                folderMotion.snapTo(1f)
+            } else {
+                folderMotion.animateTo(1f, V2Motion.folderOpenMs)
+            }
         } else {
             if (renderedFolderId != null) {
-                if (closeFolderInstantly || dragState.folderDragId != null) {
+                if (closeFolderInstantly || dragState.folderDragId != null || animationsDisabled) {
                     folderMotion.snapTo(0f)
                     if (dragState.folderDragId == null) renderedFolderId = null
                 } else {
@@ -732,19 +735,21 @@ fun HomeScreen(
                 when {
                     target is DropTarget.Bar && target.action == DragBarAction.Remove -> {
                         val center = dragState.removeTargetCenter ?: Offset(
-                            206f,
-                            with(density) { HomeMetrics.topBand.toPx() } + with(density) { 24.dp.toPx() },
+                            V2Spacing.screenWidth.value / 2f,
+                            with(density) {
+                                (HomeMetrics.topBand + V2Spacing.touchTarget / 2).toPx()
+                            },
                         )
-                        dragState.beginVanish(center, scope)
+                        dragState.beginVanish(center, scope, animationsDisabled)
                     }
                     committed -> {
                         haptics.performV2Haptic(V2HapticType.Drop)
                         targetCenter(target, dropped.spanX, dropped.spanY)?.let { center ->
-                            dragState.beginSettle(center, scope)
+                            dragState.beginSettle(center, scope, animationsDisabled)
                         }
                     }
                     dropped.fromFolderId == null -> {
-                        sourceCenter()?.let { center -> dragState.beginSettle(center, scope) }
+                        sourceCenter()?.let { center -> dragState.beginSettle(center, scope, animationsDisabled) }
                     }
                 }
             }
@@ -782,7 +787,7 @@ fun HomeScreen(
             }
             val now = SystemClock.uptimeMillis()
             if (outsideSinceMs < 0L) outsideSinceMs = now
-            if (now - outsideSinceMs >= LauncherMotion.folderDragOutMs.toLong()) {
+            if (now - outsideSinceMs >= V2Motion.folderDragOutMs.toLong()) {
                 folderCloseInstantly = true
                 folderHiddenForDrag = true
                 onOpenFolder(null)
@@ -836,35 +841,35 @@ fun HomeScreen(
             val labelLineHeightDp = typography.iconLabel.lineHeight.value * density.fontScale
             val widthDp = maxWidth.value
             val heightDp = maxHeight.value
-            val topPadDp = HomeMetrics.topBand.value
-            val pillarDp = HomeMetrics.searchButton.value
-            val bottomGapDp = HomeMetrics.bottomBand.value
-            val indicatorDp = HomeMetrics.indicatorBand.value
-            val columns = home.layout.columns
-            val rows = home.layout.rows
-            var metrics: HomeCellMetrics = measureHomeMetrics(
-                pageWidth = widthDp,
-                pageAreaHeight = (heightDp - topPadDp - indicatorDp - pillarDp - bottomGapDp).coerceAtLeast(0f),
-                columns = columns,
-                rows = rows,
-                iconScalePercent = home.layout.iconScalePercent,
-                showLabels = home.layout.showLabels,
-                labelLineHeight = labelLineHeightDp,
-            )
-            var dockHeightDp = metrics.iconSize + HomeMetrics.labelGap.value + labelLineHeightDp + HomeMetrics.dockVerticalPadding.value * 2f
-            repeat(3) {
-                dockHeightDp = metrics.iconSize + HomeMetrics.labelGap.value + labelLineHeightDp + HomeMetrics.dockVerticalPadding.value * 2f
-                val pageArea = (heightDp - topPadDp - indicatorDp - dockHeightDp - bottomGapDp - pillarDp).coerceAtLeast(0f)
-                metrics = measureHomeMetrics(
+            val layout = home.layout
+            val columns = layout.columns
+            val rows = layout.rows
+            val metricsAndDock = remember(widthDp, heightDp, layout, labelLineHeightDp) {
+                val topPadDp = HomeMetrics.topBand.value
+                val pillarDp = HomeMetrics.searchButton.value
+                val bottomGapDp = HomeMetrics.bottomBand.value
+                val indicatorDp = HomeMetrics.indicatorBand.value
+                val labelGapDp = HomeMetrics.labelGap.value
+                val dockPaddingDp = HomeMetrics.dockVerticalPadding.value
+                fun compute(pageAreaHeight: Float) = measureHomeMetrics(
                     pageWidth = widthDp,
-                    pageAreaHeight = pageArea,
-                    columns = columns,
-                    rows = rows,
-                    iconScalePercent = home.layout.iconScalePercent,
-                    showLabels = home.layout.showLabels,
+                    pageAreaHeight = pageAreaHeight.coerceAtLeast(0f),
+                    columns = layout.columns,
+                    rows = layout.rows,
+                    iconScalePercent = layout.iconScalePercent,
+                    showLabels = layout.showLabels,
                     labelLineHeight = labelLineHeightDp,
                 )
+                var cellMetrics = compute(heightDp - topPadDp - indicatorDp - pillarDp - bottomGapDp)
+                var dockHeight = cellMetrics.iconSize + labelGapDp + labelLineHeightDp + dockPaddingDp * 2f
+                repeat(3) {
+                    dockHeight = cellMetrics.iconSize + labelGapDp + labelLineHeightDp + dockPaddingDp * 2f
+                    cellMetrics = compute(heightDp - topPadDp - indicatorDp - dockHeight - bottomGapDp - pillarDp)
+                }
+                cellMetrics to dockHeight
             }
+            val metrics = metricsAndDock.first
+            val dockHeightDp = metricsAndDock.second
             val showLabels = home.layout.showLabels
             val dockTiles = home.tiles.orEmpty()
                 .filter { tile -> tile.page == HomeTile.DOCK_PAGE && tile.x in 0 until columns }
@@ -1095,16 +1100,20 @@ fun HomeScreen(
                             )
                         }
                         if (!editing) {
-                            HomeSearchPill(
-                                onClick = {
+                            V2AskPill(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = HomeMetrics.padH)
+                                    .graphicsLayer { alpha = 1f - editMotion.fraction },
+                                mode = V2AskPillMode.Resting,
+                                placeholder = stringResource(R.string.home_search_placeholder),
+                                onOverflowClick = { overflowOpen = true },
+                                onOverflowAnchor = { anchor -> overflowAnchor = anchor },
+                                onPillClick = {
                                     resizeWidgetId = null
                                     onOpenSearch()
                                 },
-                                onOverflowClick = { overflowOpen = true },
-                                onOverflowAnchor = { anchor -> overflowAnchor = anchor },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .graphicsLayer { alpha = 1f - editMotion.fraction },
+                                contentDescription = stringResource(R.string.home_open_search),
                             )
                         }
                     }
@@ -1113,14 +1122,21 @@ fun HomeScreen(
 
             AnimatedVisibility(
                 visible = openFolderId != null,
-                enter = fadeIn(tween(V2Motion.scrimEnterMs, easing = V2Motion.surfaceEasing)),
-                exit = if (closeFolderInstantly) {
+                enter = if (animationsDisabled) {
+                    EnterTransition.None
+                } else {
+                    fadeIn(tween(V2Motion.scrimEnterMs, easing = V2Motion.surfaceEasing))
+                },
+                exit = if (closeFolderInstantly || animationsDisabled) {
                     ExitTransition.None
                 } else {
                     fadeOut(tween(V2Motion.scrimExitMs, easing = V2Motion.surfaceEasing))
                 },
             ) {
-                FolderScrim(onDismiss = { onOpenFolder(null) })
+                V2Scrim(
+                    modifier = Modifier.bleedIntoSystemBars(),
+                    onDismiss = { onOpenFolder(null) },
+                )
             }
 
             val renderedFolder = renderedFolderId?.let { id ->
@@ -1292,45 +1308,21 @@ fun HomeScreen(
     }
 }
 
-/** The always-visible Search entry, 48 dp tall with the field shape and 8 dp above and below. */
+/** Reads the pager's current page inside this small scope so HomeScreen never observes page changes. */
 @Composable
-private fun HomeSearchButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = LauncherTheme.colors
-    val metrics = LauncherTheme.metrics
-    val openLabel = stringResource(R.string.home_open_search)
-
-    val shape = LauncherTheme.shapes.pill
-    Box(
-        modifier = modifier
-            .padding(horizontal = HomeMetrics.padH, vertical = HomeMetrics.gap)
-            .height(HomeMetrics.searchButton)
-            .clip(shape)
-            .glass(shape)
-            .clickable(
-                interactionSource = null,
-                indication = selectionIndication(),
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .clearAndSetSemantics { contentDescription = openLabel },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = LauncherGlyphs.Search,
-            contentDescription = null,
-            tint = colors.textSecondary,
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .padding(start = metrics.rowHorizontalPadding)
-                .size(GlyphSize),
-        )
-        Text(
-            text = stringResource(R.string.home_search),
-            style = LauncherTheme.typography.subtitle,
-            color = colors.textSecondary,
-            maxLines = 1,
-        )
-    }
+private fun HomePageIndicator(
+    pagerState: androidx.compose.foundation.pager.PagerState,
+    pageCount: Int,
+    modifier: Modifier = Modifier,
+) {
+    if (pageCount <= 1) return
+    val current = pagerState.currentPage
+    V2PageDots(
+        count = pageCount,
+        activeIndex = current,
+        modifier = modifier,
+        contentDescription = stringResource(R.string.home_page_of, current + 1, pageCount),
+    )
 }
 
 // ---- Previews ---------------------------------------------------------------------------------

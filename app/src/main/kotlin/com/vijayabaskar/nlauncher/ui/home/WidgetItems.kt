@@ -15,7 +15,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -90,7 +89,7 @@ internal fun WidgetCell(
             modifier = modifier
                 .fillMaxSize()
                 .clip(LauncherTheme.shapes.panel)
-                .background(LauncherTheme.colors.backgroundSecondary)
+                .background(LauncherTheme.colors.tile)
                 .pointerInput(widget.appWidgetId) {
                     detectTapGestures(onLongPress = { onMenuRequested() })
                 }
@@ -408,7 +407,7 @@ internal fun WidgetResizeOverlay(
                     .padding(HomeMetrics.labelGap)
                     .heightIn(min = MinTouchTarget)
                     .clip(LauncherTheme.shapes.chip)
-                    .background(colors.backgroundSecondary)
+                    .background(colors.tile)
                     .clickable(
                         interactionSource = null,
                         indication = selectionIndication(),
@@ -438,7 +437,7 @@ internal fun WidgetResizeOverlay(
                 ),
         ) {
             if (canResizeX) {
-                ResizeHandle(
+                V2ResizeHandle(
                     modifier = Modifier.align(Alignment.CenterEnd),
                     onDragStart = { dragTotal[0] = 0f },
                     onDrag = { deltaX, _ ->
@@ -459,7 +458,7 @@ internal fun WidgetResizeOverlay(
                 )
             }
             if (canResizeY) {
-                ResizeHandle(
+                V2ResizeHandle(
                     modifier = Modifier.align(Alignment.BottomCenter),
                     onDragStart = { dragTotal[1] = 0f },
                     onDrag = { _, deltaY ->
@@ -480,44 +479,6 @@ internal fun WidgetResizeOverlay(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun ResizeHandle(
-    onDragStart: () -> Unit,
-    onDrag: (Float, Float) -> Unit,
-    onDragEnd: () -> Unit,
-    onDragCancel: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = LauncherTheme.colors
-    val currentOnDragStart by rememberUpdatedState(onDragStart)
-    val currentOnDrag by rememberUpdatedState(onDrag)
-    val currentOnDragEnd by rememberUpdatedState(onDragEnd)
-    val currentOnDragCancel by rememberUpdatedState(onDragCancel)
-    Box(
-        modifier = modifier
-            .size(MinTouchTarget)
-            .pointerInput(Unit) {
-                detectDragGestures(
-                    onDragStart = { currentOnDragStart() },
-                    onDrag = { change, dragAmount ->
-                        change.consume()
-                        currentOnDrag(dragAmount.x, dragAmount.y)
-                    },
-                    onDragEnd = { currentOnDragEnd() },
-                    onDragCancel = { currentOnDragCancel() },
-                )
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(HomeMetrics.gap)
-                .clip(LauncherTheme.shapes.chip)
-                .background(colors.accent),
-        )
     }
 }
 

@@ -154,7 +154,11 @@ class V2LiftState internal constructor(initialLifted: Boolean = false) {
     /** Current lift scale; read only inside a graphics layer or draw lambda. */
     val scale: Float get() = 1f + (V2Motion.dragLiftScale - 1f) * progress.value
 
-    internal suspend fun animateLifted(lifted: Boolean) {
+    internal suspend fun animateLifted(lifted: Boolean, animationsDisabled: Boolean = false) {
+        if (animationsDisabled) {
+            progress.snapTo(if (lifted) 1f else 0f)
+            return
+        }
         if (lifted) {
             progress.animateTo(
                 targetValue = 1f,
@@ -186,7 +190,8 @@ fun Modifier.v2Lift(
     state: V2LiftState? = null,
 ): Modifier {
     val liftState = state ?: rememberV2LiftState(initialLifted = lifted)
-    LaunchedEffect(liftState, lifted) { liftState.animateLifted(lifted) }
+    val disabled = rememberAnimationsDisabled()
+    LaunchedEffect(liftState, lifted, disabled) { liftState.animateLifted(lifted, disabled) }
     return v2Lift(liftState, shape)
 }
 

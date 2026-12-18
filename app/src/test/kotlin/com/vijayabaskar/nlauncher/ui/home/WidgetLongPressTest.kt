@@ -20,6 +20,8 @@ import com.vijayabaskar.nlauncher.settings.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Surface
+import com.vijayabaskar.nlauncher.ui.components.V2AskPill
+import com.vijayabaskar.nlauncher.ui.components.V2AskPillMode
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -118,10 +120,13 @@ class WidgetLongPressTest {
         rule.setContent {
             NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
                 androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth()) {
-                    HomeSearchPill(
-                        onClick = {},
+                    V2AskPill(
+                        mode = V2AskPillMode.Resting,
+                        placeholder = "Search",
                         onOverflowClick = { overflowClicked = true },
                         onOverflowAnchor = {},
+                        onPillClick = {},
+                        contentDescription = "Open search",
                     )
                 }
             }

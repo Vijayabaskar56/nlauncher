@@ -309,7 +309,7 @@ internal fun HomeTileCell(
                         onClick = onRemove,
                         modifier = Modifier
                             .align(Alignment.TopStart)
-                            .offset(x = (-6).dp, y = (-6).dp),
+                            .offset(x = -HomeMetrics.removeBadgeOverhang, y = -HomeMetrics.removeBadgeOverhang),
                     )
                 }
             }
@@ -380,7 +380,7 @@ private fun IconPlate(size: Dp, modifier: Modifier = Modifier) {
         modifier = modifier
             .size(size)
             .clip(LauncherTheme.shapes.chip)
-            .background(LauncherTheme.colors.selection),
+            .background(LauncherTheme.colors.tile2),
     )
 }
 

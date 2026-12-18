@@ -2,7 +2,6 @@ package com.vijayabaskar.nlauncher.ui.home
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,6 +35,9 @@ import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2MenuItemPill
 import com.vijayabaskar.nlauncher.ui.components.V2LiftState
+import com.vijayabaskar.nlauncher.ui.components.V2Scrim
+import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
+import com.vijayabaskar.nlauncher.ui.components.rememberV2LiftState
 import com.vijayabaskar.nlauncher.ui.components.v2Lift
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -67,17 +68,32 @@ internal fun HomeWidgetMenuOverlay(
 ) {
     val colors = LauncherTheme.colors
     val pop = motion ?: rememberPopMotion(initialOpen = false)
-    val lift = liftState ?: remember { V2LiftState() }
-    LaunchedEffect(visible) {
+    val lift = liftState ?: rememberV2LiftState()
+    val disabled = rememberAnimationsDisabled()
+    LaunchedEffect(visible, disabled) {
         if (visible) {
-            coroutineScope {
-                launch { lift.animateLifted(true) }
-                launch { pop.open() }
+            if (disabled) {
+                coroutineScope {
+                    launch { lift.animateLifted(true, animationsDisabled = true) }
+                    launch { pop.snapTo(1f) }
+                }
+            } else {
+                coroutineScope {
+                    launch { lift.animateLifted(true) }
+                    launch { pop.open() }
+                }
             }
         } else {
-            coroutineScope {
-                launch { lift.animateLifted(false) }
-                launch { pop.close() }
+            if (disabled) {
+                coroutineScope {
+                    launch { lift.animateLifted(false, animationsDisabled = true) }
+                    launch { pop.snapTo(0f) }
+                }
+            } else {
+                coroutineScope {
+                    launch { lift.animateLifted(false) }
+                    launch { pop.close() }
+                }
             }
             onHidden()
         }
@@ -111,13 +127,10 @@ internal fun HomeWidgetMenuOverlay(
     val menuOriginY = ((edgeY - placement.y) / menuHeight).coerceIn(0f, 1f)
     val panel = LauncherTheme.shapes.panel
     Box(modifier = modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = pop.fraction }
-                .bleedIntoSystemBars()
-                .background(colors.scrimGlass)
-                .clickable(interactionSource = null, indication = null, onClick = onDismiss),
+        V2Scrim(
+            modifier = Modifier.bleedIntoSystemBars(),
+            onDismiss = onDismiss,
+            alpha = { pop.fraction },
         )
         Box(
             modifier = Modifier
@@ -136,13 +149,13 @@ internal fun HomeWidgetMenuOverlay(
                 )
             } else {
                 Box(
-                    modifier = Modifier.fillMaxSize().background(colors.backgroundSecondary),
+                    modifier = Modifier.fillMaxSize().background(colors.tile),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = label,
                         style = typography.subtitle,
-                        color = colors.textSecondary,
+                        color = colors.text2,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,

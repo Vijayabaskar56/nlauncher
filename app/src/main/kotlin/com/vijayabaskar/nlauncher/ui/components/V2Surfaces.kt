@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -518,4 +519,29 @@ private fun RailPreview() {
     NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
         V2AZRail(activeLetter = 'C', showBubble = true, modifier = Modifier.padding(40.dp))
     }
+}
+
+/**
+ * The shared v2 overlay scrim: v2-scrim-glass over the whole surface, optionally dismissing on
+ * tap. [alpha] is read only inside a graphics layer so fading a scrim never recomposes.
+ */
+@Composable
+fun V2Scrim(
+    modifier: Modifier = Modifier,
+    onDismiss: (() -> Unit)? = null,
+    alpha: () -> Float = { 1f },
+) {
+    val colors = LauncherTheme.colors
+    var scrimModifier = modifier
+        .fillMaxSize()
+        .graphicsLayer { this.alpha = alpha() }
+        .background(colors.scrimGlass)
+    if (onDismiss != null) {
+        scrimModifier = scrimModifier.clickable(
+            interactionSource = null,
+            indication = null,
+            onClick = onDismiss,
+        )
+    }
+    Box(scrimModifier)
 }

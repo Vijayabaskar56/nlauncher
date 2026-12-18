@@ -44,7 +44,9 @@ import com.vijayabaskar.nlauncher.notifications.NotificationState
 import com.vijayabaskar.nlauncher.notifications.NowPlaying
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.MinTouchTarget
+import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 
 const val HOME_MEDIA_KEY = "home:media"
 
@@ -55,8 +57,8 @@ private val CardVerticalPadding = HomeMetrics.gap
 private val CardEndPadding = HomeMetrics.labelGap
 private val ArtworkSize = HomeMetrics.baseIcon
 private val ControlTargetSize = MinTouchTarget
-private val ControlGlyphSize = 24.dp
-private val NoteGlyphSize = 24.dp
+private val ControlGlyphSize = V2Spacing.appIcon
+private val NoteGlyphSize = V2Spacing.appIcon
 
 /**
  * The card for what is playing. The session is read here, inside the card, so a track change
@@ -104,7 +106,7 @@ internal fun MediaCard(
             .fillMaxWidth()
             .padding(vertical = CardVerticalMargin)
             .clip(LauncherTheme.shapes.panel)
-            .background(colors.backgroundSecondary)
+            .background(colors.tile)
             .clickable(role = Role.Button, onClickLabel = openLabel, onClick = onOpen)
             .padding(start = metrics.rowHorizontalPadding, end = CardEndPadding)
             .padding(vertical = CardVerticalPadding),
@@ -124,7 +126,7 @@ internal fun MediaCard(
                 Text(
                     text = subtitle,
                     style = LauncherTheme.typography.subtitle,
-                    color = colors.textSecondary,
+                    color = colors.text2,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -151,11 +153,11 @@ private fun Artwork(artwork: ImageBitmap?) {
         Image(bitmap = artwork, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
         return
     }
-    Box(modifier = modifier.background(LauncherTheme.colors.selection), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.background(LauncherTheme.colors.tile2), contentAlignment = Alignment.Center) {
         Icon(
             imageVector = MediaGlyphs.Note,
             contentDescription = null,
-            tint = LauncherTheme.colors.textSecondary,
+            tint = LauncherTheme.colors.text2,
             modifier = Modifier.size(NoteGlyphSize),
         )
     }
@@ -166,6 +168,7 @@ private fun ControlButton(glyph: ImageVector, label: String, onClick: () -> Unit
     Box(
         modifier = Modifier
             .size(ControlTargetSize)
+            .v2PressScale()
             .clip(CircleShape)
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,

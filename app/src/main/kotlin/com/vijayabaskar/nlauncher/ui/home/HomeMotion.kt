@@ -1,8 +1,6 @@
 package com.vijayabaskar.nlauncher.ui.home
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -111,7 +109,7 @@ internal fun folderCardTransform(origin: Rect?, final: Rect?, progress: Float): 
         scaleY = 1f + (origin.height / final.height - 1f) * remaining,
         translationX = (origin.left - final.left) * remaining,
         translationY = (origin.top - final.top) * remaining,
-        alpha = (progress * 8f).coerceIn(0f, 1f),
+        alpha = (progress * V2Motion.folderAlphaRamp).coerceIn(0f, 1f),
     )
 }
 
@@ -122,17 +120,21 @@ internal class EditMotionState {
 
     val fraction: Float get() = progress.value
 
-    suspend fun animateTo(editing: Boolean) {
-        progress.animateTo(
-            targetValue = if (editing) 1f else 0f,
-            animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow),
-        )
+    suspend fun animateTo(editing: Boolean, animationsDisabled: Boolean = false) {
+        val target = if (editing) 1f else 0f
+        if (animationsDisabled) {
+            progress.snapTo(target)
+            return
+        }
+        progress.animateTo(targetValue = target, animationSpec = V2Motion.editSpring)
     }
 }
 
 @Composable
 internal fun rememberEditMotionState(): EditMotionState = remember { EditMotionState() }
 
-internal fun editPageScale(fraction: Float): Float = 1f - 0.04f * fraction
+internal fun editPageScale(fraction: Float): Float =
+    1f - (1f - V2Motion.editPageScale) * fraction
 
-internal fun editDockAlpha(fraction: Float): Float = 1f - 0.65f * fraction
+internal fun editDockAlpha(fraction: Float): Float =
+    1f - (1f - V2Motion.editDockAlpha) * fraction
