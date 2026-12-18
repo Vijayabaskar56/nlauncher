@@ -123,10 +123,9 @@ internal fun SettingsAppearancePage(
         V2SettingsGroupCard(Modifier.fillMaxWidth()) {
             V2AccentRow(title = stringResource(R.string.settings_appearance_accent))
             V2SettingsDivider()
-            V2SettingsRow(
-                title = stringResource(R.string.settings_themed_icons_v2),
-                subtitle = stringResource(R.string.settings_themed_icons_description_v2),
-                trailing = V2SettingsTrailing.Switch,
+            SwitchRow(
+                label = stringResource(R.string.settings_themed_icons_v2),
+                description = stringResource(R.string.settings_themed_icons_description_v2),
                 checked = icons.themedIcons,
                 onCheckedChange = { checked -> onIconsChange { current -> current.copy(themedIcons = checked) } },
                 leading = { V2Icon(V2Glyphs.Monochrome, V2Spacing.pageGlyph, colors.text) },
@@ -420,7 +419,7 @@ internal fun SettingsAppearancePage(
                 }
             }
         }
-        Spacer(Modifier.height(SectionSpacing))
+        Spacer(Modifier.height(V2Spacing.pageTailSection))
     }
 
     if (chooseShape) {

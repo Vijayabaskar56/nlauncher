@@ -144,7 +144,7 @@ internal fun PaletteEditorPage(
                 leading = { V2Icon(V2Glyphs.Remove, V2Spacing.pageGlyph, colors.accent) },
             )
         }
-        Spacer(modifier = Modifier.height(SectionSpacing))
+        Spacer(modifier = Modifier.height(V2Spacing.pageTailSection))
     }
 
     if (confirmDelete) {
@@ -193,21 +193,22 @@ private fun ColorRow(role: PaletteRole, argb: Int, onClick: () -> Unit) {
     val roleName = paletteRoleName(role)
     val hex = formatHexColor(argb)
     val spoken = stringResource(R.string.settings_palette_editor_edit_color, roleName, hex)
-    NavigationRow(
-        label = roleName,
-        description = hex,
-        onClick = onClick,
-        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = spoken },
-        leading = {
-            Box(
-                modifier = Modifier
-                    .size(V2Spacing.pageGlyph)
-                    .clip(shape)
-                    .background(Color(argb))
-                    .border(V2Spacing.hairline, colors.line, shape),
-            )
-        },
-    )
+    Box(modifier = Modifier.settingsNamedClickable(spoken, onClick = onClick)) {
+        NavigationRow(
+            label = roleName,
+            description = hex,
+            onClick = onClick,
+            leading = {
+                Box(
+                    modifier = Modifier
+                        .size(V2Spacing.pageGlyph)
+                        .clip(shape)
+                        .background(Color(argb))
+                        .border(V2Spacing.hairline, colors.line, shape),
+                )
+            },
+        )
+    }
 }
 
 /** Holds the picker's own colour so a drag previews live and is written once, on release. */
@@ -251,6 +252,6 @@ internal fun ColorEditorPage(
             },
             onGestureFinished = { onColorChange(hsvToArgb(hsv)) },
         )
-        Spacer(modifier = Modifier.height(SectionSpacing))
+        Spacer(modifier = Modifier.height(V2Spacing.pageTailSection))
     }
 }

@@ -1,24 +1,25 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,21 +27,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.V2Dialog
 import com.vijayabaskar.nlauncher.ui.components.V2DotSliderRow
-import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2PageHeader
 import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
 import com.vijayabaskar.nlauncher.ui.components.V2SectionTone
@@ -49,16 +58,43 @@ import com.vijayabaskar.nlauncher.ui.components.V2SettingsDivider
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupCard
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
-import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
+import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.rememberV2ListEnterIndex
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 import com.vijayabaskar.nlauncher.ui.components.v2SettingsEnter
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.selection.selectable
 
-internal val RowVerticalPadding = V2Spacing.pageNotePadding
-internal val SectionSpacing = V2Spacing.pageTailSection
-internal val SettingsRowMinHeight = V2Spacing.settingsRowHeight
+/** Names a whole clickable surface as one accessibility node, with its action and role restated. */
+internal fun Modifier.settingsNamedClickable(label: String, role: Role = Role.Button, onClick: () -> Unit): Modifier =
+    clearAndSetSemantics {
+        contentDescription = label
+        this.role = role
+        onClick {
+            onClick()
+            true
+        }
+    }
+
+/** A shared pill action whose accessibility label can name its target, as one leaf button node. */
+@Composable
+internal fun NamedActionButton(
+    label: String,
+    spokenLabel: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false,
+    style: V2ActionStyle = V2ActionStyle.Primary,
+    destructive: Boolean = false,
+) {
+    Box(modifier = modifier.settingsNamedClickable(spokenLabel, onClick = onClick)) {
+        V2ActionButton(
+            label = label,
+            onClick = onClick,
+            compact = compact,
+            style = style,
+            destructive = destructive,
+        )
+    }
+}
 
 /** A note line inside a settings card, aligned with the rows' content padding. */
 @Composable
@@ -160,6 +196,7 @@ internal fun SwitchRow(
     description: String? = null,
     leading: (@Composable () -> Unit)? = null,
 ) {
+    val state = stringResource(if (checked) R.string.settings_state_on else R.string.settings_state_off)
     V2SettingsRow(
         title = label,
         subtitle = description,
@@ -167,7 +204,7 @@ internal fun SwitchRow(
         checked = checked,
         onCheckedChange = onCheckedChange,
         leading = leading,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().semantics { stateDescription = state },
     )
 }
 
@@ -189,7 +226,7 @@ internal fun RadioRow(
             .heightIn(min = V2Spacing.settingsRowHeight)
             .v2PressScale()
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = V2Spacing.pageRowPadding),
+            .padding(horizontal = V2Spacing.pageRowPadding, vertical = V2Spacing.fieldLabelGap),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageRowGap),
     ) {
@@ -197,27 +234,72 @@ internal fun RadioRow(
             if (leading != null) {
                 leading()
             } else {
-                val shape = LauncherTheme.shapes.pill
-                Box(
-                    modifier = Modifier
-                        .size(V2Spacing.radioDot)
-                        .clip(shape)
-                        .then(
-                            if (selected) {
-                                Modifier.background(colors.inverse, shape)
-                            } else {
-                                Modifier.border(V2Spacing.radioOutline, colors.text3, shape)
-                            },
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (selected) {
-                        Box(Modifier.size(V2Spacing.radioDotInner).background(colors.onInverse, shape))
-                    }
-                }
+                RadioDot(selected = selected)
             }
         }
         RowLabel(label = label, description = description, modifier = Modifier.weight(1f))
+    }
+}
+
+/** A radio dot whose fill, ring and inner dot tween between states in the draw phase. */
+@Composable
+private fun RadioDot(selected: Boolean) {
+    val colors = LauncherTheme.colors
+    val disabled = rememberAnimationsDisabled()
+    val progress = remember { Animatable(if (selected) 1f else 0f) }
+    LaunchedEffect(selected, disabled) {
+        val target = if (selected) 1f else 0f
+        if (disabled) {
+            progress.snapTo(target)
+        } else {
+            progress.animateTo(target, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
+        }
+    }
+    val shape = LauncherTheme.shapes.pill
+    Box(
+        modifier = Modifier
+            .size(V2Spacing.radioDot)
+            .clip(shape)
+            .drawWithCache {
+                val hairlinePx = V2Spacing.hairline.toPx()
+                val ringPx = V2Spacing.radioOutline.toPx()
+                val unselectedStroke = Stroke(width = hairlinePx)
+                val selectedStroke = Stroke(width = ringPx)
+                onDrawBehind {
+                    val p = progress.value
+                    val radius = size.minDimension / 2f
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    if (p < 1f) {
+                        drawCircle(
+                            color = colors.text3.copy(alpha = 1f - p),
+                            radius = radius - hairlinePx / 2f,
+                            center = center,
+                            style = unselectedStroke,
+                        )
+                    }
+                    if (p > 0f) {
+                        drawCircle(
+                            color = colors.inverse.copy(alpha = p),
+                            radius = (radius - ringPx / 2f).coerceAtLeast(0f),
+                            center = center,
+                        )
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(V2Spacing.radioDotInner)
+                .graphicsLayer {
+                    val p = progress.value
+                    alpha = p
+                    scaleX = 0.4f + 0.6f * p
+                    scaleY = 0.4f + 0.6f * p
+                }
+                .clip(shape)
+                .background(colors.onInverse, shape),
+        )
     }
 }
 
@@ -314,17 +396,30 @@ internal fun SettingsDialog(
     text: @Composable () -> Unit,
 ) {
     val colors = LauncherTheme.colors
-    V2Dialog(onDismiss = onDismissRequest, modifier = modifier) {
-        Text(
-            text = title,
-            style = LauncherTheme.typography.cardHeader,
-            color = colors.text,
-        )
-        text()
-        Row(
+    V2Dialog(
+        onDismiss = onDismissRequest,
+        modifier = modifier.semantics {
+            paneTitle = title
+            isTraversalGroup = true
+        },
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(V2Spacing.pageMargin),
+        ) {
+            Text(
+                text = title,
+                style = LauncherTheme.typography.cardHeader,
+                color = colors.text,
+            )
+            text()
+        }
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap, Alignment.End),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(V2Spacing.stackGap),
         ) {
             dismissButton?.invoke()
             confirmButton()

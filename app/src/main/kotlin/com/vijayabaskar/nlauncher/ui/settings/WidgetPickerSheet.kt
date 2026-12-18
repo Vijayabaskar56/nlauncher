@@ -1,7 +1,14 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,44 +23,56 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.V2BottomSheet
 import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
 import com.vijayabaskar.nlauncher.ui.components.V2SectionTone
+import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 import com.vijayabaskar.nlauncher.widgets.AvailableWidget
 import com.vijayabaskar.nlauncher.widgets.WidgetGroup
 import com.vijayabaskar.nlauncher.widgets.WidgetHost
 import com.vijayabaskar.nlauncher.widgets.cellsFor
 import com.vijayabaskar.nlauncher.widgets.groupWidgetOptions
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+private enum class PickerPhase { Loading, Empty, Ready, Error }
 
 /** Every widget the phone's apps offer, in every profile, grouped by app. Picking one starts the add. */
 @Composable
@@ -83,48 +102,94 @@ internal fun WidgetPickerSheet(
     val pageCountSafe = pageCount.coerceAtLeast(1)
     var selectedPage by rememberSaveable { mutableIntStateOf(initialPage.coerceIn(0, pageCountSafe - 1)) }
     val page = selectedPage.coerceIn(0, pageCountSafe - 1)
+    LaunchedEffect(pageCountSafe) {
+        if (selectedPage !in 0 until pageCountSafe) selectedPage = pageCountSafe - 1
+    }
     var isChoosingPage by rememberSaveable { mutableStateOf(false) }
     val pageRowInset = (V2Spacing.pageMargin - LauncherTheme.metrics.rowHorizontalPadding).coerceAtLeast(0.dp)
+    var loadFailed by remember(host) { mutableStateOf(false) }
     val available by produceState<List<AvailableWidget>?>(initialValue = null, host) {
-        value = withContext(Dispatchers.IO) { host.availableWidgets() }
+        value = withContext(Dispatchers.IO) {
+            try {
+                host.availableWidgets()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        }
+        if (value == null) loadFailed = true
     }
     val groups = available?.let { widgets ->
         val byProvider = widgets.associateBy { widget -> widget.option.provider to widget.option.userSerial }
-        groupWidgetOptions(widgets.map { widget -> widget.option }).map { group ->
-            group to group.options.map { option -> byProvider.getValue(option.provider to option.userSerial) }
+        groupWidgetOptions(widgets.map { widget -> widget.option }).mapNotNull { group ->
+            val options = group.options.mapNotNull { option -> byProvider[option.provider to option.userSerial] }
+            if (options.isEmpty()) null else group to options
         }
     }
     val personalSerial = available?.minOfOrNull { widget -> widget.option.userSerial }
+    val phase = when {
+        loadFailed -> PickerPhase.Error
+        groups == null -> PickerPhase.Loading
+        groups.isEmpty() -> PickerPhase.Empty
+        else -> PickerPhase.Ready
+    }
+    val disabled = rememberAnimationsDisabled()
+    val title = stringResource(R.string.widgets_picker_title)
 
     V2BottomSheet(onDismiss = onDismiss) {
-        LazyColumn(modifier = Modifier.fillMaxWidth().padding(bottom = V2Spacing.pageMargin)) {
-            item(key = "title") {
-                Text(
-                    text = stringResource(R.string.widgets_picker_title),
-                    style = LauncherTheme.typography.cardHeader,
-                    color = colors.text,
-                    modifier = Modifier.padding(horizontal = V2Spacing.pageMargin).semantics { heading() },
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = V2Spacing.pageMargin)
+                .semantics {
+                    paneTitle = title
+                },
+        ) {
+            Text(
+                text = title,
+                style = LauncherTheme.typography.cardHeader,
+                color = colors.text,
+                modifier = Modifier
+                    .padding(horizontal = V2Spacing.pageMargin)
+                    .semantics { heading() },
+            )
+            if (pageCountSafe > 1) {
+                NavigationRow(
+                    label = stringResource(R.string.widgets_picker_page),
+                    description = stringResource(R.string.widgets_page_of, page + 1, pageCountSafe),
+                    onClick = { isChoosingPage = true },
+                    modifier = Modifier.padding(horizontal = pageRowInset),
                 )
             }
-            if (pageCountSafe > 1) {
-                item(key = "page") {
-                    NavigationRow(
-                        label = stringResource(R.string.widgets_picker_page),
-                        description = stringResource(R.string.widgets_page_of, page + 1, pageCountSafe),
-                        onClick = { isChoosingPage = true },
-                        modifier = Modifier.padding(horizontal = pageRowInset),
-                    )
-                }
-            }
-            when {
-                groups == null -> item(key = "loading") { PickerMessage(stringResource(R.string.widgets_picker_loading)) }
-                groups.isEmpty() -> item(key = "empty") { PickerMessage(stringResource(R.string.widgets_picker_empty)) }
-                else -> groups.forEach { (group, widgets) ->
-                    item(key = "group:${group.packageName}:${group.userSerial}") {
-                        GroupHeader(group = group, isWork = group.userSerial != personalSerial)
+            AnimatedContent(
+                targetState = phase,
+                transitionSpec = {
+                    if (disabled) {
+                        EnterTransition.None togetherWith ExitTransition.None
+                    } else {
+                        fadeIn(tween(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing)) togetherWith
+                            fadeOut(tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing))
                     }
-                    items(items = widgets, key = { widget -> "widget:${widget.option.provider}:${widget.option.userSerial}" }) { widget ->
-                        WidgetOptionRow(host = host, widget = widget, onClick = { onPick(widget, page) })
+                },
+                label = "widgetPickerContent",
+            ) { current ->
+                when (current) {
+                    PickerPhase.Loading -> PickerMessage(stringResource(R.string.widgets_picker_loading))
+                    PickerPhase.Empty -> PickerMessage(stringResource(R.string.widgets_picker_empty))
+                    PickerPhase.Error -> PickerMessage(stringResource(R.string.widgets_picker_error))
+                    PickerPhase.Ready -> LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                        groups.orEmpty().forEach { (group, widgets) ->
+                            item(key = "group:${group.packageName}:${group.userSerial}") {
+                                GroupHeader(group = group, isWork = group.userSerial != personalSerial)
+                            }
+                            items(
+                                items = widgets,
+                                key = { widget -> "widget:${widget.option.provider}:${widget.option.userSerial}" },
+                            ) { widget ->
+                                WidgetOptionRow(host = host, widget = widget, onClick = { onPick(widget, page) })
+                            }
+                        }
                     }
                 }
             }
@@ -178,24 +243,37 @@ private fun WidgetOptionRow(host: WidgetHost, widget: AvailableWidget, onClick: 
     val cells = cellsFor(option.minWidthDp, option.minHeightDp, option.targetColumns, option.targetRows)
     val sizeText = stringResource(R.string.widgets_picker_cells, cells.columns, cells.rows)
     val spokenSize = stringResource(R.string.widgets_picker_cells_spoken, cells.columns, cells.rows)
+    val spoken = "${option.label}, $spokenSize"
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .v2PressScale()
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics(mergeDescendants = true) {}
+            .clearAndSetSemantics {
+                contentDescription = spoken
+                role = Role.Button
+                onClick {
+                    onClick()
+                    true
+                }
+            }
             .padding(horizontal = V2Spacing.pageMargin, vertical = V2Spacing.fieldLabelGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         WidgetPreview(host = host, widget = widget)
         Spacer(modifier = Modifier.width(V2Spacing.pageMargin))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(V2Spacing.hairline * 2)) {
-            Text(text = option.label, style = LauncherTheme.typography.title, color = LauncherTheme.colors.text)
+            Text(
+                text = option.label,
+                style = LauncherTheme.typography.title,
+                color = LauncherTheme.colors.text,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
             Text(
                 text = sizeText,
                 style = LauncherTheme.typography.subtitle,
                 color = LauncherTheme.colors.text2,
-                modifier = Modifier.semantics { contentDescription = spokenSize },
             )
         }
     }
@@ -219,12 +297,28 @@ private fun WidgetPreview(host: WidgetHost, widget: AvailableWidget) {
             ).asImageBitmap()
         }
     }
+    val disabled = rememberAnimationsDisabled()
+    val alpha = remember { Animatable(0f) }
+    LaunchedEffect(preview != null, disabled) {
+        if (preview == null) {
+            alpha.snapTo(0f)
+        } else if (disabled) {
+            alpha.snapTo(1f)
+        } else {
+            alpha.animateTo(1f, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
+        }
+    }
     Box(
         modifier = Modifier.size(width = V2Spacing.widgetPreviewWidth, height = V2Spacing.widgetPreviewHeight),
         contentAlignment = Alignment.Center,
     ) {
         preview?.let { bitmap ->
-            Image(bitmap = bitmap, contentDescription = null, contentScale = ContentScale.Fit)
+            Image(
+                bitmap = bitmap,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.graphicsLayer { this.alpha = alpha.value },
+            )
         }
     }
 }

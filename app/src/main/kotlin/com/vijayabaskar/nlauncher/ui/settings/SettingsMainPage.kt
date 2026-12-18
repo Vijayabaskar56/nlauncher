@@ -24,10 +24,12 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.notifications.NotificationState
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2AskPill
@@ -77,6 +79,8 @@ internal fun SettingsMainPage(
 ) {
     val colors = LauncherTheme.colors
     val scrollState = rememberScrollState()
+    val badges by NotificationState.badges.collectAsStateWithLifecycle()
+    val notificationCount = badges.values.sum()
     val resources = LocalResources.current
     var overflowOpen by remember { mutableStateOf(false) }
     var overflowAnchor by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
@@ -158,6 +162,12 @@ internal fun SettingsMainPage(
                 V2SettingsRow(
                     title = stringResource(R.string.settings_section_notifications),
                     subtitle = stringResource(R.string.settings_subtitle_notifications),
+                    trailing = if (notificationCount > 0) V2SettingsTrailing.Value else V2SettingsTrailing.Chevron,
+                    value = if (notificationCount > 0) {
+                        stringResource(R.string.settings_notifications_new, notificationCount)
+                    } else {
+                        null
+                    },
                     leading = { V2Icon(V2Glyphs.Bell, V2Spacing.pageGlyph, colors.text) },
                     onClick = onOpenNotifications,
                 )
@@ -194,7 +204,6 @@ internal fun SettingsMainPage(
                 )
             }
             Spacer(Modifier.height(V2Spacing.pageTailMain))
-            Spacer(Modifier.height(SectionSpacing))
         }
         V2AskPill(
             modifier = Modifier.fillMaxWidth().padding(horizontal = V2Spacing.pageMargin),

@@ -127,10 +127,9 @@ internal fun SettingsHomeScreenPage(
                 onClick = { scope.launch { layoutAnchor?.let { scrollState.animateScrollTo(it) } } },
             )
             V2SettingsDivider()
-            V2SettingsRow(
-                title = stringResource(R.string.settings_home_app_labels),
-                subtitle = stringResource(R.string.settings_subtitle_app_labels),
-                trailing = V2SettingsTrailing.Switch,
+            SwitchRow(
+                label = stringResource(R.string.settings_home_app_labels),
+                description = stringResource(R.string.settings_subtitle_app_labels),
                 checked = layout.showLabels,
                 onCheckedChange = { isOn ->
                     onHomeChange { current -> current.copy(layout = current.layout.copy(showLabels = isOn)) }
@@ -146,10 +145,9 @@ internal fun SettingsHomeScreenPage(
                 .onPlaced { coordinates -> clockAnchor = coordinates.positionInParent().y.roundToInt() },
         )
         V2SettingsGroupCard(Modifier.fillMaxWidth()) {
-            V2SettingsRow(
-                title = stringResource(R.string.settings_home_clock),
-                subtitle = stringResource(R.string.settings_home_clock_description),
-                trailing = V2SettingsTrailing.Switch,
+            SwitchRow(
+                label = stringResource(R.string.settings_home_clock),
+                description = stringResource(R.string.settings_home_clock_description),
                 checked = home.showClock,
                 onCheckedChange = { isOn -> onHomeChange { current -> current.copy(showClock = isOn) } },
                 leading = { V2Icon(V2Glyphs.Timer, V2Spacing.pageGlyph, colors.text) },
@@ -199,7 +197,7 @@ internal fun SettingsHomeScreenPage(
             )
         }
         Spacer(Modifier.height(V2Spacing.pageTailHome))
-        Spacer(Modifier.height(SectionSpacing))
+        Spacer(Modifier.height(V2Spacing.pageTailSection))
     }
 
     if (showNoRoom) {

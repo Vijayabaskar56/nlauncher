@@ -1,5 +1,12 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,23 +24,29 @@ import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.AsyncIcon
-import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsDivider
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupCard
+import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
+import kotlinx.coroutines.launch
 
 /**
  * The apps the user hid, and how settings draws and unhides them. The activity builds it, the way
@@ -87,35 +100,97 @@ internal fun <T> HiddenAppsList(
     onUnhide: (T) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (items.isEmpty()) {
-        Box(modifier = modifier.fillMaxWidth().padding(horizontal = V2Spacing.pageMargin)) {
-            V2SettingsGroupCard(Modifier.fillMaxWidth()) {
-                SettingsNote(stringResource(R.string.hidden_apps_empty))
-            }
-        }
-        return
-    }
+    val disabled = rememberAnimationsDisabled()
     // Lazy, so a phone with many hidden apps loads only the icons on screen. Each row clips its own
     // part of the card, since a lazy list cannot wrap its rows in one clipped column.
     LazyColumn(modifier = modifier.fillMaxWidth()) {
-        itemsIndexed(items, key = { _, item -> key(item) }) { index, item ->
-            val isFirst = index == 0
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = V2Spacing.pageMargin)
-                    .clip(LauncherTheme.shapes.group.cardPart(isFirst = isFirst, isLast = index == items.lastIndex))
-                    .background(LauncherTheme.colors.tile),
-            ) {
-                if (!isFirst) {
-                    V2SettingsDivider(
-                        startIndent = V2Spacing.pageRowPadding + V2Spacing.leadingPlate + V2Spacing.pageRowGap,
-                    )
+        if (items.isEmpty()) {
+            item(key = "empty") {
+                val visible = remember { MutableTransitionState(false).apply { targetState = true } }
+                AnimatedVisibility(
+                    visibleState = visible,
+                    enter = if (disabled) {
+                        EnterTransition.None
+                    } else {
+                        fadeIn(tween(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing)) +
+                            scaleIn(
+                                initialScale = 0.97f,
+                                animationSpec = tween(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing),
+                            )
+                    },
+                ) {
+                    Box(modifier = Modifier.fillMaxWidth().padding(horizontal = V2Spacing.pageMargin)) {
+                        V2SettingsGroupCard(Modifier.fillMaxWidth()) {
+                            SettingsNote(stringResource(R.string.hidden_apps_empty))
+                        }
+                    }
                 }
-                HiddenAppRow(label = label(item), icon = { icon(item) }, onUnhide = { onUnhide(item) })
+            }
+        } else {
+            itemsIndexed(items, key = { _, item -> key(item) }) { index, item ->
+                HiddenAppItem(
+                    label = label(item),
+                    isFirst = index == 0,
+                    isLast = index == items.lastIndex,
+                    icon = { icon(item) },
+                    onUnhide = { onUnhide(item) },
+                    modifier = Modifier.animateItem(
+                        fadeInSpec = tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing),
+                        placementSpec = tween(V2Motion.dragSettleMs, easing = V2Motion.dragSettleEasing),
+                        fadeOutSpec = tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing),
+                    ),
+                )
             }
         }
-        item { Spacer(modifier = Modifier.height(SectionSpacing)) }
+        item { Spacer(modifier = Modifier.height(V2Spacing.pageTailSection)) }
+    }
+}
+
+@Composable
+private fun HiddenAppItem(
+    label: String,
+    isFirst: Boolean,
+    isLast: Boolean,
+    icon: @Composable () -> Unit,
+    onUnhide: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val disabled = rememberAnimationsDisabled()
+    val scope = rememberCoroutineScope()
+    val exit = remember { Animatable(0f) }
+    var exiting by remember { mutableStateOf(false) }
+    val hide: () -> Unit = {
+        if (!exiting) {
+            if (disabled) {
+                onUnhide()
+            } else {
+                exiting = true
+                scope.launch {
+                    exit.animateTo(1f, tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing))
+                    onUnhide()
+                }
+            }
+        }
+    }
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                val p = exit.value
+                alpha = 1f - p
+                scaleX = 1f - 0.03f * p
+                scaleY = 1f - 0.03f * p
+            }
+            .padding(horizontal = V2Spacing.pageMargin)
+            .clip(LauncherTheme.shapes.group.cardPart(isFirst = isFirst, isLast = isLast))
+            .background(LauncherTheme.colors.tile),
+    ) {
+        if (!isFirst) {
+            V2SettingsDivider(
+                startIndent = V2Spacing.pageRowPadding + V2Spacing.leadingPlate + V2Spacing.pageRowGap,
+            )
+        }
+        HiddenAppRow(label = label, icon = icon, onUnhide = hide)
     }
 }
 
@@ -136,7 +211,7 @@ private fun HiddenAppRow(label: String, icon: @Composable () -> Unit, onUnhide: 
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = V2Spacing.settingsRowHeight)
-            .padding(horizontal = V2Spacing.pageRowPadding),
+            .padding(horizontal = V2Spacing.pageRowPadding, vertical = V2Spacing.fieldLabelGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         icon()
@@ -145,7 +220,7 @@ private fun HiddenAppRow(label: String, icon: @Composable () -> Unit, onUnhide: 
             text = label,
             style = LauncherTheme.typography.title,
             color = LauncherTheme.colors.text,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
@@ -157,11 +232,11 @@ private fun HiddenAppRow(label: String, icon: @Composable () -> Unit, onUnhide: 
 @Composable
 private fun UnhideButton(appLabel: String, onClick: () -> Unit) {
     val spokenLabel = stringResource(R.string.hidden_apps_unhide_app, appLabel)
-    V2ActionButton(
+    NamedActionButton(
         label = stringResource(R.string.hidden_apps_unhide),
+        spokenLabel = spokenLabel,
         onClick = onClick,
         compact = true,
         style = V2ActionStyle.Secondary,
-        modifier = Modifier.semantics { contentDescription = spokenLabel },
     )
 }

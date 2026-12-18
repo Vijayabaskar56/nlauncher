@@ -55,7 +55,7 @@ internal fun SettingsSectionPage(
         )
         Spacer(Modifier.height(V2Spacing.pageTitleGap))
         content()
-        Spacer(Modifier.height(SectionSpacing))
+        Spacer(Modifier.height(V2Spacing.pageTailSection))
     }
 }
 
@@ -110,7 +110,7 @@ internal fun SettingsAboutPage(
                 leading = { V2Icon(V2Glyphs.Info, V2Spacing.pageGlyph, colors.text) },
             )
         }
-        Spacer(Modifier.height(SectionSpacing))
+        Spacer(Modifier.height(V2Spacing.pageTailSection))
         SettingsSection(title = stringResource(R.string.settings_section_reset), showTitle = true) {
             NavigationRow(
                 label = stringResource(R.string.settings_reset_appearance),

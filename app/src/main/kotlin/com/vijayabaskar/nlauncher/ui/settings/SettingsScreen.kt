@@ -4,6 +4,8 @@ import android.content.ClipData
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -13,6 +15,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.Scaffold
@@ -33,6 +36,7 @@ import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
@@ -56,9 +60,11 @@ import com.vijayabaskar.nlauncher.settings.selectPalette
 import com.vijayabaskar.nlauncher.settings.setCustomPaletteColor
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.SystemBarsEffect
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.ui.components.LocalV2ListEnterGroup
 import com.vijayabaskar.nlauncher.ui.components.V2ListEnterGroup
+import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import kotlinx.coroutines.launch
 
 private enum class SettingsPage {
@@ -137,6 +143,7 @@ fun SettingsScreen(
     onOpenTags: () -> Unit = {},
     onAtRootChanged: (Boolean) -> Unit = {},
 ) {
+    SystemBarsEffect()
     val rootPage = rememberSaveable { mutableStateOf(rootPageFor(initialSection)) }
     var selectedPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     val initialAnchor = remember { initialSection?.takeIf { it in setOf(LauncherSettingsSection.Panel, LauncherSettingsSection.Text, LauncherSettingsSection.Icons) } }
@@ -147,6 +154,19 @@ fun SettingsScreen(
     var isHiddenAppsOpen by rememberSaveable { mutableStateOf(false) }
     // A palette just created is shown before the store reports it back, so opening it never flashes the main page.
     var createdPalette by remember { mutableStateOf<CustomPalette?>(null) }
+
+    // Re-opening Settings with another section must not land on the previously opened page.
+    var seededSection by rememberSaveable { mutableStateOf(initialSection) }
+    LaunchedEffect(initialSection) {
+        if (seededSection != initialSection) {
+            seededSection = initialSection
+            rootPage.value = rootPageFor(initialSection)
+            selectedPage = null
+            editorPaletteId = null
+            editorRoleName = null
+            isHiddenAppsOpen = false
+        }
+    }
 
     val editedPalette = editorPaletteId?.let { paletteId ->
         settings.theme.customPalettes.firstOrNull { palette -> palette.id == paletteId }
@@ -247,10 +267,11 @@ fun SettingsScreen(
         }
     }
     val widgets = settings.home.widgets
+    val widgetPages = widgets.map { widget -> widget.page }.distinct().size
     val widgetsSubtitle = if (widgets.isEmpty()) {
         stringResource(R.string.settings_widgets_summary_none)
     } else {
-        stringResource(R.string.settings_widgets_summary, widgets.size, widgets.map { widget -> widget.page }.distinct().size)
+        resources.getQuantityString(R.plurals.settings_widgets_summary, widgetPages, widgets.size, widgetPages)
     }
     val mainSummary = SettingsMainSummary(
         widgetsSubtitle = widgetsSubtitle,
@@ -275,21 +296,30 @@ fun SettingsScreen(
             }
         },
     ) { innerPadding ->
-        val pageModifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)
+        val pageModifier = Modifier
+            .padding(innerPadding)
+            .consumeWindowInsets(innerPadding)
+            .imePadding()
+        val animationsDisabled = rememberAnimationsDisabled()
+        val slideOffsetPx = with(LocalDensity.current) { 28.dp.roundToPx() }
         AnimatedContent(
             targetState = page,
             modifier = pageModifier.fillMaxSize(),
             transitionSpec = {
-                val forward = targetState.depth >= initialState.depth
-                val enter = fadeIn(tween(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing)) +
-                    slideInVertically(tween(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing)) { height ->
-                        if (forward) height else -height / 4
-                    }
-                val exit = fadeOut(tween(V2Motion.surfaceExitMs, easing = V2Motion.surfaceEasing)) +
-                    slideOutVertically(tween(V2Motion.surfaceExitMs, easing = V2Motion.surfaceEasing)) { height ->
-                        if (forward) -height / 4 else height
-                    }
-                enter togetherWith exit
+                if (animationsDisabled) {
+                    (EnterTransition.None togetherWith ExitTransition.None).using(null)
+                } else {
+                    val forward = targetState.depth >= initialState.depth
+                    val enter = fadeIn(tween(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing)) +
+                        slideInVertically(tween(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing)) {
+                            if (forward) slideOffsetPx else -slideOffsetPx
+                        }
+                    val exit = fadeOut(tween(V2Motion.surfaceExitMs, easing = V2Motion.surfaceEasing)) +
+                        slideOutVertically(tween(V2Motion.surfaceExitMs, easing = V2Motion.surfaceEasing)) {
+                            if (forward) -slideOffsetPx else slideOffsetPx
+                        }
+                    (enter togetherWith exit).using(null)
+                }
             },
             label = "settingsPage",
         ) { page ->

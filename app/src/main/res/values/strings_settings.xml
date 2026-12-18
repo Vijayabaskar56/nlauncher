@@ -100,6 +100,8 @@
     <string name="settings_value_dp">%1$d dp</string>
     <string name="settings_value_dp_spoken">%1$d density pixels</string>
     <string name="settings_value_off">Off</string>
+    <string name="settings_state_on">On</string>
+    <string name="settings_state_off">Off</string>
 
     <!-- Text and layout -->
     <string name="settings_density">Density</string>
@@ -170,6 +172,7 @@
     <string name="settings_subtitle_search">Sources, ranking, web</string>
     <string name="settings_subtitle_gestures">Swipe and double tap</string>
     <string name="settings_subtitle_notifications">Badges and media</string>
+    <string name="settings_notifications_new">%1$d NEW</string>
     <string name="settings_subtitle_backup">Save or restore a copy</string>
     <string name="settings_subtitle_about">Version and reset</string>
     <string name="settings_subtitle_home_grid">Columns and rows on each page</string>
@@ -186,7 +189,10 @@
     <string name="settings_font_space_grotesk">Space Grotesk</string>
     <string name="settings_font_geist">Geist</string>
     <string name="settings_value_scale">%1$s×</string>
-    <string name="settings_widgets_summary">%1$d active on %2$d pages</string>
+    <plurals name="settings_widgets_summary">
+        <item quantity="one">%1$d active on 1 page</item>
+        <item quantity="other">%1$d active on %2$d pages</item>
+    </plurals>
     <string name="settings_widgets_summary_none">No widgets yet</string>
     <string name="settings_home_preview_page">Page %1$d of %2$d</string>
     <string name="settings_home_preview_description">Clock on top, your tiles in the middle and search under your thumb.</string>
