@@ -131,6 +131,15 @@ object V2Spacing {
     val letterHeaderHeight = 28.dp
     val letterHeaderStart = 22.dp
     val overviewGap = 14.dp
+    val overviewHeadHeight = 32.dp
+    val overviewIcon = 20.dp
+    val overviewLabelGap = 6.dp
+    val appIcon = 24.dp
+    val leadingGlyph = 20.dp
+    val answerLeadingGlyph = 18.dp
+    val actionGlyph = 16.dp
+    val editGlyph = 15.dp
+    val suggestedGap = 4.dp
 
     val wallpaperDimAlpha = 0.149f
 }

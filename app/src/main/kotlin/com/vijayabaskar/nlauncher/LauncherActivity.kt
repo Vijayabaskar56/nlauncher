@@ -422,6 +422,11 @@ private fun Launcher(viewModel: LauncherViewModel, settings: LauncherSettings) {
                 onOpenSettings = { viewModel.openSettings() },
                 onOpenSearch = viewModel::closeSearchPanel,
                 showEditTags = false,
+                query = viewModel.query,
+                onQueryChange = { typed ->
+                    viewModel.onQueryChange(typed)
+                    if (typed.isNotEmpty()) viewModel.closeSearchPanel()
+                },
             )
         }
     }

@@ -184,6 +184,78 @@ class V2ScreenshotTest {
         }
     }
     @Test
+    fun searchEmptyProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-empty-production",
+            wallpaper = true,
+            blurredWallpaper = true,
+        ) {
+            SearchEmptyProductionFixture()
+        }
+    }
+
+    @Test
+    fun searchResultsProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-results-production",
+            wallpaper = true,
+            blurredWallpaper = true,
+        ) {
+            SearchResultsProductionFixture()
+        }
+    }
+
+    @Test
+    fun searchCalculatorProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-calculator-production",
+            wallpaper = true,
+            blurredWallpaper = true,
+        ) {
+            SearchCalculatorProductionFixture()
+        }
+    }
+
+    @Test
+    fun searchActionProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-action-production",
+            wallpaper = true,
+            blurredWallpaper = true,
+        ) {
+            SearchActionProductionFixture()
+        }
+    }
+
+    @Test
+    fun searchTagsProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-tags-production",
+            wallpaper = true,
+            blurredWallpaper = true,
+        ) {
+            SearchTagsProductionFixture()
+        }
+    }
+
+    @Test
+    fun allAppsProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "all-apps-a-to-z-production",
+            wallpaper = true,
+            blurredWallpaper = true,
+        ) {
+            AllAppsProductionFixture()
+        }
+    }
+
+    @Test
     fun settingsMain() {
         V2Screenshot.capture(rule = composeRule, screen = "settings") {
             V2SettingsMainSample()
