@@ -3,8 +3,10 @@ package com.vijayabaskar.nlauncher.ui.home
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
@@ -17,6 +19,7 @@ import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.homegrid.CellRect
 import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
 import com.vijayabaskar.nlauncher.homegrid.HomeGrid
+import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
 import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.HomeTile
@@ -62,6 +65,10 @@ internal fun HomePage(
     sharedVisibilityScope: AnimatedVisibilityScope?,
     folderMotionMs: Int,
     modifier: Modifier = Modifier,
+    editing: Boolean = false,
+    selectedKey: HomeItemKey? = null,
+    onSelectTile: (HomeItemKey) -> Unit = {},
+    onRemoveTile: (HomeItemKey) -> Unit = {},
 ) {
     val columns = home.layout.columns
     val rows = home.layout.rows
@@ -78,7 +85,7 @@ internal fun HomePage(
                         key = "header:clock",
                         rect = CellRect(x = 0, y = row, spanX = columns, spanY = 1),
                     ) {
-                        Box(modifier = Modifier.fillMaxSize()) { HomeClock() }
+                        Box(modifier = Modifier.fillMaxSize()) { HomeClock(editing = editing) }
                     },
                 )
             }
@@ -128,6 +135,10 @@ internal fun HomePage(
                         sharedTransition = sharedTransition,
                         sharedVisibilityScope = sharedVisibilityScope,
                         folderMotionMs = folderMotionMs,
+                        editing = editing,
+                        selected = selectedKey == view.key,
+                        onSelect = { onSelectTile(view.key) },
+                        onRemove = { onRemoveTile(view.key) },
                     )
                 },
             )
@@ -142,16 +153,34 @@ internal fun HomePage(
                     key = homeWidgetKey(widget.appWidgetId),
                     rect = CellRect(x = widget.x, y = widget.y, spanX = widget.spanX, spanY = widget.spanY),
                 ) {
-                    WidgetCell(
-                        widget = widget,
-                        metrics = metrics,
-                        onDragStart = { label, position -> widgetGestureHandlers.onDragStart(widget, label, position) },
-                        onDragMove = widgetGestureHandlers.onDragMove,
-                        onDragEnd = widgetGestureHandlers.onDragEnd,
-                        onDragCancel = widgetGestureHandlers.onDragCancel,
-                        onResizeRequested = { onResizeRequested(widget.appWidgetId) },
-                        canStartDrag = widgetGestureHandlers.canStartDrag,
-                    )
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        WidgetCell(
+                            widget = widget,
+                            metrics = metrics,
+                            onDragStart = { label, position -> widgetGestureHandlers.onDragStart(widget, label, position) },
+                            onDragMove = widgetGestureHandlers.onDragMove,
+                            onDragEnd = widgetGestureHandlers.onDragEnd,
+                            onDragCancel = widgetGestureHandlers.onDragCancel,
+                            onResizeRequested = { onResizeRequested(widget.appWidgetId) },
+                            canStartDrag = widgetGestureHandlers.canStartDrag,
+                        )
+                        if (editing) {
+                            val widgetKey = HomeItemKey.Widget(widget.appWidgetId)
+                            if (selectedKey == widgetKey) {
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .border(1.5.dp, LauncherTheme.colors.text, LauncherTheme.shapes.widget),
+                                )
+                            }
+                            V2RemoveBadge(
+                                onClick = { onRemoveTile(widgetKey) },
+                                modifier = Modifier
+                                    .align(Alignment.TopStart)
+                                    .offset(x = (-6).dp, y = (-6).dp),
+                            )
+                        }
+                    }
                 },
             )
         }

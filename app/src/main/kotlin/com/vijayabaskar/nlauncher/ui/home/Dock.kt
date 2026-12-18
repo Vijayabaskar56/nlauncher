@@ -4,16 +4,19 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
@@ -27,10 +30,13 @@ import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherMotion
 
+/** The dock slot the design draws labelled app circles in, wide enough for a 64 dp circle. */
+internal val DockSlotWidth = 72.dp
+
 /**
- * The dock: one row of `columns` slots with the same tile cells as the pages, drawn straight on
- * the wallpaper with no plate behind it. Its row spans the grid width so dock slots line up with
- * page cells; [onDockBounds] reports the row's window position for the drag rules.
+ * The dock: one row of `columns` slots spread across the grid width, with the same tile cells as
+ * the pages, drawn straight on the wallpaper with no plate behind it. Dock labels are always
+ * shown, per the v2 home design. [onDockBounds] reports the row's window position for drag rules.
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -53,17 +59,19 @@ internal fun Dock(
     sharedTransition: SharedTransitionScope? = null,
     sharedVisibilityScope: AnimatedVisibilityScope? = null,
     folderMotionMs: Int = LauncherMotion.folderOpenMs,
+    dockHeightDp: Float = metrics.dockHeight,
 ) {
     val currentOnTap by rememberUpdatedState(onTap)
+    val iconSize = metrics.iconSize.dp
     Box(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = HomeMetrics.padH),
     ) {
-        Box(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(metrics.dockHeight.dp)
+                .height(dockHeightDp.dp)
                 .onGloballyPositioned { coordinates -> onDockBounds(coordinates.positionInWindow()) }
                 .then(
                     if (onTap != null) {
@@ -75,30 +83,39 @@ internal fun Dock(
                     },
                 ),
         ) {
-            for (tile in tiles) {
-                if (tile.x !in 0 until columns) continue
-                val view = homeTileView(tile, apps, hiddenApps) ?: continue
-                key(view.key) {
+            val slotWidth = if (columns <= 4) DockSlotWidth else (maxWidth / columns) - 4.dp
+            Row(
+                modifier = Modifier.fillMaxWidth().height(dockHeightDp.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                for (slot in 0 until columns) {
+                    val tile = tiles.firstOrNull { it.x == slot }
                     Box(
-                        modifier = Modifier
-                            .offset(x = (tile.x * (metrics.cellWidth + metrics.gap)).dp)
-                            .width(metrics.cellWidth.dp)
-                            .height(metrics.dockHeight.dp),
+                        modifier = Modifier.width(slotWidth).height(dockHeightDp.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        HomeTileCell(
-                            view = view,
-                            icons = icons,
-                            iconStyleKey = iconStyleKey,
-                            badgeCount = badgeCount,
-                            iconSize = metrics.iconSize.dp,
-                            showLabels = showLabels,
-                            onLaunch = onLaunch,
-                            onOpenFolder = onOpenFolder,
-                            gestureHandlers = gestureHandlers,
-                            sharedTransition = sharedTransition,
-                            sharedVisibilityScope = sharedVisibilityScope,
-                            folderMotionMs = folderMotionMs,
-                        )
+                        if (tile != null && tile.x in 0 until columns) {
+                            val view = homeTileView(tile, apps, hiddenApps)
+                            if (view != null) {
+                                key(view.key) {
+                                    HomeTileCell(
+                                        view = view,
+                                        icons = icons,
+                                        iconStyleKey = iconStyleKey,
+                                        badgeCount = badgeCount,
+                                        iconSize = iconSize,
+                                        showLabels = true,
+                                        onLaunch = onLaunch,
+                                        onOpenFolder = onOpenFolder,
+                                        gestureHandlers = gestureHandlers,
+                                        sharedTransition = sharedTransition,
+                                        sharedVisibilityScope = sharedVisibilityScope,
+                                        folderMotionMs = folderMotionMs,
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

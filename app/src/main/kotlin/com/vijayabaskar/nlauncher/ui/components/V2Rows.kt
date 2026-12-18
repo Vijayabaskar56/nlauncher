@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.settings.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
@@ -224,6 +225,7 @@ fun V2MenuItemPill(
     note: String? = null,
     highlighted: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
+    leadingSize: Dp = 20.dp,
     onClick: () -> Unit = {},
 ) {
     val colors = LauncherTheme.colors
@@ -242,7 +244,7 @@ fun V2MenuItemPill(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         if (leading != null) {
-            Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) { leading() }
+            Box(Modifier.size(leadingSize), contentAlignment = Alignment.Center) { leading() }
         }
         Text(
             text = label,

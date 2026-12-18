@@ -96,6 +96,12 @@ internal class HomeDragState {
     var dropLayout: DropLayout = DropLayout()
         private set
 
+    /** True once the finger moved past touch slop during the current drag. */
+    var moved by mutableStateOf(false)
+        private set
+    private var startPosition = Offset.Zero
+    private var moveSlopPx = 8f
+
     var overlayOriginInWindow: Offset = Offset.Zero
 
     private var barHits: Map<DragBarAction, BarHit> = emptyMap()
@@ -111,9 +117,13 @@ internal class HomeDragState {
         page: Int,
         fromFolderId: String? = null,
         grabOffset: GridCell = GridCell(0, 0),
+        slopPx: Float = 8f,
     ): Boolean {
         if (!lifecycle.onDown(dragPointer)) return false
         isDragging = true
+        moved = false
+        startPosition = windowPosition
+        moveSlopPx = slopPx
         this.replica = replica
         this.grabOffset = grabOffset
         folderDragId = fromFolderId
@@ -130,6 +140,7 @@ internal class HomeDragState {
     fun move(windowPosition: Offset, pageCount: Int, hasPendingPage: Boolean, nowMs: Long): EdgeFlip? {
         if (!lifecycle.isDragging) return null
         position = windowPosition
+        if (!moved && (windowPosition - startPosition).getDistance() > moveSlopPx) moved = true
         val next = dropTargetAt(windowPosition.x, windowPosition.y, dropLayout, grabOffset)
         if (next != hover) hover = next
         return edgeFlipRules?.onDrag(windowPosition.x, dropLayout.page, pageCount, hasPendingPage, nowMs)
@@ -208,13 +219,14 @@ internal class HomeDragState {
         )
     }
 
-    fun updateDock(left: Float, top: Float, cellPitch: Float, slots: Int, dockHeight: Float) {
+    fun updateDock(left: Float, top: Float, cellPitch: Float, slots: Int, dockHeight: Float, slotWidth: Float = 0f) {
         dropLayout = dropLayout.copy(
             dockLeft = left,
             dockTop = top,
             dockCellPitch = cellPitch,
             dockSlots = slots,
             dockHeight = dockHeight,
+            dockSlotWidth = slotWidth,
         )
     }
 
@@ -225,6 +237,7 @@ internal class HomeDragState {
 
     private fun reset() {
         isDragging = false
+        moved = false
         replica = null
         folderDragId = null
         hover = DropTarget.None
@@ -421,8 +434,8 @@ private fun DropTargetHighlight(state: HomeDragState, metrics: HomeCellMetrics) 
         is DropTarget.Dock -> {
             val left = layout.dockLeft + target.slot * layout.dockCellPitch - origin.x
             val top = layout.dockTop - origin.y
-            val height = with(density) { metrics.dockHeight.dp.toPx() }.roundToInt()
-            Offset(left, top) to (layout.cellWidth.roundToInt() to height)
+            val height = layout.dockHeight.roundToInt()
+            Offset(left, top) to (layout.dockSlotWidth.roundToInt() to height)
         }
         DropTarget.None, is DropTarget.Bar -> return
     }

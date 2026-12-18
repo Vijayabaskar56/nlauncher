@@ -7,17 +7,17 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -57,8 +58,12 @@ import com.vijayabaskar.nlauncher.settings.TileKind
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherMotion
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
-import com.vijayabaskar.nlauncher.theme.glass
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.AsyncIcon
+import com.vijayabaskar.nlauncher.ui.components.V2AppCircle
+import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
+import com.vijayabaskar.nlauncher.ui.components.V2FolderSize
+import com.vijayabaskar.nlauncher.ui.components.V2FolderTile
 import com.vijayabaskar.nlauncher.ui.selectionIndication
 
 /** What a stored tile looks like once the live app list and hidden set are applied. */
@@ -141,9 +146,9 @@ internal class HomeTileActions(
 )
 
 /**
- * One 1x1 app or folder tile: icon (or folder preview) at [iconSize], optional label with the
- * wall label shadow, notification badge, tap and long-press drag. The cell fills whatever bounds
- * the page layout gives it.
+ * One 1x1 app or folder tile: a glass app circle (or folder tile) at [iconSize], optional label,
+ * notification badge, tap and long-press drag. In edit mode it also draws its remove badge and
+ * selected frame. The cell fills whatever bounds the page layout gives it.
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -161,8 +166,15 @@ internal fun HomeTileCell(
     sharedTransition: SharedTransitionScope? = null,
     sharedVisibilityScope: AnimatedVisibilityScope? = null,
     folderMotionMs: Int = LauncherMotion.folderOpenMs,
+    editing: Boolean = false,
+    selected: Boolean = false,
+    onSelect: (() -> Unit)? = null,
+    onRemove: (() -> Unit)? = null,
+    circleSurface: V2AppCircleSurface = V2AppCircleSurface.Glass,
 ) {
     val colors = LauncherTheme.colors
+    val shapes = LauncherTheme.shapes
+    val typography = LauncherTheme.typography
     val density = LocalDensity.current
     val folderDefault = stringResource(R.string.home_folder_default)
     val app = (view as? HomeTileView.App)?.app
@@ -172,10 +184,11 @@ internal fun HomeTileCell(
         is HomeTileView.Folder -> view.folder.title?.takeIf { it.isNotBlank() } ?: folderDefault
     }
     val enabled = view !is HomeTileView.App || app != null
-    val onClick: () -> Unit = when (view) {
+    val launchClick: () -> Unit = when (view) {
         is HomeTileView.App -> { { app?.let(onLaunch) } }
         is HomeTileView.Folder -> { { onOpenFolder(view.folder) } }
     }
+    val clickAction: () -> Unit = if (editing) ({ onSelect?.invoke() }) else launchClick
     val iconSizePx = with(density) { iconSize.roundToPx() }
     val currentLabel by rememberUpdatedState(label)
     val coordinates = remember { TileCoordinates() }
@@ -238,7 +251,7 @@ internal fun HomeTileCell(
         coordinates = coordinates,
         dragKey = view.key,
         enabled = enabled,
-        onClick = onClick,
+        onClick = clickAction,
         onDragStart = { windowPosition ->
             val bitmap = app?.let { icons.cached(it, iconSizePx) ?: icons.lastShown(it) }
             gestureHandlers.onDragStart(view.key, currentLabel, bitmap, windowPosition)
@@ -260,21 +273,41 @@ internal fun HomeTileCell(
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            val shapeSize: Dp = if (view is HomeTileView.Folder) V2Spacing.homeCell else iconSize
             Box(contentAlignment = Alignment.Center) {
                 when (view) {
-                    is HomeTileView.App -> AppIcon(
-                        app = view.app,
-                        icons = icons,
-                        iconStyleKey = iconStyleKey,
+                    is HomeTileView.App -> V2AppCircle(
+                        surface = circleSurface,
                         size = iconSize,
-                        placeholderModifier = Modifier.align(Alignment.Center),
+                        iconSize = 24.dp,
+                        icon = { _ ->
+                            AppIcon(
+                                app = view.app,
+                                icons = icons,
+                                iconStyleKey = iconStyleKey,
+                                size = 24.dp,
+                                placeholderModifier = Modifier.align(Alignment.Center),
+                            )
+                        },
                     )
-                    is HomeTileView.Folder -> FolderPreview(
-                        members = view.previewMembers,
-                        icons = icons,
-                        iconStyleKey = iconStyleKey,
-                        size = iconSize,
+                    is HomeTileView.Folder -> V2FolderTile(
+                        apps = view.previewMembers.map { member ->
+                            { _ ->
+                                FolderPreviewSlotContent(
+                                    member = member,
+                                    icons = icons,
+                                    iconStyleKey = iconStyleKey,
+                                    size = 13.dp,
+                                )
+                            }
+                        },
+                        size = V2FolderSize.OneByOne,
+                        showMore = view.memberApps.size > view.previewMembers.size ||
+                            view.previewMembers.any { member -> member == null },
                     )
+                }
+                if (editing && selected) {
+                    V2SelectedTileFrame(Modifier.size(shapeSize))
                 }
                 when (view) {
                     is HomeTileView.App -> view.app?.let { installed ->
@@ -290,19 +323,27 @@ internal fun HomeTileCell(
                         modifier = Modifier.align(Alignment.TopEnd),
                     )
                 }
+                if (editing && onRemove != null) {
+                    V2RemoveBadge(
+                        onClick = onRemove,
+                        modifier = Modifier
+                            .align(Alignment.TopStart)
+                            .offset(x = (-6).dp, y = (-6).dp),
+                    )
+                }
             }
             if (showLabels) {
                 Spacer(modifier = Modifier.height(HomeMetrics.labelGap))
                 Text(
                     text = label,
-                    style = LauncherTheme.typography.iconLabel.copy(
-                        shadow = colors.iconLabelShadow.toShadow(density),
-                    ),
-                    color = colors.text,
+                    style = typography.iconLabel,
+                    color = colors.text2,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clearAndSetSemantics {},
                 )
             }
         }
@@ -332,59 +373,12 @@ private fun AppIcon(
 }
 
 @Composable
-private fun FolderPreview(
-    members: List<InstalledApp?>,
-    icons: HomeIcons,
-    iconStyleKey: Any,
-    size: Dp,
-) {
-    val colors = LauncherTheme.colors
-    val previewPadding = HomeMetrics.labelGap
-    val previewGap = HomeMetrics.labelGap * 0.5f
-    val mini = (size - previewPadding * 2f - previewGap) / 2f
-
-    Box(
-        modifier = Modifier
-            .size(size)
-            .clip(LauncherTheme.shapes.panel)
-            .glass(LauncherTheme.shapes.panel)
-            .padding(previewPadding),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(previewGap),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            for (row in 0 until 2) {
-                Row(horizontalArrangement = Arrangement.spacedBy(previewGap)) {
-                    for (column in 0 until 2) {
-                        val member = members.getOrNull(row * 2 + column)
-                        FolderPreviewSlot(
-                            member = member,
-                            hasSlot = row * 2 + column < members.size,
-                            icons = icons,
-                            iconStyleKey = iconStyleKey,
-                            size = mini,
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FolderPreviewSlot(
+private fun FolderPreviewSlotContent(
     member: InstalledApp?,
-    hasSlot: Boolean,
     icons: HomeIcons,
     iconStyleKey: Any,
     size: Dp,
 ) {
-    if (!hasSlot) {
-        Spacer(modifier = Modifier.size(size))
-        return
-    }
     if (member == null) {
         IconPlate(size = size)
         return

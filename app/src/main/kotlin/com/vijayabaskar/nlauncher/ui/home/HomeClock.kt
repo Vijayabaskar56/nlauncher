@@ -14,12 +14,16 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import androidx.core.os.ConfigurationCompat
+import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import java.time.ZonedDateTime
@@ -30,12 +34,17 @@ const val HOME_CLOCK_KEY = "home:clock"
 
 /** Weekday, day and month, in whatever order the locale writes them. */
 private const val DATE_SKELETON = "EEEEdMMMM"
+private const val SHORT_DATE_SKELETON = "EEEdMMM"
 private const val TIME_SKELETON_12 = "hm"
 private const val TIME_SKELETON_24 = "Hm"
 
+/** The editing heading replaces the date line while Home is arranged. */
+@Composable
+private fun editingDateLine(): String = stringResource(R.string.home_edit_heading)
+
 /** The time and the date, in the phone's own format, lined up with the grid below. */
 @Composable
-fun HomeClock(modifier: Modifier = Modifier) {
+fun HomeClock(modifier: Modifier = Modifier, editing: Boolean = false) {
     val context = LocalContext.current
     val locale = ConfigurationCompat.getLocales(LocalConfiguration.current)[0] ?: Locale.getDefault()
     val now = currentMinute(context)
@@ -44,29 +53,52 @@ fun HomeClock(modifier: Modifier = Modifier) {
         now.format(formatterFor(locale, if (is24Hour) TIME_SKELETON_24 else TIME_SKELETON_12))
     }
     val date = remember(now.toLocalDate(), locale) { now.format(formatterFor(locale, DATE_SKELETON)) }
+    val shortDate = remember(now.toLocalDate(), locale) {
+        now.format(formatterFor(locale, SHORT_DATE_SKELETON)).uppercase(locale)
+    }
+    HomeClockHeader(
+        time = time,
+        dateLine = if (editing) editingDateLine() else shortDate,
+        semanticsLabel = "$time, $date",
+        dimmed = editing,
+        modifier = modifier,
+    )
+}
+
+/**
+ * The home clock as designed: the tracked mono date line and the Doto figure, with an optional
+ * dimmed state for edit mode. Fixtures pass the design's own strings.
+ */
+@Composable
+fun HomeClockHeader(
+    time: String,
+    dateLine: String,
+    modifier: Modifier = Modifier,
+    dimmed: Boolean = false,
+    semanticsLabel: String? = "$time, $dateLine",
+) {
     val typography = LauncherTheme.typography
     val colors = LauncherTheme.colors
-    val density = LocalDensity.current
-    val shadow = remember(colors, density) { colors.iconLabelShadow.toShadow(density) }
-
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = HomeMetrics.labelGap)
-            // Read as one phrase, not as two unrelated texts.
-            .clearAndSetSemantics { contentDescription = "$time, $date" },
-    ) {
+    var columnModifier = modifier
+        .fillMaxWidth()
+    if (dimmed) columnModifier = columnModifier.graphicsLayer { alpha = 0.35f }
+    if (semanticsLabel != null) {
+        columnModifier = columnModifier.clearAndSetSemantics { contentDescription = semanticsLabel }
+    }
+    Column(modifier = columnModifier) {
         Text(
-            text = time,
-            style = typography.clock.copy(shadow = shadow),
-            color = colors.text,
+            text = dateLine,
+            style = typography.section,
+            color = colors.text2,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         Text(
-            text = date,
-            style = typography.widgetTitle.copy(shadow = shadow),
-            color = colors.textSecondary,
+            text = time,
+            style = typography.clock,
+            color = colors.text,
             maxLines = 1,
+            overflow = TextOverflow.Clip,
         )
     }
 }

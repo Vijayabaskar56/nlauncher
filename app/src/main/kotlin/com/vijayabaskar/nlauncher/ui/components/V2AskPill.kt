@@ -20,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -50,9 +52,11 @@ fun V2AskPill(
     placeholder: String = "Search or ask",
     actionLabel: String? = null,
     showEnter: Boolean = actionLabel != null,
-    onEnterClick: () -> Unit = {},
-    onTrailingClick: () -> Unit = {},
-    onMarkClick: () -> Unit = {},
+    onEnterClick: (() -> Unit)? = null,
+    onTrailingClick: (() -> Unit)? = null,
+    onMarkClick: (() -> Unit)? = null,
+    onPillClick: (() -> Unit)? = null,
+    contentDescription: String? = null,
 ) {
     val colors = LauncherTheme.colors
     val shapes = LauncherTheme.shapes
@@ -68,15 +72,21 @@ fun V2AskPill(
     } else {
         pillModifier = pillModifier.background(colors.inverse)
     }
+    if (onPillClick != null) {
+        pillModifier = pillModifier.clickable(role = Role.Button, onClick = onPillClick)
+    }
+    if (contentDescription != null) {
+        pillModifier = pillModifier.semantics { this.contentDescription = contentDescription }
+    }
     Row(
         modifier = pillModifier.padding(start = 22.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        var markModifier = Modifier.size(V2Spacing.markSize)
+        if (onMarkClick != null) markModifier = markModifier.clickable(role = Role.Button, onClick = onMarkClick)
         Box(
-            modifier = Modifier
-                .size(V2Spacing.markSize)
-                .clickable(role = Role.Button, onClick = onMarkClick),
+            modifier = markModifier,
             contentAlignment = Alignment.Center,
         ) {
             V2AiMark(onInverse = onInverse)
@@ -125,18 +135,21 @@ fun V2AskPill(
                     .size(V2Spacing.lens)
                     .clip(trailingShape)
                     .background(colors.accent)
-                    .clickable(role = Role.Button, onClick = onEnterClick),
+                    .clickable(role = Role.Button, onClick = { onEnterClick?.invoke() }),
                 contentAlignment = Alignment.Center,
             ) {
                 V2Icon(V2Glyphs.Return, 20.dp, colors.onAccent)
             }
         } else {
+            var trailingModifier = Modifier
+                .size(V2Spacing.lens)
+                .clip(trailingShape)
+            if (resting) trailingModifier = trailingModifier.background(colors.inverse)
+            if (onTrailingClick != null) {
+                trailingModifier = trailingModifier.clickable(role = Role.Button, onClick = onTrailingClick)
+            }
             Box(
-                modifier = Modifier
-                    .size(V2Spacing.lens)
-                    .clip(trailingShape)
-                    .then(if (resting) Modifier.background(colors.inverse) else Modifier)
-                    .clickable(role = Role.Button, onClick = onTrailingClick),
+                modifier = trailingModifier,
                 contentAlignment = Alignment.Center,
             ) {
                 V2Icon(V2Glyphs.Mic, 22.dp, colors.onInverse)

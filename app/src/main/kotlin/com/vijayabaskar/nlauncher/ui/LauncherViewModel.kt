@@ -128,6 +128,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     val iconPacks: StateFlow<List<IconPack>> = iconSource.iconPacks
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), emptyList())
 
+    /** Every app's published shortcuts, read while the launcher has the Home role. */
+    val shortcuts: StateFlow<List<AppShortcut>> = shortcutRepository.shortcuts
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), emptyList())
+
     var query by mutableStateOf("")
         private set
 
@@ -428,6 +432,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** Launches a home tile's app and remembers the pick, as a search row does. */
     fun launchApp(app: InstalledApp) {
         launch(AppResult(app))
+    }
+
+    /** Launches one of an app's shortcuts from its long-press menu. */
+    fun launchShortcut(shortcut: AppShortcut) {
+        shortcutRepository.launch(shortcut)
+    }
+
+    /** Opens the system's wallpaper picker from Home's edit bar. */
+    fun openWallpaper() {
+        systemActions.openWallpaper()
     }
 
     /** Runs what the user chose for [gesture]. */

@@ -73,6 +73,8 @@ internal data class DropLayout(
     val pageLeft: Float = 0f,
     val pageTop: Float = 0f,
     val cellWidth: Float = 0f,
+    /** The width of one dock slot; defaults to a cell so older geometry stays identical. */
+    val dockSlotWidth: Float = cellWidth,
     val cellHeight: Float = 0f,
     val gap: Float = 0f,
     val columns: Int = 0,
@@ -110,7 +112,7 @@ internal object DropRules {
         if (layout.dockSlots <= 0 || layout.dockCellPitch <= 0f) return null
         if (layout.cellWidth <= 0f || layout.dockHeight <= 0f) return null
         if (y < layout.dockTop || y > layout.dockTop + layout.dockHeight) return null
-        val dockRight = layout.dockLeft + (layout.dockSlots - 1) * layout.dockCellPitch + layout.cellWidth
+        val dockRight = layout.dockLeft + (layout.dockSlots - 1) * layout.dockCellPitch + layout.dockSlotWidth
         if (x < layout.dockLeft || x > dockRight) return null
         return floor((x - layout.dockLeft) / layout.dockCellPitch).toInt().coerceIn(0, layout.dockSlots - 1)
     }

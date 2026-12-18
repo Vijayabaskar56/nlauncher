@@ -61,12 +61,25 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import com.vijayabaskar.nlauncher.apps.AppShortcut
+import com.vijayabaskar.nlauncher.ui.components.V2AppCircle
+import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
+import com.vijayabaskar.nlauncher.ui.components.V2EditBar
+import com.vijayabaskar.nlauncher.ui.components.V2EditBarAction
+import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
+import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.V2MenuItemPill
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.AppSystemFlags
@@ -151,6 +164,9 @@ fun HomeScreen(
     onOpenSettings: (LauncherSettingsSection?) -> Unit,
     onDeleteWidget: (appWidgetId: Int) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenWallpaper: () -> Unit = {},
+    shortcutsFor: (InstalledApp) -> List<AppShortcut> = { emptyList() },
+    onLaunchShortcut: (AppShortcut) -> Unit = {},
 ) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
@@ -175,6 +191,11 @@ fun HomeScreen(
 
     var menuPage by remember { mutableStateOf<Int?>(null) }
     var resizeWidgetId by remember { mutableStateOf<Int?>(null) }
+    var editing by remember { mutableStateOf(false) }
+    var selectedKey by remember { mutableStateOf<HomeItemKey?>(null) }
+    var tileMenuKey by remember { mutableStateOf<HomeItemKey?>(null) }
+    var tileMenuLabel by remember { mutableStateOf("") }
+    val dragSlop = LocalViewConfiguration.current.touchSlop
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -256,6 +277,9 @@ fun HomeScreen(
         }
         menuPage = null
         resizeWidgetId = null
+        editing = false
+        selectedKey = null
+        tileMenuKey = null
         if (currentResetToFirstPage) {
             folderCloseInstantly = true
             requestPageScroll(0)
@@ -296,6 +320,7 @@ fun HomeScreen(
             page = page,
             fromFolderId = fromFolderId,
             grabOffset = grabOffset,
+            slopPx = dragSlop,
         )
         if (!started) return false
         val token = ++dragSequence[0]
@@ -552,15 +577,25 @@ fun HomeScreen(
     val finishDrag: () -> Unit = {
         val pending = pendingPageIndex
         val hadPendingPage = pending != null && pending == pageCount
-        dragState.finishDrop { dropped, target ->
-            val landedOnPending = hadPendingPage && target is DropTarget.Cell && target.page == pending
-            val committed = applyDrop(dropped, target)
-            if (hadPendingPage && landedOnPending && committed) {
-                pendingPageCommitted = true
-            } else if (hadPendingPage) {
-                pendingPageIndex = null
-                pendingPageCommitted = false
-                requestPageScroll(pending - 1)
+        val replicaAtRelease = dragState.replica
+        val releasedWithoutMoving = dragState.isDragging && !dragState.moved && pending == null
+        if (releasedWithoutMoving && replicaAtRelease != null && replicaAtRelease.key !is HomeItemKey.Widget) {
+            dragState.cancel()
+            if (!editing) {
+                tileMenuKey = replicaAtRelease.key
+                tileMenuLabel = replicaAtRelease.label
+            }
+        } else {
+            dragState.finishDrop { dropped, target ->
+                val landedOnPending = hadPendingPage && target is DropTarget.Cell && target.page == pending
+                val committed = applyDrop(dropped, target)
+                if (hadPendingPage && landedOnPending && committed) {
+                    pendingPageCommitted = true
+                } else if (hadPendingPage) {
+                    pendingPageIndex = null
+                    pendingPageCommitted = false
+                    requestPageScroll(pending - 1)
+                }
             }
         }
     }
@@ -618,6 +653,11 @@ fun HomeScreen(
     BackHandler(enabled = menuPage != null) { menuPage = null }
     BackHandler(enabled = resizeWidgetId != null) { resizeWidgetId = null }
     BackHandler(enabled = dragState.isDragging) { cancelDrag() }
+    BackHandler(enabled = editing) {
+        editing = false
+        selectedKey = null
+    }
+    BackHandler(enabled = tileMenuKey != null) { tileMenuKey = null }
 
     SharedTransitionLayout(modifier = modifier.fillMaxSize()) {
         val sharedTransition = this
@@ -637,21 +677,25 @@ fun HomeScreen(
                 val labelLineHeightDp = typography.iconLabel.lineHeight.value * density.fontScale
                 val widthDp = maxWidth.value
                 val heightDp = maxHeight.value
-                val searchChromeDp = HomeMetrics.searchButton.value + HomeMetrics.gap.value * 2f
+                val topPadDp = 10f
+                val pillarDp = HomeMetrics.searchButton.value
+                val bottomGapDp = 10f
                 val indicatorDp = HomeMetrics.indicatorBand.value
                 val columns = home.layout.columns
                 val rows = home.layout.rows
                 var metrics: HomeCellMetrics = measureHomeMetrics(
                     pageWidth = widthDp,
-                    pageAreaHeight = (heightDp - searchChromeDp - indicatorDp).coerceAtLeast(0f),
+                    pageAreaHeight = (heightDp - topPadDp - indicatorDp - pillarDp - bottomGapDp).coerceAtLeast(0f),
                     columns = columns,
                     rows = rows,
                     iconScalePercent = home.layout.iconScalePercent,
                     showLabels = home.layout.showLabels,
                     labelLineHeight = labelLineHeightDp,
                 )
+                var dockHeightDp = metrics.iconSize + HomeMetrics.labelGap.value + labelLineHeightDp + HomeMetrics.dockVerticalPadding.value * 2f
                 repeat(3) {
-                    val pageArea = (heightDp - searchChromeDp - indicatorDp - metrics.dockHeight).coerceAtLeast(0f)
+                    dockHeightDp = metrics.iconSize + HomeMetrics.labelGap.value + labelLineHeightDp + HomeMetrics.dockVerticalPadding.value * 2f
+                    val pageArea = (heightDp - topPadDp - indicatorDp - dockHeightDp - bottomGapDp - pillarDp).coerceAtLeast(0f)
                     metrics = measureHomeMetrics(
                         pageWidth = widthDp,
                         pageAreaHeight = pageArea,
@@ -685,7 +729,12 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxSize(),
                 ) {
                     val tileVisibilityScope = this
-                    Column(modifier = Modifier.fillMaxSize()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .homeBackdropBlur(openFolderId != null || tileMenuKey != null)
+                            .padding(top = 10.dp),
+                    ) {
                         HorizontalPager(
                             state = pagerState,
                             modifier = Modifier
@@ -764,10 +813,17 @@ fun HomeScreen(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .homePageGestures(
-                                        gestures = if (resizeWidgetId != null) emptyMap() else gestureActions,
-                                        accessibilityActions = if (resizeWidgetId != null) emptyList() else accessibilityActions,
+                                        gestures = if (resizeWidgetId != null || editing) emptyMap() else gestureActions,
+                                        accessibilityActions = if (resizeWidgetId != null || editing) emptyList() else accessibilityActions,
                                         onGesture = handleGesture,
                                     ),
+                                editing = editing,
+                                selectedKey = selectedKey,
+                                onSelectTile = { key -> selectedKey = key },
+                                onRemoveTile = { key ->
+                                    if (selectedKey == key) selectedKey = null
+                                    removeKey(key)
+                                },
                             )
                         }
                         HomePageIndicator(
@@ -787,6 +843,8 @@ fun HomeScreen(
                             metrics = metrics,
                             showLabels = showLabels,
                             columns = columns,
+                            dockHeightDp = dockHeightDp,
+                            modifier = Modifier.graphicsLayer { alpha = if (editing) 0.35f else 1f },
                             gestureHandlers = HomeTileGestureHandlers(
                                 onDragStart = { key, label, bitmap, position ->
                                     startDrag(
@@ -803,14 +861,23 @@ fun HomeScreen(
                                 actionsFor = ::actionsForTile,
                             ),
                             onDockBounds = { position ->
-                                val pitchPx = with(density) { (metrics.cellWidth + metrics.gap).dp.toPx() }
-                                val dockHeightPx = with(density) { metrics.dockHeight.dp.toPx() }
+                                val rowWidthDp = (widthDp - HomeMetrics.padH.value * 2f).coerceAtLeast(0f)
+                                val slotWidthDp = if (columns <= 4) {
+                                    com.vijayabaskar.nlauncher.ui.home.DockSlotWidth.value
+                                } else {
+                                    rowWidthDp / columns
+                                }
+                                val pitchDp = if (columns > 1) (rowWidthDp - slotWidthDp) / (columns - 1) else 0f
+                                val pitchPx = with(density) { pitchDp.dp.toPx() }
+                                val slotWidthPx = with(density) { slotWidthDp.dp.toPx() }
+                                val dockHeightPx = with(density) { dockHeightDp.dp.toPx() }
                                 dragState.updateDock(
                                     left = position.x,
                                     top = position.y,
                                     cellPitch = pitchPx,
                                     slots = columns,
                                     dockHeight = dockHeightPx,
+                                    slotWidth = slotWidthPx,
                                 )
                             },
                             onTap = { resizeWidgetId = null },
@@ -826,13 +893,37 @@ fun HomeScreen(
                             sharedVisibilityScope = tileVisibilityScope,
                             folderMotionMs = if (openFolderId != null) LauncherMotion.folderOpenMs else LauncherMotion.folderCloseMs,
                         )
-                        HomeSearchButton(
-                            onClick = {
-                                resizeWidgetId = null
-                                onOpenSearch()
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        Spacer(Modifier.height(10.dp))
+                        if (editing) {
+                            val editActions = listOf(
+                                V2EditBarAction(stringResource(R.string.home_edit_widgets), V2Glyphs.Grid),
+                                V2EditBarAction(stringResource(R.string.home_edit_wallpaper), V2Glyphs.Gallery),
+                                V2EditBarAction(stringResource(R.string.home_edit_settings), V2Glyphs.Settings),
+                            )
+                            V2EditBar(
+                                actions = editActions,
+                                onAction = { index ->
+                                    when (index) {
+                                        0 -> onAddWidget(pagerState.currentPage)
+                                        1 -> onOpenWallpaper()
+                                        2 -> onOpenSettings(null)
+                                    }
+                                },
+                                onDone = {
+                                    editing = false
+                                    selectedKey = null
+                                },
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = HomeMetrics.padH),
+                            )
+                        } else {
+                            HomeSearchPill(
+                                onClick = {
+                                    resizeWidgetId = null
+                                    onOpenSearch()
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
                 }
 
@@ -938,6 +1029,25 @@ fun HomeScreen(
                     }
                 }
 
+                val menuKey = tileMenuKey
+                if (menuKey != null) {
+                    val menuApp = (menuKey as? HomeItemKey.App)?.let { key -> apps?.get(key.appId) }
+                    val menuShortcuts = menuApp?.let(shortcutsFor).orEmpty()
+                    HomeTileMenuOverlay(
+                        label = tileMenuLabel,
+                        app = menuApp,
+                        shortcuts = menuShortcuts,
+                        icons = icons,
+                        iconStyleKey = iconStyleKey,
+                        onAppInfo = menuApp?.let { app -> { tileMenuKey = null; onAppInfo(app) } },
+                        onRemove = if (menuKey is HomeItemKey.App || menuKey is HomeItemKey.Folder) {
+                            { tileMenuKey = null; removeKey(menuKey) }
+                        } else null,
+                        onLaunchShortcut = { shortcut -> tileMenuKey = null; onLaunchShortcut(shortcut) },
+                        onDismiss = { tileMenuKey = null },
+                    )
+                }
+
                 HomeDragOverlay(
                     state = dragState,
                     metrics = metrics,
@@ -968,6 +1078,11 @@ fun HomeScreen(
                         onOpenSettings = {
                             menuPage = null
                             onOpenSettings(null)
+                        },
+                        onEditHome = {
+                            menuPage = null
+                            editing = true
+                            selectedKey = null
                         },
                         onDismiss = { menuPage = null },
                     )
