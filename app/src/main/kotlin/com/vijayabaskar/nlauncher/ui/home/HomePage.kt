@@ -6,6 +6,7 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
@@ -85,7 +86,7 @@ internal fun HomePage(
                         key = "header:clock",
                         rect = CellRect(x = 0, y = row, spanX = columns, spanY = 1),
                     ) {
-                        Box(modifier = Modifier.fillMaxSize()) { HomeClock(editing = editing) }
+                        Box(modifier = Modifier.fillMaxWidth()) { HomeClock(editing = editing) }
                     },
                 )
             }
@@ -97,7 +98,7 @@ internal fun HomePage(
                         rect = CellRect(x = 0, y = row, spanX = columns, spanY = 1),
                     ) {
                         Box(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxWidth(),
                             contentAlignment = Alignment.CenterStart,
                         ) {
                             NowPlayingCard()
@@ -223,12 +224,18 @@ internal fun HomePage(
         val placeables = measurables.mapIndexed { index, measurable ->
             val rect = placements[index]
             val itemWidth = metrics.widgetWidth(rect.spanX).dp.toPx().roundToInt()
-            val itemHeight = metrics.widgetHeight(rect.spanY).dp.toPx().roundToInt()
-            // The pager passes a fixed-size page, so constrainWidth would clamp up to the page's
-            // minimum size and every tile would fill the page; clamp only against the maximum.
             val childWidth = itemWidth.coerceAtMost(constraints.maxWidth)
-            val childHeight = itemHeight.coerceAtMost(constraints.maxHeight)
-            measurable.measure(Constraints.fixed(width = childWidth, height = childHeight))
+            if (entries[index].key.startsWith("header:")) {
+                // The clock with its date line is taller than one cell row; header rows keep
+                // their content's own height so the lowest dots are not clipped.
+                measurable.measure(Constraints(minWidth = childWidth, maxWidth = childWidth))
+            } else {
+                val itemHeight = metrics.widgetHeight(rect.spanY).dp.toPx().roundToInt()
+                // The pager passes a fixed-size page, so constrainWidth would clamp up to the page's
+                // minimum size and every tile would fill the page; clamp only against the maximum.
+                val childHeight = itemHeight.coerceAtMost(constraints.maxHeight)
+                measurable.measure(Constraints.fixed(width = childWidth, height = childHeight))
+            }
         }
         layout(width, height) {
             placeables.forEachIndexed { index, placeable ->

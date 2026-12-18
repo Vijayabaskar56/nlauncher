@@ -7,8 +7,8 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import com.vijayabaskar.nlauncher.R
 
-/** Doto's roundness axis: 0 draws square dots, 100 round ones. */
-private const val DOT_ROUNDNESS = 100f
+/** Doto's roundness axis: 0 draws square dots, 100 round ones. The v2 screens draw square dots. */
+private const val DOT_ROUNDNESS = 0f
 
 /**
  * The four bundled families, all under the SIL Open Font License 1.1 (licences in
