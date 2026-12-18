@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.serialization.json.Json
 
 private const val USAGE_FILE_NAME = "usage_history.json"
@@ -44,7 +45,7 @@ class DataStoreUsageRepository internal constructor(
         if (error !is IOException) throw error
         Log.w(LOG_TAG, "Usage history could not be read; starting empty", error)
         emit(UsageHistory())
-    }
+    }.distinctUntilChanged()
 
     override suspend fun update(transform: (UsageHistory) -> UsageHistory) {
         try {

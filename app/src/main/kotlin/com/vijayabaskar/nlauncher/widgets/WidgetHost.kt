@@ -20,6 +20,8 @@ import android.view.ViewGroup
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
 
 /** The launcher's host id with the system. Any constant works; it only has to stay the same. */
@@ -166,26 +168,30 @@ class WidgetHost(private val activity: Activity) {
     /**
      * Brings the system's ids and [stored] back in line; see [reconcileWidgets]. A lost widget is
      * bound under a new id when the launcher may bind without asking, and dropped otherwise, since
-     * a prompt per widget at start-up would be worse than adding it again. It runs on the main
-     * thread, once per activity, since it changes the views this host keeps.
+     * a prompt per widget at start-up would be worse than adding it again. Called once per
+     * activity. The binder queries that list every installed provider run off the main thread,
+     * since they block start-up; the id changes apply back on the main thread.
      */
-    fun reconcile(stored: List<PlacedWidget>, pendingIds: Set<Int>): ReconcileOutcome {
-        val hostIds = appWidgetHost.appWidgetIds.toSet()
-        val boundProviders = hostIds.mapNotNull { id -> infoFor(id)?.let { info -> id to info.provider.flattenToString() } }.toMap()
-        // A stored widget names no profile, so a provider in two profiles rebinds to the personal one.
-        val installed = linkedMapOf<String, AppWidgetProviderInfo>()
-        userManager.userProfiles
-            .sortedByDescending { user -> user == Process.myUserHandle() }
-            .flatMap { user -> manager.getInstalledProvidersForProfile(user) }
-            .forEach { info -> installed.putIfAbsent(info.provider.flattenToString(), info) }
-        val plan = reconcileWidgets(stored, HostWidgets(hostIds, boundProviders, installed.keys), pendingIds)
+    suspend fun reconcile(stored: List<PlacedWidget>, pendingIds: Set<Int>): ReconcileOutcome {
+        val system = withContext(Dispatchers.IO) {
+            val hostIds = appWidgetHost.appWidgetIds.toSet()
+            val boundProviders = hostIds.mapNotNull { id -> infoFor(id)?.let { info -> id to info.provider.flattenToString() } }.toMap()
+            // A stored widget names no profile, so a provider in two profiles rebinds to the personal one.
+            val installed = linkedMapOf<String, AppWidgetProviderInfo>()
+            userManager.userProfiles
+                .sortedByDescending { user -> user == Process.myUserHandle() }
+                .flatMap { user -> manager.getInstalledProvidersForProfile(user) }
+                .forEach { info -> installed.putIfAbsent(info.provider.flattenToString(), info) }
+            SystemWidgets(hostIds, boundProviders, installed)
+        }
+        val plan = reconcileWidgets(stored, HostWidgets(system.hostIds, system.boundProviders, system.installed.keys), pendingIds)
         plan.idsToDelete.forEach(::deleteWidget)
 
         val rebound = mutableMapOf<Int, Int>()
         val dropped = plan.toDrop.toMutableSet()
         val refused = mutableSetOf<Int>()
         plan.toRebind.forEach { widget ->
-            val info = installed.getValue(widget.provider)
+            val info = system.installed.getValue(widget.provider)
             val newId = appWidgetHost.allocateAppWidgetId()
             if (bindIfAllowed(newId, info)) {
                 rebound[widget.appWidgetId] = newId
@@ -197,6 +203,12 @@ class WidgetHost(private val activity: Activity) {
         }
         return ReconcileOutcome(rebound, dropped, refused)
     }
+
+    private class SystemWidgets(
+        val hostIds: Set<Int>,
+        val boundProviders: Map<Int, String>,
+        val installed: Map<String, AppWidgetProviderInfo>,
+    )
 }
 
 private fun pxToDp(px: Int, density: Float): Int = (px / density).toInt()
