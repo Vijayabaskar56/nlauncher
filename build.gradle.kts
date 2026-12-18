@@ -3,4 +3,5 @@ plugins {
     alias(libs.plugins.kotlin.plugin.compose) apply false
     alias(libs.plugins.kotlin.plugin.serialization) apply false
     alias(libs.plugins.hotswan.compiler) apply false
+    alias(libs.plugins.roborazzi) apply false
 }

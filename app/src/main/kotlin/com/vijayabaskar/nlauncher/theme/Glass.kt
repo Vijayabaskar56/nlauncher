@@ -11,35 +11,28 @@ import androidx.compose.ui.unit.dp
 
 private val GlassHairline = 1.dp
 
-/** How much body a glass surface has over blur. */
+/** Kept for existing callers; v2 draws every glass surface from v2-glass and v2-glass-line. */
 enum class GlassLevel { Lite, Regular, Strong }
 
 /**
  * True while what is behind the launcher window is blurred (the wallpaper blur setting, on
- * Android 12 and later with cross-window blur allowed). Glass only shows its lighter levels then.
+ * Android 12 and later with cross-window blur allowed).
  */
 val LocalBackdropBlurred = compositionLocalOf { false }
 
 /**
- * A glass surface for things that float: the search pill, the action bar, widget tiles, folders,
- * sheets and menus. It is the glass colour of [level] with a hairline edge. Blur comes from behind
- * the window, not from this modifier, so where nothing behind is blurred, and always when [solid]
- * (a sheet over the app's own content), it draws strong glass instead: the opaque twin that keeps
- * text on it readable over any wallpaper.
+ * A v2 glass surface: v2-glass fill with a 1 px v2-glass-line inner edge. [solid] draws the
+ * flat page tile instead for a sheet over the app's own content.
  */
 @Composable
 fun Modifier.glass(shape: Shape, level: GlassLevel = GlassLevel.Regular, solid: Boolean = false): Modifier {
     val colors = LauncherTheme.colors
-    val fill = glassFill(colors, level, blurred = LocalBackdropBlurred.current && !solid)
+    val fill = if (solid) colors.tile else glassFill(colors, level, blurred = LocalBackdropBlurred.current)
+    val edge = if (solid) colors.line else colors.glassLine
     return this
         .background(fill, shape)
-        .border(GlassHairline, colors.separator, shape)
+        .border(GlassHairline, edge, shape)
 }
 
-/** The fill [Modifier.glass] draws for [level], given whether blur sits behind it. */
-internal fun glassFill(colors: LauncherColors, level: GlassLevel, blurred: Boolean): Color = when {
-    !blurred -> colors.glassStrong
-    level == GlassLevel.Lite -> colors.glassLite
-    level == GlassLevel.Strong -> colors.glassStrong
-    else -> colors.glass
-}
+/** The v2 glass fill, independent of the old level once the blur is gone. */
+internal fun glassFill(colors: LauncherColors, level: GlassLevel, blurred: Boolean): Color = colors.glass

@@ -1,0 +1,155 @@
+package com.vijayabaskar.nlauncher.theme
+
+import androidx.compose.ui.unit.dp
+
+/** Which of the two v2 grounds a screen sits on. */
+enum class V2Surface {
+    /**
+     * Wallpaper ground dimmed by v2-wallpaper-dim, glass tiles, always the dark token values
+     * whatever the system theme says. Home, every Search screen, folders and All apps.
+     */
+    Launcher,
+
+    /** Flat v2-bg ground with solid v2-tile cards; follows the system theme. Settings pages. */
+    Page,
+}
+
+/** Blur radii in dp, from variables-v2.json. */
+object V2Blur {
+    const val glass = 28
+    const val backdrop = 30
+}
+
+/** Container corners that grow with size. Controls are fully round through [LauncherShapes]. */
+object V2Radii {
+    val widget = 32.dp
+    val card = 28.dp
+    val group = 24.dp
+    val row = 18.dp
+    val key = 8.dp
+    val hint = 6.dp
+}
+
+/** Spacing, heights and control sizes from DESIGN-v2 and the component sheet, in dp. */
+object V2Spacing {
+    val screenWidth = 412.dp
+    val screenHeight = 915.dp
+    val statusBarHeight = 36.dp
+
+    val homeMargin = 24.dp
+    val homeCell = 82.dp
+    val gridGap = 12.dp
+    val twoCellTile = 176.dp
+    val appCircle = 64.dp
+    val listMargin = 16.dp
+
+    val askPillHeight = 60.dp
+    val resultRowHeight = 56.dp
+    val settingsRowHeight = 64.dp
+    val chipHeight = 36.dp
+    val keyHeight = 42.dp
+    val menuItemHeight = 52.dp
+    val doneHeight = 52.dp
+    val sectionRowHeight = 30.dp
+    val sectionPadding = 14.dp
+
+    /** Control diameters, named by height. */
+    val leadingPlate = 40.dp
+    val lens = 44.dp
+    val enter = 44.dp
+    val play = 44.dp
+    val folderCircle = 48.dp
+    val smallIcon = 36.dp
+    val switchWidth = 52.dp
+    val switchHeight = 32.dp
+    val switchThumb = 24.dp
+    val iconSmall = 16.dp
+    val touchTarget = 48.dp
+    val hintWidth = 30.dp
+    val hintHeight = 24.dp
+    val hintGlyph = 14.dp
+    val sectionPaddingPage = 18.dp
+    val sectionRowHeightPage = 34.dp
+    val pageDotSize = 6.dp
+    val pageActiveDotWidth = 16.dp
+    val pageDotGap = 6.dp
+    val markSize = 18.dp
+    val cursorWidth = 2.dp
+    val cursorHeight = 22.dp
+    val barDotSize = 8.dp
+    val barHeight = 10.dp
+    val sliderDotSize = 6.dp
+    val sliderDotHeight = 8.dp
+    val sliderDotGap = 2.dp
+    val hairline = 1.dp
+
+    val wallpaperDimAlpha = 0.149f
+}
+
+/** The exact light and dark values of every v2-* colour token. */
+@JvmInline
+internal value class V2ColorSet(
+    val values: Map<String, Long>,
+) {
+    operator fun get(token: String): Long = values.getValue(token)
+}
+
+internal val V2DarkColors = V2ColorSet(
+    mapOf(
+        "v2-bg" to 0xFF000000,
+        "v2-tile" to 0xFF141414,
+        "v2-tile-2" to 0xFF212121,
+        "v2-tile-3" to 0xFF2E2E2E,
+        "v2-line" to 0x24FFFFFF,
+        "v2-text" to 0xFFFFFFFF,
+        "v2-text-2" to 0xFFA6A6A6,
+        "v2-text-3" to 0xFF7D7D7D,
+        "v2-dot-off" to 0x2BFFFFFF,
+        "v2-accent" to 0xFFEB2A32,
+        "v2-on-accent" to 0xFFFFFFFF,
+        "v2-inverse" to 0xFFFFFFFF,
+        "v2-on-inverse" to 0xFF000000,
+        "v2-on-inverse-2" to 0xFF5E5E5E,
+        "v2-on-inverse-dot" to 0x30000000,
+        "v2-scrim" to 0xC7000000,
+        "v2-glass" to 0x1CFFFFFF,
+        "v2-glass-2" to 0x26FFFFFF,
+        "v2-glass-line" to 0x2BFFFFFF,
+        "v2-scrim-glass" to 0x73000000,
+        "v2-wallpaper-dim" to 0x26000000,
+        "v2-kbd" to 0xFF000000,
+        "v2-key" to 0xFF212121,
+        "v2-key-2" to 0xFF141414,
+    ),
+)
+
+internal val V2LightColors = V2ColorSet(
+    mapOf(
+        "v2-bg" to 0xFFE9E9E6,
+        "v2-tile" to 0xFFFFFFFF,
+        "v2-tile-2" to 0xFFE2E2DE,
+        "v2-tile-3" to 0xFFD2D2CD,
+        "v2-line" to 0x1F000000,
+        "v2-text" to 0xFF0A0A0A,
+        "v2-text-2" to 0xFF575757,
+        "v2-text-3" to 0xFF6E6E6E,
+        "v2-dot-off" to 0x24000000,
+        "v2-accent" to 0xFFD71921,
+        "v2-on-accent" to 0xFFFFFFFF,
+        "v2-inverse" to 0xFF0A0A0A,
+        "v2-on-inverse" to 0xFFFFFFFF,
+        "v2-on-inverse-2" to 0xFFA6A6A6,
+        "v2-on-inverse-dot" to 0x38FFFFFF,
+        "v2-scrim" to 0x80000000,
+        "v2-glass" to 0x73FFFFFF,
+        "v2-glass-2" to 0xA6FFFFFF,
+        "v2-glass-line" to 0x99FFFFFF,
+        "v2-scrim-glass" to 0x40FFFFFF,
+        "v2-wallpaper-dim" to 0x26000000,
+        "v2-kbd" to 0xFFDDDDD9,
+        "v2-key" to 0xFFFFFFFF,
+        "v2-key-2" to 0xFFCFCFCA,
+    ),
+)
+
+internal fun v2ColorSet(isDark: Boolean): V2ColorSet = if (isDark) V2DarkColors else V2LightColors

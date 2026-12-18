@@ -1,0 +1,256 @@
+package com.vijayabaskar.nlauncher.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.vijayabaskar.nlauncher.settings.ThemeMode
+import com.vijayabaskar.nlauncher.settings.ThemeSettings
+import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.NLauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Spacing
+import com.vijayabaskar.nlauncher.theme.V2Surface
+
+/** The three v2 states of the search pill. */
+enum class V2AskPillMode {
+    /** Over the launcher: glass pill with a solid inverse mic circle. */
+    Resting,
+
+    /** Keyboard up with nothing to run: solid inverse pill, muted placeholder, mic glyph. */
+    Idle,
+
+    /** Typing: inverse pill, active query and red cursor, optional action hint and red Enter. */
+    Typing,
+}
+
+@Composable
+fun V2AskPill(
+    modifier: Modifier = Modifier,
+    mode: V2AskPillMode = V2AskPillMode.Resting,
+    query: String = "",
+    placeholder: String = "Search or ask",
+    actionLabel: String? = null,
+    showEnter: Boolean = actionLabel != null,
+    onEnterClick: () -> Unit = {},
+    onTrailingClick: () -> Unit = {},
+    onMarkClick: () -> Unit = {},
+) {
+    val colors = LauncherTheme.colors
+    val shapes = LauncherTheme.shapes
+    val typography = LauncherTheme.typography
+    val shape = shapes.pill
+    val resting = mode == V2AskPillMode.Resting
+    val onInverse = !resting
+    var pillModifier = modifier
+        .height(V2Spacing.askPillHeight)
+        .clip(shape)
+    if (resting) {
+        pillModifier = pillModifier.background(colors.glass).border(1.dp, colors.glassLine, shape)
+    } else {
+        pillModifier = pillModifier.background(colors.inverse)
+    }
+    Row(
+        modifier = pillModifier.padding(start = 22.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(V2Spacing.markSize)
+                .clickable(role = Role.Button, onClick = onMarkClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            V2AiMark(onInverse = onInverse)
+        }
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            if (mode == V2AskPillMode.Typing) {
+                Text(
+                    text = query,
+                    style = typography.queryActive,
+                    color = colors.onInverse,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+                Box(
+                    Modifier
+                        .size(width = 2.dp, height = 22.dp)
+                        .background(colors.accent),
+                )
+            } else {
+                Text(
+                    text = placeholder,
+                    style = typography.query,
+                    color = if (resting) colors.text2 else colors.onInverse2,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (mode == V2AskPillMode.Typing && actionLabel != null) {
+            Text(
+                text = actionLabel.uppercase(),
+                style = typography.accessory,
+                color = colors.onInverse2,
+                maxLines = 1,
+            )
+        }
+        val trailingShape = shapes.pill
+        if (mode == V2AskPillMode.Typing && showEnter) {
+            Box(
+                modifier = Modifier
+                    .size(V2Spacing.lens)
+                    .clip(trailingShape)
+                    .background(colors.accent)
+                    .clickable(role = Role.Button, onClick = onEnterClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                V2Icon(V2Glyphs.Return, 20.dp, colors.onAccent)
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(V2Spacing.lens)
+                    .clip(trailingShape)
+                    .then(if (resting) Modifier.background(colors.inverse) else Modifier)
+                    .clickable(role = Role.Button, onClick = onTrailingClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                V2Icon(V2Glyphs.Mic, 22.dp, colors.onInverse)
+            }
+        }
+    }
+}
+
+/** The sample keyboard, 412 x 230, drawn from the v2 keyboard tokens. */
+@Composable
+fun V2Keyboard(
+    modifier: Modifier = Modifier,
+    showNumberRow: Boolean = false,
+) {
+    val colors = LauncherTheme.colors
+    val shapes = LauncherTheme.shapes
+    val typography = LauncherTheme.typography
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(colors.kbd)
+            .border(width = 1.dp, color = colors.line, shape = RoundedCornerShape(topStart = 0.dp, topEnd = 0.dp))
+            .padding(start = 5.dp, top = 10.dp, end = 5.dp, bottom = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp),
+    ) {
+        if (showNumberRow) {
+            Row(Modifier.fillMaxWidth().height(V2Spacing.keyHeight), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                for (key in "1234567890".map { it.toString() }) Keycap(key, Modifier.weight(1f))
+            }
+        }
+        Row(Modifier.fillMaxWidth().height(V2Spacing.keyHeight), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            for (key in "qwertyuiop".map { it.toString() }) Keycap(key, Modifier.weight(1f))
+        }
+        Row(
+            Modifier.fillMaxWidth().height(V2Spacing.keyHeight).padding(horizontal = 19.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            for (key in "asdfghjkl".map { it.toString() }) Keycap(key, Modifier.weight(1f))
+        }
+        Row(Modifier.fillMaxWidth().height(V2Spacing.keyHeight), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            ModifierKeycap(Modifier.width(52.dp)) { V2Icon(V2Glyphs.Shift, 20.dp, colors.text) }
+            for (key in "zxcvbnm".map { it.toString() }) Keycap(key, Modifier.weight(1f))
+            ModifierKeycap(Modifier.width(52.dp)) { V2Icon(V2Glyphs.Backspace, 20.dp, colors.text) }
+        }
+        Row(Modifier.fillMaxWidth().height(V2Spacing.keyHeight), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            ModifierKeycap(Modifier.width(52.dp)) {
+                Text("?123", style = typography.accessory, color = colors.text2, maxLines = 1)
+            }
+            ModifierKeycap(Modifier.width(40.dp)) { KeyLabel(",") }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(V2Spacing.keyHeight)
+                    .background(colors.key, shapes.key),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("SPACE", style = typography.accessory, color = colors.text3, maxLines = 1)
+            }
+            ModifierKeycap(Modifier.width(40.dp)) { KeyLabel(".") }
+            Box(
+                modifier = Modifier
+                    .width(64.dp)
+                    .height(V2Spacing.keyHeight)
+                    .background(colors.inverse, shapes.key),
+                contentAlignment = Alignment.Center,
+            ) {
+                V2Icon(V2Glyphs.Return, 20.dp, colors.onInverse)
+            }
+        }
+        Box(Modifier.fillMaxWidth().height(18.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(width = 108.dp, height = 4.dp).background(colors.text3, RoundedCornerShape(2.dp)))
+        }
+    }
+}
+
+@Composable
+private fun Keycap(label: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.height(V2Spacing.keyHeight).background(LauncherTheme.colors.key, LauncherTheme.shapes.key),
+        contentAlignment = Alignment.Center,
+    ) {
+        KeyLabel(label)
+    }
+}
+
+@Composable
+private fun KeyLabel(label: String) {
+    Text(label, style = LauncherTheme.typography.key, color = LauncherTheme.colors.text, maxLines = 1)
+}
+
+@Composable
+private fun ModifierKeycap(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Box(
+        modifier = modifier.height(V2Spacing.keyHeight).background(LauncherTheme.colors.key2, LauncherTheme.shapes.key),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+@Preview(name = "Ask pill / dark", widthDp = 412, heightDp = 240, showBackground = true)
+@Composable
+private fun AskPillPreview() {
+    NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+        Column(Modifier.background(LauncherTheme.colors.bg).padding(16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            V2AskPill(Modifier.fillMaxWidth(), mode = V2AskPillMode.Resting)
+            V2AskPill(Modifier.fillMaxWidth(), mode = V2AskPillMode.Idle)
+            V2AskPill(Modifier.fillMaxWidth(), mode = V2AskPillMode.Typing, query = "ch", actionLabel = "Open Chrome")
+        }
+    }
+}
+
+@Preview(name = "Keyboard / dark", widthDp = 412, heightDp = 230)
+@Composable
+private fun KeyboardPreview() {
+    NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+        V2Keyboard()
+    }
+}

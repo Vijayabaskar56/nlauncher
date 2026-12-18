@@ -1,0 +1,89 @@
+package com.vijayabaskar.nlauncher.v2
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Opt-in v2 screenshot recording. The normal unit test gate skips these tests; run
+ * `./gradlew :app:recordRoborazziDebug --tests '*V2ScreenshotTest*'` to write PNGs into
+ * `app/build/outputs/roborazzi/v2/` and then `scripts/v2-diff.sh <screen>` to compare.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w412dp-h915dp-mdpi")
+@Suppress("DEPRECATION")
+class V2ScreenshotTest {
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    @Before
+    fun requireRecording() {
+        assumeTrue(
+            "v2 screenshots record only through recordRoborazziDebug",
+            System.getProperty("roborazzi.test.record") == "true",
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "w1700dp-h937dp-mdpi")
+    fun componentSheet() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "components-v2",
+            widthDp = 1700,
+            heightDp = 937,
+        ) {
+            V2ComponentSheet()
+        }
+    }
+
+    @Test
+    fun launcherComponents() {
+        V2Screenshot.capture(rule = composeRule, screen = "v2-launcher-components") {
+            V2LauncherComponentsSample()
+        }
+    }
+
+    @Test
+    fun homeTiles() {
+        V2Screenshot.capture(rule = composeRule, screen = "v2-home-tiles") {
+            V2HomeTilesSample()
+        }
+    }
+
+    @Test
+    fun pageComponents() {
+        V2Screenshot.capture(rule = composeRule, screen = "v2-page-components") {
+            V2PageComponentsSample()
+        }
+    }
+
+    @Test
+    fun wallpaperHarness() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "v2-wallpaper-harness",
+            wallpaper = true,
+        ) {}
+    }
+
+    @Test
+    @Config(qualifiers = "w200dp-h500dp-mdpi")
+    fun azRail() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "v2-az-rail",
+            widthDp = 200,
+            heightDp = 500,
+        ) {
+            V2AZRailSample()
+        }
+    }
+}
