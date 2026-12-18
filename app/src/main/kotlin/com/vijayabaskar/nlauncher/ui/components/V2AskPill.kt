@@ -93,11 +93,12 @@ fun V2AskPill(
     } else {
         pillModifier = pillModifier.background(colors.inverse)
     }
-    if (onPillClick != null) {
-        pillModifier = pillModifier.v2PressScale().clickable(role = Role.Button, onClick = onPillClick)
-    }
+    // The label goes before the click so both land on one node: a button named by the label.
     if (contentDescription != null) {
         pillModifier = pillModifier.semantics { this.contentDescription = contentDescription }
+    }
+    if (onPillClick != null) {
+        pillModifier = pillModifier.v2PressScale().clickable(role = Role.Button, onClick = onPillClick)
     }
     Box(modifier = pillModifier) {
         Row(
@@ -166,6 +167,8 @@ fun V2AskPill(
                         color = if (resting) colors.text2 else colors.onInverse2,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        // A pill with its own label reads that alone, not label plus placeholder.
+                        modifier = if (contentDescription != null) Modifier.clearAndSetSemantics {} else Modifier,
                     )
                 }
             }

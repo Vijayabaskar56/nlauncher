@@ -54,6 +54,8 @@ npx e2e run tests/search.e2e.ts      # one file
 - The whole suite takes about 6 minutes. While working, run only the file you are changing, or
   one test with `npx e2e run tests/<file> --grep "<test name>"`. Run the whole suite once, when
   the work is otherwise done, to catch what the change broke elsewhere.
+  A project hook (`scripts/guard-e2e-full.sh`, wired in `.claude/settings.json`) blocks a
+  whole-suite run in Claude Code unless the command carries `E2E_FULL=1`.
 - `e2e.config.ts` pins the engine to `emulator-5554`. Without a `device`, it pools every booted
   Android device, including a phone attached over adb. Keep the pin, and check `npx e2e doctor`
   lists only the emulator before a run. Raw `adb` calls in tests go through `emulatorShell()` in
