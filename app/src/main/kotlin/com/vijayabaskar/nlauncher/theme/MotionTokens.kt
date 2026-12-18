@@ -66,6 +66,9 @@ object V2Motion {
     /** Small state change curve: strong ease-out. */
     val smallStateEasing: Easing = EaseOut
 
+    /** Small state spring: non-bouncy (damping 0.9, medium stiffness) for switches, pills and dots. */
+    val smallStateSpring: SpringSpec<Float> = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMedium)
+
     // Surface enter/exit (Search, All apps, Settings, scrim). emil/animate: UI surfaces stay
     // under 300 ms; exits are shorter than enters. Entering and exiting use ease-out.
     /** Surface enter (Search, All apps, Settings): 220 ms (under the 300 ms UI cap). */
@@ -94,6 +97,12 @@ object V2Motion {
 
     /** Sheet curve: the iOS-like drawer curve (0.32, 0.72, 0, 1). */
     val sheetEasing: Easing = SheetCurve
+
+    /** Dragging a sheet down past this share of its height dismisses it. */
+    const val sheetDismissFraction = 0.2f
+
+    /** Downward fling speed (dp/s) that dismisses a sheet regardless of distance. */
+    const val sheetDismissVelocityDpPerSecond = 110f
 
     // Menus and popovers. animate/emil: dropdowns/selects 150–250 ms, small popovers 125–200 ms;
     // exit faster than enter; never animate from scale(0) (start at 0.95 + opacity 0); scale in
@@ -142,6 +151,9 @@ object V2Motion {
     /** Page indicator move: 150 ms, a small state change under 200 ms. */
     const val indicatorMs = 150
 
+    /** A-Z rail bubble enter: 180 ms, same tier as a menu popover. */
+    const val railBubbleEnterMs = menuEnterMs
+
     // Drag lift/settle. Lifting is press-like feedback (100–160 ms, ease-out) with a small scale
     // increase and a shadow/elevation so the held item sits above the page. Settling is fast and
     // no-bounce; the spring variants below are used when a finger can interrupt the motion.
@@ -165,6 +177,12 @@ object V2Motion {
 
     /** Replica scale while shrinking into the remove target: 0.65. */
     const val dragVanishScale = 0.65f
+
+    /** Duration for a tile vanishing into a remove target: 140 ms. */
+    const val dragVanishMs = 140
+
+    /** Easing for a tile vanishing into a remove target: strong ease-out. */
+    val dragVanishEasing: Easing = EaseOut
 
     /** Remove-target pill scale bump while hovered: +0.12. */
     const val dragHoverScale = 0.12f

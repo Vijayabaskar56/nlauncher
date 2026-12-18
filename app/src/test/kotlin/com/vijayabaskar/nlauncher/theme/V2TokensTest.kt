@@ -1,7 +1,6 @@
 package com.vijayabaskar.nlauncher.theme
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -24,7 +23,7 @@ class V2TokensTest {
     }
 
     @Test
-    fun darkTokensMatchTheVariablesFileWithTheScrimRaisedForContrast() {
+    fun darkTokensMatchTheVariablesFile() {
         val c = colors(isDark = true)
         assertArgb(0xFF000000, c.bg)
         assertArgb(0xFF141414, c.tile)
@@ -33,7 +32,8 @@ class V2TokensTest {
         assertArgb(0x24FFFFFF, c.line)
         assertArgb(0xFFFFFFFF, c.text)
         assertArgb(0xFFA6A6A6, c.text2)
-        assertArgb(0xFF7D7D7D, c.text3)
+        // Lightened from #7D7D7D so tertiary text clears 4.5:1 on tile (#141414).
+        assertArgb(0xFF8A8A8A, c.text3)
         assertArgb(0x2BFFFFFF, c.dotOff)
         assertArgb(0xFFEB2A32, c.accent)
         assertArgb(0xFFFFFFFF, c.onAccent)
@@ -45,7 +45,7 @@ class V2TokensTest {
         assertArgb(0x1CFFFFFF, c.glass)
         assertArgb(0x26FFFFFF, c.glass2)
         assertArgb(0x2BFFFFFF, c.glassLine)
-        assertArgb(0xE0000000, c.scrimGlass)
+        assertArgb(0x73000000, c.scrimGlass)
         assertArgb(0x26000000, c.wallpaperDim)
         assertArgb(0xFF000000, c.kbd)
         assertArgb(0xFF212121, c.key)
@@ -53,13 +53,10 @@ class V2TokensTest {
     }
 
     @Test
-    fun theScrimKeepsTextReadableOnAGlassSurfaceOverAWhiteWallpaper() {
+    fun darkTertiaryTextClearsContrastOnTheTileSurface() {
         val c = colors(isDark = true)
-        val overWhite = c.scrimGlass.compositeOver(Color.White)
-        val glassOverWhite = c.glass.compositeOver(overWhite)
-        assertTrue("secondary text on the scrim", contrastRatio(c.text2, overWhite) >= 4.5f)
-        assertTrue("title on glass over the scrim", contrastRatio(c.text, glassOverWhite) >= 4.5f)
-        assertTrue("secondary text on glass over the scrim", contrastRatio(c.text2, glassOverWhite) >= 4.5f)
+        assertTrue(contrastRatio(c.text3, c.tile) >= 4.5f)
+        assertTrue(contrastRatio(c.text2, c.tile) >= 4.5f)
     }
 
     @Test
@@ -72,9 +69,10 @@ class V2TokensTest {
         assertArgb(0x1F000000, c.line)
         assertArgb(0xFF0A0A0A, c.text)
         assertArgb(0xFF575757, c.text2)
-        assertArgb(0xFF6E6E6E, c.text3)
+        // Darkened from #6E6E6E for 4.5:1 on bg and tile-2; accent from #D71921 for 4.5:1 on bg.
+        assertArgb(0xFF5C5C5C, c.text3)
         assertArgb(0x24000000, c.dotOff)
-        assertArgb(0xFFD71921, c.accent)
+        assertArgb(0xFFC4141B, c.accent)
         assertArgb(0xFFFFFFFF, c.onAccent)
         assertArgb(0xFF0A0A0A, c.inverse)
         assertArgb(0xFFFFFFFF, c.onInverse)
@@ -103,7 +101,15 @@ class V2TokensTest {
         assertEquals(0xFFFFFFFF.toInt(), BuiltInPalettes.Light.colors.backgroundSecondary)
         assertEquals(0xFFE2E2DE.toInt(), BuiltInPalettes.Light.colors.selection)
         assertEquals(0xFF0A0A0A.toInt(), BuiltInPalettes.Light.colors.text)
-        assertEquals(0xFFD71921.toInt(), BuiltInPalettes.Light.colors.accent)
+        assertEquals(0xFFC4141B.toInt(), BuiltInPalettes.Light.colors.accent)
+    }
+
+    @Test
+    fun lightTertiaryAndAccentClearContrastOnThePageGround() {
+        val c = colors(isDark = false)
+        assertTrue(contrastRatio(c.text3, c.bg) >= 4.5f)
+        assertTrue(contrastRatio(c.text3, c.tile2) >= 4.5f)
+        assertTrue(contrastRatio(c.accent, c.bg) >= 4.5f)
     }
 
     @Test

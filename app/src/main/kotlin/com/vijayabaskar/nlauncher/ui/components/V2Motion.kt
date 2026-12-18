@@ -1,15 +1,22 @@
 package com.vijayabaskar.nlauncher.ui.components
 
 import android.content.Context
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
@@ -47,11 +54,38 @@ fun animationsDisabled(context: Context): Boolean {
 fun animationsDisabled(animatorDurationScale: Float, reduceMotion: Boolean): Boolean =
     animatorDurationScale == 0f || reduceMotion
 
-/** [animationsDisabled] for composables, remembered for the current context. */
+private class AnimationsDisabledHolder(initial: Boolean) {
+    var value by mutableStateOf(initial)
+}
+
+/**
+ * [animationsDisabled] for composables, following the animator duration scale and reduce-motion
+ * settings while the process lives (a [ContentObserver] on both settings).
+ */
 @Composable
 fun rememberAnimationsDisabled(): Boolean {
     val context = LocalContext.current
-    return remember(context) { animationsDisabled(context) }
+    val holder = remember(context) { AnimationsDisabledHolder(animationsDisabled(context)) }
+    DisposableEffect(context) {
+        val resolver = context.contentResolver
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                holder.value = animationsDisabled(context)
+            }
+        }
+        resolver.registerContentObserver(
+            Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
+            false,
+            observer,
+        )
+        resolver.registerContentObserver(
+            Settings.Secure.getUriFor(REDUCE_MOTION_SETTING),
+            false,
+            observer,
+        )
+        onDispose { resolver.unregisterContentObserver(observer) }
+    }
+    return holder.value
 }
 
 // ---------------------------------------------------------------------------------------------

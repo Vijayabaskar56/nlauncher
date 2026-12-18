@@ -17,10 +17,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,11 +40,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -50,6 +55,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
@@ -96,7 +102,7 @@ fun V2PageCard(
 @Composable
 fun V2AnswerCard(
     modifier: Modifier = Modifier,
-    kicker: String = "Answer",
+    kicker: String = "",
     trailing: String? = null,
     trailingColor: Color = LauncherTheme.colors.text2,
     uppercaseTrailing: Boolean = true,
@@ -104,14 +110,20 @@ fun V2AnswerCard(
     actions: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val resolvedKicker = kicker.ifEmpty { stringResource(R.string.v2_answer) }
     V2GlassCard(
         modifier = modifier,
         shape = LauncherTheme.shapes.card,
-        contentPadding = PaddingValues(start = 20.dp, top = 18.dp, end = 20.dp, bottom = 20.dp),
+        contentPadding = PaddingValues(
+            start = V2Spacing.answerCardPaddingStart,
+            top = V2Spacing.answerCardPaddingTop,
+            end = V2Spacing.answerCardPaddingEnd,
+            bottom = V2Spacing.answerCardPaddingBottom,
+        ),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(V2Spacing.answerCardSpacing)) {
             V2CardHead(
-                kicker = kicker,
+                kicker = resolvedKicker,
                 trailing = trailing,
                 trailingColor = trailingColor,
                 heading = true,
@@ -122,7 +134,7 @@ fun V2AnswerCard(
             if (actions != null) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(V2Spacing.answerCardActionGap),
                     content = actions,
                 )
             }
@@ -150,14 +162,16 @@ fun V2AnswerFigureRow(
             color = colors.text2,
             maxLines = 1,
         )
-        Spacer(Modifier.width(14.dp))
+        Spacer(Modifier.width(V2Spacing.answerEqualsGap))
         Text(
             text = value,
             style = typography.answerValue,
             color = colors.text,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.v2AnswerSettle(),
+            maxLines = 2,
+            textAlign = TextAlign.End,
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .v2AnswerSettle(),
         )
     }
 }
@@ -198,16 +212,18 @@ fun V2AppCircle(
         else -> colors.glass2
     }
     val glyphTint = if (selected) colors.onInverse else colors.text
-    var columnModifier = modifier.width(if (showLabel) size + 8.dp else size)
+    var columnModifier = modifier.width(if (showLabel) size + V2Spacing.stackGap else size)
     if (onClick != null) {
         columnModifier = columnModifier
             .v2PressScale()
-            .clickable(role = Role.Button, onClick = onClick)
+            .selectable(selected = selected, role = Role.Button, onClick = onClick)
+    } else if (selected) {
+        columnModifier = columnModifier.semantics { this.selected = true }
     }
     Column(modifier = columnModifier, horizontalAlignment = Alignment.CenterHorizontally) {
         var circleModifier = Modifier.size(size).clip(shape).background(fill, shape)
         if (!selected && surface == V2AppCircleSurface.Glass) {
-            circleModifier = circleModifier.border(1.dp, colors.glassLine, shape)
+            circleModifier = circleModifier.border(V2Spacing.hairline, colors.glassLine, shape)
         }
         Box {
             Box(modifier = circleModifier, contentAlignment = Alignment.Center) {
@@ -246,16 +262,16 @@ fun V2FolderTile(
     val shapes = LauncherTheme.shapes
     val shape = shapes.widget
     val tileSize = if (size == V2FolderSize.TwoByTwo) V2Spacing.twoCellTile else V2Spacing.homeCell
-    val padding = if (size == V2FolderSize.TwoByTwo) 16.dp else 10.dp
-    val gap = if (size == V2FolderSize.TwoByTwo) 12.dp else 8.dp
+    val padding = if (size == V2FolderSize.TwoByTwo) V2Spacing.folderGridPaddingLarge else V2Spacing.folderGridPaddingSmall
+    val gap = if (size == V2FolderSize.TwoByTwo) V2Spacing.folderGridGapLarge else V2Spacing.folderGridGapSmall
     val columns = if (size == V2FolderSize.TwoByTwo) 3 else 2
     val cell = (tileSize - padding * 2 - gap * (columns - 1)) / columns
-    val iconSize = if (size == V2FolderSize.TwoByTwo) 17.dp else 13.dp
+    val iconSize = if (size == V2FolderSize.TwoByTwo) V2Spacing.folderGridIconLarge else V2Spacing.folderGridIconSmall
     var tileModifier = modifier
         .size(tileSize)
         .clip(shape)
         .background(colors.glass, shape)
-        .border(1.dp, colors.glassLine, shape)
+        .border(V2Spacing.hairline, colors.glassLine, shape)
     if (onClick != null) tileModifier = tileModifier.clickable(role = Role.Button, onClick = onClick)
     Column(
         modifier = tileModifier.padding(padding),
@@ -288,28 +304,35 @@ fun V2FolderTile(
     }
 }
 
-/** The brief card: glass, corner 24, a mark, a title with detail and a 40 dp inner action circle. */
+/** The brief card: glass, corner 24, a mark, a title with detail and a 48 dp inner action target. */
 @Composable
 fun V2BriefCard(
     title: String,
     detail: String,
     modifier: Modifier = Modifier,
+    actionDescription: String = "",
     onActionClick: () -> Unit = {},
     actionIcon: @Composable (Color) -> Unit = { tint -> V2Icon(V2Glyphs.Check, 17.dp, tint) },
 ) {
     val colors = LauncherTheme.colors
+    val description = actionDescription.ifEmpty { stringResource(R.string.v2_mark_done) }
     V2GlassCard(
         modifier = modifier,
         shape = LauncherTheme.shapes.group,
-        contentPadding = PaddingValues(start = 18.dp, top = 14.dp, end = 14.dp, bottom = 14.dp),
+        contentPadding = PaddingValues(
+            start = V2Spacing.briefCardPaddingStart,
+            top = V2Spacing.briefCardPaddingTop,
+            end = V2Spacing.briefCardPaddingEnd,
+            bottom = V2Spacing.briefCardPaddingBottom,
+        ),
     ) {
         Row(
-            modifier = Modifier.height(40.dp),
+            modifier = Modifier.heightIn(min = V2Spacing.briefCardActionSize),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(V2Spacing.briefCardGap),
         ) {
             V2AiMark()
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(V2Spacing.hairline)) {
                 Text(
                     text = title,
                     style = LauncherTheme.typography.titleStrong,
@@ -327,12 +350,20 @@ fun V2BriefCard(
             }
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(V2Spacing.touchTarget)
                     .clip(LauncherTheme.shapes.pill)
-                    .background(colors.glass2)
-                    .clickable(role = Role.Button, onClick = onActionClick),
+                    .v2PressScale()
+                    .v2NamedButton(label = description, onClickAction = onActionClick),
                 contentAlignment = Alignment.Center,
-            ) { actionIcon(colors.text) }
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(V2Spacing.briefCardActionSize)
+                        .clip(LauncherTheme.shapes.pill)
+                        .background(colors.glass2),
+                    contentAlignment = Alignment.Center,
+                ) { actionIcon(colors.text) }
+            }
         }
     }
 }
@@ -344,32 +375,54 @@ fun V2FocusTile(
     time: String,
     caption: String,
     modifier: Modifier = Modifier,
+    playDescription: String = "",
     onPlayClick: () -> Unit = {},
 ) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
+    val description = playDescription.ifEmpty { stringResource(R.string.v2_play) }
     V2GlassCard(
         modifier = modifier.size(V2Spacing.twoCellTile),
         shape = LauncherTheme.shapes.widget,
-        contentPadding = PaddingValues(start = 18.dp, top = 16.dp, end = 16.dp, bottom = 18.dp),
+        contentPadding = PaddingValues(
+            start = V2Spacing.focusTilePaddingStart,
+            top = V2Spacing.focusTilePaddingTop,
+            end = V2Spacing.focusTilePaddingEnd,
+            bottom = V2Spacing.focusTilePaddingBottom,
+        ),
     ) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(V2Spacing.focusTitleGap),
             ) {
-                Text(title, style = typography.cardHeader, color = colors.text, maxLines = 1)
+                Text(
+                    title,
+                    style = typography.cardHeader,
+                    color = colors.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(V2Spacing.touchTarget)
                         .clip(LauncherTheme.shapes.pill)
-                        .background(colors.glass2)
-                        .clickable(role = Role.Button, onClick = onPlayClick),
+                        .v2PressScale()
+                        .v2NamedButton(label = description, onClickAction = onPlayClick),
                     contentAlignment = Alignment.Center,
-                ) { V2Icon(V2Glyphs.Play, 15.dp, colors.text) }
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(V2Spacing.focusPlaySize)
+                            .clip(LauncherTheme.shapes.pill)
+                            .background(colors.glass2),
+                        contentAlignment = Alignment.Center,
+                    ) { V2Icon(V2Glyphs.Play, V2Spacing.focusPlayGlyph, colors.text) }
+                }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(V2Spacing.stackGap)) {
                 Text(time, style = typography.widgetFigure, color = colors.text, maxLines = 1)
                 Text(caption.uppercase(), style = typography.section, color = colors.text2, maxLines = 1)
             }
@@ -384,29 +437,30 @@ fun V2BatteryPill(
     modifier: Modifier = Modifier,
     filled: Int = 17,
     count: Int = 20,
-    label: String = "Battery",
+    label: String = "",
 ) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
+    val resolvedLabel = label.ifEmpty { stringResource(R.string.v2_battery) }
     V2GlassCard(
-        modifier = modifier.size(width = 176.dp, height = 82.dp),
+        modifier = modifier.size(width = V2Spacing.batteryPillWidth, height = V2Spacing.batteryPillHeight),
         shape = LauncherTheme.shapes.pill,
-        contentPadding = PaddingValues(horizontal = 22.dp),
+        contentPadding = PaddingValues(horizontal = V2Spacing.batteryPillPaddingHorizontal),
     ) {
         Column(
             modifier = Modifier.align(Alignment.Center).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(V2Spacing.batteryPillGap),
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(label.uppercase(), style = typography.section, color = colors.text2, maxLines = 1)
+                Text(resolvedLabel.uppercase(), style = typography.section, color = colors.text2, maxLines = 1)
                 Text("$percent%", style = typography.section, color = colors.text, maxLines = 1)
             }
             V2DotBar(
                 filled = filled,
                 count = count,
                 modifier = Modifier.fillMaxWidth(),
-                dotSize = 5.dp,
-                height = 7.dp,
+                dotSize = V2Spacing.batteryDotSize,
+                height = V2Spacing.batteryBarHeight,
             )
         }
     }
@@ -422,33 +476,45 @@ fun V2EditBar(
     onAction: (Int) -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
-    doneLabel: String = "Done",
+    doneLabel: String = "",
 ) {
     val colors = LauncherTheme.colors
+    val resolvedDone = doneLabel.ifEmpty { stringResource(R.string.v2_done) }
     V2GlassCard(
         modifier = modifier,
         shape = LauncherTheme.shapes.pill,
-        contentPadding = PaddingValues(start = 24.dp, end = 10.dp),
+        contentPadding = PaddingValues(start = V2Spacing.editBarPaddingStart, end = V2Spacing.editBarPaddingEnd),
     ) {
         Row(
-            modifier = Modifier.height(64.dp),
+            modifier = Modifier.heightIn(min = V2Spacing.editBarHeight),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(V2Spacing.editBarActionGap),
         ) {
-            // The actions share what Done leaves, so a long label can never squeeze Done.
             actions.forEachIndexed { index, action ->
                 Column(
                     modifier = Modifier
-                        .weight(1f)
-                        .clickable(role = Role.Button, onClick = { onAction(index) }),
+                        .heightIn(min = V2Spacing.touchTarget)
+                        .clip(LauncherTheme.shapes.pill)
+                        .v2PressScale()
+                        .v2NamedButton(label = action.label, onClickAction = { onAction(index) }),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(
+                        V2Spacing.editBarIconGap,
+                        Alignment.CenterVertically,
+                    ),
                 ) {
-                    V2Icon(action.icon, 20.dp, colors.text)
-                    Text(action.label.uppercase(), style = LauncherTheme.typography.caption, color = colors.text2, maxLines = 1)
+                    V2Icon(action.icon, V2Spacing.editBarIcon, colors.text)
+                    Text(
+                        action.label.uppercase(),
+                        style = LauncherTheme.typography.caption,
+                        color = colors.text2,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
-            V2ActionButton(label = doneLabel, onClick = onDone)
+            Spacer(Modifier.weight(1f))
+            V2ActionButton(label = resolvedDone, onClick = onDone)
         }
     }
 }
@@ -530,8 +596,10 @@ fun V2Scrim(
     modifier: Modifier = Modifier,
     onDismiss: (() -> Unit)? = null,
     alpha: () -> Float = { 1f },
+    dismissLabel: String? = null,
 ) {
     val colors = LauncherTheme.colors
+    val label = dismissLabel ?: stringResource(R.string.v2_dismiss)
     var scrimModifier = modifier
         .fillMaxSize()
         .graphicsLayer { this.alpha = alpha() }
@@ -540,6 +608,7 @@ fun V2Scrim(
         scrimModifier = scrimModifier.clickable(
             interactionSource = null,
             indication = null,
+            onClickLabel = label,
             onClick = onDismiss,
         )
     }

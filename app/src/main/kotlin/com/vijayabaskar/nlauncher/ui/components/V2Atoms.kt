@@ -17,9 +17,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,14 +48,20 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
@@ -65,6 +74,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.selection.toggleable
+import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
@@ -147,8 +157,8 @@ fun V2SectionLabelRow(
     val padding = if (isPage) V2Spacing.sectionPaddingPage else V2Spacing.sectionPadding
     Row(
         modifier = modifier
-            .height(height)
-            .padding(horizontal = padding),
+            .heightIn(min = height)
+            .padding(horizontal = padding, vertical = V2Spacing.sectionVerticalPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -164,14 +174,17 @@ fun V2SectionLabelRow(
             },
         )
         if (meta != null) {
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(V2Spacing.sectionLabelGap))
             Text(
                 text = meta.uppercase(),
                 style = typography.section,
                 color = color,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(meta) },
+                modifier = Modifier
+                    .widthIn(max = V2Spacing.sectionMetaMaxWidth)
+                    .weight(1f, fill = false)
+                    .clearAndSetSemantics { text = AnnotatedString(meta) },
             )
         }
     }
@@ -190,9 +203,12 @@ fun V2PageDots(
     contentDescription: String? = null,
 ) {
     val colors = LauncherTheme.colors
-    val description = contentDescription ?: "Page ${activeIndex + 1} of $count"
+    val description = contentDescription ?: stringResource(R.string.v2_page_of, activeIndex + 1, count)
     Row(
-        modifier = modifier.semantics { this.contentDescription = description },
+        modifier = modifier.semantics {
+            this.contentDescription = description
+            liveRegion = LiveRegionMode.Polite
+        },
         horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageDotGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -221,7 +237,10 @@ private fun V2PageDot(
         if (disabled) {
             progress.snapTo(target)
         } else {
-            progress.animateTo(targetValue = target, animationSpec = V2Motion.flingSpring)
+            progress.animateTo(
+                targetValue = target,
+                animationSpec = tween(V2Motion.indicatorMs, easing = V2Motion.smallStateEasing),
+            )
         }
     }
     Box(
@@ -253,13 +272,15 @@ fun V2DotBar(
     onInverse: Boolean = false,
 ) {
     val colors = LauncherTheme.colors
+    val pill = LauncherTheme.shapes.pill
     val lit = if (onInverse) colors.onInverse else colors.text
     val off = if (onInverse) colors.onInverseDot else colors.dotOff
+    val countsLabel = stringResource(R.string.v2_dot_bar_counts, filled, count)
     Row(
         modifier = modifier
             .height(height)
-            .padding(horizontal = 1.dp)
-            .semantics { contentDescription = "$filled of $count" },
+            .padding(horizontal = V2Spacing.dotBarPadding)
+            .semantics { contentDescription = countsLabel },
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -269,7 +290,7 @@ fun V2DotBar(
                 index < filled -> lit
                 else -> off
             }
-            Box(Modifier.size(dotSize).background(color, launcherPill))
+            Box(Modifier.size(dotSize).background(color, pill))
         }
     }
 }
@@ -280,12 +301,13 @@ fun V2DotChart(
     levels: List<Int>,
     modifier: Modifier = Modifier,
     rows: Int = 3,
-    dotSize: Dp = 6.dp,
-    gap: Dp = 4.dp,
+    dotSize: Dp = V2Spacing.dotChartSize,
+    gap: Dp = V2Spacing.dotChartGap,
     accentColumn: Int? = null,
     onInverse: Boolean = false,
 ) {
     val colors = LauncherTheme.colors
+    val pill = LauncherTheme.shapes.pill
     val lit = if (onInverse) colors.onInverse else colors.text
     val off = if (onInverse) colors.onInverseDot else colors.dotOff
     Column(modifier, verticalArrangement = Arrangement.spacedBy(gap)) {
@@ -299,7 +321,7 @@ fun V2DotChart(
                         on -> lit
                         else -> off
                     }
-                    Box(Modifier.size(dotSize).background(color, launcherPill))
+                    Box(Modifier.size(dotSize).background(color, pill))
                 }
             }
         }
@@ -319,15 +341,21 @@ fun V2DotSlider(
 ) {
     val colors = LauncherTheme.colors
     val clamped = value.coerceIn(0f, 1f)
-    val disabled = rememberAnimationsDisabled()
+    val animationsOff = rememberAnimationsDisabled()
     val haptic = LocalHapticFeedback.current
     val latestOnValueChange by rememberUpdatedState(onValueChange)
     val latestOnValueChangeFinished by rememberUpdatedState(onValueChangeFinished)
     val latestValue by rememberUpdatedState(clamped)
     val lit = remember { Animatable(clamped) }
-    LaunchedEffect(clamped, disabled) {
-        if (disabled) lit.snapTo(clamped) else lit.animateTo(clamped, tween(90, easing = V2Motion.smallStateEasing))
+    LaunchedEffect(clamped, animationsOff) {
+        if (animationsOff) {
+            lit.snapTo(clamped)
+        } else {
+            lit.animateTo(clamped, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
+        }
     }
+    val percent = (clamped * 100).roundToInt()
+    val description = sliderDescription ?: stringResource(R.string.v2_slider_percent, percent)
     val sliderModifier = if (onValueChange != null) {
         modifier
             .semantics {
@@ -370,13 +398,19 @@ fun V2DotSlider(
     }
     Box(
         modifier = sliderModifier
-            .height(V2Spacing.sliderDotHeight)
+            .heightIn(min = V2Spacing.touchTarget)
             .semantics {
-                contentDescription = sliderDescription ?: "Slider ${(clamped * 100).roundToInt()} percent"
+                contentDescription = description
+                if (onValueChange == null) disabled()
                 if (sliderStateDescription != null) stateDescription = sliderStateDescription
             },
+        contentAlignment = Alignment.CenterStart,
     ) {
-        Canvas(Modifier.matchParentSize()) {
+        Canvas(
+            Modifier
+                .matchParentSize()
+                .padding(vertical = (V2Spacing.touchTarget - V2Spacing.sliderDotHeight) / 2),
+        ) {
             val cell = size.width / steps.coerceAtLeast(1)
             val diameter = minOf(cell, size.height) * V2Spacing.sliderDotScale
             val radius = diameter / 2f
@@ -411,7 +445,7 @@ class V2SwitchState(initialChecked: Boolean) {
         } else {
             progress.animateTo(
                 targetValue = target,
-                animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium),
+                animationSpec = V2Motion.smallStateSpring,
             )
         }
     }
@@ -433,10 +467,13 @@ fun V2Switch(
     val disabled = rememberAnimationsDisabled()
     val switchState = state ?: rememberV2SwitchState(checked)
     LaunchedEffect(checked, disabled) { switchState.animateTo(checked, disabled) }
+    val stateText = stringResource(if (checked) R.string.v2_on else R.string.v2_off)
     val toggleModifier = if (onCheckedChange == null) {
-        Modifier
+        Modifier.clearAndSetSemantics {}
     } else {
-        Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+        Modifier
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .semantics { stateDescription = stateText }
     }
     val shape = LauncherTheme.shapes.pill
     Box(
@@ -449,6 +486,7 @@ fun V2Switch(
         Box(
             modifier = Modifier
                 .size(V2Spacing.switchWidth, V2Spacing.switchHeight)
+                .clearAndSetSemantics {}
                 .drawBehind {
                     val fraction = switchState.fraction
                     drawRoundRect(
@@ -482,9 +520,11 @@ fun V2Chip(
     val colors = LauncherTheme.colors
     val shapes = LauncherTheme.shapes
     val typography = LauncherTheme.typography
-    val contentColor = if (selected) colors.onInverse else colors.text2
     val shape = shapes.pill
     val disabled = rememberAnimationsDisabled()
+    val density = LocalDensity.current
+    val hairlinePx = with(density) { V2Spacing.hairline.toPx() }
+    val stroke = remember(hairlinePx) { Stroke(width = hairlinePx) }
     val fill = remember { Animatable(if (selected) 1f else 0f) }
     LaunchedEffect(selected, disabled) {
         val target = if (selected) 1f else 0f
@@ -494,8 +534,12 @@ fun V2Chip(
             fill.animateTo(target, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
         }
     }
+    // Cross the label colour once mid-tween instead of snapping at the start of the fill.
+    val reversed by androidx.compose.runtime.derivedStateOf { fill.value >= 0.5f }
+    val contentColor = if (reversed) colors.onInverse else colors.text2
+    val contentStyle = if (reversed) typography.chipLabelSelected else typography.chipLabel
     val chipModifier = Modifier
-        .height(V2Spacing.chipHeight)
+        .heightIn(min = V2Spacing.chipHeight)
         .clip(shape)
         .drawBehind {
             val progress = fill.value
@@ -512,19 +556,19 @@ fun V2Chip(
             if (progress < 1f) {
                 drawRoundRect(
                     color = colors.line,
-                    topLeft = androidx.compose.ui.geometry.Offset(0.5.dp.toPx(), 0.5.dp.toPx()),
-                    size = Size(size.width - 1.dp.toPx(), size.height - 1.dp.toPx()),
+                    topLeft = androidx.compose.ui.geometry.Offset(hairlinePx / 2f, hairlinePx / 2f),
+                    size = Size(size.width - hairlinePx, size.height - hairlinePx),
                     cornerRadius = radius,
                     alpha = 1f - progress,
-                    style = Stroke(width = 1.dp.toPx()),
+                    style = stroke,
                 )
             }
         }
     val content: @Composable () -> Unit = {
         Row(
-            modifier = chipModifier.padding(horizontal = 14.dp),
+            modifier = chipModifier.padding(horizontal = V2Spacing.chipPaddingHorizontal),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(V2Spacing.chipGap),
         ) {
             CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides contentColor) {
                 if (leading != null) {
@@ -532,7 +576,7 @@ fun V2Chip(
                 }
                 Text(
                     text = label,
-                    style = if (selected) typography.chipLabelSelected else typography.chipLabel,
+                    style = contentStyle,
                     color = contentColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -543,13 +587,14 @@ fun V2Chip(
     if (onClick != null) {
         Box(
             modifier = modifier
-                .height(V2Spacing.touchTarget)
+                .heightIn(min = V2Spacing.touchTarget)
                 .v2PressScale()
-                .clickable(role = Role.Button, onClick = onClick),
+                .selectable(selected = selected, role = Role.Button, onClick = onClick),
             contentAlignment = Alignment.Center,
         ) { content() }
     } else {
-        Box(modifier = modifier, contentAlignment = Alignment.Center) { content() }
+        val staticModifier = if (selected) modifier.semantics { this.selected = true } else modifier
+        Box(modifier = staticModifier, contentAlignment = Alignment.Center) { content() }
     }
 }
 
@@ -576,16 +621,20 @@ fun V2ActionButton(
         else -> colors.text2
     }
     val shape = shapes.pill
-    val height = if (compact) V2Spacing.chipHeight else 44.dp
-    val horizontal = if (compact) 14.dp else 22.dp
-    var buttonModifier = Modifier.height(height).clip(shape)
+    val height = if (compact) V2Spacing.chipHeight else V2Spacing.actionButtonHeight
+    val horizontal = if (compact) {
+        V2Spacing.actionButtonCompactPaddingHorizontal
+    } else {
+        V2Spacing.actionButtonPaddingHorizontal
+    }
+    var buttonModifier = Modifier.heightIn(min = height).clip(shape)
     buttonModifier = when (style) {
         V2ActionStyle.Primary -> buttonModifier.background(if (destructive) colors.accent else colors.inverse)
-        V2ActionStyle.Secondary -> buttonModifier.border(1.dp, colors.line, shape)
+        V2ActionStyle.Secondary -> buttonModifier.border(V2Spacing.hairline, colors.line, shape)
     }
     Box(
         modifier = modifier
-            .height(V2Spacing.touchTarget)
+            .heightIn(min = V2Spacing.touchTarget)
             .v2PressScale()
             .clickable(role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -593,7 +642,7 @@ fun V2ActionButton(
         Row(
             modifier = buttonModifier.padding(horizontal = horizontal),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(V2Spacing.actionButtonGap),
         ) {
             CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides contentColor) {
                 if (leading != null) {
@@ -608,6 +657,7 @@ fun V2ActionButton(
                     },
                     color = contentColor,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -625,7 +675,7 @@ fun V2KeycapHint(
     Box(
         modifier = modifier
             .size(V2Spacing.hintWidth, V2Spacing.hintHeight)
-            .border(1.dp, colors.line, shape),
+            .border(V2Spacing.hairline, colors.line, shape),
         contentAlignment = Alignment.Center,
     ) {
         if (glyph != null) glyph() else V2Icon(V2Glyphs.Return, V2Spacing.hintGlyph, colors.text2)
@@ -645,9 +695,9 @@ fun V2CardHead(
 ) {
     val colors = LauncherTheme.colors
     Row(
-        modifier = modifier.height(V2Spacing.markSize),
+        modifier = modifier.heightIn(min = V2Spacing.markSize),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(V2Spacing.metaGap),
     ) {
         Box(Modifier.size(V2Spacing.markSize), contentAlignment = Alignment.Center) { glyph() }
         Text(
@@ -655,19 +705,24 @@ fun V2CardHead(
             style = LauncherTheme.typography.section,
             color = colors.text2,
             maxLines = 1,
-            modifier = Modifier.clearAndSetSemantics {
-                if (heading) heading()
-                text = AnnotatedString(kicker)
-            },
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .clearAndSetSemantics {
+                    if (heading) heading()
+                    text = AnnotatedString(kicker)
+                },
         )
         if (trailing != null) {
-            Spacer(Modifier.weight(1f))
             Text(
                 text = if (uppercaseTrailing) trailing.uppercase() else trailing,
                 style = LauncherTheme.typography.section,
                 color = trailingColor,
                 maxLines = 1,
-                modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(trailing) },
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .clearAndSetSemantics { text = AnnotatedString(trailing) },
             )
         }
     }
