@@ -85,6 +85,8 @@ object V2Screenshot {
         heightDp: Int = SCREEN_HEIGHT_DP,
         wallpaper: Boolean = false,
         blurredWallpaper: Boolean = false,
+        interact: ComposeContentTestRule.() -> Unit = {},
+        settleAfterInteract: Boolean = true,
         content: @Composable () -> Unit,
     ) {
         rule.setContent {
@@ -97,6 +99,8 @@ object V2Screenshot {
             )
         }
         rule.waitForIdle()
+        rule.interact()
+        if (settleAfterInteract) rule.waitForIdle()
         rule.onNodeWithTag(ROOT_TAG).captureRoboImage(filePath = outputFile(screen).path)
     }
 

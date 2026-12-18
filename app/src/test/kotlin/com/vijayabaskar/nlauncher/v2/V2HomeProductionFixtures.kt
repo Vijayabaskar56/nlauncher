@@ -1,0 +1,296 @@
+package com.vijayabaskar.nlauncher.v2
+
+import android.content.ComponentName
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Path
+import android.os.UserHandle
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import com.vijayabaskar.nlauncher.apps.InstalledApp
+import com.vijayabaskar.nlauncher.settings.HomeFolder
+import com.vijayabaskar.nlauncher.settings.HomeLayout
+import com.vijayabaskar.nlauncher.settings.HomeSettings
+import com.vijayabaskar.nlauncher.settings.HomeTile
+import com.vijayabaskar.nlauncher.settings.ThemeMode
+import com.vijayabaskar.nlauncher.settings.ThemeSettings
+import com.vijayabaskar.nlauncher.settings.TileKind
+import com.vijayabaskar.nlauncher.theme.NLauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Surface
+import com.vijayabaskar.nlauncher.ui.Surface
+import com.vijayabaskar.nlauncher.ui.components.V2GestureBar
+import com.vijayabaskar.nlauncher.ui.components.V2StatusBar
+import com.vijayabaskar.nlauncher.ui.home.HomeIcons
+import com.vijayabaskar.nlauncher.ui.home.HomeScreen
+import com.vijayabaskar.nlauncher.ui.home.activeGestureActions
+
+private val FolderLabels = listOf(
+    "Mail", "Calendar", "Notes", "Drive", "Docs", "Sheets", "Slack", "Zoom", "Maps", "Keep",
+)
+private val ExtraLabels = listOf("Chrome", "Files", "Messages", "Phone", "Camera")
+private val AllLabels = FolderLabels + ExtraLabels
+
+private val ProdApps: Map<String, InstalledApp> = AllLabels.associateWith { label ->
+    val packageName = "com.android." + label.lowercase()
+    InstalledApp(
+        component = ComponentName(packageName, packageName + ".MainActivity"),
+        user = UserHandle.getUserHandleForUid(0),
+        userSerial = 0L,
+        label = label,
+    )
+}.mapValues { (_, app) -> app }.let { byLabel ->
+    byLabel.values.associateBy { app -> app.id }
+}
+
+private fun app(label: String): InstalledApp = ProdApps.values.first { it.label == label }
+
+private val ProdIcons = HomeIcons(
+    cached = { app, _ -> prodIcon(app.label) },
+    lastShown = { null },
+    load = { _, _ -> null },
+)
+
+private val iconCache = HashMap<String, ImageBitmap>()
+
+/** Simple white glyph app icons, since the test has no installed APK bitmaps. */
+private fun prodIcon(label: String): ImageBitmap = iconCache.getOrPut(label) {
+    val size = 96
+    val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.WHITE
+        style = Paint.Style.STROKE
+        strokeWidth = 7f
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    val outline = Paint(fill).apply {
+        color = android.graphics.Color.BLACK
+        strokeWidth = 11f
+    }
+    val s = size.toFloat()
+    fun draw(paint: Paint) {
+        fun line(x1: Float, y1: Float, x2: Float, y2: Float) = canvas.drawLine(s * x1, s * y1, s * x2, s * y2, paint)
+        fun circle(cx: Float, cy: Float, r: Float) = canvas.drawCircle(s * cx, s * cy, s * r, paint)
+        fun rect(l: Float, t: Float, r: Float, b: Float) = canvas.drawRect(s * l, s * t, s * r, s * b, paint)
+        when (label) {
+            "Maps" -> canvas.drawPath(Path().apply {
+                moveTo(s * 0.28f, s * 0.22f); lineTo(s * 0.58f, s * 0.36f)
+                lineTo(s * 0.42f, s * 0.56f); lineTo(s * 0.72f, s * 0.76f)
+            }, paint)
+            "Calendar" -> {
+                rect(0.2f, 0.25f, 0.8f, 0.8f); line(0.2f, 0.42f, 0.8f, 0.42f)
+                line(0.36f, 0.18f, 0.36f, 0.3f); line(0.64f, 0.18f, 0.64f, 0.3f)
+            }
+            "Notes" -> {
+                rect(0.24f, 0.2f, 0.76f, 0.8f); line(0.34f, 0.38f, 0.66f, 0.38f)
+                line(0.34f, 0.52f, 0.66f, 0.52f); line(0.34f, 0.66f, 0.56f, 0.66f)
+            }
+            "Camera" -> {
+                rect(0.18f, 0.3f, 0.82f, 0.76f); circle(0.5f, 0.53f, 0.14f)
+                line(0.36f, 0.3f, 0.42f, 0.22f); line(0.42f, 0.22f, 0.58f, 0.22f); line(0.58f, 0.22f, 0.64f, 0.3f)
+            }
+            "Mail" -> {
+                rect(0.18f, 0.28f, 0.82f, 0.72f); line(0.18f, 0.3f, 0.5f, 0.54f); line(0.82f, 0.3f, 0.5f, 0.54f)
+            }
+            "Drive" -> {
+                line(0.5f, 0.24f, 0.78f, 0.72f); line(0.78f, 0.72f, 0.22f, 0.72f); line(0.22f, 0.72f, 0.5f, 0.24f)
+            }
+            "Docs" -> {
+                rect(0.28f, 0.18f, 0.72f, 0.82f); line(0.28f, 0.36f, 0.72f, 0.36f)
+                line(0.38f, 0.5f, 0.62f, 0.5f); line(0.38f, 0.64f, 0.62f, 0.64f)
+            }
+            "Sheets" -> {
+                rect(0.22f, 0.22f, 0.78f, 0.78f); line(0.22f, 0.4f, 0.78f, 0.4f)
+                line(0.22f, 0.6f, 0.78f, 0.6f); line(0.5f, 0.22f, 0.5f, 0.78f)
+            }
+            "Slack" -> {
+                line(0.36f, 0.2f, 0.36f, 0.56f); line(0.64f, 0.44f, 0.64f, 0.8f)
+                line(0.2f, 0.36f, 0.56f, 0.36f); line(0.44f, 0.64f, 0.8f, 0.64f)
+            }
+            "Zoom" -> {
+                rect(0.18f, 0.3f, 0.62f, 0.7f); line(0.62f, 0.5f, 0.82f, 0.34f); line(0.82f, 0.34f, 0.82f, 0.66f); line(0.82f, 0.66f, 0.62f, 0.5f)
+            }
+            "Keep" -> {
+                circle(0.5f, 0.42f, 0.18f); line(0.42f, 0.62f, 0.42f, 0.78f); line(0.58f, 0.62f, 0.58f, 0.78f)
+            }
+            "Chrome" -> { circle(0.5f, 0.5f, 0.24f); circle(0.5f, 0.5f, 0.08f) }
+            "Files" -> {
+                canvas.drawPath(Path().apply {
+                    moveTo(s * 0.2f, s * 0.32f); lineTo(s * 0.44f, s * 0.32f); lineTo(s * 0.52f, s * 0.42f)
+                    lineTo(s * 0.8f, s * 0.42f); lineTo(s * 0.8f, s * 0.74f); lineTo(s * 0.2f, s * 0.74f); close()
+                }, paint)
+            }
+            "Messages" -> {
+                canvas.drawPath(Path().apply {
+                    addRoundRect(s * 0.18f, s * 0.24f, s * 0.82f, s * 0.68f, 12f, 12f, Path.Direction.CW)
+                }, paint)
+                line(0.34f, 0.68f, 0.28f, 0.8f); line(0.28f, 0.8f, 0.48f, 0.68f)
+            }
+            "Phone" -> {
+                canvas.drawPath(Path().apply {
+                    moveTo(s * 0.26f, s * 0.24f); lineTo(s * 0.42f, s * 0.24f); lineTo(s * 0.46f, s * 0.42f)
+                    lineTo(s * 0.38f, s * 0.5f); cubicTo(s * 0.44f, s * 0.62f, s * 0.56f, s * 0.68f, s * 0.66f, s * 0.72f)
+                    lineTo(s * 0.78f, s * 0.62f); lineTo(s * 0.78f, s * 0.78f); lineTo(s * 0.26f, s * 0.76f); close()
+                }, paint)
+            }
+            else -> circle(0.5f, 0.5f, 0.22f)
+        }
+    }
+    draw(outline)
+    draw(fill)
+    bitmap.asImageBitmap()
+}
+
+private fun appTile(label: String, page: Int = 0, x: Int = 0, y: Int = 0) = HomeTile(
+    kind = TileKind.App,
+    page = page,
+    x = x,
+    y = y,
+    appId = app(label).id,
+)
+
+private fun folderTile(id: String, title: String, page: Int, x: Int, y: Int, labels: List<String>) = HomeTile(
+    kind = TileKind.Folder,
+    page = page,
+    x = x,
+    y = y,
+    folder = HomeFolder(id = id, title = title, appIds = labels.map { label -> app(label).id }),
+)
+
+private fun productionHome(): HomeSettings = HomeSettings(
+    showClock = true,
+    showMedia = true,
+    pageCount = 3,
+    layout = HomeLayout(columns = 4, rows = 5, iconScalePercent = 100, showLabels = false),
+    tiles = listOf(
+        folderTile("work", "Work", page = 0, x = 0, y = 2, labels = FolderLabels),
+        appTile("Chrome", page = 0, x = 1, y = 2),
+        appTile("Files", page = 0, x = 2, y = 2),
+        appTile("Messages", page = 0, x = 3, y = 2),
+        appTile("Maps", page = HomeTile.DOCK_PAGE, x = 0, y = 0),
+        appTile("Calendar", page = HomeTile.DOCK_PAGE, x = 1, y = 0),
+        appTile("Notes", page = HomeTile.DOCK_PAGE, x = 2, y = 0),
+        appTile("Camera", page = HomeTile.DOCK_PAGE, x = 3, y = 0),
+    ),
+)
+
+@Composable
+private fun ProductionLauncherFrame(content: @Composable () -> Unit) {
+    NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+        Box(Modifier.fillMaxSize()) {
+            FixtureWallpaper()
+            Column(Modifier.fillMaxSize()) {
+                V2StatusBar(modifier = Modifier.fillMaxWidth())
+                Box(Modifier.weight(1f).fillMaxWidth()) { content() }
+                V2GestureBar(modifier = Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProductionHome(openFolderId: String? = null, onOpenFolder: (String?) -> Unit = {}) {
+    val home = productionHome()
+    ProductionLauncherFrame {
+        HomeScreen(
+            home = home,
+            apps = ProdApps,
+            hiddenApps = emptySet(),
+            icons = ProdIcons,
+            iconStyleKey = "production",
+            badgeCount = { 0 },
+            initialPage = 0,
+            resets = 0,
+            resetToFirstPage = false,
+            openFolderId = openFolderId,
+            gestureActions = home.activeGestureActions(Surface.Home),
+            onGesture = { _, _ -> },
+            onPageSettled = {},
+            onOpenFolder = onOpenFolder,
+            onLaunch = {},
+            onOpenSearch = {},
+            onHomeChange = {},
+            onAppInfo = {},
+            onUninstall = {},
+            loadSystemFlags = { null },
+            onAddWidget = {},
+            onOpenSettings = {},
+            onDeleteWidget = {},
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
+/** The shipped Home composable with realistic app data: clock, grid, dock, dots and pill. */
+@Composable
+fun ProductionHomeFixture() {
+    ProductionHome()
+}
+
+/** The shipped Home after long-pressing empty space and choosing Edit Home, with a tile selected. */
+@Composable
+fun ProductionHomeEditFixture() {
+    ProductionHome()
+}
+
+/** The shipped Home with the app menu opened by long-pressing the dock's Maps tile. */
+@Composable
+fun ProductionHomeLongPressFixture() {
+    ProductionHome()
+}
+
+/** The shipped Home with the Work folder opened by tapping its tile. */
+@Composable
+fun ProductionFolderOpenFixture() {
+    var openFolderId by remember { mutableStateOf<String?>(null) }
+    ProductionHome(openFolderId = openFolderId, onOpenFolder = { openFolderId = it })
+}
+
+/** Taps the page's Work folder tile to open it. */
+fun openWorkFolder(rule: ComposeContentTestRule) {
+    rule.onNodeWithContentDescription("Work").performTouchInput { click() }
+    rule.waitForIdle()
+}
+
+/** Long-presses empty Home space and enters edit mode through the Home menu. */
+fun openEditMode(rule: ComposeContentTestRule) {
+    rule.onRoot().performTouchInput { longClick(Offset(206f, 600f)) }
+    rule.waitForIdle()
+    rule.onNodeWithText("Edit Home").performClick()
+    rule.waitForIdle()
+    rule.onNodeWithContentDescription("Work").performClick()
+    rule.waitForIdle()
+}
+
+/** Long-presses the dock's Maps app to open its menu. */
+fun openTileMenu(rule: ComposeContentTestRule) {
+    rule.onNodeWithContentDescription("Maps").performTouchInput {
+        down(center)
+        advanceEventTime(1_000)
+        // The drag detector reports its end after a tiny move; under slop it is still a long press.
+        moveBy(Offset(2f, 0f), delayMillis = 50)
+        up()
+    }
+    rule.waitForIdle()
+}
