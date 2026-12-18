@@ -67,6 +67,7 @@ internal fun SettingsMainPage(
     onOpenHiddenApps: () -> Unit,
     modifier: Modifier = Modifier,
     scrollToHiddenApps: Boolean = false,
+    searchSettings: () -> Unit = {},
     fixtureAssistantGroup: (@Composable () -> Unit)? = null,
 ) {
     val colors = LauncherTheme.colors
@@ -169,7 +170,6 @@ internal fun SettingsMainPage(
                     onClick = onOpenAbout,
                 )
             }
-            Spacer(Modifier.height(V2Spacing.pageTailMain))
             V2SectionLabelRow(
                 title = stringResource(R.string.hidden_apps_section),
                 tone = V2SectionTone.Page,
@@ -185,12 +185,14 @@ internal fun SettingsMainPage(
                     onClick = onOpenHiddenApps,
                 )
             }
+            Spacer(Modifier.height(V2Spacing.pageTailMain))
             Spacer(Modifier.height(SectionSpacing))
         }
         V2AskPill(
             modifier = Modifier.fillMaxWidth().padding(horizontal = V2Spacing.pageMargin),
             mode = V2AskPillMode.Idle,
             placeholder = stringResource(R.string.settings_search_placeholder),
+            onPillClick = searchSettings,
         )
     }
 }

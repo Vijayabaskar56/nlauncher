@@ -101,6 +101,9 @@ fun SettingsScreen(
     backup: BackupUi = BackupUi(),
     // Null wipes the process-wide usage store directly, so the page works before an activity wires it.
     onClearUsageHistory: () -> Unit = {},
+    // The bottom pill opens the launcher's search, where the phone's and the launcher's settings
+    // pages are found. Inert in previews and tests that do not wire it.
+    onSearchSettings: () -> Unit = {},
 ) {
     val rootPage = rememberSaveable { mutableStateOf(rootPageFor(initialSection)) }
     var selectedPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
@@ -252,6 +255,7 @@ fun SettingsScreen(
                 onOpenHiddenApps = { isHiddenAppsOpen = true },
                 modifier = pageModifier,
                 scrollToHiddenApps = scrollToHiddenApps,
+                searchSettings = onSearchSettings,
             )
             SettingsPage.Appearance -> SettingsAppearancePage(
                 settings = settings,
