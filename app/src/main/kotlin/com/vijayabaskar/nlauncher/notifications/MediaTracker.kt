@@ -8,15 +8,23 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Follows the phone's media sessions and publishes the one the card shows to [NotificationState].
  * Only works while [listener] holds notification access, which is what lets the launcher see
- * other apps' sessions. Runs on the main thread.
+ * other apps' sessions. Callbacks arrive on the main thread; session metadata and artwork are read
+ * off it, and a result is published only if no newer callback has arrived since.
  */
 internal class MediaTracker(context: Context, private val listener: ComponentName) {
     private val sessionManager = context.getSystemService(MediaSessionManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val gate = PublishGate()
     private var controllers: List<MediaController> = emptyList()
 
     private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { active ->
@@ -58,18 +66,37 @@ internal class MediaTracker(context: Context, private val listener: ComponentNam
     }
 
     private fun publish() {
-        // Each read is a call into the player's process, and the metadata carries the artwork,
-        // so every session is read once here and the snapshot used throughout.
-        val snapshots = controllers.map { controller -> SessionSnapshot(controller, controller.metadata, controller.playbackState) }
-        val candidates = snapshots.mapIndexed { index, snapshot -> snapshot.candidate(index) }
-        val chosen = chooseSession(candidates)?.let { candidate -> snapshots[candidate.id] }
-        if (chosen == null) {
-            NotificationState.publishMedia(nowPlaying = null, onCommand = null)
-            return
+        val token = gate.next()
+        val active = controllers
+        scope.launch {
+            // Each read is a call into the player's process, and the metadata carries the
+            // artwork, so every session is read once off the main thread and the snapshot used
+            // throughout.
+            val published = withContext(Dispatchers.Default) {
+                val snapshots = active.map { controller ->
+                    SessionSnapshot(controller, controller.metadata, controller.playbackState)
+                }
+                val candidates = snapshots.mapIndexed { index, snapshot -> snapshot.candidate(index) }
+                val chosen = chooseSession(candidates)?.let { candidate -> snapshots[candidate.id] }
+                chosen?.let { snapshot ->
+                    PublishedMedia(snapshot.nowPlaying()) { command -> snapshot.send(command) }
+                }
+            }
+            if (!gate.isCurrent(token)) return@launch
+            if (published == null) {
+                NotificationState.publishMedia(nowPlaying = null, onCommand = null)
+            } else {
+                NotificationState.publishMedia(published.nowPlaying, published.onCommand)
+            }
         }
-        NotificationState.publishMedia(nowPlaying = chosen.nowPlaying()) { command -> chosen.send(command) }
     }
 }
+
+/** One session's card state and its command handler, ready to publish on the main thread. */
+private class PublishedMedia(
+    val nowPlaying: NowPlaying,
+    val onCommand: (MediaCommand) -> Unit,
+)
 
 /** One read of a session's metadata and state. */
 private class SessionSnapshot(
