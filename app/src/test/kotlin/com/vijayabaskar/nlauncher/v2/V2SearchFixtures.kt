@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
@@ -29,6 +31,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.V2AiMark
 import com.vijayabaskar.nlauncher.ui.components.V2AnswerCard
 import com.vijayabaskar.nlauncher.ui.components.V2AnswerFigureRow
+import com.vijayabaskar.nlauncher.ui.components.V2CardHead
 import com.vijayabaskar.nlauncher.ui.components.V2AskPillMode
 import com.vijayabaskar.nlauncher.ui.components.V2GlassCard
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
@@ -219,6 +222,91 @@ fun SearchCalculatorFixture() {
                 },
             ) {
                 V2AnswerFigureRow("4,800")
+            }
+        }
+    }
+}
+
+@Composable
+fun SearchActionFixture() {
+    LaunchTheme {
+        val colors = LauncherTheme.colors
+        val typography = LauncherTheme.typography
+        val shapes = LauncherTheme.shapes
+        SearchSurfaceV2(
+            query = "text maya 10 min late",
+            mode = V2AskPillMode.Typing,
+            placeholder = "Search or ask",
+            actionLabel = "Send",
+            onQueryChange = null,
+            bottomMargin = 230.dp,
+            keyboard = { V2Keyboard() },
+        ) {
+            V2SectionLabelRow("Related", modifier = Modifier.fillMaxWidth())
+            FixtureRow(
+                "Maya Rao",
+                subtitle = "Mobile · last message yesterday",
+                kind = "Contact",
+                glyph = V2Glyphs.Contact,
+            )
+            FixtureRow(
+                "1:1 with Maya",
+                subtitle = "Today 16:00 · 30 min",
+                kind = "Event",
+                glyph = V2Glyphs.Calendar,
+            )
+            Spacer(Modifier.height(8.dp))
+            V2GlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = shapes.card,
+                contentPadding = PaddingValues(start = 20.dp, top = 18.dp, end = 20.dp, bottom = 20.dp),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    V2CardHead(
+                        kicker = "Message",
+                        trailing = "Not sent yet",
+                        glyph = { V2AiMark() },
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(40.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier.size(40.dp).background(colors.glass2, shapes.pill),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            V2Icon(V2Glyphs.Contact, 17.dp, colors.text)
+                        }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text("Maya Rao", style = typography.titleStrong, color = colors.text, maxLines = 1)
+                            Text("Mobile · Messages", style = typography.subtitle, color = colors.text2, maxLines = 1)
+                        }
+                        Text("FROM “MAYA”", style = typography.section, color = colors.text2, maxLines = 1)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(colors.glass2, shapes.bubble)
+                            .padding(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 14.dp),
+                    ) {
+                        Text(
+                            "Running 10 minutes late. Start without me and I’ll catch up.",
+                            style = typography.draftBody,
+                            color = colors.text,
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        V2ActionButton(
+                            label = "Send",
+                            onClick = {},
+                            compact = true,
+                            leading = { V2Icon(V2Glyphs.Send, 16.dp, colors.onInverse) },
+                        )
+                        V2ActionButton("Edit", onClick = {}, compact = true, style = V2ActionStyle.Secondary)
+                        V2ActionButton("WhatsApp instead", onClick = {}, compact = true, style = V2ActionStyle.Secondary)
+                    }
+                }
             }
         }
     }

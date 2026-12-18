@@ -111,6 +111,18 @@ class V2ScreenshotTest {
     }
 
     @Test
+    fun searchAction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-action",
+            wallpaper = true,
+            blurredWallpaper = true,
+        ) {
+            SearchActionFixture()
+        }
+    }
+
+    @Test
     @Config(qualifiers = "w200dp-h500dp-mdpi")
     fun azRail() {
         V2Screenshot.capture(
