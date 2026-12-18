@@ -641,7 +641,7 @@ internal fun SearchTagsScreenV2(
     val focusRequester = remember { FocusRequester() }
     val view = LocalView.current
     val window = LocalActivity.current?.window
-    LaunchedEffect(onQueryChange) {
+    LaunchedEffect(Unit) {
         if (onQueryChange == null || view.isInEditMode) return@LaunchedEffect
         focusRequester.requestFocus()
         window?.let { WindowCompat.getInsetsController(it, view).show(WindowInsetsCompat.Type.ime()) }

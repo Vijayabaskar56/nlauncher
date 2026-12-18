@@ -24,7 +24,7 @@ class V2TokensTest {
     }
 
     @Test
-    fun darkTokensAreExactlyTheVariablesFile() {
+    fun darkTokensMatchTheVariablesFileWithTheScrimRaisedForContrast() {
         val c = colors(isDark = true)
         assertArgb(0xFF000000, c.bg)
         assertArgb(0xFF141414, c.tile)
