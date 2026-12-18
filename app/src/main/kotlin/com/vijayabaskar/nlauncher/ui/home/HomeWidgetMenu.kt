@@ -13,10 +13,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
@@ -31,6 +36,10 @@ import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2MenuItemPill
+import com.vijayabaskar.nlauncher.ui.components.V2LiftState
+import com.vijayabaskar.nlauncher.ui.components.v2Lift
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * A widget's long-press menu over a scrim: the widget itself is drawn raised above the scrim at
@@ -51,8 +60,28 @@ internal fun HomeWidgetMenuOverlay(
     onRemove: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    visible: Boolean = true,
+    onHidden: () -> Unit = {},
+    motion: PopMotion? = null,
+    liftState: V2LiftState? = null,
 ) {
     val colors = LauncherTheme.colors
+    val pop = motion ?: rememberPopMotion(initialOpen = false)
+    val lift = liftState ?: remember { V2LiftState() }
+    LaunchedEffect(visible) {
+        if (visible) {
+            coroutineScope {
+                launch { lift.animateLifted(true) }
+                launch { pop.open() }
+            }
+        } else {
+            coroutineScope {
+                launch { lift.animateLifted(false) }
+                launch { pop.close() }
+            }
+            onHidden()
+        }
+    }
     val typography = LauncherTheme.typography
     val resizeLabel = stringResource(R.string.home_widget_resize)
     val removeLabel = stringResource(R.string.home_drag_remove)
@@ -76,11 +105,16 @@ internal fun HomeWidgetMenuOverlay(
         gap = menuGap,
         margin = HomeMetrics.padH.value,
     )
+    val menuOriginX = ((widgetLeftDp + widgetWidthDp / 2f - placement.x) / menuWidth).coerceIn(0f, 1f)
+    val menuAboveWidget = placement.y < widgetTopDp
+    val edgeY = if (menuAboveWidget) widgetTopDp else widgetTopDp + widgetHeightDp
+    val menuOriginY = ((edgeY - placement.y) / menuHeight).coerceIn(0f, 1f)
     val panel = LauncherTheme.shapes.panel
     Box(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .graphicsLayer { alpha = pop.fraction }
                 .bleedIntoSystemBars()
                 .background(colors.scrimGlass)
                 .clickable(interactionSource = null, indication = null, onClick = onDismiss),
@@ -89,6 +123,7 @@ internal fun HomeWidgetMenuOverlay(
             modifier = Modifier
                 .offset(x = widgetLeftDp.dp, y = widgetTopDp.dp)
                 .size(width = widgetWidthDp.dp, height = widgetHeightDp.dp)
+                .then(Modifier.v2Lift(state = lift, shape = panel))
                 .clip(panel),
             contentAlignment = Alignment.Center,
         ) {
@@ -117,6 +152,14 @@ internal fun HomeWidgetMenuOverlay(
         }
         Column(
             modifier = Modifier
+                .graphicsLayer {
+                    val fraction = pop.fraction
+                    alpha = popAlpha(fraction)
+                    val scale = popScale(fraction)
+                    scaleX = scale
+                    scaleY = scale
+                    transformOrigin = TransformOrigin(menuOriginX, menuOriginY)
+                }
                 .offset(x = placement.x.dp, y = placement.y.dp)
                 .width(HomeMetrics.menuWidth)
                 .semantics { paneTitle = label },

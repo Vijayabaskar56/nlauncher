@@ -38,9 +38,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
@@ -63,6 +66,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2Chip
 import com.vijayabaskar.nlauncher.ui.components.V2GlassCard
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.v2ListEnter
 import com.vijayabaskar.nlauncher.ui.selectionIndication
 
 private const val FOLDER_COLUMNS = 4
@@ -104,6 +108,8 @@ internal fun FolderCard(
     onCardBounds: (Rect?) -> Unit,
     memberActionsFor: (HomeTile, HomeItemKey) -> HomeTileActions = { _, _ -> HomeTileActions() },
     modifier: Modifier = Modifier,
+    motionProgress: () -> Float = { 1f },
+    originBounds: Rect? = null,
 ) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
@@ -142,6 +148,7 @@ internal fun FolderCard(
     )
 
     val members = visibleFolderMembers(folder, apps, hiddenApps)
+    val cardBounds = remember { CardBoundsHolder() }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val cardWidth = minOf(HomeMetrics.folderCardWidth, maxWidth - V2Spacing.listMargin * 2)
         val cardMaxHeight = maxHeight * HomeMetrics.folderMaxHeightFraction
@@ -151,9 +158,25 @@ internal fun FolderCard(
                 .padding(start = V2Spacing.listMargin, end = V2Spacing.listMargin, bottom = HomeMetrics.folderBottomInset),
             contentAlignment = Alignment.BottomCenter,
         ) {
+            Box(
+                modifier = Modifier.onGloballyPositioned { coordinates ->
+                    val bounds = coordinates.boundsInWindow()
+                    cardBounds.value = bounds
+                    onCardBounds(bounds)
+                },
+            ) {
             V2GlassCard(
                 modifier = Modifier
-                    .onGloballyPositioned { coordinates -> onCardBounds(coordinates.boundsInWindow()) }
+                    .testTag("folder_card")
+                    .graphicsLayer {
+                        val transform = folderCardTransform(originBounds, cardBounds.value, motionProgress())
+                        scaleX = transform.scaleX
+                        scaleY = transform.scaleY
+                        translationX = transform.translationX
+                        translationY = transform.translationY
+                        transformOrigin = TransformOrigin(0f, 0f)
+                        alpha = transform.alpha
+                    }
                     .width(cardWidth)
                     .heightIn(max = cardMaxHeight),
                 shape = LauncherTheme.shapes.widget,
@@ -243,7 +266,7 @@ internal fun FolderCard(
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(HomeMetrics.folderGap)) {
-                        for (row in members.chunked(FOLDER_COLUMNS)) {
+                        for ((rowIndex, row) in members.chunked(FOLDER_COLUMNS).withIndex()) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -253,7 +276,11 @@ internal fun FolderCard(
                                     if (app == null) {
                                         Spacer(modifier = Modifier.width(V2Spacing.appCircle + V2Spacing.stackGap))
                                     } else {
-                                        Box(modifier = Modifier.width(V2Spacing.appCircle + V2Spacing.stackGap)) {
+                                        Box(
+                                            modifier = Modifier
+                                                .width(V2Spacing.appCircle + V2Spacing.stackGap)
+                                                .v2ListEnter(index = rowIndex * FOLDER_COLUMNS + column),
+                                        ) {
                                             FolderMemberTile(
                                                 app = app,
                                                 icons = icons,
@@ -292,8 +319,13 @@ internal fun FolderCard(
                     }
                 }
             }
+            }
         }
     }
+}
+
+private class CardBoundsHolder {
+    var value: Rect? = null
 }
 
 @Composable

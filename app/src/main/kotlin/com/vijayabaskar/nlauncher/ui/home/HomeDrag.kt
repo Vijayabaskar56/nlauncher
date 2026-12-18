@@ -1,5 +1,12 @@
 package com.vijayabaskar.nlauncher.ui.home
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.AnimationVector2D
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,20 +24,26 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,12 +55,19 @@ import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherMotion
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Motion
+import com.vijayabaskar.nlauncher.theme.glass
 import com.vijayabaskar.nlauncher.ui.MinTouchTarget
 import com.vijayabaskar.nlauncher.ui.ResultAction
 import com.vijayabaskar.nlauncher.ui.SeparatorThickness
+import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
+import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.V2LiftState
+import com.vijayabaskar.nlauncher.ui.components.v2Lift
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
-
-private const val DRAG_PICKUP_SCALE = 1.1f
 
 /** What the drag overlay draws: the item's identity, its label and its cached icon if it has one. */
 internal data class DragReplica(
@@ -61,10 +81,11 @@ internal data class DragReplica(
 )
 
 /**
- * One drag on Home, shared by tile long presses and widget wrapper intercepts. The position and
- * hover target are snapshot state read only where they draw (the replica's graphicsLayer and the
- * small overlays), so moving a drag never recomposes the page. Drop geometry is plain data,
- * written when views are positioned and in the same window coordinates as [position].
+ * One drag on Home, shared by tile long presses and widget wrapper intercepts. The live finger
+ * position and the settle/vanish animatables are read only in the replica's layout (offset) and
+ * draw (graphicsLayer) lambdas, so moving or settling a drag never recomposes the page. Drop
+ * geometry is plain data, written when views are positioned and in the same window coordinates as
+ * [position].
  */
 @Stable
 internal class HomeDragState {
@@ -83,12 +104,43 @@ internal class HomeDragState {
     var folderDragId by mutableStateOf<String?>(null)
         private set
 
-    /** Finger position in window pixels; read only inside the replica's graphicsLayer lambda. */
+    /** Finger position in window pixels; read only inside the replica's offset/transform lambdas. */
     var position by mutableStateOf(Offset.Zero)
         private set
 
     var hover by mutableStateOf<DropTarget>(DropTarget.None)
         private set
+
+    /**
+     * A tile whose cell the drag currently hovers and which should slide over to the drag's
+     * source cell to make room. Only changes when the hovered target changes.
+     */
+    var displacedKey by mutableStateOf<HomeItemKey?>(null)
+        private set
+
+    /** The source cell of the dragged item, on [sourcePage]; null for a folder member. */
+    var sourceCell: GridCell? = null
+        private set
+    var sourcePage: Int = 0
+        private set
+
+    /** Looks up the tile living at a cell, assigned by the page so hover rules stay in the state. */
+    var tileAt: ((page: Int, x: Int, y: Int) -> HomeItemKey?)? = null
+
+    /** True while the replica springs from where it was let go into a cell. */
+    var settling by mutableStateOf(false)
+        private set
+
+    /** True while the replica shrinks and fades into the remove target. */
+    var vanishing by mutableStateOf(false)
+        private set
+
+    private var settleHolder: Animatable<Offset, AnimationVector2D>? = null
+    private var settleTarget = Offset.Zero
+    private var settleJob: Job? = null
+    private var vanishHolder: Animatable<Float, AnimationVector1D>? = null
+    private var vanishTarget = Offset.Zero
+    private var vanishJob: Job? = null
 
     /** The drop bar's Uninstall entry when the dragged app offers one, else null. */
     var barUninstall by mutableStateOf<ResultAction?>(null)
@@ -105,6 +157,7 @@ internal class HomeDragState {
     var overlayOriginInWindow: Offset = Offset.Zero
 
     private var barHits: Map<DragBarAction, BarHit> = emptyMap()
+    private var lastRemoveHit: BarHit? = null
     private var surfaceWidthPx = 0f
     private var edgeBandWidthPx = 0f
     private var edgeRearmPx = 0f
@@ -117,9 +170,16 @@ internal class HomeDragState {
         page: Int,
         fromFolderId: String? = null,
         grabOffset: GridCell = GridCell(0, 0),
+        sourceCell: GridCell? = null,
         slopPx: Float = 8f,
     ): Boolean {
         if (!lifecycle.onDown(dragPointer)) return false
+        // Re-grabbing the same item while it is still settling continues from where the settle
+        // currently is, instead of jumping back to the finger or to the cell.
+        val continuing = settling && settleHolder != null && this.replica?.key == replica.key
+        val continuedPosition = if (continuing) settleHolder?.value else null
+        cancelSettle()
+        cancelVanish()
         isDragging = true
         moved = false
         startPosition = windowPosition
@@ -127,12 +187,15 @@ internal class HomeDragState {
         this.replica = replica
         this.grabOffset = grabOffset
         folderDragId = fromFolderId
-        position = windowPosition
+        this.sourceCell = if (fromFolderId == null) sourceCell else null
+        this.sourcePage = page
+        position = continuedPosition ?: windowPosition
         barUninstall = null
         barHits = emptyMap()
         edgeFlipRules?.onEnd()
         dropLayout = dropLayout.copy(page = page, barHits = emptyList())
         hover = dropTargetAt(windowPosition.x, windowPosition.y, dropLayout, grabOffset)
+        refreshDisplaced()
         return true
     }
 
@@ -142,7 +205,10 @@ internal class HomeDragState {
         position = windowPosition
         if (!moved && (windowPosition - startPosition).getDistance() > moveSlopPx) moved = true
         val next = dropTargetAt(windowPosition.x, windowPosition.y, dropLayout, grabOffset)
-        if (next != hover) hover = next
+        if (next != hover) {
+            hover = next
+            refreshDisplaced()
+        }
         return edgeFlipRules?.onDrag(windowPosition.x, dropLayout.page, pageCount, hasPendingPage, nowMs)
     }
 
@@ -156,15 +222,102 @@ internal class HomeDragState {
         lifecycle.onDrop(dragPointer) {
             val dropped = replica
             val target = dropTargetAt(position.x, position.y, dropLayout, grabOffset)
-            reset()
+            clearDragFields()
             if (dropped != null) onDrop(dropped, target)
+            if (!settling && !vanishing) replica = null
         }
+    }
+
+    private fun clearDragFields() {
+        isDragging = false
+        moved = false
+        folderDragId = null
+        hover = DropTarget.None
+        displacedKey = null
+        barUninstall = null
+        barHits = emptyMap()
+        grabOffset = GridCell(0, 0)
+        edgeFlipRules?.onEnd()
+        dropLayout = dropLayout.copy(barHits = emptyList())
     }
 
     fun cancel() {
         if (!lifecycle.onCancel(dragPointer)) return
-        reset()
+        cancelSettle()
+        cancelVanish()
+        clearDragFields()
+        replica = null
     }
+
+    /** Starts the spring from the release point into [target], in window coordinates. */
+    fun beginSettle(target: Offset, scope: CoroutineScope) {
+        if (replica == null || isDragging) return
+        settleTarget = target
+        settleHolder = Animatable(position, Offset.VectorConverter)
+        settling = true
+        settleJob?.cancel()
+        settleJob = scope.launch {
+            val holder = settleHolder ?: return@launch
+            holder.animateTo(settleTarget, spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium))
+            if (settleHolder === holder) {
+                settleHolder = null
+                settling = false
+                settleJob = null
+                if (!vanishing) replica = null
+            }
+        }
+    }
+
+    /** Starts the shrink-and-fade into the remove target at [target], in window coordinates. */
+    fun beginVanish(target: Offset, scope: CoroutineScope) {
+        if (replica == null || isDragging) return
+        vanishTarget = target
+        vanishHolder = Animatable(0f)
+        vanishing = true
+        vanishJob?.cancel()
+        vanishJob = scope.launch {
+            val holder = vanishHolder ?: return@launch
+            holder.animateTo(1f, tween(durationMillis = V2Motion.menuExitMs, easing = V2Motion.menuEasing))
+            if (vanishHolder === holder) {
+                vanishHolder = null
+                vanishing = false
+                vanishJob = null
+                if (!settling) replica = null
+            }
+        }
+    }
+
+    private fun cancelSettle() {
+        settleJob?.cancel()
+        settleJob = null
+        settleHolder = null
+        settling = false
+    }
+
+    private fun cancelVanish() {
+        vanishJob?.cancel()
+        vanishJob = null
+        vanishHolder = null
+        vanishing = false
+    }
+
+    /** Where the replica is drawn right now, in window coordinates; for layout and tests. */
+    val replicaCenter: Offset
+        get() = when {
+            settling -> settleHolder?.value ?: position
+            vanishing -> position
+            else -> position
+        }
+
+    /** The current shrink-and-fade progress of a remove drop, 0f..1f. */
+    val vanishFraction: Float
+        get() = vanishHolder?.value ?: 0f
+
+    /** The remove target's center in window coordinates, when it has been measured. */
+    val removeTargetCenter: Offset?
+        get() = (barHits[DragBarAction.Remove] ?: lastRemoveHit)?.let { hit ->
+            Offset((hit.left + hit.right) / 2f, (hit.top + hit.bottom) / 2f)
+        }
 
     /** Switches the page the drag is over, after an edge flip moved the pager. */
     fun setPage(page: Int) {
@@ -231,25 +384,29 @@ internal class HomeDragState {
     }
 
     fun updateBarHit(action: DragBarAction, hit: BarHit) {
+        if (action == DragBarAction.Remove) lastRemoveHit = hit
         barHits = barHits + (action to hit)
         dropLayout = dropLayout.copy(barHits = barHits.values.toList())
     }
 
-    private fun reset() {
-        isDragging = false
-        moved = false
-        replica = null
-        folderDragId = null
-        hover = DropTarget.None
-        barUninstall = null
-        barHits = emptyMap()
-        grabOffset = GridCell(0, 0)
-        edgeFlipRules?.onEnd()
-        dropLayout = dropLayout.copy(barHits = emptyList())
+    private fun refreshDisplaced() {
+        val cell = hover as? DropTarget.Cell
+        val source = sourceCell
+        val lookup = tileAt
+        val next: HomeItemKey? = if (
+            cell != null && source != null && lookup != null &&
+            cell.page == sourcePage && !(cell.x == source.x && cell.y == source.y)
+        ) {
+            lookup(cell.page, cell.x, cell.y)
+                ?.takeIf { key -> key != replica?.key && key !is HomeItemKey.Widget }
+        } else {
+            null
+        }
+        if (next != displacedKey) displacedKey = next
     }
 }
 
-/** Drawn above the pager: the hover cell, the dragged replica and the drop bar. */
+/** Drawn above the pager: the hover cell, the dragged replica and the remove target. */
 @Composable
 internal fun HomeDragOverlay(
     state: HomeDragState,
@@ -257,21 +414,30 @@ internal fun HomeDragOverlay(
     showLabels: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val lift = remember { V2LiftState() }
+    val overlayActive = state.isDragging || state.settling || state.vanishing
+    LaunchedEffect(lift, state.isDragging) { lift.animateLifted(state.isDragging) }
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .onGloballyPositioned { coordinates -> state.overlayOriginInWindow = coordinates.positionInWindow() },
     ) {
-        if (state.isDragging) {
-            DropTargetHighlight(state = state, metrics = metrics)
-            DragReplicaLayer(state = state, metrics = metrics, showLabels = showLabels)
+        if (overlayActive) {
+            if (state.isDragging) DropTargetHighlight(state = state, metrics = metrics)
+            DragReplicaLayer(state = state, metrics = metrics, showLabels = showLabels, lift = lift)
             DropBar(state = state)
         }
     }
 }
 
 @Composable
-private fun DragReplicaLayer(state: HomeDragState, metrics: HomeCellMetrics, showLabels: Boolean) {
+private fun DragReplicaLayer(
+    state: HomeDragState,
+    metrics: HomeCellMetrics,
+    showLabels: Boolean,
+    lift: V2LiftState,
+) {
     val replica = state.replica ?: return
     val density = LocalDensity.current
     val colors = LauncherTheme.colors
@@ -286,16 +452,34 @@ private fun DragReplicaLayer(state: HomeDragState, metrics: HomeCellMetrics, sho
     val height = if (spansCells) metrics.widgetHeight(spanY).dp else (metrics.iconSize + metrics.labelBlock).dp
     val widthPx = with(density) { width.toPx() }
     val heightPx = with(density) { height.toPx() }
+    val panelShape = LauncherTheme.shapes.row
 
     Box(
         modifier = Modifier
-            .graphicsLayer {
+            .offset {
+                val center = state.replicaCenter
                 val origin = state.overlayOriginInWindow
-                translationX = state.position.x - origin.x - widthPx / 2f
-                translationY = state.position.y - origin.y - heightPx / 2f
-                scaleX = DRAG_PICKUP_SCALE
-                scaleY = DRAG_PICKUP_SCALE
+                IntOffset(
+                    (center.x - origin.x - widthPx / 2f).roundToInt(),
+                    (center.y - origin.y - heightPx / 2f).roundToInt(),
+                )
             }
+            .graphicsLayer {
+                val fraction = state.vanishFraction
+                if (fraction > 0f) {
+                    val target = state.removeTargetCenter
+                    if (target != null) {
+                        translationX = (target.x - state.position.x) * fraction
+                        translationY = (target.y - state.position.y) * fraction
+                    }
+                    val scale = 1f - 0.65f * fraction
+                    scaleX = scale
+                    scaleY = scale
+                    alpha = 1f - fraction
+                }
+            }
+            .then(Modifier.v2Lift(lift, shape = if (spansCells) panelShape else androidx.compose.ui.graphics.RectangleShape))
+            .testTag("home_drag_replica")
             .width(width)
             .height(height),
         contentAlignment = Alignment.Center,
@@ -304,7 +488,7 @@ private fun DragReplicaLayer(state: HomeDragState, metrics: HomeCellMetrics, sho
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(LauncherTheme.shapes.row)
+                    .clip(panelShape)
                     .background(colors.backgroundSecondary),
                 contentAlignment = Alignment.Center,
             ) {
@@ -357,6 +541,16 @@ private fun DropBar(state: HomeDragState) {
     val hover = state.hover
     val uninstall = state.barUninstall
     val colors = LauncherTheme.colors
+    val shape = LauncherTheme.shapes.pill
+    val slide = remember { Animatable(0f) }
+    val barVisible = state.isDragging || state.vanishing
+    LaunchedEffect(barVisible) {
+        if (barVisible) {
+            slide.animateTo(1f, tween(durationMillis = V2Motion.menuEnterMs, easing = V2Motion.menuEasing))
+        } else {
+            slide.animateTo(0f, tween(durationMillis = V2Motion.menuExitMs, easing = V2Motion.menuEasing))
+        }
+    }
     val entries = buildList {
         add(DragBarAction.Remove to stringResource(R.string.home_drag_remove))
         if (replica.key is HomeItemKey.App) {
@@ -369,39 +563,85 @@ private fun DropBar(state: HomeDragState) {
             }
         }
     }
+    val removeHovered = (hover as? DropTarget.Bar)?.action == DragBarAction.Remove
+    val hoverProgress = remember { Animatable(0f) }
+    LaunchedEffect(removeHovered) {
+        hoverProgress.animateTo(
+            targetValue = if (removeHovered) 1f else 0f,
+            animationSpec = tween(durationMillis = V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing),
+        )
+    }
 
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                val slideValue = slide.value
+                translationY = (slideValue - 1f) * 48.dp.toPx()
+                alpha = slideValue
+            },
+        contentAlignment = Alignment.TopCenter,
+    ) {
         Row(
-            modifier = Modifier
-                .padding(HomeMetrics.gap)
-                .clip(LauncherTheme.shapes.panel)
-                .background(colors.backgroundSecondary),
+            modifier = Modifier.padding(HomeMetrics.gap),
             horizontalArrangement = Arrangement.spacedBy(HomeMetrics.labelGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             entries.forEach { (action, label) ->
                 val isHovered = (hover as? DropTarget.Bar)?.action == action
+                val isRemove = action == DragBarAction.Remove
+                val pillModifier = Modifier
+                    .then(if (isRemove) Modifier.testTag("home_drag_remove_target") else Modifier)
+                    .heightIn(min = MinTouchTarget)
+                    .clip(shape)
+                    .then(
+                        if (isRemove) {
+                            Modifier
+                                .graphicsLayer {
+                                    val scale = 1f + 0.12f * hoverProgress.value
+                                    scaleX = scale
+                                    scaleY = scale
+                                }
+                                .glass(shape)
+                                .drawBehind {
+                                    drawRect(color = lerp(Color.Transparent, colors.accent, hoverProgress.value))
+                                }
+                        } else {
+                            Modifier
+                                .glass(shape)
+                                .then(if (isHovered) Modifier.background(colors.accent) else Modifier)
+                        },
+                    )
+                    .onGloballyPositioned { coordinates ->
+                        val bounds = coordinates.boundsInWindow()
+                        state.updateBarHit(
+                            action,
+                            BarHit(action, bounds.left, bounds.top, bounds.right, bounds.bottom),
+                        )
+                    }
+                    .padding(horizontal = HomeMetrics.padH)
                 Box(
-                    modifier = Modifier
-                        .heightIn(min = MinTouchTarget)
-                        .clip(LauncherTheme.shapes.chip)
-                        .then(if (isHovered) Modifier.background(colors.accent) else Modifier)
-                        .onGloballyPositioned { coordinates ->
-                            val bounds = coordinates.boundsInWindow()
-                            state.updateBarHit(
-                                action,
-                                BarHit(action, bounds.left, bounds.top, bounds.right, bounds.bottom),
-                            )
-                        }
-                        .padding(horizontal = HomeMetrics.padH),
+                    modifier = pillModifier,
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        text = label,
-                        style = LauncherTheme.typography.title,
-                        color = if (isHovered) colors.onAccent else colors.text,
-                        maxLines = 1,
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(HomeMetrics.folderChipGap),
+                    ) {
+                        if (isRemove) {
+                            V2Icon(
+                                vector = V2Glyphs.Remove,
+                                size = HomeMetrics.menuGlyph,
+                                tint = if (isHovered) colors.onAccent else colors.text,
+                            )
+                        }
+                        Text(
+                            text = label,
+                            style = LauncherTheme.typography.title,
+                            color = if (isHovered) colors.onAccent else colors.text,
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
         }

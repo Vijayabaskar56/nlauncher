@@ -30,6 +30,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2AskPill
 import com.vijayabaskar.nlauncher.ui.components.V2AskPillMode
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 
 /** A glass remove badge: a white 24 dp circle with a black minus glyph, centred on a tile corner. */
 @Composable
@@ -79,7 +80,9 @@ internal fun HomeSearchPill(
 ) {
     val openLabel = stringResource(R.string.home_open_search)
     V2AskPill(
-        modifier = modifier.padding(horizontal = HomeMetrics.padH),
+        modifier = modifier
+            .padding(horizontal = HomeMetrics.padH)
+            .v2PressScale(),
         mode = V2AskPillMode.Resting,
         placeholder = stringResource(R.string.home_search_placeholder),
         onOverflowClick = onOverflowClick,

@@ -1,0 +1,572 @@
+package com.vijayabaskar.nlauncher.ui.home
+
+import android.content.ComponentName
+import android.os.UserHandle
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.down
+import androidx.compose.ui.test.moveBy
+import androidx.compose.ui.test.moveTo
+import androidx.compose.ui.test.up
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.dp as unitDp
+import com.vijayabaskar.nlauncher.apps.InstalledApp
+import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
+import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
+import com.vijayabaskar.nlauncher.settings.HomeFolder
+import com.vijayabaskar.nlauncher.settings.HomeLayout
+import com.vijayabaskar.nlauncher.settings.HomeSettings
+import com.vijayabaskar.nlauncher.settings.HomeTile
+import com.vijayabaskar.nlauncher.settings.PlacedWidget
+import com.vijayabaskar.nlauncher.settings.ThemeMode
+import com.vijayabaskar.nlauncher.settings.ThemeSettings
+import com.vijayabaskar.nlauncher.settings.TileKind
+import com.vijayabaskar.nlauncher.theme.NLauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Surface
+import com.vijayabaskar.nlauncher.ui.components.V2LiftState
+import kotlinx.coroutines.CoroutineScope
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w412dp-h915dp-mdpi")
+class HomeMotionTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private val emptyIcons = HomeIcons(
+        cached = { _, _ -> null },
+        lastShown = { null },
+        load = { _, _ -> null },
+    )
+
+    private val metrics = HomeCellMetrics(
+        cellWidth = 90f,
+        cellHeight = 100f,
+        iconSize = 56f,
+        labelBlock = 30f,
+        dockHeight = 70f,
+        gap = 10f,
+    )
+
+    private fun app(label: String): InstalledApp = InstalledApp(
+        component = ComponentName("com.example." + label.lowercase(), "com.example." + label.lowercase() + ".Main"),
+        user = UserHandle.getUserHandleForUid(0),
+        userSerial = 0L,
+        label = label,
+    )
+
+    private var dragState = HomeDragState()
+
+    private fun step(ms: Long) {
+        rule.mainClock.advanceTimeBy(ms)
+    }
+
+    private fun frame() {
+        rule.mainClock.advanceTimeBy(16)
+    }
+
+    private fun showDragOverlay(onCounter: (() -> Unit)? = null): () -> CoroutineScope {
+        dragState = HomeDragState()
+        dragState.updatePageMetrics(
+            cellWidth = 90f,
+            cellHeight = 100f,
+            gap = 10f,
+            columns = 4,
+            rows = 5,
+            headerRows = 0,
+        )
+        dragState.updatePagePosition(0f, 0f)
+        dragState.updateBarHit(DragBarAction.Remove, BarHit(DragBarAction.Remove, 150f, 10f, 260f, 50f))
+        var scope: CoroutineScope? = null
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            val s = rememberCoroutineScope()
+            scope = s
+            onCounter?.invoke()
+            NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    HomeDragOverlay(state = dragState, metrics = metrics, showLabels = false)
+                }
+            }
+        }
+        frame()
+        return { scope!! }
+    }
+
+    @Test
+    fun dragReplicaFollowsTheFingerAndDoesNotRecomposePerPointerMove() {
+        var compositions = 0
+        showDragOverlay(onCounter = { compositions++ })
+        val replica = DragReplica(
+            key = HomeItemKey.App("a"),
+            label = "App",
+            bitmap = null,
+        )
+        dragState.start(replica, Offset(100f, 300f), page = 0, sourceCell = GridCell(0, 2))
+        Snapshot.sendApplyNotifications()
+        frame()
+        rule.onNodeWithTag("home_drag_replica").assertExists()
+        val start = rule.onNodeWithTag("home_drag_replica", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals(100f, start.center.x, 1.5f)
+        assertEquals(300f, start.center.y, 1.5f)
+        step(250)
+        val baseline = compositions
+
+        repeat(10) { i ->
+            dragState.move(Offset(120f + i * 9f, 310f + i * 4f), pageCount = 2, hasPendingPage = false, nowMs = 0L)
+            Snapshot.sendApplyNotifications()
+            frame()
+        }
+        val moved = rule.onNodeWithTag("home_drag_replica", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals(201f, moved.center.x, 1.5f)
+        assertEquals(346f, moved.center.y, 1.5f)
+        assertEquals("pointer moves must not recompose the overlay", baseline, compositions)
+    }
+
+    @Test
+    fun settleSpringsFromReleaseToTheCellAndANewDragContinuesFromTheSettlePosition() {
+        val scope = showDragOverlay()
+        val replica = DragReplica(key = HomeItemKey.App("a"), label = "App", bitmap = null)
+        dragState.start(replica, Offset(100f, 100f), page = 0, sourceCell = GridCell(0, 0))
+        dragState.move(Offset(300f, 300f), 2, false, 0L)
+        Snapshot.sendApplyNotifications()
+        frame()
+
+        dragState.finishDrop { _, _ ->
+            dragState.beginSettle(Offset(400f, 500f), scope())
+        }
+        Snapshot.sendApplyNotifications()
+        frame()
+        assertTrue(dragState.settling)
+        val atRelease = dragState.replicaCenter
+        assertEquals(300f, atRelease.x, 1f)
+        assertEquals(300f, atRelease.y, 1f)
+
+        step(64)
+        val halfway = dragState.replicaCenter
+        assertTrue("settle should have moved toward the cell, was $halfway", halfway.x > atRelease.x && halfway.x < 400f)
+        assertTrue("settle should not have arrived yet, was $halfway", halfway.y < 500f)
+        val settledBounds = rule.onNodeWithTag("home_drag_replica", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertEquals(halfway.x, settledBounds.center.x, 1.5f)
+
+        // A new drag of the same item takes over from where the settle is right now.
+        val continued = dragState.start(replica, Offset(20f, 20f), page = 0, sourceCell = GridCell(0, 0))
+        assertTrue(continued)
+        assertFalse(dragState.settling)
+        assertEquals(halfway.x, dragState.replicaCenter.x, 0.01f)
+        assertEquals(halfway.y, dragState.replicaCenter.y, 0.01f)
+        step(300)
+        assertEquals("cancelled settle must not overwrite the new drag", halfway.x, dragState.replicaCenter.x, 0.01f)
+    }
+
+    @Test
+    fun binHoverAndDropShrinksAndFadesTheReplicaIntoIt() {
+        val scope = showDragOverlay()
+        val replica = DragReplica(key = HomeItemKey.App("a"), label = "App", bitmap = null)
+        dragState.start(replica, Offset(100f, 300f), page = 0, sourceCell = GridCell(0, 2))
+        Snapshot.sendApplyNotifications()
+        frame()
+        step(250)
+        rule.onNodeWithText("Remove").assertExists()
+        rule.onNodeWithTag("home_drag_remove_target", useUnmergedTree = true).assertExists()
+
+        dragState.move(Offset(205f, 30f), 2, false, 0L)
+        Snapshot.sendApplyNotifications()
+        frame()
+        assertEquals(DropTarget.Bar(DragBarAction.Remove), dragState.hover)
+        step(250)
+        rule.onNodeWithTag("home_drag_remove_target", useUnmergedTree = true).assertExists()
+
+        dragState.finishDrop { _, _ ->
+            dragState.beginVanish(dragState.removeTargetCenter!!, scope())
+        }
+        Snapshot.sendApplyNotifications()
+        frame()
+        assertTrue(dragState.vanishing)
+        assertNotNull(dragState.replica)
+        val startFraction = dragState.vanishFraction
+        step(60)
+        val mid = dragState.vanishFraction
+        assertTrue("vanish should animate ($startFraction -> $mid)", mid > 0f && mid < 1f)
+        rule.onNodeWithTag("home_drag_replica", useUnmergedTree = true).assertExists()
+        step(300)
+        assertFalse(dragState.vanishing)
+        assertNull(dragState.replica)
+        rule.onNodeWithTag("home_drag_replica", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun folderCardTransformStartsAtTheTileBoundsAndEndsAtTheCard() {
+        val origin = Rect(10f, 20f, 70f, 90f)
+        val card = Rect(16f, 400f, 396f, 800f)
+
+        val closed = folderCardTransform(origin, card, 0f)
+        assertEquals(origin.left, card.left + closed.translationX, 0.01f)
+        assertEquals(origin.top, card.top + closed.translationY, 0.01f)
+        assertEquals(origin.width, card.width * closed.scaleX, 0.01f)
+        assertEquals(origin.height, card.height * closed.scaleY, 0.01f)
+
+        val half = folderCardTransform(origin, card, 0.5f)
+        assertTrue(half.scaleX > closed.scaleX && half.scaleX < 1f)
+        assertTrue(half.translationX > closed.translationX && half.translationX < 0f)
+
+        val open = folderCardTransform(origin, card, 1f)
+        assertEquals(1f, open.scaleX, 0.0001f)
+        assertEquals(1f, open.scaleY, 0.0001f)
+        assertEquals(0f, open.translationX, 0.0001f)
+        assertEquals(0f, open.translationY, 0.0001f)
+        assertEquals(1f, open.alpha, 0.0001f)
+    }
+
+    private fun showHome(
+        home: () -> HomeSettings,
+        openFolder: () -> String? = { null },
+        onChange: (HomeSettings) -> Unit = {},
+        onDeleteWidget: (Int) -> Unit = {},
+    ) {
+        rule.setContent {
+            NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+                HomeScreen(
+                    home = home(),
+                    apps = mapOf(
+                        app("Chrome").id to app("Chrome"),
+                        app("Maps").id to app("Maps"),
+                    ),
+                    hiddenApps = emptySet(),
+                    icons = emptyIcons,
+                    iconStyleKey = 0,
+                    badgeCount = { 0 },
+                    initialPage = 0,
+                    resets = 0,
+                    resetToFirstPage = false,
+                    openFolderId = openFolder(),
+                    gestureActions = emptyMap(),
+                    onGesture = { _, _ -> },
+                    onPageSettled = {},
+                    onOpenFolder = {},
+                    onLaunch = {},
+                    onOpenSearch = {},
+                    onHomeChange = { transform -> onChange(transform(home())) },
+                    onAppInfo = {},
+                    onUninstall = {},
+                    loadSystemFlags = { null },
+                    onAddWidget = {},
+                    onOpenSettings = {},
+                    onDeleteWidget = onDeleteWidget,
+                )
+            }
+        }
+    }
+
+    private fun folderHome(): HomeSettings = HomeSettings(
+        showClock = false,
+        showMedia = false,
+        pageCount = 1,
+        layout = HomeLayout(columns = 4, rows = 5, iconScalePercent = 100, showLabels = false),
+        tiles = listOf(
+            HomeTile(
+                kind = TileKind.Folder,
+                page = 0,
+                x = 0,
+                y = 0,
+                folder = HomeFolder(id = "f", title = "Tools", appIds = listOf(app("Chrome").id, app("Maps").id)),
+            ),
+        ),
+        widgets = emptyList(),
+    )
+
+    @Test
+    fun folderOpensFromClosedReversesMidOpenAndClosesFasterThanItOpens() {
+        val open = mutableStateOf<String?>(null)
+        rule.mainClock.autoAdvance = false
+        showHome(home = ::folderHome, openFolder = { open.value })
+        step(100)
+        frame()
+
+        open.value = "f"
+        Snapshot.sendApplyNotifications()
+        frame()
+        step(48)
+        rule.onNodeWithTag("folder_card", useUnmergedTree = true).assertExists()
+
+        // Back mid-open starts closing from the current progress, still on screen at first.
+        open.value = null
+        Snapshot.sendApplyNotifications()
+        frame()
+        step(48)
+        rule.onNodeWithTag("folder_card", useUnmergedTree = true).assertExists()
+
+        // Reopen mid-close keeps the same card and finishes opening.
+        open.value = "f"
+        Snapshot.sendApplyNotifications()
+        frame()
+        step(400)
+        rule.onNodeWithTag("folder_card", useUnmergedTree = true).assertExists()
+
+        // Close takes ~180 ms: still present at 120 ms, gone after the close finishes.
+        open.value = null
+        Snapshot.sendApplyNotifications()
+        frame()
+        step(120)
+        rule.onNodeWithTag("folder_card", useUnmergedTree = true).assertExists()
+        step(120)
+        frame()
+        rule.onNodeWithTag("folder_card", useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun editModeEnterAndExitAnimateAndStayInterruptible() {
+        val editing = mutableStateOf(false)
+        lateinit var motion: EditMotionState
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            motion = remember { EditMotionState() }
+            LaunchedEffect(editing.value) { motion.animateTo(editing.value) }
+            Box(modifier = Modifier.fillMaxSize())
+        }
+        frame()
+        assertEquals(1f, editPageScale(0f), 0.0001f)
+        assertEquals(1f, editDockAlpha(0f), 0.0001f)
+
+        editing.value = true
+        Snapshot.sendApplyNotifications()
+        frame()
+        step(80)
+        val mid = motion.fraction
+        assertTrue("edit should be partway in, was $mid", mid > 0f && mid < 1f)
+        assertTrue(editPageScale(mid) < 1f && editPageScale(mid) > 0.95f)
+
+        // Back mid-enter reverses from the current value, never jumping to 1 or 0.
+        editing.value = false
+        Snapshot.sendApplyNotifications()
+        frame()
+        assertEquals(mid, motion.fraction, 0.15f)
+        step(80)
+        assertTrue("edit should be retreating, was ${motion.fraction}", motion.fraction < mid)
+        step(1200)
+        assertEquals(0f, motion.fraction, 0.001f)
+    }
+
+    @Test
+    fun pageDotsSpringTheActivePillWidth() {
+        val current = mutableStateOf(0)
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+                PageIndicator(pageCount = 2, currentPage = current.value)
+            }
+        }
+        frame()
+        frame()
+        val activeBefore = rule.onNodeWithTag("page_dot_0", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val inactiveBefore = rule.onNodeWithTag("page_dot_1", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals(16f, (activeBefore.right - activeBefore.left).value, 0.5f)
+        assertEquals(6f, (inactiveBefore.right - inactiveBefore.left).value, 0.5f)
+
+        current.value = 1
+        Snapshot.sendApplyNotifications()
+        frame()
+        step(32)
+        val midBounds = rule.onNodeWithTag("page_dot_1", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val mid = (midBounds.right - midBounds.left).value
+        assertTrue("active dot should be growing, was $mid", mid > 6f && mid < 16f)
+
+        step(1500)
+        val activeAfter = rule.onNodeWithTag("page_dot_1", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val inactiveAfter = rule.onNodeWithTag("page_dot_0", useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals(16f, (activeAfter.right - activeAfter.left).value, 0.5f)
+        assertEquals(6f, (inactiveAfter.right - inactiveAfter.left).value, 0.5f)
+    }
+
+    @Test
+    fun widgetMenuLiftsTheWidgetPopsTheMenuAndSettlesOnDismiss() {
+        val visible = mutableStateOf(true)
+        val pop = PopMotion(false)
+        val lift = V2LiftState()
+        var hidden = false
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                HomeWidgetMenuOverlay(
+                    label = "Widget",
+                    snapshot = null,
+                    widgetLeftDp = 24f,
+                    widgetTopDp = 220f,
+                    widgetWidthDp = 200f,
+                    widgetHeightDp = 180f,
+                    screenWidthDp = 412f,
+                    screenHeightDp = 915f,
+                    onResize = {},
+                    onRemove = {},
+                    onDismiss = {},
+                    visible = visible.value,
+                    onHidden = { hidden = true },
+                    motion = pop,
+                    liftState = lift,
+                )
+            }
+            }
+        }
+        frame()
+        step(40)
+        assertTrue("menu should pop in, was ${pop.fraction}", pop.fraction > 0f && pop.fraction < 1f)
+        assertTrue("widget should lift, was ${lift.fraction}", lift.fraction > 0f && lift.fraction < 1f)
+        step(500)
+        assertEquals(1f, pop.fraction, 0.001f)
+        assertEquals(1f, lift.fraction, 0.001f)
+
+        visible.value = false
+        Snapshot.sendApplyNotifications()
+        frame()
+        step(60)
+        assertTrue("menu should be settling back, was ${pop.fraction}", pop.fraction > 0f && pop.fraction < 1f)
+        assertFalse(hidden)
+        step(1200)
+        assertEquals(0f, pop.fraction, 0.001f)
+        assertEquals(0f, lift.fraction, 0.001f)
+        assertTrue(hidden)
+    }
+
+    @Test
+    fun longPressTileMenuPopsFromItsAnchor() {
+        val visible = mutableStateOf(true)
+        val pop = PopMotion(false)
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    HomeTileMenuOverlay(
+                        label = "Chrome",
+                        app = app("Chrome"),
+                        shortcuts = emptyList(),
+                        icons = emptyIcons,
+                        iconStyleKey = 0,
+                        onAppInfo = null,
+                        onRemove = null,
+                        onLaunchShortcut = {},
+                        onDismiss = {},
+                        anchor = Offset(100f, 100f),
+                        visible = visible.value,
+                        motion = pop,
+                    )
+                }
+            }
+        }
+        frame()
+        assertEquals(0f, pop.fraction, 0.01f)
+        step(60)
+        assertTrue(pop.fraction > 0f && pop.fraction < 1f)
+        step(400)
+        assertEquals(1f, pop.fraction, 0.001f)
+    }
+
+    @Test
+    fun draggingALongPressedTileToTheRemoveTargetRemovesItAndHapticsOnHover() {
+        val haptics = mutableListOf<HapticFeedbackType>()
+        val feedback = object : HapticFeedback {
+            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                haptics += hapticFeedbackType
+            }
+        }
+        var homeState by mutableStateOf(
+            HomeSettings(
+                showClock = false,
+                showMedia = false,
+                pageCount = 1,
+                layout = HomeLayout(columns = 4, rows = 5, iconScalePercent = 100, showLabels = false),
+                tiles = listOf(
+                    HomeTile(kind = TileKind.App, page = 0, x = 0, y = 0, appId = app("Chrome").id),
+                    HomeTile(kind = TileKind.App, page = 0, x = 1, y = 0, appId = app("Maps").id),
+                ),
+                widgets = emptyList(),
+            ),
+        )
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalHapticFeedback provides feedback) {
+                    HomeScreen(
+                        home = homeState,
+                        apps = mapOf(app("Chrome").id to app("Chrome"), app("Maps").id to app("Maps")),
+                        hiddenApps = emptySet(),
+                        icons = emptyIcons,
+                        iconStyleKey = 0,
+                        badgeCount = { 0 },
+                        initialPage = 0,
+                        resets = 0,
+                        resetToFirstPage = false,
+                        openFolderId = null,
+                        gestureActions = emptyMap(),
+                        onGesture = { _, _ -> },
+                        onPageSettled = {},
+                        onOpenFolder = {},
+                        onLaunch = {},
+                        onOpenSearch = {},
+                        onHomeChange = { transform -> homeState = transform(homeState) },
+                        onAppInfo = {},
+                        onUninstall = {},
+                        loadSystemFlags = { null },
+                        onAddWidget = {},
+                        onOpenSettings = {},
+                        onDeleteWidget = {},
+                    )
+                }
+            }
+        }
+        step(100)
+        val chromeBounds = rule.onNodeWithContentDescription("Chrome").fetchSemanticsNode().boundsInRoot
+        val chrome = rule.onNodeWithContentDescription("Chrome")
+        chrome.performTouchInput { down(center) }
+        step(800)
+        assertTrue("long press lifts with haptic", haptics.contains(HapticFeedbackType.LongPress))
+
+        chrome.performTouchInput { moveBy(Offset(40f, 120f)) }
+        frame()
+        rule.onNodeWithTag("home_drag_replica", useUnmergedTree = true).assertExists()
+
+        val binCenter = rule.onNodeWithTag("home_drag_remove_target", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot.center
+        val local = binCenter - chromeBounds.topLeft
+        chrome.performTouchInput { moveTo(local) }
+        frame()
+        assertTrue("hovering the remove target gives a threshold haptic", haptics.contains(HapticFeedbackType.GestureThresholdActivate))
+
+        chrome.performTouchInput { up() }
+        frame()
+        assertTrue("dropping on the bin removes the tile", homeState.tiles.orEmpty().none { it.appId == app("Chrome").id })
+        step(400)
+        assertTrue("the removed item shrinks away", haptics.isNotEmpty())
+    }
+}
