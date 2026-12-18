@@ -1,8 +1,15 @@
 package com.vijayabaskar.nlauncher.ui.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.AnimationVector2D
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.foundation.layout.Box
@@ -18,10 +25,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.homegrid.CellRect
@@ -71,6 +80,7 @@ internal fun HomePage(
     onResizeCommit: (Int, Int, Int) -> Unit,
     modifier: Modifier = Modifier,
     editing: Boolean = false,
+    editFraction: () -> Float = { 0f },
     selectedKey: HomeItemKey? = null,
     onSelectTile: (HomeItemKey) -> Unit = {},
     onRemoveTile: (HomeItemKey) -> Unit = {},
@@ -81,6 +91,8 @@ internal fun HomePage(
     val rows = home.layout.rows
     val showLabels = home.layout.showLabels
     val iconSize = metrics.iconSize.dp
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val animationsDisabled = rememberAnimationsDisabled()
 
     val entries = buildList {
         if (page == 0) {
@@ -92,7 +104,9 @@ internal fun HomePage(
                         key = "header:clock",
                         rect = CellRect(x = 0, y = row, spanX = columns, spanY = 1),
                     ) {
-                        Box(modifier = Modifier.fillMaxWidth()) { HomeClock(editing = editing) }
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            HomeClock(editing = editing, editFraction = editFraction)
+                        }
                     },
                 )
             }
@@ -179,17 +193,41 @@ internal fun HomePage(
                             onMenuRequested = { onWidgetMenuRequested(widget.appWidgetId) },
                             canStartDrag = widgetGestureHandlers.canStartDrag,
                         )
-                        if (editing) {
-                            val widgetKey = HomeItemKey.Widget(widget.appWidgetId)
-                            if (selectedKey == widgetKey) {
-                                V2SelectedTileFrame(Modifier.matchParentSize())
-                            }
-                            V2RemoveBadge(
-                                onClick = { onRemoveTile(widgetKey) },
-                                modifier = Modifier
-                                    .align(Alignment.TopStart)
-                                    .offset(x = -HomeMetrics.removeBadgeOverhang, y = -HomeMetrics.removeBadgeOverhang),
-                            )
+                        val widgetKey = HomeItemKey.Widget(widget.appWidgetId)
+                        val enter = if (animationsDisabled) {
+                            EnterTransition.None
+                        } else {
+                            fadeIn(tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing)) +
+                                scaleIn(
+                                    initialScale = 0.8f,
+                                    animationSpec = tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing),
+                                )
+                        }
+                        val exit = if (animationsDisabled) {
+                            ExitTransition.None
+                        } else {
+                            fadeOut(tween(V2Motion.pressDurationMs, easing = V2Motion.EaseOut))
+                        }
+                        AnimatedVisibility(
+                            visible = editing && selectedKey == widgetKey,
+                            enter = enter,
+                            exit = exit,
+                            modifier = Modifier.matchParentSize(),
+                        ) {
+                            V2SelectedTileFrame(Modifier.matchParentSize())
+                        }
+                        AnimatedVisibility(
+                            visible = editing,
+                            enter = enter,
+                            exit = exit,
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .offset(
+                                    x = if (rtl) HomeMetrics.removeBadgeOverhang else -HomeMetrics.removeBadgeOverhang,
+                                    y = -HomeMetrics.removeBadgeOverhang,
+                                ),
+                        ) {
+                            V2RemoveBadge(onClick = { onRemoveTile(widgetKey) })
                         }
                     }
                 },
@@ -297,7 +335,10 @@ private fun MakeRoomForDrag(
         if (disabled) {
             anim.snapTo(target)
         } else {
-            anim.animateTo(targetValue = target, animationSpec = spring(dampingRatio = V2Motion.flingDamping, stiffness = Spring.StiffnessMedium))
+            anim.animateTo(
+                targetValue = target,
+                animationSpec = spring(dampingRatio = V2Motion.dragSettleDamping, stiffness = Spring.StiffnessMedium),
+            )
         }
     }
     Box(

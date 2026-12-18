@@ -208,55 +208,63 @@ private suspend fun AwaitPointerEventScope.awaitDetectVerticalSwipe(
     velocityTracker.addPosition(down.uptimeMillis, down.position)
     var isClaimed = false
     var following = false
+    var released = false
     var fedY = 0f
     var lastY = down.position.y
     val heightPx = size.height.toFloat()
-    while (true) {
-        val event = awaitPointerEvent(PointerEventPass.Main)
-        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-        velocityTracker.addPosition(change.uptimeMillis, change.position)
-        lastY = change.position.y
-        if (!change.pressed) {
-            if (following) {
-                val velocity = velocityTracker.calculateVelocity()
-                val upward = down.position.y - lastY
-                onRelease(
-                    SwipeUpRule.shouldCommit(
-                        upwardPx = upward,
-                        heightPx = heightPx,
-                        upwardVelocityPxPerSec = max(0f, -velocity.y),
-                        minVelocityPxPerSec = minVelocityPxPerSec,
-                    ),
-                )
+    try {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Main)
+            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+            velocityTracker.addPosition(change.uptimeMillis, change.position)
+            lastY = change.position.y
+            if (!change.pressed) {
+                if (following) {
+                    released = true
+                    val velocity = velocityTracker.calculateVelocity()
+                    val upward = down.position.y - lastY
+                    onRelease(
+                        SwipeUpRule.shouldCommit(
+                            upwardPx = upward,
+                            heightPx = heightPx,
+                            upwardVelocityPxPerSec = max(0f, -velocity.y),
+                            minVelocityPxPerSec = minVelocityPxPerSec,
+                        ),
+                    )
+                }
+                break
             }
-            break
-        }
-        if (!isClaimed) {
-            if (change.isConsumed) break
-            val travel = change.position - down.position
-            if (travel.getDistance() <= touchSlop) continue
-            // A mostly sideways drag belongs to the pager; leave it with no consumption.
-            if (abs(travel.y) <= abs(travel.x)) break
-            isClaimed = true
-            change.consume()
-            fedY = travel.y
-            if (followSwipeUp && travel.y < 0f) {
-                following = true
-                onFollow(SwipeUpRule.progress(-travel.y, heightPx))
+            if (!isClaimed) {
+                if (change.isConsumed) break
+                val travel = change.position - down.position
+                if (travel.getDistance() <= touchSlop) continue
+                // A mostly sideways drag belongs to the pager; leave it with no consumption.
+                if (abs(travel.y) <= abs(travel.x)) break
+                isClaimed = true
+                change.consume()
+                fedY = travel.y
+                if (followSwipeUp && travel.y < 0f) {
+                    following = true
+                    onFollow(SwipeUpRule.progress(-travel.y, heightPx))
+                } else {
+                    tracker.onMove(fedY)?.let { gesture -> onGesture(gesture, down.position) }
+                }
             } else {
-                tracker.onMove(fedY)?.let { gesture -> onGesture(gesture, down.position) }
+                if (change.isConsumed) break
+                change.consume()
+                val totalY = change.position.y - down.position.y
+                if (following) {
+                    onFollow(SwipeUpRule.progress(max(0f, -totalY), heightPx))
+                } else {
+                    tracker.onMove(totalY - fedY)?.let { gesture -> onGesture(gesture, down.position) }
+                }
+                fedY = totalY
             }
-        } else {
-            if (change.isConsumed) break
-            change.consume()
-            val totalY = change.position.y - down.position.y
-            if (following) {
-                onFollow(SwipeUpRule.progress(max(0f, -totalY), heightPx))
-            } else {
-                tracker.onMove(totalY - fedY)?.let { gesture -> onGesture(gesture, down.position) }
-            }
-            fedY = totalY
         }
+    } finally {
+        // A consumed stream, lost pointer, Home press or node uninstall must never leave the
+        // Search layer stuck half-open: a cancelled follow releases as a cancel.
+        if (following && !released) onRelease(false)
     }
 }
 

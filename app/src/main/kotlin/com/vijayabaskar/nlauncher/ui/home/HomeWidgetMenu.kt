@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.ui.home
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -13,15 +14,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -70,6 +75,10 @@ internal fun HomeWidgetMenuOverlay(
     val pop = motion ?: rememberPopMotion(initialOpen = false)
     val lift = liftState ?: rememberV2LiftState()
     val disabled = rememberAnimationsDisabled()
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(visible) {
+        if (visible) runCatching { focusRequester.requestFocus() }
+    }
     LaunchedEffect(visible, disabled) {
         if (visible) {
             if (disabled) {
@@ -125,7 +134,7 @@ internal fun HomeWidgetMenuOverlay(
     val menuAboveWidget = placement.y < widgetTopDp
     val edgeY = if (menuAboveWidget) widgetTopDp else widgetTopDp + widgetHeightDp
     val menuOriginY = ((edgeY - placement.y) / menuHeight).coerceIn(0f, 1f)
-    val panel = LauncherTheme.shapes.panel
+    val panel = LauncherTheme.shapes.widget
     Box(modifier = modifier.fillMaxSize()) {
         V2Scrim(
             modifier = Modifier.bleedIntoSystemBars(),
@@ -175,7 +184,12 @@ internal fun HomeWidgetMenuOverlay(
                 }
                 .offset(x = placement.x.dp, y = placement.y.dp)
                 .width(HomeMetrics.menuWidth)
-                .semantics { paneTitle = label },
+                .focusRequester(focusRequester)
+                .focusable()
+                .semantics {
+                    paneTitle = label
+                    isTraversalGroup = true
+                },
             verticalArrangement = Arrangement.spacedBy(HomeMetrics.menuGap),
         ) {
             actions.forEach { (item, action) ->

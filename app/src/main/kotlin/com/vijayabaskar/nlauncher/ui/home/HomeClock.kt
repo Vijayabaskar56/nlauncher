@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.text.format.DateFormat
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
@@ -87,7 +88,11 @@ internal fun formatClockTime(now: ZonedDateTime, locale: Locale, is24Hour: Boole
 
 /** The time and the date, in the phone's own format, lined up with the grid below. */
 @Composable
-fun HomeClock(modifier: Modifier = Modifier, editing: Boolean = false) {
+fun HomeClock(
+    modifier: Modifier = Modifier,
+    editing: Boolean = false,
+    editFraction: (() -> Float)? = null,
+) {
     val context = LocalContext.current
     val locale = ConfigurationCompat.getLocales(LocalConfiguration.current)[0] ?: Locale.getDefault()
     val now = currentMinute(context)
@@ -99,16 +104,19 @@ fun HomeClock(modifier: Modifier = Modifier, editing: Boolean = false) {
     }
     HomeClockHeader(
         time = time,
-        dateLine = if (editing) editingDateLine() else shortDate,
+        dateLine = if (editing && editFraction == null) editingDateLine() else shortDate,
+        editingDateLine = editingDateLine(),
+        editFraction = editFraction,
         semanticsLabel = "$time, $date",
-        dimmed = editing,
+        dimmed = editing && editFraction == null,
         modifier = modifier,
     )
 }
 
 /**
  * The home clock as designed: the tracked mono date line and the Doto figure, with an optional
- * dimmed state for edit mode. Fixtures pass the design's own strings.
+ * dimmed state for edit mode. Fixtures pass the design's own strings. [editFraction] drives the
+ * dim and the date/heading crossfade from draw-phase reads so toggling edit mode never recomposes.
  */
 @Composable
 fun HomeClockHeader(
@@ -117,10 +125,13 @@ fun HomeClockHeader(
     modifier: Modifier = Modifier,
     dimmed: Boolean = false,
     semanticsLabel: String? = "$time, $dateLine",
+    editingDateLine: String? = null,
+    editFraction: (() -> Float)? = null,
 ) {
     val typography = LauncherTheme.typography
     val colors = LauncherTheme.colors
     val density = LocalDensity.current
+    val fraction: () -> Float = editFraction ?: { if (dimmed) 1f else 0f }
     // Doto's natural line box is taller than the design's 1.05 line height. Compose pins the
     // baseline to the ascent when that happens, while the design centres the leading; lift the
     // figure by the half-leading so its dots sit where the node dump places them.
@@ -131,18 +142,50 @@ fun HomeClockHeader(
     }
     var columnModifier = modifier
         .fillMaxWidth()
-    if (dimmed) columnModifier = columnModifier.graphicsLayer { alpha = 0.35f }
+        .graphicsLayer {
+            val f = fraction().coerceIn(0f, 1f)
+            alpha = 1f - (1f - 0.35f) * f
+        }
     if (semanticsLabel != null) {
         columnModifier = columnModifier.clearAndSetSemantics { contentDescription = semanticsLabel }
     }
     Column(modifier = columnModifier) {
-        Text(
-            text = dateLine,
-            style = typography.section,
-            color = colors.text2,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        if (editingDateLine != null) {
+            Box {
+                Text(
+                    text = dateLine,
+                    style = typography.section,
+                    color = colors.text2,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.graphicsLayer {
+                        val f = fraction().coerceIn(0f, 1f)
+                        alpha = 1f - f
+                        translationY = -f * 4.dp.toPx()
+                    },
+                )
+                Text(
+                    text = editingDateLine,
+                    style = typography.section,
+                    color = colors.text2,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.graphicsLayer {
+                        val f = fraction().coerceIn(0f, 1f)
+                        alpha = f
+                        translationY = (1f - f) * 4.dp.toPx()
+                    },
+                )
+            }
+        } else {
+            Text(
+                text = dateLine,
+                style = typography.section,
+                color = colors.text2,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         Text(
             text = time,
             style = typography.clock,

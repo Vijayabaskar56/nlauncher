@@ -7,6 +7,15 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -44,8 +53,10 @@ import com.vijayabaskar.nlauncher.notifications.NotificationState
 import com.vijayabaskar.nlauncher.notifications.NowPlaying
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.MinTouchTarget
+import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 
 const val HOME_MEDIA_KEY = "home:media"
@@ -100,6 +111,8 @@ internal fun MediaCard(
 ) {
     val colors = LauncherTheme.colors
     val metrics = LauncherTheme.metrics
+    val disabled = rememberAnimationsDisabled()
+    val content = MediaCardContent(title = title, subtitle = subtitle, artwork = artwork)
 
     Row(
         modifier = modifier
@@ -112,24 +125,42 @@ internal fun MediaCard(
             .padding(vertical = CardVerticalPadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Artwork(artwork)
-        Spacer(modifier = Modifier.width(metrics.rowIconGap))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = LauncherTheme.typography.title,
-                color = colors.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = LauncherTheme.typography.subtitle,
-                    color = colors.text2,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+        AnimatedContent(
+            targetState = content,
+            modifier = Modifier.weight(1f),
+            transitionSpec = {
+                if (disabled) {
+                    EnterTransition.None togetherWith ExitTransition.None
+                } else {
+                    ((fadeIn(tween(180, easing = V2Motion.EaseOut)) +
+                        scaleIn(initialScale = 0.98f, animationSpec = tween(180, easing = V2Motion.EaseOut))) togetherWith
+                        fadeOut(tween(120, easing = V2Motion.EaseOut)))
+                        .using(SizeTransform(clip = false))
+                }
+            },
+            label = "mediaTrack",
+        ) { shown ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Artwork(shown.artwork)
+                Spacer(modifier = Modifier.width(metrics.rowIconGap))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = shown.title,
+                        style = LauncherTheme.typography.title,
+                        color = colors.text,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    if (shown.subtitle != null) {
+                        Text(
+                            text = shown.subtitle,
+                            style = LauncherTheme.typography.subtitle,
+                            color = colors.text2,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
         }
         if (controls.previous) {
@@ -145,6 +176,12 @@ internal fun MediaCard(
         }
     }
 }
+
+private data class MediaCardContent(
+    val title: String,
+    val subtitle: String?,
+    val artwork: ImageBitmap?,
+)
 
 @Composable
 private fun Artwork(artwork: ImageBitmap?) {

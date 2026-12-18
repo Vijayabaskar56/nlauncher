@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.ui.home
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,12 +16,16 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import com.vijayabaskar.nlauncher.R
@@ -67,6 +72,7 @@ internal fun HomeTileMenuOverlay(
     val disabled = rememberAnimationsDisabled()
     val density = LocalDensity.current
     val menuHeight = remember { TileMenuHeightHolder() }
+    val focusRequester = remember { FocusRequester() }
     LaunchedEffect(visible, disabled) {
         if (visible) {
             if (disabled) pop.snapTo(1f) else pop.open()
@@ -74,6 +80,9 @@ internal fun HomeTileMenuOverlay(
             if (disabled) pop.snapTo(0f) else pop.close()
             onHidden()
         }
+    }
+    LaunchedEffect(visible) {
+        if (visible) runCatching { focusRequester.requestFocus() }
     }
     val leftPx = with(density) { HomeMetrics.menuStart.toPx() }
     val topPx = with(density) { HomeMetrics.menuTop.toPx() }
@@ -97,7 +106,12 @@ internal fun HomeTileMenuOverlay(
                 }
                 .padding(start = HomeMetrics.menuStart, top = HomeMetrics.menuTop)
                 .width(HomeMetrics.menuWidth)
-                .semantics { paneTitle = label },
+                .focusRequester(focusRequester)
+                .focusable()
+                .semantics {
+                    paneTitle = label
+                    isTraversalGroup = true
+                },
             verticalArrangement = Arrangement.spacedBy(HomeMetrics.menuGap),
         ) {
             if (app != null && onAppInfo != null) {
@@ -129,7 +143,15 @@ internal fun HomeTileMenuOverlay(
             label = label,
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(start = HomeMetrics.menuStart, top = HomeMetrics.liftedTop),
+                .padding(start = HomeMetrics.menuStart, top = HomeMetrics.liftedTop)
+                .graphicsLayer {
+                    val fraction = pop.fraction
+                    alpha = popAlpha(fraction)
+                    val scale = popScale(fraction)
+                    scaleX = scale
+                    scaleY = scale
+                    transformOrigin = TransformOrigin(0.5f, 0.5f)
+                },
             icon = { tint ->
                 if (app != null) {
                     AsyncIcon(
