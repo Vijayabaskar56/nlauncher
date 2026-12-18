@@ -41,7 +41,7 @@ export function removeTasksOf(pkg: string): void {
 }
 
 // agent-device reads the placeholder without its trailing ellipsis.
-export const SEARCH_PLACEHOLDER = 'Search';
+export const SEARCH_PLACEHOLDER = 'Search apps and settings';
 export const OPEN_SEARCH_BUTTON = 'Open search';
 
 export function searchField(screen: Screen) {
