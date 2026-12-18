@@ -15,11 +15,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.SliderColors
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,7 +39,8 @@ import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
-import com.vijayabaskar.nlauncher.theme.glass
+import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
+import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.V2DotSliderRow
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2PageHeader
@@ -53,12 +54,27 @@ import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import androidx.compose.foundation.selection.toggleable
 
-internal val RowVerticalPadding = 10.dp
-internal val SectionSpacing = 24.dp
+internal val RowVerticalPadding = V2Spacing.pageNotePadding
+internal val SectionSpacing = V2Spacing.pageTailSection
 internal val SettingsRowMinHeight = V2Spacing.settingsRowHeight
-private val DescriptionSpacing = 2.dp
 private val DialogTonalElevation = 0.dp
 private const val DISABLED_ALPHA = 0.38f
+
+/** A note line inside a settings card, aligned with the rows' content padding. */
+@Composable
+internal fun SettingsNote(text: String, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = V2Spacing.pageRowPadding, vertical = V2Spacing.pageNotePadding),
+    ) {
+        Text(
+            text = text,
+            style = LauncherTheme.typography.subtitle,
+            color = LauncherTheme.colors.text2,
+        )
+    }
+}
 
 @Composable
 internal fun SettingsTopBar(title: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
@@ -95,7 +111,7 @@ internal fun SettingsDivider() {
 @Composable
 internal fun RowLabel(label: String, description: String?, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val colors = LauncherTheme.colors
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(DescriptionSpacing)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(V2Spacing.hairline)) {
         Text(
             text = label,
             style = LauncherTheme.typography.title,
@@ -168,8 +184,9 @@ internal fun RadioRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .heightIn(min = V2Spacing.settingsRowHeight)
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = V2Spacing.pageRowPadding, vertical = RowVerticalPadding),
+            .padding(horizontal = V2Spacing.pageRowPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageRowGap),
     ) {
@@ -180,15 +197,19 @@ internal fun RadioRow(
                 val shape = LauncherTheme.shapes.pill
                 Box(
                     modifier = Modifier
-                        .size(18.dp)
+                        .size(V2Spacing.radioDot)
                         .clip(shape)
                         .then(
-                            if (selected) Modifier.background(colors.inverse, shape) else Modifier.border(1.5.dp, colors.text3, shape),
+                            if (selected) {
+                                Modifier.background(colors.inverse, shape)
+                            } else {
+                                Modifier.border(V2Spacing.radioOutline, colors.text3, shape)
+                            },
                         ),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (selected) {
-                        Box(Modifier.size(6.dp).background(colors.onInverse, shape))
+                        Box(Modifier.size(V2Spacing.radioDotInner).background(colors.onInverse, shape))
                     }
                 }
             }
@@ -212,8 +233,8 @@ internal fun <T> ChoiceRow(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = V2Spacing.pageRowPadding, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = V2Spacing.pageRowPadding, vertical = V2Spacing.choiceRowPadding),
+        verticalArrangement = Arrangement.spacedBy(V2Spacing.stackGap),
     ) {
         Text(
             text = label,
@@ -309,12 +330,12 @@ internal fun SettingsDialog(
     AlertDialog(
         onDismissRequest = onDismissRequest,
         confirmButton = confirmButton,
-        modifier = modifier.glass(shape, solid = true),
+        modifier = modifier,
         dismissButton = dismissButton,
         title = { Text(text = title, style = LauncherTheme.typography.cardHeader) },
         text = text,
         shape = shape,
-        containerColor = Color.Transparent,
+        containerColor = colors.tile,
         titleContentColor = colors.text,
         textContentColor = colors.text2,
         tonalElevation = DialogTonalElevation,
@@ -330,27 +351,18 @@ internal fun ConfirmDialog(
     onDismiss: () -> Unit,
     destructive: Boolean = false,
 ) {
-    val colors = LauncherTheme.colors
     SettingsDialog(
         onDismissRequest = onDismiss,
         title = title,
         confirmButton = {
-            TextButton(onClick = onConfirm) {
-                Text(
-                    text = confirmLabel,
-                    style = LauncherTheme.typography.title,
-                    color = if (destructive) colors.red else colors.text,
-                )
-            }
+            V2ActionButton(label = confirmLabel, onClick = onConfirm, destructive = destructive)
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(
-                    text = stringResource(R.string.settings_cancel),
-                    style = LauncherTheme.typography.title,
-                    color = colors.text2,
-                )
-            }
+            V2ActionButton(
+                label = stringResource(R.string.settings_cancel),
+                onClick = onDismiss,
+                style = V2ActionStyle.Secondary,
+            )
         },
         text = { Text(text = message, style = LauncherTheme.typography.body) },
     )

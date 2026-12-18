@@ -119,6 +119,7 @@ class LauncherActivity : ComponentActivity() {
                             onBack = viewModel::closeSettings,
                             hiddenApps = rememberHiddenApps(viewModel, settings),
                             backup = backupController.ui(),
+                            onSearchSettings = viewModel::openSearchFromSettings,
                         )
                     } else {
                         val searchFromTop = viewModel.searchFromTop

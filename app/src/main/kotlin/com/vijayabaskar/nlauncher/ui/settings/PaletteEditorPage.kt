@@ -14,9 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,7 +29,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.CustomPalette
 import com.vijayabaskar.nlauncher.settings.MAX_PALETTE_NAME_LENGTH
@@ -45,9 +41,12 @@ import com.vijayabaskar.nlauncher.settings.hsvToArgb
 import com.vijayabaskar.nlauncher.settings.parseHexColor
 import com.vijayabaskar.nlauncher.settings.withColor
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
-
-private val ColorSwatchSize = 28.dp
-private val SwatchBorderWidth = 1.dp
+import com.vijayabaskar.nlauncher.theme.V2Spacing
+import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
+import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
+import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
+import com.vijayabaskar.nlauncher.ui.components.V2TextField
 
 @Composable
 internal fun paletteRoleName(role: PaletteRole): String = stringResource(
@@ -80,17 +79,16 @@ internal fun PaletteEditorPage(
     modifier: Modifier = Modifier,
 ) {
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
-    val metrics = LauncherTheme.metrics
+    val colors = LauncherTheme.colors
 
     Column(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(SectionSpacing),
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = metrics.screenEdgePadding),
-            verticalArrangement = Arrangement.spacedBy(metrics.rowIconGap),
+            modifier = Modifier.padding(horizontal = V2Spacing.pageMargin),
+            verticalArrangement = Arrangement.spacedBy(V2Spacing.pageGroupGap),
         ) {
             PalettePreviewPanel(colors = palette.colors)
             PaletteNameField(paletteId = palette.id, name = palette.name, onRename = onRename)
@@ -100,15 +98,25 @@ internal fun PaletteEditorPage(
             val appearance = stringResource(
                 if (palette.isDark) R.string.settings_custom_palette_for_dark else R.string.settings_custom_palette_for_light,
             )
+            val leading: @Composable () -> Unit = { V2Icon(V2Glyphs.Palette, V2Spacing.pageGlyph, colors.text) }
             if (isInUse) {
-                Box(modifier = Modifier.padding(horizontal = metrics.rowHorizontalPadding, vertical = RowVerticalPadding)) {
-                    RowLabel(label = appearance, description = stringResource(R.string.settings_custom_palette_in_use))
-                }
+                V2SettingsRow(
+                    title = appearance,
+                    subtitle = stringResource(R.string.settings_custom_palette_in_use),
+                    trailing = V2SettingsTrailing.None,
+                    leading = leading,
+                )
             } else {
                 val useLabel = stringResource(
                     if (palette.isDark) R.string.settings_palette_editor_use_dark else R.string.settings_palette_editor_use_light,
                 )
-                NavigationRow(label = useLabel, onClick = onUse, showChevron = false, labelColor = LauncherTheme.colors.text)
+                NavigationRow(
+                    label = useLabel,
+                    onClick = onUse,
+                    showChevron = false,
+                    labelColor = colors.text,
+                    leading = leading,
+                )
             }
         }
 
@@ -125,13 +133,15 @@ internal fun PaletteEditorPage(
                 description = stringResource(R.string.settings_palette_editor_share_description),
                 onClick = onShare,
                 showChevron = false,
+                leading = { V2Icon(V2Glyphs.Copy, V2Spacing.pageGlyph, colors.text) },
             )
             SettingsDivider()
             NavigationRow(
                 label = stringResource(R.string.settings_palette_editor_delete),
                 onClick = { confirmDelete = true },
                 showChevron = false,
-                labelColor = LauncherTheme.colors.red,
+                labelColor = colors.accent,
+                leading = { V2Icon(V2Glyphs.Remove, V2Spacing.pageGlyph, colors.accent) },
             )
         }
         Spacer(modifier = Modifier.height(SectionSpacing))
@@ -160,35 +170,26 @@ internal fun PaletteEditorPage(
 private fun PaletteNameField(paletteId: String, name: String, onRename: (String) -> Unit) {
     var text by rememberSaveable(paletteId) { mutableStateOf(name) }
     val focusManager = LocalFocusManager.current
-    val colors = LauncherTheme.colors
-    OutlinedTextField(
+    V2TextField(
         value = text,
         onValueChange = { newText ->
             text = newText.take(MAX_PALETTE_NAME_LENGTH)
             val cleaned = cleanPaletteName(text)
             if (cleaned.isNotEmpty()) onRename(cleaned)
         },
+        label = stringResource(R.string.settings_palette_editor_name),
         modifier = Modifier.fillMaxWidth(),
-        label = { Text(stringResource(R.string.settings_palette_editor_name), style = LauncherTheme.typography.subtitle) },
         singleLine = true,
-        textStyle = LauncherTheme.typography.body,
-        shape = LauncherTheme.shapes.field,
+        textStyle = LauncherTheme.typography.title,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = colors.inverse,
-            unfocusedBorderColor = colors.separator,
-            focusedLabelColor = colors.inverse,
-            unfocusedLabelColor = colors.textSecondary,
-            cursorColor = colors.inverse,
-            focusedTextColor = colors.text,
-            unfocusedTextColor = colors.text,
-        ),
     )
 }
 
 @Composable
 private fun ColorRow(role: PaletteRole, argb: Int, onClick: () -> Unit) {
+    val colors = LauncherTheme.colors
+    val shape = LauncherTheme.shapes.pill
     val roleName = paletteRoleName(role)
     val hex = formatHexColor(argb)
     val spoken = stringResource(R.string.settings_palette_editor_edit_color, roleName, hex)
@@ -200,10 +201,10 @@ private fun ColorRow(role: PaletteRole, argb: Int, onClick: () -> Unit) {
         leading = {
             Box(
                 modifier = Modifier
-                    .size(ColorSwatchSize)
-                    .clip(LauncherTheme.shapes.chip)
+                    .size(V2Spacing.pageGlyph)
+                    .clip(shape)
                     .background(Color(argb))
-                    .border(SwatchBorderWidth, LauncherTheme.colors.separator, LauncherTheme.shapes.chip),
+                    .border(V2Spacing.hairline, colors.line, shape),
             )
         },
     )
@@ -230,8 +231,8 @@ internal fun ColorEditorPage(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = LauncherTheme.metrics.screenEdgePadding),
-        verticalArrangement = Arrangement.spacedBy(LauncherTheme.metrics.rowIconGap),
+            .padding(horizontal = V2Spacing.pageMargin),
+        verticalArrangement = Arrangement.spacedBy(V2Spacing.pageGroupGap),
     ) {
         PalettePreviewPanel(colors = previewColors)
         ColorPickerControls(

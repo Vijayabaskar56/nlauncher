@@ -468,6 +468,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         settingsSection = null
     }
 
+    /** The Settings page's bottom pill: hands over to Search, which also finds settings pages. */
+    fun openSearchFromSettings() {
+        closeSettings()
+        clearQuery()
+        openSearch()
+    }
+
     /** Places [app] on Home at the current page, or says why it could not be. */
     suspend fun addToHome(app: InstalledApp): AddToHomeOutcome {
         var outcome = AddToHomeOutcome.NoRoom

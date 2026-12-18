@@ -68,7 +68,7 @@ fun V2AiMark(
     val accent = colors.accent
     Canvas(modifier.size(size).semantics { contentDescription = "Assistant mark" }) {
         val cell = this.size.minDimension / 3f
-        val radius = cell * 0.46f
+        val radius = cell * 0.35f
         val mask = intArrayOf(0, 1, 0, 1, 2, 1, 0, 1, 0)
         for (row in 0 until 3) {
             for (col in 0 until 3) {
@@ -249,7 +249,7 @@ fun V2DotChart(
     }
 }
 
-/** A setting slider drawn as [steps] dots with its value updated by tapping or dragging along it. */
+/** A setting slider drawn as [steps] circles spread over its width, lit up to [value]. */
 @Composable
 fun V2DotSlider(
     value: Float,
@@ -294,20 +294,25 @@ fun V2DotSlider(
     } else {
         modifier
     }
-    Row(
-        modifier = sliderModifier.semantics {
-            contentDescription = sliderDescription ?: "Slider ${(clamped * 100).roundToInt()} percent"
-            if (sliderStateDescription != null) stateDescription = sliderStateDescription
-        },
-        horizontalArrangement = Arrangement.spacedBy(V2Spacing.sliderDotGap),
-        verticalAlignment = Alignment.CenterVertically,
+    Box(
+        modifier = sliderModifier
+            .height(V2Spacing.sliderDotHeight)
+            .semantics {
+                contentDescription = sliderDescription ?: "Slider ${(clamped * 100).roundToInt()} percent"
+                if (sliderStateDescription != null) stateDescription = sliderStateDescription
+            },
     ) {
-        for (index in 0 until steps) {
-            Box(
-                Modifier
-                    .size(width = V2Spacing.sliderDotSize, height = V2Spacing.sliderDotHeight)
-                    .background(if (index < filled) colors.text else colors.dotOff, launcherPill),
-            )
+        Canvas(Modifier.matchParentSize()) {
+            val cell = size.width / steps.coerceAtLeast(1)
+            val diameter = minOf(cell, size.height) * V2Spacing.sliderDotScale
+            val radius = diameter / 2f
+            for (index in 0 until steps) {
+                drawCircle(
+                    color = if (index < filled) colors.text else colors.dotOff,
+                    radius = radius,
+                    center = Offset(cell * (index + 0.5f), size.height / 2f),
+                )
+            }
         }
     }
 }
@@ -392,12 +397,15 @@ fun V2ActionButton(
     modifier: Modifier = Modifier,
     compact: Boolean = false,
     style: V2ActionStyle = V2ActionStyle.Primary,
+    destructive: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
 ) {
     val colors = LauncherTheme.colors
     val shapes = LauncherTheme.shapes
     val typography = LauncherTheme.typography
     val contentColor = when {
+        destructive && style == V2ActionStyle.Primary -> colors.onAccent
+        destructive -> colors.accent
         style == V2ActionStyle.Primary -> colors.onInverse
         else -> colors.text2
     }
@@ -406,7 +414,7 @@ fun V2ActionButton(
     val horizontal = if (compact) 14.dp else 22.dp
     var buttonModifier = modifier.height(height).clip(shape)
     buttonModifier = when (style) {
-        V2ActionStyle.Primary -> buttonModifier.background(colors.inverse)
+        V2ActionStyle.Primary -> buttonModifier.background(if (destructive) colors.accent else colors.inverse)
         V2ActionStyle.Secondary -> buttonModifier.border(1.dp, colors.line, shape)
     }
     Row(

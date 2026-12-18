@@ -4,8 +4,6 @@ import android.content.res.Resources
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -26,6 +24,7 @@ import com.vijayabaskar.nlauncher.settings.LauncherSettings
 import com.vijayabaskar.nlauncher.settings.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
@@ -37,7 +36,6 @@ import java.time.format.FormatStyle
 private const val DISABLED_ALPHA = 0.38f
 private const val PREVIEW_WIDTH_DP = 411
 private const val PREVIEW_HEIGHT_DP = 640
-private const val OPAQUE = 1f
 private const val PREVIEW_CREATED_AT_MS = 1797250800000L
 
 /** Saving a copy of the settings document and restoring one over it. */
@@ -49,7 +47,7 @@ internal fun BackupSection(backup: BackupUi, showTitle: Boolean = true) {
             description = stringResource(R.string.backup_save_description),
             enabled = !backup.isBusy,
             onClick = backup.onSave,
-            leading = { V2Icon(V2Glyphs.Cloud, 22.dp, LauncherTheme.colors.text) },
+            leading = { V2Icon(V2Glyphs.Cloud, V2Spacing.pageGlyph, LauncherTheme.colors.text) },
         )
         SettingsDivider()
         BackupActionRow(
@@ -57,16 +55,10 @@ internal fun BackupSection(backup: BackupUi, showTitle: Boolean = true) {
             description = stringResource(R.string.backup_restore_description),
             enabled = !backup.isBusy,
             onClick = backup.onRestore,
-            leading = { V2Icon(V2Glyphs.Cloud, 22.dp, LauncherTheme.colors.text) },
+            leading = { V2Icon(V2Glyphs.Cloud, V2Spacing.pageGlyph, LauncherTheme.colors.text) },
         )
         SettingsDivider()
-        Box(modifier = Modifier.padding(horizontal = LauncherTheme.metrics.rowHorizontalPadding, vertical = RowVerticalPadding)) {
-            Text(
-                text = stringResource(R.string.backup_not_saved_note),
-                style = LauncherTheme.typography.subtitle,
-                color = LauncherTheme.colors.textSecondary,
-            )
-        }
+        SettingsNote(stringResource(R.string.backup_not_saved_note))
     }
     backup.pending?.let { preview ->
         RestoreConfirmDialog(
@@ -240,7 +232,7 @@ private val previewBackup = Backup(
 private fun RestoreBackupDialogPreview() {
     val settings = LauncherSettings(theme = ThemeSettings(mode = ThemeMode.Dark))
     NLauncherTheme(settings.theme) {
-        Box(modifier = Modifier.fillMaxSize().background(LauncherTheme.colors.background.copy(alpha = OPAQUE))) {
+        Box(modifier = Modifier.fillMaxSize().background(LauncherTheme.colors.bg)) {
             RestoreConfirmDialog(
                 preview = RestorePreview(backup = previewBackup, appsNotInstalled = 3, widgetsRemovedHere = 2),
                 onConfirm = {},

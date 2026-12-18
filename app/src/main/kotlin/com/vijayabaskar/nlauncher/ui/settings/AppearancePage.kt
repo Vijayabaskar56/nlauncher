@@ -2,7 +2,6 @@ package com.vijayabaskar.nlauncher.ui.settings
 
 import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Spacer
@@ -12,8 +11,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -44,6 +41,8 @@ import com.vijayabaskar.nlauncher.theme.LauncherFonts
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2AccentRow
+import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
+import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.V2DotSliderRow
 import com.vijayabaskar.nlauncher.ui.components.V2FontTile
 import com.vijayabaskar.nlauncher.ui.components.V2FontTilesRow
@@ -59,6 +58,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlin.math.sqrt
 
 private val TextScaleStep = 0.05f
 private const val PERCENT = 100
@@ -149,15 +149,17 @@ internal fun SettingsAppearancePage(
             // The v2 control shows the visible group corner: 24 dp at the default 16 dp base radius.
             val cornerRatio = 1.5f
             val shownGroupCorner = shownCorner * cornerRatio
+            // The drawn slider lights 10 of 13 dots at the default 24 dp; a square-root curve keeps
+            // the whole 0..max range while landing the default there.
             V2DotSliderRow(
                 title = stringResource(R.string.settings_corner_radius),
                 valueLabel = resources.getString(R.string.settings_value_dp, shownGroupCorner.roundToInt()),
-                value = (shownCorner / maxCorner).coerceIn(0f, 1f),
+                value = sqrt((shownCorner / maxCorner).coerceIn(0f, 1f)),
                 leading = { V2Icon(V2Glyphs.CornerRadius, V2Spacing.pageGlyph, colors.text) },
-                onValueChange = { fraction -> cornerDrag = fraction * maxCorner },
+                onValueChange = { fraction -> cornerDrag = fraction * fraction * maxCorner },
                 onValueChangeFinished = { fraction ->
                     cornerDrag = null
-                    val next = (fraction * maxCorner).roundToInt().coerceIn(0, ThemeSettings.MAX_CORNER_RADIUS_DP)
+                    val next = (fraction * fraction * maxCorner).roundToInt().coerceIn(0, ThemeSettings.MAX_CORNER_RADIUS_DP)
                     onThemeChange { current -> current.copy(cornerRadiusDp = next) }
                 },
                 sliderDescription = stringResource(R.string.settings_corner_radius),
@@ -234,7 +236,9 @@ internal fun SettingsAppearancePage(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        Spacer(Modifier.height(V2Spacing.pageTailAppearance))
+        // In the design fixture the rest of appearance sits below the drawn page's tail space;
+        // in the shipping page it follows the type controls directly.
+        if (extraThemeRows != null) Spacer(Modifier.height(V2Spacing.pageTailAppearance))
 
         // The rest of appearance stays reachable below the drawn page.
         V2SectionLabelRow(
@@ -243,7 +247,8 @@ internal fun SettingsAppearancePage(
             modifier = Modifier.fillMaxWidth(),
         )
         V2SettingsGroupCard(Modifier.fillMaxWidth()) {
-            listOf(false, true).forEachIndexed { index, isDark ->
+            val paletteOrder = if (colors.isDark) listOf(true, false) else listOf(false, true)
+            paletteOrder.forEachIndexed { index, isDark ->
                 if (index > 0) V2SettingsDivider()
                 PalettePickerRow(
                     label = stringResource(if (isDark) R.string.settings_palette_dark else R.string.settings_palette_light),
@@ -266,13 +271,8 @@ internal fun SettingsAppearancePage(
         )
         V2SettingsGroupCard(Modifier.fillMaxWidth()) {
             if (theme.customPalettes.isEmpty()) {
-                Box(modifier = Modifier.padding(horizontal = V2Spacing.pageRowPadding, vertical = V2Spacing.pageNotePadding)) {
-                    Text(
-                        text = stringResource(R.string.settings_custom_palettes_empty),
-                        style = LauncherTheme.typography.subtitle,
-                        color = colors.text2,
-                    )
-                }
+                SettingsNote(stringResource(R.string.settings_custom_palettes_empty))
+                V2SettingsDivider()
             } else {
                 theme.customPalettes.forEach { palette ->
                     V2SettingsRow(
@@ -451,13 +451,11 @@ private fun IconShapeDialog(selected: IconShape, onSelect: (IconShape) -> Unit, 
         onDismissRequest = onDismiss,
         title = stringResource(R.string.settings_icon_shape),
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(
-                    text = stringResource(R.string.settings_cancel),
-                    style = LauncherTheme.typography.title,
-                    color = colors.text2,
-                )
-            }
+            V2ActionButton(
+                label = stringResource(R.string.settings_cancel),
+                onClick = onDismiss,
+                style = V2ActionStyle.Secondary,
+            )
         },
         text = {
             RadioGroup {

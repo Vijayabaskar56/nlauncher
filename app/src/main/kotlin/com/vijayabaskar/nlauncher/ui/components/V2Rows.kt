@@ -129,7 +129,7 @@ fun V2ResultRow(
 }
 
 /** What sits at the end of a settings row. */
-enum class V2SettingsTrailing { None, Chevron, Switch, Value }
+enum class V2SettingsTrailing { None, Chevron, Switch, Value, ValueOnly }
 
 /** A settings row, 64 high, with a leading glyph and a chevron, switch or value trailing. */
 @Composable
@@ -179,7 +179,7 @@ fun V2SettingsRow(
                     text = subtitle,
                     style = typography.subtitle,
                     color = colors.text2,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -212,6 +212,14 @@ fun V2SettingsRow(
                 }
                 V2Icon(V2Glyphs.ChevronRight, 20.dp, colors.text3)
             }
+            V2SettingsTrailing.ValueOnly -> if (value != null) {
+                Text(
+                    text = value.uppercase(),
+                    style = typography.accessory,
+                    color = colors.text2,
+                    maxLines = 1,
+                )
+            }
         }
     }
 }
@@ -230,14 +238,17 @@ fun V2SettingsGroupCard(
     )
 }
 
-/** The hairline between settings rows: starts where the row text starts (54 dp in). */
+/** The hairline between settings rows: starts where the row text starts (54 dp in by default). */
 @Composable
-fun V2SettingsDivider(modifier: Modifier = Modifier) {
+fun V2SettingsDivider(
+    modifier: Modifier = Modifier,
+    startIndent: Dp = V2Spacing.settingsDividerInset,
+) {
     Box(
         modifier
             .fillMaxWidth()
-            .padding(start = 54.dp)
-            .height(1.dp)
+            .padding(start = startIndent)
+            .height(V2Spacing.hairline)
             .background(LauncherTheme.colors.line),
     )
 }
@@ -389,8 +400,8 @@ fun V2DotSliderRow(
         }
         if (subtitle != null) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(title, style = typography.title, color = colors.text, maxLines = 1)
-                Text(subtitle, style = typography.subtitle, color = colors.text2, maxLines = 1)
+                Text(title, style = typography.title, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = typography.subtitle, color = colors.text2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         } else {
             Text(
@@ -398,6 +409,7 @@ fun V2DotSliderRow(
                 style = typography.title,
                 color = colors.text,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
         }

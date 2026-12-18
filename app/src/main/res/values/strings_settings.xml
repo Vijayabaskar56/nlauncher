@@ -91,7 +91,7 @@
     <string name="settings_color_hue_state">%1$d degrees</string>
 
     <!-- Panel -->
-    <string name="settings_background_opacity">Background opacity</string>
+    <string name="settings_background_opacity">Opacity</string>
     <string name="settings_background_opacity_description">How much of the wallpaper the panel hides</string>
     <string name="settings_wallpaper_blur">Wallpaper blur</string>
     <string name="settings_wallpaper_blur_unsupported">Needs Android 12 or later</string>
@@ -191,7 +191,7 @@
     <string name="settings_widgets_summary">%1$d active on %2$d pages</string>
     <string name="settings_widgets_summary_none">No widgets yet</string>
     <string name="settings_home_preview_page">Page %1$d of %2$d</string>
-    <string name="settings_home_preview_description">Clock and brief on top, your tiles in the middle, suggestions and search under your thumb.</string>
+    <string name="settings_home_preview_description">Clock on top, your tiles in the middle and search under your thumb.</string>
     <string name="settings_home_grid">Grid</string>
     <string name="settings_home_grid_value">%1$d × %2$d</string>
     <string name="settings_home_app_labels">App labels</string>

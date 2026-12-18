@@ -11,9 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -38,24 +35,18 @@ import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.Hsv
 import com.vijayabaskar.nlauncher.settings.MAX_HUE_DEGREES
 import com.vijayabaskar.nlauncher.settings.hsvToArgb
 import com.vijayabaskar.nlauncher.settings.parseHexColor
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Spacing
+import com.vijayabaskar.nlauncher.ui.components.V2TextField
 import kotlin.math.roundToInt
 
 private const val PERCENT = 100
 private const val ACCESSIBILITY_STEP = 0.05f
-private const val HUE_STOPS = 7
-private val SquareThumbSize = 20.dp
-private val ThumbStrokeWidth = 2.dp
-private val HueTrackHeight = 16.dp
-private val HueThumbSize = 24.dp
-// The track is thin, but the touch area is the full minimum target height.
-private val HueSliderHeight = 48.dp
 private const val HEX_PREFIX = "#"
 private const val HEX_DIGITS = 6
 private const val HEX_RADIX = 16
@@ -96,13 +87,13 @@ internal fun SaturationValueSquare(
         }
     }
     val thumbColor = LauncherTheme.colors.text
-    val thumbOutline = LauncherTheme.colors.background
+    val thumbOutline = LauncherTheme.colors.bg
 
     Canvas(
         modifier = modifier
             .fillMaxWidth()
             .aspectRatio(1f)
-            .clip(LauncherTheme.shapes.field)
+            .clip(LauncherTheme.shapes.group)
             .semantics {
                 contentDescription = label
                 stateDescription = state
@@ -130,9 +121,19 @@ internal fun SaturationValueSquare(
         drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
 
         val center = Offset(hsv.saturation * size.width, (1f - hsv.value) * size.height)
-        val radius = SquareThumbSize.toPx() / 2
-        drawCircle(color = thumbOutline, radius = radius + ThumbStrokeWidth.toPx(), center = center, style = Stroke(ThumbStrokeWidth.toPx()))
-        drawCircle(color = thumbColor, radius = radius, center = center, style = Stroke(ThumbStrokeWidth.toPx()))
+        val radius = V2Spacing.colorSquareThumb.toPx() / 2
+        drawCircle(
+            color = thumbOutline,
+            radius = radius + V2Spacing.colorThumbStroke.toPx(),
+            center = center,
+            style = Stroke(V2Spacing.colorThumbStroke.toPx()),
+        )
+        drawCircle(
+            color = thumbColor,
+            radius = radius,
+            center = center,
+            style = Stroke(V2Spacing.colorThumbStroke.toPx()),
+        )
     }
 }
 
@@ -153,8 +154,8 @@ internal fun HueSlider(
     val latestOnChangeFinished by rememberUpdatedState(onChangeFinished)
     val label = stringResource(R.string.settings_color_hue)
     val state = stringResource(R.string.settings_color_hue_state, hue.roundToInt())
-    val rainbow = List(HUE_STOPS) { index ->
-        Color(hsvToArgb(Hsv(MAX_HUE_DEGREES * index / (HUE_STOPS - 1), 1f, 1f)))
+    val rainbow = List(V2Spacing.colorHueStops) { index ->
+        Color(hsvToArgb(Hsv(MAX_HUE_DEGREES * index / (V2Spacing.colorHueStops - 1), 1f, 1f)))
     }
     val thumbFill = Color(hsvToArgb(Hsv(hue, 1f, 1f)))
     val thumbBorder = LauncherTheme.colors.text
@@ -163,7 +164,7 @@ internal fun HueSlider(
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .height(HueSliderHeight)
+            .height(V2Spacing.touchTarget)
             .semantics {
                 contentDescription = label
                 stateDescription = state
@@ -175,7 +176,7 @@ internal fun HueSlider(
                 }
             }
             .pointerInput(Unit) {
-                val inset = HueThumbSize.toPx() / 2
+                val inset = V2Spacing.colorHueThumb.toPx() / 2
                 fun hueAt(position: Offset): Float {
                     val fraction = (position.x - inset) / (size.width - 2 * inset)
                     return fraction.coerceIn(0f, 1f) * MAX_HUE_DEGREES
@@ -192,8 +193,8 @@ internal fun HueSlider(
                 }
             },
     ) {
-        val thumbRadius = HueThumbSize.toPx() / 2
-        val trackHeight = HueTrackHeight.toPx()
+        val thumbRadius = V2Spacing.colorHueThumb.toPx() / 2
+        val trackHeight = V2Spacing.colorHueTrackHeight.toPx()
         val trackWidth = size.width - 2 * thumbRadius
         drawRoundRect(
             brush = Brush.horizontalGradient(rainbow, startX = thumbRadius, endX = thumbRadius + trackWidth),
@@ -203,7 +204,7 @@ internal fun HueSlider(
         )
         val center = Offset(thumbRadius + trackWidth * hue / MAX_HUE_DEGREES, size.height / 2)
         drawCircle(color = thumbFill, radius = thumbRadius, center = center)
-        drawCircle(color = thumbBorder, radius = thumbRadius, center = center, style = Stroke(ThumbStrokeWidth.toPx()))
+        drawCircle(color = thumbBorder, radius = thumbRadius, center = center, style = Stroke(V2Spacing.colorThumbStroke.toPx()))
     }
 }
 
@@ -217,47 +218,27 @@ internal fun HexColorField(
     onTextChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = LauncherTheme.colors
     val focusManager = LocalFocusManager.current
     // Half-typed text is not an error yet; only flag text that is long enough or has a wrong character.
     val digits = text.removePrefix(HEX_PREFIX)
     val showError = parseHexColor(text) == null &&
         (digits.length >= HEX_DIGITS || digits.any { char -> char.digitToIntOrNull(HEX_RADIX) == null })
-    OutlinedTextField(
+    V2TextField(
         value = text,
         onValueChange = { newText -> onTextChange(newText.take(HEX_FIELD_MAX_LENGTH)) },
+        label = stringResource(R.string.settings_color_hex),
         modifier = modifier.fillMaxWidth(),
-        label = { Text(stringResource(R.string.settings_color_hex), style = LauncherTheme.typography.subtitle) },
-        placeholder = { Text(stringResource(R.string.settings_color_hex_hint), style = LauncherTheme.typography.body) },
-        supportingText = if (showError) {
-            { Text(stringResource(R.string.settings_color_hex_invalid), style = LauncherTheme.typography.subtitle) }
-        } else {
-            null
-        },
+        placeholder = stringResource(R.string.settings_color_hex_hint),
+        supportingText = if (showError) stringResource(R.string.settings_color_hex_invalid) else null,
         isError = showError,
         singleLine = true,
-        textStyle = LauncherTheme.typography.body,
-        shape = LauncherTheme.shapes.field,
+        textStyle = LauncherTheme.typography.title,
         keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.Characters,
             autoCorrectEnabled = false,
             imeAction = ImeAction.Done,
         ),
         keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = colors.inverse,
-            unfocusedBorderColor = colors.separator,
-            focusedLabelColor = colors.inverse,
-            unfocusedLabelColor = colors.textSecondary,
-            cursorColor = colors.inverse,
-            focusedTextColor = colors.text,
-            unfocusedTextColor = colors.text,
-            errorBorderColor = colors.red,
-            errorLabelColor = colors.red,
-            errorSupportingTextColor = colors.red,
-            errorCursorColor = colors.red,
-            errorTextColor = colors.text,
-        ),
     )
 }
 
@@ -271,7 +252,7 @@ internal fun ColorPickerControls(
     onGestureFinished: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(LauncherTheme.metrics.rowIconGap)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(V2Spacing.pageGroupGap)) {
         HexColorField(text = hexText, onTextChange = onHexTextChange)
         SaturationValueSquare(hsv = hsv, onChange = onHsvChange, onChangeFinished = onGestureFinished)
         HueSlider(
