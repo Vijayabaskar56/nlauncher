@@ -10,6 +10,9 @@ import com.vijayabaskar.nlauncher.R
 /** Doto's roundness axis: 0 draws square dots, 100 round ones. The v2 screens draw square dots. */
 private const val DOT_ROUNDNESS = 0f
 
+/** Doto's natural line height: hhea ascent 950 + descent 250 over a 1000 unit em. */
+internal const val DOT_LINE_HEIGHT_EM = 1.2f
+
 /**
  * The four bundled families, all under the SIL Open Font License 1.1 (licences in
  * `assets/licenses`). Each role keeps its family whatever the Font setting says, except [ui], which

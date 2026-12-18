@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,13 +18,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.os.ConfigurationCompat
 import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.theme.DOT_LINE_HEIGHT_EM
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import java.time.ZonedDateTime
@@ -116,6 +120,15 @@ fun HomeClockHeader(
 ) {
     val typography = LauncherTheme.typography
     val colors = LauncherTheme.colors
+    val density = LocalDensity.current
+    // Doto's natural line box is taller than the design's 1.05 line height. Compose pins the
+    // baseline to the ascent when that happens, while the design centres the leading; lift the
+    // figure by the half-leading so its dots sit where the node dump places them.
+    val clockLift = with(density) {
+        ((typography.clock.fontSize.value * DOT_LINE_HEIGHT_EM - typography.clock.lineHeight.value) / 2f)
+            .sp
+            .toDp()
+    }
     var columnModifier = modifier
         .fillMaxWidth()
     if (dimmed) columnModifier = columnModifier.graphicsLayer { alpha = 0.35f }
@@ -136,6 +149,7 @@ fun HomeClockHeader(
             color = colors.text,
             maxLines = 1,
             overflow = TextOverflow.Clip,
+            modifier = Modifier.offset(y = -clockLift),
         )
     }
 }
