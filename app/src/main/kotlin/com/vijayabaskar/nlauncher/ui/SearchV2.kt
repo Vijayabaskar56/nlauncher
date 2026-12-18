@@ -313,6 +313,7 @@ internal fun V2FavouritesCard(
     kicker: String,
     apps: List<V2GridApp>,
     modifier: Modifier = Modifier,
+    showProfiles: Boolean = true,
     profileOptions: List<String> = listOf("Personal", "Work"),
     selectedProfile: Int = 0,
     onProfileSelect: (Int) -> Unit = {},
@@ -339,12 +340,14 @@ internal fun V2FavouritesCard(
                     maxLines = 1,
                     modifier = Modifier.weight(1f),
                 )
-                V2SegmentedControl(
-                    options = profileOptions,
-                    selectedIndex = selectedProfile,
-                    onSelect = onProfileSelect,
-                    compact = true,
-                )
+                if (showProfiles) {
+                    V2SegmentedControl(
+                        options = profileOptions,
+                        selectedIndex = selectedProfile,
+                        onSelect = onProfileSelect,
+                        compact = true,
+                    )
+                }
             }
             Column(verticalArrangement = Arrangement.spacedBy(V2Spacing.overviewGap)) {
                 val rows = apps.chunked(GridColumns)
@@ -605,6 +608,7 @@ internal fun SearchTagsScreenV2(
                     },
                 )
             },
+            showProfiles = false,
             onAppClick = { app ->
                 shown.firstOrNull { it.title == app.label }?.let(onLaunch)
             },
