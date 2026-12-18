@@ -148,6 +148,7 @@ object HomeMetrics {
 
     /** Edit mode chrome on a tile. */
     val removeBadge = 24.dp
+    val removeBadgeOverhang = 6.dp
     val selectedStroke = 1.5.dp
     val resizeHandle = 16.dp
     val resizeHandleStroke = 3.dp

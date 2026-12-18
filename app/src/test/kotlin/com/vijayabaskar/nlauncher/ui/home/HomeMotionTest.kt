@@ -46,6 +46,7 @@ import com.vijayabaskar.nlauncher.settings.TileKind
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.ui.components.V2LiftState
+import com.vijayabaskar.nlauncher.ui.components.V2PageDots
 import kotlinx.coroutines.CoroutineScope
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -384,7 +385,7 @@ class HomeMotionTest {
         rule.mainClock.autoAdvance = false
         rule.setContent {
             NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
-                PageIndicator(pageCount = 2, currentPage = current.value)
+                V2PageDots(count = 2, activeIndex = current.value)
             }
         }
         frame()

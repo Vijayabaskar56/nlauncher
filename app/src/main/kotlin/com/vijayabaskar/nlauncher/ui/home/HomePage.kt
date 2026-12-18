@@ -1,11 +1,10 @@
 package com.vijayabaskar.nlauncher.ui.home
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector2D
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.AnimationVector2D
 import androidx.compose.animation.core.VectorConverter
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,9 +20,9 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.vijayabaskar.nlauncher.theme.V2Motion
-import kotlin.math.roundToInt
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.homegrid.CellRect
 import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
@@ -34,7 +33,8 @@ import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
-import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Motion
+import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import kotlin.math.roundToInt
 
 /** Callbacks the widget cells use to join the shared home drag. */
@@ -182,17 +182,13 @@ internal fun HomePage(
                         if (editing) {
                             val widgetKey = HomeItemKey.Widget(widget.appWidgetId)
                             if (selectedKey == widgetKey) {
-                                Box(
-                                    modifier = Modifier
-                                        .matchParentSize()
-                                        .border(HomeMetrics.selectedStroke, LauncherTheme.colors.text, LauncherTheme.shapes.widget),
-                                )
+                                V2SelectedTileFrame(Modifier.matchParentSize())
                             }
                             V2RemoveBadge(
                                 onClick = { onRemoveTile(widgetKey) },
                                 modifier = Modifier
                                     .align(Alignment.TopStart)
-                                    .offset(x = (-6).dp, y = (-6).dp),
+                                    .offset(x = -HomeMetrics.removeBadgeOverhang, y = -HomeMetrics.removeBadgeOverhang),
                             )
                         }
                     }
@@ -278,6 +274,7 @@ private fun MakeRoomForDrag(
     cellPitchY: androidx.compose.ui.unit.Dp,
     content: @Composable () -> Unit,
 ) {
+    val density = LocalDensity.current
     val target = if (
         dragState != null &&
         dragState.displacedKey == tileKey &&
@@ -285,22 +282,23 @@ private fun MakeRoomForDrag(
         dragState.sourceCell != null
     ) {
         val source = dragState.sourceCell!!
-        val dx = with(androidx.compose.ui.platform.LocalDensity.current) {
-            ((source.x - tileX) * cellPitchX.toPx()).toDouble()
+        with(density) {
+            Offset(
+                ((source.x - tileX) * cellPitchX.toPx()),
+                ((source.y - tileY) * cellPitchY.toPx()),
+            )
         }
-        val dy = with(androidx.compose.ui.platform.LocalDensity.current) {
-            ((source.y - tileY) * cellPitchY.toPx()).toDouble()
-        }
-        Offset(dx.toFloat(), dy.toFloat())
     } else {
         Offset.Zero
     }
     val anim = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
-    LaunchedEffect(target) {
-        anim.animateTo(
-            targetValue = target,
-            animationSpec = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium),
-        )
+    val disabled = rememberAnimationsDisabled()
+    LaunchedEffect(target, disabled) {
+        if (disabled) {
+            anim.snapTo(target)
+        } else {
+            anim.animateTo(targetValue = target, animationSpec = spring(dampingRatio = V2Motion.flingDamping, stiffness = Spring.StiffnessMedium))
+        }
     }
     Box(
         modifier = Modifier.offset {

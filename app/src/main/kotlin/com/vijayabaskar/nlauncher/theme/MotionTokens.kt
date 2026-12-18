@@ -163,14 +163,40 @@ object V2Motion {
     /** Non-gesture drag settle curve: strong ease-out. */
     val dragSettleEasing: Easing = EaseOut
 
+    /** Replica scale while shrinking into the remove target: 0.65. */
+    const val dragVanishScale = 0.65f
+
+    /** Remove-target pill scale bump while hovered: +0.12. */
+    const val dragHoverScale = 0.12f
+
+    /** Folder card fade-in progress ramp: alpha = progress * 8. */
+    const val folderAlphaRamp = 8f
+
+    // Edit mode: the page scale and chrome fade in on a gentle spring so entering and leaving
+    // edit mode can be interrupted halfway from the current value.
+    /** Page scale while fully in edit mode: 0.96. */
+    const val editPageScale = 0.96f
+
+    /** Dock alpha while fully in edit mode: 0.35. */
+    const val editDockAlpha = 0.35f
+
+    /** Edit mode toggle spring: slightly damped, medium-low stiffness so it can be interrupted. */
+    val editSpring: SpringSpec<Float> = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
+
     // Gesture springs. gestures: springs carry velocity through interruptions; bounce belongs
     // only at the end of a drag (0.1–0.3, translated to damping ~0.8), never on a button or tick;
     // snap-back is fast; rubber-band return is soft and non-bouncy.
+    /** Damping for a finger release/fling (slight settle bounce). */
+    const val flingDamping = 0.8f
+
+    /** Damping for a drag settle/snap-back (critically damped, no bounce). */
+    const val dragSettleDamping = 1f
+
     /** Finger release/fling: carries release velocity, slight settle bounce (damping 0.8). */
-    val flingSpring: SpringSpec<Float> = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium)
+    val flingSpring: SpringSpec<Float> = spring(dampingRatio = flingDamping, stiffness = Spring.StiffnessMedium)
 
     /** Drag settle/snap-back after release: fast, critically damped (no bounce). */
-    val dragSettleSpring: SpringSpec<Float> = spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium)
+    val dragSettleSpring: SpringSpec<Float> = spring(dampingRatio = dragSettleDamping, stiffness = Spring.StiffnessMedium)
 
     /** Rubber-band return from an over-drag boundary: soft, critically damped. */
     val rubberBandSpring: SpringSpec<Float> = spring(dampingRatio = 1f, stiffness = Spring.StiffnessLow)

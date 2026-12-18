@@ -1,10 +1,10 @@
 package com.vijayabaskar.nlauncher.ui.home
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.AnimationVector2D
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.AnimationVector2D
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,16 +54,17 @@ import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
-import com.vijayabaskar.nlauncher.theme.LauncherMotion
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.glass
-import com.vijayabaskar.nlauncher.ui.MinTouchTarget
 import com.vijayabaskar.nlauncher.ui.ResultAction
 import com.vijayabaskar.nlauncher.ui.SeparatorThickness
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2LiftState
+import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
+import com.vijayabaskar.nlauncher.ui.components.rememberV2LiftState
 import com.vijayabaskar.nlauncher.ui.components.v2Lift
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -250,15 +252,20 @@ internal class HomeDragState {
     }
 
     /** Starts the spring from the release point into [target], in window coordinates. */
-    fun beginSettle(target: Offset, scope: CoroutineScope) {
+    fun beginSettle(target: Offset, scope: CoroutineScope, animationsDisabled: Boolean = false) {
         if (replica == null || isDragging) return
+        if (animationsDisabled) {
+            position = target
+            replica = null
+            return
+        }
         settleTarget = target
         settleHolder = Animatable(position, Offset.VectorConverter)
         settling = true
         settleJob?.cancel()
         settleJob = scope.launch {
             val holder = settleHolder ?: return@launch
-            holder.animateTo(settleTarget, spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium))
+            holder.animateTo(settleTarget, spring(dampingRatio = V2Motion.dragSettleDamping, stiffness = Spring.StiffnessMedium))
             if (settleHolder === holder) {
                 settleHolder = null
                 settling = false
@@ -269,8 +276,12 @@ internal class HomeDragState {
     }
 
     /** Starts the shrink-and-fade into the remove target at [target], in window coordinates. */
-    fun beginVanish(target: Offset, scope: CoroutineScope) {
+    fun beginVanish(target: Offset, scope: CoroutineScope, animationsDisabled: Boolean = false) {
         if (replica == null || isDragging) return
+        if (animationsDisabled) {
+            replica = null
+            return
+        }
         vanishTarget = target
         vanishHolder = Animatable(0f)
         vanishing = true
@@ -344,7 +355,7 @@ internal class HomeDragState {
         edgeRearmPx = rearmDistancePx
         edgeFlipRules = EdgeFlipRules(
             bandWidth = bandWidthPx,
-            dwellMs = LauncherMotion.pageFlipDwellMs.toLong(),
+            dwellMs = V2Motion.pageFlipDwellMs.toLong(),
             rearmDistance = rearmDistancePx,
             width = widthPx,
         )
@@ -414,9 +425,12 @@ internal fun HomeDragOverlay(
     showLabels: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val lift = remember { V2LiftState() }
+    val lift = rememberV2LiftState()
+    val disabled = rememberAnimationsDisabled()
     val overlayActive = state.isDragging || state.settling || state.vanishing
-    LaunchedEffect(lift, state.isDragging) { lift.animateLifted(state.isDragging) }
+    LaunchedEffect(lift, state.isDragging, disabled) {
+        lift.animateLifted(state.isDragging, animationsDisabled = disabled)
+    }
 
     Box(
         modifier = modifier
@@ -472,7 +486,7 @@ private fun DragReplicaLayer(
                         translationX = (target.x - state.position.x) * fraction
                         translationY = (target.y - state.position.y) * fraction
                     }
-                    val scale = 1f - 0.65f * fraction
+                    val scale = 1f - (1f - V2Motion.dragVanishScale) * fraction
                     scaleX = scale
                     scaleY = scale
                     alpha = 1f - fraction
@@ -489,7 +503,7 @@ private fun DragReplicaLayer(
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(panelShape)
-                    .background(colors.backgroundSecondary),
+                    .background(colors.tile),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
@@ -515,7 +529,7 @@ private fun DragReplicaLayer(
                         modifier = Modifier
                             .size(iconSize)
                             .clip(LauncherTheme.shapes.chip)
-                            .background(colors.selection),
+                            .background(colors.tile2),
                     )
                 }
                 if (showLabels) {
@@ -538,17 +552,23 @@ private fun DragReplicaLayer(
 @Composable
 private fun DropBar(state: HomeDragState) {
     val replica = state.replica ?: return
-    val hover = state.hover
+    val hoveredAction by remember {
+        derivedStateOf { (state.hover as? DropTarget.Bar)?.action }
+    }
     val uninstall = state.barUninstall
     val colors = LauncherTheme.colors
     val shape = LauncherTheme.shapes.pill
     val slide = remember { Animatable(0f) }
+    val disabled = rememberAnimationsDisabled()
     val barVisible = state.isDragging || state.vanishing
-    LaunchedEffect(barVisible) {
-        if (barVisible) {
-            slide.animateTo(1f, tween(durationMillis = V2Motion.menuEnterMs, easing = V2Motion.menuEasing))
+    LaunchedEffect(barVisible, disabled) {
+        val target = if (barVisible) 1f else 0f
+        if (disabled) {
+            slide.snapTo(target)
+        } else if (barVisible) {
+            slide.animateTo(target, tween(durationMillis = V2Motion.menuEnterMs, easing = V2Motion.menuEasing))
         } else {
-            slide.animateTo(0f, tween(durationMillis = V2Motion.menuExitMs, easing = V2Motion.menuEasing))
+            slide.animateTo(target, tween(durationMillis = V2Motion.menuExitMs, easing = V2Motion.menuEasing))
         }
     }
     val entries = buildList {
@@ -563,13 +583,18 @@ private fun DropBar(state: HomeDragState) {
             }
         }
     }
-    val removeHovered = (hover as? DropTarget.Bar)?.action == DragBarAction.Remove
+    val removeHovered = hoveredAction == DragBarAction.Remove
     val hoverProgress = remember { Animatable(0f) }
-    LaunchedEffect(removeHovered) {
-        hoverProgress.animateTo(
-            targetValue = if (removeHovered) 1f else 0f,
-            animationSpec = tween(durationMillis = V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing),
-        )
+    LaunchedEffect(removeHovered, disabled) {
+        val target = if (removeHovered) 1f else 0f
+        if (disabled) {
+            hoverProgress.snapTo(target)
+        } else {
+            hoverProgress.animateTo(
+                targetValue = target,
+                animationSpec = tween(durationMillis = V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing),
+            )
+        }
     }
 
     Box(
@@ -577,7 +602,7 @@ private fun DropBar(state: HomeDragState) {
             .fillMaxSize()
             .graphicsLayer {
                 val slideValue = slide.value
-                translationY = (slideValue - 1f) * 48.dp.toPx()
+                translationY = (slideValue - 1f) * V2Spacing.touchTarget.toPx()
                 alpha = slideValue
             },
         contentAlignment = Alignment.TopCenter,
@@ -588,17 +613,17 @@ private fun DropBar(state: HomeDragState) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             entries.forEach { (action, label) ->
-                val isHovered = (hover as? DropTarget.Bar)?.action == action
+                val isHovered = hoveredAction == action
                 val isRemove = action == DragBarAction.Remove
                 val pillModifier = Modifier
                     .then(if (isRemove) Modifier.testTag("home_drag_remove_target") else Modifier)
-                    .heightIn(min = MinTouchTarget)
+                    .heightIn(min = V2Spacing.touchTarget)
                     .clip(shape)
                     .then(
                         if (isRemove) {
                             Modifier
                                 .graphicsLayer {
-                                    val scale = 1f + 0.12f * hoverProgress.value
+                                    val scale = 1f + V2Motion.dragHoverScale * hoverProgress.value
                                     scaleX = scale
                                     scaleY = scale
                                 }

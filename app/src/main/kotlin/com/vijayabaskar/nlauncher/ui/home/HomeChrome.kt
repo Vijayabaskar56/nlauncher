@@ -3,50 +3,61 @@ package com.vijayabaskar.nlauncher.ui.home
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Blur
 import com.vijayabaskar.nlauncher.theme.V2Spacing
-import com.vijayabaskar.nlauncher.ui.components.V2AiMark
-import com.vijayabaskar.nlauncher.ui.components.V2AskPill
-import com.vijayabaskar.nlauncher.ui.components.V2AskPillMode
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
-import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 
-/** A glass remove badge: a white 24 dp circle with a black minus glyph, centred on a tile corner. */
+/**
+ * A glass remove badge: a white 24 dp circle with a black minus glyph, centred on a tile corner.
+ * Its touch target is a full 48 dp while the drawn circle keeps its 24 dp corner position.
+ */
 @Composable
 internal fun V2RemoveBadge(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = LauncherTheme.colors
     val removeLabel = stringResource(R.string.home_remove_tile)
     Box(
         modifier = modifier
-            .size(HomeMetrics.removeBadge)
-            .clip(CircleShape)
-            .background(colors.inverse)
+            .size(V2Spacing.touchTarget)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = removeLabel },
-        contentAlignment = Alignment.Center,
+        contentAlignment = Alignment.TopStart,
     ) {
-        V2Icon(V2Glyphs.Remove, V2Spacing.iconSmall, colors.onInverse)
+        Box(
+            modifier = Modifier
+                .size(HomeMetrics.removeBadge)
+                .clip(CircleShape)
+                .background(colors.inverse),
+            contentAlignment = Alignment.Center,
+        ) {
+            V2Icon(V2Glyphs.Remove, V2Spacing.iconSmall, colors.onInverse)
+        }
     }
 }
 
@@ -58,38 +69,49 @@ internal fun V2SelectedTileFrame(modifier: Modifier = Modifier) {
     )
 }
 
-/** The 16 dp resize handle at the selected tile's bottom-right corner in edit mode. */
+/**
+ * The 16 dp resize handle at the selected tile's bottom-right corner in edit mode. When the drag
+ * callbacks are given, it sits inside a 48 dp touch target that reports drag deltas.
+ */
 @Composable
-internal fun V2ResizeHandle(modifier: Modifier = Modifier) {
+internal fun V2ResizeHandle(
+    modifier: Modifier = Modifier,
+    onDragStart: (() -> Unit)? = null,
+    onDrag: ((Float, Float) -> Unit)? = null,
+    onDragEnd: (() -> Unit)? = null,
+    onDragCancel: (() -> Unit)? = null,
+) {
     val colors = LauncherTheme.colors
+    val visual = Modifier
+        .size(HomeMetrics.resizeHandle)
+        .background(colors.text, CircleShape)
+        .border(HomeMetrics.resizeHandleStroke, colors.bg, CircleShape)
+    if (onDrag == null) {
+        Box(modifier = modifier.then(visual))
+        return
+    }
+    val currentOnDragStart by rememberUpdatedState(onDragStart)
+    val currentOnDrag by rememberUpdatedState(onDrag)
+    val currentOnDragEnd by rememberUpdatedState(onDragEnd)
+    val currentOnDragCancel by rememberUpdatedState(onDragCancel)
     Box(
         modifier = modifier
-            .size(HomeMetrics.resizeHandle)
-            .background(colors.text, CircleShape)
-            .border(HomeMetrics.resizeHandleStroke, colors.bg, CircleShape),
-    )
-}
-
-/** The bottom search pill of Home: resting glass state, whole pill opens Search, trailing menu. */
-@Composable
-internal fun HomeSearchPill(
-    onClick: () -> Unit,
-    onOverflowClick: () -> Unit,
-    onOverflowAnchor: (Rect) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val openLabel = stringResource(R.string.home_open_search)
-    V2AskPill(
-        modifier = modifier
-            .padding(horizontal = HomeMetrics.padH)
-            .v2PressScale(),
-        mode = V2AskPillMode.Resting,
-        placeholder = stringResource(R.string.home_search_placeholder),
-        onOverflowClick = onOverflowClick,
-        onOverflowAnchor = onOverflowAnchor,
-        onPillClick = onClick,
-        contentDescription = openLabel,
-    )
+            .size(V2Spacing.touchTarget)
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = { currentOnDragStart?.invoke() },
+                    onDrag = { change, dragAmount ->
+                        change.consume()
+                        currentOnDrag(dragAmount.x, dragAmount.y)
+                    },
+                    onDragEnd = { currentOnDragEnd?.invoke() },
+                    onDragCancel = { currentOnDragCancel?.invoke() },
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(visual)
+    }
 }
 
 /**
@@ -100,11 +122,11 @@ internal fun HomeSearchPill(
 internal fun HomeLiftedTile(
     label: String,
     modifier: Modifier = Modifier,
-    icon: @Composable (androidx.compose.ui.graphics.Color) -> Unit,
+    icon: @Composable (Color) -> Unit,
 ) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
-    androidx.compose.foundation.layout.Column(
+    Column(
         modifier = modifier.size(width = HomeMetrics.liftedTileWidth, height = HomeMetrics.liftedTileHeight),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -117,21 +139,18 @@ internal fun HomeLiftedTile(
         ) {
             Box(Modifier.size(HomeMetrics.liftedIcon), contentAlignment = Alignment.Center) { icon(colors.onInverse) }
         }
-        androidx.compose.foundation.layout.Spacer(Modifier.size(HomeMetrics.labelGap))
-        androidx.compose.material3.Text(
+        Spacer(Modifier.size(HomeMetrics.labelGap))
+        Text(
             text = label,
             style = typography.iconLabel,
             color = colors.text,
             maxLines = 1,
             modifier = Modifier.fillMaxWidth(),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            textAlign = TextAlign.Center,
         )
     }
 }
 
-/** Blur radius for the backdrop under a menu or folder: v2-blur-backdrop, 30 dp. */
-internal val HomeBackdropBlurRadius = com.vijayabaskar.nlauncher.theme.V2Blur.backdrop.dp
-
 /** Blurs what sits behind a menu or folder when one is open. */
 internal fun Modifier.homeBackdropBlur(active: Boolean): Modifier =
-    if (active) blur(HomeBackdropBlurRadius) else this
+    if (active) blur(V2Blur.backdrop.dp) else this

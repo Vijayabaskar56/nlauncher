@@ -1,30 +1,28 @@
 package com.vijayabaskar.nlauncher.ui.home
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.AppShortcut
 import com.vijayabaskar.nlauncher.apps.InstalledApp
@@ -34,6 +32,13 @@ import com.vijayabaskar.nlauncher.ui.AsyncIcon
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2MenuItemPill
+import com.vijayabaskar.nlauncher.ui.components.V2Scrim
+import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
+
+/** Plain holder for the measured menu height; read only in the graphics-layer lambda. */
+private class TileMenuHeightHolder {
+    var px: Float = 0f
+}
 
 /**
  * The app menu a long press on a tile opens, as a stack of glass menu pills over a scrim, with
@@ -59,13 +64,14 @@ internal fun HomeTileMenuOverlay(
 ) {
     val colors = LauncherTheme.colors
     val pop = motion ?: rememberPopMotion(initialOpen = false)
-    val density = androidx.compose.ui.platform.LocalDensity.current
-    var menuHeightPx by remember { mutableStateOf(0f) }
-    LaunchedEffect(visible) {
+    val disabled = rememberAnimationsDisabled()
+    val density = LocalDensity.current
+    val menuHeight = remember { TileMenuHeightHolder() }
+    LaunchedEffect(visible, disabled) {
         if (visible) {
-            pop.open()
+            if (disabled) pop.snapTo(1f) else pop.open()
         } else {
-            pop.close()
+            if (disabled) pop.snapTo(0f) else pop.close()
             onHidden()
         }
     }
@@ -73,27 +79,25 @@ internal fun HomeTileMenuOverlay(
     val topPx = with(density) { HomeMetrics.menuTop.toPx() }
     val widthPx = with(density) { HomeMetrics.menuWidth.toPx() }
     Box(modifier = modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = pop.fraction }
-                .bleedIntoSystemBars()
-                .background(colors.scrimGlass)
-                .clickable(interactionSource = null, indication = null, onClick = onDismiss),
+        V2Scrim(
+            modifier = Modifier.bleedIntoSystemBars(),
+            onDismiss = onDismiss,
+            alpha = { pop.fraction },
         )
         Column(
             modifier = Modifier
-                .onSizeChanged { size -> menuHeightPx = size.height.toFloat() }
+                .onSizeChanged { size -> menuHeight.px = size.height.toFloat() }
                 .graphicsLayer {
                     val fraction = pop.fraction
                     alpha = popAlpha(fraction)
                     val scale = popScale(fraction)
                     scaleX = scale
                     scaleY = scale
-                    transformOrigin = popOrigin(anchor, leftPx, topPx, widthPx, menuHeightPx)
+                    transformOrigin = popOrigin(anchor, leftPx, topPx, widthPx, menuHeight.px)
                 }
                 .padding(start = HomeMetrics.menuStart, top = HomeMetrics.menuTop)
-                .width(HomeMetrics.menuWidth),
+                .width(HomeMetrics.menuWidth)
+                .semantics { paneTitle = label },
             verticalArrangement = Arrangement.spacedBy(HomeMetrics.menuGap),
         ) {
             if (app != null && onAppInfo != null) {

@@ -44,7 +44,9 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -59,6 +61,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.selection.toggleable
@@ -174,31 +177,66 @@ fun V2SectionLabelRow(
     }
 }
 
-/** A circular status dot row: active page is a 16 x 6 pill, the others 6 x 6 dots. */
+/**
+ * The page indicator dots: the active page is a 16 x 6 pill, the others 6 x 6 dots. The active
+ * pill's width and colour spring in the measure and draw phases, so a page change never
+ * recomposes per frame. Screen readers get the current page as one phrase.
+ */
 @Composable
 fun V2PageDots(
     count: Int,
     activeIndex: Int,
     modifier: Modifier = Modifier,
+    contentDescription: String? = null,
 ) {
     val colors = LauncherTheme.colors
+    val description = contentDescription ?: "Page ${activeIndex + 1} of $count"
     Row(
-        modifier = modifier.semantics { contentDescription = "Page ${activeIndex + 1} of $count" },
+        modifier = modifier.semantics { this.contentDescription = description },
         horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageDotGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         for (index in 0 until count) {
-            val active = index == activeIndex
-            Box(
-                Modifier
-                    .size(
-                        width = if (active) V2Spacing.pageActiveDotWidth else V2Spacing.pageDotSize,
-                        height = V2Spacing.pageDotSize,
-                    )
-                    .background(if (active) colors.text else colors.dotOff, launcherPill),
+            V2PageDot(
+                active = index == activeIndex,
+                inactiveColor = colors.dotOff,
+                activeColor = colors.text,
+                modifier = Modifier.testTag("page_dot_$index"),
             )
         }
     }
+}
+
+@Composable
+private fun V2PageDot(
+    active: Boolean,
+    inactiveColor: Color,
+    activeColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val disabled = rememberAnimationsDisabled()
+    val progress = remember { Animatable(if (active) 1f else 0f) }
+    LaunchedEffect(active, disabled) {
+        val target = if (active) 1f else 0f
+        if (disabled) {
+            progress.snapTo(target)
+        } else {
+            progress.animateTo(targetValue = target, animationSpec = V2Motion.flingSpring)
+        }
+    }
+    Box(
+        modifier = modifier
+            .layout { measurable, constraints ->
+                val fraction = progress.value
+                val width = (V2Spacing.pageDotSize.toPx() +
+                    (V2Spacing.pageActiveDotWidth - V2Spacing.pageDotSize).toPx() * fraction).roundToInt()
+                val height = V2Spacing.pageDotSize.toPx().roundToInt()
+                val placeable = measurable.measure(Constraints.fixed(width, height))
+                layout(width, height) { placeable.place(0, 0) }
+            }
+            .clip(LauncherTheme.shapes.pill)
+            .drawBehind { drawRect(color = lerp(inactiveColor, activeColor, progress.value)) },
+    )
 }
 
 private val launcherPill = RoundedCornerShape(50)

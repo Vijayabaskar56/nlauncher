@@ -46,6 +46,8 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,9 +60,9 @@ import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.settings.TileKind
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.glass
-import com.vijayabaskar.nlauncher.ui.MinTouchTarget
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
 import com.vijayabaskar.nlauncher.ui.components.V2Chip
 import com.vijayabaskar.nlauncher.ui.components.V2GlassCard
@@ -70,19 +72,6 @@ import com.vijayabaskar.nlauncher.ui.components.v2ListEnter
 import com.vijayabaskar.nlauncher.ui.selectionIndication
 
 private const val FOLDER_COLUMNS = 4
-
-/** The dimmed backdrop behind an open folder. Tapping it closes the folder. */
-@Composable
-internal fun FolderScrim(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = LauncherTheme.colors
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .bleedIntoSystemBars()
-            .background(colors.scrimGlass)
-            .clickable(interactionSource = null, indication = null, onClick = onDismiss),
-    )
-}
 
 /**
  * The open folder card: a glass card anchored near the bottom, at most 380 dp wide and scrolling
@@ -169,13 +158,24 @@ internal fun FolderCard(
                 modifier = Modifier
                     .testTag("folder_card")
                     .graphicsLayer {
-                        val transform = folderCardTransform(originBounds, cardBounds.value, motionProgress())
-                        scaleX = transform.scaleX
-                        scaleY = transform.scaleY
-                        translationX = transform.translationX
-                        translationY = transform.translationY
-                        transformOrigin = TransformOrigin(0f, 0f)
-                        alpha = transform.alpha
+                        val origin = originBounds
+                        val final = cardBounds.value
+                        if (origin == null || final == null || final.width <= 0f || final.height <= 0f) {
+                            scaleX = 1f
+                            scaleY = 1f
+                            translationX = 0f
+                            translationY = 0f
+                            alpha = 1f
+                        } else {
+                            val progress = motionProgress()
+                            val remaining = (1f - progress).coerceIn(0f, 1f)
+                            scaleX = 1f + (origin.width / final.width - 1f) * remaining
+                            scaleY = 1f + (origin.height / final.height - 1f) * remaining
+                            translationX = (origin.left - final.left) * remaining
+                            translationY = (origin.top - final.top) * remaining
+                            transformOrigin = TransformOrigin(0f, 0f)
+                            alpha = (progress * V2Motion.folderAlphaRamp).coerceIn(0f, 1f)
+                        }
                     }
                     .width(cardWidth)
                     .heightIn(max = cardMaxHeight),
@@ -207,7 +207,8 @@ internal fun FolderCard(
                                 keyboardActions = KeyboardActions(onDone = { commitRename() }),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .focusRequester(focusRequester),
+                                    .focusRequester(focusRequester)
+                                    .semantics { contentDescription = renameLabel },
                             )
                             Spacer(modifier = Modifier.width(HomeMetrics.folderChipGap))
                             Text(
@@ -216,7 +217,7 @@ internal fun FolderCard(
                                 color = colors.accent,
                                 maxLines = 1,
                                 modifier = Modifier
-                                    .heightIn(min = MinTouchTarget)
+                                    .heightIn(min = V2Spacing.touchTarget)
                                     .clip(LauncherTheme.shapes.chip)
                                     .clickable(
                                         interactionSource = null,
@@ -299,7 +300,7 @@ internal fun FolderCard(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(HomeMetrics.folderHairline)
+                            .height(V2Spacing.hairline)
                             .background(colors.line),
                     )
 
