@@ -105,20 +105,12 @@ fun V2ResultRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (topHit) {
-                // The best match keeps its own second line; the keycap carries its kind below.
-                if (subtitle != null) {
-                    Text(
-                        text = subtitle,
-                        style = typography.subtitle,
-                        color = colors.text2,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            } else {
-                ResultSecondLine(kind = kind, subtitle = subtitle)
-            }
+            ResultSecondLine(
+                kind = kind,
+                subtitle = subtitle,
+                // The keycap already speaks the top hit's kind; its second line is visual only.
+                quietKind = topHit,
+            )
         }
         if (topHit && showHint) {
             // The keycap stands in for the kind, so it carries the kind for screen readers.
@@ -135,9 +127,10 @@ fun V2ResultRow(
 
 /** The subtitle line under a result title: the kind alone, a subtitle alone, or kind · subtitle. */
 @Composable
-private fun ResultSecondLine(kind: String?, subtitle: String?) {
+private fun ResultSecondLine(kind: String?, subtitle: String?, quietKind: Boolean = false) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
+    val kindModifier = if (quietKind) Modifier.clearAndSetSemantics {} else Modifier
     when {
         kind != null && subtitle != null -> Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -148,6 +141,7 @@ private fun ResultSecondLine(kind: String?, subtitle: String?) {
                 style = typography.subtitle,
                 color = colors.text2,
                 maxLines = 1,
+                modifier = kindModifier,
             )
             Text(
                 text = "·",
@@ -171,6 +165,7 @@ private fun ResultSecondLine(kind: String?, subtitle: String?) {
             color = colors.text2,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = kindModifier,
         )
         subtitle != null -> Text(
             text = subtitle,

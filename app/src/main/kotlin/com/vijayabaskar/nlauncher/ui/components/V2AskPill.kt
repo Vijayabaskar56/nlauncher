@@ -47,10 +47,10 @@ import com.vijayabaskar.nlauncher.theme.V2Surface
 
 /** The three v2 states of the search pill. */
 enum class V2AskPillMode {
-    /** Over the launcher: glass pill with a solid inverse mic circle. */
+    /** Over the launcher: glass pill with a solid inverse trailing circle holding the overflow dots. */
     Resting,
 
-    /** Keyboard up with nothing to run: solid inverse pill, muted placeholder, mic glyph. */
+    /** Keyboard up with nothing to run: solid inverse pill, muted placeholder, overflow dots. */
     Idle,
 
     /** Typing: inverse pill, active query and red cursor, optional action hint and red Enter. */
