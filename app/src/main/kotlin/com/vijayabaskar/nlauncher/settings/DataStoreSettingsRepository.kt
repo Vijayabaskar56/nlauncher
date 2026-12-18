@@ -9,9 +9,9 @@ import androidx.datastore.core.Serializer
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.dataStoreFile
 import java.io.File
-import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,9 +30,9 @@ class DataStoreSettingsRepository internal constructor(
     private val dataStore: DataStore<LauncherSettings>,
 ) : SettingsRepository {
 
-    // This is the Home app, so a read error must degrade to defaults rather than crash on every start.
+    // This is the Home app, so any read error must degrade to defaults rather than crash on every start.
     override val settings: Flow<LauncherSettings> = dataStore.data.catch { error ->
-        if (error !is IOException) throw error
+        if (error is CancellationException) throw error
         Log.w(LOG_TAG, "Settings could not be read; showing defaults", error)
         emit(LauncherSettings())
     }.distinctUntilChanged()
@@ -40,7 +40,9 @@ class DataStoreSettingsRepository internal constructor(
     override suspend fun update(transform: (LauncherSettings) -> LauncherSettings) {
         try {
             dataStore.updateData { current -> transform(current).sanitized() }
-        } catch (error: IOException) {
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
             // A full or read-only disk loses this one change; crashing the launcher would lose more.
             Log.w(LOG_TAG, "Settings could not be written", error)
         }

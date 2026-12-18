@@ -1,26 +1,29 @@
 package com.vijayabaskar.nlauncher.apps
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
 import android.os.UserManager
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import com.vijayabaskar.nlauncher.system.attemptSystemCall
+import com.vijayabaskar.nlauncher.system.systemCallOr
 
 private const val PACKAGE_SCHEME = "package"
+private const val TAG = "AppRepository"
 
 /** What the system says about how an app was installed, which decides whether it can be removed. */
 data class AppSystemFlags(val isSystemApp: Boolean, val isUpdatedSystemApp: Boolean)
@@ -30,6 +33,9 @@ class AppRepository(context: Context) {
     private val launcherApps: LauncherApps = context.getSystemService(LauncherApps::class.java)
     private val userManager: UserManager = context.getSystemService(UserManager::class.java)
     private val ownPackageName: String = context.packageName
+
+    @Volatile
+    private var lastGoodApps: List<InstalledApp> = emptyList()
 
     /** Every launchable app, sorted by label. Emits again when an app is installed, removed or updated. */
     val installedApps: Flow<List<InstalledApp>> = callbackFlow {
@@ -54,15 +60,34 @@ class AppRepository(context: Context) {
                 trySend(Unit)
             }
         }
-        launcherApps.registerCallback(callback, Handler(Looper.getMainLooper()))
+        val registered = attemptSystemCall(onFailure = { error -> Log.w(TAG, "Cannot listen for app changes", error) }) {
+            launcherApps.registerCallback(callback, Handler(Looper.getMainLooper()))
+        }
         send(Unit)
-        awaitClose { launcherApps.unregisterCallback(callback) }
+        awaitClose {
+            if (registered) {
+                attemptSystemCall(onFailure = { error -> Log.w(TAG, "Cannot stop listening for app changes", error) }) {
+                    launcherApps.unregisterCallback(callback)
+                }
+            }
+        }
     }
         .conflate()
         .map { loadInstalledApps() }
+        .catch { error ->
+            Log.w(TAG, "Installed apps flow failed; keeping the last list", error)
+            emit(lastGoodApps)
+        }
         .flowOn(Dispatchers.Default)
 
-    fun launch(app: InstalledApp) {
+    /**
+     * Starts [app]'s main activity. False when the system refused: the app was uninstalled or
+     * disabled a moment ago, its profile is locked or paused, or this launcher no longer holds
+     * the Home role. A launcher reports that instead of crashing.
+     */
+    fun launch(app: InstalledApp): Boolean = attemptSystemCall(onFailure = { error ->
+        Log.w(TAG, "Cannot launch ${app.component.flattenToShortString()}", error)
+    }) {
         launcherApps.startMainActivity(app.component, app.user, null, null)
     }
 
@@ -70,13 +95,10 @@ class AppRepository(context: Context) {
      * Opens the system's details page for [app]. False when the system refused, such as for an app
      * removed a moment ago; the launcher is the Home app, so it reports that instead of crashing.
      */
-    fun openAppInfo(app: InstalledApp): Boolean = try {
+    fun openAppInfo(app: InstalledApp): Boolean = attemptSystemCall(onFailure = { error ->
+        Log.w(TAG, "Cannot open app info for ${app.component.flattenToShortString()}", error)
+    }) {
         launcherApps.startAppDetailsActivity(app.component, app.user, null, null)
-        true
-    } catch (error: ActivityNotFoundException) {
-        false
-    } catch (error: SecurityException) {
-        false
     }
 
     /**
@@ -88,45 +110,50 @@ class AppRepository(context: Context) {
             .putExtra(Intent.EXTRA_USER, app.user)
             // Started from the application context, which has no task of its own to join.
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return try {
+        return attemptSystemCall(onFailure = { error ->
+            Log.w(TAG, "Cannot start uninstall for ${app.component.flattenToShortString()}", error)
+        }) {
             context.startActivity(intent)
-            true
-        } catch (error: ActivityNotFoundException) {
-            false
-        } catch (error: SecurityException) {
-            false
         }
     }
 
     /** [app]'s install flags; null when the app is gone or its profile is locked. */
     suspend fun systemFlags(app: InstalledApp): AppSystemFlags? = withContext(Dispatchers.IO) {
-        try {
+        systemCallOr<AppSystemFlags?>(fallback = null, onFailure = { error -> Log.w(TAG, "Cannot read app flags", error) }) {
             val info = launcherApps.getApplicationInfo(app.component.packageName, 0, app.user)
             AppSystemFlags(
                 isSystemApp = info.flags and ApplicationInfo.FLAG_SYSTEM != 0,
                 isUpdatedSystemApp = info.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0,
             )
-        } catch (error: PackageManager.NameNotFoundException) {
-            null
-        } catch (error: SecurityException) {
-            null
         }
     }
 
     private fun loadInstalledApps(): List<InstalledApp> {
-        return launcherApps.profiles
-            .flatMap { user ->
-                val userSerial = userManager.getSerialNumberForUser(user)
-                launcherApps.getActivityList(null, user).map { activity ->
-                    InstalledApp(
-                        component = activity.componentName,
-                        user = user,
-                        userSerial = userSerial,
-                        label = activity.label.toString(),
-                    )
+        val loaded = systemCallOr<List<InstalledApp>?>(fallback = null, onFailure = { error ->
+            Log.w(TAG, "Cannot read installed apps", error)
+        }) {
+            val profiles = systemCallOr(fallback = emptyList(), onFailure = { error ->
+                Log.w(TAG, "Cannot read the profiles list", error)
+            }) { launcherApps.profiles }
+            profiles.flatMap { user ->
+                systemCallOr(fallback = emptyList(), onFailure = { error ->
+                    Log.w(TAG, "Cannot read apps of a profile", error)
+                }) {
+                    val userSerial = userManager.getSerialNumberForUser(user)
+                    launcherApps.getActivityList(null, user).map { activity ->
+                        InstalledApp(
+                            component = activity.componentName,
+                            user = user,
+                            userSerial = userSerial,
+                            label = activity.label.toString(),
+                        )
+                    }
                 }
             }
-            .filter { app -> app.component.packageName != ownPackageName }
-            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { app -> app.label })
+                .filter { app -> app.component.packageName != ownPackageName }
+                .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { app -> app.label })
+        }
+        if (loaded != null) lastGoodApps = loaded
+        return loaded ?: lastGoodApps
     }
 }

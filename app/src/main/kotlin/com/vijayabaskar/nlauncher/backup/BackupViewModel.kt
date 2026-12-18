@@ -6,21 +6,26 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.vijayabaskar.nlauncher.settings.LauncherSettings
+import com.vijayabaskar.nlauncher.widgets.ReconcileOutcome
 import java.io.ByteArrayOutputStream
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.time.LocalDateTime
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private const val TAG = "BackupViewModel"
 
 /**
  * Runs a backup save or restore off the main thread so it survives rotation. The settings
@@ -37,7 +42,8 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
     var isBusy by mutableStateOf(false)
         private set
 
-    fun save(uri: Uri, settings: LauncherSettings) {
+    /** Saves the current settings, waiting for them to be read so a return from the picker never no-ops. */
+    fun save(uri: Uri, readSettings: suspend () -> LauncherSettings) {
         if (isBusy) return
         isBusy = true
         val app = getApplication<Application>()
@@ -45,6 +51,19 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
         val suggestedName = backupFileName(LocalDateTime.now())
         viewModelScope.launch {
             try {
+                val settings = try {
+                    readSettings()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    Log.w(TAG, "Settings unavailable for backup", error)
+                    null
+                }
+                if (settings == null) {
+                    show(BackupMessage.SaveFailed)
+                    withContext(Dispatchers.IO) { deleteDocumentQuietly(app.contentResolver, uri) }
+                    return@launch
+                }
                 val savedName = withContext(Dispatchers.IO) {
                     writeBackup(app, uri, settings, createdAtMs, suggestedName)
                 }
@@ -75,6 +94,28 @@ class BackupViewModel(application: Application) : AndroidViewModel(application) 
                     is BackupRead.Read -> pending = read.backup.previewAgainst(installedAppIds, currentWidgetCount)
                     is BackupRead.Refused -> show(BackupMessage.Refused(read.reason))
                 }
+            } finally {
+                isBusy = false
+            }
+        }
+    }
+
+    /**
+     * Finishes a confirmed restore in the view model's scope so rotating mid-reconcile cannot cut
+     * it in half. [apply] reconciles the host and writes the restored settings before returning.
+     */
+    fun restore(preview: RestorePreview, apply: suspend (LauncherSettings) -> ReconcileOutcome) {
+        if (isBusy) return
+        isBusy = true
+        viewModelScope.launch {
+            try {
+                val imported = preview.backup.settings
+                val outcome = apply(imported)
+                show(restoredCounts(imported.home.widgets, outcome))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not finish restoring the backup", error)
             } finally {
                 isBusy = false
             }
