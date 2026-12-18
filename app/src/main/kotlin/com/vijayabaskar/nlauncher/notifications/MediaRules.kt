@@ -36,6 +36,18 @@ data class MediaControls(
     val next: Boolean = false,
 )
 
+/**
+ * Drops a stale off-main publish: each request takes a token, and only the latest token may
+ * publish its result.
+ */
+internal class PublishGate {
+    private var generation = 0L
+
+    fun next(): Long = ++generation
+
+    fun isCurrent(token: Long): Boolean = token == generation
+}
+
 private val sessionOrder = compareBy<SessionCandidate> { candidate -> candidate.status != PlaybackStatus.Playing }
     .thenByDescending { candidate -> candidate.lastUpdatedAt }
 

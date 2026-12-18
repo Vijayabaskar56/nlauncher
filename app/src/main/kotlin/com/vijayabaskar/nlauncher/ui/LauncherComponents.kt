@@ -63,11 +63,11 @@ internal fun AsyncIcon(
     placeholder: (@Composable () -> Unit)? = null,
 ) {
     val sizePx = with(LocalDensity.current) { size.roundToPx() }
-    val hit = cached(sizePx)
+    val hit = remember(key, sizePx) { cached(sizePx) }
     var loaded by remember { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(key, sizePx) {
         // A hit is recorded too, so the next miss keeps this icon rather than an older one.
-        loaded = cached(sizePx) ?: load(sizePx)
+        loaded = hit ?: load(sizePx)
     }
     val shown = hit ?: loaded ?: lastShown()
 

@@ -607,9 +607,12 @@ private fun Launcher(
                 SearchPanel.AllApps -> {
                     val apps by viewModel.apps.collectAsStateWithLifecycle()
                     val appTags = settings.appTags
-                    val tags = appTags.values.flatten().distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
+                    val tags = remember(appTags) {
+                        appTags.values.flatten().distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
+                    }
+                    val appResults = remember(apps) { apps.map(::AppResult) }
                     AllAppsScreenV2(
-                        apps = apps.map(::AppResult),
+                        apps = appResults,
                         tags = tags,
                         appTags = appTags,
                         icons = rowIcons,
@@ -627,10 +630,14 @@ private fun Launcher(
                 SearchPanel.Tags -> {
                     val apps by viewModel.apps.collectAsStateWithLifecycle()
                     val appTags = settings.appTags
-                    val tagOrder = appTags.values.flatten().distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
-                    val favorites = settings.favoriteApps.mapNotNull { id -> apps.firstOrNull { app -> app.id == id } }.map(::AppResult)
-                    val tagApps = tagOrder.associateWith { tag ->
-                        apps.filter { app -> appTags[app.id].orEmpty().any { value -> value.equals(tag, ignoreCase = true) } }.map(::AppResult)
+                    val favorites = remember(settings.favoriteApps, apps) {
+                        settings.favoriteApps.mapNotNull { id -> apps.firstOrNull { app -> app.id == id } }.map(::AppResult)
+                    }
+                    val tagApps = remember(appTags, apps) {
+                        val tagOrder = appTags.values.flatten().distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
+                        tagOrder.associateWith { tag ->
+                            apps.filter { app -> appTags[app.id].orEmpty().any { value -> value.equals(tag, ignoreCase = true) } }.map(::AppResult)
+                        }
                     }
                     SearchTagsScreenV2(
                         favorites = favorites,
