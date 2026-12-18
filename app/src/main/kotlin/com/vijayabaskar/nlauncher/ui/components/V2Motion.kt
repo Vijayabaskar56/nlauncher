@@ -110,12 +110,22 @@ fun Modifier.v2PressScale(
     enabled: Boolean = true,
 ): Modifier {
     if (!enabled) return this
+    return this.v2PressLayer(state).v2PressTracking(state)
+}
+
+/** The visual half of [v2PressScale]: scale and fade from [state], applied in the draw phase. */
+fun Modifier.v2PressLayer(state: V2PressState): Modifier = graphicsLayer {
+    scaleX = state.scale
+    scaleY = state.scale
+    alpha = state.alpha
+}
+
+/**
+ * The touch half of [v2PressScale]: drives [state] from presses on this node without consuming
+ * them. Split from [v2PressLayer] when the surface that scales is not the one that takes the tap.
+ */
+fun Modifier.v2PressTracking(state: V2PressState): Modifier {
     return this
-        .graphicsLayer {
-            scaleX = state.scale
-            scaleY = state.scale
-            alpha = state.alpha
-        }
         .pointerInput(state) {
             coroutineScope {
                 awaitEachGesture {

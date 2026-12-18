@@ -93,14 +93,31 @@ fun V2AskPill(
     } else {
         pillModifier = pillModifier.background(colors.inverse)
     }
-    // The label goes before the click so both land on one node: a button named by the label.
-    if (contentDescription != null) {
+    // A labelled pill takes its tap on a layer behind the content: clickable plus
+    // clearAndSetSemantics there makes one button named by the label, while the overflow button
+    // drawn on top stays its own button.
+    val pressState = rememberV2PressState()
+    val labelledClick = onPillClick != null && contentDescription != null
+    if (onPillClick != null) {
+        pillModifier = pillModifier.v2PressLayer(pressState)
+        if (!labelledClick) {
+            pillModifier = pillModifier
+                .v2PressTracking(pressState)
+                .clickable(role = Role.Button, onClick = onPillClick)
+        }
+    } else if (contentDescription != null) {
         pillModifier = pillModifier.semantics { this.contentDescription = contentDescription }
     }
-    if (onPillClick != null) {
-        pillModifier = pillModifier.v2PressScale().clickable(role = Role.Button, onClick = onPillClick)
-    }
     Box(modifier = pillModifier) {
+        if (labelledClick) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .v2PressTracking(pressState)
+                    .clickable(role = Role.Button, onClick = onPillClick!!)
+                    .clearAndSetSemantics { this.contentDescription = contentDescription!! },
+            )
+        }
         Row(
             modifier = Modifier.fillMaxSize().padding(start = 22.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -212,8 +229,9 @@ fun V2AskPill(
                     .v2PressScale()
                     .clickable(role = Role.Button, onClick = onOverflowClick)
             }
+            // clearAndSetSemantics after the click names the button itself, not a child node.
             overflowModifier = overflowModifier
-                .semantics { this.contentDescription = overflowLabel }
+                .clearAndSetSemantics { this.contentDescription = overflowLabel }
                 .onGloballyPositioned { coordinates -> onOverflowAnchor(coordinates.boundsInWindow()) }
             Box(modifier = overflowModifier, contentAlignment = Alignment.Center) {
                 Box(
