@@ -126,7 +126,7 @@ internal fun SettingsHomeScreenPage(
         V2SettingsGroupCard(Modifier.fillMaxWidth()) {
             V2SettingsRow(
                 title = stringResource(R.string.settings_home_grid),
-                subtitle = stringResource(R.string.settings_subtitle_placeholder),
+                subtitle = stringResource(R.string.settings_subtitle_home_grid),
                 trailing = V2SettingsTrailing.Value,
                 value = stringResource(R.string.settings_home_grid_value, layout.columns, layout.rows),
                 leading = { V2Icon(V2Glyphs.Grid, V2Spacing.pageGlyph, colors.text) },
@@ -135,7 +135,7 @@ internal fun SettingsHomeScreenPage(
             V2SettingsDivider()
             V2SettingsRow(
                 title = stringResource(R.string.settings_home_app_labels),
-                subtitle = stringResource(R.string.settings_subtitle_placeholder),
+                subtitle = stringResource(R.string.settings_subtitle_app_labels),
                 trailing = V2SettingsTrailing.Switch,
                 checked = layout.showLabels,
                 onCheckedChange = { isOn ->

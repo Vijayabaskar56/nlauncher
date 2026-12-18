@@ -174,8 +174,10 @@
     <string name="settings_subtitle_gestures">Swipe and double tap</string>
     <string name="settings_subtitle_notifications">Badges and media</string>
     <string name="settings_subtitle_backup">Save or restore a copy</string>
-    <string name="settings_subtitle_about">Palette, type, icon shape</string>
-    <string name="settings_subtitle_placeholder">Palette, type, icon shape</string>
+    <string name="settings_subtitle_about">Version and reset</string>
+    <string name="settings_subtitle_home_grid">Columns and rows on each page</string>
+    <string name="settings_subtitle_app_labels">Names under the icons on Home</string>
+    <string name="settings_subtitle_icon_shape">The mask every app icon is cut to</string>
     <string name="settings_search_placeholder">Search settings</string>
     <string name="settings_page_theme">Theme</string>
     <string name="settings_page_shape">Shape</string>
@@ -183,7 +185,7 @@
     <string name="settings_page_layout">Layout</string>
     <string name="settings_appearance_accent">Accent</string>
     <string name="settings_themed_icons_v2">Monochrome icons</string>
-    <string name="settings_themed_icons_description_v2">Palette, type, icon shape</string>
+    <string name="settings_themed_icons_description_v2">One-tone icons where the app offers them</string>
     <string name="settings_font_space_grotesk">Space Grotesk</string>
     <string name="settings_font_geist">Geist</string>
     <string name="settings_font_serif_label">Instrument Serif</string>

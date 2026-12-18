@@ -74,6 +74,7 @@ internal fun FolderScrim(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxSize()
+            .bleedIntoSystemBars()
             .background(colors.scrimGlass)
             .clickable(interactionSource = null, indication = null, onClick = onDismiss),
     )

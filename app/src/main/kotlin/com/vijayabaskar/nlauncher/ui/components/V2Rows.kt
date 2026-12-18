@@ -408,7 +408,7 @@ fun V2DotSliderRow(
                 text = title,
                 style = typography.title,
                 color = colors.text,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )

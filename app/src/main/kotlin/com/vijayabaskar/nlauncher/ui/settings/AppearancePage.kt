@@ -169,7 +169,7 @@ internal fun SettingsAppearancePage(
             V2SettingsDivider()
             V2SettingsRow(
                 title = stringResource(R.string.settings_icon_shape),
-                subtitle = stringResource(R.string.settings_subtitle_placeholder),
+                subtitle = stringResource(R.string.settings_subtitle_icon_shape),
                 trailing = V2SettingsTrailing.Value,
                 value = iconShapeLabel(icons.shape),
                 leading = { V2Icon(V2Glyphs.ShapeCircle, V2Spacing.pageGlyph, colors.text) },

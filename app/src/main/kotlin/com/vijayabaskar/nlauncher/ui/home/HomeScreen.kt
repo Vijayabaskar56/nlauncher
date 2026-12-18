@@ -902,6 +902,7 @@ fun HomeScreen(
                                 editing = false
                                 selectedKey = null
                             },
+                            doneLabel = stringResource(R.string.home_edit_done),
                             modifier = Modifier.fillMaxWidth().padding(horizontal = HomeMetrics.padH),
                         )
                     } else {

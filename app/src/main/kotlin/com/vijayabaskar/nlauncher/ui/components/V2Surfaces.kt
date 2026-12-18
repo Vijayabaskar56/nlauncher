@@ -411,6 +411,7 @@ fun V2EditBar(
     onAction: (Int) -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
+    doneLabel: String = "Done",
 ) {
     val colors = LauncherTheme.colors
     V2GlassCard(
@@ -421,11 +422,14 @@ fun V2EditBar(
         Row(
             modifier = Modifier.height(64.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(20.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            // The actions share what Done leaves, so a long label can never squeeze Done.
             actions.forEachIndexed { index, action ->
                 Column(
-                    modifier = Modifier.clickable(role = Role.Button, onClick = { onAction(index) }),
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable(role = Role.Button, onClick = { onAction(index) }),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -433,8 +437,7 @@ fun V2EditBar(
                     Text(action.label.uppercase(), style = LauncherTheme.typography.caption, color = colors.text2, maxLines = 1)
                 }
             }
-            Spacer(Modifier.weight(1f))
-            V2ActionButton(label = "Done", onClick = onDone)
+            V2ActionButton(label = doneLabel, onClick = onDone)
         }
     }
 }

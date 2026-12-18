@@ -112,10 +112,9 @@ internal fun WidgetPickerSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        modifier = Modifier.background(colors.tile, sheetShape),
         sheetState = sheetState,
         shape = sheetShape,
-        containerColor = Color.Transparent,
+        containerColor = LauncherTheme.colors.tile,
         contentColor = colors.text,
         tonalElevation = SheetTonalElevation,
         scrimColor = colors.scrim,

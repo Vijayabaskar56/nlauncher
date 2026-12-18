@@ -50,6 +50,7 @@ internal fun HomeTileMenuOverlay(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .bleedIntoSystemBars()
                 .background(colors.scrimGlass)
                 .clickable(interactionSource = null, indication = null, onClick = onDismiss),
         )

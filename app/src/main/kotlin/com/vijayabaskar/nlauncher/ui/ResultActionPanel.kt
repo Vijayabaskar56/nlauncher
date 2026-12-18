@@ -272,10 +272,9 @@ private fun ActionPanelSheet(
     val shape = LauncherTheme.shapes.sheet
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        modifier = Modifier.glass(shape, solid = true),
         sheetState = sheetState,
         shape = shape,
-        containerColor = Color.Transparent,
+        containerColor = LauncherTheme.colors.tile,
         contentColor = colors.text,
         tonalElevation = SheetTonalElevation,
         scrimColor = colors.scrim,
