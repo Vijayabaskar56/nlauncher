@@ -50,6 +50,18 @@ class SystemActions(context: Context) {
         Toast.makeText(appContext, R.string.gesture_shade_unavailable, Toast.LENGTH_SHORT).show()
     }
 
+    fun openWallpaper(): Boolean {
+        val intent = Intent(Intent.ACTION_SET_WALLPAPER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try {
+            appContext.startActivity(intent)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+    }
+
     /** Locks the screen. False until the user turns on the launcher's lock screen service. */
     fun lockScreen(): Boolean = LockScreenService.lock()
 

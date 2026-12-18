@@ -284,6 +284,7 @@ private fun HomeSurface(viewModel: LauncherViewModel, settings: LauncherSettings
     }
     val host = LocalWidgetHost.current
     val adder = LocalWidgetAdder.current
+    val shortcuts by viewModel.shortcuts.collectAsStateWithLifecycle()
     var pickerPage by remember { mutableStateOf<Int?>(null) }
 
     HomeScreen(
@@ -312,6 +313,13 @@ private fun HomeSurface(viewModel: LauncherViewModel, settings: LauncherSettings
         onAddWidget = { page -> pickerPage = page },
         onOpenSettings = { section -> viewModel.openSettings(section) },
         onDeleteWidget = { appWidgetId -> host?.deleteWidget(appWidgetId) },
+        onOpenWallpaper = viewModel::openWallpaper,
+        shortcutsFor = { app ->
+            shortcuts.filter { shortcut ->
+                shortcut.packageName == app.component.packageName && shortcut.userSerial == app.userSerial
+            }
+        },
+        onLaunchShortcut = viewModel::launchShortcut,
         modifier = Modifier.fillMaxSize(),
     )
 

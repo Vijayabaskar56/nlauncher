@@ -396,6 +396,82 @@ object V2Glyphs {
         moveTo(7f, 6f); lineTo(7f, 4f); lineTo(17f, 4f); lineTo(20f, 7f)
         moveTo(4f, 8f); lineTo(14f, 8f); lineTo(14f, 20f); lineTo(4f, 20f); close()
     }
+
+    val Map: ImageVector = v2Glyph("map") {
+        moveTo(3.5f, 6.5f); lineTo(9f, 4.5f); lineTo(15f, 7f); lineTo(20.5f, 5f); lineTo(20.5f, 17.5f)
+        lineTo(15f, 19.5f); lineTo(9f, 17f); lineTo(3.5f, 19f); close()
+        moveTo(9f, 4.5f); lineTo(9f, 17f)
+        moveTo(15f, 7f); lineTo(15f, 19.5f)
+    }
+
+    val Music: ImageVector = v2Glyph("music") {
+        moveTo(9f, 18f); lineTo(9f, 5.5f); lineTo(19f, 3.5f); lineTo(19f, 15.5f)
+        moveTo(9f, 18f); arcToRelative(2.5f, 2f, 0f, true, true, -5f, 0f); arcToRelative(2.5f, 2f, 0f, true, true, 5f, 0f)
+        moveTo(19f, 15.5f); arcToRelative(2.5f, 2f, 0f, true, true, -5f, 0f); arcToRelative(2.5f, 2f, 0f, true, true, 5f, 0f)
+        moveTo(9f, 9f); lineTo(19f, 7f)
+    }
+
+    val Camera: ImageVector = v2Glyph("camera") {
+        moveTo(4f, 7.5f); lineTo(8.5f, 7.5f); lineTo(10f, 5f); lineTo(14f, 5f); lineTo(15.5f, 7.5f); lineTo(20f, 7.5f)
+        lineTo(20f, 19f); lineTo(4f, 19f); close()
+        moveTo(12f, 10f); arcToRelative(3.5f, 3.5f, 0f, true, true, 0f, 7f); arcToRelative(3.5f, 3.5f, 0f, true, true, 0f, -7f)
+    }
+
+    val CircleMinus: ImageVector = v2Glyph("circle-minus") {
+        moveTo(12f, 4f); arcToRelative(8f, 8f, 0f, true, true, 0f, 16f); arcToRelative(8f, 8f, 0f, true, true, 0f, -16f)
+        moveTo(8f, 12f); lineTo(16f, 12f)
+    }
+
+    val Navigation: ImageVector = v2Glyph("navigation") {
+        moveTo(12f, 3.5f); lineTo(19.5f, 20f); lineTo(12f, 16f); lineTo(4.5f, 20f); close()
+    }
+
+    val Video: ImageVector = v2Glyph("video") {
+        moveTo(3.5f, 7f); lineTo(14.5f, 7f); lineTo(14.5f, 17f); lineTo(3.5f, 17f); close()
+        moveTo(14.5f, 10.5f); lineTo(20.5f, 7f); lineTo(20.5f, 17f); lineTo(14.5f, 13.5f)
+    }
+
+    val Chat: ImageVector = v2Glyph("chat") {
+        moveTo(4f, 6f); lineTo(20f, 6f); lineTo(20f, 16f); lineTo(11f, 16f); lineTo(7f, 20f); lineTo(7f, 16f); lineTo(4f, 16f); close()
+        moveTo(8f, 10f); lineTo(16f, 10f); moveTo(8f, 13f); lineTo(13f, 13f)
+    }
+
+    val Bulb: ImageVector = v2Glyph("bulb") {
+        moveTo(9f, 17f); lineTo(15f, 17f); moveTo(10f, 20f); lineTo(14f, 20f)
+        moveTo(12f, 3.5f); curveTo(8.4f, 3.5f, 6f, 6.2f, 6f, 9.5f); curveTo(6f, 12f, 7.4f, 13.4f, 8.5f, 14.6f); lineTo(8.5f, 17f); lineTo(15.5f, 17f); lineTo(15.5f, 14.6f)
+        curveTo(16.6f, 13.4f, 18f, 12f, 18f, 9.5f); curveTo(18f, 6.2f, 15.6f, 3.5f, 12f, 3.5f); close()
+    }
+
+    val Plus: ImageVector = v2Glyph("plus") {
+        moveTo(12f, 5f); lineTo(12f, 19f)
+        moveTo(5f, 12f); lineTo(19f, 12f)
+    }
+
+    val Resize: ImageVector = v2Glyph("resize") {
+        moveTo(4.5f, 9f); lineTo(4.5f, 4.5f); lineTo(9f, 4.5f)
+        moveTo(15f, 4.5f); lineTo(19.5f, 4.5f); lineTo(19.5f, 9f)
+        moveTo(19.5f, 15f); lineTo(19.5f, 19.5f); lineTo(15f, 19.5f)
+        moveTo(9f, 19.5f); lineTo(4.5f, 19.5f); lineTo(4.5f, 15f)
+    }
+
+    val Document: ImageVector = v2Glyph("document") {
+        moveTo(6f, 3.5f); lineTo(14f, 3.5f); lineTo(18.5f, 8f); lineTo(18.5f, 20.5f); lineTo(6f, 20.5f); close()
+        moveTo(14f, 3.5f); lineTo(14f, 8f); lineTo(18.5f, 8f)
+        moveTo(9f, 12f); lineTo(15.5f, 12f); moveTo(9f, 15.5f); lineTo(15.5f, 15.5f)
+    }
+
+    val Walk: ImageVector = v2Glyph("walk") {
+        moveTo(12.5f, 5f); lineTo(12.5f, 5f)
+        moveTo(13f, 8f); lineTo(9.5f, 12f); lineTo(11.5f, 14.5f); lineTo(10.5f, 19.5f)
+        moveTo(13f, 8f); lineTo(16f, 12f); lineTo(19f, 12f)
+        moveTo(13f, 8f); lineTo(11.5f, 14.5f); lineTo(15f, 16.5f); lineTo(15f, 20f)
+    }
+
+    val Sheet: ImageVector = v2Glyph("sheet") {
+        moveTo(4.5f, 4.5f); lineTo(19.5f, 4.5f); lineTo(19.5f, 19.5f); lineTo(4.5f, 19.5f); close()
+        moveTo(4.5f, 9.5f); lineTo(19.5f, 9.5f); moveTo(4.5f, 14.5f); lineTo(19.5f, 14.5f)
+        moveTo(10f, 4.5f); lineTo(10f, 19.5f); moveTo(15f, 4.5f); lineTo(15f, 19.5f)
+    }
 }
 
 /** A single filled black path glyph, tinted by [V2Icon] like every other v2 glyph. */

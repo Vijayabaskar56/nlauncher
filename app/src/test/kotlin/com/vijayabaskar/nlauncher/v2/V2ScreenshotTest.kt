@@ -32,6 +32,31 @@ class V2ScreenshotTest {
     }
 
     @Test
+    fun home() {
+        V2Screenshot.capture(rule = composeRule, screen = "home") { V2HomeFixture() }
+    }
+
+    @Test
+    fun homeClock() {
+        V2Screenshot.capture(rule = composeRule, screen = "home-clock") { V2HomeClockFixture() }
+    }
+
+    @Test
+    fun homeEdit() {
+        V2Screenshot.capture(rule = composeRule, screen = "home-edit") { V2HomeEditFixture() }
+    }
+
+    @Test
+    fun homeLongPress() {
+        V2Screenshot.capture(rule = composeRule, screen = "home-long-press") { V2HomeLongPressFixture() }
+    }
+
+    @Test
+    fun folderOpen() {
+        V2Screenshot.capture(rule = composeRule, screen = "folder-open") { V2FolderOpenFixture() }
+    }
+
+    @Test
     @Config(qualifiers = "w1700dp-h937dp-mdpi")
     fun componentSheet() {
         V2Screenshot.capture(

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -46,7 +47,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,11 +57,16 @@ import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
 import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.settings.TileKind
-import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherMotion
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.glass
 import com.vijayabaskar.nlauncher.ui.MinTouchTarget
+import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
+import com.vijayabaskar.nlauncher.ui.components.V2Chip
+import com.vijayabaskar.nlauncher.ui.components.V2GlassCard
+import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
+import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.selectionIndication
 
 private const val FOLDER_MAX_HEIGHT_FRACTION = 0.6f
@@ -74,15 +79,15 @@ internal fun FolderScrim(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.scrimSoft)
+            .background(colors.scrimGlass)
             .clickable(interactionSource = null, indication = null, onClick = onDismiss),
     )
 }
 
 /**
- * The open folder card: a panel centred over the scrim, at most [HomeMetrics.folderCardMaxWidth] wide and
- * scrolling past 60% of the height. It holds the renameable title row and a four-column grid of
- * the folder's installed, unhidden apps.
+ * The open folder card: a glass card anchored near the bottom, at most 380 dp wide and scrolling
+ * past 60% of the height. It holds the renameable serif title with the edit glyph, the app count,
+ * a four-column grid of the folder's installed apps and the rename action chip.
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
@@ -109,6 +114,7 @@ internal fun FolderCard(
     folderMotionMs: Int = LauncherMotion.folderOpenMs,
 ) {
     val colors = LauncherTheme.colors
+    val typography = LauncherTheme.typography
     val folderDefault = stringResource(R.string.home_folder_default)
     val renameLabel = stringResource(R.string.home_folder_rename)
     val doneLabel = stringResource(R.string.home_folder_done)
@@ -158,112 +164,147 @@ internal fun FolderCard(
         Modifier
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        val cardWidth = minOf(HomeMetrics.folderCardMaxWidth, maxWidth - HomeMetrics.padH - HomeMetrics.padH)
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(start = 16.dp, end = 16.dp, bottom = 100.dp),
+        contentAlignment = Alignment.BottomCenter,
+    ) {
+        val cardWidth = minOf(380.dp, maxWidth)
         val cardMaxHeight = maxHeight * FOLDER_MAX_HEIGHT_FRACTION
-        Column(
+        V2GlassCard(
             modifier = Modifier
                 .then(sharedModifier)
                 .onGloballyPositioned { coordinates -> onCardBounds(coordinates.boundsInWindow()) }
                 .width(cardWidth)
-                .heightIn(max = cardMaxHeight)
-                .clip(LauncherTheme.shapes.panel)
-                .glass(LauncherTheme.shapes.panel, solid = true)
-                .verticalScroll(rememberScrollState())
-                .padding(HomeMetrics.padH),
-            verticalArrangement = Arrangement.spacedBy(HomeMetrics.gap),
+                .heightIn(max = cardMaxHeight),
+            shape = LauncherTheme.shapes.widget,
+            contentPadding = PaddingValues(20.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                if (isEditing) {
-                    BasicTextField(
-                        value = draft,
-                        onValueChange = { value -> draft = value },
-                        singleLine = true,
-                        textStyle = LauncherTheme.typography.cardHeader.copy(color = colors.text),
-                        cursorBrush = SolidColor(colors.accent),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { commitRename() }),
-                        modifier = Modifier
-                            .weight(1f)
-                            .focusRequester(focusRequester),
-                    )
-                    Spacer(modifier = Modifier.width(HomeMetrics.labelGap))
-                    Text(
-                        text = doneLabel,
-                        style = LauncherTheme.typography.title,
-                        color = colors.accent,
-                        maxLines = 1,
-                        modifier = Modifier
-                            .heightIn(min = MinTouchTarget)
-                            .clip(LauncherTheme.shapes.chip)
-                            .clickable(
-                                interactionSource = null,
-                                indication = selectionIndication(),
-                                role = Role.Button,
-                                onClick = { commitRename() },
+                Row(
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 42.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    if (isEditing) {
+                        BasicTextField(
+                            value = draft,
+                            onValueChange = { value -> draft = value },
+                            singleLine = true,
+                            textStyle = typography.folderTitle.copy(color = colors.text),
+                            cursorBrush = SolidColor(colors.accent),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { commitRename() }),
+                            modifier = Modifier
+                                .weight(1f)
+                                .focusRequester(focusRequester),
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = doneLabel,
+                            style = typography.button,
+                            color = colors.accent,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .heightIn(min = MinTouchTarget)
+                                .clip(LauncherTheme.shapes.chip)
+                                .clickable(
+                                    interactionSource = null,
+                                    indication = selectionIndication(),
+                                    role = Role.Button,
+                                    onClick = { commitRename() },
+                                )
+                                .padding(horizontal = 8.dp),
+                        )
+                    } else {
+                        val title = folder.title?.takeIf { it.isNotBlank() } ?: folderDefault
+                        val startEditing = {
+                            draft = folder.title.orEmpty()
+                            isEditing = true
+                        }
+                        Row(
+                            modifier = Modifier
+                                .clip(LauncherTheme.shapes.chip)
+                                .clickable(
+                                    interactionSource = null,
+                                    indication = selectionIndication(),
+                                    role = Role.Button,
+                                    onClickLabel = renameLabel,
+                                    onClick = startEditing,
+                                ),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Text(
+                                text = title,
+                                style = typography.folderTitle,
+                                color = colors.text,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false),
                             )
-                            .padding(horizontal = HomeMetrics.labelGap),
-                    )
-                } else {
-                    val title = folder.title?.takeIf { it.isNotBlank() } ?: folderDefault
-                    Text(
-                        text = title,
-                        style = LauncherTheme.typography.cardHeader,
-                        color = colors.text,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = MinTouchTarget)
-                            .clip(LauncherTheme.shapes.chip)
-                            .clickable(
-                                interactionSource = null,
-                                indication = selectionIndication(),
-                                role = Role.Button,
-                                onClickLabel = renameLabel,
-                                onClick = {
-                                    draft = folder.title.orEmpty()
-                                    isEditing = true
-                                },
-                            )
-                            .padding(horizontal = HomeMetrics.labelGap),
-                    )
+                            V2Icon(V2Glyphs.Edit, 18.dp, colors.text2)
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = stringResource(R.string.home_folder_count, members.size),
+                            style = typography.section,
+                            color = colors.text2,
+                            maxLines = 1,
+                        )
+                    }
                 }
-            }
-            val slotHeight = (metrics.iconSize + metrics.labelBlock).dp
-            Column(verticalArrangement = Arrangement.spacedBy(HomeMetrics.gap)) {
-                for (row in members.chunked(FOLDER_COLUMNS)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(HomeMetrics.gap),
-                    ) {
-                        for (column in 0 until FOLDER_COLUMNS) {
-                            val app = row.getOrNull(column)
-                            if (app == null) {
-                                Spacer(modifier = Modifier.weight(1f).height(slotHeight))
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(slotHeight),
-                                ) {
-                                    FolderMemberTile(
-                                        app = app,
-                                        icons = icons,
-                                        iconStyleKey = iconStyleKey,
-                                        badgeCount = badgeCount,
-                                        iconSize = metrics.iconSize,
-                                        showLabels = showLabels,
-                                        onLaunch = onLaunch,
-                                        gestureHandlers = memberGestureHandlers,
-                                    )
+
+                Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    for (row in members.chunked(FOLDER_COLUMNS)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            for (column in 0 until FOLDER_COLUMNS) {
+                                val app = row.getOrNull(column)
+                                if (app == null) {
+                                    Spacer(modifier = Modifier.width(V2Spacing.appCircle + 8.dp))
+                                } else {
+                                    Box(modifier = Modifier.width(V2Spacing.appCircle + 8.dp)) {
+                                        FolderMemberTile(
+                                            app = app,
+                                            icons = icons,
+                                            iconStyleKey = iconStyleKey,
+                                            badgeCount = badgeCount,
+                                            onLaunch = onLaunch,
+                                            gestureHandlers = memberGestureHandlers,
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(colors.line),
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    V2Chip(
+                        label = stringResource(R.string.home_folder_rename_short),
+                        onClick = {
+                            draft = folder.title.orEmpty()
+                            isEditing = true
+                        },
+                    )
                 }
             }
         }
@@ -276,8 +317,6 @@ private fun FolderMemberTile(
     icons: HomeIcons,
     iconStyleKey: Any,
     badgeCount: (InstalledApp) -> Int,
-    iconSize: Float,
-    showLabels: Boolean,
     onLaunch: (InstalledApp) -> Unit,
     gestureHandlers: HomeTileGestureHandlers,
 ) {
@@ -295,10 +334,11 @@ private fun FolderMemberTile(
         icons = icons,
         iconStyleKey = iconStyleKey,
         badgeCount = badgeCount,
-        iconSize = iconSize.dp,
-        showLabels = showLabels,
+        iconSize = V2Spacing.appCircle,
+        showLabels = true,
         onLaunch = onLaunch,
         onOpenFolder = {},
         gestureHandlers = gestureHandlers,
+        circleSurface = V2AppCircleSurface.OnGlass,
     )
 }
