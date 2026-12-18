@@ -111,24 +111,15 @@ class V2SheetState {
                 scrim.animateTo(0f, tween(V2Motion.scrimExitMs, easing = V2Motion.surfaceEasing))
             }
             launch {
+                // Keep a pulled-down offset during the exit so the panel continues downward from
+                // the finger instead of rising before it leaves.
                 visible.animateTo(
                     0f,
                     tween(V2Motion.sheetExitMs, easing = V2Motion.sheetEasing),
                 )
             }
-            launch {
-                if (dragOffset.floatValue != 0f) {
-                    val start = dragOffset.floatValue
-                    animate(
-                        initialValue = start,
-                        targetValue = 0f,
-                        animationSpec = tween(V2Motion.sheetExitMs, easing = V2Motion.sheetEasing),
-                    ) { value, _ ->
-                        dragOffset.floatValue = value
-                    }
-                }
-            }
         }
+        dragOffset.floatValue = 0f
     }
 
     internal suspend fun settleDrag() {

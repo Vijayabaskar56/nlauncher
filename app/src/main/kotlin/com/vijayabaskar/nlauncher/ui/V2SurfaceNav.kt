@@ -73,6 +73,17 @@ class V2SearchNavState(initialSearch: Boolean = false) {
             searchComposed = false
         }
     }
+
+    /**
+     * A cancelled predictive back gesture: springs the surface back to full Search from wherever
+     * the finger left it and readies the field again once it settles.
+     */
+    suspend fun resumeAfterBackCancel() {
+        if (progress.value < 0.999f) {
+            animateTo(1f, V2Motion.flingSpring)
+        }
+        focusReady = true
+    }
 }
 
 /** Scale of the Home layer under an incoming Search surface: settles to 0.96 at full progress. */

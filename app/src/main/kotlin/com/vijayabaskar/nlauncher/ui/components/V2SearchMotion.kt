@@ -12,6 +12,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -20,13 +21,18 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Radii
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 // ---------------------------------------------------------------------------------------------
 // Enter once per open
@@ -273,4 +279,78 @@ fun Modifier.v2RiseIn(
         alpha = p.coerceIn(0f, 1f)
         translationY = (1f - p) * distance.toPx()
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Re-rank placement (non-lazy results column)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Placement animation for a column of re-ranked rows: remembers each row's last layout y and
+ * briefly translates a row from its old y to its new one with a spring. The translation is read
+ * only in a graphics layer, so a re-rank animates without recomposing the list, and a second
+ * re-rank mid-flight retargets the same [Animatable] from its current offset.
+ */
+@Stable
+class V2PlacementState {
+    private val lastY = HashMap<Any, Float>()
+    private val shifts = HashMap<Any, Animatable<Float, *>>()
+    private val fallback = Animatable(0f)
+
+    internal fun shiftFor(key: Any): Animatable<Float, *> = shifts.getOrPut(key) { Animatable(0f) }
+
+    fun shiftOf(key: Any): Float = shifts[key]?.value ?: 0f
+
+    internal fun onPlaced(key: Any, y: Float, scope: CoroutineScope, disabled: Boolean) {
+        val shift = shiftFor(key)
+        val previous = lastY.put(key, y)
+        if (previous == null) {
+            scope.launch(start = CoroutineStart.UNDISPATCHED) { shift.snapTo(0f) }
+            return
+        }
+        if (previous == y) return
+        if (disabled) {
+            scope.launch(start = CoroutineStart.UNDISPATCHED) { shift.snapTo(0f) }
+            return
+        }
+        val start = previous - y + shift.value
+        if (abs(start) < 0.5f) {
+            scope.launch(start = CoroutineStart.UNDISPATCHED) { shift.snapTo(0f) }
+            return
+        }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            shift.snapTo(start)
+            shift.animateTo(0f, placementSpring)
+        }
+    }
+
+    companion object {
+        val placementSpring = spring<Float>(dampingRatio = 0.9f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow)
+    }
+}
+
+@Composable
+fun rememberV2PlacementState(): V2PlacementState = remember { V2PlacementState() }
+
+/**
+ * Animates a row's visual position when its layout y changes (re-rank or filter) on the next
+ * composition; place outside the row's own graphics modifiers so row content stays put.
+ */
+@Composable
+fun Modifier.v2AnimatePlacement(
+    key: Any,
+    state: V2PlacementState,
+    enabled: Boolean = true,
+): Modifier {
+    val disabled = rememberAnimationsDisabled()
+    val active = enabled && !disabled
+    val scope = rememberCoroutineScope()
+    val shift = state.shiftFor(key)
+    return this
+        .onGloballyPositioned { coordinates ->
+            state.onPlaced(key, coordinates.positionInParent().y, scope, !active)
+        }
+        .graphicsLayer {
+            if (active) translationY = shift.value
+        }
 }

@@ -136,13 +136,14 @@ class LauncherActivity : ComponentActivity() {
                     LaunchedEffect(viewModel.surface) {
                         if (viewModel.surface == Surface.Search) {
                             searchNav.reveal()
-                            searchNav.focusReady = true
                             if (searchNav.progress.value < 0.999f) {
                                 searchNav.animateTo(
                                     1f,
                                     tween(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing),
                                 )
                             }
+                            // Focus and the keyboard wait until the surface has settled.
+                            searchNav.focusReady = true
                         } else {
                             searchNav.focusReady = false
                             if (searchNav.searchComposed) {
@@ -186,7 +187,7 @@ class LauncherActivity : ComponentActivity() {
                                 focusManager.clearFocus()
                                 viewModel.closeSearch()
                             } else {
-                                scope.launch { searchNav.animateTo(1f, V2Motion.flingSpring) }
+                                scope.launch { searchNav.resumeAfterBackCancel() }
                             }
                         }
                     }
@@ -398,12 +399,14 @@ private fun HomeSurface(
     onSwipeUpRelease: (Boolean) -> Unit = {},
 ) {
     val iconStyle = rememberIconStyle(settings)
-    val iconReloadKey = IconReloadKey(
-        style = iconStyle,
-        appOverrides = settings.appOverrides,
-        appListGeneration = viewModel.appListGeneration,
-        iconDay = viewModel.iconDay,
-    )
+    val iconReloadKey = remember(iconStyle, settings.appOverrides, viewModel.appListGeneration, viewModel.iconDay) {
+        IconReloadKey(
+            style = iconStyle,
+            appOverrides = settings.appOverrides,
+            appListGeneration = viewModel.appListGeneration,
+            iconDay = viewModel.iconDay,
+        )
+    }
     val icons = remember(viewModel, iconStyle) {
         HomeIcons(
             cached = { app, sizePx -> viewModel.cachedIcon(app, sizePx, iconStyle) },
@@ -495,12 +498,14 @@ private fun Launcher(
 ) {
     val sections by viewModel.sections.collectAsStateWithLifecycle()
     val iconStyle = rememberIconStyle(settings)
-    val iconReloadKey = IconReloadKey(
-        style = iconStyle,
-        appOverrides = settings.appOverrides,
-        appListGeneration = viewModel.appListGeneration,
-        iconDay = viewModel.iconDay,
-    )
+    val iconReloadKey = remember(iconStyle, settings.appOverrides, viewModel.appListGeneration, viewModel.iconDay) {
+        IconReloadKey(
+            style = iconStyle,
+            appOverrides = settings.appOverrides,
+            appListGeneration = viewModel.appListGeneration,
+            iconDay = viewModel.iconDay,
+        )
+    }
     val rowIcons = remember(viewModel, iconStyle) {
         RowIcons(
             cached = { result, sizePx -> viewModel.cachedRowIcon(result, sizePx, iconStyle) },
@@ -511,7 +516,11 @@ private fun Launcher(
 
     val badges by NotificationState.badges.collectAsStateWithLifecycle()
     val showBadges = settings.home.showBadges
-    val badgeCount: (LauncherResult) -> Int = { result -> if (showBadges) badges.countFor(result) else 0 }
+    val badgeCount: (LauncherResult) -> Int = remember(badges, showBadges) {
+        { result -> if (showBadges) badges.countFor(result) else 0 }
+    }
+    val launch = remember(viewModel) { viewModel::launch }
+    val showActions = remember(viewModel) { viewModel::showActions }
     val settingsLabel = stringResource(R.string.launcher_settings)
     val allAppsLabel = stringResource(R.string.launcher_title_all_apps)
     val wallpaperLabel = stringResource(R.string.home_edit_wallpaper)
@@ -582,11 +591,11 @@ private fun Launcher(
                     query = viewModel.query,
                     sections = sections,
                     onQueryChange = viewModel::onQueryChange,
-                    onLaunch = viewModel::launch,
+                    onLaunch = launch,
                     icons = rowIcons,
                     iconStyleKey = iconReloadKey,
                     onOpenSettings = { viewModel.openSettings() },
-                    onShowActions = viewModel::showActions,
+                    onShowActions = showActions,
                     onClose = viewModel::closeSearch,
                     badgeCount = badgeCount,
                     onOpenAllApps = viewModel::openAllApps,
@@ -606,8 +615,8 @@ private fun Launcher(
                         icons = rowIcons,
                         iconStyleKey = iconReloadKey,
                         badgeCount = badgeCount,
-                        onLaunch = viewModel::launch,
-                        onShowActions = viewModel::showActions,
+                        onLaunch = launch,
+                        onShowActions = showActions,
                         onEditTags = viewModel::openTags,
                         onOpenSettings = { viewModel.openSettings() },
                         onOpenSearch = viewModel::closeSearchPanel,
@@ -629,7 +638,7 @@ private fun Launcher(
                         icons = rowIcons,
                         iconStyleKey = iconReloadKey,
                         badgeCount = badgeCount,
-                        onLaunch = viewModel::launch,
+                        onLaunch = launch,
                         onEditTags = {},
                         onOpenSettings = { viewModel.openSettings() },
                         onOpenSearch = viewModel::closeSearchPanel,

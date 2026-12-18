@@ -81,10 +81,13 @@ import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
 import com.vijayabaskar.nlauncher.ui.components.V2EnterOnce
 import com.vijayabaskar.nlauncher.ui.components.V2LiftState
 import com.vijayabaskar.nlauncher.ui.components.V2HighlightState
+import com.vijayabaskar.nlauncher.ui.components.V2PlacementState
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.rememberV2EnterOnce
 import com.vijayabaskar.nlauncher.ui.components.rememberV2HighlightState
 import com.vijayabaskar.nlauncher.ui.components.rememberV2LiftState
+import com.vijayabaskar.nlauncher.ui.components.rememberV2PlacementState
+import com.vijayabaskar.nlauncher.ui.components.v2AnimatePlacement
 import com.vijayabaskar.nlauncher.ui.components.v2HighlightPlate
 import com.vijayabaskar.nlauncher.ui.components.v2Lift
 import com.vijayabaskar.nlauncher.ui.components.v2ListEnter
@@ -149,6 +152,8 @@ fun LauncherScreen(
      * Back is handled by the hosting activity so it can preview the return with the back gesture.
      */
     focusReady: Boolean = true,
+    /** Per-open entrance tracker; share one to keep the first-open stagger from replaying. */
+    enter: V2EnterOnce = rememberV2EnterOnce(),
 ) {
     val focusRequester = remember { FocusRequester() }
     val view = LocalView.current
@@ -216,6 +221,7 @@ fun LauncherScreen(
     val appRowOffsets = remember { mutableStateMapOf<String, Int>() }
     val railScrollJob = remember { mutableStateOf<Job?>(null) }
     val railNearThresholdPx = with(density) { V2Spacing.railNearThreshold.toPx() }
+    val placement = rememberV2PlacementState()
 
     fun selectRail(letter: Char) {
         railHint = letter.toString()
@@ -280,6 +286,7 @@ fun LauncherScreen(
                 badgeCount = badgeCount,
                 onLaunch = onLaunch,
                 onShowActions = onShowActions,
+                enter = enter,
                 appRowModifier = { result ->
                     Modifier.onGloballyPositioned { coordinates ->
                         appRowOffsets[result.id] = coordinates.positionInParent().y.toInt()
@@ -295,6 +302,7 @@ fun LauncherScreen(
                 badgeCount = badgeCount,
                 onLaunch = onLaunch,
                 onShowActions = onShowActions,
+                placement = placement,
             )
         }
     }
@@ -308,9 +316,9 @@ private fun ColumnScope.BlankQueryContent(
     badgeCount: (LauncherResult) -> Int,
     onLaunch: (LauncherResult) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
+    enter: V2EnterOnce,
     appRowModifier: (LauncherResult) -> Modifier,
 ) {
-    val enter = rememberV2EnterOnce()
     sections.forEach { section ->
         when (section.kind) {
             ResultSectionKind.Favorites -> {
@@ -370,6 +378,7 @@ private fun ColumnScope.BlankQueryContent(
                         iconStyleKey = iconStyleKey,
                         onLaunch = onLaunch,
                         enter = enter,
+                        enterNamespace = "Suggested",
                     )
                 }
             }
@@ -408,6 +417,7 @@ private fun ColumnScope.TypedQueryContent(
     badgeCount: (LauncherResult) -> Int,
     onLaunch: (LauncherResult) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
+    placement: V2PlacementState,
 ) {
     val web = sections.firstOrNull { section -> section.kind == ResultSectionKind.Web }
         ?.takeIf { section -> section.results.isNotEmpty() }
@@ -446,9 +456,11 @@ private fun ColumnScope.TypedQueryContent(
                     badgeCount = badgeCount(result),
                     onLaunch = onLaunch,
                     onShowActions = onShowActions,
-                    modifier = Modifier.onGloballyPositioned { coordinates ->
-                        rowRects[result.id] = coordinates.boundsInParent()
-                    },
+                    modifier = Modifier
+                        .v2AnimatePlacement(result.id, placement)
+                        .onGloballyPositioned { coordinates ->
+                            rowRects[result.id] = coordinates.boundsInParent()
+                        },
                 )
             }
         }
@@ -469,9 +481,11 @@ private fun ColumnScope.TypedQueryContent(
                     badgeCount = badgeCount(result),
                     onLaunch = onLaunch,
                     onShowActions = onShowActions,
-                    modifier = Modifier.onGloballyPositioned { coordinates ->
-                        rowRects[result.id] = coordinates.boundsInParent()
-                    },
+                    modifier = Modifier
+                        .v2AnimatePlacement(result.id, placement)
+                        .onGloballyPositioned { coordinates ->
+                            rowRects[result.id] = coordinates.boundsInParent()
+                        },
                 )
             }
         }
@@ -498,9 +512,11 @@ private fun ColumnScope.TypedQueryContent(
                         badgeCount = badgeCount(result),
                         onLaunch = onLaunch,
                         onShowActions = onShowActions,
-                        modifier = Modifier.onGloballyPositioned { coordinates ->
-                            rowRects[result.id] = coordinates.boundsInParent()
-                        },
+                        modifier = Modifier
+                            .v2AnimatePlacement(result.id, placement)
+                            .onGloballyPositioned { coordinates ->
+                                rowRects[result.id] = coordinates.boundsInParent()
+                            },
                     )
                 }
             }
@@ -515,6 +531,7 @@ private fun ProductionSuggestedRow(
     iconStyleKey: Any?,
     onLaunch: (LauncherResult) -> Unit,
     enter: V2EnterOnce? = null,
+    enterNamespace: String = "Suggested",
 ) {
     val colors = LauncherTheme.colors
     Row(
@@ -526,7 +543,8 @@ private fun ProductionSuggestedRow(
     ) {
         results.filterIsInstance<AppResult>().forEach { appResult ->
             val enterModifier = if (enter != null) {
-                Modifier.v2ListEnter(index = enter.indexFor("Suggested-" + appResult.id), state = enter.stateFor("Suggested-" + appResult.id))
+                val enterKey = "$enterNamespace-${appResult.id}"
+                Modifier.v2ListEnter(index = enter.indexFor(enterKey), state = enter.stateFor(enterKey))
             } else {
                 Modifier
             }

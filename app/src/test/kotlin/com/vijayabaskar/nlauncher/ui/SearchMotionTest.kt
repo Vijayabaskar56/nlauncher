@@ -1,6 +1,7 @@
 package com.vijayabaskar.nlauncher.ui
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -17,6 +18,8 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.settings.AllAppsLayout
@@ -36,9 +39,15 @@ import com.vijayabaskar.nlauncher.ui.components.V2SheetState
 import com.vijayabaskar.nlauncher.ui.components.rememberV2SheetState
 import com.vijayabaskar.nlauncher.ui.components.V2EnterOnce
 import com.vijayabaskar.nlauncher.ui.components.V2HighlightState
+import com.vijayabaskar.nlauncher.ui.components.V2OverflowAction
+import com.vijayabaskar.nlauncher.ui.components.V2OverflowMenuOverlay
+import com.vijayabaskar.nlauncher.ui.components.V2PlacementState
+import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
+import com.vijayabaskar.nlauncher.ui.components.v2AnimatePlacement
 import com.vijayabaskar.nlauncher.ui.components.rememberV2AZRailState
 import com.vijayabaskar.nlauncher.ui.components.rememberV2HighlightState
 import com.vijayabaskar.nlauncher.ui.components.v2HighlightPlate
+import androidx.compose.runtime.mutableStateListOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -48,6 +57,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import android.provider.Settings
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp-mdpi")
@@ -287,6 +297,167 @@ class SearchMotionTest {
             assertEquals("${app.id} stays settled across recomposition", 1f, enter.fractionOf(app.id), 0.001f)
         }
         assertFalse(enter.fractionOf("setting:alpha") < 1f)
+    }
+
+    @Test
+    fun rerankedRowsSlideFromTheirOldPositionAndRetargetMidFlight() {
+        rule.mainClock.autoAdvance = false
+        val state = V2PlacementState()
+        val order = mutableStateListOf("a", "b")
+        rule.setContent {
+            NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+                Column {
+                    order.forEach { id ->
+                        Box(
+                            Modifier
+                                .size(width = 100.dp, height = 40.dp)
+                                .v2AnimatePlacement(id, state),
+                        )
+                    }
+                }
+            }
+        }
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeByFrame()
+        assertEquals(0f, state.shiftOf("a"), 0.001f)
+
+        rule.runOnIdle { order.reverse() }
+        Snapshot.sendApplyNotifications()
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeByFrame()
+        val start = state.shiftOf("a")
+        assertTrue("a starts translated from its old top position, was $start", start < -30f && start <= 0f)
+
+        rule.mainClock.advanceTimeBy(80)
+        val mid = state.shiftOf("a")
+        assertTrue("a is still sliding toward its new slot, was $mid (start $start)", mid > start && mid < 0f)
+
+        // Re-rank back mid-flight: the shift continues from the current visual position.
+        rule.runOnIdle { order.reverse() }
+        Snapshot.sendApplyNotifications()
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeByFrame()
+        val afterRetarget = state.shiftOf("a")
+        assertTrue(
+            "retarget must start from the current offset, was $afterRetarget (mid $mid)",
+            afterRetarget > 20f && afterRetarget < 60f,
+        )
+        rule.mainClock.advanceTimeBy(1200)
+        assertEquals(0f, state.shiftOf("a"), 0.01f)
+    }
+
+    @Test
+    fun sheetCloseMidOpenContinuesFromCurrentFractionAndFadesScrim() {
+        rule.mainClock.autoAdvance = false
+        var dismissed = false
+        lateinit var state: V2SheetState
+        rule.setContent {
+            NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+                state = rememberV2SheetState()
+                V2BottomSheet(onDismiss = { dismissed = true }, state = state) {
+                    Box(Modifier.size(200.dp, 120.dp))
+                }
+            }
+        }
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeBy(60)
+        val opening = state.visibleFraction
+        assertTrue("sheet is mid-open, was $opening", opening > 0f && opening < 1f)
+
+        state.requestClose()
+        rule.mainClock.advanceTimeByFrame()
+        val caught = state.visibleFraction
+        assertTrue(
+            "close catches the sheet where it is without jumping, was $caught (opening $opening)",
+            caught <= opening + 0.05f && caught >= 0f,
+        )
+        rule.mainClock.advanceTimeBy(400)
+        assertTrue(dismissed)
+        assertEquals(0f, state.visibleFraction, 0.001f)
+    }
+
+    @Test
+    fun typingThenClearingDoesNotReplayTheFirstOpenStagger() {
+        rule.mainClock.autoAdvance = false
+        val query = mutableStateOf("")
+        val enter = V2EnterOnce()
+        val apps = listOf(
+            setting("alpha", "Alpha"),
+            setting("bravo", "Bravo"),
+            setting("charlie", "Charlie"),
+        )
+        val icons = RowIcons(cached = { _, _ -> null }, lastShown = { null }, load = { _, _ -> null })
+        rule.setContent {
+            NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+                LauncherScreen(
+                    query = query.value,
+                    sections = listOf(ResultSection(ResultSectionKind.Applications, apps)),
+                    onQueryChange = { query.value = it },
+                    onLaunch = {},
+                    icons = icons,
+                    iconStyleKey = 0,
+                    onOpenSettings = {},
+                    onShowActions = {},
+                    onClose = {},
+                    enter = enter,
+                )
+            }
+        }
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeBy(1000)
+        assertEquals(1f, enter.fractionOf("Applications-setting:alpha"), 0.001f)
+
+        query.value = "a"
+        Snapshot.sendApplyNotifications()
+        rule.mainClock.advanceTimeByFrame()
+        query.value = ""
+        Snapshot.sendApplyNotifications()
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeBy(16)
+        assertEquals(
+            "clearing the query keeps settled rows instead of replaying the stagger",
+            1f,
+            enter.fractionOf("Applications-setting:alpha"),
+            0.001f,
+        )
+    }
+
+    @Test
+    fun overflowMenuOpensAnchoredAndHonoursAnimationsDisabled() {
+        rule.mainClock.autoAdvance = false
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val resolver = context.contentResolver
+        val previousScale = Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        try {
+            val open = mutableStateOf(false)
+            var settingsClicked = false
+            rule.setContent {
+                NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+                    V2OverflowMenuOverlay(
+                        open = open.value,
+                        anchor = Rect(336f, 837f, 384f, 885f),
+                        actions = listOf(
+                            V2OverflowAction("Settings", V2Glyphs.Settings) { settingsClicked = true },
+                            V2OverflowAction("All apps", V2Glyphs.Grid) {},
+                        ),
+                        onDismiss = { open.value = false },
+                    )
+                }
+            }
+            rule.mainClock.advanceTimeByFrame()
+            rule.runOnIdle { open.value = true }
+            Snapshot.sendApplyNotifications()
+            rule.mainClock.advanceTimeByFrame()
+            rule.mainClock.advanceTimeByFrame()
+            rule.onNodeWithText("Settings").assertExists()
+            rule.onNodeWithText("Settings").performClick()
+            rule.runOnIdle {}
+            assertTrue("action ran on tap", settingsClicked)
+            assertFalse("menu dismisses on action", open.value)
+        } finally {
+            Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, previousScale)
+        }
     }
 
     @Test

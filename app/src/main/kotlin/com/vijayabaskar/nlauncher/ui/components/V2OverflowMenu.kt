@@ -72,6 +72,11 @@ fun V2OverflowMenuOverlay(
     if (!open && !everOpened) return
     val colors = LauncherTheme.colors
     val density = LocalDensity.current
+    val disabled = rememberAnimationsDisabled()
+    val scrimEnter = tween<Float>(if (disabled) 0 else V2Motion.scrimEnterMs, easing = V2Motion.menuEasing)
+    val scrimExit = tween<Float>(if (disabled) 0 else V2Motion.scrimExitMs, easing = V2Motion.menuEasing)
+    val menuEnter = tween<Float>(if (disabled) 0 else V2Motion.menuEnterMs, easing = V2Motion.menuEasing)
+    val menuExit = tween<Float>(if (disabled) 0 else V2Motion.menuExitMs, easing = V2Motion.menuEasing)
     val menuTitle = stringResource(R.string.launcher_more_options)
     val gapPx = with(density) { V2Spacing.overflowMenuAnchorGap.roundToPx() }
     val pillGapPx = with(density) { V2Spacing.overflowMenuGap.roundToPx() }
@@ -92,8 +97,8 @@ fun V2OverflowMenuOverlay(
     ) {
         AnimatedVisibility(
             visible = open,
-            enter = fadeIn(tween(V2Motion.scrimEnterMs, easing = V2Motion.menuEasing)),
-            exit = fadeOut(tween(V2Motion.scrimExitMs, easing = V2Motion.menuEasing)),
+            enter = fadeIn(scrimEnter),
+            exit = fadeOut(scrimExit),
         ) {
             Box(
                 modifier = Modifier
@@ -124,15 +129,15 @@ fun V2OverflowMenuOverlay(
             AnimatedVisibility(
                 visible = open,
                 modifier = Modifier.offset { IntOffset(placement.x, placement.y) },
-                enter = fadeIn(tween(V2Motion.menuEnterMs, easing = V2Motion.menuEasing)) +
+                enter = fadeIn(menuEnter) +
                     scaleIn(
-                        animationSpec = tween(V2Motion.menuEnterMs, easing = V2Motion.menuEasing),
+                        animationSpec = menuEnter,
                         initialScale = V2Motion.menuInitialScale,
                         transformOrigin = transformOrigin,
                     ),
-                exit = fadeOut(tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing)) +
+                exit = fadeOut(menuExit) +
                     scaleOut(
-                        animationSpec = tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing),
+                        animationSpec = menuExit,
                         targetScale = V2Motion.menuInitialScale,
                         transformOrigin = transformOrigin,
                     ),

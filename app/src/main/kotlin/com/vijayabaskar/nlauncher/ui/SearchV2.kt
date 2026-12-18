@@ -46,6 +46,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -618,8 +619,9 @@ internal fun AllAppsScreenV2(
     val descriptions = railJumps.map { jump ->
         jump.letter.first() to stringResource(R.string.launcher_alphabet_rail_description, jump.letter)
     }.toMap()
-    val listEntries = remember(visibleApps) { listEntriesFor(visibleApps) }
-    val gridEntries = remember(visibleApps) { gridEntriesFor(visibleApps) }
+    // Built on first use for the layout showing, so switching or filtering never pays for both.
+    val listEntries by remember(visibleApps) { derivedStateOf { listEntriesFor(visibleApps) } }
+    val gridEntries by remember(visibleApps) { derivedStateOf { gridEntriesFor(visibleApps) } }
     val listState = rememberLazyListState()
     val gridState = rememberLazyListState()
     val scope = rememberCoroutineScope()
