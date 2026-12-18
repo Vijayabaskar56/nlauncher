@@ -15,8 +15,14 @@ screen="$1"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 spec="${V2_SPEC_DIR:-/Users/vijayabaskar/work/design/v2-spec}"
 generated="$root/app/build/outputs/roborazzi/v2/$screen.png"
-reference="$spec/ref/$screen.png"
-nodes="$spec/nodes/$screen.txt"
+# A production render has the design screen's name plus "-production"; it is diffed
+# against that design screen's reference and node dump, with documented omissions visible.
+ref_screen="$screen"
+if [[ "$screen" == *-production && ! -f "$spec/ref/$screen.png" ]]; then
+  ref_screen="${screen%-production}"
+fi
+reference="$spec/ref/$ref_screen.png"
+nodes="$spec/nodes/$ref_screen.txt"
 outdir="$root/build/v2-diff"
 out="$outdir/$screen-diff.png"
 

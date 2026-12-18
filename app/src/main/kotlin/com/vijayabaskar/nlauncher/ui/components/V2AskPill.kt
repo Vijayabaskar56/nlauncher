@@ -10,12 +10,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -55,11 +60,16 @@ fun V2AskPill(
     modifier: Modifier = Modifier,
     mode: V2AskPillMode = V2AskPillMode.Resting,
     query: String = "",
-    placeholder: String = "Search or ask",
+    placeholder: String = "Search",
     actionLabel: String? = null,
     showEnter: Boolean = actionLabel != null,
     onEnterClick: (() -> Unit)? = null,
     onTrailingClick: (() -> Unit)? = null,
+    /** Replaces the decorative mark with a control glyph, such as Settings. */
+    markGlyph: ImageVector? = null,
+    markContentDescription: String? = null,
+    /** The resting trailing glyph, a lens by default; a control slot such as All apps may replace it. */
+    trailingGlyph: ImageVector = V2Glyphs.Mic,
     onMarkClick: (() -> Unit)? = null,
     onPillClick: (() -> Unit)? = null,
     contentDescription: String? = null,
@@ -90,23 +100,14 @@ fun V2AskPill(
     if (contentDescription != null) {
         pillModifier = pillModifier.semantics { this.contentDescription = contentDescription }
     }
-    Row(
-        modifier = pillModifier.padding(start = 22.dp, end = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        val markModifier = Modifier.size(V2Spacing.markSize)
-        Box(
-            modifier = if (onMarkClick != null) {
-                markModifier.clickable(role = Role.Button, onClick = onMarkClick)
-            } else {
-                markModifier.clearAndSetSemantics {}
-            },
-            contentAlignment = Alignment.Center,
+    Box(modifier = pillModifier) {
+        Row(
+            modifier = Modifier.fillMaxSize().padding(start = 22.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            V2AiMark(onInverse = onInverse)
-        }
-        if (onQueryChange != null) {
+            Spacer(Modifier.size(V2Spacing.markSize))
+            if (onQueryChange != null) {
             val fieldColor = when {
                 mode == V2AskPillMode.Typing -> colors.onInverse
                 resting -> colors.text2
@@ -203,7 +204,49 @@ fun V2AskPill(
                 trailingModifier = trailingModifier.semantics { this.contentDescription = trailingContentDescription }
             }
             Box(modifier = trailingModifier, contentAlignment = Alignment.Center) {
-                V2Icon(V2Glyphs.Mic, 22.dp, colors.onInverse)
+                V2Icon(trailingGlyph, 22.dp, colors.onInverse)
+            }
+        }
+        }
+        val markColor = if (resting) colors.text else colors.onInverse
+        if (onMarkClick != null) {
+            // A 48 dp touch target centred on the 18 dp leading glyph without moving the field.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .offset(x = 7.dp)
+                    .size(V2Spacing.touchTarget)
+                    .clip(shape)
+                    .clickable(role = Role.Button, onClick = onMarkClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (markGlyph != null) {
+                    Icon(
+                        imageVector = markGlyph,
+                        contentDescription = markContentDescription,
+                        tint = markColor,
+                        modifier = Modifier.size(V2Spacing.markSize),
+                    )
+                } else {
+                    Box(Modifier.size(V2Spacing.markSize).clearAndSetSemantics {}) {
+                        V2AiMark(onInverse = onInverse)
+                    }
+                }
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 22.dp)
+                    .size(V2Spacing.markSize)
+                    .clearAndSetSemantics {},
+                contentAlignment = Alignment.Center,
+            ) {
+                if (markGlyph != null) {
+                    V2Icon(markGlyph, V2Spacing.markSize, markColor)
+                } else {
+                    V2AiMark(onInverse = onInverse)
+                }
             }
         }
     }

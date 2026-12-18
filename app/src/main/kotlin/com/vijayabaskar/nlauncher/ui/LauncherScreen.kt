@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.hintText
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -77,9 +78,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val AlphabetHintVisibleMs = 600L
-private val SuggestedGap = 4.dp
-private val AppIconSize = 24.dp
-private val SuggestionIconSize = 24.dp
+private val SuggestedGap = V2Spacing.suggestedGap
+private val AppIconSize = V2Spacing.appIcon
+private val SuggestionIconSize = V2Spacing.appIcon
 
 /** Whether the gesture on a result row passed touch slop before lifting. */
 private class DragSlopGuard {
@@ -115,6 +116,11 @@ fun LauncherScreen(
     onShowActions: (LauncherResult) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenAllApps: () -> Unit = {},
+    /** Overrides for screenshot fixtures; production reads the window insets. */
+    statusBarInset: Dp? = null,
+    navigationBarInset: Dp? = null,
+    imeInset: Dp? = null,
     /** How many notifications a row's app is showing; 0 draws no badge. */
     badgeCount: (LauncherResult) -> Int = { 0 },
 ) {
@@ -136,14 +142,16 @@ fun LauncherScreen(
     val launchTarget = launchTarget(topResults)
     val highlighted = highlightedResult(query, topResults)
     val searchLabel = stringResource(R.string.launcher_search_label)
+    val settingsLabel = stringResource(R.string.launcher_settings)
+    val allAppsLabel = stringResource(R.string.launcher_title_all_apps)
     val placeholder = stringResource(R.string.launcher_search_placeholder)
     val actionLabel = enterActionLabel(launchTarget)
     val enterDescription = launchTarget?.let { result -> launchDescription(result) }
 
     val density = LocalDensity.current
-    val statusTop = with(density) { WindowInsets.statusBars.getTop(this).toDp() }
-    val imeBottom = with(density) { WindowInsets.ime.getBottom(this).toDp() }
-    val navBottom = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
+    val statusTop = statusBarInset ?: with(density) { WindowInsets.statusBars.getTop(this).toDp() }
+    val imeBottom = imeInset ?: with(density) { WindowInsets.ime.getBottom(this).toDp() }
+    val navBottom = navigationBarInset ?: with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
     val bottomMargin = maxOf(imeBottom, navBottom)
     val bottomPadding = if (imeBottom > 0.dp) V2Spacing.cardGap else 0.dp
     val pillMode = when {
@@ -209,6 +217,12 @@ fun LauncherScreen(
         onQueryChange = onQueryChange,
         onEnter = { launchTarget?.let(onLaunch) },
         onGo = { launchTarget?.let(onLaunch) },
+        onTrailingClick = if (query.isBlank()) onOpenAllApps else null,
+        markGlyph = V2Glyphs.Settings,
+        markContentDescription = settingsLabel,
+        onMarkClick = onOpenSettings,
+        trailingGlyph = if (query.isBlank()) V2Glyphs.Grid else V2Glyphs.Mic,
+        trailingContentDescription = if (query.isBlank()) allAppsLabel else null,
         fieldModifier = Modifier
             .focusRequester(focusRequester)
             .semantics { hintText = searchLabel },
@@ -453,7 +467,7 @@ private fun ProductionSuggestedRow(
                         load = { sizePx -> icons.load(appResult, sizePx) },
                         cached = { sizePx -> icons.cached(appResult, sizePx) },
                         lastShown = { icons.lastShown(appResult) },
-                        placeholder = { V2Icon(V2Glyphs.Grid, 20.dp, colors.text) },
+                        placeholder = { V2Icon(V2Glyphs.Grid, V2Spacing.leadingGlyph, colors.text) },
                     )
                 },
                 onClick = { onLaunch(appResult) },
@@ -542,8 +556,8 @@ internal fun ProductionRowIcon(
 ) {
     val colors = LauncherTheme.colors
     when (result) {
-        is SettingResult -> V2Icon(SettingGlyphs.forCategory(result.setting.category), 20.dp, colors.text)
-        is CommandResult -> V2Icon(CommandGlyphs.forCommand(result.command), 20.dp, colors.text)
+        is SettingResult -> V2Icon(SettingGlyphs.forCategory(result.setting.category), V2Spacing.leadingGlyph, colors.text)
+        is CommandResult -> V2Icon(CommandGlyphs.forCommand(result.command), V2Spacing.leadingGlyph, colors.text)
         is AppResult, is ShortcutResult -> {
             Box(modifier = Modifier.size(AppIconSize)) {
                 AsyncIcon(
@@ -623,13 +637,13 @@ private fun ProductionAnswerCard(
             kicker = stringResource(R.string.launcher_section_answer),
             trailing = expression,
             uppercaseTrailing = false,
-            leading = { V2Icon(CommandGlyphs.forCommand(command), 18.dp, colors.text2) },
+            leading = { V2Icon(CommandGlyphs.forCommand(command), V2Spacing.answerLeadingGlyph, colors.text2) },
             actions = {
                 V2ActionButton(
                     label = stringResource(R.string.action_copy),
                     onClick = { onLaunch(result) },
                     compact = true,
-                    leading = { V2Icon(V2Glyphs.Copy, 16.dp, colors.onInverse) },
+                    leading = { V2Icon(V2Glyphs.Copy, V2Spacing.actionGlyph, colors.onInverse) },
                 )
             },
         ) {

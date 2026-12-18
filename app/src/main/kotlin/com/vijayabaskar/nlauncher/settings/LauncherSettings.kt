@@ -42,7 +42,7 @@ data class ThemeSettings(
     val customPalettes: List<CustomPalette> = emptyList(),
     /** How much of the wallpaper the launcher panel hides: 0 shows it fully, 1 hides it. */
     val backgroundOpacity: Float = DEFAULT_BACKGROUND_OPACITY,
-    /** Blur applied to the wallpaper behind the panel. 0 turns it off. */
+    /** Blur applied to the wallpaper behind the panel: 0 uses the launcher's default search backdrop blur, a positive value sets the strength. */
     val wallpaperBlurDp: Int = 0,
     /** Base corner radius. Rows, fields and panels scale from it. */
     val cornerRadiusDp: Int = DEFAULT_CORNER_RADIUS_DP,

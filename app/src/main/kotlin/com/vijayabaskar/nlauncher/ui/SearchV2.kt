@@ -11,6 +11,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +25,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.Role
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,10 +46,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
@@ -51,7 +62,6 @@ import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2AZRail
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircle
-import com.vijayabaskar.nlauncher.ui.components.V2AZRail
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
 import com.vijayabaskar.nlauncher.ui.components.V2AskPill
 import com.vijayabaskar.nlauncher.ui.components.V2AskPillMode
@@ -84,6 +94,10 @@ internal fun SearchSurfaceV2(
     onEnter: () -> Unit = {},
     onGo: (() -> Unit)? = null,
     onTrailingClick: (() -> Unit)? = null,
+    markGlyph: ImageVector? = null,
+    markContentDescription: String? = null,
+    onMarkClick: (() -> Unit)? = null,
+    trailingGlyph: ImageVector = V2Glyphs.Mic,
     fieldModifier: Modifier = Modifier,
     enterContentDescription: String? = null,
     trailingContentDescription: String? = null,
@@ -159,6 +173,10 @@ internal fun SearchSurfaceV2(
                 actionLabel = actionLabel,
                 onEnterClick = onEnter,
                 onTrailingClick = onTrailingClick,
+                markGlyph = markGlyph,
+                markContentDescription = markContentDescription,
+                trailingGlyph = trailingGlyph,
+                onMarkClick = onMarkClick,
                 onQueryChange = onQueryChange,
                 onGo = onGo,
                 fieldModifier = fieldModifier,
@@ -188,6 +206,12 @@ internal fun AllAppsSurfaceV2(
     onQueryChange: ((String) -> Unit)? = null,
     fieldModifier: Modifier = Modifier,
     onTrailingClick: (() -> Unit)? = null,
+    markGlyph: ImageVector? = null,
+    markContentDescription: String? = null,
+    onMarkClick: (() -> Unit)? = null,
+    trailingGlyph: ImageVector = V2Glyphs.Mic,
+    trailingContentDescription: String? = null,
+    onPillClick: (() -> Unit)? = null,
     bottomBar: (@Composable BoxScope.() -> Unit)? = null,
     scrollState: ScrollState = rememberScrollState(),
     chips: @Composable () -> Unit,
@@ -264,6 +288,12 @@ internal fun AllAppsSurfaceV2(
                 placeholder = placeholder,
                 onQueryChange = onQueryChange,
                 onTrailingClick = onTrailingClick,
+                markGlyph = markGlyph,
+                markContentDescription = markContentDescription,
+                onMarkClick = onMarkClick,
+                trailingGlyph = trailingGlyph,
+                trailingContentDescription = trailingContentDescription,
+                onPillClick = onPillClick,
                 fieldModifier = fieldModifier,
             )
         }
@@ -292,7 +322,7 @@ internal fun V2QuickActionsRow(
             V2AppCircle(
                 label = action.label,
                 surface = V2AppCircleSurface.Glass,
-                icon = { tint -> V2Icon(action.glyph, 24.dp, tint) },
+                icon = { tint -> V2Icon(action.glyph, V2Spacing.appIcon, tint) },
             )
         }
     }
@@ -306,7 +336,6 @@ data class V2GridApp(
 )
 
 private val GridColumns = 5
-private val GridCellGap = 0.dp
 
 @Composable
 internal fun V2FavouritesCard(
@@ -330,7 +359,7 @@ internal fun V2FavouritesCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(32.dp),
+                    .height(V2Spacing.overviewHeadHeight),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
@@ -364,15 +393,15 @@ internal fun V2FavouritesCard(
                                         label = app.label,
                                         surface = V2AppCircleSurface.OnGlass,
                                         size = V2Spacing.folderCircle,
-                                        iconSize = 20.dp,
+                                        iconSize = V2Spacing.overviewIcon,
                                         compactLabel = true,
-                                        labelGap = 6.dp,
+                                        labelGap = V2Spacing.overviewLabelGap,
                                         onClick = { onAppClick(app) },
                                         icon = { tint ->
                                             if (app.icon != null) {
                                                 app.icon.invoke(tint)
                                             } else if (app.glyph != null) {
-                                                V2Icon(app.glyph, 20.dp, tint)
+                                                V2Icon(app.glyph, V2Spacing.overviewIcon, tint)
                                             }
                                         },
                                     )
@@ -405,7 +434,7 @@ internal fun V2EditTagsButton(
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        V2Icon(V2Glyphs.Edit, 15.dp, colors.text)
+        V2Icon(V2Glyphs.Edit, V2Spacing.editGlyph, colors.text)
     }
 }
 
@@ -418,6 +447,7 @@ internal fun V2FilterChipsRow(
     onEdit: () -> Unit,
     modifier: Modifier = Modifier,
     editDescription: String = "",
+    showEdit: Boolean = true,
 ) {
     Row(
         modifier = modifier
@@ -433,7 +463,7 @@ internal fun V2FilterChipsRow(
                 onClick = { onSelect(index) },
             )
         }
-        V2EditTagsButton(onClick = onEdit, description = editDescription)
+        if (showEdit) V2EditTagsButton(onClick = onEdit, description = editDescription)
     }
 }
 
@@ -473,8 +503,15 @@ internal fun AllAppsScreenV2(
     onShowActions: (LauncherResult) -> Unit,
     onEditTags: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenSettings: (() -> Unit)? = null,
+    onOpenSearch: (() -> Unit)? = null,
+    statusBarInset: Dp? = null,
+    navigationBarInset: Dp? = null,
 ) {
     val colors = LauncherTheme.colors
+    val density = LocalDensity.current
+    val statusTop = statusBarInset ?: with(density) { WindowInsets.statusBars.getTop(this).toDp() }
+    val navBottom = navigationBarInset ?: with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
     val allLabel = stringResource(R.string.launcher_filter_all)
     val editLabel = stringResource(R.string.launcher_edit_tags)
     val labels = listOf(allLabel) + tags
@@ -512,10 +549,21 @@ internal fun AllAppsScreenV2(
         val offset = rowOffsets[result.id] ?: return
         scope.launch { scrollState.scrollTo(offset) }
     }
+    val settingsLabel = stringResource(R.string.launcher_settings)
+    val searchLabel = stringResource(R.string.launcher_search_label)
     AllAppsSurfaceV2(
         title = stringResource(R.string.launcher_title_all_apps),
         countLabel = stringResource(R.string.launcher_all_apps_count, visibleApps.size),
         placeholder = stringResource(R.string.launcher_search_placeholder_all_apps),
+        topInset = statusTop,
+        bottomMargin = navBottom,
+        markGlyph = V2Glyphs.Settings,
+        markContentDescription = settingsLabel,
+        onMarkClick = onOpenSettings,
+        trailingGlyph = V2Glyphs.Search,
+        trailingContentDescription = searchLabel,
+        onTrailingClick = onOpenSearch,
+        onPillClick = onOpenSearch,
         scrollState = scrollState,
         chips = {
             V2FilterChipsRow(
@@ -575,19 +623,54 @@ internal fun SearchTagsScreenV2(
     onLaunch: (LauncherResult) -> Unit,
     onEditTags: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenSettings: (() -> Unit)? = null,
+    onOpenSearch: (() -> Unit)? = null,
+    showEditTags: Boolean = true,
+    query: String = "",
+    onQueryChange: ((String) -> Unit)? = null,
+    statusBarInset: Dp? = null,
+    navigationBarInset: Dp? = null,
+    imeInset: Dp? = null,
 ) {
+    val density = LocalDensity.current
+    val statusTop = statusBarInset ?: with(density) { WindowInsets.statusBars.getTop(this).toDp() }
+    val imeBottom = imeInset ?: with(density) { WindowInsets.ime.getBottom(this).toDp() }
+    val navBottom = navigationBarInset ?: with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
+    val bottomMargin = maxOf(imeBottom, navBottom)
+    val bottomPadding = if (imeBottom > 0.dp) V2Spacing.cardGap else 0.dp
+    val focusRequester = remember { FocusRequester() }
+    val view = LocalView.current
+    val window = LocalActivity.current?.window
+    LaunchedEffect(Unit) {
+        if (onQueryChange == null || view.isInEditMode) return@LaunchedEffect
+        focusRequester.requestFocus()
+        window?.let { WindowCompat.getInsetsController(it, view).show(WindowInsetsCompat.Type.ime()) }
+    }
+    val settingsLabel = stringResource(R.string.launcher_settings)
+    val searchLabel = stringResource(R.string.launcher_search_label)
     val favoritesLabel = stringResource(R.string.launcher_section_favorites)
     val editLabel = stringResource(R.string.launcher_edit_tags)
     val labels = listOf(favoritesLabel) + tagApps.keys
     var selectedIndex by remember { mutableStateOf(0) }
     val shown = if (selectedIndex == 0) favorites else tagApps[labels.getOrNull(selectedIndex)].orEmpty()
+    val pillMode = if (query.isEmpty()) V2AskPillMode.Idle else V2AskPillMode.Typing
     SearchSurfaceV2(
         modifier = modifier,
-        query = "",
-        mode = V2AskPillMode.Idle,
+        query = query,
+        mode = pillMode,
         placeholder = stringResource(R.string.launcher_search_placeholder_tags),
         actionLabel = null,
-        onQueryChange = null,
+        onQueryChange = onQueryChange,
+        fieldModifier = Modifier.focusRequester(focusRequester),
+        markGlyph = V2Glyphs.Settings,
+        markContentDescription = settingsLabel,
+        onMarkClick = onOpenSettings,
+        trailingGlyph = V2Glyphs.Search,
+        trailingContentDescription = searchLabel,
+        onTrailingClick = onOpenSearch,
+        topInset = statusTop,
+        bottomMargin = bottomMargin,
+        bottomPadding = bottomPadding,
     ) {
         V2FavouritesCard(
             kicker = if (selectedIndex == 0) {
@@ -620,6 +703,7 @@ internal fun SearchTagsScreenV2(
             onSelect = { index -> selectedIndex = index },
             onEdit = onEditTags,
             editDescription = editLabel,
+            showEdit = showEditTags,
         )
     }
 }

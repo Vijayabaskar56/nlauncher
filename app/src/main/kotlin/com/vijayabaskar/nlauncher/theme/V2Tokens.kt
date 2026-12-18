@@ -161,6 +161,15 @@ object V2Spacing {
     val letterHeaderHeight = 28.dp
     val letterHeaderStart = 22.dp
     val overviewGap = 14.dp
+    val overviewHeadHeight = 32.dp
+    val overviewIcon = 20.dp
+    val overviewLabelGap = 6.dp
+    val appIcon = 24.dp
+    val leadingGlyph = 20.dp
+    val answerLeadingGlyph = 18.dp
+    val actionGlyph = 16.dp
+    val editGlyph = 15.dp
+    val suggestedGap = 4.dp
 
     val wallpaperDimAlpha = 0.149f
 }
@@ -194,7 +203,7 @@ internal val V2DarkColors = V2ColorSet(
         "v2-glass" to 0x1CFFFFFF,
         "v2-glass-2" to 0x26FFFFFF,
         "v2-glass-line" to 0x2BFFFFFF,
-        "v2-scrim-glass" to 0x73000000,
+        "v2-scrim-glass" to 0xE0000000,
         "v2-wallpaper-dim" to 0x26000000,
         "v2-kbd" to 0xFF000000,
         "v2-key" to 0xFF212121,

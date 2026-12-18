@@ -95,6 +95,9 @@ private const val SETTING_KIND_ORDER = 2
 /** The two top-level launcher surfaces. Settings opens over whichever one is showing. */
 enum class Surface { Home, Search }
 
+/** Which Search surface shows: the search list, the A-Z all-apps browser or the tags overview. */
+enum class SearchPanel { Search, AllApps, Tags }
+
 class LauncherViewModel(application: Application) : AndroidViewModel(application) {
     private val appRepository = AppRepository(application)
     private val settingsRepository: SettingsRepository = DataStoreSettingsRepository.getInstance(application)
@@ -141,6 +144,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** True when the next Search opening slides down from the top; false rises from the bottom. */
     var searchFromTop by mutableStateOf(false)
+        private set
+
+    /** The Search surface showing: the results list, All apps or Tags. */
+    var searchPanel by mutableStateOf(SearchPanel.Search)
         private set
 
     /** The page Home last settled on. */
@@ -285,6 +292,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     private fun openSearch(fromTop: Boolean) {
         searchFromTop = fromTop
+        searchPanel = SearchPanel.Search
         searchOpened = true
         warmSectionsJob?.cancel()
         warmSectionsJob = null
@@ -294,7 +302,23 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** Returns to Home and forgets what was typed. */
     fun closeSearch() {
         surface = Surface.Home
+        searchPanel = SearchPanel.Search
         query = ""
+    }
+
+    /** Opens the A-Z all-apps browser over the Search surface. */
+    fun openAllApps() {
+        searchPanel = SearchPanel.AllApps
+    }
+
+    /** Opens the tags overview over the Search surface. */
+    fun openTags() {
+        searchPanel = SearchPanel.Tags
+    }
+
+    /** Leaves All apps or Tags for the search list. */
+    fun closeSearchPanel() {
+        searchPanel = SearchPanel.Search
     }
 
     /** Starts the search chain once, after Home's first frame. */
