@@ -24,6 +24,9 @@ import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.ui.SearchSurfaceV2
+import com.vijayabaskar.nlauncher.ui.V2FilterChipsRow
+import com.vijayabaskar.nlauncher.ui.V2FavouritesCard
+import com.vijayabaskar.nlauncher.ui.V2GridApp
 import com.vijayabaskar.nlauncher.ui.V2QuickAction
 import com.vijayabaskar.nlauncher.ui.V2QuickActionsRow
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
@@ -308,6 +311,62 @@ fun SearchActionFixture() {
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun SearchTagsFixture() {
+    LaunchTheme {
+        val apps = listOf(
+            V2GridApp("Phone", V2Glyphs.Phone),
+            V2GridApp("Messages", V2Glyphs.Message),
+            V2GridApp("Browser", V2Glyphs.Globe),
+            V2GridApp("Camera", V2Glyphs.Camera),
+            V2GridApp("Mail", V2Glyphs.Mail),
+            V2GridApp("Calendar", V2Glyphs.Calendar),
+            V2GridApp("Notes", V2Glyphs.Note),
+            V2GridApp("Music", V2Glyphs.Music),
+            V2GridApp("Clock", V2Glyphs.Clock),
+            V2GridApp("Files", V2Glyphs.Folder),
+            V2GridApp("Calculator", V2Glyphs.Calculator),
+            V2GridApp("Contacts", V2Glyphs.Contact),
+            V2GridApp("Weather", V2Glyphs.Weather),
+            V2GridApp("Maps", V2Glyphs.Map),
+            V2GridApp("Settings", V2Glyphs.Settings),
+            V2GridApp("Podcasts", V2Glyphs.Podcasts),
+            V2GridApp("Gallery", V2Glyphs.Gallery),
+            V2GridApp("Drive", V2Glyphs.Cloud),
+            V2GridApp("Keep", V2Glyphs.Lightbulb),
+            V2GridApp("Store", V2Glyphs.Store),
+        )
+        SearchSurfaceV2(
+            query = "",
+            mode = V2AskPillMode.Idle,
+            placeholder = "Search apps, actions, tags",
+            actionLabel = null,
+            onQueryChange = null,
+            bottomMargin = 230.dp,
+            keyboard = { V2Keyboard() },
+        ) {
+            V2QuickActionsRow(
+                listOf(
+                    V2QuickAction("Note", V2Glyphs.Note),
+                    V2QuickAction("Scan", V2Glyphs.Scan),
+                    V2QuickAction("Timer", V2Glyphs.Timer),
+                    V2QuickAction("Record", V2Glyphs.Mic),
+                ),
+            )
+            Spacer(Modifier.height(12.dp))
+            V2FavouritesCard(kicker = "Favourites · 20 apps", apps = apps)
+            Spacer(Modifier.height(10.dp))
+            V2FilterChipsRow(
+                labels = listOf("Favourites", "Work", "Games", "Media"),
+                selectedIndex = 0,
+                onSelect = {},
+                onEdit = {},
+                editDescription = "Edit tags",
+            )
         }
     }
 }

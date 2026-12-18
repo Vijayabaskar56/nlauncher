@@ -123,6 +123,18 @@ class V2ScreenshotTest {
     }
 
     @Test
+    fun searchTags() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-tags",
+            wallpaper = true,
+            blurredWallpaper = true,
+        ) {
+            SearchTagsFixture()
+        }
+    }
+
+    @Test
     @Config(qualifiers = "w200dp-h500dp-mdpi")
     fun azRail() {
         V2Screenshot.capture(
