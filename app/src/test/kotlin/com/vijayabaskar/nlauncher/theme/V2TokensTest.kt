@@ -1,6 +1,7 @@
 package com.vijayabaskar.nlauncher.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,6 +50,16 @@ class V2TokensTest {
         assertArgb(0xFF000000, c.kbd)
         assertArgb(0xFF212121, c.key)
         assertArgb(0xFF141414, c.key2)
+    }
+
+    @Test
+    fun theScrimKeepsTextReadableOnAGlassSurfaceOverAWhiteWallpaper() {
+        val c = colors(isDark = true)
+        val overWhite = c.scrimGlass.compositeOver(Color.White)
+        val glassOverWhite = c.glass.compositeOver(overWhite)
+        assertTrue("secondary text on the scrim", contrastRatio(c.text2, overWhite) >= 4.5f)
+        assertTrue("title on glass over the scrim", contrastRatio(c.text, glassOverWhite) >= 4.5f)
+        assertTrue("secondary text on glass over the scrim", contrastRatio(c.text2, glassOverWhite) >= 4.5f)
     }
 
     @Test

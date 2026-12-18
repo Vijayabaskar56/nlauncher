@@ -211,6 +211,7 @@ internal fun AllAppsSurfaceV2(
     onMarkClick: (() -> Unit)? = null,
     trailingGlyph: ImageVector = V2Glyphs.Mic,
     trailingContentDescription: String? = null,
+    onPillClick: (() -> Unit)? = null,
     bottomBar: (@Composable BoxScope.() -> Unit)? = null,
     scrollState: ScrollState = rememberScrollState(),
     chips: @Composable () -> Unit,
@@ -292,6 +293,7 @@ internal fun AllAppsSurfaceV2(
                 onMarkClick = onMarkClick,
                 trailingGlyph = trailingGlyph,
                 trailingContentDescription = trailingContentDescription,
+                onPillClick = onPillClick,
                 fieldModifier = fieldModifier,
             )
         }
@@ -561,6 +563,7 @@ internal fun AllAppsScreenV2(
         trailingGlyph = V2Glyphs.Search,
         trailingContentDescription = searchLabel,
         onTrailingClick = onOpenSearch,
+        onPillClick = onOpenSearch,
         scrollState = scrollState,
         chips = {
             V2FilterChipsRow(

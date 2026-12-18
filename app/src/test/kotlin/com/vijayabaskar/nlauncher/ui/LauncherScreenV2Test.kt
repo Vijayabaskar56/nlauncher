@@ -76,6 +76,7 @@ class LauncherScreenV2Test {
             }
         }
         rule.onNodeWithText("Applications").assertExists()
+        rule.onAllNodesWithText("Search or ask").assertCountEquals(0)
         rule.onNode(
             SemanticsMatcher("field has a search hint") { node ->
                 node.config.contains(SemanticsProperties.HintText)
