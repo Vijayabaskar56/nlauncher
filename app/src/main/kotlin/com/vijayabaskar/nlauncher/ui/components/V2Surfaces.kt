@@ -99,6 +99,7 @@ fun V2AnswerCard(
     kicker: String = "Answer",
     trailing: String? = null,
     trailingColor: Color = LauncherTheme.colors.text2,
+    uppercaseTrailing: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
@@ -114,6 +115,7 @@ fun V2AnswerCard(
                 trailing = trailing,
                 trailingColor = trailingColor,
                 heading = true,
+                uppercaseTrailing = uppercaseTrailing,
                 glyph = leading ?: { V2AiMark() },
             )
             content()

@@ -45,14 +45,14 @@ private fun GlyphIcon(glyph: ImageVector, size: Dp, modifier: Modifier = Modifie
     Box(
         modifier = modifier
             .size(size)
-            .clip(LauncherTheme.shapes.chip)
-            .background(colors.surfaceVariant),
+            .clip(LauncherTheme.shapes.pill)
+            .background(colors.glass2),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = glyph,
             contentDescription = null,
-            tint = colors.textSecondary,
+            tint = colors.text,
             modifier = Modifier.size(GlyphSize),
         )
     }

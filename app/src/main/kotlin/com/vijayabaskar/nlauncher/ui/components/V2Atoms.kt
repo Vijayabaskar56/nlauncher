@@ -110,6 +110,7 @@ fun V2SectionLabelRow(
     title: String,
     modifier: Modifier = Modifier,
     meta: String? = null,
+    drawnTitle: String = title,
     tone: V2SectionTone = V2SectionTone.Launcher,
 ) {
     val colors = LauncherTheme.colors
@@ -126,7 +127,7 @@ fun V2SectionLabelRow(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
-            text = title.uppercase(),
+            text = drawnTitle.uppercase(),
             style = typography.section,
             color = color,
             maxLines = 1,
@@ -429,6 +430,7 @@ fun V2CardHead(
     trailing: String? = null,
     trailingColor: Color = LauncherTheme.colors.text2,
     heading: Boolean = false,
+    uppercaseTrailing: Boolean = true,
     glyph: @Composable () -> Unit = { V2AiMark() },
 ) {
     val colors = LauncherTheme.colors
@@ -451,7 +453,7 @@ fun V2CardHead(
         if (trailing != null) {
             Spacer(Modifier.weight(1f))
             Text(
-                text = trailing.uppercase(),
+                text = if (uppercaseTrailing) trailing.uppercase() else trailing,
                 style = LauncherTheme.typography.section,
                 color = trailingColor,
                 maxLines = 1,

@@ -19,26 +19,39 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
+import com.vijayabaskar.nlauncher.ui.components.V2AZRail
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircle
+import com.vijayabaskar.nlauncher.ui.components.V2AZRail
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
 import com.vijayabaskar.nlauncher.ui.components.V2AskPill
 import com.vijayabaskar.nlauncher.ui.components.V2AskPillMode
@@ -48,7 +61,9 @@ import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2PageTitle
 import com.vijayabaskar.nlauncher.ui.components.V2SegmentedControl
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.launch
 
 private val ListMargin = V2Spacing.listMargin
 private val StatusInsetDefault = V2Spacing.statusBarHeight
@@ -60,6 +75,7 @@ private val StatusInsetDefault = V2Spacing.statusBarHeight
  */
 @Composable
 internal fun SearchSurfaceV2(
+    modifier: Modifier = Modifier,
     query: String,
     mode: V2AskPillMode,
     placeholder: String,
@@ -77,13 +93,13 @@ internal fun SearchSurfaceV2(
     railWidth: Dp = 0.dp,
     autoScrollKey: Any? = null,
     scrollToBottom: Boolean = false,
+    scrollState: ScrollState = rememberScrollState(),
     keyboard: (@Composable () -> Unit)? = null,
     bottomBar: (@Composable BoxScope.() -> Unit)? = null,
     rail: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LauncherTheme.colors
-    val scrollState = rememberScrollState()
     if (autoScrollKey != null) {
         LaunchedEffect(autoScrollKey, scrollToBottom) {
             snapshotFlow { scrollState.maxValue }.collectLatest { max ->
@@ -92,7 +108,7 @@ internal fun SearchSurfaceV2(
         }
     }
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .background(colors.scrimGlass),
     ) {
@@ -173,13 +189,13 @@ internal fun AllAppsSurfaceV2(
     fieldModifier: Modifier = Modifier,
     onTrailingClick: (() -> Unit)? = null,
     bottomBar: (@Composable BoxScope.() -> Unit)? = null,
+    scrollState: ScrollState = rememberScrollState(),
     chips: @Composable () -> Unit,
     rail: @Composable () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
-    val scrollState = rememberScrollState()
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -434,6 +450,172 @@ internal fun V2LetterHeader(letter: String, modifier: Modifier = Modifier) {
             style = LauncherTheme.typography.section,
             color = colors.text2,
             maxLines = 1,
+        )
+    }
+}
+
+/**
+ * The real All apps surface: the apps in the Applications section grouped under A-Z letter
+ * headings, filterable by the user's tags, with the A-Z rail jumping to each present letter.
+ */
+@Composable
+internal fun AllAppsScreenV2(
+    apps: List<LauncherResult>,
+    tags: List<String>,
+    appTags: Map<String, List<String>>,
+    icons: RowIcons,
+    iconStyleKey: Any?,
+    badgeCount: (LauncherResult) -> Int,
+    onLaunch: (LauncherResult) -> Unit,
+    onShowActions: (LauncherResult) -> Unit,
+    onEditTags: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LauncherTheme.colors
+    val allLabel = stringResource(R.string.launcher_filter_all)
+    val editLabel = stringResource(R.string.launcher_edit_tags)
+    val labels = listOf(allLabel) + tags
+    var selectedIndex by remember { mutableStateOf(0) }
+    val selectedTag = labels.getOrNull(selectedIndex) ?: allLabel
+    val visibleApps = remember(apps, appTags, selectedTag, allLabel) {
+        val sorted = apps.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER, LauncherResult::title))
+        if (selectedTag == allLabel) sorted else sorted.filter { result ->
+            appTags[(result as? AppResult)?.app?.id].orEmpty().any { tag ->
+                tag.equals(selectedTag, ignoreCase = true)
+            }
+        }
+    }
+    val railJumps = remember(visibleApps) { alphabetJumps(visibleApps.map(LauncherResult::title)) }
+    val descriptions = railJumps.map { jump ->
+        jump.letter.first() to stringResource(R.string.launcher_alphabet_rail_description, jump.letter)
+    }.toMap()
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val rowOffsets = remember { mutableStateMapOf<String, Int>() }
+    var railHint by remember { mutableStateOf<String?>(null) }
+    var railTouching by remember { mutableStateOf(false) }
+    LaunchedEffect(railTouching, railHint) {
+        if (!railTouching && railHint != null) {
+            delay(600L)
+            railHint = null
+        }
+    }
+    fun selectRail(letter: Char) {
+        railHint = letter.toString()
+        val jump = railJumps.firstOrNull { jump ->
+            jump.letter.firstOrNull()?.uppercaseChar() == letter.uppercaseChar()
+        } ?: return
+        val result = visibleApps.getOrNull(jump.rowIndex) ?: return
+        val offset = rowOffsets[result.id] ?: return
+        scope.launch { scrollState.scrollTo(offset) }
+    }
+    AllAppsSurfaceV2(
+        title = stringResource(R.string.launcher_title_all_apps),
+        countLabel = stringResource(R.string.launcher_all_apps_count, visibleApps.size),
+        placeholder = stringResource(R.string.launcher_search_placeholder_all_apps),
+        scrollState = scrollState,
+        chips = {
+            V2FilterChipsRow(
+                labels = labels,
+                selectedIndex = selectedIndex,
+                onSelect = { index -> selectedIndex = index },
+                onEdit = onEditTags,
+                editDescription = editLabel,
+            )
+        },
+        rail = {
+            V2AZRail(
+                activeLetter = railHint?.firstOrNull(),
+                showBubble = railHint != null,
+                letters = railJumps.map { jump -> jump.letter.first() },
+                letterDescription = { letter -> descriptions[letter].orEmpty() },
+                onSelect = ::selectRail,
+                onTouchChange = { touching -> railTouching = touching },
+            )
+        },
+    ) {
+        var currentLetter: String? = null
+        visibleApps.forEach { result ->
+            val letter = alphabetRailLetter(result.title)
+            if (letter != currentLetter) {
+                currentLetter = letter
+                V2LetterHeader(letter)
+            }
+            ProductionResultRow(
+                result = result,
+                isHighlighted = false,
+                topHit = false,
+                icons = icons,
+                iconStyleKey = iconStyleKey,
+                badgeCount = badgeCount(result),
+                onLaunch = onLaunch,
+                onShowActions = onShowActions,
+                modifier = Modifier.onGloballyPositioned { coordinates ->
+                    rowOffsets[result.id] = coordinates.positionInParent().y.toInt()
+                },
+            )
+        }
+    }
+}
+
+/**
+ * The real tags overview: the user's favourite apps (or one tag's apps) as circles in a glass
+ * card, with the filter chips row built from Favourites and the app's existing tags.
+ */
+@Composable
+internal fun SearchTagsScreenV2(
+    favorites: List<LauncherResult>,
+    tagApps: Map<String, List<LauncherResult>>,
+    icons: RowIcons,
+    iconStyleKey: Any?,
+    badgeCount: (LauncherResult) -> Int,
+    onLaunch: (LauncherResult) -> Unit,
+    onEditTags: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val favoritesLabel = stringResource(R.string.launcher_section_favorites)
+    val editLabel = stringResource(R.string.launcher_edit_tags)
+    val labels = listOf(favoritesLabel) + tagApps.keys
+    var selectedIndex by remember { mutableStateOf(0) }
+    val shown = if (selectedIndex == 0) favorites else tagApps[labels.getOrNull(selectedIndex)].orEmpty()
+    SearchSurfaceV2(
+        modifier = modifier,
+        query = "",
+        mode = V2AskPillMode.Idle,
+        placeholder = stringResource(R.string.launcher_search_placeholder_tags),
+        actionLabel = null,
+        onQueryChange = null,
+    ) {
+        V2FavouritesCard(
+            kicker = if (selectedIndex == 0) {
+                stringResource(R.string.launcher_favourites_card, shown.size)
+            } else {
+                "${labels[selectedIndex]} · ${shown.size}"
+            },
+            apps = shown.map { result ->
+                V2GridApp(
+                    label = result.title,
+                    icon = {
+                        ProductionRowIcon(
+                            result = result,
+                            icons = icons,
+                            iconStyleKey = iconStyleKey,
+                            badgeCount = badgeCount(result),
+                        )
+                    },
+                )
+            },
+            onAppClick = { app ->
+                shown.firstOrNull { it.title == app.label }?.let(onLaunch)
+            },
+        )
+        Spacer(Modifier.height(V2Spacing.searchGap))
+        V2FilterChipsRow(
+            labels = labels,
+            selectedIndex = selectedIndex,
+            onSelect = { index -> selectedIndex = index },
+            onEdit = onEditTags,
+            editDescription = editLabel,
         )
     }
 }

@@ -40,6 +40,7 @@ import com.vijayabaskar.nlauncher.theme.LauncherMotion
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.SystemBarsEffect
+import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.theme.LocalBackdropBlurred
 import com.vijayabaskar.nlauncher.theme.WallpaperBlurEffect
 import com.vijayabaskar.nlauncher.ui.AppCustomizeSheet
@@ -148,7 +149,10 @@ class LauncherActivity : ComponentActivity() {
                                 Surface.Search -> {
                                     val blurred = WallpaperBlurEffect(settings.theme.wallpaperBlurDp)
                                     CompositionLocalProvider(LocalBackdropBlurred provides blurred) {
-                                        Launcher(viewModel, settings)
+                                        NLauncherTheme(settings.theme, surface = V2Surface.Launcher) {
+                                            SystemBarsEffect()
+                                            Launcher(viewModel, settings)
+                                        }
                                     }
                                 }
                             }
