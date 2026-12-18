@@ -3,6 +3,8 @@ package com.vijayabaskar.nlauncher.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -22,13 +24,24 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -100,6 +113,7 @@ fun V2AnswerCard(
                 kicker = kicker,
                 trailing = trailing,
                 trailingColor = trailingColor,
+                heading = true,
                 glyph = leading ?: { V2AiMark() },
             )
             content()
@@ -111,6 +125,37 @@ fun V2AnswerCard(
                 )
             }
         }
+    }
+}
+
+/** The big figure row of an answer card: "=" in Space Grotesk beside the Doto value. */
+@Composable
+fun V2AnswerFigureRow(
+    value: String,
+    modifier: Modifier = Modifier,
+    equals: String = "=",
+) {
+    val colors = LauncherTheme.colors
+    val typography = LauncherTheme.typography
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.End,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = equals,
+            style = typography.answerEquals,
+            color = colors.text2,
+            maxLines = 1,
+        )
+        Spacer(Modifier.width(14.dp))
+        Text(
+            text = value,
+            style = typography.answerValue,
+            color = colors.text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -135,6 +180,8 @@ fun V2AppCircle(
     iconSize: Dp = 24.dp,
     selected: Boolean = false,
     showLabel: Boolean = label != null,
+    compactLabel: Boolean = false,
+    labelGap: Dp = 8.dp,
     onClick: (() -> Unit)? = null,
     icon: @Composable (Color) -> Unit,
 ) {
@@ -158,10 +205,10 @@ fun V2AppCircle(
             Box(Modifier.size(iconSize), contentAlignment = Alignment.Center) { icon(glyphTint) }
         }
         if (showLabel && label != null) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(labelGap))
             Text(
                 text = label,
-                style = LauncherTheme.typography.iconLabel,
+                style = if (compactLabel) LauncherTheme.typography.smallLabel else LauncherTheme.typography.iconLabel,
                 color = if (selected) colors.text else colors.text2,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -390,56 +437,114 @@ fun V2EditBar(
     }
 }
 
-/** The A-Z index rail with an optional 56 dp letter bubble beside the active letter. */
+/**
+ * The A-Z index rail with an optional 56 dp letter bubble beside the active letter. Touching the
+ * rail reports the letter under the finger and, when [letterDescription] is given, every letter is
+ * its own accessibility button.
+ */
 @Composable
 fun V2AZRail(
-    activeLetter: Char,
+    activeLetter: Char?,
     modifier: Modifier = Modifier,
     showBubble: Boolean = false,
     letters: List<Char> = ('A'..'Z').toList(),
+    letterDescription: ((Char) -> String)? = null,
     onSelect: (Char) -> Unit = {},
+    onTouchChange: ((Boolean) -> Unit)? = null,
 ) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
     val itemHeight = 13.dp
     val gap = 1.dp
     val bubbleSize = 56.dp
-    val activeIndex = letters.indexOf(activeLetter.uppercase().first()).coerceAtLeast(0)
+    val active = activeLetter?.uppercaseChar()
+    val activeIndex = letters.indexOfFirst { letter -> letter.uppercaseChar() == active }
     val railHeight = itemHeight * letters.size + gap * (letters.size - 1).coerceAtLeast(0)
-    val bubbleOffset = itemHeight * activeIndex + gap * activeIndex - (bubbleSize - itemHeight) / 2
+    val bubbleOffset = if (activeIndex >= 0) {
+        itemHeight * activeIndex + gap * activeIndex - (bubbleSize - itemHeight) / 2
+    } else {
+        0.dp
+    }
     Box(modifier = modifier.width(90.dp).height(railHeight)) {
-        if (showBubble) {
+        if (showBubble && active != null) {
             Box(
                 modifier = Modifier
                     .offset(y = bubbleOffset)
                     .size(bubbleSize)
-                    .background(colors.glass2, LauncherTheme.shapes.pill),
+                    .background(colors.glass2, LauncherTheme.shapes.pill)
+                    .clearAndSetSemantics {},
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = activeLetter.uppercase(),
+                    text = active.toString(),
                     style = typography.compactFigure,
                     color = colors.text,
                     maxLines = 1,
                 )
             }
         }
+        var railHeightPx by remember { mutableIntStateOf(0) }
+        val currentOnSelect by rememberUpdatedState(onSelect)
+        val currentOnTouchChange by rememberUpdatedState(onTouchChange)
+        var columnModifier = Modifier
+            .align(Alignment.TopEnd)
+            .width(20.dp)
+            .height(railHeight)
+        if (onTouchChange != null) {
+            columnModifier = columnModifier
+                .onSizeChanged { size -> railHeightPx = size.height }
+                .pointerInput(letters) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        var lastPicked = -1
+                        fun pickAt(y: Float) {
+                            if (railHeightPx <= 0 || letters.isEmpty()) return
+                            val index = ((y / railHeightPx) * letters.size).toInt().coerceIn(0, letters.size - 1)
+                            if (index == lastPicked) return
+                            lastPicked = index
+                            currentOnSelect(letters[index])
+                        }
+                        currentOnTouchChange?.invoke(true)
+                        pickAt(down.position.y)
+                        try {
+                            while (true) {
+                                val event = awaitPointerEvent()
+                                val change = event.changes.firstOrNull { pointer -> pointer.id == down.id } ?: break
+                                if (!change.pressed) break
+                                pickAt(change.position.y)
+                                change.consume()
+                            }
+                        } finally {
+                            currentOnTouchChange?.invoke(false)
+                        }
+                    }
+                }
+        }
         Column(
-            modifier = Modifier.align(Alignment.TopEnd).width(20.dp),
+            modifier = columnModifier,
             verticalArrangement = Arrangement.spacedBy(gap),
         ) {
             letters.forEach { letter ->
-                val active = letter.uppercaseChar() == activeLetter.uppercaseChar()
-                Box(
-                    modifier = Modifier
-                        .size(width = 20.dp, height = itemHeight)
-                        .clickable(role = Role.Button, onClick = { onSelect(letter) }),
-                    contentAlignment = Alignment.Center,
-                ) {
+                val isActive = active != null && letter.uppercaseChar() == active
+                val description = letterDescription?.invoke(letter)
+                var itemModifier = Modifier.size(width = 20.dp, height = itemHeight)
+                itemModifier = if (description != null) {
+                    itemModifier.clearAndSetSemantics {
+                        contentDescription = description
+                        role = Role.Button
+                        onClick(label = description) {
+                            currentOnSelect(letter)
+                            true
+                        }
+                    }
+                } else {
+                    itemModifier.clickable(role = Role.Button, onClick = { currentOnSelect(letter) })
+                }
+                Box(modifier = itemModifier, contentAlignment = Alignment.Center) {
                     Text(
                         text = letter.uppercase(),
                         style = typography.railLetter,
-                        color = if (active) colors.accent else colors.text2,
+                        color = if (isActive) colors.accent else colors.text2,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
                     )

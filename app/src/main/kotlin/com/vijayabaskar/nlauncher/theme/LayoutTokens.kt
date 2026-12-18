@@ -67,6 +67,10 @@ private const val WIDGET_TITLE_TEXT_SP = 24f
 private const val WIDGET_TITLE_LINE_HEIGHT_SP = 31f
 private const val SMALL_TITLE_TEXT_SP = 20f
 private const val SMALL_TITLE_LINE_HEIGHT_SP = 26f
+private const val ANSWER_EQUALS_TEXT_SP = 40f
+private const val ANSWER_EQUALS_LINE_HEIGHT_SP = 51f
+private const val DRAFT_BODY_TEXT_SP = 16f
+private const val DRAFT_BODY_LINE_HEIGHT_SP = 22.4f
 private const val ANSWER_VALUE_TEXT_SP = 60f
 private const val ANSWER_VALUE_LINE_HEIGHT_SP = 72f
 private const val ANSWER_VALUE_TRACKING_SP = -1f
@@ -148,6 +152,7 @@ internal fun shapesFor(cornerRadiusDp: Int): LauncherShapes {
     val widget = radius(32)
     val card = radius(28)
     val group = radius(24)
+    val bubble = radius(20)
     val row = radius(18)
     val key = radius(8)
     val hint = radius(6)
@@ -155,6 +160,7 @@ internal fun shapesFor(cornerRadiusDp: Int): LauncherShapes {
         widget = RoundedCornerShape(widget),
         card = RoundedCornerShape(card),
         group = RoundedCornerShape(group),
+        bubble = RoundedCornerShape(bubble),
         panel = RoundedCornerShape(group),
         row = RoundedCornerShape(row),
         key = RoundedCornerShape(key),
@@ -236,6 +242,8 @@ internal fun typographyFor(font: FontChoice, textScale: Float): LauncherTypograp
         cardHeader = serif(CARD_HEADER_TEXT_SP, CARD_HEADER_LINE_HEIGHT_SP),
         widgetTitle = serif(WIDGET_TITLE_TEXT_SP, WIDGET_TITLE_LINE_HEIGHT_SP),
         smallTitle = serif(SMALL_TITLE_TEXT_SP, SMALL_TITLE_LINE_HEIGHT_SP),
+        answerEquals = style(ANSWER_EQUALS_TEXT_SP, FontWeight.Normal, ANSWER_EQUALS_LINE_HEIGHT_SP),
+        draftBody = style(DRAFT_BODY_TEXT_SP, FontWeight.Normal, DRAFT_BODY_LINE_HEIGHT_SP),
         answerValue = figure(ANSWER_VALUE_TEXT_SP, ANSWER_VALUE_LINE_HEIGHT_SP, ANSWER_VALUE_TRACKING_SP),
         answerFigure = figure(ANSWER_FIGURE_TEXT_SP, ANSWER_FIGURE_LINE_HEIGHT_SP, ANSWER_FIGURE_TRACKING_SP),
         statusValue = figure(STATUS_VALUE_TEXT_SP, STATUS_VALUE_LINE_HEIGHT_SP),

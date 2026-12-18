@@ -281,6 +281,96 @@ object V2Glyphs {
         moveTo(6f, 4f); lineTo(18f, 4f); lineTo(18f, 8f); lineTo(12f, 12f); lineTo(18f, 16f); lineTo(18f, 20f)
         lineTo(6f, 20f); lineTo(6f, 16f); lineTo(12f, 12f); lineTo(6f, 8f); close()
     }
+
+    val Scan: ImageVector = v2Glyph("scan") {
+        moveTo(4f, 8f); lineTo(4f, 4f); lineTo(8f, 4f)
+        moveTo(16f, 4f); lineTo(20f, 4f); lineTo(20f, 8f)
+        moveTo(20f, 16f); lineTo(20f, 20f); lineTo(16f, 20f)
+        moveTo(8f, 20f); lineTo(4f, 20f); lineTo(4f, 16f)
+        moveTo(8f, 9f); lineTo(10f, 9f); moveTo(14f, 9f); lineTo(16f, 9f)
+        moveTo(8f, 15f); lineTo(10f, 15f); moveTo(14f, 15f); lineTo(16f, 15f)
+        moveTo(10f, 12f); lineTo(14f, 12f)
+    }
+
+    val Camera: ImageVector = v2Glyph("camera") {
+        moveTo(4f, 8f); lineTo(8f, 8f); lineTo(9.5f, 6f); lineTo(14.5f, 6f); lineTo(16f, 8f)
+        lineTo(20f, 8f); lineTo(20f, 18f); lineTo(4f, 18f); close()
+        moveTo(12f, 10f); arcToRelative(3.2f, 3.2f, 0f, true, true, 0f, 6.4f)
+        arcToRelative(3.2f, 3.2f, 0f, true, true, 0f, -6.4f)
+    }
+
+    val Phone: ImageVector = v2Glyph("phone") {
+        moveTo(7f, 4f); lineTo(10f, 4f); lineTo(11f, 9f); lineTo(9f, 10.5f)
+        curveTo(10f, 13.5f, 11.5f, 15f, 14f, 16f)
+        lineTo(15.5f, 14f); lineTo(20f, 15f); lineTo(20f, 18f)
+        curveTo(20f, 19.3f, 19f, 20f, 17.7f, 20f)
+        curveTo(10.5f, 19.7f, 4.3f, 13.5f, 4f, 6.3f)
+        curveTo(4f, 5f, 4.7f, 4f, 6f, 4f); close()
+    }
+
+    val Message: ImageVector = v2Glyph("message") {
+        moveTo(4f, 5f); lineTo(20f, 5f); lineTo(20f, 16f); lineTo(10f, 16f)
+        lineTo(5f, 20f); lineTo(5f, 16f); lineTo(4f, 16f); close()
+        moveTo(8f, 10.5f); lineTo(16f, 10.5f)
+    }
+
+    val Music: ImageVector = v2Glyph("music") {
+        moveTo(9f, 18f); lineTo(9f, 6f); lineTo(19f, 4f); lineTo(19f, 16f)
+        moveTo(9f, 18f); arcToRelative(2.5f, 2.5f, 0f, true, true, -5f, 0f)
+        arcToRelative(2.5f, 2.5f, 0f, true, true, 5f, 0f)
+        moveTo(19f, 16f); arcToRelative(2.5f, 2.5f, 0f, true, true, -5f, 0f)
+        arcToRelative(2.5f, 2.5f, 0f, true, true, 5f, 0f)
+    }
+
+    val Clock: ImageVector = v2Glyph("clock") {
+        moveTo(12f, 4f); arcToRelative(8f, 8f, 0f, true, true, 0f, 16f)
+        arcToRelative(8f, 8f, 0f, true, true, 0f, -16f)
+        moveTo(12f, 8f); lineTo(12f, 12f); lineTo(15.5f, 14f)
+    }
+
+    val Weather: ImageVector = v2Glyph("weather") {
+        moveTo(7f, 17f); lineTo(17f, 17f)
+        curveTo(20f, 17f, 20f, 12f, 17f, 12f)
+        curveTo(16.8f, 8f, 11.5f, 7.5f, 10f, 10.5f)
+        curveTo(7f, 10f, 5.5f, 15f, 7f, 17f); close()
+        moveTo(17.5f, 7.5f); lineTo(17.5f, 5f)
+        moveTo(20f, 8f); lineTo(21.5f, 6.5f)
+        moveTo(15f, 8f); lineTo(13.5f, 6.5f)
+    }
+
+    val Map: ImageVector = v2Glyph("map") {
+        moveTo(4f, 6.5f); lineTo(9f, 5f); lineTo(15f, 7f); lineTo(20f, 5.5f)
+        lineTo(20f, 17.5f); lineTo(15f, 19f); lineTo(9f, 17f); lineTo(4f, 18.5f); close()
+        moveTo(9f, 5f); lineTo(9f, 17f)
+        moveTo(15f, 7f); lineTo(15f, 19f)
+    }
+
+    val Podcasts: ImageVector = v2Glyph("podcasts") {
+        moveTo(12f, 11f); arcToRelative(2f, 2f, 0f, true, true, 0f, 4f); arcToRelative(2f, 2f, 0f, true, true, 0f, -4f)
+        moveTo(7.5f, 16.5f); arcToRelative(6.5f, 6.5f, 0f, true, true, 9f, 0f)
+        moveTo(5f, 18.5f); arcToRelative(10f, 10f, 0f, true, true, 14f, 0f)
+        moveTo(12f, 15f); lineTo(12f, 20f)
+    }
+
+    val Lightbulb: ImageVector = v2Glyph("lightbulb") {
+        moveTo(8.5f, 15f)
+        curveTo(8.5f, 12.5f, 6.5f, 11.5f, 6.5f, 9f)
+        curveTo(6.5f, 6f, 9f, 4f, 12f, 4f)
+        curveTo(15f, 4f, 17.5f, 6f, 17.5f, 9f)
+        curveTo(17.5f, 11.5f, 15.5f, 12.5f, 15.5f, 15f); close()
+        moveTo(9f, 17.5f); lineTo(15f, 17.5f)
+        moveTo(10.5f, 20f); lineTo(13.5f, 20f)
+    }
+
+    val Store: ImageVector = v2Glyph("store") {
+        moveTo(4f, 9f); lineTo(6f, 4f); lineTo(18f, 4f); lineTo(20f, 9f)
+        curveTo(20f, 11f, 16f, 11f, 16f, 9f)
+        curveTo(16f, 11f, 12f, 11f, 12f, 9f)
+        curveTo(12f, 11f, 8f, 11f, 8f, 9f)
+        curveTo(8f, 11f, 4f, 11f, 4f, 9f); close()
+        moveTo(5f, 11f); lineTo(5f, 20f); lineTo(19f, 20f); lineTo(19f, 11f)
+        moveTo(10f, 20f); lineTo(10f, 15f); lineTo(14f, 15f); lineTo(14f, 20f)
+    }
 }
 
 /** Draws one of the bundled v2 glyphs in [tint]. */

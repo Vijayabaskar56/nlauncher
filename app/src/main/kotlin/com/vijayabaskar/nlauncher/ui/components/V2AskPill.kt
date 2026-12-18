@@ -3,6 +3,9 @@ package com.vijayabaskar.nlauncher.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +22,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -51,8 +59,14 @@ fun V2AskPill(
     actionLabel: String? = null,
     showEnter: Boolean = actionLabel != null,
     onEnterClick: () -> Unit = {},
-    onTrailingClick: () -> Unit = {},
-    onMarkClick: () -> Unit = {},
+    onTrailingClick: (() -> Unit)? = null,
+    onMarkClick: (() -> Unit)? = null,
+    /** When set, the field is a live text input the user can type into. */
+    onQueryChange: ((String) -> Unit)? = null,
+    onGo: (() -> Unit)? = null,
+    fieldModifier: Modifier = Modifier,
+    enterContentDescription: String? = null,
+    trailingContentDescription: String? = null,
 ) {
     val colors = LauncherTheme.colors
     val shapes = LauncherTheme.shapes
@@ -73,41 +87,79 @@ fun V2AskPill(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        val markModifier = Modifier.size(V2Spacing.markSize)
         Box(
-            modifier = Modifier
-                .size(V2Spacing.markSize)
-                .clickable(role = Role.Button, onClick = onMarkClick),
+            modifier = if (onMarkClick != null) {
+                markModifier.clickable(role = Role.Button, onClick = onMarkClick)
+            } else {
+                markModifier.clearAndSetSemantics {}
+            },
             contentAlignment = Alignment.Center,
         ) {
             V2AiMark(onInverse = onInverse)
         }
-        Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            if (mode == V2AskPillMode.Typing) {
-                Text(
-                    text = query,
-                    style = typography.queryActive,
-                    color = colors.onInverse,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false),
-                )
-                Box(
-                    Modifier
-                        .size(width = 2.dp, height = 22.dp)
-                        .background(colors.accent),
-                )
-            } else {
-                Text(
-                    text = placeholder,
-                    style = typography.query,
-                    color = if (resting) colors.text2 else colors.onInverse2,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+        if (onQueryChange != null) {
+            val fieldColor = when {
+                mode == V2AskPillMode.Typing -> colors.onInverse
+                resting -> colors.text2
+                else -> colors.onInverse2
+            }
+            val textStyle = (if (mode == V2AskPillMode.Typing) typography.queryActive else typography.query)
+                .copy(color = fieldColor)
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                modifier = Modifier.weight(1f).then(fieldModifier),
+                singleLine = true,
+                textStyle = textStyle,
+                cursorBrush = SolidColor(colors.accent),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { onGo?.invoke() }),
+                decorationBox = { innerTextField ->
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                        if (query.isEmpty()) {
+                            Text(
+                                text = placeholder,
+                                style = typography.query,
+                                color = fieldColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.clearAndSetSemantics {},
+                            )
+                        }
+                        innerTextField()
+                    }
+                },
+            )
+        } else {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                if (mode == V2AskPillMode.Typing) {
+                    Text(
+                        text = query,
+                        style = typography.queryActive,
+                        color = colors.onInverse,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Box(
+                        Modifier
+                            .size(width = 2.dp, height = 22.dp)
+                            .background(colors.accent),
+                    )
+                } else {
+                    Text(
+                        text = placeholder,
+                        style = typography.query,
+                        color = if (resting) colors.text2 else colors.onInverse2,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
         if (mode == V2AskPillMode.Typing && actionLabel != null) {
@@ -120,25 +172,29 @@ fun V2AskPill(
         }
         val trailingShape = shapes.pill
         if (mode == V2AskPillMode.Typing && showEnter) {
-            Box(
-                modifier = Modifier
-                    .size(V2Spacing.lens)
-                    .clip(trailingShape)
-                    .background(colors.accent)
-                    .clickable(role = Role.Button, onClick = onEnterClick),
-                contentAlignment = Alignment.Center,
-            ) {
+            var enterModifier = Modifier
+                .size(V2Spacing.lens)
+                .clip(trailingShape)
+                .background(colors.accent)
+                .clickable(role = Role.Button, onClick = onEnterClick)
+            if (enterContentDescription != null) {
+                enterModifier = enterModifier.semantics { contentDescription = enterContentDescription }
+            }
+            Box(modifier = enterModifier, contentAlignment = Alignment.Center) {
                 V2Icon(V2Glyphs.Return, 20.dp, colors.onAccent)
             }
         } else {
-            Box(
-                modifier = Modifier
-                    .size(V2Spacing.lens)
-                    .clip(trailingShape)
-                    .then(if (resting) Modifier.background(colors.inverse) else Modifier)
-                    .clickable(role = Role.Button, onClick = onTrailingClick),
-                contentAlignment = Alignment.Center,
-            ) {
+            var trailingModifier = Modifier
+                .size(V2Spacing.lens)
+                .clip(trailingShape)
+                .then(if (resting) Modifier.background(colors.inverse) else Modifier)
+            if (onTrailingClick != null) {
+                trailingModifier = trailingModifier.clickable(role = Role.Button, onClick = onTrailingClick)
+            }
+            if (trailingContentDescription != null) {
+                trailingModifier = trailingModifier.semantics { contentDescription = trailingContentDescription }
+            }
+            Box(modifier = trailingModifier, contentAlignment = Alignment.Center) {
                 V2Icon(V2Glyphs.Mic, 22.dp, colors.onInverse)
             }
         }

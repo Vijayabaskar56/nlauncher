@@ -138,6 +138,8 @@ data class LauncherShapes(
     val widget: CornerBasedShape,
     /** Card and square widget: 28 dp. */
     val card: CornerBasedShape,
+    /** Draft bubble inside an action card: 20 dp. */
+    val bubble: CornerBasedShape,
     /** Brief, settings group, picker plate: 24 dp. */
     val group: CornerBasedShape,
     /** Legacy panel shape: the settings group radius. */
@@ -216,6 +218,10 @@ data class LauncherTypography(
     val widgetTitle: TextStyle,
     /** A title in a small tile: Instrument Serif 20. */
     val smallTitle: TextStyle,
+    /** The "=" beside a calculator answer: Space Grotesk 40 normal. */
+    val answerEquals: TextStyle,
+    /** A message draft line: Space Grotesk 16 normal, 1.4 line height. */
+    val draftBody: TextStyle,
     /** The value of a calculator answer: Doto 800 60, tracked -1. */
     val answerValue: TextStyle,
     /** A figure inside an answer card: Doto 800 44, tracked -1. */

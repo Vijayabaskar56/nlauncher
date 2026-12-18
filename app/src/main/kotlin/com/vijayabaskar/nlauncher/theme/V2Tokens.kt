@@ -82,6 +82,13 @@ object V2Spacing {
     val sliderDotHeight = 8.dp
     val sliderDotGap = 2.dp
     val hairline = 1.dp
+    val searchGap = 10.dp
+    val stackGap = 8.dp
+    val cardGap = 12.dp
+    val quickActionInset = 6.dp
+    val navBarHeight = 26.dp
+    val gestureHandleWidth = 108.dp
+    val gestureHandleHeight = 4.dp
 
     val wallpaperDimAlpha = 0.149f
 }
