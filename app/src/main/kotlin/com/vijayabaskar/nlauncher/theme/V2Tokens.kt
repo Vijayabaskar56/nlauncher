@@ -164,7 +164,7 @@ internal val V2DarkColors = V2ColorSet(
         "v2-glass" to 0x1CFFFFFF,
         "v2-glass-2" to 0x26FFFFFF,
         "v2-glass-line" to 0x2BFFFFFF,
-        "v2-scrim-glass" to 0x73000000,
+        "v2-scrim-glass" to 0xE0000000,
         "v2-wallpaper-dim" to 0x26000000,
         "v2-kbd" to 0xFF000000,
         "v2-key" to 0xFF212121,

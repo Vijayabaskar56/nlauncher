@@ -18,6 +18,14 @@ import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import java.util.function.Consumer
 
 /**
+ * The blur radius the Search backdrop asks for: the design's [V2Blur.backdrop] while the
+ * wallpaper-blur setting is at its default 0, otherwise the user's chosen strength (clamped to
+ * [ThemeSettings.MAX_WALLPAPER_BLUR_DP]).
+ */
+fun searchBackdropBlurDp(configuredDp: Int): Int =
+    if (configuredDp <= 0) V2Blur.backdrop else configuredDp.coerceIn(1, ThemeSettings.MAX_WALLPAPER_BLUR_DP)
+
+/**
  * Blurs what is behind the launcher window, which on the Home screen is the wallpaper, by
  * [radiusDp] (clamped to [ThemeSettings.MAX_WALLPAPER_BLUR_DP]). Does nothing before Android 12,
  * at radius 0, or while the device has cross-window blur turned off (unsupported GPU, battery

@@ -44,7 +44,7 @@ class V2TokensTest {
         assertArgb(0x1CFFFFFF, c.glass)
         assertArgb(0x26FFFFFF, c.glass2)
         assertArgb(0x2BFFFFFF, c.glassLine)
-        assertArgb(0x73000000, c.scrimGlass)
+        assertArgb(0xE0000000, c.scrimGlass)
         assertArgb(0x26000000, c.wallpaperDim)
         assertArgb(0xFF000000, c.kbd)
         assertArgb(0xFF212121, c.key)
