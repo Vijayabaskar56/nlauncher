@@ -103,6 +103,7 @@ import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherMotion
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.theme.glass
 import com.vijayabaskar.nlauncher.ui.GlyphSize
 import com.vijayabaskar.nlauncher.ui.LauncherGlyphs
@@ -1212,7 +1213,7 @@ private val previewHomeIcons = HomeIcons(
 @Composable
 private fun HomePreview(mode: ThemeMode, openFolderId: String? = null) {
     val home = previewHomeSettings()
-    NLauncherTheme(ThemeSettings(mode = mode)) {
+    NLauncherTheme(ThemeSettings(mode = mode), surface = V2Surface.Launcher) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
