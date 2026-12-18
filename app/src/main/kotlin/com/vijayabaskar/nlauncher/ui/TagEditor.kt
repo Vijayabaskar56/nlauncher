@@ -47,6 +47,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.ui.components.v2PressScale
+import com.vijayabaskar.nlauncher.ui.components.v2RiseIn
 
 private val EditorPadding = 16.dp
 private val EditorGap = 12.dp
@@ -96,6 +98,7 @@ internal fun TagEditorContent(
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .v2RiseIn()
             .padding(horizontal = EditorPadding)
             .padding(bottom = EditorPadding),
     ) {
@@ -254,6 +257,7 @@ private fun EditorButton(text: String, isPrimary: Boolean, onClick: () -> Unit) 
                     Modifier.border(ChipOutlineWidth, colors.separator, LauncherTheme.shapes.field)
                 },
             )
+            .v2PressScale()
             .clickable(
                 interactionSource = null,
                 // The selection fill would hide the inverse fill, so the primary button darkens instead.

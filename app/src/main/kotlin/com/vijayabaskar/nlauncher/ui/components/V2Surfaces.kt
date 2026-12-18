@@ -157,6 +157,7 @@ fun V2AnswerFigureRow(
             color = colors.text,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.v2AnswerSettle(),
         )
     }
 }
@@ -198,7 +199,11 @@ fun V2AppCircle(
     }
     val glyphTint = if (selected) colors.onInverse else colors.text
     var columnModifier = modifier.width(if (showLabel) size + 8.dp else size)
-    if (onClick != null) columnModifier = columnModifier.clickable(role = Role.Button, onClick = onClick)
+    if (onClick != null) {
+        columnModifier = columnModifier
+            .v2PressScale()
+            .clickable(role = Role.Button, onClick = onClick)
+    }
     Column(modifier = columnModifier, horizontalAlignment = Alignment.CenterHorizontally) {
         var circleModifier = Modifier.size(size).clip(shape).background(fill, shape)
         if (!selected && surface == V2AppCircleSurface.Glass) {

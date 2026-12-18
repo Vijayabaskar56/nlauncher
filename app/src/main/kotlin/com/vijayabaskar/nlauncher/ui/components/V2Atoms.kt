@@ -1,5 +1,7 @@
 package com.vijayabaskar.nlauncher.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,6 +22,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +57,7 @@ import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
+import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import kotlin.math.roundToInt
 
@@ -362,11 +371,47 @@ fun V2Chip(
     val typography = LauncherTheme.typography
     val contentColor = if (selected) colors.onInverse else colors.text2
     val shape = shapes.pill
+    val disabled = rememberAnimationsDisabled()
+    val fill = remember { Animatable(if (selected) 1f else 0f) }
+    LaunchedEffect(selected, disabled) {
+        val target = if (selected) 1f else 0f
+        if (disabled) {
+            fill.snapTo(target)
+        } else {
+            fill.animateTo(target, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
+        }
+    }
     var chipModifier = modifier
         .height(V2Spacing.chipHeight)
         .clip(shape)
-    if (selected) chipModifier = chipModifier.background(colors.inverse) else chipModifier = chipModifier.border(1.dp, colors.line, shape)
-    if (onClick != null) chipModifier = chipModifier.clickable(role = Role.Button, onClick = onClick)
+        .drawBehind {
+            val progress = fill.value
+            val radius = CornerRadius(size.height / 2f)
+            if (progress > 0f) {
+                drawRoundRect(
+                    color = colors.inverse,
+                    topLeft = androidx.compose.ui.geometry.Offset.Zero,
+                    size = Size(size.width, size.height),
+                    cornerRadius = radius,
+                    alpha = progress,
+                )
+            }
+            if (progress < 1f) {
+                drawRoundRect(
+                    color = colors.line,
+                    topLeft = androidx.compose.ui.geometry.Offset(0.5.dp.toPx(), 0.5.dp.toPx()),
+                    size = Size(size.width - 1.dp.toPx(), size.height - 1.dp.toPx()),
+                    cornerRadius = radius,
+                    alpha = 1f - progress,
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+            }
+        }
+    if (onClick != null) {
+        chipModifier = chipModifier
+            .v2PressScale()
+            .clickable(role = Role.Button, onClick = onClick)
+    }
     Row(
         modifier = chipModifier.padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -418,7 +463,10 @@ fun V2ActionButton(
         V2ActionStyle.Secondary -> buttonModifier.border(1.dp, colors.line, shape)
     }
     Row(
-        modifier = buttonModifier.clickable(role = Role.Button, onClick = onClick).padding(horizontal = horizontal),
+        modifier = buttonModifier
+            .v2PressScale()
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = horizontal),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {

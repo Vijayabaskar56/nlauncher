@@ -1,0 +1,239 @@
+package com.vijayabaskar.nlauncher.ui.components
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntOffset
+import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Motion
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+/**
+ * State for [V2BottomSheet]: a spring rise from the bottom edge (slight settle bounce), a faster
+ * ease-out close, and a scrim that fades in and out on its own clock. Every animated value is
+ * read only in graphics/layout lambdas; a drag or a close during the open continues from the
+ * current position.
+ */
+@Stable
+class V2SheetState {
+    internal val visible = Animatable(0f)
+    internal val scrim = Animatable(0f)
+    internal val dragOffset = mutableFloatStateOf(0f)
+    internal var closeRequester: (() -> Unit)? = null
+
+    /** Current open fraction (0 hidden, 1 fully shown); for tests and layout offsets. */
+    val visibleFraction: Float get() = visible.value
+
+    /** Current scrim opacity fraction; for tests and draw lambdas. */
+    val scrimFraction: Float get() = scrim.value
+
+    /** Current extra downward drag offset in pixels; for layout offsets and tests. */
+    val dragPx: Float get() = dragOffset.floatValue
+
+    /** Requests the sheet to play its exit and then call the sheet's dismiss callback. */
+    fun requestClose() {
+        closeRequester?.invoke()
+    }
+
+    internal suspend fun animateIn(disabled: Boolean) {
+        if (disabled) {
+            visible.snapTo(1f)
+            scrim.snapTo(1f)
+            return
+        }
+        coroutineScope {
+            launch {
+                scrim.animateTo(1f, tween(V2Motion.scrimEnterMs, easing = V2Motion.surfaceEasing))
+            }
+            launch {
+                visible.animateTo(
+                    1f,
+                    spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
+                )
+            }
+        }
+    }
+
+    internal suspend fun animateOut(disabled: Boolean) {
+        if (disabled) {
+            visible.snapTo(0f)
+            scrim.snapTo(0f)
+            dragOffset.floatValue = 0f
+            return
+        }
+        coroutineScope {
+            launch {
+                scrim.animateTo(0f, tween(V2Motion.scrimExitMs, easing = V2Motion.surfaceEasing))
+            }
+            launch {
+                visible.animateTo(
+                    0f,
+                    tween(V2Motion.sheetExitMs, easing = V2Motion.sheetEasing),
+                )
+            }
+            launch {
+                if (dragOffset.floatValue != 0f) {
+                    val start = dragOffset.floatValue
+                    animate(
+                        initialValue = start,
+                        targetValue = 0f,
+                        animationSpec = tween(V2Motion.sheetExitMs, easing = V2Motion.sheetEasing),
+                    ) { value, _ ->
+                        dragOffset.floatValue = value
+                    }
+                }
+            }
+        }
+    }
+
+    internal suspend fun settleDrag() {
+        val start = dragOffset.floatValue
+        if (start == 0f) return
+        animate(
+            initialValue = start,
+            targetValue = 0f,
+            animationSpec = V2Motion.dragSettleSpring,
+        ) { value, _ ->
+            dragOffset.floatValue = value
+        }
+    }
+}
+
+@Composable
+fun rememberV2SheetState(): V2SheetState = remember { V2SheetState() }
+
+/**
+ * The launcher's modal bottom sheet: a scrim that fades, a panel that springs from the bottom
+ * edge and leaves in [V2Motion.sheetExitMs], a drag handle that can be pulled down to dismiss,
+ * and Back closing it. [onDismiss] runs once the exit has finished (immediately when animations
+ * are disabled).
+ */
+@Composable
+fun V2BottomSheet(
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    state: V2SheetState = rememberV2SheetState(),
+    dragHandle: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = LauncherTheme.colors
+    val shape = LauncherTheme.shapes.sheet
+    val disabled = rememberAnimationsDisabled()
+    val scope = rememberCoroutineScope()
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+    val currentDisabled by rememberUpdatedState(disabled)
+    val closing = remember { mutableStateOf(false) }
+    val panelHeight = remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(state, currentDisabled) {
+        state.animateIn(currentDisabled)
+    }
+
+    DisposableEffect(state) {
+        state.closeRequester = {
+            if (!closing.value) {
+                closing.value = true
+                scope.launch {
+                    state.animateOut(currentDisabled)
+                    currentOnDismiss()
+                }
+            }
+        }
+        onDispose { state.closeRequester = null }
+    }
+
+    BackHandler { state.requestClose() }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = state.scrim.value }
+                .background(colors.scrim)
+                .clickable(interactionSource = null, indication = null) { state.requestClose() },
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .imePadding()
+                .navigationBarsPadding(),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onSizeChanged { panelHeight.intValue = it.height }
+                    .offset {
+                        val heightPx = panelHeight.intValue.toFloat()
+                        val hidden = (1f - state.visible.value).coerceIn(0f, 1f)
+                        IntOffset(0, (hidden * heightPx + state.dragOffset.floatValue).roundToInt())
+                    }
+                    .clip(shape)
+                    .background(colors.tile)
+                    .pointerInput(state) {
+                        detectVerticalDragGestures(
+                            onVerticalDrag = { change, dragAmount ->
+                                change.consume()
+                                state.dragOffset.floatValue =
+                                    (state.dragOffset.floatValue + dragAmount).coerceAtLeast(0f)
+                            },
+                            onDragEnd = {
+                                val threshold = panelHeight.intValue * 0.2f
+                                if (state.dragOffset.floatValue > threshold) {
+                                    state.requestClose()
+                                } else {
+                                    scope.launch { state.settleDrag() }
+                                }
+                            },
+                            onDragCancel = {
+                                scope.launch { state.settleDrag() }
+                            },
+                        )
+                    },
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    if (dragHandle != null) {
+                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            dragHandle()
+                        }
+                    }
+                    content()
+                }
+            }
+        }
+    }
+}

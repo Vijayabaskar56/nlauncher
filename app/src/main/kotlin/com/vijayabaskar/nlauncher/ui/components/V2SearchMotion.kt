@@ -1,0 +1,276 @@
+package com.vijayabaskar.nlauncher.ui.components
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Motion
+import com.vijayabaskar.nlauncher.theme.V2Radii
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+
+// ---------------------------------------------------------------------------------------------
+// Enter once per open
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Keeps one [V2ListEnterState] per item id for the life of a surface, so a list or grid entrance
+ * runs once when the surface opens (or an item first appears) and never replays on recomposition,
+ * filtering or scrolling an item out of a lazy list and back in. Read [fraction] only inside a
+ * draw/layout lambda or in tests.
+ */
+@Stable
+class V2EnterOnce {
+    private val states = mutableMapOf<Any, V2ListEnterState>()
+    private val indexes = mutableMapOf<Any, Int>()
+
+    fun stateFor(key: Any): V2ListEnterState = states.getOrPut(key) { V2ListEnterState() }
+
+    /** Stable stagger index assigned when the item first appears; capped by the motion token. */
+    fun indexFor(key: Any): Int = indexes.getOrPut(key) { indexes.size }
+
+    fun fractionOf(key: Any): Float = states[key]?.fraction ?: 0f
+}
+
+@Composable
+fun rememberV2EnterOnce(): V2EnterOnce = remember { V2EnterOnce() }
+
+// ---------------------------------------------------------------------------------------------
+// Pop on change (keycap, Enter button)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Pops the element with a short spring when [key] changes non-null, or when it first composes with
+ * a non-null key. The scale is read only in the graphics layer, so no recomposition happens per
+ * frame. Interrupting mid-pop retargets the same [Animatable] from its current value.
+ */
+@Composable
+fun Modifier.v2PopOnChange(
+    key: Any?,
+    enabled: Boolean = true,
+): Modifier {
+    val disabled = rememberAnimationsDisabled()
+    val active = enabled && !disabled && key != null
+    val scale = remember { Animatable(1f) }
+    var lastKey by remember { mutableStateOf<Any?>(null) }
+    LaunchedEffect(key, active) {
+        if (!active) {
+            lastKey = null
+            scale.snapTo(1f)
+            return@LaunchedEffect
+        }
+        if (key == lastKey) return@LaunchedEffect
+        lastKey = key
+        scale.snapTo(0.78f)
+        scale.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+        )
+    }
+    return graphicsLayer {
+        if (active) {
+            scaleX = scale.value
+            scaleY = scale.value
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Moving highlight plate
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Position and opacity of the best-match highlight plate. All four edges animate in layout/draw
+ * phase; a new target retargets the same [Animatable]s from their current values, so an
+ * interrupted move never jumps.
+ */
+@Stable
+class V2HighlightState {
+    private val left = Animatable(0f)
+    private val top = Animatable(0f)
+    private val right = Animatable(0f)
+    private val bottom = Animatable(0f)
+    private val alpha = Animatable(0f)
+
+    val leftValue: Float get() = left.value
+    val topValue: Float get() = top.value
+    val rightValue: Float get() = right.value
+    val bottomValue: Float get() = bottom.value
+    val alphaValue: Float get() = alpha.value
+
+    val bounds: Rect get() = Rect(leftValue, topValue, rightValue, bottomValue)
+
+    internal suspend fun show(
+        target: Rect,
+        animate: Boolean,
+        springSpec: androidx.compose.animation.core.SpringSpec<Float> = highlightSpring,
+    ) {
+        if (!animate) {
+            left.snapTo(target.left)
+            top.snapTo(target.top)
+            right.snapTo(target.right)
+            bottom.snapTo(target.bottom)
+            alpha.snapTo(1f)
+            return
+        }
+        if (alpha.value == 0f) {
+            left.snapTo(target.left)
+            top.snapTo(target.top)
+            right.snapTo(target.right)
+            bottom.snapTo(target.bottom)
+            alpha.animateTo(1f, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
+            return
+        }
+        coroutineScope {
+            launch { left.animateTo(target.left, springSpec) }
+            launch { top.animateTo(target.top, springSpec) }
+            launch { right.animateTo(target.right, springSpec) }
+            launch { bottom.animateTo(target.bottom, springSpec) }
+        }
+    }
+
+    internal suspend fun hide(animate: Boolean = true) {
+        if (!animate) {
+            alpha.snapTo(0f)
+            return
+        }
+        alpha.animateTo(0f, tween(V2Motion.pressDurationMs, easing = V2Motion.pressEasing))
+    }
+
+    companion object {
+        val highlightSpring = spring<Float>(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium)
+    }
+}
+
+@Composable
+fun rememberV2HighlightState(): V2HighlightState = remember { V2HighlightState() }
+
+/**
+ * Draws the moving highlight plate behind the caller's children. The plate uses the glass fill
+ * and hairline of a top-hit row; the corner radius is [V2Radii.row] unless overridden.
+ */
+@Composable
+fun Modifier.v2HighlightPlate(
+    state: V2HighlightState,
+    cornerRadius: Dp = V2Radii.row,
+): Modifier {
+    val colors = LauncherTheme.colors
+    return drawBehind {
+        val alpha = state.alphaValue
+        if (alpha <= 0f) return@drawBehind
+        val left = state.leftValue
+        val top = state.topValue
+        val width = state.rightValue - left
+        val height = state.bottomValue - top
+        if (width <= 0f || height <= 0f) return@drawBehind
+        val radius = CornerRadius(cornerRadius.toPx())
+        val topLeft = androidx.compose.ui.geometry.Offset(left, top)
+        val size = Size(width, height)
+        drawRoundRect(
+            color = colors.glass,
+            topLeft = topLeft,
+            size = size,
+            cornerRadius = radius,
+            alpha = alpha,
+        )
+        drawRoundRect(
+            color = colors.glassLine,
+            topLeft = topLeft,
+            size = size,
+            cornerRadius = radius,
+            alpha = alpha,
+            style = Stroke(width = 1.dp.toPx()),
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Answer value settle
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Settles an answer figure in once when it first appears: fade and a small rise + scale over
+ * [V2Motion.surfaceEnterMs]. It runs only on first composition, never when the value changes while
+ * the user keeps typing, so a long expression does not animate on each keystroke.
+ */
+@Composable
+fun Modifier.v2AnswerSettle(enabled: Boolean = true): Modifier {
+    val disabled = rememberAnimationsDisabled()
+    val active = enabled && !disabled
+    val progress = remember { Animatable(if (active) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        if (!active) {
+            progress.snapTo(1f)
+            return@LaunchedEffect
+        }
+        progress.animateTo(1f, tween(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing))
+    }
+    return graphicsLayer {
+        val p = if (active) progress.value else 1f
+        alpha = p
+        scaleX = 0.96f + 0.04f * p
+        scaleY = 0.96f + 0.04f * p
+        translationY = (1f - p) * 8.dp.toPx()
+    }
+}
+
+/** Wraps content in a box that carries a moving highlight plate; used by tests and screens. */
+@Composable
+fun V2HighlightPlateBox(
+    state: V2HighlightState,
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = V2Radii.row,
+    content: @Composable () -> Unit,
+) {
+    Box(modifier = modifier.v2HighlightPlate(state, cornerRadius), content = { content() })
+}
+
+// ---------------------------------------------------------------------------------------------
+// Rise in (sheet content such as the tag editor)
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * Springs content up into place from [distance] below with a fast fade. Used for content that
+ * replaces the inside of a sheet (the tag editor), so the switch reads as coming from below.
+ */
+@Composable
+fun Modifier.v2RiseIn(
+    enabled: Boolean = true,
+    distance: Dp = 24.dp,
+    springSpec: SpringSpec<Float> = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
+): Modifier {
+    val disabled = rememberAnimationsDisabled()
+    val active = enabled && !disabled
+    val progress = remember { Animatable(if (active) 0f else 1f) }
+    LaunchedEffect(Unit) {
+        if (!active) {
+            progress.snapTo(1f)
+            return@LaunchedEffect
+        }
+        progress.animateTo(1f, springSpec)
+    }
+    return graphicsLayer {
+        val p = if (active) progress.value else 1f
+        alpha = p.coerceIn(0f, 1f)
+        translationY = (1f - p) * distance.toPx()
+    }
+}

@@ -52,6 +52,8 @@ fun V2ResultRow(
     subtitle: String? = null,
     kind: String? = null,
     topHit: Boolean = false,
+    /** Whether this row paints its own top-hit plate; false when a moving plate is drawn around it. */
+    highlight: Boolean = topHit,
     surface: V2ResultSurface = if (LauncherTheme.isLauncher) V2ResultSurface.Glass else V2ResultSurface.Solid,
     showHint: Boolean = topHit,
     glyph: ImageVector? = null,
@@ -65,7 +67,7 @@ fun V2ResultRow(
     var rowModifier = modifier
         .height(V2Spacing.resultRowHeight)
         .clip(shape)
-    if (topHit) {
+    if (highlight) {
         when (surface) {
             V2ResultSurface.Solid -> rowModifier = rowModifier.background(colors.tile2, shape)
             V2ResultSurface.Glass -> rowModifier = rowModifier
@@ -73,7 +75,7 @@ fun V2ResultRow(
                 .border(1.dp, colors.glassLine, shape)
         }
     }
-    if (onClick != null) rowModifier = rowModifier.clickable(role = Role.Button, onClick = onClick)
+    if (onClick != null) rowModifier = rowModifier.v2PressScale().clickable(role = Role.Button, onClick = onClick)
     val plateColor = when (surface) {
         V2ResultSurface.Solid -> if (topHit) colors.tile3 else colors.tile
         V2ResultSurface.Glass -> colors.glass2
@@ -113,14 +115,17 @@ fun V2ResultRow(
             )
         }
         if (topHit && showHint) {
-            // The keycap stands in for the kind, so it carries the kind for screen readers.
-            V2KeycapHint(
-                modifier = if (kind != null) {
-                    Modifier.clearAndSetSemantics { text = AnnotatedString(kind) }
-                } else {
-                    Modifier
-                },
-            )
+            // The keycap stands in for the kind, so it carries the kind for screen readers. It pops
+            // when this row becomes the best match.
+            Box(modifier = Modifier.v2PopOnChange(key = title)) {
+                V2KeycapHint(
+                    modifier = if (kind != null) {
+                        Modifier.clearAndSetSemantics { text = AnnotatedString(kind) }
+                    } else {
+                        Modifier
+                    },
+                )
+            }
         }
     }
 }
