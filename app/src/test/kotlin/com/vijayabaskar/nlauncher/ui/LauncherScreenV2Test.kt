@@ -130,6 +130,7 @@ class LauncherScreenV2Test {
         }
         rule.onNodeWithContentDescription("Open Chrome").assertExists()
         rule.onNodeWithText("Chrome").assertExists()
-        rule.onAllNodesWithText("Setting").assertCountEquals(1)
+        // The best match draws a keycap instead of its kind, but still says it to screen readers.
+        rule.onAllNodesWithText("Setting").assertCountEquals(2)
     }
 }

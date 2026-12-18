@@ -1,6 +1,6 @@
 import { test } from '@e2e-dev/mobile';
 import { expect } from 'e2e';
-import { nothingMatches, searchField, startFresh } from './helpers';
+import { dismissClipboardPreview, nothingMatches, searchField, startFresh } from './helpers';
 
 const CHROME = 'com.android.chrome';
 
@@ -10,6 +10,8 @@ test('a sum shows its answer first and copies it', async ({ app, screen }) => {
   await searchField(screen).fill('12*4');
   await expect(screen.getByText('12 × 4')).toBeVisible();
   await screen.getByRole('button', 'Copy 48').tap();
+  // The clipboard preview lands where the bottom search pill is; clear it before touching the pill.
+  await dismissClipboardPreview(screen);
 
   // The Android 16 emulator has no shell command for the clipboard, so paste it back.
   await searchField(screen).fill('');

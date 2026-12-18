@@ -2,7 +2,7 @@ import { afterEach, test } from '@e2e-dev/mobile';
 import type { App, Screen } from 'e2e';
 import { expect } from 'e2e';
 import { APP_ID } from '../e2e.config';
-import { emulatorConsole, emulatorShell, searchField, startFresh } from './helpers';
+import { emulatorConsole, emulatorShell, openSearch, searchField, startFresh } from './helpers';
 
 // Messages turns an SMS sent to the emulator's console into a real notification of its own.
 const MESSAGES = 'com.google.android.apps.messaging';
@@ -85,7 +85,10 @@ test('badges can be switched off in settings', async ({ app, screen }) => {
   grantNotificationAccess();
   await openNotificationSettings(screen);
   await screen.getByText('Notification badges').tap();
+  // Back from Settings lands on Search with the last query still typed; start from an empty field.
   await app.back();
+  await app.back();
+  await openSearch(screen);
 
   receiveSms();
   await expect.poll(hasMessagesNotification, { timeout: 20_000 }).toBe(true);
@@ -98,7 +101,10 @@ test('settings say whether notification access is on', async ({ app, screen }) =
   await startFresh(app, screen);
   await openNotificationSettings(screen);
   await expect(screen.getByText(ACCESS_MISSING)).toBeVisible();
+  // Back from Settings lands on Search with the last query still typed; start from an empty field.
   await app.back();
+  await app.back();
+  await openSearch(screen);
 
   grantNotificationAccess();
   await openNotificationSettings(screen);

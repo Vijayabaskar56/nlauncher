@@ -72,8 +72,10 @@ export function imeShown(): boolean {
 }
 
 /** Dismisses Android's clipboard preview, which overlays Home's bottom Search button after a copy. */
-async function dismissClipboardPreview(screen: Screen): Promise<void> {
+export async function dismissClipboardPreview(screen: Screen): Promise<void> {
   const dismiss = screen.getByLabel('Dismiss copied text');
+  // It slides in a moment after the copy.
+  await expect.poll(() => dismiss.isVisible(), { timeout: 3_000 }).toBe(true).catch(() => undefined);
   if (await dismiss.isVisible()) await dismiss.tap();
 }
 

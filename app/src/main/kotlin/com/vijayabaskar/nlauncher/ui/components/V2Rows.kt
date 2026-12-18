@@ -104,7 +104,8 @@ fun V2ResultRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            if (!topHit && subtitle != null) {
+            // The best match keeps its second line: an engine or a parent app says which row it is.
+            if (subtitle != null) {
                 Text(
                     text = subtitle,
                     style = typography.subtitle,
@@ -115,7 +116,16 @@ fun V2ResultRow(
             }
         }
         if (topHit) {
-            if (showHint) V2KeycapHint()
+            // The keycap stands in for the kind, so it carries the kind for screen readers.
+            if (showHint) {
+                V2KeycapHint(
+                    modifier = if (kind != null) {
+                        Modifier.clearAndSetSemantics { text = AnnotatedString(kind) }
+                    } else {
+                        Modifier
+                    },
+                )
+            }
         } else if (kind != null) {
             Text(
                 text = (kindDisplay ?: kind).uppercase(),

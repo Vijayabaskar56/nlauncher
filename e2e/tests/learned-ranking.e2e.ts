@@ -9,10 +9,11 @@ test('a result picked for a query leads that query next time', async ({ app, dev
 
   await searchField(screen).fill('se');
   await expect(screen.getByRole('button', 'Open Settings')).toBeVisible();
-  // The bar's Settings button also reads "Settings"; the list row comes first.
+  // Results read up from the pill, so the best match sits lowest. The pill's Settings button
+  // also reads "Settings"; the list row comes first.
   const settings = await rowTitle(screen, 'Settings').first().boundingBox();
   const security = await rowTitle(screen, 'Security').boundingBox();
-  expect(security!.y).toBeGreaterThan(settings!.y);
+  expect(security!.y).toBeLessThan(settings!.y);
 
   await rowTitle(screen, 'Security').tap();
   await expect
