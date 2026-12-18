@@ -151,7 +151,10 @@ class LauncherActivity : ComponentActivity() {
                             label = "surface",
                         ) { surface ->
                             when (surface) {
-                                Surface.Home -> HomeSurface(viewModel, settings)
+                                Surface.Home -> NLauncherTheme(settings.theme, surface = V2Surface.Launcher) {
+                                    SystemBarsEffect()
+                                    HomeSurface(viewModel, settings)
+                                }
                                 Surface.Search -> {
                                     val blurred = WallpaperBlurEffect(searchBackdropBlurDp(settings.theme.wallpaperBlurDp))
                                     CompositionLocalProvider(LocalBackdropBlurred provides blurred) {

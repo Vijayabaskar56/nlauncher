@@ -1,8 +1,5 @@
 package com.vijayabaskar.nlauncher.ui.home
 
-import androidx.compose.animation.AnimatedVisibilityScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,17 +25,12 @@ import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
 import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
-import com.vijayabaskar.nlauncher.theme.LauncherMotion
-
-/** The dock slot the design draws labelled app circles in, wide enough for a 64 dp circle. */
-internal val DockSlotWidth = 72.dp
 
 /**
  * The dock: one row of `columns` slots spread across the grid width, with the same tile cells as
  * the pages, drawn straight on the wallpaper with no plate behind it. Dock labels are always
  * shown, per the v2 home design. [onDockBounds] reports the row's window position for drag rules.
  */
-@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 internal fun Dock(
     tiles: List<HomeTile>,
@@ -56,9 +48,6 @@ internal fun Dock(
     onLaunch: (InstalledApp) -> Unit,
     onOpenFolder: (HomeFolder) -> Unit,
     modifier: Modifier = Modifier,
-    sharedTransition: SharedTransitionScope? = null,
-    sharedVisibilityScope: AnimatedVisibilityScope? = null,
-    folderMotionMs: Int = LauncherMotion.folderOpenMs,
     dockHeightDp: Float = metrics.dockHeight,
 ) {
     val currentOnTap by rememberUpdatedState(onTap)
@@ -83,7 +72,7 @@ internal fun Dock(
                     },
                 ),
         ) {
-            val slotWidth = if (columns <= 4) DockSlotWidth else (maxWidth / columns) - 4.dp
+            val slotWidth = if (columns <= 4) HomeMetrics.dockSlotWidth else (maxWidth / columns) - HomeMetrics.dockSlotInset
             Row(
                 modifier = Modifier.fillMaxWidth().height(dockHeightDp.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -109,9 +98,6 @@ internal fun Dock(
                                         onLaunch = onLaunch,
                                         onOpenFolder = onOpenFolder,
                                         gestureHandlers = gestureHandlers,
-                                        sharedTransition = sharedTransition,
-                                        sharedVisibilityScope = sharedVisibilityScope,
-                                        folderMotionMs = folderMotionMs,
                                     )
                                 }
                             }

@@ -57,6 +57,38 @@ class V2ScreenshotTest {
     }
 
     @Test
+    fun productionHome() {
+        V2Screenshot.capture(rule = composeRule, screen = "home-prod") { ProductionHomeFixture() }
+    }
+
+    @Test
+    fun productionHomeEdit() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "home-edit-prod",
+            interact = { openEditMode(this) },
+        ) { ProductionHomeEditFixture() }
+    }
+
+    @Test
+    fun productionHomeLongPress() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "home-long-press-prod",
+            interact = { openTileMenu(this) },
+        ) { ProductionHomeLongPressFixture() }
+    }
+
+    @Test
+    fun productionFolderOpen() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "folder-open-prod",
+            interact = { openWorkFolder(this) },
+        ) { ProductionFolderOpenFixture() }
+    }
+
+    @Test
     @Config(qualifiers = "w1700dp-h937dp-mdpi")
     fun componentSheet() {
         V2Screenshot.capture(

@@ -12,7 +12,7 @@
 
     <!-- Home screen -->
     <string name="home_search">Search</string>
-    <string name="home_search_placeholder">Search or ask</string>
+    <string name="home_search_placeholder">Search</string>
     <string name="home_open_search">Open search</string>
     <string name="home_edit_heading">EDITING HOME  ·  DRAG TO MOVE</string>
     <string name="home_edit_menu">Edit Home</string>

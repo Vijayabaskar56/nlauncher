@@ -7,6 +7,7 @@ import android.content.IntentFilter
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,13 +18,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.os.ConfigurationCompat
 import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.theme.DOT_LINE_HEIGHT_EM
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import java.time.ZonedDateTime
@@ -42,6 +46,45 @@ private const val TIME_SKELETON_24 = "Hm"
 @Composable
 private fun editingDateLine(): String = stringResource(R.string.home_edit_heading)
 
+/**
+ * The locale's time pattern for the home clock. The figure draws only the time, never a day
+ * period, so a 12-hour locale gets "h:mm" rather than "h:mm a".
+ */
+internal fun clockTimePattern(locale: Locale, is24Hour: Boolean): String {
+    val skeleton = if (is24Hour) TIME_SKELETON_24 else TIME_SKELETON_12
+    val pattern = DateFormat.getBestDateTimePattern(locale, skeleton)
+    return if (is24Hour) pattern else stripDayPeriod(pattern)
+}
+
+/** [pattern] with its unquoted day-period letters (`a`, `A`, `B`) and one adjoining space removed. */
+internal fun stripDayPeriod(pattern: String): String {
+    val out = StringBuilder()
+    var quoted = false
+    var index = 0
+    while (index < pattern.length) {
+        val char = pattern[index]
+        when {
+            char == '\'' -> {
+                quoted = !quoted
+                out.append(char)
+            }
+            !quoted && (char == 'a' || char == 'A' || char == 'B') -> {
+                if (out.isNotEmpty() && out.last().isPatternSpace()) out.setLength(out.length - 1)
+                while (index + 1 < pattern.length && pattern[index + 1].isPatternSpace()) index++
+            }
+            else -> out.append(char)
+        }
+        index++
+    }
+    return out.toString().trim()
+}
+
+private fun Char.isPatternSpace(): Boolean = this == ' ' || this == '\u00A0' || this == '\u202F'
+
+/** The home clock's time without a day period, in the phone's 12/24-hour preference. */
+internal fun formatClockTime(now: ZonedDateTime, locale: Locale, is24Hour: Boolean): String =
+    now.format(DateTimeFormatter.ofPattern(clockTimePattern(locale, is24Hour), locale))
+
 /** The time and the date, in the phone's own format, lined up with the grid below. */
 @Composable
 fun HomeClock(modifier: Modifier = Modifier, editing: Boolean = false) {
@@ -49,9 +92,7 @@ fun HomeClock(modifier: Modifier = Modifier, editing: Boolean = false) {
     val locale = ConfigurationCompat.getLocales(LocalConfiguration.current)[0] ?: Locale.getDefault()
     val now = currentMinute(context)
     val is24Hour = DateFormat.is24HourFormat(context)
-    val time = remember(now, locale, is24Hour) {
-        now.format(formatterFor(locale, if (is24Hour) TIME_SKELETON_24 else TIME_SKELETON_12))
-    }
+    val time = remember(now, locale, is24Hour) { formatClockTime(now, locale, is24Hour) }
     val date = remember(now.toLocalDate(), locale) { now.format(formatterFor(locale, DATE_SKELETON)) }
     val shortDate = remember(now.toLocalDate(), locale) {
         now.format(formatterFor(locale, SHORT_DATE_SKELETON)).uppercase(locale)
@@ -79,6 +120,15 @@ fun HomeClockHeader(
 ) {
     val typography = LauncherTheme.typography
     val colors = LauncherTheme.colors
+    val density = LocalDensity.current
+    // Doto's natural line box is taller than the design's 1.05 line height. Compose pins the
+    // baseline to the ascent when that happens, while the design centres the leading; lift the
+    // figure by the half-leading so its dots sit where the node dump places them.
+    val clockLift = with(density) {
+        ((typography.clock.fontSize.value * DOT_LINE_HEIGHT_EM - typography.clock.lineHeight.value) / 2f)
+            .sp
+            .toDp()
+    }
     var columnModifier = modifier
         .fillMaxWidth()
     if (dimmed) columnModifier = columnModifier.graphicsLayer { alpha = 0.35f }
@@ -99,6 +149,7 @@ fun HomeClockHeader(
             color = colors.text,
             maxLines = 1,
             overflow = TextOverflow.Clip,
+            modifier = Modifier.offset(y = -clockLift),
         )
     }
 }

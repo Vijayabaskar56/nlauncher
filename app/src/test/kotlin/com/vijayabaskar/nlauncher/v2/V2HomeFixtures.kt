@@ -67,7 +67,7 @@ import com.vijayabaskar.nlauncher.ui.home.V2SelectedTileFrame
 
 /** The sample wallpaper and its dim, drawn inside the fixture so menus can blur all of it. */
 @Composable
-private fun FixtureWallpaper() {
+internal fun FixtureWallpaper() {
     val bitmap: ImageBitmap? = remember {
         Thread.currentThread().contextClassLoader
             ?.getResourceAsStream("wallpaper.png")
@@ -220,7 +220,7 @@ private fun HomeSurfaceContent() {
         V2AskPill(
             modifier = Modifier.fillMaxWidth(),
             mode = V2AskPillMode.Resting,
-            placeholder = "Search or ask",
+            placeholder = "Search",
         )
     }
     FixtureGestureBar()
@@ -250,7 +250,7 @@ fun V2HomeClockFixture() {
             V2AskPill(
                 modifier = Modifier.fillMaxWidth(),
                 mode = V2AskPillMode.Resting,
-                placeholder = "Search or ask",
+                placeholder = "Search",
             )
         }
         FixtureGestureBar()

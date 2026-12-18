@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
@@ -18,6 +17,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.HomeSettings
+import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
@@ -43,7 +43,7 @@ internal fun HomeMenu(
     val colors = LauncherTheme.colors
     val title = stringResource(R.string.home_menu_title)
 
-    Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -52,11 +52,10 @@ internal fun HomeMenu(
         )
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .widthIn(max = 300.dp)
+                .padding(start = HomeMetrics.menuStart, top = HomeMetrics.menuTop)
+                .widthIn(max = HomeMetrics.menuWidth)
                 .semantics { paneTitle = title },
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(HomeMetrics.menuGap),
         ) {
             HomeMenuItem(
                 label = stringResource(R.string.widgets_add),
@@ -96,7 +95,7 @@ private fun HomeMenuItem(label: String, icon: androidx.compose.ui.graphics.vecto
     val colors = LauncherTheme.colors
     V2MenuItemPill(
         label = label,
-        leading = { V2Icon(icon, 20.dp, colors.text) },
+        leading = { V2Icon(icon, HomeMetrics.menuGlyph, colors.text) },
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
     )

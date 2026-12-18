@@ -20,14 +20,12 @@ import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.AppShortcut
 import com.vijayabaskar.nlauncher.apps.InstalledApp
+import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.ui.AsyncIcon
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2MenuItemPill
-
-private const val MENU_TOP_DP = 380
-private const val LIFTED_TOP_DP = 688
 
 /**
  * The app menu a long press on a tile opens, as a stack of glass menu pills over a scrim, with
@@ -57,30 +55,30 @@ internal fun HomeTileMenuOverlay(
         )
         Column(
             modifier = Modifier
-                .padding(start = 24.dp, top = MENU_TOP_DP.dp)
-                .width(300.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .padding(start = HomeMetrics.menuStart, top = HomeMetrics.menuTop)
+                .width(HomeMetrics.menuWidth),
+            verticalArrangement = Arrangement.spacedBy(HomeMetrics.menuGap),
         ) {
             if (app != null && onAppInfo != null) {
                 V2MenuItemPill(
                     label = stringResource(R.string.home_drag_app_info),
-                    leading = { V2Icon(V2Glyphs.Info, 20.dp, colors.text) },
+                    leading = { V2Icon(V2Glyphs.Info, HomeMetrics.menuGlyph, colors.text) },
                     onClick = onAppInfo,
                 )
             }
             if (onRemove != null) {
                 V2MenuItemPill(
                     label = stringResource(R.string.home_drag_remove),
-                    leading = { V2Icon(V2Glyphs.CircleMinus, 20.dp, colors.text) },
+                    leading = { V2Icon(V2Glyphs.CircleMinus, HomeMetrics.menuGlyph, colors.text) },
                     onClick = onRemove,
                 )
             }
             if (shortcuts.isNotEmpty()) {
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(HomeMetrics.menuSectionGap))
                 shortcuts.take(3).forEach { shortcut ->
                     V2MenuItemPill(
                         label = shortcut.label,
-                        leading = { V2Icon(V2Glyphs.Send, 20.dp, colors.text) },
+                        leading = { V2Icon(V2Glyphs.Send, HomeMetrics.menuGlyph, colors.text) },
                         onClick = { onLaunchShortcut(shortcut) },
                     )
                 }
@@ -90,19 +88,19 @@ internal fun HomeTileMenuOverlay(
             label = label,
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(start = 24.dp, top = LIFTED_TOP_DP.dp),
+                .padding(start = HomeMetrics.menuStart, top = HomeMetrics.liftedTop),
             icon = { tint ->
                 if (app != null) {
                     AsyncIcon(
                         key = app.id to iconStyleKey,
-                        size = 24.dp,
+                        size = HomeMetrics.liftedIcon,
                         load = { sizePx -> icons.load(app, sizePx) },
                         cached = { sizePx -> icons.cached(app, sizePx) },
                         lastShown = { icons.lastShown(app) },
                         placeholder = { LiftedPlaceholder(tint) },
                     )
                 } else {
-                    V2Icon(V2Glyphs.Folder, 24.dp, tint)
+                    V2Icon(V2Glyphs.Folder, HomeMetrics.liftedIcon, tint)
                 }
             },
         )
@@ -111,7 +109,7 @@ internal fun HomeTileMenuOverlay(
 
 @Composable
 private fun LiftedPlaceholder(tint: Color) {
-    Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
-        V2Icon(V2Glyphs.Grid, 24.dp, tint)
+    Box(Modifier.size(HomeMetrics.liftedIcon), contentAlignment = Alignment.Center) {
+        V2Icon(V2Glyphs.Grid, HomeMetrics.liftedIcon, tint)
     }
 }
