@@ -136,6 +136,9 @@
     <string name="settings_app_order_az">A→Z</string>
     <string name="settings_app_order_za">Z→A</string>
     <string name="settings_app_order_most_used">Most used</string>
+    <string name="settings_all_apps_layout">All apps layout</string>
+    <string name="settings_all_apps_layout_list">List</string>
+    <string name="settings_all_apps_layout_grid">Grid</string>
     <string name="settings_learn_usage">Learn from my usage</string>
     <string name="settings_learn_usage_description">Use your launches to rank search results and suggest apps</string>
     <string name="settings_clear_usage">Clear learned history</string>

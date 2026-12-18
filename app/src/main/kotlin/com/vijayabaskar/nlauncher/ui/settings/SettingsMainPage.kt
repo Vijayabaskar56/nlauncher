@@ -1,6 +1,7 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,6 +34,8 @@ import com.vijayabaskar.nlauncher.ui.components.V2AskPill
 import com.vijayabaskar.nlauncher.ui.components.V2AskPillMode
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.V2OverflowAction
+import com.vijayabaskar.nlauncher.ui.components.V2OverflowMenuOverlay
 import com.vijayabaskar.nlauncher.ui.components.V2PageTitle
 import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
 import com.vijayabaskar.nlauncher.ui.components.V2SectionTone
@@ -68,11 +71,23 @@ internal fun SettingsMainPage(
     modifier: Modifier = Modifier,
     scrollToHiddenApps: Boolean = false,
     searchSettings: () -> Unit = {},
+    onOpenHome: () -> Unit = {},
+    onOpenAllApps: () -> Unit = {},
+    onOpenWallpaper: () -> Unit = {},
+    onOpenTags: () -> Unit = {},
     fixtureAssistantGroup: (@Composable () -> Unit)? = null,
 ) {
     val colors = LauncherTheme.colors
     val scrollState = rememberScrollState()
     val resources = LocalResources.current
+    var overflowOpen by remember { mutableStateOf(false) }
+    var overflowAnchor by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val overflowActions = listOf(
+        V2OverflowAction(stringResource(R.string.launcher_home), V2Glyphs.Home, onOpenHome),
+        V2OverflowAction(stringResource(R.string.launcher_title_all_apps), V2Glyphs.Grid, onOpenAllApps),
+        V2OverflowAction(stringResource(R.string.home_edit_wallpaper), V2Glyphs.Gallery, onOpenWallpaper),
+        V2OverflowAction(stringResource(R.string.launcher_tags), V2Glyphs.Tag, onOpenTags),
+    )
     var hiddenAnchor by remember { mutableStateOf<Int?>(null) }
     var didScroll by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(hiddenAnchor) {
@@ -88,7 +103,8 @@ internal fun SettingsMainPage(
         pluralStringResource(R.plurals.hidden_apps_count, hiddenAppCount, hiddenAppCount)
     }
 
-    Column(modifier = modifier.fillMaxSize().background(colors.bg)) {
+    Box(modifier = modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize().background(colors.bg)) {
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -196,7 +212,16 @@ internal fun SettingsMainPage(
             modifier = Modifier.fillMaxWidth().padding(horizontal = V2Spacing.pageMargin),
             mode = V2AskPillMode.Idle,
             placeholder = stringResource(R.string.settings_search_placeholder),
+            onOverflowClick = { overflowOpen = true },
+            onOverflowAnchor = { anchor -> overflowAnchor = anchor },
             onPillClick = searchSettings,
         )
+    }
+    V2OverflowMenuOverlay(
+        open = overflowOpen,
+        anchor = overflowAnchor,
+        actions = overflowActions,
+        onDismiss = { overflowOpen = false },
+    )
     }
 }

@@ -3,16 +3,23 @@ package com.vijayabaskar.nlauncher.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import android.content.ComponentName
+import android.os.UserHandle
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
+import com.vijayabaskar.nlauncher.apps.AppShortcut
+import com.vijayabaskar.nlauncher.apps.InstalledApp
 import org.junit.Assert.assertTrue
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
@@ -85,7 +92,7 @@ class LauncherScreenV2Test {
     }
 
     @Test
-    fun thePillLeadingMarkOpensSettingsAndTheLensOpensAllApps() {
+    fun theOverflowMenuOffersSettingsAndAllAppsAndTheLeadingMarkIsDecorative() {
         var settingsOpened = false
         var allAppsOpened = false
         rule.setContent {
@@ -104,10 +111,52 @@ class LauncherScreenV2Test {
                 )
             }
         }
-        rule.onNodeWithContentDescription("Settings").performClick()
-        rule.onNodeWithContentDescription("All apps").performClick()
+        rule.onAllNodesWithContentDescription("Assistant mark").assertCountEquals(0)
+        rule.onAllNodesWithContentDescription("Settings").assertCountEquals(0)
+        rule.onNodeWithContentDescription("More options").performClick()
+        rule.onNodeWithText("Settings").performClick()
         assertTrue(settingsOpened)
+
+        rule.onNodeWithContentDescription("More options").performClick()
+        rule.onNodeWithText("All apps").performClick()
         assertTrue(allAppsOpened)
+    }
+
+    @Test
+    fun aRowKindJoinsItsSubtitleOnTheSecondLine() {
+        val app = InstalledApp(
+            component = ComponentName("com.example.chrome", "com.example.chrome.MainActivity"),
+            user = UserHandle.getUserHandleForUid(0),
+            userSerial = 0L,
+            label = "Chrome",
+        )
+        val shortcut = AppShortcut(
+            packageName = app.component.packageName,
+            shortcutId = "incognito",
+            user = app.user,
+            userSerial = app.userSerial,
+            label = "New incognito tab",
+            activity = app.component,
+        )
+        rule.setContent {
+            NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+                LauncherScreen(
+                    query = "",
+                    sections = listOf(ResultSection(ResultSectionKind.Applications, listOf(ShortcutResult(shortcut, app)))),
+                    onQueryChange = {},
+                    onLaunch = {},
+                    icons = emptyIcons,
+                    iconStyleKey = 0,
+                    onOpenSettings = {},
+                    onShowActions = {},
+                    onClose = {},
+                )
+            }
+        }
+        rule.onNodeWithText("Shortcut").assertIsDisplayed()
+        rule.onNodeWithText("Chrome").assertIsDisplayed()
+        // The kind starts under the title, not at the trailing edge.
+        assertTrue(rule.onNodeWithText("Shortcut").getUnclippedBoundsInRoot().left < 150.dp)
     }
 
     @Test

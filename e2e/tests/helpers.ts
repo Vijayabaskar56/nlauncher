@@ -62,6 +62,12 @@ export async function openSearch(screen: Screen): Promise<void> {
   await expect(screen.getByRole('heading', 'Applications')).toBeVisible({ timeout: 20_000 });
 }
 
+/** Opens the pill's three-dot menu and picks Settings. */
+export async function openSettingsFromOverflow(screen: Screen): Promise<void> {
+  await screen.getByLabel('More options').tap();
+  await screen.getByRole('button', 'Settings').tap();
+}
+
 /**
  * Whether Android's input method service is showing. The emulator runs agent-device's headless
  * test IME, which draws no keyboard nodes, so `device.isKeyboardShown()` is false while the IME

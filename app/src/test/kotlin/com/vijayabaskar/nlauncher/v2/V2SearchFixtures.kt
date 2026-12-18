@@ -95,7 +95,7 @@ fun SearchEmptyFixture() {
             FixtureRow("Summarise unread messages", subtitle = "7 unread in 3 chats", kind = "Setting", mark = true)
             V2SectionLabelRow("Continue", modifier = Modifier.fillMaxWidth())
             FixtureRow("Wi-Fi", subtitle = "Network and internet", kind = "Setting", glyph = V2Glyphs.Wifi)
-            FixtureRow("18% of 2,450 = 441", subtitle = "Setting", kind = "Calc", glyph = V2Glyphs.Calculator)
+            FixtureRow("18% of 2,450 = 441", subtitle = "18% of 2,450", kind = "Calculator", glyph = V2Glyphs.Calculator)
             V2SectionLabelRow("Suggested now", modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(4.dp))
             V2QuickActionsRow(

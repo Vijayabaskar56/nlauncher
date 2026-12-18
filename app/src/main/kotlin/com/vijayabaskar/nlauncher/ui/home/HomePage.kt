@@ -56,7 +56,7 @@ internal fun HomePage(
     tileGestureHandlers: HomeTileGestureHandlers,
     widgetGestureHandlers: HomeWidgetGestureHandlers,
     resizeWidgetId: Int?,
-    onResizeRequested: (Int) -> Unit,
+    onWidgetMenuRequested: (Int) -> Unit,
     onResizeCommit: (Int, Int, Int) -> Unit,
     modifier: Modifier = Modifier,
     editing: Boolean = false,
@@ -152,7 +152,7 @@ internal fun HomePage(
                             onDragMove = widgetGestureHandlers.onDragMove,
                             onDragEnd = widgetGestureHandlers.onDragEnd,
                             onDragCancel = widgetGestureHandlers.onDragCancel,
-                            onResizeRequested = { onResizeRequested(widget.appWidgetId) },
+                            onMenuRequested = { onWidgetMenuRequested(widget.appWidgetId) },
                             canStartDrag = widgetGestureHandlers.canStartDrag,
                         )
                         if (editing) {

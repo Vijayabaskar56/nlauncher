@@ -82,11 +82,10 @@ fun V2ComponentSheet() {
                 Column(Modifier.width(380.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     V2ResultRow(
                         title = "Chromecast",
-                        subtitle = "Setting",
+                        subtitle = "Connected devices",
                         kind = "Setting",
                         glyph = V2Glyphs.Chromecast,
                         surface = V2ResultSurface.Solid,
-                        metaColor = colors.text3,
                         modifier = Modifier.fillMaxWidth(),
                     )
                     V2ResultRow(
@@ -96,7 +95,6 @@ fun V2ComponentSheet() {
                         topHit = true,
                         surface = V2ResultSurface.Solid,
                         showHint = true,
-                        metaColor = colors.text3,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }

@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.commands.SearchEngine
 import com.vijayabaskar.nlauncher.commands.defaultSearchEngines
+import com.vijayabaskar.nlauncher.settings.AllAppsLayout
 import com.vijayabaskar.nlauncher.settings.AppListOrder
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
@@ -29,6 +30,8 @@ internal fun SearchSection(
     onLearnFromUsageChange: (Boolean) -> Unit,
     onClearUsageHistory: () -> Unit,
     showTitle: Boolean = true,
+    allAppsLayout: AllAppsLayout = AllAppsLayout.List,
+    onAllAppsLayoutChange: (AllAppsLayout) -> Unit = {},
 ) {
     var isChoosing by rememberSaveable { mutableStateOf(false) }
     var isConfirmingClear by rememberSaveable { mutableStateOf(false) }
@@ -48,6 +51,14 @@ internal fun SearchSection(
             selected = appListOrder,
             optionLabel = { order -> appListOrderLabel(order) },
             onSelect = onAppListOrderChange,
+        )
+        SettingsDivider()
+        ChoiceRow(
+            label = stringResource(R.string.settings_all_apps_layout),
+            options = AllAppsLayout.entries,
+            selected = allAppsLayout,
+            optionLabel = { layout -> allAppsLayoutLabel(layout) },
+            onSelect = onAllAppsLayoutChange,
         )
         SettingsDivider()
         SwitchRow(
@@ -99,6 +110,14 @@ private fun appListOrderLabel(order: AppListOrder): String = stringResource(
         AppListOrder.Alphabetical -> R.string.settings_app_order_az
         AppListOrder.ReverseAlphabetical -> R.string.settings_app_order_za
         AppListOrder.MostUsed -> R.string.settings_app_order_most_used
+    },
+)
+
+@Composable
+private fun allAppsLayoutLabel(layout: AllAppsLayout): String = stringResource(
+    when (layout) {
+        AllAppsLayout.List -> R.string.settings_all_apps_layout_list
+        AllAppsLayout.Grid -> R.string.settings_all_apps_layout_grid
     },
 )
 

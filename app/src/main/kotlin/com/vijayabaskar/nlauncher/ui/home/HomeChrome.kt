@@ -15,9 +15,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -69,24 +69,24 @@ internal fun V2ResizeHandle(modifier: Modifier = Modifier) {
     )
 }
 
-/** The bottom search pill of Home: resting glass state, whole pill opens Search. */
+/** The bottom search pill of Home: resting glass state, whole pill opens Search, trailing menu. */
 @Composable
-internal fun HomeSearchPill(onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun HomeSearchPill(
+    onClick: () -> Unit,
+    onOverflowClick: () -> Unit,
+    onOverflowAnchor: (Rect) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val openLabel = stringResource(R.string.home_open_search)
-    Box(
-        modifier = modifier
-            .padding(horizontal = HomeMetrics.padH)
-            .height(V2Spacing.askPillHeight)
-            .clip(LauncherTheme.shapes.pill)
-            .clickable(role = Role.Button, onClick = onClick)
-            .clearAndSetSemantics { contentDescription = openLabel },
-    ) {
-        V2AskPill(
-            modifier = Modifier.fillMaxWidth(),
-            mode = V2AskPillMode.Resting,
-            placeholder = stringResource(R.string.home_search_placeholder),
-        )
-    }
+    V2AskPill(
+        modifier = modifier.padding(horizontal = HomeMetrics.padH),
+        mode = V2AskPillMode.Resting,
+        placeholder = stringResource(R.string.home_search_placeholder),
+        onOverflowClick = onOverflowClick,
+        onOverflowAnchor = onOverflowAnchor,
+        onPillClick = onClick,
+        contentDescription = openLabel,
+    )
 }
 
 /**

@@ -73,6 +73,8 @@ import com.vijayabaskar.nlauncher.ui.components.V2EditBarAction
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2MenuItemPill
+import com.vijayabaskar.nlauncher.ui.components.V2OverflowAction
+import com.vijayabaskar.nlauncher.ui.components.V2OverflowMenuOverlay
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -107,6 +109,7 @@ import com.vijayabaskar.nlauncher.ui.GlyphSize
 import com.vijayabaskar.nlauncher.ui.LauncherGlyphs
 import com.vijayabaskar.nlauncher.ui.selectionIndication
 import com.vijayabaskar.nlauncher.ui.uninstallAction
+import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -163,6 +166,8 @@ fun HomeScreen(
     onDeleteWidget: (appWidgetId: Int) -> Unit,
     modifier: Modifier = Modifier,
     onOpenWallpaper: () -> Unit = {},
+    onOpenAllApps: () -> Unit = {},
+    onOpenTags: () -> Unit = {},
     shortcutsFor: (InstalledApp) -> List<AppShortcut> = { emptyList() },
     onLaunchShortcut: (AppShortcut) -> Unit = {},
 ) {
@@ -172,6 +177,8 @@ fun HomeScreen(
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val dragState = remember { HomeDragState() }
+    val widgetHost = LocalWidgetHost.current
+    val widgetPlaceholderLabel = stringResource(R.string.home_widget_placeholder)
     val pageCount = home.pageCount.coerceIn(1, HomeSettings.MAX_PAGES)
     var pendingPageIndex by remember { mutableStateOf<Int?>(null) }
     var pendingPageCommitted by remember { mutableStateOf(false) }
@@ -193,11 +200,33 @@ fun HomeScreen(
     var selectedKey by remember { mutableStateOf<HomeItemKey?>(null) }
     var tileMenuKey by remember { mutableStateOf<HomeItemKey?>(null) }
     var tileMenuLabel by remember { mutableStateOf("") }
+    var widgetMenuId by remember { mutableStateOf<Int?>(null) }
+    var widgetMenuLabel by remember { mutableStateOf("") }
+    var widgetMenuSnapshot by remember { mutableStateOf<ImageBitmap?>(null) }
+    var overflowOpen by remember { mutableStateOf(false) }
+    var overflowAnchor by remember { mutableStateOf<Rect?>(null) }
+    val overflowActions = listOf(
+        V2OverflowAction(stringResource(R.string.launcher_settings), V2Glyphs.Settings) { onOpenSettings(null) },
+        V2OverflowAction(stringResource(R.string.launcher_title_all_apps), V2Glyphs.Grid, onOpenAllApps),
+        V2OverflowAction(stringResource(R.string.home_edit_menu), V2Glyphs.Edit) {
+            editing = true
+            selectedKey = null
+            tileMenuKey = null
+        },
+        V2OverflowAction(stringResource(R.string.home_edit_wallpaper), V2Glyphs.Gallery, onOpenWallpaper),
+        V2OverflowAction(stringResource(R.string.hidden_apps_title), V2Glyphs.Labels) {
+            onOpenSettings(LauncherSettingsSection.Apps)
+        },
+        V2OverflowAction(stringResource(R.string.launcher_tags), V2Glyphs.Tag, onOpenTags),
+    )
     val dragSlop = LocalViewConfiguration.current.touchSlop
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) resizeWidgetId = null
+            if (event == Lifecycle.Event.ON_STOP) {
+                resizeWidgetId = null
+                widgetMenuId = null
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -275,6 +304,7 @@ fun HomeScreen(
         }
         menuPage = null
         resizeWidgetId = null
+        widgetMenuId = null
         editing = false
         selectedKey = null
         tileMenuKey = null
@@ -650,6 +680,7 @@ fun HomeScreen(
     BackHandler(enabled = openFolderId != null) { onOpenFolder(null) }
     BackHandler(enabled = menuPage != null) { menuPage = null }
     BackHandler(enabled = resizeWidgetId != null) { resizeWidgetId = null }
+    BackHandler(enabled = widgetMenuId != null) { widgetMenuId = null }
     BackHandler(enabled = dragState.isDragging) { cancelDrag() }
     BackHandler(enabled = editing) {
         editing = false
@@ -727,7 +758,7 @@ fun HomeScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .homeBackdropBlur(openFolderId != null || tileMenuKey != null)
+                        .homeBackdropBlur(openFolderId != null || tileMenuKey != null || widgetMenuId != null)
                         .padding(top = HomeMetrics.topBand),
                 ) {
                     HorizontalPager(
@@ -788,8 +819,13 @@ fun HomeScreen(
                             tileGestureHandlers = tileHandlers,
                             widgetGestureHandlers = widgetHandlers,
                             resizeWidgetId = resizeWidgetId,
-                            onResizeRequested = { appWidgetId ->
-                                if (!dragState.isDragging) resizeWidgetId = appWidgetId
+                            onWidgetMenuRequested = { appWidgetId ->
+                                if (!dragState.isDragging) {
+                                    resizeWidgetId = null
+                                    widgetMenuId = appWidgetId
+                                    widgetMenuLabel = widgetHost?.labelFor(appWidgetId) ?: widgetPlaceholderLabel
+                                    widgetMenuSnapshot = widgetHost?.snapshot(appWidgetId)
+                                }
                             },
                             onResizeCommit = { appWidgetId, spanX, spanY ->
                                 onHomeChange { current ->
@@ -911,6 +947,8 @@ fun HomeScreen(
                                 resizeWidgetId = null
                                 onOpenSearch()
                             },
+                            onOverflowClick = { overflowOpen = true },
+                            onOverflowAnchor = { anchor -> overflowAnchor = anchor },
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -1073,6 +1111,39 @@ fun HomeScreen(
                     onDismiss = { menuPage = null },
                 )
             }
+            val widgetMenuWidget = widgetMenuId?.let { id ->
+                home.widgets.firstOrNull { widget -> widget.appWidgetId == id }
+            }
+            if (widgetMenuWidget != null) {
+                val widgetLeft = HomeMetrics.padH.value + widgetMenuWidget.x * (metrics.cellWidth + metrics.gap)
+                val widgetTop = HomeMetrics.topBand.value + widgetMenuWidget.y * (metrics.cellHeight + metrics.gap)
+                HomeWidgetMenuOverlay(
+                    label = widgetMenuLabel,
+                    snapshot = widgetMenuSnapshot,
+                    widgetLeftDp = widgetLeft,
+                    widgetTopDp = widgetTop,
+                    widgetWidthDp = metrics.widgetWidth(widgetMenuWidget.spanX),
+                    widgetHeightDp = metrics.widgetHeight(widgetMenuWidget.spanY),
+                    screenWidthDp = maxWidth.value,
+                    screenHeightDp = maxHeight.value,
+                    onResize = {
+                        widgetMenuId = null
+                        resizeWidgetId = widgetMenuWidget.appWidgetId
+                    },
+                    onRemove = {
+                        widgetMenuId = null
+                        removeKey(HomeItemKey.Widget(widgetMenuWidget.appWidgetId))
+                    },
+                    onDismiss = { widgetMenuId = null },
+                )
+            }
+            V2OverflowMenuOverlay(
+                open = overflowOpen,
+                anchor = overflowAnchor,
+                actions = overflowActions,
+                onDismiss = { overflowOpen = false },
+                modifier = Modifier.bleedIntoSystemBars(),
+            )
         }
     }
 }

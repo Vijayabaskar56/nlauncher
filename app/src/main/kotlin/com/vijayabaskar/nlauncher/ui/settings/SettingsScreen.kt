@@ -104,6 +104,10 @@ fun SettingsScreen(
     // The bottom pill opens the launcher's search, where the phone's and the launcher's settings
     // pages are found. Inert in previews and tests that do not wire it.
     onSearchSettings: () -> Unit = {},
+    onOpenHome: () -> Unit = {},
+    onOpenAllApps: () -> Unit = {},
+    onOpenWallpaper: () -> Unit = {},
+    onOpenTags: () -> Unit = {},
 ) {
     val rootPage = rememberSaveable { mutableStateOf(rootPageFor(initialSection)) }
     var selectedPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
@@ -256,6 +260,10 @@ fun SettingsScreen(
                 modifier = pageModifier,
                 scrollToHiddenApps = scrollToHiddenApps,
                 searchSettings = onSearchSettings,
+                onOpenHome = onOpenHome,
+                onOpenAllApps = onOpenAllApps,
+                onOpenWallpaper = onOpenWallpaper,
+                onOpenTags = onOpenTags,
             )
             SettingsPage.Appearance -> SettingsAppearancePage(
                 settings = settings,
@@ -300,6 +308,8 @@ fun SettingsScreen(
                     onLearnFromUsageChange = { learn -> onSettingsChange { current -> current.copy(learnFromUsage = learn) } },
                     onClearUsageHistory = onClearUsageHistory,
                     showTitle = false,
+                    allAppsLayout = settings.allAppsLayout,
+                    onAllAppsLayoutChange = { layout -> onSettingsChange { current -> current.copy(allAppsLayout = layout) } },
                 )
             }
             SettingsPage.Gestures -> SettingsSectionPage(

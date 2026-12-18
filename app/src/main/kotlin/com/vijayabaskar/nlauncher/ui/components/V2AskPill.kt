@@ -19,15 +19,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -36,6 +37,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
@@ -45,10 +47,10 @@ import com.vijayabaskar.nlauncher.theme.V2Surface
 
 /** The three v2 states of the search pill. */
 enum class V2AskPillMode {
-    /** Over the launcher: glass pill with a solid inverse mic circle. */
+    /** Over the launcher: glass pill with a solid inverse trailing circle holding the overflow dots. */
     Resting,
 
-    /** Keyboard up with nothing to run: solid inverse pill, muted placeholder, mic glyph. */
+    /** Keyboard up with nothing to run: solid inverse pill, muted placeholder, overflow dots. */
     Idle,
 
     /** Typing: inverse pill, active query and red cursor, optional action hint and red Enter. */
@@ -64,13 +66,10 @@ fun V2AskPill(
     actionLabel: String? = null,
     showEnter: Boolean = actionLabel != null,
     onEnterClick: (() -> Unit)? = null,
-    onTrailingClick: (() -> Unit)? = null,
-    /** Replaces the decorative mark with a control glyph, such as Settings. */
-    markGlyph: ImageVector? = null,
-    markContentDescription: String? = null,
-    /** The resting trailing glyph, a lens by default; a control slot such as All apps may replace it. */
-    trailingGlyph: ImageVector = V2Glyphs.Mic,
-    onMarkClick: (() -> Unit)? = null,
+    /** Opens the three-dot overflow menu; when null the button is drawn but inert. */
+    onOverflowClick: (() -> Unit)? = null,
+    /** Reports the overflow button's bounds in window coordinates so its menu can anchor there. */
+    onOverflowAnchor: (Rect) -> Unit = {},
     onPillClick: (() -> Unit)? = null,
     contentDescription: String? = null,
     /** When set, the field is a live text input the user can type into. */
@@ -78,11 +77,11 @@ fun V2AskPill(
     onGo: (() -> Unit)? = null,
     fieldModifier: Modifier = Modifier,
     enterContentDescription: String? = null,
-    trailingContentDescription: String? = null,
 ) {
     val colors = LauncherTheme.colors
     val shapes = LauncherTheme.shapes
     val typography = LauncherTheme.typography
+    val overflowLabel = stringResource(R.string.launcher_more_options)
     val shape = shapes.pill
     val resting = mode == V2AskPillMode.Resting
     val onInverse = !resting
@@ -102,7 +101,7 @@ fun V2AskPill(
     }
     Box(modifier = pillModifier) {
         Row(
-            modifier = Modifier.fillMaxSize().padding(start = 22.dp, end = 8.dp),
+            modifier = Modifier.fillMaxSize().padding(start = 22.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -193,61 +192,38 @@ fun V2AskPill(
                 V2Icon(V2Glyphs.Return, 20.dp, colors.onAccent)
             }
         } else {
-            var trailingModifier = Modifier
-                .size(V2Spacing.lens)
+            // A 48 dp touch target around the 44 dp trailing circle keeps the glyph centred.
+            var overflowModifier = Modifier
+                .size(V2Spacing.touchTarget)
                 .clip(trailingShape)
-                .then(if (resting) Modifier.background(colors.inverse) else Modifier)
-            if (onTrailingClick != null) {
-                trailingModifier = trailingModifier.clickable(role = Role.Button, onClick = onTrailingClick)
+            if (onOverflowClick != null) {
+                overflowModifier = overflowModifier.clickable(role = Role.Button, onClick = onOverflowClick)
             }
-            if (trailingContentDescription != null) {
-                trailingModifier = trailingModifier.semantics { this.contentDescription = trailingContentDescription }
-            }
-            Box(modifier = trailingModifier, contentAlignment = Alignment.Center) {
-                V2Icon(trailingGlyph, 22.dp, colors.onInverse)
+            overflowModifier = overflowModifier
+                .semantics { this.contentDescription = overflowLabel }
+                .onGloballyPositioned { coordinates -> onOverflowAnchor(coordinates.boundsInWindow()) }
+            Box(modifier = overflowModifier, contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier
+                        .size(V2Spacing.lens)
+                        .clip(trailingShape)
+                        .then(if (resting) Modifier.background(colors.inverse) else Modifier),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    V2Icon(V2Glyphs.MoreDots, 22.dp, colors.onInverse)
+                }
             }
         }
         }
-        val markColor = if (resting) colors.text else colors.onInverse
-        if (onMarkClick != null) {
-            // A 48 dp touch target centred on the 18 dp leading glyph without moving the field.
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .offset(x = 7.dp)
-                    .size(V2Spacing.touchTarget)
-                    .clip(shape)
-                    .clickable(role = Role.Button, onClick = onMarkClick),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (markGlyph != null) {
-                    Icon(
-                        imageVector = markGlyph,
-                        contentDescription = markContentDescription,
-                        tint = markColor,
-                        modifier = Modifier.size(V2Spacing.markSize),
-                    )
-                } else {
-                    Box(Modifier.size(V2Spacing.markSize).clearAndSetSemantics {}) {
-                        V2AiMark(onInverse = onInverse)
-                    }
-                }
-            }
-        } else {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .padding(start = 22.dp)
-                    .size(V2Spacing.markSize)
-                    .clearAndSetSemantics {},
-                contentAlignment = Alignment.Center,
-            ) {
-                if (markGlyph != null) {
-                    V2Icon(markGlyph, V2Spacing.markSize, markColor)
-                } else {
-                    V2AiMark(onInverse = onInverse)
-                }
-            }
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = 22.dp)
+                .size(V2Spacing.markSize)
+                .clearAndSetSemantics {},
+            contentAlignment = Alignment.Center,
+        ) {
+            V2AiMark(onInverse = onInverse)
         }
     }
 }

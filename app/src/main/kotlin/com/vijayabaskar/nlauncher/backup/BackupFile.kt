@@ -39,6 +39,7 @@ private val SETTINGS_KEYS = setOf(
     "appTags",
     "searchEngine",
     "appListOrder",
+    "allAppsLayout",
     "learnFromUsage",
     "home",
 )

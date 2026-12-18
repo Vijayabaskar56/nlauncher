@@ -185,6 +185,7 @@ fun V2AppCircle(
     compactLabel: Boolean = false,
     labelGap: Dp = 8.dp,
     onClick: (() -> Unit)? = null,
+    badge: (@Composable () -> Unit)? = null,
     icon: @Composable (Color) -> Unit,
 ) {
     val colors = LauncherTheme.colors
@@ -203,8 +204,13 @@ fun V2AppCircle(
         if (!selected && surface == V2AppCircleSurface.Glass) {
             circleModifier = circleModifier.border(1.dp, colors.glassLine, shape)
         }
-        Box(modifier = circleModifier, contentAlignment = Alignment.Center) {
-            Box(Modifier.size(iconSize), contentAlignment = Alignment.Center) { icon(glyphTint) }
+        Box {
+            Box(modifier = circleModifier, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(iconSize), contentAlignment = Alignment.Center) { icon(glyphTint) }
+            }
+            if (badge != null) {
+                Box(Modifier.align(Alignment.TopEnd)) { badge() }
+            }
         }
         if (showLabel && label != null) {
             Spacer(Modifier.height(labelGap))

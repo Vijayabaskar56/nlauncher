@@ -26,6 +26,9 @@
     <string name="launcher_kind_shortcut">Shortcut</string>
     <string name="launcher_kind_setting">Setting</string>
     <string name="launcher_settings">Settings</string>
+    <string name="launcher_more_options">More options</string>
+    <string name="launcher_home">Home</string>
+    <string name="launcher_tags">Tags</string>
     <string name="launcher_open">Open</string>
     <string name="launcher_open_app">Open %1$s</string>
     <string name="launcher_show_actions">Actions</string>

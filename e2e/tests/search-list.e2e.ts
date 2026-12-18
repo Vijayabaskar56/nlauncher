@@ -71,15 +71,14 @@ test('the alphabet rail appears with 10+ apps and jumps to a letter', async ({ a
   await expect(screen.getByText('Applications')).toBeVisible();
   const jumpToS = screen.getByRole('button', 'Jump to S');
   await expect(jumpToS).toBeVisible();
-  // Before the jump only the action bar's Settings glyph is there; the S row is below the fold.
-  await expect(rowTitle(screen, 'Settings')).toHaveCount(1);
+  // The S row is below the fold until the rail jumps to it.
+  await expect(rowTitle(screen, 'Settings')).toHaveCount(0);
 
   await tapRailLetter(screen, 6, 8);
-  // The S row joins the glyph once the rail scrolls to it.
-  await expect(rowTitle(screen, 'Settings')).toHaveCount(2, { timeout: 5_000 });
+  await expect(rowTitle(screen, 'Settings')).toHaveCount(1, { timeout: 5_000 });
   await expect(rowTitle(screen, 'Chrome')).toHaveCount(0);
   await tapRailLetter(screen, 0, 8);
-  await expect(rowTitle(screen, 'Settings')).toHaveCount(1, { timeout: 5_000 });
+  await expect(rowTitle(screen, 'Settings')).toHaveCount(0, { timeout: 5_000 });
   await expect(rowTitle(screen, 'Chrome')).toBeVisible();
 });
 

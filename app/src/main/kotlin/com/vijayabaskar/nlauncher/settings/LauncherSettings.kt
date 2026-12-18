@@ -23,6 +23,8 @@ data class LauncherSettings(
     val searchEngine: SearchEngine = SearchEngine.Google,
     /** The order of the blank-query Applications list. Typed results always rank by match. */
     val appListOrder: AppListOrder = AppListOrder.Alphabetical,
+    /** Whether the All apps screen draws its rows as a list or as a grid of app circles. */
+    val allAppsLayout: AllAppsLayout = AllAppsLayout.List,
     /** When false, launches and picks are not recorded, and stored history does not affect the list. */
     val learnFromUsage: Boolean = true,
     val home: HomeSettings = HomeSettings(),
@@ -31,6 +33,10 @@ data class LauncherSettings(
 /** How the Applications list is ordered while nothing is typed. */
 @Serializable
 enum class AppListOrder { Alphabetical, ReverseAlphabetical, MostUsed }
+
+/** How the All apps screen lays out its apps: the lettered rows or a grid of circles. */
+@Serializable
+enum class AllAppsLayout { List, Grid }
 
 @Serializable
 data class ThemeSettings(

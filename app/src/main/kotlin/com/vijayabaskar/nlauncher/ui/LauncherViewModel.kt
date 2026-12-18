@@ -499,6 +499,29 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         openSearch()
     }
 
+    /** Leaves Settings for Home, forgetting what was typed. */
+    fun openHomeFromSettings() {
+        closeSettings()
+        clearQuery()
+        closeSearch()
+    }
+
+    /** Leaves Settings for the A-Z All apps screen. */
+    fun openAllAppsFromSettings() {
+        closeSettings()
+        clearQuery()
+        openSearch()
+        openAllApps()
+    }
+
+    /** Leaves Settings for the tags overview. */
+    fun openTagsFromSettings() {
+        closeSettings()
+        clearQuery()
+        openSearch()
+        openTags()
+    }
+
     /** Places [app] on Home at the current page, or says why it could not be. */
     suspend fun addToHome(app: InstalledApp): AddToHomeOutcome {
         var outcome = AddToHomeOutcome.NoRoom

@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.commands.Calculation
 import com.vijayabaskar.nlauncher.commands.WebSearch
+import com.vijayabaskar.nlauncher.settings.AllAppsLayout
 import com.vijayabaskar.nlauncher.settings.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
@@ -137,6 +138,9 @@ fun SearchEmptyProductionFixture() {
             onOpenSettings = {},
             onShowActions = {},
             onClose = {},
+            onOpenWallpaper = {},
+            onOpenHiddenApps = {},
+            onOpenTags = {},
             statusBarInset = 36.dp,
             navigationBarInset = 26.dp,
             imeInset = 230.dp,
@@ -282,7 +286,7 @@ fun SearchTagsProductionFixture() {
 }
 
 @Composable
-fun AllAppsProductionFixture() {
+fun AllAppsProductionFixture(layout: AllAppsLayout = AllAppsLayout.List) {
     val apps = productionApps()
     val (_, tags) = favourites(apps)
     val all = listOf(
@@ -316,6 +320,10 @@ fun AllAppsProductionFixture() {
             onEditTags = {},
             statusBarInset = 36.dp,
             navigationBarInset = 26.dp,
+            layout = layout,
         )
     }
 }
+
+@Composable
+fun AllAppsGridProductionFixture() = AllAppsProductionFixture(AllAppsLayout.Grid)

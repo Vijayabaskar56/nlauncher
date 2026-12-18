@@ -40,22 +40,23 @@ import com.vijayabaskar.nlauncher.theme.V2Surface
 
 enum class V2ResultSurface { Solid, Glass }
 
-/** A result row, 56 high: leading plate, title and subtitle, trailing mono kind. */
+/**
+ * A result row, 56 high: leading plate, title and a second line carrying the kind and any
+ * subtitle. The kind sits under the title rather than at the trailing edge, where the A-Z rail
+ * runs on lists, and a top hit keeps its keycap hint at the trailing edge.
+ */
 @Composable
 fun V2ResultRow(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     kind: String? = null,
-    /** What is drawn at the trailing edge when it differs from the accessible [kind]. */
-    kindDisplay: String? = null,
     topHit: Boolean = false,
     surface: V2ResultSurface = if (LauncherTheme.isLauncher) V2ResultSurface.Glass else V2ResultSurface.Solid,
     showHint: Boolean = topHit,
     glyph: ImageVector? = null,
     leading: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
-    metaColor: Color = LauncherTheme.colors.text2,
 ) {
     val colors = LauncherTheme.colors
     val shapes = LauncherTheme.shapes
@@ -104,37 +105,75 @@ fun V2ResultRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            // The best match keeps its second line: an engine or a parent app says which row it is.
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = typography.subtitle,
-                    color = colors.text2,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        if (topHit) {
-            // The keycap stands in for the kind, so it carries the kind for screen readers.
-            if (showHint) {
-                V2KeycapHint(
-                    modifier = if (kind != null) {
-                        Modifier.clearAndSetSemantics { text = AnnotatedString(kind) }
-                    } else {
-                        Modifier
-                    },
-                )
-            }
-        } else if (kind != null) {
-            Text(
-                text = (kindDisplay ?: kind).uppercase(),
-                style = typography.accessory,
-                color = metaColor,
-                maxLines = 1,
-                modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(kind) },
+            ResultSecondLine(
+                kind = kind,
+                subtitle = subtitle,
+                // The keycap already speaks the top hit's kind; its second line is visual only.
+                quietKind = topHit,
             )
         }
+        if (topHit && showHint) {
+            // The keycap stands in for the kind, so it carries the kind for screen readers.
+            V2KeycapHint(
+                modifier = if (kind != null) {
+                    Modifier.clearAndSetSemantics { text = AnnotatedString(kind) }
+                } else {
+                    Modifier
+                },
+            )
+        }
+    }
+}
+
+/** The subtitle line under a result title: the kind alone, a subtitle alone, or kind · subtitle. */
+@Composable
+private fun ResultSecondLine(kind: String?, subtitle: String?, quietKind: Boolean = false) {
+    val colors = LauncherTheme.colors
+    val typography = LauncherTheme.typography
+    val kindModifier = if (quietKind) Modifier.clearAndSetSemantics {} else Modifier
+    when {
+        kind != null && subtitle != null -> Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = kind,
+                style = typography.subtitle,
+                color = colors.text2,
+                maxLines = 1,
+                modifier = kindModifier,
+            )
+            Text(
+                text = "·",
+                style = typography.subtitle,
+                color = colors.text2,
+                maxLines = 1,
+                modifier = Modifier.clearAndSetSemantics {},
+            )
+            Text(
+                text = subtitle,
+                style = typography.subtitle,
+                color = colors.text2,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        }
+        kind != null -> Text(
+            text = kind,
+            style = typography.subtitle,
+            color = colors.text2,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = kindModifier,
+        )
+        subtitle != null -> Text(
+            text = subtitle,
+            style = typography.subtitle,
+            color = colors.text2,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -450,7 +489,7 @@ private fun RowsDarkPreview() {
         Column(Modifier.background(LauncherTheme.colors.bg).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             V2ResultRow(
                 title = "Chromecast",
-                subtitle = "Setting",
+                subtitle = "Connected devices",
                 kind = "Setting",
                 glyph = V2Glyphs.Chromecast,
                 modifier = Modifier.fillMaxWidth(),
