@@ -2,12 +2,14 @@ package com.vijayabaskar.nlauncher.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -36,6 +38,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
@@ -59,6 +63,7 @@ import com.vijayabaskar.nlauncher.commands.Conversion
 import com.vijayabaskar.nlauncher.commands.OpenLink
 import com.vijayabaskar.nlauncher.commands.WebSearch
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.metricsFor
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
@@ -74,7 +79,19 @@ import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowAction
 import com.vijayabaskar.nlauncher.ui.components.V2ResultRow
 import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
+import com.vijayabaskar.nlauncher.ui.components.V2EnterOnce
+import com.vijayabaskar.nlauncher.ui.components.V2LiftState
+import com.vijayabaskar.nlauncher.ui.components.V2HighlightState
+import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
+import com.vijayabaskar.nlauncher.ui.components.rememberV2EnterOnce
+import com.vijayabaskar.nlauncher.ui.components.rememberV2HighlightState
+import com.vijayabaskar.nlauncher.ui.components.rememberV2LiftState
+import com.vijayabaskar.nlauncher.ui.components.v2HighlightPlate
+import com.vijayabaskar.nlauncher.ui.components.v2Lift
+import com.vijayabaskar.nlauncher.ui.components.v2ListEnter
+import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 import com.vijayabaskar.nlauncher.ui.home.IconBadge
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -196,6 +213,8 @@ fun LauncherScreen(
     val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
     val appRowOffsets = remember { mutableStateMapOf<String, Int>() }
+    val railScrollJob = remember { mutableStateOf<Job?>(null) }
+    val railNearThresholdPx = with(density) { 600.dp.toPx() }
 
     fun selectRail(letter: Char) {
         railHint = letter.toString()
@@ -204,14 +223,21 @@ fun LauncherScreen(
         } ?: return
         val result = appsSection?.results?.getOrNull(jump.rowIndex) ?: return
         val offset = appRowOffsets[result.id] ?: return
-        scope.launch { scrollState.scrollTo(offset) }
+        railScrollJob.value?.cancel()
+        railScrollJob.value = scope.launch {
+            if (kotlin.math.abs(offset - scrollState.value) <= railNearThresholdPx) {
+                scrollState.animateScrollTo(offset, tween(V2Motion.pageChangeMs, easing = V2Motion.pageChangeEasing))
+            } else {
+                scrollState.scrollTo(offset)
+            }
+        }
     }
 
     val railContent: (@Composable () -> Unit)? = if (railJumps.isNotEmpty()) {
         {
             V2AZRail(
                 activeLetter = railHint?.firstOrNull(),
-                showBubble = railHint != null,
+                showBubble = railTouching,
                 letters = railJumps.map { jump -> jump.letter.first() },
                 letterDescription = { letter -> railDescriptions[letter].orEmpty() },
                 onSelect = ::selectRail,
@@ -283,6 +309,7 @@ private fun ColumnScope.BlankQueryContent(
     onShowActions: (LauncherResult) -> Unit,
     appRowModifier: (LauncherResult) -> Modifier,
 ) {
+    val enter = rememberV2EnterOnce()
     sections.forEach { section ->
         when (section.kind) {
             ResultSectionKind.Favorites -> {
@@ -301,6 +328,7 @@ private fun ColumnScope.BlankQueryContent(
                             badgeCount = badgeCount(result),
                             onLaunch = onLaunch,
                             onShowActions = onShowActions,
+                            modifier = Modifier.v2ListEnter(index = enter.indexFor("Favorites-" + result.id), state = enter.stateFor("Favorites-" + result.id)),
                         )
                     }
                 }
@@ -322,6 +350,7 @@ private fun ColumnScope.BlankQueryContent(
                             badgeCount = badgeCount(result),
                             onLaunch = onLaunch,
                             onShowActions = onShowActions,
+                            modifier = Modifier.v2ListEnter(index = enter.indexFor("Recent-" + result.id), state = enter.stateFor("Recent-" + result.id)),
                         )
                     }
                 }
@@ -339,6 +368,7 @@ private fun ColumnScope.BlankQueryContent(
                         icons = icons,
                         iconStyleKey = iconStyleKey,
                         onLaunch = onLaunch,
+                        enter = enter,
                     )
                 }
             }
@@ -358,7 +388,7 @@ private fun ColumnScope.BlankQueryContent(
                             badgeCount = badgeCount(result),
                             onLaunch = onLaunch,
                             onShowActions = onShowActions,
-                            modifier = appRowModifier(result),
+                            modifier = Modifier.v2ListEnter(index = enter.indexFor("Applications-" + result.id), state = enter.stateFor("Applications-" + result.id)).then(appRowModifier(result)),
                         )
                     }
                 }
@@ -385,66 +415,93 @@ private fun ColumnScope.TypedQueryContent(
     val answer = sections.firstOrNull { section -> section.kind == ResultSectionKind.Answer }
         ?.takeIf { section -> section.results.isNotEmpty() }
 
-    if (web != null) {
-        V2SectionLabelRow(
-            title = stringResource(R.string.launcher_section_web),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        web.results.reversed().forEach { result ->
-            ProductionResultRow(
-                result = result,
-                isHighlighted = result == highlighted,
-                topHit = result == highlighted,
-                icons = icons,
-                iconStyleKey = iconStyleKey,
-                badgeCount = badgeCount(result),
-                onLaunch = onLaunch,
-                onShowActions = onShowActions,
-            )
+    val highlightState = rememberV2HighlightState()
+    val rowRects = remember { mutableStateMapOf<String, Rect>() }
+    val disabled = rememberAnimationsDisabled()
+    val highlightedId = highlighted?.id
+    val targetRect = highlightedId?.let { rowRects[it] }
+    LaunchedEffect(highlightedId, targetRect, disabled) {
+        if (highlightedId == null || targetRect == null) {
+            highlightState.hide(animate = !disabled)
+        } else {
+            highlightState.show(targetRect, animate = !disabled)
         }
     }
-    if (results != null) {
-        V2SectionLabelRow(
-            title = stringResource(R.string.launcher_section_results),
-            meta = stringResource(R.string.launcher_section_results_meta, results.results.size),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        results.results.reversed().forEach { result ->
-            ProductionResultRow(
-                result = result,
-                isHighlighted = result == highlighted,
-                topHit = result == highlighted,
-                icons = icons,
-                iconStyleKey = iconStyleKey,
-                badgeCount = badgeCount(result),
-                onLaunch = onLaunch,
-                onShowActions = onShowActions,
+
+    Column(modifier = Modifier.fillMaxWidth().v2HighlightPlate(highlightState)) {
+        if (web != null) {
+            V2SectionLabelRow(
+                title = stringResource(R.string.launcher_section_web),
+                modifier = Modifier.fillMaxWidth(),
             )
-        }
-    }
-    if (answer != null) {
-        if (web != null || results != null) Spacer(Modifier.height(V2Spacing.searchGap))
-        answer.results.forEach { result ->
-            val command = (result as? CommandResult)?.command
-            if (command is Calculation || command is Conversion) {
-                ProductionAnswerCard(
-                    result = result,
-                    command = command,
-                    isHighlighted = result == highlighted,
-                    onLaunch = onLaunch,
-                    onShowActions = onShowActions,
-                )
-            } else {
+            web.results.reversed().forEach { result ->
                 ProductionResultRow(
                     result = result,
                     isHighlighted = result == highlighted,
                     topHit = result == highlighted,
+                    highlight = false,
                     icons = icons,
                     iconStyleKey = iconStyleKey,
                     badgeCount = badgeCount(result),
                     onLaunch = onLaunch,
                     onShowActions = onShowActions,
+                    modifier = Modifier.onGloballyPositioned { coordinates ->
+                        rowRects[result.id] = coordinates.boundsInParent()
+                    },
                 )
+            }
+        }
+        if (results != null) {
+            V2SectionLabelRow(
+                title = stringResource(R.string.launcher_section_results),
+                meta = stringResource(R.string.launcher_section_results_meta, results.results.size),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            results.results.reversed().forEach { result ->
+                ProductionResultRow(
+                    result = result,
+                    isHighlighted = result == highlighted,
+                    topHit = result == highlighted,
+                    highlight = false,
+                    icons = icons,
+                    iconStyleKey = iconStyleKey,
+                    badgeCount = badgeCount(result),
+                    onLaunch = onLaunch,
+                    onShowActions = onShowActions,
+                    modifier = Modifier.onGloballyPositioned { coordinates ->
+                        rowRects[result.id] = coordinates.boundsInParent()
+                    },
+                )
+            }
+        }
+        if (answer != null) {
+            if (web != null || results != null) Spacer(Modifier.height(V2Spacing.searchGap))
+            answer.results.forEach { result ->
+                val command = (result as? CommandResult)?.command
+                if (command is Calculation || command is Conversion) {
+                    ProductionAnswerCard(
+                        result = result,
+                        command = command,
+                        isHighlighted = result == highlighted,
+                        onLaunch = onLaunch,
+                        onShowActions = onShowActions,
+                    )
+                } else {
+                    ProductionResultRow(
+                        result = result,
+                        isHighlighted = result == highlighted,
+                        topHit = result == highlighted,
+                        highlight = false,
+                        icons = icons,
+                        iconStyleKey = iconStyleKey,
+                        badgeCount = badgeCount(result),
+                        onLaunch = onLaunch,
+                        onShowActions = onShowActions,
+                        modifier = Modifier.onGloballyPositioned { coordinates ->
+                            rowRects[result.id] = coordinates.boundsInParent()
+                        },
+                    )
+                }
             }
         }
     }
@@ -456,6 +513,7 @@ private fun ProductionSuggestedRow(
     icons: RowIcons,
     iconStyleKey: Any?,
     onLaunch: (LauncherResult) -> Unit,
+    enter: V2EnterOnce? = null,
 ) {
     val colors = LauncherTheme.colors
     Row(
@@ -466,7 +524,13 @@ private fun ProductionSuggestedRow(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         results.filterIsInstance<AppResult>().forEach { appResult ->
+            val enterModifier = if (enter != null) {
+                Modifier.v2ListEnter(index = enter.indexFor("Suggested-" + appResult.id), state = enter.stateFor("Suggested-" + appResult.id))
+            } else {
+                Modifier
+            }
             V2AppCircle(
+                modifier = enterModifier,
                 label = appResult.app.label,
                 surface = V2AppCircleSurface.Glass,
                 icon = {
@@ -496,11 +560,15 @@ internal fun ProductionResultRow(
     onLaunch: (LauncherResult) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
     modifier: Modifier = Modifier,
+    highlight: Boolean = topHit,
 ) {
     val actionsLabel = stringResource(R.string.launcher_show_actions)
     val openLabel = stringResource(launchVerb(result))
     val kind = stringResource(kindLabel(result))
     val dragGuard = remember { DragSlopGuard() }
+    val liftState = rememberV2LiftState()
+    val scope = rememberCoroutineScope()
+    val shape = LauncherTheme.shapes.row
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -517,13 +585,22 @@ internal fun ProductionResultRow(
                     }
                 }
             }
+            .v2Lift(liftState, shape)
+            .v2PressScale()
             .combinedClickable(
                 interactionSource = null,
                 indication = selectionIndication(),
                 role = Role.Button,
                 onClickLabel = openLabel,
                 onLongClickLabel = actionsLabel,
-                onLongClick = { onShowActions(result) },
+                onLongClick = {
+                    scope.launch {
+                        liftState.animateLifted(true)
+                        onShowActions(result)
+                        delay(120L)
+                        liftState.animateLifted(false)
+                    }
+                },
                 onClick = { if (!dragGuard.dragged) onLaunch(result) },
             )
             .semantics {
@@ -541,6 +618,7 @@ internal fun ProductionResultRow(
             subtitle = result.subtitle,
             kind = kind,
             topHit = topHit,
+            highlight = highlight,
             leading = {
                 ProductionRowIcon(
                     result = result,
@@ -594,6 +672,9 @@ private fun ProductionAnswerCard(
     val actionsLabel = stringResource(R.string.launcher_show_actions)
     val openLabel = stringResource(launchVerb(result))
     val dragGuard = remember { DragSlopGuard() }
+    val liftState = rememberV2LiftState()
+    val scope = rememberCoroutineScope()
+    val shape = LauncherTheme.shapes.card
     val expression = when (command) {
         is Calculation -> command.expression
         is Conversion -> command.amount
@@ -620,13 +701,22 @@ private fun ProductionAnswerCard(
                     }
                 }
             }
+            .v2Lift(liftState, shape)
+            .v2PressScale()
             .combinedClickable(
                 interactionSource = null,
                 indication = selectionIndication(),
                 role = Role.Button,
                 onClickLabel = openLabel,
                 onLongClickLabel = actionsLabel,
-                onLongClick = { onShowActions(result) },
+                onLongClick = {
+                    scope.launch {
+                        liftState.animateLifted(true)
+                        onShowActions(result)
+                        delay(120L)
+                        liftState.animateLifted(false)
+                    }
+                },
                 onClick = { if (!dragGuard.dragged) onLaunch(result) },
             )
             .semantics {

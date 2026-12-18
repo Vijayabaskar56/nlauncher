@@ -18,13 +18,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetState
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,6 +50,10 @@ import com.vijayabaskar.nlauncher.commands.OpenLink
 import com.vijayabaskar.nlauncher.commands.WebSearch
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.glass
+import com.vijayabaskar.nlauncher.ui.components.V2BottomSheet
+import com.vijayabaskar.nlauncher.ui.components.V2SheetState
+import com.vijayabaskar.nlauncher.ui.components.rememberV2SheetState
+import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 import kotlinx.coroutines.launch
 
 private val SheetPadding = 16.dp
@@ -145,7 +144,6 @@ private sealed interface FlagsLoad {
     data class Done(val flags: AppSystemFlags?) : FlagsLoad
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ActionSheet(
     result: LauncherResult,
@@ -164,17 +162,14 @@ private fun ActionSheet(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-    )
+    val sheetState = rememberV2SheetState()
     val scope = rememberCoroutineScope()
     // Back closes the whole sheet, tag editor included, dropping unsaved tags; the editor's Cancel
     // goes back to the list.
     var isEditingTags by rememberSaveable(result.id) { mutableStateOf(false) }
 
     fun slideAway() {
-        scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+        sheetState.requestClose()
     }
 
     fun reportFailure(@StringRes message: Int) {
@@ -187,7 +182,7 @@ private fun ActionSheet(
             // Copying is what opening an answer's row does, so both run the row.
             ResultAction.Open, ResultAction.Copy -> {
                 onOpen(result)
-                onDismiss()
+                sheetState.requestClose()
             }
             ResultAction.AddToHome -> {
                 scope.launch {
@@ -206,7 +201,7 @@ private fun ActionSheet(
             ResultAction.EditTags -> isEditingTags = true
             ResultAction.Customise -> {
                 app?.let(onCustomize)
-                onDismiss()
+                sheetState.requestClose()
             }
             ResultAction.Hide -> {
                 app?.let(onHide)
@@ -214,11 +209,11 @@ private fun ActionSheet(
             }
             ResultAction.AppInfo -> {
                 if (app != null && !onAppInfo(app)) reportFailure(R.string.action_app_info_failed)
-                onDismiss()
+                sheetState.requestClose()
             }
             ResultAction.Uninstall, ResultAction.UninstallUpdates -> {
                 if (app != null && !onUninstall(app)) reportFailure(R.string.action_uninstall_failed)
-                onDismiss()
+                sheetState.requestClose()
             }
         }
     }
@@ -261,23 +256,15 @@ private fun LauncherResult.ownerApp(): InstalledApp? = when (this) {
  * The launcher's bottom sheet: the theme's glass fill and sheet shape, a dimmed scrim and a slim
  * drag handle. It has no half-open stop, so a swipe down closes it in one move.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ActionPanelSheet(
-    sheetState: SheetState,
+    sheetState: V2SheetState,
     onDismiss: () -> Unit,
     content: @Composable () -> Unit,
 ) {
-    val colors = LauncherTheme.colors
-    val shape = LauncherTheme.shapes.sheet
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        shape = shape,
-        containerColor = LauncherTheme.colors.tile,
-        contentColor = colors.text,
-        tonalElevation = SheetTonalElevation,
-        scrimColor = colors.scrim,
+    V2BottomSheet(
+        onDismiss = onDismiss,
+        state = sheetState,
         dragHandle = { ActionSheetDragHandle() },
     ) {
         content()
@@ -363,6 +350,7 @@ private fun ActionRow(action: ResultAction, onClick: () -> Unit) {
             .fillMaxWidth()
             .heightIn(min = maxOf(metrics.rowHeight, MinTouchTarget))
             .clip(LauncherTheme.shapes.row)
+            .v2PressScale()
             .clickable(
                 interactionSource = null,
                 indication = selectionIndication(),

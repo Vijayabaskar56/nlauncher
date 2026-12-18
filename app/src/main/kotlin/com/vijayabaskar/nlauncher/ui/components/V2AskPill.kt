@@ -94,7 +94,7 @@ fun V2AskPill(
         pillModifier = pillModifier.background(colors.inverse)
     }
     if (onPillClick != null) {
-        pillModifier = pillModifier.clickable(role = Role.Button, onClick = onPillClick)
+        pillModifier = pillModifier.v2PressScale().clickable(role = Role.Button, onClick = onPillClick)
     }
     if (contentDescription != null) {
         pillModifier = pillModifier.semantics { this.contentDescription = contentDescription }
@@ -182,8 +182,10 @@ fun V2AskPill(
         if (mode == V2AskPillMode.Typing && showEnter) {
             var enterModifier = Modifier
                 .size(V2Spacing.lens)
+                .v2PopOnChange(key = enterContentDescription ?: actionLabel)
                 .clip(trailingShape)
                 .background(colors.accent)
+                .v2PressScale()
                 .clickable(role = Role.Button, onClick = { onEnterClick?.invoke() })
             if (enterContentDescription != null) {
                 enterModifier = enterModifier.semantics { this.contentDescription = enterContentDescription }
@@ -197,7 +199,9 @@ fun V2AskPill(
                 .size(V2Spacing.touchTarget)
                 .clip(trailingShape)
             if (onOverflowClick != null) {
-                overflowModifier = overflowModifier.clickable(role = Role.Button, onClick = onOverflowClick)
+                overflowModifier = overflowModifier
+                    .v2PressScale()
+                    .clickable(role = Role.Button, onClick = onOverflowClick)
             }
             overflowModifier = overflowModifier
                 .semantics { this.contentDescription = overflowLabel }

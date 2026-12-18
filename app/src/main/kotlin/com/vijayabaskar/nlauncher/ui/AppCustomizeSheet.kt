@@ -1,5 +1,7 @@
 package com.vijayabaskar.nlauncher.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,12 +31,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.SheetValue
-import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,6 +45,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
@@ -69,6 +71,11 @@ import com.vijayabaskar.nlauncher.settings.AppOverride
 import com.vijayabaskar.nlauncher.settings.IconRef
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.glass
+import com.vijayabaskar.nlauncher.theme.V2Motion
+import com.vijayabaskar.nlauncher.ui.components.V2BottomSheet
+import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
+import com.vijayabaskar.nlauncher.ui.components.rememberV2SheetState
+import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -95,7 +102,6 @@ private val ButtonGap = 8.dp
  * Save reports the normalised override through [onSave], null when nothing differs from the app;
  * Reset reports null. Either way the sheet then hides and calls [onDismiss].
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppCustomizeSheet(
     app: InstalledApp,
@@ -113,29 +119,19 @@ fun AppCustomizeSheet(
 ) {
     val colors = LauncherTheme.colors
     // No half-open stop: the grid and the Save button both need the full height.
-    val sheetState = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-    )
-    val scope = rememberCoroutineScope()
+    val sheetState = rememberV2SheetState()
 
     var name by rememberSaveable(app.id) { mutableStateOf(override?.label ?: app.label) }
     var chosenIcon by remember(app.id) { mutableStateOf(override?.icon) }
 
     fun finish(result: AppOverride?) {
         onSave(result)
-        scope.launch { sheetState.hide() }.invokeOnCompletion { onDismiss() }
+        sheetState.requestClose()
     }
 
-    val shape = LauncherTheme.shapes.sheet
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        shape = shape,
-        containerColor = LauncherTheme.colors.tile,
-        contentColor = colors.text,
-        tonalElevation = SheetTonalElevation,
-        scrimColor = colors.scrim,
+    V2BottomSheet(
+        onDismiss = onDismiss,
+        state = sheetState,
         dragHandle = { DragHandle() },
     ) {
         Column(modifier = Modifier.padding(horizontal = SheetPadding).padding(bottom = SheetPadding)) {
@@ -351,6 +347,66 @@ private fun PickerMessage(text: String) {
 }
 
 @Composable
+private fun PackChip(
+    label: String,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = LauncherTheme.colors
+    val disabled = rememberAnimationsDisabled()
+    val fill = remember { Animatable(if (isSelected) 1f else 0f) }
+    LaunchedEffect(isSelected, disabled) {
+        val target = if (isSelected) 1f else 0f
+        if (disabled) fill.snapTo(target) else fill.animateTo(target, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
+    }
+    Box(
+        modifier = Modifier
+            .heightIn(min = MinTouchTarget)
+            .clip(LauncherTheme.shapes.chip)
+            .drawBehind {
+                val progress = fill.value
+                val radius = CornerRadius(size.height / 2f)
+                drawRoundRect(
+                    color = colors.surfaceVariant,
+                    cornerRadius = radius,
+                    alpha = 1f - progress,
+                )
+                if (progress > 0f) {
+                    drawRoundRect(
+                        color = colors.inverse,
+                        cornerRadius = radius,
+                        alpha = progress,
+                    )
+                }
+                drawRoundRect(
+                    color = colors.separator,
+                    topLeft = androidx.compose.ui.geometry.Offset(ChipOutlineWidth.toPx() / 2f, ChipOutlineWidth.toPx() / 2f),
+                    size = Size(size.width - ChipOutlineWidth.toPx(), size.height - ChipOutlineWidth.toPx()),
+                    cornerRadius = radius,
+                    style = Stroke(width = ChipOutlineWidth.toPx()),
+                )
+            }
+            .v2PressScale()
+            .selectable(
+                selected = isSelected,
+                interactionSource = null,
+                indication = selectionIndication(),
+                role = Role.RadioButton,
+                onClick = onClick,
+            )
+            .padding(horizontal = SectionGap),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = LauncherTheme.typography.subtitle,
+            color = if (isSelected) colors.onInverse else colors.text,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
 private fun PackChips(
     iconPacks: List<IconPack>,
     selectedPackage: String,
@@ -368,29 +424,11 @@ private fun PackChips(
     ) {
         iconPacks.forEach { pack ->
             val isSelected = pack.packageName == selectedPackage
-            Box(
-                modifier = Modifier
-                    .heightIn(min = MinTouchTarget)
-                    .clip(LauncherTheme.shapes.chip)
-                    .background(if (isSelected) colors.inverse else colors.surfaceVariant)
-                    .border(ChipOutlineWidth, colors.separator, LauncherTheme.shapes.chip)
-                    .selectable(
-                        selected = isSelected,
-                        interactionSource = null,
-                        indication = selectionIndication(),
-                        role = Role.RadioButton,
-                        onClick = { onSelect(pack.packageName) },
-                    )
-                    .padding(horizontal = SectionGap),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = pack.label,
-                    style = LauncherTheme.typography.subtitle,
-                    color = if (isSelected) colors.onInverse else colors.text,
-                    maxLines = 1,
-                )
-            }
+            PackChip(
+                label = pack.label,
+                isSelected = isSelected,
+                onClick = { onSelect(pack.packageName) },
+            )
         }
     }
 }
@@ -427,6 +465,7 @@ private fun IconCell(
                     Modifier
                 },
             )
+            .v2PressScale()
             .selectable(
                 selected = isSelected,
                 interactionSource = null,
@@ -528,6 +567,7 @@ private fun SheetButton(text: String, isPrimary: Boolean, onClick: () -> Unit) {
                     Modifier.border(ChipOutlineWidth, colors.separator, LauncherTheme.shapes.field)
                 },
             )
+            .v2PressScale()
             .clickable(
                 interactionSource = null,
                 // The selection fill would hide the inverse fill, so the primary button darkens instead.
