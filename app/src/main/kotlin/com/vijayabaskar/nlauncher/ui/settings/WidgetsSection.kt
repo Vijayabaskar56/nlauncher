@@ -57,9 +57,6 @@ import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
 import com.vijayabaskar.nlauncher.widgets.cellsFor
 import kotlin.math.roundToInt
 
-private const val MINUS = "\u2212"
-private const val PLUS = "+"
-
 /** The app widgets on the home grid, grouped by page: add, resize, move between pages and remove. */
 @Composable
 internal fun WidgetsSection(home: HomeSettings, onHomeChange: HomeChange, showTitle: Boolean = true) {

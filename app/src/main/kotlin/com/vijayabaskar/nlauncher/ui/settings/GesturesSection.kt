@@ -84,7 +84,6 @@ private fun GestureActionDialog(
     onSelect: (GestureAction) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val colors = LauncherTheme.colors
     SettingsDialog(
         onDismissRequest = onDismiss,
         title = stringResource(gestureLabel(gesture)),
