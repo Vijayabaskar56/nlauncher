@@ -8,10 +8,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathBuilder
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 
 private const val VIEWPORT = 24f
 private const val STROKE_WIDTH = 2f
-private val GlyphViewportSize = 24.dp
+
+private val GlyphViewportSize = V2Spacing.appIcon
 
 /**
  * Line glyphs for the palette. The build has no Material icons dependency, so the few glyphs the

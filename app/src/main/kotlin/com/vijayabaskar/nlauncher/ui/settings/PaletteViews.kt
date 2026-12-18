@@ -2,6 +2,8 @@ package com.vijayabaskar.nlauncher.ui.settings
 
 import android.content.Context
 import android.os.Build
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -21,11 +23,17 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -40,10 +48,15 @@ import com.vijayabaskar.nlauncher.settings.PaletteIds
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.BuiltInPalettes
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.resolvePalette
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
+import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
+import com.vijayabaskar.nlauncher.ui.components.rememberV2ListEnterIndex
+import com.vijayabaskar.nlauncher.ui.components.v2PressScale
+import com.vijayabaskar.nlauncher.ui.components.v2SettingsEnter
 
 /** One palette the user can pick, with its colours already resolved for the appearance. */
 internal data class PaletteChoice(
@@ -112,9 +125,11 @@ internal fun PalettePickerRow(
 ) {
     // An id that no longer exists shows as its appearance's built-in palette, as the theme does.
     val selected = choices.firstOrNull { choice -> choice.id == selectedId } ?: choices.first()
+    val enterIndex = rememberV2ListEnterIndex()
 
     Column(
         modifier = modifier
+            .v2SettingsEnter(enterIndex)
             .fillMaxWidth()
             .padding(top = V2Spacing.pageNotePadding, bottom = V2Spacing.pageNotePadding),
     ) {
@@ -170,6 +185,7 @@ private fun PaletteCard(choice: PaletteChoice, selected: Boolean, onClick: () ->
         modifier = Modifier
             .width(V2Spacing.paletteCardWidth)
             .clip(LauncherTheme.shapes.row)
+            .v2PressScale()
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .semantics(mergeDescendants = true) {}
             .padding(V2Spacing.paletteCardLabelSpacing / 2f),
@@ -197,21 +213,47 @@ private fun PaletteCard(choice: PaletteChoice, selected: Boolean, onClick: () ->
     }
 }
 
+/**
+ * Animates a selection ring's colour and width in the draw phase: the ring grows and brightens
+ * when [selected] changes, using the shared small-state spring/tween tokens.
+ */
+@Composable
+internal fun Modifier.v2SelectionRing(
+    selected: Boolean,
+    shape: Shape,
+    selectedColor: Color = LauncherTheme.colors.inverse,
+    unselectedColor: Color = LauncherTheme.colors.line,
+): Modifier {
+    val disabled = rememberAnimationsDisabled()
+    val progress = remember { Animatable(if (selected) 1f else 0f) }
+    LaunchedEffect(selected, disabled) {
+        val target = if (selected) 1f else 0f
+        if (disabled) {
+            progress.snapTo(target)
+        } else {
+            progress.animateTo(target, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
+        }
+    }
+    return this.drawWithContent {
+        drawContent()
+        val p = progress.value
+        val color = lerp(unselectedColor, selectedColor, p)
+        val width = (V2Spacing.hairline.value + (V2Spacing.paletteSelectedBorder.value - V2Spacing.hairline.value) * p) * density
+        val outline = shape.createOutline(size, layoutDirection, this)
+        drawOutline(outline = outline, color = color, style = Stroke(width = width))
+    }
+}
+
 @Composable
 private fun PaletteThumbnail(colors: PaletteColors, selected: Boolean) {
     val shape = LauncherTheme.shapes.row
-    val border = if (selected) {
-        Modifier.border(V2Spacing.paletteSelectedBorder, LauncherTheme.colors.inverse, shape)
-    } else {
-        Modifier.border(V2Spacing.hairline, LauncherTheme.colors.line, shape)
-    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .height(V2Spacing.paletteThumbnailHeight)
             .clip(shape)
             .background(Color(colors.background))
-            .then(border)
+            .v2SelectionRing(selected = selected, shape = shape)
             .padding(V2Spacing.paletteThumbnailPadding)
             .clearAndSetSemantics {},
         verticalArrangement = Arrangement.SpaceBetween,
@@ -292,6 +334,7 @@ internal fun PalettePreviewPanel(colors: PaletteColors, modifier: Modifier = Mod
             label = stringResource(R.string.settings_palette_preview_row),
             iconColor = Color(colors.blue),
             textColor = text,
+            // Transparent sentinel: the unselected row shows its card ground.
             fill = Color.Transparent,
         )
         SwatchDots(

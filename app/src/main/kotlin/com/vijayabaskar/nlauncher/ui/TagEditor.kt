@@ -47,17 +47,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 import com.vijayabaskar.nlauncher.ui.components.v2RiseIn
 
-private val EditorPadding = 16.dp
-private val EditorGap = 12.dp
-private val ChipGap = 8.dp
-private val ChipTextPadding = 12.dp
-private val ChipOutlineWidth = 1.dp
-private val FieldHeight = 48.dp
-private val ButtonGap = 8.dp
-private val ChipAreaMaxHeight = 168.dp
+private val EditorPadding = V2Spacing.pageMargin
+private val EditorGap = V2Spacing.cardGap
+private val ChipGap = V2Spacing.stackGap
+private val ChipTextPadding = V2Spacing.cardGap
+private val ChipOutlineWidth = V2Spacing.hairline
+private val FieldHeight = V2Spacing.touchTarget
+private val ButtonGap = V2Spacing.stackGap
+private val ChipAreaMaxHeight = V2Spacing.chipAreaMaxHeight
 
 /**
  * Saves the tags as an `ArrayList`, which a saved state bundle always accepts, whatever list the

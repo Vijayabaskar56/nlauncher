@@ -55,6 +55,7 @@ import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.V2Surface
+import com.vijayabaskar.nlauncher.theme.glass
 
 /** v2 glass tile or card: v2-glass fill and a 1 px v2-glass-line edge, blurred behind on device. */
 @Composable
@@ -64,12 +65,10 @@ fun V2GlassCard(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val colors = LauncherTheme.colors
     Box(
         modifier = modifier
             .clip(shape)
-            .background(colors.glass, shape)
-            .border(1.dp, colors.glassLine, shape)
+            .glass(shape)
             .padding(contentPadding),
         content = content,
     )
@@ -449,123 +448,6 @@ fun V2EditBar(
                 }
             }
             V2ActionButton(label = doneLabel, onClick = onDone)
-        }
-    }
-}
-
-/**
- * The A-Z index rail with an optional 56 dp letter bubble beside the active letter. Touching the
- * rail reports the letter under the finger and, when [letterDescription] is given, every letter is
- * its own accessibility button.
- */
-@Composable
-fun V2AZRail(
-    activeLetter: Char?,
-    modifier: Modifier = Modifier,
-    showBubble: Boolean = false,
-    letters: List<Char> = ('A'..'Z').toList(),
-    letterDescription: ((Char) -> String)? = null,
-    onSelect: (Char) -> Unit = {},
-    onTouchChange: ((Boolean) -> Unit)? = null,
-) {
-    val colors = LauncherTheme.colors
-    val typography = LauncherTheme.typography
-    val itemHeight = 13.dp
-    val gap = 1.dp
-    val bubbleSize = 56.dp
-    val active = activeLetter?.uppercaseChar()
-    val activeIndex = letters.indexOfFirst { letter -> letter.uppercaseChar() == active }
-    val railHeight = itemHeight * letters.size + gap * (letters.size - 1).coerceAtLeast(0)
-    val bubbleOffset = if (activeIndex >= 0) {
-        itemHeight * activeIndex + gap * activeIndex - (bubbleSize - itemHeight) / 2
-    } else {
-        0.dp
-    }
-    Box(modifier = modifier.width(90.dp).height(railHeight)) {
-        if (showBubble && active != null) {
-            Box(
-                modifier = Modifier
-                    .offset(y = bubbleOffset)
-                    .size(bubbleSize)
-                    .background(colors.glass2, LauncherTheme.shapes.pill)
-                    .clearAndSetSemantics {},
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = active.toString(),
-                    style = typography.compactFigure,
-                    color = colors.text,
-                    maxLines = 1,
-                )
-            }
-        }
-        var railHeightPx by remember { mutableIntStateOf(0) }
-        val currentOnSelect by rememberUpdatedState(onSelect)
-        val currentOnTouchChange by rememberUpdatedState(onTouchChange)
-        var columnModifier = Modifier
-            .align(Alignment.TopEnd)
-            .width(20.dp)
-            .height(railHeight)
-        if (onTouchChange != null) {
-            columnModifier = columnModifier
-                .onSizeChanged { size -> railHeightPx = size.height }
-                .pointerInput(letters) {
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false)
-                        var lastPicked = -1
-                        fun pickAt(y: Float) {
-                            if (railHeightPx <= 0 || letters.isEmpty()) return
-                            val index = ((y / railHeightPx) * letters.size).toInt().coerceIn(0, letters.size - 1)
-                            if (index == lastPicked) return
-                            lastPicked = index
-                            currentOnSelect(letters[index])
-                        }
-                        currentOnTouchChange?.invoke(true)
-                        pickAt(down.position.y)
-                        try {
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull { pointer -> pointer.id == down.id } ?: break
-                                if (!change.pressed) break
-                                pickAt(change.position.y)
-                                change.consume()
-                            }
-                        } finally {
-                            currentOnTouchChange?.invoke(false)
-                        }
-                    }
-                }
-        }
-        Column(
-            modifier = columnModifier,
-            verticalArrangement = Arrangement.spacedBy(gap),
-        ) {
-            letters.forEach { letter ->
-                val isActive = active != null && letter.uppercaseChar() == active
-                val description = letterDescription?.invoke(letter)
-                var itemModifier = Modifier.size(width = 20.dp, height = itemHeight)
-                itemModifier = if (description != null) {
-                    itemModifier.clearAndSetSemantics {
-                        contentDescription = description
-                        role = Role.Button
-                        onClick(label = description) {
-                            currentOnSelect(letter)
-                            true
-                        }
-                    }
-                } else {
-                    itemModifier.clickable(role = Role.Button, onClick = { currentOnSelect(letter) })
-                }
-                Box(modifier = itemModifier, contentAlignment = Alignment.Center) {
-                    Text(
-                        text = letter.uppercase(),
-                        style = typography.railLetter,
-                        color = if (isActive) colors.accent else colors.text2,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                    )
-                }
-            }
         }
     }
 }

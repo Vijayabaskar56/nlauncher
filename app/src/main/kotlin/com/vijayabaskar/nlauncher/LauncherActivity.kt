@@ -49,7 +49,6 @@ import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.SystemBarsEffect
 import com.vijayabaskar.nlauncher.theme.V2Surface
-import com.vijayabaskar.nlauncher.theme.LocalBackdropBlurred
 import com.vijayabaskar.nlauncher.theme.WallpaperBlurEffect
 import com.vijayabaskar.nlauncher.theme.searchBackdropBlurDp
 import com.vijayabaskar.nlauncher.ui.AllAppsScreenV2
@@ -243,12 +242,10 @@ class LauncherActivity : ComponentActivity() {
                                     )
                                 },
                                 search = {
-                                    val blurred = WallpaperBlurEffect(searchBackdropBlurDp(settings.theme.wallpaperBlurDp))
-                                    CompositionLocalProvider(LocalBackdropBlurred provides blurred) {
-                                        NLauncherTheme(settings.theme, surface = V2Surface.Launcher) {
-                                            SystemBarsEffect()
-                                            Launcher(viewModel, settings, searchNav)
-                                        }
+                                    WallpaperBlurEffect(searchBackdropBlurDp(settings.theme.wallpaperBlurDp))
+                                    NLauncherTheme(settings.theme, surface = V2Surface.Launcher) {
+                                        SystemBarsEffect()
+                                        Launcher(viewModel, settings, searchNav)
                                     }
                                 },
                             )
@@ -475,16 +472,18 @@ private fun HomeSurface(
 
     val addWidgetPage = pickerPage
     if (addWidgetPage != null && host != null && adder != null) {
-        WidgetPickerSheet(
-            host = host,
-            pageCount = settings.home.pageCount,
-            initialPage = addWidgetPage,
-            onPick = { widget, page ->
-                pickerPage = null
-                adder.add(widget, page)
-            },
-            onDismiss = { pickerPage = null },
-        )
+        NLauncherTheme(settings.theme, surface = V2Surface.Page) {
+            WidgetPickerSheet(
+                host = host,
+                pageCount = settings.home.pageCount,
+                initialPage = addWidgetPage,
+                onPick = { widget, page ->
+                    pickerPage = null
+                    adder.add(widget, page)
+                },
+                onDismiss = { pickerPage = null },
+            )
+        }
     }
 }
 

@@ -49,6 +49,7 @@ import com.vijayabaskar.nlauncher.commands.Conversion
 import com.vijayabaskar.nlauncher.commands.OpenLink
 import com.vijayabaskar.nlauncher.commands.WebSearch
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.glass
 import com.vijayabaskar.nlauncher.ui.components.V2BottomSheet
 import com.vijayabaskar.nlauncher.ui.components.V2SheetState
@@ -56,14 +57,9 @@ import com.vijayabaskar.nlauncher.ui.components.rememberV2SheetState
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 import kotlinx.coroutines.launch
 
-private val SheetPadding = 16.dp
-private val HeaderGap = 12.dp
-private val ActionDescriptionGap = 2.dp
-
-/** Material tints raised surfaces with its primary colour; the sheet keeps the theme's own fill. */
-private val SheetTonalElevation = 0.dp
-private val DragHandleWidth = 32.dp
-private val DragHandleHeight = 4.dp
+private val SheetPadding = V2Spacing.pageMargin
+private val HeaderGap = V2Spacing.cardGap
+private val ActionDescriptionGap = V2Spacing.hairline * 2
 
 /**
  * What a long press on a row opens: a sheet headed by the row, listing what can be done with it
@@ -265,21 +261,9 @@ private fun ActionPanelSheet(
     V2BottomSheet(
         onDismiss = onDismiss,
         state = sheetState,
-        dragHandle = { ActionSheetDragHandle() },
     ) {
         content()
     }
-}
-
-@Composable
-private fun ActionSheetDragHandle() {
-    Box(
-        modifier = Modifier
-            .padding(vertical = HeaderGap)
-            .size(width = DragHandleWidth, height = DragHandleHeight)
-            .clip(CircleShape)
-            .background(LauncherTheme.colors.textTertiary),
-    )
 }
 
 /** The panel's list: the row it was opened on, then one entry per action. Stateless, so previews can draw it. */

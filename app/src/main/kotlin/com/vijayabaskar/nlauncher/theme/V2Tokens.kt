@@ -25,6 +25,7 @@ object V2Radii {
     val widget = 32.dp
     val card = 28.dp
     val group = 24.dp
+    val bubble = 20.dp
     val preview = 16.dp
     val row = 18.dp
     val key = 8.dp
@@ -53,8 +54,6 @@ object V2Spacing {
     val backButton = 40.dp
     val backGlyph = 17.dp
     val backTitleGap = 2.dp
-    val sectionLabelInset = 18.dp
-    val sectionRowPageHeight = 34.dp
     val accentSwatch = 32.dp
     val accentSwatchInner = 22.dp
     val accentSwatchGap = 4.dp
@@ -75,11 +74,12 @@ object V2Spacing {
     val pageTailHome = 55.dp
     val pageNotePadding = 14.dp
 
-    val homeMargin = 24.dp
-    val homeCell = 82.dp
-    val gridGap = 12.dp
-    val twoCellTile = 176.dp
-    val appCircle = 64.dp
+    // The home grid's numbers live in HomeMetrics; these mirror them for components.
+    val homeMargin = HomeMetrics.padH
+    val homeCell = HomeMetrics.cell
+    val gridGap = HomeMetrics.gap
+    val twoCellTile = HomeMetrics.twoCellTile
+    val appCircle = HomeMetrics.baseIcon
     val listMargin = 16.dp
 
     val askPillHeight = 60.dp
@@ -92,7 +92,6 @@ object V2Spacing {
     val overflowMenuGap = 6.dp
     val overflowMenuAnchorGap = 8.dp
     val overflowMenuMargin = 16.dp
-    val doneHeight = 52.dp
     val sectionRowHeight = 30.dp
     val sectionPadding = 14.dp
 
@@ -100,7 +99,6 @@ object V2Spacing {
     val leadingPlate = 40.dp
     val lens = 44.dp
     val enter = 44.dp
-    val play = 44.dp
     val folderCircle = 48.dp
     val smallIcon = 36.dp
     val switchWidth = 52.dp
@@ -138,16 +136,15 @@ object V2Spacing {
     val colorThumbStroke = 2.dp
     val colorHueTrackHeight = 16.dp
     val colorHueThumb = 24.dp
+    val hueThumbLift = 4.dp
     const val colorHueStops = 7
-    val pageDotSize = 6.dp
-    val pageActiveDotWidth = 16.dp
-    val pageDotGap = 6.dp
+    val pageDotSize = HomeMetrics.pageDotSize
+    val pageActiveDotWidth = HomeMetrics.pageActiveDotWidth
+    val pageDotGap = HomeMetrics.pageDotGap
     val radioDot = 18.dp
     val radioDotInner = 6.dp
     val radioOutline = 1.5.dp
     val markSize = 18.dp
-    val cursorWidth = 2.dp
-    val cursorHeight = 22.dp
     val barDotSize = 8.dp
     val barHeight = 10.dp
     /** Slider dot diameter as a share of its cell; dots.js uses size 0.7. */
@@ -158,7 +155,6 @@ object V2Spacing {
     val stackGap = 8.dp
     val cardGap = 12.dp
     val quickActionInset = 6.dp
-    val navBarHeight = 26.dp
     val pageTitleCompactLineHeight = 52.dp
     val alphabetRailWidth = 20.dp
     val quickActionsHeight = 87.dp
@@ -174,8 +170,12 @@ object V2Spacing {
     val actionGlyph = 16.dp
     val editGlyph = 15.dp
     val suggestedGap = 4.dp
-
-    val wallpaperDimAlpha = 0.149f
+    val widgetPreviewWidth = 96.dp
+    val widgetPreviewHeight = 64.dp
+    val sheetGridMaxHeight = 320.dp
+    val chipAreaMaxHeight = 168.dp
+    val iconBadge = 12.dp
+    val railNearThreshold = 600.dp
 }
 
 /** The exact light and dark values of every v2-* colour token. */

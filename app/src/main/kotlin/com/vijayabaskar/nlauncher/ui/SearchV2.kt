@@ -455,28 +455,26 @@ internal fun V2FavouritesCard(
     }
 }
 
-/** The 36 dp glass circle holding the pencil that edits tags. */
+/** The 36 dp glass circle holding the pencil that edits tags, built from the shared [V2Chip]. */
 @Composable
 internal fun V2EditTagsButton(
     onClick: () -> Unit,
+    description: String,
     modifier: Modifier = Modifier,
-    description: String = "",
 ) {
-    val colors = LauncherTheme.colors
-    val shape = LauncherTheme.shapes.pill
-    Box(
-        modifier = modifier
-            .size(V2Spacing.chipHeight)
-            .clip(shape)
-            .background(colors.glass, shape)
-            .border(V2Spacing.hairline, colors.glassLine, shape)
-            .v2PressScale()
-            .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = description },
-        contentAlignment = Alignment.Center,
-    ) {
-        V2Icon(V2Glyphs.Edit, V2Spacing.editGlyph, colors.text)
+    val editModifier = if (description.isNotBlank()) {
+        modifier.semantics { contentDescription = description }
+    } else {
+        modifier
     }
+    V2Chip(
+        label = "",
+        onClick = onClick,
+        modifier = editModifier,
+        leading = {
+            V2Icon(V2Glyphs.Edit, V2Spacing.editGlyph, LauncherTheme.colors.text)
+        },
+    )
 }
 
 /** The filter chips row: pills followed by the square edit button. */
@@ -486,14 +484,14 @@ internal fun V2FilterChipsRow(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     onEdit: () -> Unit,
+    editDescription: String,
     modifier: Modifier = Modifier,
-    editDescription: String = "",
     showEdit: Boolean = true,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(V2Spacing.chipHeight),
+            .heightIn(min = V2Spacing.touchTarget),
         horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {

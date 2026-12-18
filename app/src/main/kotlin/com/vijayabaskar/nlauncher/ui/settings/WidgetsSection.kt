@@ -52,6 +52,9 @@ import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
 import com.vijayabaskar.nlauncher.ui.components.V2SectionTone
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupCard
+import com.vijayabaskar.nlauncher.ui.components.rememberV2ListEnterIndex
+import com.vijayabaskar.nlauncher.ui.components.v2PressScale
+import com.vijayabaskar.nlauncher.ui.components.v2SettingsEnter
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetAdder
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
 import com.vijayabaskar.nlauncher.widgets.cellsFor
@@ -186,8 +189,9 @@ private fun PlacedWidgetRow(
     val heightRange = remember(providerInfo, maxRows, density) {
         spanRange(maxRows, providerInfo?.minResizeHeight ?: 0, providerInfo?.maxResizeHeight ?: 0, density)
     }
+    val enterIndex = rememberV2ListEnterIndex()
 
-    Column(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.fillMaxWidth().v2SettingsEnter(enterIndex)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -321,6 +325,7 @@ private fun StepperButton(glyph: ImageVector, spoken: String, enabled: Boolean, 
         modifier = Modifier
             .size(V2Spacing.touchTarget)
             .clip(shape)
+            .v2PressScale(enabled = enabled)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics {
                 contentDescription = spoken

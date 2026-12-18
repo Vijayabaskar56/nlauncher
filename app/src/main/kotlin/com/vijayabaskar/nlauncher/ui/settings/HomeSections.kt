@@ -52,8 +52,6 @@ private val RowChoices = (HomeLayout.MIN_ROWS..HomeLayout.MAX_ROWS).toList()
 
 /**
  * The Home screen page: the mini Home preview, layout rows and the home settings below the fold.
- * [fixtureAssistantSection], [fixtureSearchSection] and [fixtureFolderSizeRow] exist for the
- * screenshot fixture's layout parity only; the shipping screen never passes them.
  */
 @Composable
 internal fun SettingsHomeScreenPage(
@@ -62,10 +60,6 @@ internal fun SettingsHomeScreenPage(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     initialScrollToClock: Boolean = false,
-    fixturePreviewDescription: String? = null,
-    fixtureAssistantSection: (@Composable () -> Unit)? = null,
-    fixtureSearchSection: (@Composable () -> Unit)? = null,
-    fixtureFolderSizeRow: (@Composable () -> Unit)? = null,
 ) {
     val colors = LauncherTheme.colors
     val resources = LocalResources.current
@@ -115,7 +109,7 @@ internal fun SettingsHomeScreenPage(
         Spacer(Modifier.height(V2Spacing.pageMainTitleGap))
         V2HomePreviewCard(
             kicker = stringResource(R.string.settings_home_preview_page, 1, home.pageCount.coerceAtLeast(1)),
-            description = fixturePreviewDescription ?: stringResource(R.string.settings_home_preview_description),
+            description = stringResource(R.string.settings_home_preview_description),
             modifier = Modifier.fillMaxWidth(),
         )
         V2SectionLabelRow(
@@ -143,32 +137,7 @@ internal fun SettingsHomeScreenPage(
                 },
                 leading = { V2Icon(V2Glyphs.Labels, V2Spacing.pageGlyph, colors.text) },
             )
-            if (fixtureFolderSizeRow != null) {
-                V2SettingsDivider()
-                fixtureFolderSizeRow()
-            }
         }
-        val hasFixtureExtras = fixtureAssistantSection != null || fixtureSearchSection != null
-        if (fixtureAssistantSection != null) {
-            V2SectionLabelRow(
-                title = "Assistant on Home",
-                tone = V2SectionTone.Page,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            fixtureAssistantSection()
-        }
-        if (fixtureSearchSection != null) {
-            V2SectionLabelRow(
-                title = stringResource(R.string.settings_section_search),
-                tone = V2SectionTone.Page,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            fixtureSearchSection()
-        }
-        // The design fixture ends after the fixture-only sections, so its tail space sits here;
-        // the shipping page flows through its own sections and ends with the tail space.
-        if (hasFixtureExtras) Spacer(Modifier.height(V2Spacing.pageTailHome))
-
         V2SectionLabelRow(
             title = stringResource(R.string.settings_section_home),
             tone = V2SectionTone.Page,
@@ -229,7 +198,7 @@ internal fun SettingsHomeScreenPage(
                 leading = { V2Icon(V2Glyphs.Grid, V2Spacing.pageGlyph, colors.text) },
             )
         }
-        if (!hasFixtureExtras) Spacer(Modifier.height(V2Spacing.pageTailHome))
+        Spacer(Modifier.height(V2Spacing.pageTailHome))
         Spacer(Modifier.height(SectionSpacing))
     }
 

@@ -35,22 +35,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 import kotlinx.coroutines.launch
 
 /** The smallest size a tappable control may have, per the Android accessibility guidelines. */
-internal val MinTouchTarget = 48.dp
-internal val SeparatorThickness = 1.dp
-internal val GlyphSize = 20.dp
-
-@Composable
-internal fun Separator(modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(SeparatorThickness)
-            .background(LauncherTheme.colors.separator),
-    )
-}
+internal val MinTouchTarget = V2Spacing.touchTarget
+internal val SeparatorThickness = V2Spacing.hairline
+internal val GlyphSize = V2Spacing.leadingGlyph
 
 /**
  * An icon that draws from memory when it can and loads off the main thread when it cannot.

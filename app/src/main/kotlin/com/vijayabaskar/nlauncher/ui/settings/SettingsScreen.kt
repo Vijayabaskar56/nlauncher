@@ -57,6 +57,8 @@ import com.vijayabaskar.nlauncher.settings.setCustomPaletteColor
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
+import com.vijayabaskar.nlauncher.ui.components.LocalV2ListEnterGroup
+import com.vijayabaskar.nlauncher.ui.components.V2ListEnterGroup
 import kotlinx.coroutines.launch
 
 private enum class SettingsPage {
@@ -291,6 +293,10 @@ fun SettingsScreen(
             },
             label = "settingsPage",
         ) { page ->
+        val enterGroup = remember(page) { V2ListEnterGroup() }
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalV2ListEnterGroup provides enterGroup,
+        ) {
         when (page) {
             SettingsPage.Main -> SettingsMainPage(
                 summary = mainSummary,
@@ -440,6 +446,7 @@ fun SettingsScreen(
             }
         }
 
+        }
         }
     }
 }

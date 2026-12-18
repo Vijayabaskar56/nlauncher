@@ -1,13 +1,19 @@
 package com.vijayabaskar.nlauncher.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -16,21 +22,35 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import com.vijayabaskar.nlauncher.settings.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
@@ -185,6 +205,30 @@ private fun ResultSecondLine(kind: String?, subtitle: String?, quietKind: Boolea
 /** What sits at the end of a settings row. */
 enum class V2SettingsTrailing { None, Chevron, Switch, Value, ValueOnly }
 
+/**
+ * One page opening's row enter indices. Rows ask it for an index once when composed, so the
+ * capped stagger from [v2ListEnter] plays once on page open and never again on recomposition.
+ */
+@Stable
+class V2ListEnterGroup {
+    private var next = 0
+    internal fun nextIndex(): Int = next++
+}
+
+val LocalV2ListEnterGroup = staticCompositionLocalOf<V2ListEnterGroup?> { null }
+
+/** This row's stable enter index, or -1 outside a [LocalV2ListEnterGroup]. */
+@Composable
+internal fun rememberV2ListEnterIndex(): Int {
+    val group = LocalV2ListEnterGroup.current ?: return -1
+    return remember { group.nextIndex() }
+}
+
+/** Applies [v2ListEnter] at [index] when the row belongs to a settings page group. */
+@Composable
+internal fun Modifier.v2SettingsEnter(index: Int): Modifier =
+    if (index >= 0) v2ListEnter(index = index) else this
+
 /** A settings row, 64 high, with a leading glyph and a chevron, switch or value trailing. */
 @Composable
 fun V2SettingsRow(
@@ -199,10 +243,16 @@ fun V2SettingsRow(
     onClick: (() -> Unit)? = null,
     titleColor: Color? = null,
     attention: Boolean = false,
+    switchState: V2SwitchState? = null,
 ) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
-    var rowModifier = modifier.height(V2Spacing.settingsRowHeight)
+    val enterIndex = rememberV2ListEnterIndex()
+    val interactive = trailing == V2SettingsTrailing.Switch || onClick != null
+    var rowModifier = modifier
+        .v2SettingsEnter(enterIndex)
+        .height(V2Spacing.settingsRowHeight)
+        .v2PressScale(enabled = interactive)
     if (trailing == V2SettingsTrailing.Switch) {
         rowModifier = rowModifier.toggleable(
             value = checked,
@@ -247,24 +297,23 @@ fun V2SettingsRow(
         }
         when (trailing) {
             V2SettingsTrailing.None -> Unit
-            V2SettingsTrailing.Chevron -> V2Icon(V2Glyphs.ChevronRight, 20.dp, colors.text3)
+            V2SettingsTrailing.Chevron -> if (onClick != null) V2Icon(V2Glyphs.ChevronRight, 20.dp, colors.text3)
             V2SettingsTrailing.Switch -> V2Switch(
                 checked = checked,
                 onCheckedChange = null,
+                state = switchState,
             )
-            V2SettingsTrailing.Value -> Row(
+            V2SettingsTrailing.Value -> if (value != null) Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageRowGap),
             ) {
-                if (value != null) {
-                    Text(
-                        text = value.uppercase(),
-                        style = typography.accessory,
-                        color = colors.text2,
-                        maxLines = 1,
-                    )
-                }
-                V2Icon(V2Glyphs.ChevronRight, 20.dp, colors.text3)
+                Text(
+                    text = value.uppercase(),
+                    style = typography.accessory,
+                    color = colors.text2,
+                    maxLines = 1,
+                )
+                if (onClick != null) V2Icon(V2Glyphs.ChevronRight, 20.dp, colors.text3)
             }
             V2SettingsTrailing.ValueOnly -> if (value != null) {
                 Text(
@@ -328,6 +377,7 @@ fun V2MenuItemPill(
             .clip(shape)
             .background(if (highlighted) colors.glass2 else colors.glass, shape)
             .border(1.dp, colors.glassLine, shape)
+            .v2PressScale()
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -355,6 +405,45 @@ fun V2MenuItemPill(
     }
 }
 
+/**
+ * State for [V2SegmentedControl]'s sliding selected pill. The pill follows the selected option
+ * with a spring, and every value is read in a draw lambda so sliding never recomposes.
+ */
+@Stable
+class V2SegmentedState {
+    internal val left = Animatable(0f)
+    internal val width = Animatable(0f)
+    private var placed = false
+
+    /** Current pill left in pixels; for tests and draw lambdas. */
+    val pillLeftPx: Float get() = left.value
+
+    /** Current pill width in pixels; for tests and draw lambdas. */
+    val pillWidthPx: Float get() = width.value
+
+    internal suspend fun place(x: Float, w: Float, disabled: Boolean) {
+        if (!placed) {
+            placed = true
+            left.snapTo(x)
+            width.snapTo(w)
+            return
+        }
+        if (disabled) {
+            left.snapTo(x)
+            width.snapTo(w)
+            return
+        }
+        kotlinx.coroutines.coroutineScope {
+            launch {
+                left.animateTo(x, spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium))
+            }
+            launch {
+                width.animateTo(w, spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium))
+            }
+        }
+    }
+}
+
 /** A segmented control: the 44 high page switch or the 32 high compact profile switch. */
 @Composable
 fun V2SegmentedControl(
@@ -363,61 +452,78 @@ fun V2SegmentedControl(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    state: V2SegmentedState? = null,
 ) {
     val colors = LauncherTheme.colors
     val shapes = LauncherTheme.shapes
     val typography = LauncherTheme.typography
     val shape = shapes.pill
-    if (compact) {
+    val disabled = rememberAnimationsDisabled()
+    val segmentState = state ?: remember { V2SegmentedState() }
+    val visualHeight = if (compact) 32.dp else 44.dp
+    val optionHeight = if (compact) 26.dp else 36.dp
+    val trackColor = if (compact) colors.glass2 else colors.tile
+    val positions = remember { mutableStateMapOf<Int, Pair<Float, Float>>() }
+    val target = positions[selectedIndex]
+    LaunchedEffect(target, disabled) {
+        target?.let { (x, w) -> segmentState.place(x, w, disabled) }
+    }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val optionHeightPx = with(density) { optionHeight.toPx() }
+    Box(
+        modifier = modifier.height(V2Spacing.touchTarget),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(visualHeight)
+                .clip(shape)
+                .background(trackColor, shape),
+        )
         Row(
-            modifier = modifier
-                .height(32.dp)
-                .background(colors.glass2, shape)
-                .padding(3.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(V2Spacing.touchTarget)
+                .padding(horizontal = if (compact) 3.dp else 4.dp)
+                .drawBehind {
+                    val widthPx = segmentState.pillWidthPx
+                    if (widthPx > 0f) {
+                        val top = (size.height - optionHeightPx) / 2f
+                        drawRoundRect(
+                            color = colors.inverse,
+                            topLeft = Offset(segmentState.pillLeftPx, top),
+                            size = Size(widthPx, optionHeightPx),
+                            cornerRadius = CornerRadius(optionHeightPx / 2f),
+                        )
+                    }
+                },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             options.forEachIndexed { index, option ->
                 val selected = index == selectedIndex
+                val optionModifier = if (compact) Modifier else Modifier.weight(1f)
                 Box(
-                    modifier = Modifier
-                        .height(26.dp)
+                    modifier = optionModifier
+                        .fillMaxHeight()
+                        .onGloballyPositioned { coordinates ->
+                            val bounds = coordinates.boundsInParent()
+                            positions[index] = bounds.left to bounds.width
+                        }
                         .clip(shape)
-                        .then(if (selected) Modifier.background(colors.inverse) else Modifier)
+                        .v2PressScale()
                         .clickable(role = Role.Tab, onClick = { onSelect(index) })
-                        .padding(horizontal = 12.dp),
+                        .padding(horizontal = if (compact) 12.dp else 0.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = option,
-                        style = if (selected) typography.compactOptionSelected else typography.compactOption,
-                        color = if (selected) colors.onInverse else colors.text2,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-    } else {
-        Row(
-            modifier = modifier
-                .height(44.dp)
-                .background(colors.tile, shape)
-                .padding(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            options.forEachIndexed { index, option ->
-                val selected = index == selectedIndex
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(36.dp)
-                        .clip(shape)
-                        .then(if (selected) Modifier.background(colors.inverse) else Modifier)
-                        .clickable(role = Role.Tab, onClick = { onSelect(index) }),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = option,
-                        style = if (selected) typography.optionSelected else typography.option,
+                        style = when {
+                            compact && selected -> typography.compactOptionSelected
+                            compact -> typography.compactOption
+                            selected -> typography.optionSelected
+                            else -> typography.option
+                        },
                         color = if (selected) colors.onInverse else colors.text2,
                         maxLines = 1,
                     )
@@ -444,8 +550,12 @@ fun V2DotSliderRow(
 ) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
+    val enterIndex = rememberV2ListEnterIndex()
     Row(
-        modifier = modifier.height(V2Spacing.settingsRowHeight).padding(horizontal = V2Spacing.pageRowPadding),
+        modifier = modifier
+            .v2SettingsEnter(enterIndex)
+            .height(V2Spacing.settingsRowHeight)
+            .padding(horizontal = V2Spacing.pageRowPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageRowGap),
     ) {
