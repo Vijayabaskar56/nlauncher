@@ -243,12 +243,23 @@ internal class HomeDragState {
         dropLayout = dropLayout.copy(barHits = emptyList())
     }
 
+    /**
+     * Cancels a live drag from Back or pointer-cancel but leaves the replica where the finger
+     * left it, so the caller can settle it back into its cell instead of teleporting it.
+     */
     fun cancel() {
         if (!lifecycle.onCancel(dragPointer)) return
+        clearDragFields()
+    }
+
+    /** Drops any drag, settle or vanish at once, for a Home press reset. */
+    fun reset() {
+        lifecycle.onCancel(dragPointer)
         cancelSettle()
         cancelVanish()
         clearDragFields()
         replica = null
+        position = Offset.Zero
     }
 
     /** Starts the spring from the release point into [target], in window coordinates. */
@@ -256,6 +267,10 @@ internal class HomeDragState {
         if (replica == null || isDragging) return
         if (animationsDisabled) {
             position = target
+            cancelSettle()
+            cancelVanish()
+            settleHolder = null
+            vanishHolder = null
             replica = null
             return
         }
@@ -265,7 +280,10 @@ internal class HomeDragState {
         settleJob?.cancel()
         settleJob = scope.launch {
             val holder = settleHolder ?: return@launch
-            holder.animateTo(settleTarget, spring(dampingRatio = V2Motion.dragSettleDamping, stiffness = Spring.StiffnessMedium))
+            holder.animateTo(
+                settleTarget,
+                spring(dampingRatio = V2Motion.dragSettleDamping, stiffness = Spring.StiffnessMedium),
+            )
             if (settleHolder === holder) {
                 settleHolder = null
                 settling = false
@@ -440,8 +458,9 @@ internal fun HomeDragOverlay(
         if (overlayActive) {
             if (state.isDragging) DropTargetHighlight(state = state, metrics = metrics)
             DragReplicaLayer(state = state, metrics = metrics, showLabels = showLabels, lift = lift)
-            DropBar(state = state)
         }
+        // Kept composed outside the overlay gate so its slide-out can finish after a cancel/drop.
+        DropBar(state = state)
     }
 }
 
@@ -549,19 +568,32 @@ private fun DragReplicaLayer(
     }
 }
 
+private class DropBarMemo {
+    var key: HomeItemKey? = null
+    var uninstall: ResultAction? = null
+}
+
 @Composable
 private fun DropBar(state: HomeDragState) {
-    val replica = state.replica ?: return
+    val replica = state.replica
+    val memo = remember { DropBarMemo() }
+    if (state.isDragging && replica != null) {
+        memo.key = replica.key
+        memo.uninstall = state.barUninstall
+    }
+    val key = replica?.key ?: memo.key ?: return
+    val uninstall = memo.uninstall
     val hoveredAction by remember {
         derivedStateOf { (state.hover as? DropTarget.Bar)?.action }
     }
-    val uninstall = state.barUninstall
     val colors = LauncherTheme.colors
     val shape = LauncherTheme.shapes.pill
     val slide = remember { Animatable(0f) }
     val disabled = rememberAnimationsDisabled()
     val barVisible = state.isDragging || state.vanishing
+    var shown by remember { mutableStateOf(barVisible) }
     LaunchedEffect(barVisible, disabled) {
+        if (barVisible) shown = true
         val target = if (barVisible) 1f else 0f
         if (disabled) {
             slide.snapTo(target)
@@ -570,10 +602,12 @@ private fun DropBar(state: HomeDragState) {
         } else {
             slide.animateTo(target, tween(durationMillis = V2Motion.menuExitMs, easing = V2Motion.menuEasing))
         }
+        if (!barVisible) shown = false
     }
+    if (!shown && !barVisible) return
     val entries = buildList {
         add(DragBarAction.Remove to stringResource(R.string.home_drag_remove))
-        if (replica.key is HomeItemKey.App) {
+        if (key is HomeItemKey.App) {
             add(DragBarAction.AppInfo to stringResource(R.string.home_drag_app_info))
             when (uninstall) {
                 ResultAction.Uninstall -> add(DragBarAction.Uninstall to stringResource(R.string.home_drag_uninstall))
@@ -583,92 +617,106 @@ private fun DropBar(state: HomeDragState) {
             }
         }
     }
-    val removeHovered = hoveredAction == DragBarAction.Remove
-    val hoverProgress = remember { Animatable(0f) }
-    LaunchedEffect(removeHovered, disabled) {
-        val target = if (removeHovered) 1f else 0f
-        if (disabled) {
-            hoverProgress.snapTo(target)
-        } else {
-            hoverProgress.animateTo(
-                targetValue = target,
-                animationSpec = tween(durationMillis = V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing),
-            )
-        }
-    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .graphicsLayer {
-                val slideValue = slide.value
-                translationY = (slideValue - 1f) * V2Spacing.touchTarget.toPx()
-                alpha = slideValue
-            },
+            .graphicsLayer { alpha = slide.value },
         contentAlignment = Alignment.TopCenter,
     ) {
         Row(
-            modifier = Modifier.padding(HomeMetrics.gap),
-            horizontalArrangement = Arrangement.spacedBy(HomeMetrics.labelGap),
+            modifier = Modifier
+                // Layout-phase offset instead of a graphics-layer translation so the pills'
+                // onGloballyPositioned hit bounds follow the bar as it slides into place.
+                .offset {
+                    IntOffset(
+                        x = 0,
+                        y = ((slide.value - 1f) * V2Spacing.touchTarget.toPx()).roundToInt(),
+                    )
+                }
+                .padding(horizontal = HomeMetrics.padH, vertical = HomeMetrics.gap),
+            horizontalArrangement = Arrangement.spacedBy(HomeMetrics.menuGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             entries.forEach { (action, label) ->
-                val isHovered = hoveredAction == action
-                val isRemove = action == DragBarAction.Remove
-                val pillModifier = Modifier
-                    .then(if (isRemove) Modifier.testTag("home_drag_remove_target") else Modifier)
-                    .heightIn(min = V2Spacing.touchTarget)
-                    .clip(shape)
-                    .then(
-                        if (isRemove) {
-                            Modifier
-                                .graphicsLayer {
-                                    val scale = 1f + V2Motion.dragHoverScale * hoverProgress.value
-                                    scaleX = scale
-                                    scaleY = scale
-                                }
-                                .glass(shape)
-                                .drawBehind {
-                                    drawRect(color = lerp(Color.Transparent, colors.accent, hoverProgress.value))
-                                }
-                        } else {
-                            Modifier
-                                .glass(shape)
-                                .then(if (isHovered) Modifier.background(colors.accent) else Modifier)
-                        },
-                    )
-                    .onGloballyPositioned { coordinates ->
-                        val bounds = coordinates.boundsInWindow()
-                        state.updateBarHit(
-                            action,
-                            BarHit(action, bounds.left, bounds.top, bounds.right, bounds.bottom),
-                        )
-                    }
-                    .padding(horizontal = HomeMetrics.padH)
-                Box(
-                    modifier = pillModifier,
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(HomeMetrics.folderChipGap),
-                    ) {
-                        if (isRemove) {
-                            V2Icon(
-                                vector = V2Glyphs.Remove,
-                                size = HomeMetrics.menuGlyph,
-                                tint = if (isHovered) colors.onAccent else colors.text,
-                            )
-                        }
-                        Text(
-                            text = label,
-                            style = LauncherTheme.typography.title,
-                            color = if (isHovered) colors.onAccent else colors.text,
-                            maxLines = 1,
-                        )
-                    }
-                }
+                DropBarPill(
+                    state = state,
+                    action = action,
+                    label = label,
+                    hovered = hoveredAction == action,
+                    disabled = disabled,
+                    shape = shape,
+                )
             }
+        }
+    }
+}
+
+@Composable
+private fun DropBarPill(
+    state: HomeDragState,
+    action: DragBarAction,
+    label: String,
+    hovered: Boolean,
+    disabled: Boolean,
+    shape: androidx.compose.ui.graphics.Shape,
+) {
+    val colors = LauncherTheme.colors
+    val isRemove = action == DragBarAction.Remove
+    val glyph = when (action) {
+        DragBarAction.Remove -> V2Glyphs.CircleMinus
+        DragBarAction.AppInfo -> V2Glyphs.Info
+        DragBarAction.Uninstall -> V2Glyphs.Remove
+    }
+    val hover = remember { Animatable(if (hovered) 1f else 0f) }
+    LaunchedEffect(hovered, disabled) {
+        val target = if (hovered) 1f else 0f
+        if (disabled) {
+            hover.snapTo(target)
+        } else {
+            hover.animateTo(target, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
+        }
+    }
+    val tint = if (hovered) colors.onAccent else colors.text
+    Box(
+        modifier = Modifier
+            .then(if (isRemove) Modifier.testTag("home_drag_remove_target") else Modifier)
+            .heightIn(min = V2Spacing.menuItemHeight)
+            .graphicsLayer {
+                val scale = 1f + V2Motion.dragHoverScale * hover.value
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(shape)
+            .glass(shape)
+            .drawBehind {
+                drawRect(color = lerp(Color.Transparent, colors.accent, hover.value))
+            }
+            .onGloballyPositioned { coordinates ->
+                val bounds = coordinates.boundsInWindow()
+                state.updateBarHit(
+                    action,
+                    BarHit(action, bounds.left, bounds.top, bounds.right, bounds.bottom),
+                )
+            }
+            .padding(horizontal = 18.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            V2Icon(
+                vector = glyph,
+                size = HomeMetrics.menuGlyph,
+                tint = tint,
+            )
+            Text(
+                text = label,
+                style = LauncherTheme.typography.menuItem,
+                color = tint,
+                maxLines = 1,
+            )
         }
     }
 }

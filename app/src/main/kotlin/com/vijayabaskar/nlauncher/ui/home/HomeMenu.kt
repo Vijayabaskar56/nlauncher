@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.ui.home
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,12 +12,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import com.vijayabaskar.nlauncher.R
@@ -61,6 +65,7 @@ internal fun HomeMenu(
     val disabled = rememberAnimationsDisabled()
     val density = LocalDensity.current
     val menuHeight = remember { MenuHeightHolder() }
+    val focusRequester = remember { FocusRequester() }
     LaunchedEffect(visible, disabled) {
         if (visible) {
             if (disabled) pop.snapTo(1f) else pop.open()
@@ -68,6 +73,9 @@ internal fun HomeMenu(
             if (disabled) pop.snapTo(0f) else pop.close()
             onHidden()
         }
+    }
+    LaunchedEffect(visible) {
+        if (visible) runCatching { focusRequester.requestFocus() }
     }
     val leftPx = with(density) { HomeMetrics.menuStart.toPx() }
     val topPx = with(density) { HomeMetrics.menuTop.toPx() }
@@ -91,7 +99,12 @@ internal fun HomeMenu(
                 }
                 .padding(start = HomeMetrics.menuStart, top = HomeMetrics.menuTop)
                 .widthIn(max = HomeMetrics.menuWidth)
-                .semantics { paneTitle = title },
+                .focusRequester(focusRequester)
+                .focusable()
+                .semantics {
+                    paneTitle = title
+                    isTraversalGroup = true
+                },
             verticalArrangement = Arrangement.spacedBy(HomeMetrics.menuGap),
         ) {
             HomeMenuItem(

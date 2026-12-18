@@ -202,7 +202,9 @@ class HomeMotionTest {
         rule.onNodeWithText("Remove").assertExists()
         rule.onNodeWithTag("home_drag_remove_target", useUnmergedTree = true).assertExists()
 
-        dragState.move(Offset(205f, 30f), 2, false, 0L)
+        val removeCenter = rule.onNodeWithTag("home_drag_remove_target", useUnmergedTree = true)
+            .fetchSemanticsNode().boundsInRoot.center
+        dragState.move(removeCenter, 2, false, 0L)
         Snapshot.sendApplyNotifications()
         frame()
         assertEquals(DropTarget.Bar(DragBarAction.Remove), dragState.hover)

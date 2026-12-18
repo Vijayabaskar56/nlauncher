@@ -1,5 +1,12 @@
 package com.vijayabaskar.nlauncher.ui.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -35,16 +42,19 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.InstalledApp
@@ -54,6 +64,7 @@ import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.settings.TileKind
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.AsyncIcon
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircle
@@ -61,6 +72,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
 import com.vijayabaskar.nlauncher.ui.components.V2FolderSize
 import com.vijayabaskar.nlauncher.ui.components.V2FolderTile
 import com.vijayabaskar.nlauncher.ui.components.V2HapticType
+import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 import com.vijayabaskar.nlauncher.ui.selectionIndication
@@ -242,17 +254,47 @@ internal fun HomeTileCell(
         onBounds = onBounds,
     )
 
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val animationsDisabled = rememberAnimationsDisabled()
+    val editEnter = if (animationsDisabled) {
+        EnterTransition.None
+    } else {
+        fadeIn(tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing)) +
+            scaleIn(initialScale = 0.8f, animationSpec = tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
+    }
+    val editExit = if (animationsDisabled) {
+        ExitTransition.None
+    } else {
+        fadeOut(tween(V2Motion.pressDurationMs, easing = V2Motion.EaseOut))
+    }
+    val tileSemantics = if (enabled) {
+        Modifier.clearAndSetSemantics {
+            if (label.isNotEmpty()) contentDescription = label
+            role = Role.Button
+            onClick {
+                clickAction()
+                true
+            }
+            if (accessibilityActions.isNotEmpty()) customActions = accessibilityActions
+        }
+    } else {
+        Modifier
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .v2PressScale(enabled = enabled)
-            .then(interactionModifier)
-            .semantics(mergeDescendants = true) {
-                if (label.isNotEmpty()) contentDescription = label
-                if (accessibilityActions.isNotEmpty()) customActions = accessibilityActions
-            },
+            .v2PressScale(enabled = enabled),
         contentAlignment = Alignment.Center,
     ) {
+        // The tile's own tap and drag live on a leaf layer behind the visuals so the remove badge
+        // in edit mode can stay a separate named button without splitting the tile's a11y node.
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .then(interactionModifier)
+                .then(tileSemantics),
+        )
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             val shapeSize: Dp = if (view is HomeTileView.Folder) V2Spacing.homeCell else iconSize
             Box(contentAlignment = Alignment.Center) {
@@ -287,7 +329,11 @@ internal fun HomeTileCell(
                             view.previewMembers.any { member -> member == null },
                     )
                 }
-                if (editing && selected) {
+                EditChromeVisibility(
+                    visible = editing && selected,
+                    enter = editEnter,
+                    exit = editExit,
+                ) {
                     V2SelectedTileFrame(Modifier.size(shapeSize))
                 }
                 when (view) {
@@ -304,13 +350,20 @@ internal fun HomeTileCell(
                         modifier = Modifier.align(Alignment.TopEnd),
                     )
                 }
-                if (editing && onRemove != null) {
-                    V2RemoveBadge(
-                        onClick = onRemove,
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .offset(x = -HomeMetrics.removeBadgeOverhang, y = -HomeMetrics.removeBadgeOverhang),
-                    )
+                val badgeInset = if (view is HomeTileView.App) V2Spacing.stackGap / 2 else 0.dp
+                val badgeOut = HomeMetrics.removeBadgeOverhang - badgeInset
+                EditChromeVisibility(
+                    visible = editing && onRemove != null,
+                    enter = editEnter,
+                    exit = editExit,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .offset(
+                            x = if (rtl) badgeOut else -badgeOut,
+                            y = -HomeMetrics.removeBadgeOverhang,
+                        ),
+                ) {
+                    V2RemoveBadge(onClick = { onRemove?.invoke() })
                 }
             }
             if (showLabels) {
@@ -480,4 +533,21 @@ private fun tileInteraction(
         onClick = { currentOnClick() },
     )
     return dragModifier.then(clickModifier)
+}
+
+/**
+ * Calls the top-level [AnimatedVisibility] from a scope that has no Column/Row receiver, so the
+ * edit chrome does not resolve Compose's ColumnScope/RowScope extension by accident.
+ */
+@Composable
+private fun EditChromeVisibility(
+    visible: Boolean,
+    enter: EnterTransition,
+    exit: ExitTransition,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    AnimatedVisibility(visible = visible, enter = enter, exit = exit, modifier = modifier) {
+        content()
+    }
 }

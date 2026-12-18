@@ -22,8 +22,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
@@ -33,6 +35,7 @@ import com.vijayabaskar.nlauncher.theme.V2Blur
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 
 /**
  * A glass remove badge: a white 24 dp circle with a black minus glyph, centred on a tile corner.
@@ -45,8 +48,16 @@ internal fun V2RemoveBadge(onClick: () -> Unit, modifier: Modifier = Modifier) {
     Box(
         modifier = modifier
             .size(V2Spacing.touchTarget)
+            .v2PressScale()
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = removeLabel },
+            .clearAndSetSemantics {
+                contentDescription = removeLabel
+                role = Role.Button
+                this.onClick {
+                    onClick.invoke()
+                    true
+                }
+            },
         contentAlignment = Alignment.TopStart,
     ) {
         Box(

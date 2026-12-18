@@ -11,6 +11,8 @@ import android.view.ViewConfiguration
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,9 +27,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -35,11 +39,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.layout.PinnableContainer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -54,12 +60,17 @@ import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.ui.MinTouchTarget
 import com.vijayabaskar.nlauncher.ui.SeparatorThickness
+import com.vijayabaskar.nlauncher.ui.components.V2HapticType
+import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
+import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.selectionIndication
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
 import com.vijayabaskar.nlauncher.widgets.WidgetHost
 import com.vijayabaskar.nlauncher.widgets.WidgetSizeDp
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /** The key of a widget's item on Home. */
@@ -88,7 +99,7 @@ internal fun WidgetCell(
         Box(
             modifier = modifier
                 .fillMaxSize()
-                .clip(LauncherTheme.shapes.panel)
+                .clip(LauncherTheme.shapes.widget)
                 .background(LauncherTheme.colors.tile)
                 .pointerInput(widget.appWidgetId) {
                     detectTapGestures(onLongPress = { onMenuRequested() })
@@ -108,7 +119,7 @@ internal fun WidgetCell(
         return
     }
     val density = LocalDensity.current
-    val shape = LauncherTheme.shapes.panel
+    val shape = LauncherTheme.shapes.widget
     val appWidgetId = widget.appWidgetId
     val label = remember(host, appWidgetId, placeholderLabel) {
         host.labelFor(appWidgetId) ?: placeholderLabel
@@ -119,6 +130,8 @@ internal fun WidgetCell(
     val currentOnDragCancel by rememberUpdatedState(onDragCancel)
     val currentOnMenuRequested by rememberUpdatedState(onMenuRequested)
     val currentCanStartDrag by rememberUpdatedState(canStartDrag)
+    val haptics = LocalHapticFeedback.current
+    val currentOnLift by rememberUpdatedState({ haptics.performV2Haptic(V2HapticType.Lift) })
     val pinnableContainer = LocalPinnableContainer.current
     val pinned = remember { PinnedDragHandle() }
 
@@ -173,6 +186,7 @@ internal fun WidgetCell(
                 },
                 onMenuRequested = { currentOnMenuRequested() },
                 canStartDrag = { currentCanStartDrag() },
+                onLift = { currentOnLift() },
             )
         },
     )
@@ -201,6 +215,7 @@ private class WidgetTouchListener(
     val onDragCancel: () -> Unit,
     val onMenuRequested: () -> Unit,
     val canStartDrag: () -> Boolean,
+    val onLift: () -> Unit,
 )
 
 /**
@@ -232,7 +247,7 @@ private class WidgetFrameLayout(context: Context) : FrameLayout(context) {
             return@Runnable
         }
         longPressed = true
-        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        listener?.onLift?.invoke()
     }
 
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
@@ -374,9 +389,38 @@ internal fun WidgetResizeOverlay(
     val minSpanY = spanRangeY.first
     val maxSpanY = spanRangeY.last
 
-    val finishResize: () -> Unit = { onCommit(previewSpanX, previewSpanY) }
+    val animationsDisabled = rememberAnimationsDisabled()
+    val scope = rememberCoroutineScope()
+    val presence = remember(widget.appWidgetId) { Animatable(if (animationsDisabled) 1f else 0f) }
+    LaunchedEffect(widget.appWidgetId, animationsDisabled) {
+        if (animationsDisabled) {
+            presence.snapTo(1f)
+        } else {
+            presence.animateTo(1f, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
+        }
+    }
+    val closing = remember(widget.appWidgetId) { booleanArrayOf(false) }
+    val finishResize: () -> Unit = {
+        if (!closing[0]) {
+            closing[0] = true
+            val spanX = previewSpanX
+            val spanY = previewSpanY
+            if (animationsDisabled) {
+                onCommit(spanX, spanY)
+            } else {
+                scope.launch {
+                    presence.animateTo(0f, tween(V2Motion.pressDurationMs, easing = V2Motion.EaseOut))
+                    onCommit(spanX, spanY)
+                }
+            }
+        }
+    }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = presence.value },
+    ) {
         // Taps and long presses outside the Done button end the resize frame and commit the
         // outline's span; a long press there must not reach the page's Home menu gesture.
         Box(
@@ -399,7 +443,7 @@ internal fun WidgetResizeOverlay(
                     width = metrics.widgetWidth(previewSpanX).dp,
                     height = metrics.widgetHeight(previewSpanY).dp,
                 )
-                .border(SeparatorThickness, colors.accent, LauncherTheme.shapes.panel),
+                .border(SeparatorThickness, colors.accent, LauncherTheme.shapes.widget),
             contentAlignment = Alignment.TopStart,
         ) {
             Box(
@@ -438,7 +482,13 @@ internal fun WidgetResizeOverlay(
         ) {
             if (canResizeX) {
                 V2ResizeHandle(
-                    modifier = Modifier.align(Alignment.CenterEnd),
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .graphicsLayer {
+                            val p = presence.value
+                            scaleX = 0.8f + 0.2f * p
+                            scaleY = 0.8f + 0.2f * p
+                        },
                     onDragStart = { dragTotal[0] = 0f },
                     onDrag = { deltaX, _ ->
                         dragTotal[0] += deltaX
@@ -450,7 +500,7 @@ internal fun WidgetResizeOverlay(
                             gridSpan = columns,
                         )
                     },
-                    onDragEnd = { onCommit(previewSpanX, previewSpanY) },
+                    onDragEnd = { finishResize() },
                     onDragCancel = {
                         previewSpanX = widget.spanX
                         previewSpanY = widget.spanY
@@ -459,7 +509,13 @@ internal fun WidgetResizeOverlay(
             }
             if (canResizeY) {
                 V2ResizeHandle(
-                    modifier = Modifier.align(Alignment.BottomCenter),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .graphicsLayer {
+                            val p = presence.value
+                            scaleX = 0.8f + 0.2f * p
+                            scaleY = 0.8f + 0.2f * p
+                        },
                     onDragStart = { dragTotal[1] = 0f },
                     onDrag = { _, deltaY ->
                         dragTotal[1] += deltaY
@@ -471,7 +527,7 @@ internal fun WidgetResizeOverlay(
                             gridSpan = rows,
                         )
                     },
-                    onDragEnd = { onCommit(previewSpanX, previewSpanY) },
+                    onDragEnd = { finishResize() },
                     onDragCancel = {
                         previewSpanX = widget.spanX
                         previewSpanY = widget.spanY
