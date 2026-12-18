@@ -75,6 +75,18 @@ class V2ScreenshotTest {
     }
 
     @Test
+    fun searchEmpty() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-empty",
+            wallpaper = true,
+            blurredWallpaper = true,
+        ) {
+            SearchEmptyFixture()
+        }
+    }
+
+    @Test
     @Config(qualifiers = "w200dp-h500dp-mdpi")
     fun azRail() {
         V2Screenshot.capture(

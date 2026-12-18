@@ -89,6 +89,12 @@ object V2Spacing {
     val navBarHeight = 26.dp
     val gestureHandleWidth = 108.dp
     val gestureHandleHeight = 4.dp
+    val pageTitleCompactLineHeight = 52.dp
+    val alphabetRailWidth = 20.dp
+    val quickActionsHeight = 87.dp
+    val letterHeaderHeight = 28.dp
+    val letterHeaderStart = 22.dp
+    val overviewGap = 14.dp
 
     val wallpaperDimAlpha = 0.149f
 }

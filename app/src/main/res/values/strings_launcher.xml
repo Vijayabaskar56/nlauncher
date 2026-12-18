@@ -1,12 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Launcher screen -->
-    <string name="launcher_search_placeholder">Search apps and settings…</string>
+    <string name="launcher_search_placeholder">Search or ask</string>
+    <string name="launcher_search_placeholder_tags">Search apps, actions, tags</string>
+    <string name="launcher_search_placeholder_all_apps">Search apps</string>
     <string name="launcher_search_label">Search apps and settings</string>
     <string name="launcher_clear_query">Clear search</string>
     <string name="launcher_section_favorites">Favourites</string>
     <string name="launcher_section_recent">Recent</string>
     <string name="launcher_section_suggested">Suggested</string>
+    <string name="launcher_section_suggested_now">Suggested now</string>
+    <string name="launcher_section_continue">Continue</string>
+    <string name="launcher_section_results_meta">%1$d matches · best at the bottom</string>
+    <string name="launcher_title_all_apps">All apps</string>
+    <string name="launcher_all_apps_count">%1$d apps</string>
+    <string name="launcher_filter_all">All</string>
+    <string name="launcher_edit_tags">Edit tags</string>
+    <string name="launcher_favourites_card">Favourites · %1$d apps</string>
+    <string name="launcher_profile_personal">Personal</string>
+    <string name="launcher_profile_work">Work</string>
     <string name="launcher_section_applications">Applications</string>
     <string name="launcher_section_results">Results</string>
     <string name="launcher_alphabet_rail_description">Jump to %1$s</string>

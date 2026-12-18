@@ -1,6 +1,8 @@
 package com.vijayabaskar.nlauncher.v2
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -49,9 +51,10 @@ object V2Screenshot {
         widthDp: Int,
         heightDp: Int,
         wallpaper: Boolean,
+        blurredWallpaper: Boolean = false,
         content: @Composable () -> Unit,
     ) {
-        val wallpaperBitmap = if (wallpaper) rememberWallpaper() else null
+        val wallpaperBitmap = if (wallpaper) rememberWallpaper(widthDp, heightDp, blurredWallpaper) else null
         CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
             Box(
                 modifier = Modifier
@@ -65,7 +68,7 @@ object V2Screenshot {
                     Image(
                         bitmap = wallpaperBitmap,
                         contentDescription = null,
-                        contentScale = ContentScale.Crop,
+                        contentScale = if (blurredWallpaper) ContentScale.FillBounds else ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
                     )
                     Box(Modifier.fillMaxSize().background(WallpaperDim))
@@ -81,19 +84,102 @@ object V2Screenshot {
         widthDp: Int = SCREEN_WIDTH_DP,
         heightDp: Int = SCREEN_HEIGHT_DP,
         wallpaper: Boolean = false,
+        blurredWallpaper: Boolean = false,
         content: @Composable () -> Unit,
     ) {
         rule.setContent {
-            Frame(widthDp = widthDp, heightDp = heightDp, wallpaper = wallpaper, content = content)
+            Frame(
+                widthDp = widthDp,
+                heightDp = heightDp,
+                wallpaper = wallpaper,
+                blurredWallpaper = blurredWallpaper,
+                content = content,
+            )
         }
         rule.waitForIdle()
         rule.onNodeWithTag(ROOT_TAG).captureRoboImage(filePath = outputFile(screen).path)
     }
 
     @Composable
-    private fun rememberWallpaper(): ImageBitmap? = remember {
-        Thread.currentThread().contextClassLoader
-            ?.getResourceAsStream("wallpaper.png")
-            ?.use { stream -> BitmapFactory.decodeStream(stream)?.asImageBitmap() }
+    private fun rememberWallpaper(widthDp: Int, heightDp: Int, blurred: Boolean): ImageBitmap? =
+        remember(widthDp, heightDp, blurred) {
+            val source = Thread.currentThread().contextClassLoader
+                ?.getResourceAsStream("wallpaper.png")
+                ?.use { stream -> BitmapFactory.decodeStream(stream) }
+                ?: return@remember null
+            if (!blurred) {
+                source.asImageBitmap()
+            } else {
+                boxBlurredCrop(source, widthDp, heightDp).asImageBitmap()
+            }
+        }
+
+    /** Center-crops the wallpaper to the screen like ContentScale.Crop, then blurs it for the shell. */
+    private fun boxBlurredCrop(source: Bitmap, width: Int, height: Int): Bitmap {
+        val scale = maxOf(width.toFloat() / source.width, height.toFloat() / source.height)
+        val scaledWidth = (source.width * scale).toInt().coerceAtLeast(width)
+        val scaledHeight = (source.height * scale).toInt().coerceAtLeast(height)
+        val scaled = Bitmap.createScaledBitmap(source, scaledWidth, scaledHeight, true)
+        val cropLeft = ((scaledWidth - width) / 2).coerceAtLeast(0)
+        val cropTop = ((scaledHeight - height) / 2).coerceAtLeast(0)
+        val cropped = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        Canvas(cropped).drawBitmap(scaled, -cropLeft.toFloat(), -cropTop.toFloat(), null)
+        val pixels = IntArray(width * height)
+        cropped.getPixels(pixels, 0, width, 0, 0, width, height)
+        var rgb = FloatArray(width * height * 3)
+        for (i in pixels.indices) {
+            val color = pixels[i]
+            rgb[i * 3] = ((color shr 16) and 0xFF).toFloat()
+            rgb[i * 3 + 1] = ((color shr 8) and 0xFF).toFloat()
+            rgb[i * 3 + 2] = (color and 0xFF).toFloat()
+        }
+        val buffer = FloatArray(width * height * 3)
+        repeat(3) {
+            boxBlur(rgb, buffer, width, height, horizontal = true)
+            boxBlur(buffer, rgb, width, height, horizontal = false)
+        }
+        for (i in pixels.indices) {
+            val r = rgb[i * 3].toInt().coerceIn(0, 255)
+            val g = rgb[i * 3 + 1].toInt().coerceIn(0, 255)
+            val b = rgb[i * 3 + 2].toInt().coerceIn(0, 255)
+            pixels[i] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+        }
+        cropped.setPixels(pixels, 0, width, 0, 0, width, height)
+        return cropped
+    }
+
+    private fun boxBlur(source: FloatArray, target: FloatArray, width: Int, height: Int, horizontal: Boolean) {
+        val radius = 9
+        val window = radius * 2 + 1
+        val lineCount = if (horizontal) height else width
+        val lineLength = if (horizontal) width else height
+        for (line in 0 until lineCount) {
+            val base = if (horizontal) line * width else line
+            fun offset(index: Int): Int {
+                val clamped = index.coerceIn(0, lineLength - 1)
+                val pixel = if (horizontal) base + clamped else base + clamped * width
+                return pixel * 3
+            }
+            var sumR = 0f
+            var sumG = 0f
+            var sumB = 0f
+            for (k in -radius..radius) {
+                val o = offset(k)
+                sumR += source[o]
+                sumG += source[o + 1]
+                sumB += source[o + 2]
+            }
+            for (position in 0 until lineLength) {
+                val out = offset(position)
+                target[out] = sumR / window
+                target[out + 1] = sumG / window
+                target[out + 2] = sumB / window
+                val leaving = offset(position - radius)
+                val entering = offset(position + radius + 1)
+                sumR += source[entering] - source[leaving]
+                sumG += source[entering + 1] - source[leaving + 1]
+                sumB += source[entering + 2] - source[leaving + 2]
+            }
+        }
     }
 }
