@@ -30,7 +30,19 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
+        }
+        // Fast daily-use build: release R8/shrinking and no HotSwan interpreter, but signed with the
+        // debug key under the debug id so it installs over an existing debug install and keeps data.
+        create("staging") {
+            initWith(getByName("release"))
+            isDebuggable = false
+            applicationIdSuffix = ".debug"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
         }
     }
 
@@ -50,6 +62,9 @@ roborazzi {
 }
 
 hotSwanCompiler {
+    // HotSwan's interpreter is for live reload in the debug build. Keep its default debug-only
+    // gate explicit so release-like variants (staging, release) are never instrumented.
+    debugOnly.set(true)
     // HotSwan runs debug code through its interpreter so an edit can be swapped in live. Search
     // runs on every keystroke and icon drawing on every app, and interpreted they took over a
     // second per search and fifteen to draw a phone's icons. Commands parse the query on every

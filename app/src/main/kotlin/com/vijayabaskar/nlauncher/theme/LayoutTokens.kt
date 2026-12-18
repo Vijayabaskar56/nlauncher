@@ -173,15 +173,15 @@ object HomeMetrics {
 
 /** How long each home motion runs, shared by every screen that animates the same way. */
 object LauncherMotion {
-    const val searchEnterMs = 220
-    const val searchExitMs = 180
-    const val folderOpenMs = 220
-    const val folderCloseMs = 180
-    const val folderDragOutMs = 400
-    const val scrimInMs = 150
-    const val scrimOutMs = 120
-    const val indicatorMs = 150
-    const val pageFlipDwellMs = 500
+    const val searchEnterMs = V2Motion.surfaceEnterMs
+    const val searchExitMs = V2Motion.surfaceExitMs
+    const val folderOpenMs = V2Motion.folderOpenMs
+    const val folderCloseMs = V2Motion.folderCloseMs
+    const val folderDragOutMs = V2Motion.folderDragOutMs
+    const val scrimInMs = V2Motion.scrimEnterMs
+    const val scrimOutMs = V2Motion.scrimExitMs
+    const val indicatorMs = V2Motion.indicatorMs
+    const val pageFlipDwellMs = V2Motion.pageFlipDwellMs
     val easing: Easing = FastOutSlowInEasing
 }
 

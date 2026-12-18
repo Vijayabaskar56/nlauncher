@@ -26,6 +26,16 @@ Run before calling a change done:
   adb -s <serial> shell cmd package set-home-activity com.google.android.apps.nexuslauncher/.NexusLauncherActivity
   ```
 
+## Staging build
+
+`./gradlew :app:assembleStaging --max-workers=2` builds `app/build/outputs/apk/staging/app-staging.apk`:
+release R8 minification and resource shrinking, not debuggable, no HotSwan interpreter, signed with
+the debug key under the debug application id `com.vijayabaskar.nlauncher.debug`, so it installs
+over an existing debug build and keeps its data. Use it for daily use and performance/feel checks
+on a phone; install by serial with
+`adb -s <serial> install -r app/build/outputs/apk/staging/app-staging.apk` (never `installStaging`
+or `installDebug` on a machine with the owner's phone attached).
+
 ## End-to-end tests
 
 `e2e/` holds UI tests written with the `e2e` framework (`@e2e-dev/mobile`, built on

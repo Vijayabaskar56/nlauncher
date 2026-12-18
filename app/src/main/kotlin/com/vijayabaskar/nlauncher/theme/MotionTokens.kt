@@ -1,0 +1,198 @@
+package com.vijayabaskar.nlauncher.theme
+
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.unit.dp
+
+/**
+ * Every motion value a v2 screen or component may use.
+ *
+ * Values follow the animation guidance in `.agents/skills/animate`, `emil-design-eng`, `gestures`,
+ * `choreograph` and `compose-animations`:
+ *
+ * - Use the strong custom curves, not the built-in CSS easings: ease-out (0.23, 1, 0.32, 1) for
+ *   entrances, exits and direct feedback; ease-in-out (0.77, 0, 0.175, 1) for on-screen movement;
+ *   the iOS drawer curve (0.32, 0.72, 0, 1) for full-width edge-attached sheets.
+ * - Frequent UI stays short: press 100–160 ms, small state, menus and surfaces under 300 ms;
+ *   sheets/drawers are the documented modal exception (200–500 ms).
+ * - Exits are faster than enters so closing answers the user's decision immediately.
+ * - Springs belong to anything a finger drives or can interrupt: finger release (slight bounce
+ *   allowed at the end of a drag), drag settle (fast, no bounce), rubber-band (slow, no bounce).
+ * - Reduced motion is not a duration token: callers ask [com.vijayabaskar.nlauncher.ui.components.animationsDisabled]
+ *   and skip waits or animate opacity only.
+ *
+ * New code uses this object. [LauncherMotion] keeps the old constants for existing call sites and
+ * now delegates its durations here, so the two never disagree.
+ */
+object V2Motion {
+    // Easing curves. `animate` and `emil-design-eng` say built-in CSS easings are too weak and
+    // prescribe these three custom curves instead of inventing one.
+    /** Strong ease-out (0.23, 1, 0.32, 1): entering, exiting and direct feedback. */
+    val EaseOut: Easing = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
+
+    /** Strong ease-in-out (0.77, 0, 0.175, 1): moving or morphing on screen. */
+    val EaseInOut: Easing = CubicBezierEasing(0.77f, 0f, 0.175f, 1f)
+
+    /** iOS-like drawer curve (0.32, 0.72, 0, 1): full-width edge-attached sheets. */
+    val SheetCurve: Easing = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
+
+    // Press feedback. emil-design-eng: press feedback runs 100–160 ms, buttons respond on press
+    // with a subtle scale of 0.95–0.98; animate: transform and opacity only, ease-out. Release
+    // springs back so a quick second press is caught from the current scale.
+    /** Duration for a press-down scale/alpha feedback: 120 ms (emil: 100–160 ms). */
+    const val pressDurationMs = 120
+
+    /** Pressed scale: 0.97 (emil: 0.95–0.98, never scale(0)). */
+    const val pressScale = 0.97f
+
+    /** Pressed alpha: 0.9, paired with [pressScale] in the same graphics layer. */
+    const val pressAlpha = 0.9f
+
+    /** Press-down easing: strong ease-out (direct feedback responds immediately). */
+    val pressEasing: Easing = EaseOut
+
+    /** Press-up spring: settles back from the current scale, slight 0.1 overshoot at most. */
+    val pressReleaseSpring: SpringSpec<Float> = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMedium)
+
+    // Small state changes (chips, switches, labels). animate/emil: states seen many times a day get
+    // near-imperceptible motion; 160 ms is inside the 100–200 ms fast tier and uses ease-out
+    // because the element is responding to the user, not travelling across the screen.
+    /** Small state change duration: 160 ms, fast enough for chips, switches and labels. */
+    const val smallStateDurationMs = 160
+
+    /** Small state change curve: strong ease-out. */
+    val smallStateEasing: Easing = EaseOut
+
+    // Surface enter/exit (Search, All apps, Settings, scrim). emil/animate: UI surfaces stay
+    // under 300 ms; exits are shorter than enters. Entering and exiting use ease-out.
+    /** Surface enter (Search, All apps, Settings): 220 ms (under the 300 ms UI cap). */
+    const val surfaceEnterMs = 220
+
+    /** Surface exit: 180 ms, faster than [surfaceEnterMs] so Back/Close feels immediate. */
+    const val surfaceExitMs = 180
+
+    /** Surface enter/exit curve: strong ease-out. */
+    val surfaceEasing: Easing = EaseOut
+
+    /** Scrim enter paired with a surface: 150 ms. */
+    const val scrimEnterMs = 150
+
+    /** Scrim exit: 120 ms, faster than [scrimEnterMs]. */
+    const val scrimExitMs = 120
+
+    // Sheets. gestures: a full-width edge-attached sheet uses the iOS drawer curve; emil lists
+    // sheets/drawers as the documented exception up to 500 ms. A small floating sheet can use
+    // ~200 ms; we use 320/240 with the same curve so close stays faster than open.
+    /** Full-width sheet enter: 320 ms on the iOS drawer curve (gestures: 200–500 ms). */
+    const val sheetEnterMs = 320
+
+    /** Sheet exit: 240 ms, faster than [sheetEnterMs], same curve for spatial consistency. */
+    const val sheetExitMs = 240
+
+    /** Sheet curve: the iOS-like drawer curve (0.32, 0.72, 0, 1). */
+    val sheetEasing: Easing = SheetCurve
+
+    // Menus and popovers. animate/emil: dropdowns/selects 150–250 ms, small popovers 125–200 ms;
+    // exit faster than enter; never animate from scale(0) (start at 0.95 + opacity 0); scale in
+    // from the trigger (origin-aware), not the centre.
+    /** Menu/popover enter: 180 ms (dropdown range 150–250 ms). */
+    const val menuEnterMs = 180
+
+    /** Menu/popover exit: 140 ms, faster than [menuEnterMs]. */
+    const val menuExitMs = 140
+
+    /** Menu/popover starting scale: 0.95, never 0.0 (animate/emil "never scale(0)"). */
+    const val menuInitialScale = 0.95f
+
+    /** Menu/popover starting alpha: 0. */
+    const val menuInitialAlpha = 0f
+
+    /** Menu/popover curve: strong ease-out for entering/exiting. */
+    val menuEasing: Easing = EaseOut
+
+    // Folder open/close. Same surface family as Search/Settings; the tile-to-card transition is
+    // a shared surface, so open 220 ms and close 180 ms keep the existing Home timing and stay
+    // under 300 ms with exit faster than enter.
+    /** Folder open: 220 ms. */
+    const val folderOpenMs = 220
+
+    /** Folder close: 180 ms, faster than [folderOpenMs]. */
+    const val folderCloseMs = 180
+
+    /** Dragging a member out of a folder: 400 ms, the one deliberate longer sequence. */
+    const val folderDragOutMs = 400
+
+    /** Folder open/close curve: strong ease-out. */
+    val folderEasing: Easing = EaseOut
+
+    // Page change. animate/emil: moving/morphing on screen uses ease-in-out; 250 ms stays under
+    // 300 ms. The edge-flip dwell is a gesture rule (not an animation duration).
+    /** Page change: 250 ms. */
+    const val pageChangeMs = 250
+
+    /** Page change curve: strong ease-in-out for on-screen movement. */
+    val pageChangeEasing: Easing = EaseInOut
+
+    /** Edge-flip dwell before a drag turns the page: 500 ms (gesture rule, not motion). */
+    const val pageFlipDwellMs = 500
+
+    /** Page indicator move: 150 ms, a small state change under 200 ms. */
+    const val indicatorMs = 150
+
+    // Drag lift/settle. Lifting is press-like feedback (100–160 ms, ease-out) with a small scale
+    // increase and a shadow/elevation so the held item sits above the page. Settling is fast and
+    // no-bounce; the spring variants below are used when a finger can interrupt the motion.
+    /** Drag lift: 160 ms (press feedback range 100–160 ms). */
+    const val dragLiftMs = 160
+
+    /** Non-gesture drag settle tween: 200 ms, fast and gentle. */
+    const val dragSettleMs = 200
+
+    /** Lifted item scale: 1.06, a small lift above the grid. */
+    const val dragLiftScale = 1.06f
+
+    /** Lifted item shadow/elevation: 12 dp, enough to separate it from the page behind. */
+    val dragLiftElevation = 12.dp
+
+    /** Drag lift curve: strong ease-out. */
+    val dragLiftEasing: Easing = EaseOut
+
+    /** Non-gesture drag settle curve: strong ease-out. */
+    val dragSettleEasing: Easing = EaseOut
+
+    // Gesture springs. gestures: springs carry velocity through interruptions; bounce belongs
+    // only at the end of a drag (0.1–0.3, translated to damping ~0.8), never on a button or tick;
+    // snap-back is fast; rubber-band return is soft and non-bouncy.
+    /** Finger release/fling: carries release velocity, slight settle bounce (damping 0.8). */
+    val flingSpring: SpringSpec<Float> = spring(dampingRatio = 0.8f, stiffness = Spring.StiffnessMedium)
+
+    /** Drag settle/snap-back after release: fast, critically damped (no bounce). */
+    val dragSettleSpring: SpringSpec<Float> = spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium)
+
+    /** Rubber-band return from an over-drag boundary: soft, critically damped. */
+    val rubberBandSpring: SpringSpec<Float> = spring(dampingRatio = 1f, stiffness = Spring.StiffnessLow)
+
+    // Staggered list appearance (choreograph/emil): fade + small translate, stagger 30–80 ms
+    // between items, native direction from the top, total under ~300 ms. Cap the stagger so a
+    // long list never waits on index 20: items after the cap share the last delay.
+    /** List item enter/fade: 180 ms. */
+    const val listEnterMs = 180
+
+    /** Stagger step between consecutive list items: 40 ms (choreograph: 30–80 ms). */
+    const val listStaggerMs = 40
+
+    /** Last index with its own stagger delay; later items share this index's delay. */
+    const val listStaggerCap = 3
+
+    /** List item enter translation: 8 dp upward into place (emil: fade + translateY(8px)). */
+    val listEnterOffset = 8.dp
+
+    /** List item enter curve: strong ease-out. */
+    val listEnterEasing: Easing = EaseOut
+
+    /** Stagger delay for a list item at [index], capped at [listStaggerCap]. */
+    fun listStaggerDelayMs(index: Int): Int = index.coerceIn(0, listStaggerCap) * listStaggerMs
+}
