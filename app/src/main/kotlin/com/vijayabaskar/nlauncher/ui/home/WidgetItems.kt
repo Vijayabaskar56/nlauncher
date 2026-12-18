@@ -29,7 +29,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -66,6 +68,7 @@ import com.vijayabaskar.nlauncher.ui.SeparatorThickness
 import com.vijayabaskar.nlauncher.ui.components.V2HapticType
 import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
+import com.vijayabaskar.nlauncher.ui.components.v2NamedButton
 import com.vijayabaskar.nlauncher.ui.selectionIndication
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
 import com.vijayabaskar.nlauncher.widgets.WidgetHost
@@ -135,61 +138,93 @@ internal fun WidgetCell(
     val pinnableContainer = LocalPinnableContainer.current
     val pinned = remember { PinnedDragHandle() }
 
-    AndroidView(
-        factory = { context ->
-            WidgetFrameLayout(context).apply {
-                host.viewFor(appWidgetId)?.let { widgetView ->
-                    addView(widgetView, MATCH_PARENT, MATCH_PARENT)
-                }
-            }
-        },
-        modifier = Modifier
-            .fillMaxSize()
-            .onSizeChanged { size ->
-                with(density) {
-                    host.reportSize(
-                        appWidgetId,
-                        WidgetSizeDp(
-                            widthDp = size.width.toDp().value.roundToInt(),
-                            heightDp = size.height.toDp().value.roundToInt(),
-                        ),
+    var retryAttempt by remember(host, appWidgetId) { mutableIntStateOf(0) }
+    var missing by remember(host, appWidgetId) { mutableStateOf(false) }
+    Box(modifier = modifier.fillMaxSize()) {
+        key(host, appWidgetId, retryAttempt) {
+            AndroidView(
+                factory = { context ->
+                    WidgetFrameLayout(context).apply {
+                        host.viewFor(appWidgetId)?.let { widgetView ->
+                            addView(widgetView, MATCH_PARENT, MATCH_PARENT)
+                        }
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .onSizeChanged { size ->
+                        with(density) {
+                            host.reportSize(
+                                appWidgetId,
+                                WidgetSizeDp(
+                                    widthDp = size.width.toDp().value.roundToInt(),
+                                    heightDp = size.height.toDp().value.roundToInt(),
+                                ),
+                            )
+                        }
+                    },
+                update = { frame ->
+                    if (frame.childCount == 0) {
+                        host.viewFor(appWidgetId)?.let { widgetView -> frame.addView(widgetView, MATCH_PARENT, MATCH_PARENT) }
+                    }
+                    missing = frame.childCount == 0
+                    frame.outlineProvider = ShapeOutline(shape, density)
+                    frame.clipToOutline = true
+                    frame.listener = WidgetTouchListener(
+                        onDragStart = { x, y ->
+                            val handle = pinnableContainer?.pin()
+                            val owned = currentOnDragStart(label, Offset(x, y))
+                            if (owned) pinned.replace(handle) else handle?.release()
+                            owned
+                        },
+                        onDragMove = { x, y -> currentOnDragMove(Offset(x, y)) },
+                        onDragEnd = {
+                            try {
+                                currentOnDragEnd()
+                            } finally {
+                                pinned.release()
+                            }
+                        },
+                        onDragCancel = {
+                            try {
+                                currentOnDragCancel()
+                            } finally {
+                                pinned.release()
+                            }
+                        },
+                        onMenuRequested = { currentOnMenuRequested() },
+                        canStartDrag = { currentCanStartDrag() },
+                        onLift = { currentOnLift() },
                     )
-                }
-            },
-        update = { frame ->
-            if (frame.childCount == 0) {
-                host.viewFor(appWidgetId)?.let { widgetView -> frame.addView(widgetView, MATCH_PARENT, MATCH_PARENT) }
-            }
-            frame.outlineProvider = ShapeOutline(shape, density)
-            frame.clipToOutline = true
-            frame.listener = WidgetTouchListener(
-                onDragStart = { x, y ->
-                    val handle = pinnableContainer?.pin()
-                    val owned = currentOnDragStart(label, Offset(x, y))
-                    if (owned) pinned.replace(handle) else handle?.release()
-                    owned
                 },
-                onDragMove = { x, y -> currentOnDragMove(Offset(x, y)) },
-                onDragEnd = {
-                    try {
-                        currentOnDragEnd()
-                    } finally {
-                        pinned.release()
-                    }
-                },
-                onDragCancel = {
-                    try {
-                        currentOnDragCancel()
-                    } finally {
-                        pinned.release()
-                    }
-                },
-                onMenuRequested = { currentOnMenuRequested() },
-                canStartDrag = { currentCanStartDrag() },
-                onLift = { currentOnLift() },
             )
-        },
-    )
+        }
+        if (missing) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(shape)
+                    .background(LauncherTheme.colors.tile)
+                    .v2NamedButton(
+                        label = placeholderLabel,
+                        onClickAction = {
+                            missing = false
+                            retryAttempt++
+                        },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = placeholderLabel,
+                    style = LauncherTheme.typography.subtitle,
+                    color = LauncherTheme.colors.textSecondary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
 }
 
 /** Holds the pinned source page of a widget drag across Android view callbacks. */

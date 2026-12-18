@@ -154,7 +154,7 @@ fun V2SectionLabelRow(
     val isPage = tone == V2SectionTone.Page
     val color = if (isPage) colors.text3 else colors.text2
     val height = if (isPage) V2Spacing.sectionRowHeightPage else V2Spacing.sectionRowHeight
-    val padding = if (isPage) V2Spacing.sectionPaddingPage else V2Spacing.sectionPadding
+    val padding = if (isPage) V2Spacing.pageRowPadding else V2Spacing.sectionPadding
     Row(
         modifier = modifier
             .heightIn(min = height)

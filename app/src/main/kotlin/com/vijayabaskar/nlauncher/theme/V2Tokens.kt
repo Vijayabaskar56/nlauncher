@@ -79,7 +79,6 @@ object V2Spacing {
     val gridGap = HomeMetrics.gap
     val twoCellTile = HomeMetrics.twoCellTile
     val appCircle = HomeMetrics.baseIcon
-    val listMargin = 16.dp
 
     val askPillHeight = 60.dp
     val resultRowHeight = 56.dp
@@ -197,7 +196,6 @@ object V2Spacing {
     val hintWidth = 30.dp
     val hintHeight = 24.dp
     val hintGlyph = 14.dp
-    val sectionPaddingPage = 18.dp
     val sectionRowHeightPage = 34.dp
     val spanValueWidth = 64.dp
     val choiceRowPadding = 12.dp

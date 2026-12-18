@@ -597,13 +597,15 @@ fun V2Scrim(
     onDismiss: (() -> Unit)? = null,
     alpha: () -> Float = { 1f },
     dismissLabel: String? = null,
+    color: Color? = null,
 ) {
     val colors = LauncherTheme.colors
     val label = dismissLabel ?: stringResource(R.string.v2_dismiss)
+    val scrimColor = color ?: colors.scrimGlass
     var scrimModifier = modifier
         .fillMaxSize()
         .graphicsLayer { this.alpha = alpha() }
-        .background(colors.scrimGlass)
+        .background(scrimColor)
     if (onDismiss != null) {
         scrimModifier = scrimModifier.clickable(
             interactionSource = null,

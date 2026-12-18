@@ -31,6 +31,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +41,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -59,6 +61,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.hintText
+import androidx.compose.ui.semantics.onClick as semanticsOnClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -99,6 +104,19 @@ private val ChipGap = V2Spacing.stackGap
 private val ChipOutlineWidth = V2Spacing.hairline
 private val ButtonGap = V2Spacing.stackGap
 
+/** Saves the picked icon across rotation; an empty string records the explicit "use app icon" choice. */
+private val IconRefSaver = Saver<IconRef?, String>(
+    save = { icon -> if (icon == null) "" else "${icon.packPackage}\u0000${icon.drawableName}" },
+    restore = { saved ->
+        if (saved.isEmpty()) {
+            null
+        } else {
+            val separator = saved.indexOf('\u0000')
+            if (separator < 0) null else IconRef(saved.substring(0, separator), saved.substring(separator + 1))
+        }
+    },
+)
+
 /**
  * Lets the user rename [app] and pick a replacement icon from an installed pack. [app] must carry
  * the app's own label, not the overridden one, so the sheet can tell a rename from no change.
@@ -124,8 +142,9 @@ fun AppCustomizeSheet(
     // No half-open stop: the grid and the Save button both need the full height.
     val sheetState = rememberV2SheetState()
 
+    val title = stringResource(R.string.customize_title)
     var name by rememberSaveable(app.id) { mutableStateOf(override?.label ?: app.label) }
-    var chosenIcon by remember(app.id) { mutableStateOf(override?.icon) }
+    var chosenIcon by rememberSaveable(app.id, stateSaver = IconRefSaver) { mutableStateOf(override?.icon) }
 
     fun finish(result: AppOverride?) {
         onSave(result)
@@ -135,10 +154,17 @@ fun AppCustomizeSheet(
     V2BottomSheet(
         onDismiss = onDismiss,
         state = sheetState,
+        title = title,
     ) {
-        Column(modifier = Modifier.padding(horizontal = SheetPadding).padding(bottom = SheetPadding)) {
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = SheetPadding),
+        ) {
             Text(
-                text = stringResource(R.string.customize_title),
+                text = title,
                 style = LauncherTheme.typography.cardHeader,
                 color = colors.text,
                 modifier = Modifier.semantics { heading() },
@@ -189,22 +215,25 @@ fun AppCustomizeSheet(
                     cachedPackIcon = cachedPackIcon,
                 )
             }
-            Spacer(modifier = Modifier.height(SectionGap))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(ButtonGap, Alignment.End),
-            ) {
-                SheetButton(
-                    text = stringResource(R.string.customize_reset),
-                    isPrimary = false,
-                    onClick = { finish(null) },
-                )
-                SheetButton(
-                    text = stringResource(R.string.customize_save),
-                    isPrimary = true,
-                    onClick = { finish(normalizedOverride(app.label, name, chosenIcon)) },
-                )
-            }
+        }
+        Spacer(modifier = Modifier.height(SectionGap))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = SheetPadding)
+                .padding(bottom = SheetPadding),
+            horizontalArrangement = Arrangement.spacedBy(ButtonGap, Alignment.End),
+        ) {
+            SheetButton(
+                text = stringResource(R.string.customize_reset),
+                isPrimary = false,
+                onClick = { finish(null) },
+            )
+            SheetButton(
+                text = stringResource(R.string.customize_save),
+                isPrimary = true,
+                onClick = { finish(normalizedOverride(app.label, name, chosenIcon)) },
+            )
         }
     }
 }
@@ -283,8 +312,8 @@ private fun ColumnScope.IconPicker(
     Spacer(modifier = Modifier.height(ChipGap))
 
     val icons = shownIcons
-    // The grid gives up height to the keyboard first, so the filter and buttons stay in view.
-    val gridModifier = Modifier.fillMaxWidth().heightIn(max = GridMaxHeight).weight(1f, fill = false)
+    // The sheet scrolls as a whole and pins Save/Reset, so the grid stays bounded in any height.
+    val gridModifier = Modifier.fillMaxWidth().height(GridMaxHeight)
     when {
         icons == null -> PickerMessage(stringResource(R.string.customize_loading_icons))
         icons.isEmpty() -> PickerMessage(stringResource(R.string.customize_no_matching_icons, filter.trim()))
@@ -464,7 +493,15 @@ private fun IconCell(
                 role = Role.RadioButton,
                 onClick = onClick,
             )
-            .semantics { contentDescription = label },
+            .clearAndSetSemantics {
+                contentDescription = label
+                selected = isSelected
+                role = Role.RadioButton
+                semanticsOnClick {
+                    onClick()
+                    true
+                }
+            },
         contentAlignment = Alignment.Center,
     ) {
         AsyncIcon(key = iconKey, size = GridIconSize, load = loadIcon, cached = cachedIcon)

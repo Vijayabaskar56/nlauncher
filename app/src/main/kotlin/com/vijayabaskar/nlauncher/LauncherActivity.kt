@@ -5,6 +5,7 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -23,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -31,6 +33,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -117,6 +120,7 @@ class LauncherActivity : ComponentActivity() {
         widgetAdder = WidgetAdder(this, widgetHost, widgetPlacement)
         backupController = BackupController(this, viewModel, widgetHost, widgetAdder)
         reconcileWidgets()
+        widgetHost.onProvidersChanged = { reconcileWidgets() }
         enableEdgeToEdge()
         setContent {
             // Until the stored settings are read only the wallpaper shows, never the wrong theme.
@@ -183,6 +187,7 @@ class LauncherActivity : ComponentActivity() {
                         }
                     }
                     LaunchedEffect(viewModel.isSettingsOpen) {
+                        settingsAtRoot = true
                         if (viewModel.isSettingsOpen) {
                             settingsComposed = true
                             settingsPresence.animateTo(
@@ -219,6 +224,9 @@ class LauncherActivity : ComponentActivity() {
                             }
                         }
                     }
+                    // Back at the Home root is a no-op rather than finishing the Home activity.
+                    BackHandler(enabled = viewModel.surface == Surface.Home && !viewModel.isSettingsOpen) { }
+
                     // Predictive back from the Settings root slides the whole Settings surface
                     // back down with the finger and cancels cleanly.
                     PredictiveBackHandler(enabled = viewModel.isSettingsOpen && settingsAtRoot) { backProgress ->
@@ -314,22 +322,24 @@ class LauncherActivity : ComponentActivity() {
                                     },
                             ) {
                                 val iconPacks by viewModel.iconPacks.collectAsStateWithLifecycle()
-                                SettingsScreen(
-                                    settings = settings,
-                                    iconPacks = iconPacks,
-                                    initialSection = viewModel.settingsSection,
-                                    onSettingsChange = viewModel::updateSettings,
-                                    onClearUsageHistory = viewModel::clearUsageHistory,
-                                    onBack = viewModel::closeSettings,
-                                    hiddenApps = rememberHiddenApps(viewModel, settings),
-                                    backup = backupController.ui(),
-                                    onSearchSettings = viewModel::openSearchFromSettings,
-                                    onOpenHome = viewModel::openHomeFromSettings,
-                                    onOpenAllApps = viewModel::openAllAppsFromSettings,
-                                    onOpenWallpaper = viewModel::openWallpaper,
-                                    onOpenTags = viewModel::openTagsFromSettings,
-                                    onAtRootChanged = { atRoot -> settingsAtRoot = atRoot },
-                                )
+                                key(viewModel.settingsSession) {
+                                    SettingsScreen(
+                                        settings = settings,
+                                        iconPacks = iconPacks,
+                                        initialSection = viewModel.settingsSection,
+                                        onSettingsChange = viewModel::updateSettings,
+                                        onClearUsageHistory = viewModel::clearUsageHistory,
+                                        onBack = viewModel::closeSettings,
+                                        hiddenApps = rememberHiddenApps(viewModel, settings),
+                                        backup = backupController.ui(),
+                                        onSearchSettings = viewModel::openSearchFromSettings,
+                                        onOpenHome = viewModel::openHomeFromSettings,
+                                        onOpenAllApps = viewModel::openAllAppsFromSettings,
+                                        onOpenWallpaper = viewModel::openWallpaper,
+                                        onOpenTags = viewModel::openTagsFromSettings,
+                                        onAtRootChanged = { atRoot -> settingsAtRoot = atRoot },
+                                    )
+                                }
                             }
                         }
                     }
@@ -509,6 +519,7 @@ private fun HomeSurface(
     }
     val host = LocalWidgetHost.current
     val adder = LocalWidgetAdder.current
+    val context = LocalContext.current
     val shortcuts by viewModel.shortcuts.collectAsStateWithLifecycle()
     var pickerPage by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(viewModel.homeResets) { pickerPage = null }
@@ -533,8 +544,16 @@ private fun HomeSurface(
         onLaunch = viewModel::launchApp,
         onOpenSearch = viewModel::openSearch,
         onHomeChange = { transform -> viewModel.updateSettings { current -> current.copy(home = transform(current.home)) } },
-        onAppInfo = { app -> viewModel.openAppInfo(app) },
-        onUninstall = { app -> viewModel.uninstall(app) },
+        onAppInfo = { app ->
+            if (!viewModel.openAppInfo(app)) {
+                Toast.makeText(context, R.string.action_app_info_failed, Toast.LENGTH_SHORT).show()
+            }
+        },
+        onUninstall = { app ->
+            if (!viewModel.uninstall(app)) {
+                Toast.makeText(context, R.string.action_uninstall_failed, Toast.LENGTH_SHORT).show()
+            }
+        },
         loadSystemFlags = viewModel::systemFlags,
         onAddWidget = { page -> pickerPage = page },
         onOpenSettings = { section -> viewModel.openSettings(section) },
@@ -556,6 +575,7 @@ private fun HomeSurface(
         onLaunchShortcut = viewModel::launchShortcut,
         onSwipeUpFollow = onSwipeUpFollow,
         onSwipeUpRelease = onSwipeUpRelease,
+        backEnabled = !viewModel.isSettingsOpen && viewModel.surface == Surface.Home,
         modifier = Modifier.fillMaxSize(),
     )
 

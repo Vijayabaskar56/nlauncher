@@ -12,8 +12,10 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
@@ -113,13 +115,19 @@ fun V2AZRail(
     val disabled = rememberAnimationsDisabled()
     val railDescription = stringResource(R.string.launcher_alphabet_rail_label)
     val haptic = LocalHapticFeedback.current
-    val itemHeight = 13.dp
-    val gap = 1.dp
     val bubbleSize = 56.dp
     val active = activeLetter?.uppercaseChar()
     val activeIndex = letters.indexOfFirst { letter -> letter.uppercaseChar() == active }
-    val railHeight = itemHeight * letters.size + gap * (letters.size - 1).coerceAtLeast(0)
     val bubbleSizePx = with(density) { bubbleSize.toPx() }
+
+    BoxWithConstraints(modifier = modifier.width(90.dp)) {
+    val preferredGap = 1.dp
+    val count = letters.size.coerceAtLeast(1)
+    val preferredItemHeight = 13.dp * density.fontScale.coerceIn(1f, 2f)
+    val maxItemHeight = (maxHeight - preferredGap * (letters.size - 1).coerceAtLeast(0)) / count.toFloat()
+    val itemHeight = if (maxItemHeight >= preferredItemHeight) preferredItemHeight else maxItemHeight.coerceAtLeast(8.dp)
+    val gap = if (itemHeight < preferredItemHeight) 0.dp else preferredGap
+    val railHeight = itemHeight * letters.size + gap * (letters.size - 1).coerceAtLeast(0)
     val slotPx = with(density) { (itemHeight + gap).toPx() }
     val itemHeightPx = with(density) { itemHeight.toPx() }
 
@@ -245,8 +253,8 @@ fun V2AZRail(
     }
 
     Box(
-        modifier = modifier
-            .width(90.dp)
+        modifier = Modifier
+            .fillMaxWidth()
             .height(railHeight)
             .semantics { contentDescription = railDescription },
     ) {
@@ -402,5 +410,6 @@ fun V2AZRail(
                 }
             }
         }
+    }
     }
 }

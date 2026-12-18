@@ -167,6 +167,7 @@ private fun ActionSheet(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val panelLabel = stringResource(R.string.action_panel_label, result.title)
     val sheetState = rememberV2SheetState()
     val scope = rememberCoroutineScope()
     // Back closes the whole sheet, tag editor included, dropping unsaved tags; the editor's Cancel
@@ -224,7 +225,7 @@ private fun ActionSheet(
     }
 
     val animationsDisabled = rememberAnimationsDisabled()
-    ActionPanelSheet(sheetState = sheetState, onDismiss = onDismiss) {
+    ActionPanelSheet(sheetState = sheetState, title = panelLabel, onDismiss = onDismiss) {
         val app = (result as? AppResult)?.app
         AnimatedContent(
             targetState = isEditingTags && app != null,
@@ -281,12 +282,14 @@ private fun LauncherResult.ownerApp(): InstalledApp? = when (this) {
 @Composable
 private fun ActionPanelSheet(
     sheetState: V2SheetState,
+    title: String,
     onDismiss: () -> Unit,
     content: @Composable () -> Unit,
 ) {
     V2BottomSheet(
         onDismiss = onDismiss,
         state = sheetState,
+        title = title,
     ) {
         content()
     }

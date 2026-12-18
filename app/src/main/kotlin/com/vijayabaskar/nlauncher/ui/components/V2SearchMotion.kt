@@ -321,12 +321,8 @@ class V2PlacementState {
         }
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             shift.snapTo(start)
-            shift.animateTo(0f, placementSpring)
+            shift.animateTo(0f, V2Motion.placementSpring)
         }
-    }
-
-    companion object {
-        val placementSpring = spring<Float>(dampingRatio = 0.9f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow)
     }
 }
 

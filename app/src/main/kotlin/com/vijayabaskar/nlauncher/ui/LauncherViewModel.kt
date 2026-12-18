@@ -1,6 +1,7 @@
 package com.vijayabaskar.nlauncher.ui
 
 import android.app.Application
+import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -15,6 +16,7 @@ import com.vijayabaskar.nlauncher.apps.AppRepository
 import com.vijayabaskar.nlauncher.apps.AppSystemFlags
 import com.vijayabaskar.nlauncher.apps.AppShortcut
 import com.vijayabaskar.nlauncher.apps.InstalledApp
+import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.ShortcutRepository
 import com.vijayabaskar.nlauncher.commands.Calculation
 import com.vijayabaskar.nlauncher.commands.Command
@@ -176,6 +178,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** The part of the settings screen to open at; null opens it at the top. */
     var settingsSection by mutableStateOf<LauncherSettingsSection?>(null)
+        private set
+
+    /** Bumped on every Settings open so a reopen always starts a fresh Settings session. */
+    var settingsSession by mutableIntStateOf(0)
         private set
 
     /** The row whose actions are shown; null while the action panel is closed. */
@@ -439,17 +445,27 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
      */
     fun launch(result: LauncherResult) {
         val typed = query
-        when (result) {
+        val launched = when (result) {
             is AppResult -> appRepository.launch(result.app)
-            is ShortcutResult -> shortcutRepository.launch(result.shortcut)
+            is ShortcutResult -> {
+                shortcutRepository.launch(result.shortcut)
+                true
+            }
             is SettingResult -> when (val target = result.setting.target) {
                 is SettingTarget.System -> settingsCatalog.open(target)
-                is SettingTarget.Launcher -> openSettings(target.section)
+                is SettingTarget.Launcher -> {
+                    openSettings(target.section)
+                    true
+                }
             }
             is CommandResult -> {
                 run(result.command)
                 return
             }
+        }
+        if (!launched) {
+            Toast.makeText(getApplication<Application>(), R.string.action_app_unavailable, Toast.LENGTH_SHORT).show()
+            return
         }
         viewModelScope.launch {
             if (settings.value?.learnFromUsage != false) {
@@ -503,6 +519,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun openSettings(section: LauncherSettingsSection? = null) {
         settingsSection = section
+        settingsSession++
         isSettingsOpen = true
     }
 

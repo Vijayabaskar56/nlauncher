@@ -5,6 +5,7 @@ import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 
 /**
@@ -218,6 +219,12 @@ object V2Motion {
 
     /** Rubber-band return from an over-drag boundary: soft, critically damped. */
     val rubberBandSpring: SpringSpec<Float> = spring(dampingRatio = 1f, stiffness = Spring.StiffnessLow)
+
+    /** Re-rank placement for rows moved by a list change: gentle non-bouncy spring. */
+    val placementSpring: SpringSpec<Float> = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)
+
+    /** Lazy-list item placement (animateItem) spring: same gentle non-bouncy spec as [placementSpring]. */
+    val itemPlacementSpring: SpringSpec<IntOffset> = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)
 
     // Staggered list appearance (choreograph/emil): fade + small translate, stagger 30–80 ms
     // between items, native direction from the top, total under ~300 ms. Cap the stagger so a

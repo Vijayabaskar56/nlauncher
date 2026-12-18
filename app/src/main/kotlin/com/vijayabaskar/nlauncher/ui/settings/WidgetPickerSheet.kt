@@ -44,7 +44,6 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -137,14 +136,11 @@ internal fun WidgetPickerSheet(
     val disabled = rememberAnimationsDisabled()
     val title = stringResource(R.string.widgets_picker_title)
 
-    V2BottomSheet(onDismiss = onDismiss) {
+    V2BottomSheet(onDismiss = onDismiss, title = title) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = V2Spacing.pageMargin)
-                .semantics {
-                    paneTitle = title
-                },
+                .padding(bottom = V2Spacing.pageMargin),
         ) {
             Text(
                 text = title,

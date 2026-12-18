@@ -36,9 +36,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -398,10 +396,8 @@ internal fun SettingsDialog(
     val colors = LauncherTheme.colors
     V2Dialog(
         onDismiss = onDismissRequest,
-        modifier = modifier.semantics {
-            paneTitle = title
-            isTraversalGroup = true
-        },
+        modifier = modifier,
+        title = title,
     ) {
         Column(
             modifier = Modifier

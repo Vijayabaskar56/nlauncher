@@ -10,6 +10,7 @@
     <string name="action_hide">Hide</string>
     <string name="action_hide_description">Find hidden apps in Settings › Hidden apps</string>
     <string name="action_app_info">App info</string>
+    <string name="action_app_unavailable">App isn’t available</string>
     <string name="action_uninstall">Uninstall</string>
     <string name="action_uninstall_updates">Uninstall updates</string>
     <string name="action_app_info_failed">Couldn’t open app info</string>

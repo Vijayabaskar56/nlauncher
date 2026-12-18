@@ -1,9 +1,7 @@
 package com.vijayabaskar.nlauncher.ui
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -35,6 +33,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -119,7 +118,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
-private val ListMargin = V2Spacing.listMargin
+private val ListMargin = V2Spacing.pageMargin
 private val StatusInsetDefault = V2Spacing.statusBarHeight
 
 /**
@@ -278,24 +277,28 @@ internal fun AllAppsSurfaceV2(
                     .fillMaxWidth()
                     .padding(start = ListMargin, end = ListMargin, top = V2Spacing.stackGap),
             ) {
-                Box(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(V2Spacing.pageTitleCompactLineHeight)
+                        .heightIn(min = V2Spacing.pageTitleCompactLineHeight)
                         .padding(horizontal = V2Spacing.stackGap),
+                    verticalAlignment = Alignment.Bottom,
                 ) {
                     V2PageTitle(
                         title = title,
                         compact = true,
-                        modifier = Modifier.align(Alignment.BottomStart),
+                        modifier = Modifier.weight(1f).align(Alignment.Bottom),
                     )
+                    Spacer(Modifier.width(V2Spacing.stackGap))
                     Text(
                         text = countLabel.uppercase(),
                         style = typography.section,
                         color = colors.text2,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
-                            .align(Alignment.BottomEnd)
+                            .widthIn(max = V2Spacing.sectionMetaMaxWidth)
+                            .align(Alignment.Bottom)
                             .semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
@@ -409,7 +412,7 @@ internal fun V2FavouritesCard(
     V2GlassCard(
         modifier = modifier.fillMaxWidth(),
         shape = LauncherTheme.shapes.card,
-        contentPadding = PaddingValues(V2Spacing.listMargin),
+        contentPadding = PaddingValues(V2Spacing.pageMargin),
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(V2Spacing.overviewGap)) {
             Row(
@@ -729,7 +732,7 @@ internal fun AllAppsScreenV2(
             }
         }
     }
-    val placementSpec = spring<IntOffset>(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)
+    val placementSpec = V2Motion.itemPlacementSpring
     AllAppsSurfaceV2(
         title = stringResource(R.string.launcher_title_all_apps),
         countLabel = pluralStringResource(R.plurals.launcher_all_apps_count, visibleApps.size, visibleApps.size),

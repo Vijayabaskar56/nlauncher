@@ -116,18 +116,10 @@ fun V2OverflowMenuOverlay(
             exit = fadeOut(scrimExit),
         ) {
             // Only the open scrim takes taps; while it fades out the Home surface stays reachable.
-            val scrimColor = if (LauncherTheme.isLauncher) colors.scrimGlass else colors.scrim
-            val scrimModifier = if (open) {
-                Modifier
-                    .fillMaxSize()
-                    .background(scrimColor)
-                    .clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onDismiss)
-            } else {
-                Modifier
-                    .fillMaxSize()
-                    .background(scrimColor)
-            }
-            Box(modifier = scrimModifier)
+            V2Scrim(
+                color = if (LauncherTheme.isLauncher) null else colors.scrim,
+                onDismiss = if (open) onDismiss else null,
+            )
         }
         if (open || everOpened) {
             val localAnchor = PixelRect(

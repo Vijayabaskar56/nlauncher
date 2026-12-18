@@ -106,6 +106,14 @@ class MotionTokensTest {
     }
 
     @Test
+    fun placementSpringsUseTheSameNonBouncySpecForRowsAndListItems() {
+        assertEquals(0.9f, V2Motion.placementSpring.dampingRatio, 0.0001f)
+        assertEquals(Spring.StiffnessMediumLow, V2Motion.placementSpring.stiffness, 0.001f)
+        assertEquals(V2Motion.placementSpring.dampingRatio, V2Motion.itemPlacementSpring.dampingRatio, 0.0001f)
+        assertEquals(V2Motion.placementSpring.stiffness, V2Motion.itemPlacementSpring.stiffness, 0.001f)
+    }
+
+    @Test
     fun listStaggerIsInTheChoreographRangeAndCappedUnder300ms() {
         assertTrue(V2Motion.listStaggerMs in 30..80)
         assertTrue(V2Motion.listStaggerCap * V2Motion.listStaggerMs + V2Motion.listEnterMs <= 300)

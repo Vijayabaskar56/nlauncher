@@ -164,7 +164,7 @@ class V2TokensTest {
         assertEquals(12.dp, V2Spacing.gridGap)
         assertEquals(176.dp, V2Spacing.twoCellTile)
         assertEquals(64.dp, V2Spacing.appCircle)
-        assertEquals(16.dp, V2Spacing.listMargin)
+        assertEquals(16.dp, V2Spacing.pageMargin)
         assertEquals(60.dp, V2Spacing.askPillHeight)
         assertEquals(56.dp, V2Spacing.resultRowHeight)
         assertEquals(64.dp, V2Spacing.settingsRowHeight)

@@ -56,6 +56,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -155,12 +156,12 @@ internal fun FolderCard(
     val members = visibleFolderMembers(folder, apps, hiddenApps)
     val cardBounds = remember { CardBoundsHolder() }
     BoxWithConstraints(modifier = modifier.fillMaxSize().imePadding()) {
-        val cardWidth = minOf(HomeMetrics.folderCardWidth, maxWidth - V2Spacing.listMargin * 2)
+        val cardWidth = minOf(HomeMetrics.folderCardWidth, maxWidth - V2Spacing.pageMargin * 2)
         val cardMaxHeight = maxHeight * HomeMetrics.folderMaxHeightFraction
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = V2Spacing.listMargin, end = V2Spacing.listMargin, bottom = HomeMetrics.folderBottomInset),
+                .padding(start = V2Spacing.pageMargin, end = V2Spacing.pageMargin, bottom = HomeMetrics.folderBottomInset),
             contentAlignment = Alignment.BottomCenter,
         ) {
             Box(
@@ -307,7 +308,7 @@ internal fun FolderCard(
                                 }
                                 Spacer(Modifier.weight(1f))
                                 Text(
-                                    text = stringResource(R.string.home_folder_count, members.size),
+                                    text = pluralStringResource(R.plurals.home_folder_count, members.size, members.size),
                                     style = typography.section,
                                     color = colors.text2,
                                     maxLines = 1,
