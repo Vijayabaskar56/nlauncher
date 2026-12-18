@@ -170,6 +170,8 @@ fun HomeScreen(
     onOpenTags: () -> Unit = {},
     shortcutsFor: (InstalledApp) -> List<AppShortcut> = { emptyList() },
     onLaunchShortcut: (AppShortcut) -> Unit = {},
+    onSwipeUpFollow: ((Float) -> Unit)? = null,
+    onSwipeUpRelease: ((Boolean) -> Unit)? = null,
 ) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
@@ -844,6 +846,8 @@ fun HomeScreen(
                                     gestures = if (resizeWidgetId != null || editing) emptyMap() else gestureActions,
                                     accessibilityActions = if (resizeWidgetId != null || editing) emptyList() else accessibilityActions,
                                     onGesture = handleGesture,
+                                    onSwipeUpFollow = onSwipeUpFollow,
+                                    onSwipeUpRelease = onSwipeUpRelease,
                                 ),
                             editing = editing,
                             selectedKey = selectedKey,
