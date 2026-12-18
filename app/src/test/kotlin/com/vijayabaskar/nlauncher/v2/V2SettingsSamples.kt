@@ -149,6 +149,9 @@ fun V2SettingsHomeScreenSample() {
                 onHomeChange = {},
                 onBack = {},
                 modifier = Modifier.fillMaxSize(),
+                // Fixture-only line matching the design's preview copy; the shipping page describes
+                // only the features the launcher has.
+                fixturePreviewDescription = "Clock and brief on top, your tiles in the middle, suggestions and search under your thumb.",
                 fixtureFolderSizeRow = {
                     V2SettingsRow(
                         title = "Default folder size",

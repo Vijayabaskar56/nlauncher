@@ -62,6 +62,7 @@ internal fun SettingsHomeScreenPage(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     initialScrollToClock: Boolean = false,
+    fixturePreviewDescription: String? = null,
     fixtureAssistantSection: (@Composable () -> Unit)? = null,
     fixtureSearchSection: (@Composable () -> Unit)? = null,
     fixtureFolderSizeRow: (@Composable () -> Unit)? = null,
@@ -114,7 +115,7 @@ internal fun SettingsHomeScreenPage(
         Spacer(Modifier.height(V2Spacing.pageMainTitleGap))
         V2HomePreviewCard(
             kicker = stringResource(R.string.settings_home_preview_page, 1, home.pageCount.coerceAtLeast(1)),
-            description = stringResource(R.string.settings_home_preview_description),
+            description = fixturePreviewDescription ?: stringResource(R.string.settings_home_preview_description),
             modifier = Modifier.fillMaxWidth(),
         )
         V2SectionLabelRow(
