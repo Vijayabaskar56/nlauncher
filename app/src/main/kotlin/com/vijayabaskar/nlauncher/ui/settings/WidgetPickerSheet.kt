@@ -43,7 +43,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
-import com.vijayabaskar.nlauncher.theme.glass
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.widgets.AvailableWidget
@@ -113,7 +112,7 @@ internal fun WidgetPickerSheet(
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        modifier = Modifier.glass(sheetShape, solid = true),
+        modifier = Modifier.background(colors.tile, sheetShape),
         sheetState = sheetState,
         shape = sheetShape,
         containerColor = Color.Transparent,

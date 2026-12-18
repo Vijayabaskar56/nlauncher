@@ -174,7 +174,7 @@ object V2Glyphs {
     }
 
     val Info: ImageVector = v2Glyph("info") {
-        moveTo(12f, 3.5f); arcToRelative(8.5f, 8.5f, 0f, true, true, 0f, 17f); arcToRelative(8.5f, 8.5f, 0f, true, true, 0f, -17f)
+        moveTo(12f, 3f); arcToRelative(9f, 9f, 0f, true, true, 0f, 18f); arcToRelative(9f, 9f, 0f, true, true, 0f, -18f)
         moveTo(12f, 11f); lineTo(12f, 16.5f)
         moveTo(12f, 7.5f); lineTo(12f, 7.5f)
     }
@@ -296,17 +296,17 @@ object V2Glyphs {
     ).path(
         fill = SolidColor(Color.Black),
         pathBuilder = {
-            moveTo(12f, 4f)
-            arcToRelative(8f, 8f, 0f, false, false, 0f, 16f)
+            moveTo(12f, 3f)
+            arcToRelative(9f, 9f, 0f, false, false, 0f, 18f)
             close()
         },
     ).path(
         stroke = SolidColor(Color.Black),
-        strokeLineWidth = 2f,
+        strokeLineWidth = 1.5f,
         pathBuilder = {
-            moveTo(12f, 4f)
-            arcToRelative(8f, 8f, 0f, true, true, 0f, 16f)
-            arcToRelative(8f, 8f, 0f, true, true, 0f, -16f)
+            moveTo(12f, 3f)
+            arcToRelative(9f, 9f, 0f, true, true, 0f, 18f)
+            arcToRelative(9f, 9f, 0f, true, true, 0f, -18f)
         },
     ).build()
 
@@ -374,32 +374,39 @@ object V2Glyphs {
     }
 
     val ShapeCircle: ImageVector = v2Glyph("shape-circle") {
-        moveTo(12f, 4f)
-        arcToRelative(8f, 8f, 0f, true, true, 0f, 16f)
-        arcToRelative(8f, 8f, 0f, true, true, 0f, -16f)
+        moveTo(12f, 3f)
+        arcToRelative(9f, 9f, 0f, true, true, 0f, 18f)
+        arcToRelative(9f, 9f, 0f, true, true, 0f, -18f)
     }
 
     val TypeGlyph: ImageVector = v2Glyph("type") {
-        moveTo(4f, 6f); lineTo(13f, 6f)
-        moveTo(8.5f, 6f); lineTo(8.5f, 19f)
-        moveTo(6.5f, 19f); lineTo(10.5f, 19f)
-        moveTo(14f, 10f); lineTo(20f, 10f)
-        moveTo(17f, 10f); lineTo(17f, 19f)
-        moveTo(15.5f, 19f); lineTo(18.5f, 19f)
+        moveTo(9.5f, 5f); lineTo(20.5f, 5f)
+        moveTo(14.8f, 5f); lineTo(14.8f, 19.5f)
+        moveTo(2.5f, 10.5f); lineTo(9.5f, 10.5f)
+        moveTo(6.5f, 10.5f); lineTo(6.5f, 19.5f)
     }
 
     val Labels: ImageVector = v2Glyph("labels") {
-        moveTo(4f, 5.5f); lineTo(13.5f, 5.5f); lineTo(19.5f, 12f); lineTo(13.5f, 18.5f); lineTo(4f, 18.5f); close()
+        moveTo(3.2f, 5.4f); lineTo(13.8f, 5.4f); lineTo(20.2f, 12f); lineTo(13.8f, 18.6f); lineTo(3.2f, 18.6f); close()
     }
 
     val BriefLines: ImageVector = v2Glyph("brief-lines") {
-        moveTo(4f, 9f); lineTo(20f, 9f)
-        moveTo(4f, 15f); lineTo(13f, 15f)
+        moveTo(5f, 9.2f); lineTo(18f, 9.2f)
+        moveTo(5f, 13.6f); lineTo(11.5f, 13.6f)
     }
 
     val StackedRows: ImageVector = v2Glyph("stacked-rows") {
-        moveTo(7f, 6f); lineTo(7f, 4f); lineTo(17f, 4f); lineTo(20f, 7f)
-        moveTo(4f, 8f); lineTo(14f, 8f); lineTo(14f, 20f); lineTo(4f, 20f); close()
+        moveTo(3f, 14f); lineTo(3f, 3f); lineTo(13f, 3f)
+        moveTo(7.2f, 18.6f); lineTo(7.2f, 7f); lineTo(16.2f, 7f)
+        moveTo(10.2f, 13.2f); lineTo(10.2f, 12.7f)
+        curveTo(10.2f, 11.3f, 11.3f, 10.2f, 12.7f, 10.2f)
+        lineTo(18.3f, 10.2f)
+        curveTo(19.7f, 10.2f, 20.8f, 11.3f, 20.8f, 12.7f)
+        lineTo(20.8f, 18.3f)
+        curveTo(20.8f, 19.7f, 19.7f, 20.8f, 18.3f, 20.8f)
+        lineTo(12.7f, 20.8f)
+        curveTo(11.3f, 20.8f, 10.2f, 19.7f, 10.2f, 18.3f)
+        close()
     }
 
     val Map: ImageVector = v2Glyph("map") {

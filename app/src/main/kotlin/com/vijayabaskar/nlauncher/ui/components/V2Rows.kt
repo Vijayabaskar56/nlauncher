@@ -238,14 +238,17 @@ fun V2SettingsGroupCard(
     )
 }
 
-/** The hairline between settings rows: starts where the row text starts (54 dp in). */
+/** The hairline between settings rows: starts where the row text starts (54 dp in by default). */
 @Composable
-fun V2SettingsDivider(modifier: Modifier = Modifier) {
+fun V2SettingsDivider(
+    modifier: Modifier = Modifier,
+    startIndent: Dp = V2Spacing.settingsDividerInset,
+) {
     Box(
         modifier
             .fillMaxWidth()
-            .padding(start = 54.dp)
-            .height(1.dp)
+            .padding(start = startIndent)
+            .height(V2Spacing.hairline)
             .background(LauncherTheme.colors.line),
     )
 }

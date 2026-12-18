@@ -32,6 +32,7 @@ import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.AsyncIcon
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
+import com.vijayabaskar.nlauncher.ui.components.V2SettingsDivider
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupCard
 
 /**
@@ -106,7 +107,11 @@ internal fun <T> HiddenAppsList(
                     .clip(LauncherTheme.shapes.group.cardPart(isFirst = isFirst, isLast = index == items.lastIndex))
                     .background(LauncherTheme.colors.tile),
             ) {
-                if (!isFirst) SettingsDivider()
+                if (!isFirst) {
+                    V2SettingsDivider(
+                        startIndent = V2Spacing.pageRowPadding + V2Spacing.leadingPlate + V2Spacing.pageRowGap,
+                    )
+                }
                 HiddenAppRow(label = label(item), icon = { icon(item) }, onUnhide = { onUnhide(item) })
             }
         }

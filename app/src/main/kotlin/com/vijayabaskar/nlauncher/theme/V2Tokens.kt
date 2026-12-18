@@ -48,6 +48,7 @@ object V2Spacing {
     val pageGroupGap = 12.dp
     val pageRowPadding = 18.dp
     val pageRowGap = 14.dp
+    val settingsDividerInset = 54.dp
     val pageGlyph = 22.dp
     val backButton = 40.dp
     val backGlyph = 17.dp

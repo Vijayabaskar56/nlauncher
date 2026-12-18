@@ -68,7 +68,7 @@ fun V2AiMark(
     val accent = colors.accent
     Canvas(modifier.size(size).semantics { contentDescription = "Assistant mark" }) {
         val cell = this.size.minDimension / 3f
-        val radius = cell * 0.46f
+        val radius = cell * 0.35f
         val mask = intArrayOf(0, 1, 0, 1, 2, 1, 0, 1, 0)
         for (row in 0 until 3) {
             for (col in 0 until 3) {
