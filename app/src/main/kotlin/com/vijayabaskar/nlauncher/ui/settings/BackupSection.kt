@@ -14,6 +14,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.backup.Backup
 import com.vijayabaskar.nlauncher.backup.BackupCounts
@@ -26,6 +27,8 @@ import com.vijayabaskar.nlauncher.settings.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
+import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
+import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -39,13 +42,14 @@ private const val PREVIEW_CREATED_AT_MS = 1797250800000L
 
 /** Saving a copy of the settings document and restoring one over it. */
 @Composable
-internal fun BackupSection(backup: BackupUi) {
-    SettingsSection(title = stringResource(R.string.settings_section_backup)) {
+internal fun BackupSection(backup: BackupUi, showTitle: Boolean = true) {
+    SettingsSection(title = stringResource(R.string.settings_section_backup), showTitle = showTitle) {
         BackupActionRow(
             label = stringResource(R.string.backup_save),
             description = stringResource(R.string.backup_save_description),
             enabled = !backup.isBusy,
             onClick = backup.onSave,
+            leading = { V2Icon(V2Glyphs.Cloud, 22.dp, LauncherTheme.colors.text) },
         )
         SettingsDivider()
         BackupActionRow(
@@ -53,6 +57,7 @@ internal fun BackupSection(backup: BackupUi) {
             description = stringResource(R.string.backup_restore_description),
             enabled = !backup.isBusy,
             onClick = backup.onRestore,
+            leading = { V2Icon(V2Glyphs.Cloud, 22.dp, LauncherTheme.colors.text) },
         )
         SettingsDivider()
         Box(modifier = Modifier.padding(horizontal = LauncherTheme.metrics.rowHorizontalPadding, vertical = RowVerticalPadding)) {
@@ -77,7 +82,13 @@ internal fun BackupSection(backup: BackupUi) {
  * changing the shared row component.
  */
 @Composable
-private fun BackupActionRow(label: String, description: String, enabled: Boolean, onClick: () -> Unit) {
+private fun BackupActionRow(
+    label: String,
+    description: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    leading: (@Composable () -> Unit)? = null,
+) {
     val disabledModifier = if (enabled) {
         Modifier
     } else {
@@ -89,6 +100,7 @@ private fun BackupActionRow(label: String, description: String, enabled: Boolean
         onClick = { if (enabled) onClick() },
         showChevron = false,
         modifier = disabledModifier,
+        leading = leading,
     )
 }
 

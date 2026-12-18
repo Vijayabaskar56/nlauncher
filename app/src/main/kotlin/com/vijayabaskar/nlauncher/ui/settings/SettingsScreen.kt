@@ -1,15 +1,13 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
 import android.content.ClipData
+import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
@@ -29,10 +27,10 @@ import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.backup.BackupUi
 import com.vijayabaskar.nlauncher.icons.IconPack
-import com.vijayabaskar.nlauncher.search.UsageHistory
 import com.vijayabaskar.nlauncher.settings.CustomPalette
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.IconSettings
@@ -53,16 +51,42 @@ import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import kotlinx.coroutines.launch
 
-private const val OPAQUE = 1f
+private enum class SettingsPage {
+    Main,
+    Appearance,
+    HomeScreen,
+    Search,
+    Gestures,
+    Widgets,
+    Notifications,
+    Backup,
+    About,
+    PaletteEditor,
+    ColorEditor,
+    HiddenApps,
+}
 
-private enum class SettingsPage { Main, PaletteEditor, ColorEditor, HiddenApps }
+private fun rootPageFor(section: LauncherSettingsSection?): SettingsPage = when (section) {
+    null, LauncherSettingsSection.Apps -> SettingsPage.Main
+    LauncherSettingsSection.Appearance,
+    LauncherSettingsSection.Panel,
+    LauncherSettingsSection.Text,
+    LauncherSettingsSection.Icons,
+    -> SettingsPage.Appearance
+    LauncherSettingsSection.Home -> SettingsPage.HomeScreen
+    LauncherSettingsSection.Widgets -> SettingsPage.Widgets
+    LauncherSettingsSection.Notifications -> SettingsPage.Notifications
+    LauncherSettingsSection.Gestures -> SettingsPage.Gestures
+    LauncherSettingsSection.Search -> SettingsPage.Search
+    LauncherSettingsSection.Backup -> SettingsPage.Backup
+}
 
 /**
  * Every launcher setting. It shows [settings] and reports each change through [onSettingsChange];
- * hosted inside `NLauncherTheme(settings.theme)`, each change restyles this screen at once. Its own
- * pages (palette editor, colour picker) are local state: Back goes up one page, and from the top
- * page calls [onBack]. [initialSection] is the part search asked for; null opens at the top.
- * [hiddenApps] fills the Hidden apps page; settings reads no app list of its own.
+ * hosted inside `NLauncherTheme(settings.theme)`, each change restyles this screen at once. Each
+ * settings section has its own v2 page; Back goes up a level, and from the top calls [onBack].
+ * [initialSection] is the part search asked for; null opens at the top. [hiddenApps] fills the
+ * Hidden apps page; settings reads no app list of its own.
  */
 @Composable
 fun SettingsScreen(
@@ -78,6 +102,11 @@ fun SettingsScreen(
     // Null wipes the process-wide usage store directly, so the page works before an activity wires it.
     onClearUsageHistory: () -> Unit = {},
 ) {
+    val rootPage = rememberSaveable { mutableStateOf(rootPageFor(initialSection)) }
+    var selectedPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    val initialAnchor = remember { initialSection?.takeIf { it in setOf(LauncherSettingsSection.Panel, LauncherSettingsSection.Text, LauncherSettingsSection.Icons) } }
+    val scrollToHiddenApps = remember { initialSection == LauncherSettingsSection.Apps }
+    val initialHomeScroll = remember { initialSection == LauncherSettingsSection.Home }
     var editorPaletteId by rememberSaveable { mutableStateOf<String?>(null) }
     var editorRoleName by rememberSaveable { mutableStateOf<String?>(null) }
     var isHiddenAppsOpen by rememberSaveable { mutableStateOf(false) }
@@ -89,20 +118,20 @@ fun SettingsScreen(
             ?: createdPalette?.takeIf { palette -> palette.id == paletteId }
     }
     val editedRole = editorRoleName?.let { roleName -> PaletteRole.entries.firstOrNull { role -> role.name == roleName } }
-    // Derived from settings, so a palette that disappears (deleted, reset elsewhere) drops back to the main page.
     val page = when {
         isHiddenAppsOpen -> SettingsPage.HiddenApps
-        editedPalette == null -> SettingsPage.Main
-        editedRole == null -> SettingsPage.PaletteEditor
-        else -> SettingsPage.ColorEditor
+        editedPalette != null && editedRole != null -> SettingsPage.ColorEditor
+        editedPalette != null -> SettingsPage.PaletteEditor
+        else -> selectedPage ?: rootPage.value
     }
 
     fun goUp() {
-        when (page) {
-            SettingsPage.ColorEditor -> editorRoleName = null
-            SettingsPage.PaletteEditor -> editorPaletteId = null
-            SettingsPage.HiddenApps -> isHiddenAppsOpen = false
-            SettingsPage.Main -> onBack()
+        when {
+            editorRoleName != null -> editorRoleName = null
+            editorPaletteId != null -> editorPaletteId = null
+            isHiddenAppsOpen -> isHiddenAppsOpen = false
+            selectedPage != null -> selectedPage = null
+            else -> onBack()
         }
     }
 
@@ -170,51 +199,65 @@ fun SettingsScreen(
         }
     }
 
-    val title = when (page) {
-        SettingsPage.Main -> stringResource(R.string.settings_title)
-        SettingsPage.PaletteEditor -> editedPalette?.name.orEmpty()
-        SettingsPage.ColorEditor -> editedRole?.let { role -> paletteRoleName(role) }.orEmpty()
-        SettingsPage.HiddenApps -> stringResource(R.string.hidden_apps_title)
+    val versionLabel = remember(context) {
+        try {
+            @Suppress("DEPRECATION")
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty()
+        } catch (_: PackageManager.NameNotFoundException) {
+            ""
+        }
     }
+    val widgets = settings.home.widgets
+    val widgetsSubtitle = if (widgets.isEmpty()) {
+        stringResource(R.string.settings_widgets_summary_none)
+    } else {
+        stringResource(R.string.settings_widgets_summary, widgets.size, widgets.map { widget -> widget.page }.distinct().size)
+    }
+    val mainSummary = SettingsMainSummary(
+        widgetsSubtitle = widgetsSubtitle,
+        backupSubtitle = stringResource(R.string.settings_subtitle_backup),
+        versionLabel = versionLabel,
+    )
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        // The panel colour carries the opacity setting; settings stay opaque so they read over any wallpaper.
-        containerColor = colors.background.copy(alpha = OPAQUE),
+        containerColor = colors.bg,
         contentColor = colors.text,
         contentWindowInsets = WindowInsets.safeDrawing,
-        topBar = {
-            SettingsTopBar(
-                title = title,
-                onBack = ::goUp,
-                modifier = Modifier.windowInsetsPadding(
-                    WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
-                ),
-            )
-        },
         snackbarHost = {
             SnackbarHost(hostState = snackbarHostState) { data ->
                 Snackbar(
                     containerColor = colors.text,
-                    contentColor = colors.backgroundSecondary,
-                    shape = LauncherTheme.shapes.field,
+                    contentColor = colors.bg,
+                    shape = LauncherTheme.shapes.row,
                 ) {
                     Text(text = data.visuals.message, style = LauncherTheme.typography.body)
                 }
             }
         },
     ) { innerPadding ->
-        // Padding goes outside each page's scroll, so the keyboard shrinks the viewport and a
-        // focused field scrolls into the visible part instead of staying under the keyboard.
         val pageModifier = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)
         when (page) {
             SettingsPage.Main -> SettingsMainPage(
+                summary = mainSummary,
+                hiddenAppCount = hiddenApps.apps.size,
+                onOpenAppearance = { selectedPage = SettingsPage.Appearance },
+                onOpenHomeScreen = { selectedPage = SettingsPage.HomeScreen },
+                onOpenSearch = { selectedPage = SettingsPage.Search },
+                onOpenGestures = { selectedPage = SettingsPage.Gestures },
+                onOpenWidgets = { selectedPage = SettingsPage.Widgets },
+                onOpenNotifications = { selectedPage = SettingsPage.Notifications },
+                onOpenBackup = { selectedPage = SettingsPage.Backup },
+                onOpenAbout = { selectedPage = SettingsPage.About },
+                onOpenHiddenApps = { isHiddenAppsOpen = true },
+                modifier = pageModifier,
+                scrollToHiddenApps = scrollToHiddenApps,
+            )
+            SettingsPage.Appearance -> SettingsAppearancePage(
                 settings = settings,
                 iconPacks = iconPacks,
                 onThemeChange = ::changeTheme,
                 onIconsChange = ::changeIcons,
-                onHomeChange = ::changeHome,
-                onSearchEngineChange = { engine -> onSettingsChange { current -> current.copy(searchEngine = engine) } },
                 onDuplicatePalette = { isDark, source ->
                     val copy = CustomPalette(
                         id = newCustomPaletteId(),
@@ -228,42 +271,113 @@ fun SettingsScreen(
                 },
                 onOpenPalette = ::openPalette,
                 onImportPalette = ::importPalette,
-                hiddenAppCount = hiddenApps.apps.size,
-                onOpenHiddenApps = { isHiddenAppsOpen = true },
+                onBack = ::goUp,
                 modifier = pageModifier,
-                initialSection = initialSection,
-                backup = backup,
-                onAppListOrderChange = { order -> onSettingsChange { current -> current.copy(appListOrder = order) } },
-                onLearnFromUsageChange = { learn -> onSettingsChange { current -> current.copy(learnFromUsage = learn) } },
-                onClearUsageHistory = onClearUsageHistory,
+                initialAnchor = initialAnchor,
+            )
+            SettingsPage.HomeScreen -> SettingsHomeScreenPage(
+                home = settings.home,
+                onHomeChange = ::changeHome,
+                onBack = ::goUp,
+                modifier = pageModifier,
+                initialScrollToClock = initialHomeScroll,
+            )
+            SettingsPage.Search -> SettingsSectionPage(
+                title = stringResource(R.string.settings_section_search),
+                onBack = ::goUp,
+                modifier = pageModifier,
+            ) {
+                SearchSection(
+                    searchEngine = settings.searchEngine,
+                    appListOrder = settings.appListOrder,
+                    learnFromUsage = settings.learnFromUsage,
+                    onSearchEngineChange = { engine -> onSettingsChange { current -> current.copy(searchEngine = engine) } },
+                    onAppListOrderChange = { order -> onSettingsChange { current -> current.copy(appListOrder = order) } },
+                    onLearnFromUsageChange = { learn -> onSettingsChange { current -> current.copy(learnFromUsage = learn) } },
+                    onClearUsageHistory = onClearUsageHistory,
+                    showTitle = false,
+                )
+            }
+            SettingsPage.Gestures -> SettingsSectionPage(
+                title = stringResource(R.string.settings_section_gestures),
+                onBack = ::goUp,
+                modifier = pageModifier,
+            ) {
+                GesturesSection(home = settings.home, onHomeChange = ::changeHome, showTitle = false)
+            }
+            SettingsPage.Widgets -> SettingsSectionPage(
+                title = stringResource(R.string.settings_section_widgets),
+                onBack = ::goUp,
+                modifier = pageModifier,
+            ) {
+                WidgetsSection(home = settings.home, onHomeChange = ::changeHome, showTitle = false)
+            }
+            SettingsPage.Notifications -> SettingsSectionPage(
+                title = stringResource(R.string.settings_section_notifications),
+                onBack = ::goUp,
+                modifier = pageModifier,
+            ) {
+                NotificationsSection(home = settings.home, onHomeChange = ::changeHome, showTitle = false)
+            }
+            SettingsPage.Backup -> SettingsSectionPage(
+                title = stringResource(R.string.settings_section_backup),
+                onBack = ::goUp,
+                modifier = pageModifier,
+            ) {
+                BackupSection(backup = backup, showTitle = false)
+            }
+            SettingsPage.About -> SettingsAboutPage(
+                versionLabel = versionLabel,
+                onThemeChange = ::changeTheme,
+                onIconsChange = ::changeIcons,
+                onBack = ::goUp,
+                modifier = pageModifier,
             )
             SettingsPage.PaletteEditor -> {
                 val palette = editedPalette ?: return@Scaffold
-                PaletteEditorPage(
-                    palette = palette,
-                    isInUse = settings.theme.paletteIdFor(palette.isDark) == palette.id,
-                    onRename = { name -> changeTheme { theme -> theme.renameCustomPalette(palette.id, name) } },
-                    onUse = { changeTheme { theme -> theme.selectPalette(palette.isDark, palette.id) } },
-                    onEditColor = { role -> editorRoleName = role.name },
-                    onShare = { sharePalette(palette) },
-                    onDelete = {
-                        editorPaletteId = null
-                        changeTheme { theme -> theme.deleteCustomPalette(palette.id) }
-                    },
+                SettingsDetailPage(
+                    title = palette.name,
+                    onBack = ::goUp,
                     modifier = pageModifier,
-                )
+                ) {
+                    PaletteEditorPage(
+                        palette = palette,
+                        isInUse = settings.theme.paletteIdFor(palette.isDark) == palette.id,
+                        onRename = { name -> changeTheme { theme -> theme.renameCustomPalette(palette.id, name) } },
+                        onUse = { changeTheme { theme -> theme.selectPalette(palette.isDark, palette.id) } },
+                        onEditColor = { role -> editorRoleName = role.name },
+                        onShare = { sharePalette(palette) },
+                        onDelete = {
+                            editorPaletteId = null
+                            changeTheme { theme -> theme.deleteCustomPalette(palette.id) }
+                        },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
             SettingsPage.ColorEditor -> {
                 val palette = editedPalette ?: return@Scaffold
                 val role = editedRole ?: return@Scaffold
-                ColorEditorPage(
-                    palette = palette,
-                    role = role,
-                    onColorChange = { argb -> changeTheme { theme -> theme.setCustomPaletteColor(palette.id, role, argb) } },
+                SettingsDetailPage(
+                    title = paletteRoleName(role),
+                    onBack = ::goUp,
                     modifier = pageModifier,
-                )
+                ) {
+                    ColorEditorPage(
+                        palette = palette,
+                        role = role,
+                        onColorChange = { argb -> changeTheme { theme -> theme.setCustomPaletteColor(palette.id, role, argb) } },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
             }
-            SettingsPage.HiddenApps -> HiddenAppsPage(hiddenApps = hiddenApps, modifier = pageModifier)
+            SettingsPage.HiddenApps -> SettingsDetailPage(
+                title = stringResource(R.string.hidden_apps_title),
+                onBack = ::goUp,
+                modifier = pageModifier,
+            ) {
+                HiddenAppsPage(hiddenApps = hiddenApps, modifier = Modifier.weight(1f))
+            }
         }
     }
 }

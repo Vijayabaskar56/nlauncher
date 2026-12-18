@@ -248,6 +248,12 @@ data class LauncherTypography(
     val compactOptionSelected: TextStyle,
     /** Board or showcase title: Instrument Serif 44. */
     val displayTitle: TextStyle,
+    /** A page paragraph or preview explanation: ui 14, 1.4 line height. */
+    val paragraph: TextStyle,
+    /** A font sample tile's sample line: ui 28, 36 line height. */
+    val fontSample: TextStyle,
+    /** The mini home preview's clock: Doto 800 20, 24 line height. */
+    val previewFigure: TextStyle,
 )
 
 @Immutable

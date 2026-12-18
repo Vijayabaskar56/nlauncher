@@ -86,4 +86,24 @@ class V2ScreenshotTest {
             V2AZRailSample()
         }
     }
+    @Test
+    fun settingsMain() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings") {
+            V2SettingsMainSample()
+        }
+    }
+
+    @Test
+    fun settingsAppearance() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-appearance") {
+            V2SettingsAppearanceSample()
+        }
+    }
+
+    @Test
+    fun settingsHomeScreen() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-home-screen") {
+            V2SettingsHomeScreenSample()
+        }
+    }
 }

@@ -281,7 +281,138 @@ object V2Glyphs {
         moveTo(6f, 4f); lineTo(18f, 4f); lineTo(18f, 8f); lineTo(12f, 12f); lineTo(18f, 16f); lineTo(18f, 20f)
         lineTo(6f, 20f); lineTo(6f, 16f); lineTo(12f, 12f); lineTo(6f, 8f); close()
     }
+
+    val Monochrome: ImageVector = ImageVector.Builder(
+        name = "monochrome",
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    ).path(
+        fill = SolidColor(Color.Black),
+        pathBuilder = {
+            moveTo(12f, 4f)
+            arcToRelative(8f, 8f, 0f, false, false, 0f, 16f)
+            close()
+        },
+    ).path(
+        stroke = SolidColor(Color.Black),
+        strokeLineWidth = 2f,
+        pathBuilder = {
+            moveTo(12f, 4f)
+            arcToRelative(8f, 8f, 0f, true, true, 0f, 16f)
+            arcToRelative(8f, 8f, 0f, true, true, 0f, -16f)
+        },
+    ).build()
+
+    val Gestures: ImageVector = v2Glyph("gestures") {
+        moveTo(8.8f, 11.2f)
+        lineTo(8.8f, 5.6f)
+        arcToRelative(1.3f, 1.3f, 0f, false, true, 2.6f, 0f)
+        lineTo(11.4f, 11f)
+        moveTo(11.4f, 10.6f)
+        arcToRelative(1.3f, 1.3f, 0f, false, true, 2.6f, 0f)
+        lineTo(14f, 12f)
+        moveTo(14f, 11.8f)
+        arcToRelative(1.3f, 1.3f, 0f, false, true, 2.6f, 0f)
+        lineTo(16.6f, 15.2f)
+        curveTo(16.6f, 18f, 15f, 20f, 12.2f, 20f)
+        curveTo(9.8f, 20f, 8.4f, 18.6f, 7.2f, 16.6f)
+        lineTo(6.2f, 14.4f)
+        arcToRelative(1.2f, 1.2f, 0f, false, true, 2f, -1.3f)
+        lineTo(8.8f, 14f)
+        moveTo(5.2f, 8.6f)
+        curveTo(5.6f, 6.4f, 7f, 5f, 8.8f, 4.4f)
+        moveTo(15.2f, 4.4f)
+        curveTo(17f, 5f, 18.4f, 6.4f, 18.8f, 8.6f)
+        moveTo(18.8f, 8.6f)
+        lineTo(17.4f, 7.4f)
+        moveTo(18.8f, 8.6f)
+        lineTo(20f, 7.2f)
+        moveTo(5.2f, 8.6f)
+        lineTo(6.6f, 7.4f)
+        moveTo(5.2f, 8.6f)
+        lineTo(4f, 7.2f)
+    }
+
+    val Widgets: ImageVector = v2Glyph("widgets") {
+        moveTo(4f, 4f); lineTo(10f, 4f); lineTo(10f, 10f); lineTo(4f, 10f); close()
+        moveTo(4f, 14f); lineTo(10f, 14f); lineTo(10f, 20f); lineTo(4f, 20f); close()
+        moveTo(14f, 14f); lineTo(20f, 14f); lineTo(20f, 20f); lineTo(14f, 20f); close()
+        moveTo(17f, 3.8f); lineTo(20.4f, 7.2f); lineTo(17f, 10.6f); lineTo(13.6f, 7.2f); close()
+    }
+
+    val DotMatrix: ImageVector = filledGlyph("dot-matrix") {
+        for (row in 0 until 3) {
+            for (col in 0 until 3) {
+                val x = 5f + col * 7f
+                val y = 5f + row * 7f
+                moveTo(x - 1.6f, y)
+                arcToRelative(1.6f, 1.6f, 0f, true, true, 3.2f, 0f)
+                arcToRelative(1.6f, 1.6f, 0f, true, true, -3.2f, 0f)
+            }
+        }
+    }
+
+    val CornerRadius: ImageVector = v2Glyph("corner-radius") {
+        moveTo(4f, 6.5f); lineTo(4f, 4f)
+        moveTo(8f, 4f); lineTo(10.5f, 4f)
+        moveTo(14.5f, 4f); lineTo(17f, 4f)
+        curveTo(19f, 4f, 20f, 5f, 20f, 7f)
+        lineTo(20f, 9.5f)
+        moveTo(20f, 13.5f); lineTo(20f, 16f)
+        moveTo(20f, 20f); lineTo(17.5f, 20f)
+        moveTo(13.5f, 20f); lineTo(11f, 20f)
+        moveTo(7f, 20f); lineTo(4f, 20f)
+        moveTo(4f, 17.5f); lineTo(4f, 15f)
+        moveTo(4f, 11f); lineTo(4f, 8.5f)
+    }
+
+    val ShapeCircle: ImageVector = v2Glyph("shape-circle") {
+        moveTo(12f, 4f)
+        arcToRelative(8f, 8f, 0f, true, true, 0f, 16f)
+        arcToRelative(8f, 8f, 0f, true, true, 0f, -16f)
+    }
+
+    val TypeGlyph: ImageVector = v2Glyph("type") {
+        moveTo(4f, 6f); lineTo(13f, 6f)
+        moveTo(8.5f, 6f); lineTo(8.5f, 19f)
+        moveTo(6.5f, 19f); lineTo(10.5f, 19f)
+        moveTo(14f, 10f); lineTo(20f, 10f)
+        moveTo(17f, 10f); lineTo(17f, 19f)
+        moveTo(15.5f, 19f); lineTo(18.5f, 19f)
+    }
+
+    val Labels: ImageVector = v2Glyph("labels") {
+        moveTo(4f, 5.5f); lineTo(13.5f, 5.5f); lineTo(19.5f, 12f); lineTo(13.5f, 18.5f); lineTo(4f, 18.5f); close()
+    }
+
+    val BriefLines: ImageVector = v2Glyph("brief-lines") {
+        moveTo(4f, 9f); lineTo(20f, 9f)
+        moveTo(4f, 15f); lineTo(13f, 15f)
+    }
+
+    val StackedRows: ImageVector = v2Glyph("stacked-rows") {
+        moveTo(7f, 6f); lineTo(7f, 4f); lineTo(17f, 4f); lineTo(20f, 7f)
+        moveTo(4f, 8f); lineTo(14f, 8f); lineTo(14f, 20f); lineTo(4f, 20f); close()
+    }
 }
+
+/** A single filled black path glyph, tinted by [V2Icon] like every other v2 glyph. */
+internal fun filledGlyph(name: String, pathBuilder: PathBuilder.() -> Unit): ImageVector =
+    ImageVector.Builder(
+        name = name,
+        defaultWidth = 24.dp,
+        defaultHeight = 24.dp,
+        viewportWidth = 24f,
+        viewportHeight = 24f,
+    )
+        .path(
+            fill = SolidColor(Color.Black),
+            pathBuilder = pathBuilder,
+        )
+        .build()
+
 
 /** Draws one of the bundled v2 glyphs in [tint]. */
 @Composable
