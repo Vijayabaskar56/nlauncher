@@ -206,7 +206,8 @@ fun V2AskPill(
                 .v2PressScale()
                 .clickable(role = Role.Button, onClick = { onEnterClick?.invoke() })
             if (enterContentDescription != null) {
-                enterModifier = enterModifier.semantics { this.contentDescription = enterContentDescription }
+                // Cleared after the click so the button itself carries the name, not a child node.
+                enterModifier = enterModifier.clearAndSetSemantics { this.contentDescription = enterContentDescription }
             }
             Box(modifier = enterModifier, contentAlignment = Alignment.Center) {
                 Box(
