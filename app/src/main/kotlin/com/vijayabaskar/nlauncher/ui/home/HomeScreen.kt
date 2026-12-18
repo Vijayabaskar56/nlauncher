@@ -673,9 +673,9 @@ fun HomeScreen(
             val labelLineHeightDp = typography.iconLabel.lineHeight.value * density.fontScale
             val widthDp = maxWidth.value
             val heightDp = maxHeight.value
-            val topPadDp = 10f
+            val topPadDp = HomeMetrics.topBand.value
             val pillarDp = HomeMetrics.searchButton.value
-            val bottomGapDp = 10f
+            val bottomGapDp = HomeMetrics.bottomBand.value
             val indicatorDp = HomeMetrics.indicatorBand.value
             val columns = home.layout.columns
             val rows = home.layout.rows
@@ -728,7 +728,7 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .homeBackdropBlur(openFolderId != null || tileMenuKey != null)
-                        .padding(top = 10.dp),
+                        .padding(top = HomeMetrics.topBand),
                 ) {
                     HorizontalPager(
                         state = pagerState,
@@ -855,7 +855,7 @@ fun HomeScreen(
                         onDockBounds = { position ->
                             val rowWidthDp = (widthDp - HomeMetrics.padH.value * 2f).coerceAtLeast(0f)
                             val slotWidthDp = if (columns <= 4) {
-                                com.vijayabaskar.nlauncher.ui.home.DockSlotWidth.value
+                                HomeMetrics.dockSlotWidth.value
                             } else {
                                 rowWidthDp / columns
                             }
@@ -882,7 +882,7 @@ fun HomeScreen(
                             onOpenFolder(folder.id)
                         },
                     )
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(HomeMetrics.bottomBand))
                     if (editing) {
                         val editActions = listOf(
                             V2EditBarAction(stringResource(R.string.home_edit_widgets), V2Glyphs.Grid),

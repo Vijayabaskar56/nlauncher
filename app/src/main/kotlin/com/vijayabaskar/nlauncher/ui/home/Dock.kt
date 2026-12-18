@@ -26,9 +26,6 @@ import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 
-/** The dock slot the design draws labelled app circles in, wide enough for a 64 dp circle. */
-internal val DockSlotWidth = 72.dp
-
 /**
  * The dock: one row of `columns` slots spread across the grid width, with the same tile cells as
  * the pages, drawn straight on the wallpaper with no plate behind it. Dock labels are always
@@ -75,7 +72,7 @@ internal fun Dock(
                     },
                 ),
         ) {
-            val slotWidth = if (columns <= 4) DockSlotWidth else (maxWidth / columns) - 4.dp
+            val slotWidth = if (columns <= 4) HomeMetrics.dockSlotWidth else (maxWidth / columns) - HomeMetrics.dockSlotInset
             Row(
                 modifier = Modifier.fillMaxWidth().height(dockHeightDp.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,

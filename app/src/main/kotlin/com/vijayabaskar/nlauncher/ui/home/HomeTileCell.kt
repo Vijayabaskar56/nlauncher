@@ -253,13 +253,13 @@ internal fun HomeTileCell(
                     is HomeTileView.App -> V2AppCircle(
                         surface = circleSurface,
                         size = iconSize,
-                        iconSize = 24.dp,
+                        iconSize = HomeMetrics.appGlyph,
                         icon = { _ ->
                             AppIcon(
                                 app = view.app,
                                 icons = icons,
                                 iconStyleKey = iconStyleKey,
-                                size = 24.dp,
+                                size = HomeMetrics.appGlyph,
                                 placeholderModifier = Modifier.align(Alignment.Center),
                             )
                         },
@@ -271,7 +271,7 @@ internal fun HomeTileCell(
                                     member = member,
                                     icons = icons,
                                     iconStyleKey = iconStyleKey,
-                                    size = 13.dp,
+                                    size = HomeMetrics.folderMiniGlyph,
                                 )
                             }
                         },

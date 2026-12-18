@@ -53,6 +53,7 @@ import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
 import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.settings.TileKind
+import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.glass
@@ -64,7 +65,6 @@ import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.selectionIndication
 
-private const val FOLDER_MAX_HEIGHT_FRACTION = 0.6f
 private const val FOLDER_COLUMNS = 4
 
 /** The dimmed backdrop behind an open folder. Tapping it closes the folder. */
@@ -142,12 +142,12 @@ internal fun FolderCard(
 
     val members = visibleFolderMembers(folder, apps, hiddenApps)
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val cardWidth = minOf(380.dp, maxWidth - 32.dp)
-        val cardMaxHeight = maxHeight * FOLDER_MAX_HEIGHT_FRACTION
+        val cardWidth = minOf(HomeMetrics.folderCardWidth, maxWidth - V2Spacing.listMargin * 2)
+        val cardMaxHeight = maxHeight * HomeMetrics.folderMaxHeightFraction
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(start = 16.dp, end = 16.dp, bottom = 100.dp),
+                .padding(start = V2Spacing.listMargin, end = V2Spacing.listMargin, bottom = HomeMetrics.folderBottomInset),
             contentAlignment = Alignment.BottomCenter,
         ) {
             V2GlassCard(
@@ -156,16 +156,21 @@ internal fun FolderCard(
                     .width(cardWidth)
                     .heightIn(max = cardMaxHeight),
                 shape = LauncherTheme.shapes.widget,
-                contentPadding = PaddingValues(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 18.dp),
+                contentPadding = PaddingValues(
+                    start = HomeMetrics.folderCardPadding,
+                    top = HomeMetrics.folderCardPadding,
+                    end = HomeMetrics.folderCardPadding,
+                    bottom = HomeMetrics.folderCardBottomPadding,
+                ),
             ) {
                 Column(
                     modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(HomeMetrics.folderGap),
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 42.dp),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = HomeMetrics.folderTitleMinHeight),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(HomeMetrics.folderHeadGap),
                     ) {
                         if (isEditing) {
                             BasicTextField(
@@ -180,7 +185,7 @@ internal fun FolderCard(
                                     .weight(1f)
                                     .focusRequester(focusRequester),
                             )
-                            Spacer(modifier = Modifier.width(8.dp))
+                            Spacer(modifier = Modifier.width(HomeMetrics.folderChipGap))
                             Text(
                                 text = doneLabel,
                                 style = typography.button,
@@ -195,7 +200,7 @@ internal fun FolderCard(
                                         role = Role.Button,
                                         onClick = { commitRename() },
                                     )
-                                    .padding(horizontal = 8.dp),
+                                    .padding(horizontal = V2Spacing.stackGap),
                             )
                         } else {
                             val title = folder.title?.takeIf { it.isNotBlank() } ?: folderDefault
@@ -214,7 +219,7 @@ internal fun FolderCard(
                                         onClick = startEditing,
                                     ),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(HomeMetrics.folderHeadGap),
                             ) {
                                 Text(
                                     text = title,
@@ -224,7 +229,7 @@ internal fun FolderCard(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false),
                                 )
-                                V2Icon(V2Glyphs.Edit, 18.dp, colors.text2)
+                                V2Icon(V2Glyphs.Edit, V2Spacing.markSize, colors.text2)
                             }
                             Spacer(Modifier.weight(1f))
                             Text(
@@ -236,7 +241,7 @@ internal fun FolderCard(
                         }
                     }
 
-                    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(HomeMetrics.folderGap)) {
                         for (row in members.chunked(FOLDER_COLUMNS)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -245,9 +250,9 @@ internal fun FolderCard(
                                 for (column in 0 until FOLDER_COLUMNS) {
                                     val app = row.getOrNull(column)
                                     if (app == null) {
-                                        Spacer(modifier = Modifier.width(V2Spacing.appCircle + 8.dp))
+                                        Spacer(modifier = Modifier.width(V2Spacing.appCircle + V2Spacing.stackGap))
                                     } else {
-                                        Box(modifier = Modifier.width(V2Spacing.appCircle + 8.dp)) {
+                                        Box(modifier = Modifier.width(V2Spacing.appCircle + V2Spacing.stackGap)) {
                                             FolderMemberTile(
                                                 app = app,
                                                 icons = icons,
@@ -266,13 +271,13 @@ internal fun FolderCard(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(1.dp)
+                            .height(HomeMetrics.folderHairline)
                             .background(colors.line),
                     )
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(HomeMetrics.folderChipGap),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         V2Chip(

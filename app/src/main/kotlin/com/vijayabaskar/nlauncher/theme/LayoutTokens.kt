@@ -8,6 +8,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
@@ -130,6 +131,44 @@ object HomeMetrics {
     val pageActiveDotWidth = 16.dp
     val pageDotGap = 6.dp
     val badgeOverhang = 5.dp
+
+    /** Long-press menu pills: 300 wide, starting 24 in and 380 down from the home content top. */
+    val menuStart: Dp = padH
+    val menuTop = 380.dp
+    val menuWidth = 300.dp
+    val menuGap = 6.dp
+    val menuSectionGap = 6.dp
+    val menuGlyph = 20.dp
+    val liftedTop = 688.dp
+    val liftedTileWidth = 72.dp
+    val liftedTileHeight = 87.dp
+    val liftedIcon = 24.dp
+
+    /** Edit mode chrome on a tile. */
+    val removeBadge = 24.dp
+    val selectedStroke = 1.5.dp
+    val resizeHandle = 16.dp
+    val resizeHandleStroke = 3.dp
+
+    /** The open folder card: 380 wide at most, 60% of the screen tall, corner 32. */
+    const val folderMaxHeightFraction = 0.6f
+    val folderCardWidth = 380.dp
+    val folderCardPadding = 20.dp
+    val folderCardBottomPadding = 18.dp
+    val folderTitleMinHeight = 42.dp
+    val folderGap = 18.dp
+    val folderHeadGap = 10.dp
+    val folderChipGap = 8.dp
+    val folderBottomInset = 100.dp
+    val folderHairline = 1.dp
+
+    /** Dock slot, home icon glyph and top/bottom bands around the pager. */
+    val dockSlotWidth = 72.dp
+    val dockSlotInset = 4.dp
+    val appGlyph = 24.dp
+    val folderMiniGlyph = 13.dp
+    val topBand = 10.dp
+    val bottomBand = 10.dp
 }
 
 /** How long each home motion runs, shared by every screen that animates the same way. */

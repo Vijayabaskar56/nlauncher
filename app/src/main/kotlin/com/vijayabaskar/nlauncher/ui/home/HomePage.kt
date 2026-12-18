@@ -161,7 +161,7 @@ internal fun HomePage(
                                 Box(
                                     modifier = Modifier
                                         .matchParentSize()
-                                        .border(1.5.dp, LauncherTheme.colors.text, LauncherTheme.shapes.widget),
+                                        .border(HomeMetrics.selectedStroke, LauncherTheme.colors.text, LauncherTheme.shapes.widget),
                                 )
                             }
                             V2RemoveBadge(

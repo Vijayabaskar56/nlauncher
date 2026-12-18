@@ -22,6 +22,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2AiMark
@@ -37,14 +38,14 @@ internal fun V2RemoveBadge(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val removeLabel = stringResource(R.string.home_remove_tile)
     Box(
         modifier = modifier
-            .size(24.dp)
+            .size(HomeMetrics.removeBadge)
             .clip(CircleShape)
             .background(colors.inverse)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = removeLabel },
         contentAlignment = Alignment.Center,
     ) {
-        V2Icon(V2Glyphs.Remove, 16.dp, colors.onInverse)
+        V2Icon(V2Glyphs.Remove, V2Spacing.iconSmall, colors.onInverse)
     }
 }
 
@@ -52,19 +53,19 @@ internal fun V2RemoveBadge(onClick: () -> Unit, modifier: Modifier = Modifier) {
 @Composable
 internal fun V2SelectedTileFrame(modifier: Modifier = Modifier) {
     Box(
-        modifier = modifier.border(1.5.dp, LauncherTheme.colors.text, LauncherTheme.shapes.widget),
+        modifier = modifier.border(HomeMetrics.selectedStroke, LauncherTheme.colors.text, LauncherTheme.shapes.widget),
     )
 }
 
-/** The 24 dp resize handle at the selected tile's bottom-right corner in edit mode. */
+/** The 16 dp resize handle at the selected tile's bottom-right corner in edit mode. */
 @Composable
 internal fun V2ResizeHandle(modifier: Modifier = Modifier) {
     val colors = LauncherTheme.colors
     Box(
         modifier = modifier
-            .size(16.dp)
+            .size(HomeMetrics.resizeHandle)
             .background(colors.text, CircleShape)
-            .border(3.dp, colors.bg, CircleShape),
+            .border(HomeMetrics.resizeHandleStroke, colors.bg, CircleShape),
     )
 }
 
@@ -74,8 +75,8 @@ internal fun HomeSearchPill(onClick: () -> Unit, modifier: Modifier = Modifier) 
     val openLabel = stringResource(R.string.home_open_search)
     Box(
         modifier = modifier
-            .padding(horizontal = 24.dp)
-            .height(60.dp)
+            .padding(horizontal = HomeMetrics.padH)
+            .height(V2Spacing.askPillHeight)
             .clip(LauncherTheme.shapes.pill)
             .clickable(role = Role.Button, onClick = onClick)
             .clearAndSetSemantics { contentDescription = openLabel },
@@ -101,7 +102,7 @@ internal fun HomeLiftedTile(
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
     androidx.compose.foundation.layout.Column(
-        modifier = modifier.size(width = 72.dp, height = 87.dp),
+        modifier = modifier.size(width = HomeMetrics.liftedTileWidth, height = HomeMetrics.liftedTileHeight),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
@@ -111,9 +112,9 @@ internal fun HomeLiftedTile(
                 .background(colors.inverse),
             contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { icon(colors.onInverse) }
+            Box(Modifier.size(HomeMetrics.liftedIcon), contentAlignment = Alignment.Center) { icon(colors.onInverse) }
         }
-        androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+        androidx.compose.foundation.layout.Spacer(Modifier.size(HomeMetrics.labelGap))
         androidx.compose.material3.Text(
             text = label,
             style = typography.iconLabel,
