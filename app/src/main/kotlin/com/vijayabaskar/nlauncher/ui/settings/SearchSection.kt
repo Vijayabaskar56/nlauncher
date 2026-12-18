@@ -62,8 +62,8 @@ internal fun SearchSection(
             label = stringResource(R.string.settings_clear_usage),
             onClick = { isConfirmingClear = true },
             showChevron = false,
-            labelColor = colors.red,
-            leading = { V2Icon(V2Glyphs.Remove, V2Spacing.pageGlyph, colors.red) },
+            labelColor = colors.accent,
+            leading = { V2Icon(V2Glyphs.Remove, V2Spacing.pageGlyph, colors.accent) },
         )
     }
 

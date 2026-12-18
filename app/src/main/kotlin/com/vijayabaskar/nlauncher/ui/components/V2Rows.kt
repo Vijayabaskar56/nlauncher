@@ -179,7 +179,7 @@ fun V2SettingsRow(
                     text = subtitle,
                     style = typography.subtitle,
                     color = colors.text2,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -397,8 +397,8 @@ fun V2DotSliderRow(
         }
         if (subtitle != null) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(title, style = typography.title, color = colors.text, maxLines = 1)
-                Text(subtitle, style = typography.subtitle, color = colors.text2, maxLines = 1)
+                Text(title, style = typography.title, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = typography.subtitle, color = colors.text2, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         } else {
             Text(
@@ -406,6 +406,7 @@ fun V2DotSliderRow(
                 style = typography.title,
                 color = colors.text,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
             )
         }

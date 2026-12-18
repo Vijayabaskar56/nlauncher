@@ -116,16 +116,16 @@ internal fun SettingsAboutPage(
                 label = stringResource(R.string.settings_reset_appearance),
                 onClick = { pendingReset = PendingReset.Appearance },
                 showChevron = false,
-                labelColor = colors.red,
-                leading = { V2Icon(V2Glyphs.Palette, V2Spacing.pageGlyph, colors.red) },
+                labelColor = colors.accent,
+                leading = { V2Icon(V2Glyphs.Palette, V2Spacing.pageGlyph, colors.accent) },
             )
             V2SettingsDivider()
             NavigationRow(
                 label = stringResource(R.string.settings_reset_icons),
                 onClick = { pendingReset = PendingReset.Icons },
                 showChevron = false,
-                labelColor = colors.red,
-                leading = { V2Icon(V2Glyphs.Widgets, V2Spacing.pageGlyph, colors.red) },
+                labelColor = colors.accent,
+                leading = { V2Icon(V2Glyphs.Widgets, V2Spacing.pageGlyph, colors.accent) },
             )
         }
     }

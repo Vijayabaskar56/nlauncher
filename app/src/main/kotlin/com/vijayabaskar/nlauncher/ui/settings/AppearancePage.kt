@@ -249,7 +249,8 @@ internal fun SettingsAppearancePage(
             modifier = Modifier.fillMaxWidth(),
         )
         V2SettingsGroupCard(Modifier.fillMaxWidth()) {
-            listOf(false, true).forEachIndexed { index, isDark ->
+            val paletteOrder = if (colors.isDark) listOf(true, false) else listOf(false, true)
+            paletteOrder.forEachIndexed { index, isDark ->
                 if (index > 0) V2SettingsDivider()
                 PalettePickerRow(
                     label = stringResource(if (isDark) R.string.settings_palette_dark else R.string.settings_palette_light),
@@ -273,6 +274,7 @@ internal fun SettingsAppearancePage(
         V2SettingsGroupCard(Modifier.fillMaxWidth()) {
             if (theme.customPalettes.isEmpty()) {
                 SettingsNote(stringResource(R.string.settings_custom_palettes_empty))
+                V2SettingsDivider()
             } else {
                 theme.customPalettes.forEach { palette ->
                     V2SettingsRow(

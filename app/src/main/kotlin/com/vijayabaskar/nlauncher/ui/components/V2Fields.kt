@@ -48,13 +48,13 @@ fun V2TextField(
     val shape = LauncherTheme.shapes.pill
     var focused by remember { mutableStateOf(false) }
     val borderColor = when {
-        isError -> colors.red
+        isError -> colors.accent
         focused -> colors.inverse
         else -> colors.line
     }
     val borderWidth = if (focused || isError) V2Spacing.fieldBorderFocused else V2Spacing.hairline
     val labelColor = when {
-        isError -> colors.red
+        isError -> colors.accent
         focused -> colors.text
         else -> colors.text2
     }
@@ -80,7 +80,7 @@ fun V2TextField(
                 .padding(horizontal = V2Spacing.pageRowPadding),
             singleLine = singleLine,
             textStyle = textStyle.copy(color = colors.text),
-            cursorBrush = SolidColor(if (isError) colors.red else colors.accent),
+            cursorBrush = SolidColor(colors.accent),
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
             decorationBox = { innerTextField ->
@@ -103,7 +103,7 @@ fun V2TextField(
             Text(
                 text = supportingText,
                 style = typography.subtitle,
-                color = if (isError) colors.red else colors.text2,
+                color = if (isError) colors.accent else colors.text2,
                 modifier = Modifier.padding(start = V2Spacing.pageRowPadding),
             )
         }

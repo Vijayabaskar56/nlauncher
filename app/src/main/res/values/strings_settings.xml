@@ -91,7 +91,7 @@
     <string name="settings_color_hue_state">%1$d degrees</string>
 
     <!-- Panel -->
-    <string name="settings_background_opacity">Background opacity</string>
+    <string name="settings_background_opacity">Opacity</string>
     <string name="settings_background_opacity_description">How much of the wallpaper the panel hides</string>
     <string name="settings_wallpaper_blur">Wallpaper blur</string>
     <string name="settings_wallpaper_blur_unsupported">Needs Android 12 or later</string>
