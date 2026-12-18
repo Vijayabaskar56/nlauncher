@@ -46,6 +46,7 @@ fun V2BackButton(
     Box(
         modifier = modifier
             .size(V2Spacing.touchTarget)
+            .v2PressScale()
             .clickable(role = Role.Button, onClick = onClick)
             .then(
                 if (contentDescription.isNotEmpty()) {

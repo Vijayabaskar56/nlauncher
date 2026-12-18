@@ -70,6 +70,7 @@ import com.vijayabaskar.nlauncher.icons.IconPack
 import com.vijayabaskar.nlauncher.settings.AppOverride
 import com.vijayabaskar.nlauncher.settings.IconRef
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.glass
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.ui.components.V2BottomSheet
@@ -82,19 +83,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-private val SheetPadding = 16.dp
-private val SectionGap = 12.dp
-private val PreviewIconSize = 48.dp
-private val FieldHeight = 48.dp
-private val GridCellSize = 56.dp
-private val GridIconSize = 40.dp
-private val GridMaxHeight = 320.dp
-private val SelectedBorderWidth = 2.dp
-private val SelectedBadgeSize = 16.dp
-private val SelectedBadgeGlyphSize = 12.dp
-private val ChipGap = 8.dp
-private val ChipOutlineWidth = 1.dp
-private val ButtonGap = 8.dp
+private val SheetPadding = V2Spacing.pageMargin
+private val SectionGap = V2Spacing.cardGap
+private val PreviewIconSize = V2Spacing.touchTarget
+private val FieldHeight = V2Spacing.touchTarget
+private val GridCellSize = V2Spacing.resultRowHeight
+private val GridIconSize = V2Spacing.leadingPlate
+private val GridMaxHeight = V2Spacing.sheetGridMaxHeight
+private val SelectedBorderWidth = V2Spacing.paletteSelectedBorder
+private val SelectedBadgeSize = V2Spacing.iconSmall
+private val SelectedBadgeGlyphSize = V2Spacing.iconBadge
+private val ChipGap = V2Spacing.stackGap
+private val ChipOutlineWidth = V2Spacing.hairline
+private val ButtonGap = V2Spacing.stackGap
 
 /**
  * Lets the user rename [app] and pick a replacement icon from an installed pack. [app] must carry
@@ -132,7 +133,6 @@ fun AppCustomizeSheet(
     V2BottomSheet(
         onDismiss = onDismiss,
         state = sheetState,
-        dragHandle = { DragHandle() },
     ) {
         Column(modifier = Modifier.padding(horizontal = SheetPadding).padding(bottom = SheetPadding)) {
             Text(
@@ -209,21 +209,6 @@ fun AppCustomizeSheet(
 
 
 /** Material tints raised surfaces with its primary colour; the sheet keeps the theme's own fill. */
-private val SheetTonalElevation = 0.dp
-private val DragHandleWidth = 32.dp
-private val DragHandleHeight = 4.dp
-
-@Composable
-private fun DragHandle() {
-    Box(
-        modifier = Modifier
-            .padding(vertical = SectionGap)
-            .size(width = DragHandleWidth, height = DragHandleHeight)
-            .clip(CircleShape)
-            .background(LauncherTheme.colors.textTertiary),
-    )
-}
-
 @Composable
 private fun SheetSectionHeader(title: String, modifier: Modifier = Modifier) {
     SectionLabel(title = title, modifier = modifier.padding(bottom = ChipGap))

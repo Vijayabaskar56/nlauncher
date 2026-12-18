@@ -1,6 +1,8 @@
 package com.vijayabaskar.nlauncher.ui.components
 
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -23,7 +25,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.drawBehind
@@ -33,8 +40,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -75,7 +85,7 @@ fun V2AiMark(
     val lit = if (onInverse) colors.onInverse else colors.text
     val off = if (onInverse) colors.onInverseDot else colors.dotOff
     val accent = colors.accent
-    Canvas(modifier.size(size).semantics { contentDescription = "Assistant mark" }) {
+    Canvas(modifier.size(size).clearAndSetSemantics {}) {
         val cell = this.size.minDimension / 3f
         val radius = cell * 0.35f
         val mask = intArrayOf(0, 1, 0, 1, 2, 1, 0, 1, 0)
@@ -271,7 +281,15 @@ fun V2DotSlider(
 ) {
     val colors = LauncherTheme.colors
     val clamped = value.coerceIn(0f, 1f)
-    val filled = (clamped * steps).roundToInt().coerceIn(0, steps)
+    val disabled = rememberAnimationsDisabled()
+    val haptic = LocalHapticFeedback.current
+    val latestOnValueChange by rememberUpdatedState(onValueChange)
+    val latestOnValueChangeFinished by rememberUpdatedState(onValueChangeFinished)
+    val latestValue by rememberUpdatedState(clamped)
+    val lit = remember { Animatable(clamped) }
+    LaunchedEffect(clamped, disabled) {
+        if (disabled) lit.snapTo(clamped) else lit.animateTo(clamped, tween(90, easing = V2Motion.smallStateEasing))
+    }
     val sliderModifier = if (onValueChange != null) {
         modifier
             .semantics {
@@ -283,21 +301,30 @@ fun V2DotSlider(
                     true
                 }
             }
-            .pointerInput(steps, onValueChange, onValueChangeFinished) {
+            .pointerInput(steps) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val width = size.width.toFloat().coerceAtLeast(1f)
+                    var lastStep = (latestValue * steps).roundToInt()
+                    fun report(fraction: Float) {
+                        latestOnValueChange?.invoke(fraction)
+                        val step = (fraction * steps).roundToInt()
+                        if (step != lastStep) {
+                            lastStep = step
+                            haptic.performV2Haptic(V2HapticType.Tick)
+                        }
+                    }
                     var latest = (down.position.x / width).coerceIn(0f, 1f)
-                    onValueChange(latest)
+                    report(latest)
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull() ?: break
                         if (!change.pressed) break
                         latest = (change.position.x / width).coerceIn(0f, 1f)
-                        onValueChange(latest)
+                        report(latest)
                         change.consume()
                     }
-                    onValueChangeFinished?.invoke(latest)
+                    latestOnValueChangeFinished?.invoke(latest)
                 }
             }
     } else {
@@ -315,9 +342,11 @@ fun V2DotSlider(
             val cell = size.width / steps.coerceAtLeast(1)
             val diameter = minOf(cell, size.height) * V2Spacing.sliderDotScale
             val radius = diameter / 2f
+            val litDots = lit.value * steps
             for (index in 0 until steps) {
+                val local = (litDots - index).coerceIn(0f, 1f)
                 drawCircle(
-                    color = if (index < filled) colors.text else colors.dotOff,
+                    color = lerp(colors.dotOff, colors.text, local),
                     radius = radius,
                     center = Offset(cell * (index + 0.5f), size.height / 2f),
                 )
@@ -326,33 +355,79 @@ fun V2DotSlider(
     }
 }
 
-/** iOS-style / v2 pill switch: 52 x 32 with a 24 dp thumb. */
+/**
+ * State for [V2Switch]: thumb and track share one spring-driven fraction read only in a draw
+ * lambda, so toggling never recomposes the switch per frame and retargets mid-flight.
+ */
+@Stable
+class V2SwitchState(initialChecked: Boolean) {
+    private val progress = Animatable(if (initialChecked) 1f else 0f)
+
+    /** 0 off, 1 on; read only in draw lambdas or tests. */
+    val fraction: Float get() = progress.value
+
+    internal suspend fun animateTo(checked: Boolean, disabled: Boolean) {
+        val target = if (checked) 1f else 0f
+        if (disabled) {
+            progress.snapTo(target)
+        } else {
+            progress.animateTo(
+                targetValue = target,
+                animationSpec = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMedium),
+            )
+        }
+    }
+}
+
+@Composable
+fun rememberV2SwitchState(checked: Boolean): V2SwitchState =
+    remember { V2SwitchState(checked) }
+
+/** iOS-style / v2 pill switch: 52 x 32 with a 24 dp thumb, inside a 48 dp touch target. */
 @Composable
 fun V2Switch(
     checked: Boolean,
     onCheckedChange: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
+    state: V2SwitchState? = null,
 ) {
     val colors = LauncherTheme.colors
-    val shape = RoundedCornerShape(50)
+    val disabled = rememberAnimationsDisabled()
+    val switchState = state ?: rememberV2SwitchState(checked)
+    LaunchedEffect(checked, disabled) { switchState.animateTo(checked, disabled) }
     val toggleModifier = if (onCheckedChange == null) {
         Modifier
     } else {
         Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
     }
+    val shape = LauncherTheme.shapes.pill
     Box(
         modifier = modifier
-            .size(V2Spacing.switchWidth, V2Spacing.switchHeight)
+            .size(V2Spacing.switchWidth, V2Spacing.touchTarget)
             .clip(shape)
-            .background(if (checked) colors.inverse else colors.tile3)
-            .then(toggleModifier)
-            .padding(4.dp),
-        contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
+            .then(toggleModifier),
+        contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier
-                .size(V2Spacing.switchThumb)
-                .background(if (checked) colors.onInverse else colors.text2, shape),
+            modifier = Modifier
+                .size(V2Spacing.switchWidth, V2Spacing.switchHeight)
+                .drawBehind {
+                    val fraction = switchState.fraction
+                    drawRoundRect(
+                        color = lerp(colors.tile3, colors.inverse, fraction),
+                        size = size,
+                        cornerRadius = CornerRadius(size.height / 2f),
+                    )
+                    val thumb = V2Spacing.switchThumb.toPx()
+                    val pad = (size.height - thumb) / 2f
+                    val x = pad + (size.width - thumb - 2 * pad) * fraction
+                    drawRoundRect(
+                        color = lerp(colors.text2, colors.onInverse, fraction),
+                        topLeft = Offset(x, pad),
+                        size = Size(thumb, thumb),
+                        cornerRadius = CornerRadius(thumb / 2f),
+                    )
+                },
         )
     }
 }
@@ -381,7 +456,7 @@ fun V2Chip(
             fill.animateTo(target, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
         }
     }
-    var chipModifier = modifier
+    val chipModifier = Modifier
         .height(V2Spacing.chipHeight)
         .clip(shape)
         .drawBehind {
@@ -407,28 +482,36 @@ fun V2Chip(
                 )
             }
         }
-    if (onClick != null) {
-        chipModifier = chipModifier
-            .v2PressScale()
-            .clickable(role = Role.Button, onClick = onClick)
-    }
-    Row(
-        modifier = chipModifier.padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides contentColor) {
-            if (leading != null) {
-                Box(Modifier.size(V2Spacing.iconSmall), contentAlignment = Alignment.Center) { leading() }
+    val content: @Composable () -> Unit = {
+        Row(
+            modifier = chipModifier.padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides contentColor) {
+                if (leading != null) {
+                    Box(Modifier.size(V2Spacing.iconSmall), contentAlignment = Alignment.Center) { leading() }
+                }
+                Text(
+                    text = label,
+                    style = if (selected) typography.chipLabelSelected else typography.chipLabel,
+                    color = contentColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
-            Text(
-                text = label,
-                style = if (selected) typography.chipLabelSelected else typography.chipLabel,
-                color = contentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
+    }
+    if (onClick != null) {
+        Box(
+            modifier = modifier
+                .height(V2Spacing.touchTarget)
+                .v2PressScale()
+                .clickable(role = Role.Button, onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) { content() }
+    } else {
+        Box(modifier = modifier, contentAlignment = Alignment.Center) { content() }
     }
 }
 
@@ -457,33 +540,38 @@ fun V2ActionButton(
     val shape = shapes.pill
     val height = if (compact) V2Spacing.chipHeight else 44.dp
     val horizontal = if (compact) 14.dp else 22.dp
-    var buttonModifier = modifier.height(height).clip(shape)
+    var buttonModifier = Modifier.height(height).clip(shape)
     buttonModifier = when (style) {
         V2ActionStyle.Primary -> buttonModifier.background(if (destructive) colors.accent else colors.inverse)
         V2ActionStyle.Secondary -> buttonModifier.border(1.dp, colors.line, shape)
     }
-    Row(
-        modifier = buttonModifier
+    Box(
+        modifier = modifier
+            .height(V2Spacing.touchTarget)
             .v2PressScale()
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = horizontal),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
-        CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides contentColor) {
-            if (leading != null) {
-                Box(Modifier.size(V2Spacing.iconSmall), contentAlignment = Alignment.Center) { leading() }
+        Row(
+            modifier = buttonModifier.padding(horizontal = horizontal),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides contentColor) {
+                if (leading != null) {
+                    Box(Modifier.size(V2Spacing.iconSmall), contentAlignment = Alignment.Center) { leading() }
+                }
+                Text(
+                    text = label,
+                    style = when {
+                        compact && style == V2ActionStyle.Primary -> typography.chipLabelSelected
+                        compact -> typography.chipLabel
+                        else -> typography.button
+                    },
+                    color = contentColor,
+                    maxLines = 1,
+                )
             }
-            Text(
-                text = label,
-                style = when {
-                    compact && style == V2ActionStyle.Primary -> typography.chipLabelSelected
-                    compact -> typography.chipLabel
-                    else -> typography.button
-                },
-                color = contentColor,
-                maxLines = 1,
-            )
         }
     }
 }
@@ -571,8 +659,6 @@ fun V2StatusBar(
 }
 
 /** A settings-style row with a leading glyph, title, optional subtitle and trailing control. */
-enum class V2SwitchSlot { None, Switch, Value }
-
 @Preview(name = "Atoms / dark", widthDp = 412, heightDp = 520)
 @Composable
 private fun AtomsPreview() {

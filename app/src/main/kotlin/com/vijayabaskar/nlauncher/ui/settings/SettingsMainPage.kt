@@ -51,7 +51,6 @@ internal data class SettingsMainSummary(
     val widgetsSubtitle: String,
     val backupSubtitle: String,
     val versionLabel: String,
-    val notificationsValue: String? = null,
 )
 
 /** The top level of settings: grouped navigation rows with the settings search pill below. */
@@ -75,7 +74,6 @@ internal fun SettingsMainPage(
     onOpenAllApps: () -> Unit = {},
     onOpenWallpaper: () -> Unit = {},
     onOpenTags: () -> Unit = {},
-    fixtureAssistantGroup: (@Composable () -> Unit)? = null,
 ) {
     val colors = LauncherTheme.colors
     val scrollState = rememberScrollState()
@@ -117,10 +115,6 @@ internal fun SettingsMainPage(
                 modifier = Modifier.padding(horizontal = V2Spacing.pageTitleInset),
             )
             Spacer(Modifier.height(V2Spacing.pageMainTitleGap))
-            if (fixtureAssistantGroup != null) {
-                fixtureAssistantGroup()
-                Spacer(Modifier.height(V2Spacing.pageGroupGap))
-            }
             V2SettingsGroupCard(Modifier.fillMaxWidth()) {
                 V2SettingsRow(
                     title = stringResource(R.string.settings_section_appearance),
@@ -164,8 +158,6 @@ internal fun SettingsMainPage(
                 V2SettingsRow(
                     title = stringResource(R.string.settings_section_notifications),
                     subtitle = stringResource(R.string.settings_subtitle_notifications),
-                    trailing = V2SettingsTrailing.Value,
-                    value = summary.notificationsValue,
                     leading = { V2Icon(V2Glyphs.Bell, V2Spacing.pageGlyph, colors.text) },
                     onClick = onOpenNotifications,
                 )
@@ -186,10 +178,6 @@ internal fun SettingsMainPage(
                     onClick = onOpenAbout,
                 )
             }
-            // The design fixture ends after the assistant group, so its tail space sits before
-            // the shipping app's hidden-apps group; the shipping page puts the tail after it.
-            val hasFixtureAssistant = fixtureAssistantGroup != null
-            if (hasFixtureAssistant) Spacer(Modifier.height(V2Spacing.pageTailMain))
             V2SectionLabelRow(
                 title = stringResource(R.string.hidden_apps_section),
                 tone = V2SectionTone.Page,
@@ -205,13 +193,14 @@ internal fun SettingsMainPage(
                     onClick = onOpenHiddenApps,
                 )
             }
-            if (!hasFixtureAssistant) Spacer(Modifier.height(V2Spacing.pageTailMain))
+            Spacer(Modifier.height(V2Spacing.pageTailMain))
             Spacer(Modifier.height(SectionSpacing))
         }
         V2AskPill(
             modifier = Modifier.fillMaxWidth().padding(horizontal = V2Spacing.pageMargin),
             mode = V2AskPillMode.Idle,
             placeholder = stringResource(R.string.settings_search_placeholder),
+            contentDescription = stringResource(R.string.settings_search_placeholder),
             onOverflowClick = { overflowOpen = true },
             onOverflowAnchor = { anchor -> overflowAnchor = anchor },
             onPillClick = searchSettings,

@@ -16,9 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.SliderColors
-import androidx.compose.material3.SliderDefaults
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -32,15 +30,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.size
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
+import com.vijayabaskar.nlauncher.ui.components.V2Dialog
 import com.vijayabaskar.nlauncher.ui.components.V2DotSliderRow
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2PageHeader
@@ -52,13 +50,15 @@ import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupCard
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
+import com.vijayabaskar.nlauncher.ui.components.rememberV2ListEnterIndex
+import com.vijayabaskar.nlauncher.ui.components.v2PressScale
+import com.vijayabaskar.nlauncher.ui.components.v2SettingsEnter
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.selectable
 
 internal val RowVerticalPadding = V2Spacing.pageNotePadding
 internal val SectionSpacing = V2Spacing.pageTailSection
 internal val SettingsRowMinHeight = V2Spacing.settingsRowHeight
-private val DialogTonalElevation = 0.dp
-private const val DISABLED_ALPHA = 0.38f
 
 /** A note line inside a settings card, aligned with the rows' content padding. */
 @Composable
@@ -181,10 +181,13 @@ internal fun RadioRow(
     leading: (@Composable () -> Unit)? = null,
 ) {
     val colors = LauncherTheme.colors
+    val enterIndex = rememberV2ListEnterIndex()
     Row(
         modifier = modifier
+            .v2SettingsEnter(enterIndex)
             .fillMaxWidth()
             .heightIn(min = V2Spacing.settingsRowHeight)
+            .v2PressScale()
             .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = V2Spacing.pageRowPadding),
         verticalAlignment = Alignment.CenterVertically,
@@ -230,8 +233,10 @@ internal fun <T> ChoiceRow(
 ) {
     val labels = options.map { option -> optionLabel(option) }
     val selectedIndex = options.indexOf(selected).coerceAtLeast(0)
+    val enterIndex = rememberV2ListEnterIndex()
     Column(
         modifier = modifier
+            .v2SettingsEnter(enterIndex)
             .fillMaxWidth()
             .padding(horizontal = V2Spacing.pageRowPadding, vertical = V2Spacing.choiceRowPadding),
         verticalArrangement = Arrangement.spacedBy(V2Spacing.stackGap),
@@ -300,23 +305,6 @@ internal fun SliderRow(
 }
 
 @Composable
-internal fun settingsSliderColors(): SliderColors {
-    val colors = LauncherTheme.colors
-    return SliderDefaults.colors(
-        thumbColor = colors.inverse,
-        activeTrackColor = colors.inverse,
-        inactiveTrackColor = colors.tile3,
-        activeTickColor = Color.Transparent,
-        inactiveTickColor = Color.Transparent,
-        disabledThumbColor = colors.text3,
-        disabledActiveTrackColor = colors.text3.copy(alpha = DISABLED_ALPHA),
-        disabledInactiveTrackColor = colors.tile3,
-        disabledActiveTickColor = Color.Transparent,
-        disabledInactiveTickColor = Color.Transparent,
-    )
-}
-
-@Composable
 internal fun SettingsDialog(
     onDismissRequest: () -> Unit,
     title: String,
@@ -326,20 +314,22 @@ internal fun SettingsDialog(
     text: @Composable () -> Unit,
 ) {
     val colors = LauncherTheme.colors
-    val shape = LauncherTheme.shapes.group
-    AlertDialog(
-        onDismissRequest = onDismissRequest,
-        confirmButton = confirmButton,
-        modifier = modifier,
-        dismissButton = dismissButton,
-        title = { Text(text = title, style = LauncherTheme.typography.cardHeader) },
-        text = text,
-        shape = shape,
-        containerColor = colors.tile,
-        titleContentColor = colors.text,
-        textContentColor = colors.text2,
-        tonalElevation = DialogTonalElevation,
-    )
+    V2Dialog(onDismiss = onDismissRequest, modifier = modifier) {
+        Text(
+            text = title,
+            style = LauncherTheme.typography.cardHeader,
+            color = colors.text,
+        )
+        text()
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            dismissButton?.invoke()
+            confirmButton()
+        }
+    }
 }
 
 @Composable

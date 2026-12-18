@@ -1,6 +1,5 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
-import com.vijayabaskar.nlauncher.ui.SectionLabel
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,10 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -29,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -43,8 +38,13 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
+import com.vijayabaskar.nlauncher.ui.components.V2BottomSheet
+import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
+import com.vijayabaskar.nlauncher.ui.components.V2SectionTone
+import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 import com.vijayabaskar.nlauncher.widgets.AvailableWidget
 import com.vijayabaskar.nlauncher.widgets.WidgetGroup
 import com.vijayabaskar.nlauncher.widgets.WidgetHost
@@ -54,17 +54,6 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-
-private val SheetPadding = 16.dp
-private val SectionGap = 12.dp
-private val PreviewWidth = 96.dp
-private val PreviewHeight = 64.dp
-private val PreviewGap = 16.dp
-
-/** Material tints raised surfaces with its primary colour; the sheet keeps the theme's own fill. */
-private val SheetTonalElevation = 0.dp
-private val DragHandleWidth = 32.dp
-private val DragHandleHeight = 4.dp
 
 /** Every widget the phone's apps offer, in every profile, grouped by app. Picking one starts the add. */
 @Composable
@@ -82,7 +71,6 @@ internal fun WidgetPickerSheet(host: WidgetHost, onPick: (AvailableWidget) -> Un
  * Picks a widget and the home page to add it to. The page survives the picker, so the add lands
  * on the page the user chose.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun WidgetPickerSheet(
     host: WidgetHost,
@@ -92,13 +80,11 @@ internal fun WidgetPickerSheet(
     onDismiss: () -> Unit,
 ) {
     val colors = LauncherTheme.colors
-    val sheetShape = LauncherTheme.shapes.sheet
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val pageCountSafe = pageCount.coerceAtLeast(1)
     var selectedPage by rememberSaveable { mutableIntStateOf(initialPage.coerceIn(0, pageCountSafe - 1)) }
     val page = selectedPage.coerceIn(0, pageCountSafe - 1)
     var isChoosingPage by rememberSaveable { mutableStateOf(false) }
-    val pageRowInset = (SheetPadding - LauncherTheme.metrics.rowHorizontalPadding).coerceAtLeast(0.dp)
+    val pageRowInset = (V2Spacing.pageMargin - LauncherTheme.metrics.rowHorizontalPadding).coerceAtLeast(0.dp)
     val available by produceState<List<AvailableWidget>?>(initialValue = null, host) {
         value = withContext(Dispatchers.IO) { host.availableWidgets() }
     }
@@ -110,23 +96,14 @@ internal fun WidgetPickerSheet(
     }
     val personalSerial = available?.minOfOrNull { widget -> widget.option.userSerial }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        shape = sheetShape,
-        containerColor = LauncherTheme.colors.tile,
-        contentColor = colors.text,
-        tonalElevation = SheetTonalElevation,
-        scrimColor = colors.scrim,
-        dragHandle = { DragHandle() },
-    ) {
-        LazyColumn(modifier = Modifier.fillMaxWidth().padding(bottom = SheetPadding)) {
+    V2BottomSheet(onDismiss = onDismiss) {
+        LazyColumn(modifier = Modifier.fillMaxWidth().padding(bottom = V2Spacing.pageMargin)) {
             item(key = "title") {
                 Text(
                     text = stringResource(R.string.widgets_picker_title),
                     style = LauncherTheme.typography.cardHeader,
                     color = colors.text,
-                    modifier = Modifier.padding(horizontal = SheetPadding).semantics { heading() },
+                    modifier = Modifier.padding(horizontal = V2Spacing.pageMargin).semantics { heading() },
                 )
             }
             if (pageCountSafe > 1) {
@@ -186,11 +163,12 @@ internal fun WidgetPickerSheet(
 @Composable
 private fun GroupHeader(group: WidgetGroup, isWork: Boolean) {
     val title = if (isWork) stringResource(R.string.widgets_picker_work, group.appLabel) else group.appLabel
-    SectionLabel(
+    V2SectionLabelRow(
         title = title,
+        tone = V2SectionTone.Page,
         modifier = Modifier
-            .padding(horizontal = SheetPadding)
-            .padding(top = SectionGap * 2, bottom = SectionGap / 2),
+            .fillMaxWidth()
+            .padding(top = V2Spacing.pageGroupGap),
     )
 }
 
@@ -203,19 +181,20 @@ private fun WidgetOptionRow(host: WidgetHost, widget: AvailableWidget, onClick: 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .v2PressScale()
             .clickable(role = Role.Button, onClick = onClick)
             .semantics(mergeDescendants = true) {}
-            .padding(horizontal = SheetPadding, vertical = SectionGap / 2),
+            .padding(horizontal = V2Spacing.pageMargin, vertical = V2Spacing.fieldLabelGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         WidgetPreview(host = host, widget = widget)
-        Spacer(modifier = Modifier.width(PreviewGap))
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Spacer(modifier = Modifier.width(V2Spacing.pageMargin))
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(V2Spacing.hairline * 2)) {
             Text(text = option.label, style = LauncherTheme.typography.title, color = LauncherTheme.colors.text)
             Text(
                 text = sizeText,
                 style = LauncherTheme.typography.subtitle,
-                color = LauncherTheme.colors.textSecondary,
+                color = LauncherTheme.colors.text2,
                 modifier = Modifier.semantics { contentDescription = spokenSize },
             )
         }
@@ -226,8 +205,8 @@ private fun WidgetOptionRow(host: WidgetHost, widget: AvailableWidget, onClick: 
 @Composable
 private fun WidgetPreview(host: WidgetHost, widget: AvailableWidget) {
     val density = LocalDensity.current
-    val maxWidthPx = with(density) { PreviewWidth.roundToPx() }
-    val maxHeightPx = with(density) { PreviewHeight.roundToPx() }
+    val maxWidthPx = with(density) { V2Spacing.widgetPreviewWidth.roundToPx() }
+    val maxHeightPx = with(density) { V2Spacing.widgetPreviewHeight.roundToPx() }
     val preview by produceState<ImageBitmap?>(initialValue = null, widget, maxWidthPx, maxHeightPx) {
         value = withContext(Dispatchers.IO) {
             val drawable = host.previewFor(widget) ?: return@withContext null
@@ -240,7 +219,10 @@ private fun WidgetPreview(host: WidgetHost, widget: AvailableWidget) {
             ).asImageBitmap()
         }
     }
-    Box(modifier = Modifier.size(width = PreviewWidth, height = PreviewHeight), contentAlignment = Alignment.Center) {
+    Box(
+        modifier = Modifier.size(width = V2Spacing.widgetPreviewWidth, height = V2Spacing.widgetPreviewHeight),
+        contentAlignment = Alignment.Center,
+    ) {
         preview?.let { bitmap ->
             Image(bitmap = bitmap, contentDescription = null, contentScale = ContentScale.Fit)
         }
@@ -252,18 +234,7 @@ private fun PickerMessage(text: String) {
     Text(
         text = text,
         style = LauncherTheme.typography.body,
-        color = LauncherTheme.colors.textSecondary,
-        modifier = Modifier.padding(horizontal = SheetPadding, vertical = SectionGap),
-    )
-}
-
-@Composable
-private fun DragHandle() {
-    Box(
-        modifier = Modifier
-            .padding(vertical = SectionGap)
-            .size(width = DragHandleWidth, height = DragHandleHeight)
-            .clip(LauncherTheme.shapes.pill)
-            .background(LauncherTheme.colors.textTertiary),
+        color = LauncherTheme.colors.text2,
+        modifier = Modifier.padding(horizontal = V2Spacing.pageMargin, vertical = V2Spacing.cardGap),
     )
 }

@@ -9,14 +9,21 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -35,9 +42,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
+import com.vijayabaskar.nlauncher.theme.glass
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -147,7 +158,7 @@ fun V2BottomSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     state: V2SheetState = rememberV2SheetState(),
-    dragHandle: (@Composable () -> Unit)? = null,
+    dragHandle: (@Composable () -> Unit)? = { V2SheetHandle() },
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LauncherTheme.colors
@@ -183,7 +194,7 @@ fun V2BottomSheet(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer { alpha = state.scrim.value }
-                .background(colors.scrim)
+                .background(colors.scrimGlass)
                 .clickable(interactionSource = null, indication = null) { state.requestClose() },
         )
         Box(
@@ -203,7 +214,13 @@ fun V2BottomSheet(
                         IntOffset(0, (hidden * heightPx + state.dragOffset.floatValue).roundToInt())
                     }
                     .clip(shape)
-                    .background(colors.tile)
+                    .then(
+                        if (LauncherTheme.isLauncher) {
+                            Modifier.glass(shape)
+                        } else {
+                            Modifier.background(colors.tile)
+                        },
+                    )
                     .pointerInput(state) {
                         detectVerticalDragGestures(
                             onVerticalDrag = { change, dragAmount ->
@@ -235,5 +252,152 @@ fun V2BottomSheet(
                 }
             }
         }
+    }
+}
+
+/** The shared 32 x 4 drag handle at the top of a v2 sheet. */
+@Composable
+fun V2SheetHandle(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .padding(vertical = 12.dp)
+            .size(width = 32.dp, height = 4.dp)
+            .clip(LauncherTheme.shapes.pill)
+            .background(LauncherTheme.colors.text3),
+    )
+}
+
+/**
+ * State for [V2Dialog]: scales and fades in from [V2Motion.menuInitialScale] over
+ * [V2Motion.menuEnterMs] and leaves faster in [V2Motion.menuExitMs]; the scrim fades on its own
+ * clock. Values are read only in graphics layers so the animation never recomposes.
+ */
+@Stable
+class V2DialogState {
+    internal val scaleProgress = Animatable(0f)
+    internal val scrim = Animatable(0f)
+    internal var closeRequester: (() -> Unit)? = null
+
+    /** Current enter fraction (0 hidden, 1 shown); for tests and draw lambdas. */
+    val progressFraction: Float get() = scaleProgress.value
+
+    /** Current scrim opacity fraction; for tests and draw lambdas. */
+    val scrimFraction: Float get() = scrim.value
+
+    /** Current panel scale; read only in a graphics layer or tests. */
+    val scale: Float get() = V2Motion.menuInitialScale + (1f - V2Motion.menuInitialScale) * scaleProgress.value
+
+    /** Requests the dialog to play its exit and then call its dismiss callback. */
+    fun requestClose() {
+        closeRequester?.invoke()
+    }
+
+    internal suspend fun animateIn(disabled: Boolean) {
+        if (disabled) {
+            scaleProgress.snapTo(1f)
+            scrim.snapTo(1f)
+            return
+        }
+        coroutineScope {
+            launch {
+                scrim.animateTo(1f, tween(V2Motion.scrimEnterMs, easing = V2Motion.surfaceEasing))
+            }
+            launch {
+                scaleProgress.animateTo(1f, tween(V2Motion.menuEnterMs, easing = V2Motion.menuEasing))
+            }
+        }
+    }
+
+    internal suspend fun animateOut(disabled: Boolean) {
+        if (disabled) {
+            scaleProgress.snapTo(0f)
+            scrim.snapTo(0f)
+            return
+        }
+        coroutineScope {
+            launch {
+                scrim.animateTo(0f, tween(V2Motion.scrimExitMs, easing = V2Motion.surfaceEasing))
+            }
+            launch {
+                scaleProgress.animateTo(0f, tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing))
+            }
+        }
+    }
+}
+
+@Composable
+fun rememberV2DialogState(): V2DialogState = remember { V2DialogState() }
+
+/**
+ * The shared v2 dialog: a glass-scrim scrim, and a v2-tile panel that scales in from 0.95 and
+ * fades, leaving faster ([V2Motion.menuExitMs] against [V2Motion.menuEnterMs]). Back, a tap on the
+ * scrim and [V2DialogState.requestClose] all close it; [onDismiss] runs after the exit.
+ */
+@Composable
+fun V2Dialog(
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    state: V2DialogState = rememberV2DialogState(),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val colors = LauncherTheme.colors
+    val shape = LauncherTheme.shapes.group
+    val disabled = rememberAnimationsDisabled()
+    val scope = rememberCoroutineScope()
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+    val currentDisabled by rememberUpdatedState(disabled)
+    val closing = remember { mutableStateOf(false) }
+
+    LaunchedEffect(state, currentDisabled) {
+        state.animateIn(currentDisabled)
+    }
+
+    DisposableEffect(state) {
+        state.closeRequester = {
+            if (!closing.value) {
+                closing.value = true
+                scope.launch {
+                    state.animateOut(currentDisabled)
+                    currentOnDismiss()
+                }
+            }
+        }
+        onDispose { state.closeRequester = null }
+    }
+
+    BackHandler { state.requestClose() }
+
+    Box(modifier = modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = state.scrim.value }
+                .background(colors.scrimGlass)
+                .clickable(interactionSource = null, indication = null) { state.requestClose() },
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = 24.dp, vertical = 32.dp)
+                .widthIn(max = 340.dp)
+                .fillMaxWidth()
+                .graphicsLayer {
+                    val progress = state.scaleProgress.value
+                    alpha = progress
+                    val scale = state.scale
+                    scaleX = scale
+                    scaleY = scale
+                }
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) awaitPointerEvent()
+                    }
+                }
+                .clip(shape)
+                .background(colors.tile)
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            content = content,
+        )
     }
 }

@@ -181,17 +181,23 @@ fun V2AskPill(
         val trailingShape = shapes.pill
         if (mode == V2AskPillMode.Typing && showEnter) {
             var enterModifier = Modifier
-                .size(V2Spacing.lens)
+                .size(V2Spacing.touchTarget)
                 .v2PopOnChange(key = enterContentDescription ?: actionLabel)
-                .clip(trailingShape)
-                .background(colors.accent)
                 .v2PressScale()
                 .clickable(role = Role.Button, onClick = { onEnterClick?.invoke() })
             if (enterContentDescription != null) {
                 enterModifier = enterModifier.semantics { this.contentDescription = enterContentDescription }
             }
             Box(modifier = enterModifier, contentAlignment = Alignment.Center) {
-                V2Icon(V2Glyphs.Return, 20.dp, colors.onAccent)
+                Box(
+                    modifier = Modifier
+                        .size(V2Spacing.lens)
+                        .clip(trailingShape)
+                        .background(colors.accent),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    V2Icon(V2Glyphs.Return, 20.dp, colors.onAccent)
+                }
             }
         } else {
             // A 48 dp touch target around the 44 dp trailing circle keeps the glyph centred.

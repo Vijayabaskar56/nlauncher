@@ -215,7 +215,7 @@ fun LauncherScreen(
     val scope = rememberCoroutineScope()
     val appRowOffsets = remember { mutableStateMapOf<String, Int>() }
     val railScrollJob = remember { mutableStateOf<Job?>(null) }
-    val railNearThresholdPx = with(density) { 600.dp.toPx() }
+    val railNearThresholdPx = with(density) { V2Spacing.railNearThreshold.toPx() }
 
     fun selectRail(letter: Char) {
         railHint = letter.toString()

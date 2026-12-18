@@ -13,7 +13,6 @@
     <string name="settings_section_manage">Manage</string>
 
     <!-- Appearance -->
-    <string name="settings_mode">Mode</string>
     <string name="settings_mode_system">System</string>
     <string name="settings_mode_light">Light</string>
     <string name="settings_mode_dark">Dark</string>
@@ -119,11 +118,8 @@
     <string name="settings_icon_pack_none_description">Each app\'s own icon</string>
     <string name="settings_icon_pack_empty">No icon pack is installed</string>
     <string name="settings_icon_pack_missing">Not installed any more</string>
-    <string name="settings_themed_icons">Themed icons</string>
-    <string name="settings_themed_icons_description">Tint icons with the palette when the app supports it</string>
     <string name="settings_icon_shape">Icon shape</string>
     <string name="settings_icon_shape_system">System</string>
-    <string name="settings_icon_shape_system_sample">Auto</string>
     <string name="settings_icon_shape_circle">Circle</string>
     <string name="settings_icon_shape_squircle">Squircle</string>
     <string name="settings_icon_shape_rounded_square">Rounded</string>
@@ -151,8 +147,6 @@
     <string name="settings_home_columns">Columns</string>
     <string name="settings_home_rows">Rows</string>
     <string name="settings_home_icon_size">Icon size</string>
-    <string name="settings_home_show_labels">Show labels</string>
-    <string name="settings_home_show_labels_description">Show app names under home icons</string>
     <string name="settings_home_grid_no_room_title">Grid not changed</string>
     <string name="settings_home_grid_no_room_message">There isn\'t room on %1$d pages for everything at that grid size. Your current grid is kept.</string>
     <string name="settings_ok">OK</string>
@@ -191,7 +185,6 @@
     <string name="settings_themed_icons_description_v2">One-tone icons where the app offers them</string>
     <string name="settings_font_space_grotesk">Space Grotesk</string>
     <string name="settings_font_geist">Geist</string>
-    <string name="settings_font_serif_label">Instrument Serif</string>
     <string name="settings_value_scale">%1$s×</string>
     <string name="settings_widgets_summary">%1$d active on %2$d pages</string>
     <string name="settings_widgets_summary_none">No widgets yet</string>
@@ -201,8 +194,4 @@
     <string name="settings_home_grid_value">%1$d × %2$d</string>
     <string name="settings_home_app_labels">App labels</string>
     <string name="settings_palettes_section">Palettes</string>
-    <plurals name="settings_home_pages_with_widgets">
-        <item quantity="one">%1$d page</item>
-        <item quantity="other">%1$d pages</item>
-    </plurals>
 </resources>

@@ -248,10 +248,6 @@ object V2Glyphs {
         moveTo(3.5f, 6f); lineTo(9.5f, 6f); lineTo(11.5f, 8.5f); lineTo(20.5f, 8.5f); lineTo(20.5f, 18.5f); lineTo(3.5f, 18.5f); close()
     }
 
-    val Close: ImageVector = v2Glyph("close") {
-        moveTo(6f, 6f); lineTo(18f, 18f); moveTo(18f, 6f); lineTo(6f, 18f)
-    }
-
     val Remove: ImageVector = v2Glyph("remove") {
         moveTo(6f, 12f); lineTo(18f, 12f)
     }
@@ -280,11 +276,6 @@ object V2Glyphs {
     val Contact: ImageVector = v2Glyph("contact") {
         moveTo(12f, 4f); arcToRelative(4f, 4f, 0f, true, true, 0f, 8f); arcToRelative(4f, 4f, 0f, true, true, 0f, -8f)
         moveTo(4.5f, 20f); curveTo(4.5f, 16.5f, 7.5f, 14.5f, 12f, 14.5f); curveTo(16.5f, 14.5f, 19.5f, 16.5f, 19.5f, 20f)
-    }
-
-    val SandTimer: ImageVector = v2Glyph("hourglass") {
-        moveTo(6f, 4f); lineTo(18f, 4f); lineTo(18f, 8f); lineTo(12f, 12f); lineTo(18f, 16f); lineTo(18f, 20f)
-        lineTo(6f, 20f); lineTo(6f, 16f); lineTo(12f, 12f); lineTo(6f, 8f); close()
     }
 
     val Monochrome: ImageVector = ImageVector.Builder(

@@ -1,5 +1,7 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -12,8 +14,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -41,8 +47,10 @@ import com.vijayabaskar.nlauncher.settings.MAX_HUE_DEGREES
 import com.vijayabaskar.nlauncher.settings.hsvToArgb
 import com.vijayabaskar.nlauncher.settings.parseHexColor
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2TextField
+import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import kotlin.math.roundToInt
 
 private const val PERCENT = 100
@@ -88,6 +96,13 @@ internal fun SaturationValueSquare(
     }
     val thumbColor = LauncherTheme.colors.text
     val thumbOutline = LauncherTheme.colors.bg
+    val disabled = rememberAnimationsDisabled()
+    var touching by remember { mutableStateOf(false) }
+    val ring = remember { Animatable(0f) }
+    LaunchedEffect(touching, disabled) {
+        val target = if (touching) 1f else 0f
+        if (disabled) ring.snapTo(target) else ring.animateTo(target, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
+    }
 
     Canvas(
         modifier = modifier
@@ -108,20 +123,24 @@ internal fun SaturationValueSquare(
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     down.consume()
+                    touching = true
                     latestOnChange(hsvAt(down.position))
                     drag(down.id) { change ->
                         change.consume()
                         latestOnChange(hsvAt(change.position))
                     }
+                    touching = false
                     latestOnChangeFinished()
                 }
             },
     ) {
+        // Functional HSV gradient endpoints, not palette colours.
         drawRect(Brush.horizontalGradient(listOf(Color.White, hueColor)))
         drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black)))
 
         val center = Offset(hsv.saturation * size.width, (1f - hsv.value) * size.height)
-        val radius = V2Spacing.colorSquareThumb.toPx() / 2
+        val lift = ring.value * V2Spacing.colorHueTrackHeight.toPx() / 2f
+        val radius = V2Spacing.colorSquareThumb.toPx() / 2 + lift
         drawCircle(
             color = thumbOutline,
             radius = radius + V2Spacing.colorThumbStroke.toPx(),
@@ -160,6 +179,13 @@ internal fun HueSlider(
     val thumbFill = Color(hsvToArgb(Hsv(hue, 1f, 1f)))
     val thumbBorder = LauncherTheme.colors.text
     val hueRange = 0f..MAX_HUE_DEGREES
+    val disabled = rememberAnimationsDisabled()
+    var touching by remember { mutableStateOf(false) }
+    val ring = remember { Animatable(0f) }
+    LaunchedEffect(touching, disabled) {
+        val target = if (touching) 1f else 0f
+        if (disabled) ring.snapTo(target) else ring.animateTo(target, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
+    }
 
     Canvas(
         modifier = modifier
@@ -184,16 +210,18 @@ internal fun HueSlider(
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     down.consume()
+                    touching = true
                     latestOnChange(hueAt(down.position))
                     drag(down.id) { change ->
                         change.consume()
                         latestOnChange(hueAt(change.position))
                     }
+                    touching = false
                     latestOnChangeFinished()
                 }
             },
     ) {
-        val thumbRadius = V2Spacing.colorHueThumb.toPx() / 2
+        val thumbRadius = V2Spacing.colorHueThumb.toPx() / 2 + ring.value * V2Spacing.hueThumbLift.toPx() / 2
         val trackHeight = V2Spacing.colorHueTrackHeight.toPx()
         val trackWidth = size.width - 2 * thumbRadius
         drawRoundRect(

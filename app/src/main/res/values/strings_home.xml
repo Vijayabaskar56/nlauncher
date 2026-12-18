@@ -21,8 +21,6 @@
     <string name="home_edit_wallpaper">Wallpaper</string>
     <string name="home_edit_settings">Settings</string>
     <string name="home_folder_count">%1$d APPS</string>
-    <string name="home_folder_apps_add">Add apps</string>
-    <string name="home_folder_resize">Resize 1×1 / 2×2</string>
     <string name="home_remove_tile">Remove</string>
     <string name="home_add_to_home">Add to Home</string>
     <string name="home_folder_default">Folder</string>

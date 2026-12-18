@@ -64,7 +64,6 @@ fun V2SettingsMainSample() {
                         widgetsSubtitle = "12 active on 3 pages",
                         backupSubtitle = "Last saved yesterday",
                         versionLabel = "1.0",
-                        notificationsValue = "1 NEW",
                     ),
                     hiddenAppCount = 0,
                     onOpenAppearance = {},
@@ -77,19 +76,6 @@ fun V2SettingsMainSample() {
                     onOpenAbout = {},
                     onOpenHiddenApps = {},
                     modifier = Modifier.fillMaxSize(),
-                    fixtureAssistantGroup = {
-                        V2SettingsGroupCard(Modifier.fillMaxWidth()) {
-                            V2SettingsRow(
-                                title = "Assistant",
-                                subtitle = "On device · reads 4 sources",
-                                leading = {
-                                    Box(Modifier.size(V2Spacing.pageGlyph), contentAlignment = Alignment.Center) {
-                                        V2AiMark()
-                                    }
-                                },
-                            )
-                        }
-                    },
                 )
             }
             V2GestureBar()
@@ -117,18 +103,6 @@ fun V2SettingsAppearanceSample() {
                 onImportPalette = {},
                 onBack = {},
                 modifier = Modifier.fillMaxSize(),
-                // Fixture-only row for the design's drawn theme group; the shipping page omits
-                // the feature because the app has no dot-matrix figures setting.
-                extraThemeRows = {
-                    V2SettingsRow(
-                        title = "Dot-matrix figures",
-                        subtitle = "Time, results, counts",
-                        trailing = V2SettingsTrailing.Switch,
-                        checked = true,
-                        onCheckedChange = {},
-                        leading = { V2Icon(V2Glyphs.DotMatrix, V2Spacing.pageGlyph, colors.text) },
-                    )
-                },
             )
         }
     }
@@ -149,51 +123,6 @@ fun V2SettingsHomeScreenSample() {
                 onHomeChange = {},
                 onBack = {},
                 modifier = Modifier.fillMaxSize(),
-                // Fixture-only line matching the design's preview copy; the shipping page describes
-                // only the features the launcher has.
-                fixturePreviewDescription = "Clock and brief on top, your tiles in the middle, suggestions and search under your thumb.",
-                fixtureFolderSizeRow = {
-                    V2SettingsRow(
-                        title = "Default folder size",
-                        subtitle = "Palette, type, icon shape",
-                        trailing = V2SettingsTrailing.Value,
-                        value = "2×2",
-                        leading = { V2Icon(V2Glyphs.Folder, V2Spacing.pageGlyph, colors.text) },
-                    )
-                },
-                fixtureAssistantSection = {
-                    V2SettingsGroupCard(Modifier.fillMaxWidth()) {
-                        V2SettingsRow(
-                            title = "Brief card",
-                            subtitle = "One line about what is next",
-                            trailing = V2SettingsTrailing.Switch,
-                            checked = true,
-                            onCheckedChange = {},
-                            leading = { V2Icon(V2Glyphs.BriefLines, V2Spacing.pageGlyph, colors.text) },
-                        )
-                        V2SettingsDivider()
-                        V2SettingsRow(
-                            title = "Suggested row",
-                            subtitle = "Four apps for this time and place",
-                            trailing = V2SettingsTrailing.Switch,
-                            checked = true,
-                            onCheckedChange = {},
-                            leading = { V2Icon(V2Glyphs.StackedRows, V2Spacing.pageGlyph, colors.text) },
-                        )
-                    }
-                },
-                fixtureSearchSection = {
-                    V2SettingsGroupCard(Modifier.fillMaxWidth()) {
-                        V2SettingsRow(
-                            title = "Search pill",
-                            subtitle = "Always at the bottom",
-                            trailing = V2SettingsTrailing.Switch,
-                            checked = true,
-                            onCheckedChange = {},
-                            leading = { V2Icon(V2Glyphs.Search, V2Spacing.pageGlyph, colors.text) },
-                        )
-                    }
-                },
             )
         }
     }

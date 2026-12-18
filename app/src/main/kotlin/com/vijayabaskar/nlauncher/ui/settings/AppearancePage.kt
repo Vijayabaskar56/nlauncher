@@ -78,7 +78,6 @@ internal fun SettingsAppearancePage(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     initialAnchor: LauncherSettingsSection? = null,
-    extraThemeRows: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val colors = LauncherTheme.colors
     val theme = settings.theme
@@ -132,10 +131,6 @@ internal fun SettingsAppearancePage(
                 onCheckedChange = { checked -> onIconsChange { current -> current.copy(themedIcons = checked) } },
                 leading = { V2Icon(V2Glyphs.Monochrome, V2Spacing.pageGlyph, colors.text) },
             )
-            if (extraThemeRows != null) {
-                V2SettingsDivider()
-                extraThemeRows()
-            }
         }
         V2SectionLabelRow(
             title = stringResource(R.string.settings_page_shape),
@@ -236,10 +231,6 @@ internal fun SettingsAppearancePage(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        // In the design fixture the rest of appearance sits below the drawn page's tail space;
-        // in the shipping page it follows the type controls directly.
-        if (extraThemeRows != null) Spacer(Modifier.height(V2Spacing.pageTailAppearance))
-
         // The rest of appearance stays reachable below the drawn page.
         V2SectionLabelRow(
             title = stringResource(R.string.settings_palettes_section),

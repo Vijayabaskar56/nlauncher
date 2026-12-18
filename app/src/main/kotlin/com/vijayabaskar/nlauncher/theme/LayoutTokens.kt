@@ -118,6 +118,8 @@ internal const val MIN_TOUCH_TARGET_DP = 48
 object HomeMetrics {
     val padH = 24.dp
     val gap = 12.dp
+    val cell = 82.dp
+    val twoCellTile = 176.dp
     val labelGap = 8.dp
     val baseIcon = 64.dp
     val searchButton = 60.dp
@@ -193,14 +195,14 @@ object LauncherMotion {
 internal fun shapesFor(cornerRadiusDp: Int): LauncherShapes {
     val pill = if (cornerRadiusDp == 0) RoundedCornerShape(0.dp) else RoundedCornerShape(PILL_PERCENT)
     val scale = if (cornerRadiusDp == 0) 0f else cornerRadiusDp / DEFAULT_BASE_RADIUS_DP
-    fun radius(base: Int) = (base * scale).roundToInt().dp
-    val widget = radius(32)
-    val card = radius(28)
-    val group = radius(24)
-    val bubble = radius(20)
-    val row = radius(18)
-    val key = radius(8)
-    val hint = radius(6)
+    fun radius(base: Dp) = (base.value * scale).roundToInt().dp
+    val widget = radius(V2Radii.widget)
+    val card = radius(V2Radii.card)
+    val group = radius(V2Radii.group)
+    val bubble = radius(V2Radii.bubble)
+    val row = radius(V2Radii.row)
+    val key = radius(V2Radii.key)
+    val hint = radius(V2Radii.hint)
     return LauncherShapes(
         widget = RoundedCornerShape(widget),
         card = RoundedCornerShape(card),
