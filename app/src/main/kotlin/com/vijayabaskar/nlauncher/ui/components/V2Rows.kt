@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -121,7 +122,7 @@ fun V2ResultRow(
 }
 
 /** What sits at the end of a settings row. */
-enum class V2SettingsTrailing { Chevron, Switch, Value }
+enum class V2SettingsTrailing { None, Chevron, Switch, Value }
 
 /** A settings row, 64 high, with a leading glyph and a chevron, switch or value trailing. */
 @Composable
@@ -135,24 +136,34 @@ fun V2SettingsRow(
     onCheckedChange: ((Boolean) -> Unit)? = null,
     leading: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
+    titleColor: Color? = null,
+    attention: Boolean = false,
 ) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
     var rowModifier = modifier.height(V2Spacing.settingsRowHeight)
-    if (onClick != null) rowModifier = rowModifier.clickable(role = Role.Button, onClick = onClick)
+    if (trailing == V2SettingsTrailing.Switch) {
+        rowModifier = rowModifier.toggleable(
+            value = checked,
+            role = Role.Switch,
+            onValueChange = onCheckedChange ?: {},
+        )
+    } else if (onClick != null) {
+        rowModifier = rowModifier.clickable(role = Role.Button, onClick = onClick)
+    }
     Row(
-        modifier = rowModifier.padding(horizontal = 18.dp),
+        modifier = rowModifier.padding(horizontal = V2Spacing.pageRowPadding),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageRowGap),
     ) {
         if (leading != null) {
-            Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) { leading() }
+            Box(Modifier.size(V2Spacing.pageGlyph), contentAlignment = Alignment.Center) { leading() }
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(
                 text = title,
                 style = typography.title,
-                color = colors.text,
+                color = titleColor ?: colors.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -166,15 +177,23 @@ fun V2SettingsRow(
                 )
             }
         }
+        if (attention) {
+            Box(
+                Modifier
+                    .size(8.dp)
+                    .background(colors.accent, LauncherTheme.shapes.pill),
+            )
+        }
         when (trailing) {
+            V2SettingsTrailing.None -> Unit
             V2SettingsTrailing.Chevron -> V2Icon(V2Glyphs.ChevronRight, 20.dp, colors.text3)
             V2SettingsTrailing.Switch -> V2Switch(
                 checked = checked,
-                onCheckedChange = onCheckedChange ?: {},
+                onCheckedChange = null,
             )
             V2SettingsTrailing.Value -> Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageRowGap),
             ) {
                 if (value != null) {
                     Text(
@@ -346,16 +365,19 @@ fun V2DotSliderRow(
     steps: Int = 13,
     leading: (@Composable () -> Unit)? = null,
     onValueChange: ((Float) -> Unit)? = null,
+    onValueChangeFinished: ((Float) -> Unit)? = null,
+    sliderDescription: String? = null,
+    sliderStateDescription: String? = null,
 ) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
     Row(
-        modifier = modifier.height(V2Spacing.settingsRowHeight).padding(horizontal = 18.dp),
+        modifier = modifier.height(V2Spacing.settingsRowHeight).padding(horizontal = V2Spacing.pageRowPadding),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageRowGap),
     ) {
         if (leading != null) {
-            Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) { leading() }
+            Box(Modifier.size(V2Spacing.pageGlyph), contentAlignment = Alignment.Center) { leading() }
         }
         if (subtitle != null) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -371,14 +393,22 @@ fun V2DotSliderRow(
                 modifier = Modifier.weight(1f),
             )
         }
-        V2DotSlider(value = value, steps = steps, onValueChange = onValueChange)
+        V2DotSlider(
+            value = value,
+            steps = steps,
+            onValueChange = onValueChange,
+            onValueChangeFinished = onValueChangeFinished,
+            sliderDescription = sliderDescription,
+            sliderStateDescription = sliderStateDescription,
+            modifier = Modifier.width(V2Spacing.sliderWidth),
+        )
         Text(
-            text = valueLabel,
+            text = valueLabel.uppercase(),
             style = typography.accessory,
             color = colors.text2,
             maxLines = 1,
             textAlign = TextAlign.End,
-            modifier = Modifier.width(44.dp),
+            modifier = Modifier.width(V2Spacing.sliderValueWidth),
         )
     }
 }

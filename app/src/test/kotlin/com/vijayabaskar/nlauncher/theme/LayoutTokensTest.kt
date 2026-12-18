@@ -30,6 +30,7 @@ class LayoutTokensTest {
         query, queryActive, title, titleStrong, subtitle, option, optionSelected,
         menuItem, menuItemStrong, body, button, smallLabel, heading, iconLabel, key, badge,
         statusClock, chipLabel, chipLabelSelected, compactOption, compactOptionSelected,
+        paragraph, fontSample,
     )
 
     /** The styles whose family is part of the design: serif titles, dot figures, mono labels. */
@@ -37,6 +38,7 @@ class LayoutTokensTest {
         section, accessory, caption, railLetter, eventTime, data,
         clock, clockPage, answerValue, answerFigure, statusValue, widgetFigure, compactFigure, miniFigure,
         pageTitle, pageTitleCompact, folderTitle, sheetTitle, cardHeader, widgetTitle, smallTitle,
+        previewFigure,
     )
 
     @Test

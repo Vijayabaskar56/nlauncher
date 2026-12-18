@@ -28,10 +28,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
@@ -97,7 +101,7 @@ fun V2PageTitle(
         color = color,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = modifier,
+        modifier = modifier.semantics { heading() },
     )
 }
 
@@ -251,30 +255,49 @@ fun V2DotSlider(
     modifier: Modifier = Modifier,
     steps: Int = 13,
     onValueChange: ((Float) -> Unit)? = null,
+    onValueChangeFinished: ((Float) -> Unit)? = null,
+    sliderDescription: String? = null,
+    sliderStateDescription: String? = null,
 ) {
     val colors = LauncherTheme.colors
     val clamped = value.coerceIn(0f, 1f)
     val filled = (clamped * steps).roundToInt().coerceIn(0, steps)
     val sliderModifier = if (onValueChange != null) {
-        modifier.pointerInput(steps, onValueChange) {
-            awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false)
-                val width = size.width.toFloat().coerceAtLeast(1f)
-                onValueChange((down.position.x / width).coerceIn(0f, 1f))
-                while (true) {
-                    val event = awaitPointerEvent()
-                    val change = event.changes.firstOrNull() ?: break
-                    if (!change.pressed) break
-                    onValueChange((change.position.x / width).coerceIn(0f, 1f))
-                    change.consume()
+        modifier
+            .semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(current = clamped, range = 0f..1f)
+                setProgress { target ->
+                    val next = target.coerceIn(0f, 1f)
+                    onValueChange(next)
+                    onValueChangeFinished?.invoke(next)
+                    true
                 }
             }
-        }
+            .pointerInput(steps, onValueChange, onValueChangeFinished) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val width = size.width.toFloat().coerceAtLeast(1f)
+                    var latest = (down.position.x / width).coerceIn(0f, 1f)
+                    onValueChange(latest)
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull() ?: break
+                        if (!change.pressed) break
+                        latest = (change.position.x / width).coerceIn(0f, 1f)
+                        onValueChange(latest)
+                        change.consume()
+                    }
+                    onValueChangeFinished?.invoke(latest)
+                }
+            }
     } else {
         modifier
     }
     Row(
-        modifier = sliderModifier.semantics { contentDescription = "Slider ${(clamped * 100).roundToInt()} percent" },
+        modifier = sliderModifier.semantics {
+            contentDescription = sliderDescription ?: "Slider ${(clamped * 100).roundToInt()} percent"
+            if (sliderStateDescription != null) stateDescription = sliderStateDescription
+        },
         horizontalArrangement = Arrangement.spacedBy(V2Spacing.sliderDotGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -292,17 +315,22 @@ fun V2DotSlider(
 @Composable
 fun V2Switch(
     checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
+    onCheckedChange: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val colors = LauncherTheme.colors
     val shape = RoundedCornerShape(50)
+    val toggleModifier = if (onCheckedChange == null) {
+        Modifier
+    } else {
+        Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+    }
     Box(
         modifier = modifier
             .size(V2Spacing.switchWidth, V2Spacing.switchHeight)
             .clip(shape)
             .background(if (checked) colors.inverse else colors.tile3)
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .then(toggleModifier)
             .padding(4.dp),
         contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
