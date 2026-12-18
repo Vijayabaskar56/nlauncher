@@ -1246,14 +1246,20 @@ fun HomeScreen(
                 )
             }
 
-            val renderedFolder = renderedFolderId?.let { id ->
+            // Fall back to openFolderId until the open effect records renderedFolderId, so the
+            // first composition that sees an open folder already has its contents and cannot close it.
+            val folderRenderId = renderedFolderId ?: openFolderId
+            val folderFound = folderRenderId?.let { id ->
                 home.tiles.orEmpty().firstNotNullOfOrNull { tile -> tile.folder?.takeIf { it.id == id } }
-                    ?.takeIf { folder ->
-                        apps == null || visibleFolderMembers(folder, apps, hiddenApps).isNotEmpty()
-                    }
+            }
+            val folderMembers = if (folderFound == null) emptyList() else visibleFolderMembers(folderFound, apps, hiddenApps)
+            val renderedFolder = when {
+                folderRenderId == null || folderFound == null -> null
+                apps != null && folderMembers.isEmpty() -> null
+                else -> folderFound
             }
             LaunchedEffect(renderedFolder, renderedFolderId, openFolderId) {
-                if (openFolderId != null && renderedFolderId == openFolderId && renderedFolder == null) {
+                if (openFolderId != null && folderRenderId == openFolderId && renderedFolder == null) {
                     onOpenFolder(null)
                 }
             }

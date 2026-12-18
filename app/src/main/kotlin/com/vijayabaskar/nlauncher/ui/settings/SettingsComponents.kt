@@ -400,9 +400,6 @@ internal fun SettingsDialog(
         title = title,
     ) {
         Column(
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(V2Spacing.pageMargin),
         ) {
             Text(

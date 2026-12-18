@@ -46,18 +46,23 @@ async function top(row: { y: number } | null): Promise<number> {
 
 /**
  * Taps a rail letter at its visible position. Compose expands each letter's accessible touch
- * bounds to the 48 dp minimum, so the tool's boxes for the small 16 dp rows overlap and are
- * sliced; the last letter's box stays centred on its row, so we step back from it by row height.
+ * bounds to the 48 dp minimum, so the tool's boxes for the small rows overlap and are sliced; the
+ * last letter's box stays centred on its row, so we step back from it by row height. The letter set
+ * depends on which apps are installed, so read it from the rail instead of hardcoding one.
  */
-async function tapRailLetter(screen: Screen, index: number, count: number): Promise<void> {
-  const letters = ['C', 'E', 'F', 'G', 'M', 'P', 'S', 'Y'];
-  const box = await screen.getByRole('button', `Jump to ${letters[letters.length - 1]}`).boundingBox();
-  const first = await screen.getByRole('button', 'Jump to C').boundingBox();
-  if (!box || !first) throw new Error('The alphabet rail has no bounds on screen');
-  const rowHeight = first.height;
+async function tapRailLetter(screen: Screen, letter: string): Promise<void> {
+  const names = await screen.getByRole('button').allTextContents();
+  const letters = names
+    .filter((name) => name.startsWith('Jump to '))
+    .map((name) => name.slice('Jump to '.length));
+  const index = letters.indexOf(letter);
+  if (index < 0) throw new Error(`The rail has no ${letter} letter`);
+  const last = await screen.getByRole('button', `Jump to ${letters[letters.length - 1]}`).boundingBox();
+  const first = await screen.getByRole('button', `Jump to ${letters[0]}`).boundingBox();
+  if (!last || !first) throw new Error('The alphabet rail has no bounds on screen');
   await screen.tapAt({
-    x: box.x + box.width / 2,
-    y: box.y + box.height / 2 - (count - 1 - index) * rowHeight,
+    x: last.x + last.width / 2,
+    y: last.y + last.height / 2 - (letters.length - 1 - index) * first.height,
   });
 }
 
@@ -74,10 +79,10 @@ test('the alphabet rail appears with 10+ apps and jumps to a letter', async ({ a
   // The S row is below the fold until the rail jumps to it.
   await expect(rowTitle(screen, 'Settings')).toHaveCount(0);
 
-  await tapRailLetter(screen, 6, 8);
+  await tapRailLetter(screen, 'S');
   await expect(rowTitle(screen, 'Settings')).toHaveCount(1, { timeout: 5_000 });
   await expect(rowTitle(screen, 'Chrome')).toHaveCount(0);
-  await tapRailLetter(screen, 0, 8);
+  await tapRailLetter(screen, 'C');
   await expect(rowTitle(screen, 'Settings')).toHaveCount(0, { timeout: 5_000 });
   await expect(rowTitle(screen, 'Chrome')).toBeVisible();
 });

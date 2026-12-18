@@ -150,7 +150,7 @@ test('a widget added on page 2 is still on page 2 after a restart', async ({ app
   await openHomeMenu(screen);
   await screen.getByText('Add widget').tap();
   await expect(screen.getByText('Add widget')).toBeVisible();
-  await screen.getByText(SEARCH_WIDGET).tap();
+  await screen.getByRole('button', /^Chrome search/).tap();
   await expect(screen.getByLabel(SEARCH_WIDGET)).toBeVisible();
 
   await app.restart();

@@ -95,12 +95,14 @@ async function playInChrome(app: App, screen: Screen, url: string): Promise<void
   const noAccount = screen.getByText('Use without an account');
   const noNotifications = screen.getByText('No thanks');
 
-  await expect(start.or(noAccount)).toBeVisible({ timeout: 30_000 });
+  // The first-run account choice and notifications prompt can arrive in either order.
+  await expect(start.or(noAccount).or(noNotifications)).toBeVisible({ timeout: 30_000 });
+  if (await noNotifications.isVisible()) await noNotifications.tap();
   if (await noAccount.isVisible()) {
     await noAccount.tap();
     await expect(start.or(noNotifications)).toBeVisible({ timeout: 20_000 });
+    if (await noNotifications.isVisible()) await noNotifications.tap();
   }
-  if (await noNotifications.isVisible()) await noNotifications.tap();
 
   await expect(start).toBeVisible({ timeout: 20_000 });
   await start.tap();
@@ -128,10 +130,13 @@ test('the media card shows what plays on Home, drives the player and leaves when
   await expect(screen.getByText('Went Back')).toBeVisible();
 
   // Chrome names no player screen for its session, so a tap on the card opens Chrome, on its
-  // latest tab: the page. Closing that tab ends the session and leaves no tab behind.
+  // latest tab: the page. Closing the open tabs in Chrome's tab switcher ends the session.
   await screen.getByText('Went Back').tap();
-  await screen.getByLabel(/^See \d+ tabs?$/).longPress({ duration: 900 });
-  await screen.getByText('Close tab').tap();
+  await screen.getByLabel(/^See \d+ tabs?$/).tap();
+  const closeTab = screen.getByLabel(/^Close .+ tab$/);
+  for (let i = 0; i < 20 && (await closeTab.count()) > 0; i++) {
+    await closeTab.first().tap();
+  }
   await app.open();
   await expect(screen.getByText('Went Back')).toHaveCount(0);
   await expect(openSearchButton(screen)).toBeVisible();

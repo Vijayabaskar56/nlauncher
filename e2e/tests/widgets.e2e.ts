@@ -17,7 +17,7 @@ async function addSearchWidget(app: App, screen: Screen): Promise<void> {
   grantBind();
   await openWidgetSettings(screen);
   await screen.getByText('Add widget').tap();
-  await screen.getByText(SEARCH_WIDGET).tap();
+  await screen.getByRole('button', /^Chrome search/).tap();
   await expect(screen.getByLabel(`Remove ${SEARCH_WIDGET}`)).toBeVisible();
   await app.back();
 }

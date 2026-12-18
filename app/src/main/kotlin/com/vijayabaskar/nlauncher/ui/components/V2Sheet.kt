@@ -444,12 +444,19 @@ fun V2Dialog(
 
     BackHandler { state.requestClose() }
 
-    BoxWithConstraints(
+    // The dialog is composed inside scrolling settings pages, where parent constraints have no
+    // maximum height. Size the panel cap from the window, not the parent.
+    val density = LocalDensity.current
+    val windowHeight = LocalWindowInfo.current.containerSize.height
+    val maxPanelHeight = with(density) {
+        (windowHeight.toDp() - V2Spacing.dialogPaddingVertical * 2).coerceAtLeast(0.dp)
+    }
+
+    Box(
         modifier = modifier
             .fillMaxSize()
             .imePadding(),
     ) {
-        val maxPanelHeight = (maxHeight - V2Spacing.dialogPaddingVertical * 2).coerceAtLeast(0.dp)
         Box(
             modifier = Modifier
                 .fillMaxSize()
