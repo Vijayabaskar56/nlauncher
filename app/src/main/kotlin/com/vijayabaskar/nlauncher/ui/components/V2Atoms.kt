@@ -114,6 +114,7 @@ fun V2SectionLabelRow(
     title: String,
     modifier: Modifier = Modifier,
     meta: String? = null,
+    drawnTitle: String = title,
     tone: V2SectionTone = V2SectionTone.Launcher,
 ) {
     val colors = LauncherTheme.colors
@@ -130,7 +131,7 @@ fun V2SectionLabelRow(
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(
-            text = title.uppercase(),
+            text = drawnTitle.uppercase(),
             style = typography.section,
             color = color,
             maxLines = 1,
@@ -419,7 +420,11 @@ fun V2ActionButton(
             }
             Text(
                 text = label,
-                style = if (compact) typography.chipLabelSelected else typography.button,
+                style = when {
+                    compact && style == V2ActionStyle.Primary -> typography.chipLabelSelected
+                    compact -> typography.chipLabel
+                    else -> typography.button
+                },
                 color = contentColor,
                 maxLines = 1,
             )
@@ -452,6 +457,8 @@ fun V2CardHead(
     modifier: Modifier = Modifier,
     trailing: String? = null,
     trailingColor: Color = LauncherTheme.colors.text2,
+    heading: Boolean = false,
+    uppercaseTrailing: Boolean = true,
     glyph: @Composable () -> Unit = { V2AiMark() },
 ) {
     val colors = LauncherTheme.colors
@@ -466,12 +473,15 @@ fun V2CardHead(
             style = LauncherTheme.typography.section,
             color = colors.text2,
             maxLines = 1,
-            modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(kicker) },
+            modifier = Modifier.clearAndSetSemantics {
+                if (heading) heading()
+                text = AnnotatedString(kicker)
+            },
         )
         if (trailing != null) {
             Spacer(Modifier.weight(1f))
             Text(
-                text = trailing.uppercase(),
+                text = if (uppercaseTrailing) trailing.uppercase() else trailing,
                 style = LauncherTheme.typography.section,
                 color = trailingColor,
                 maxLines = 1,

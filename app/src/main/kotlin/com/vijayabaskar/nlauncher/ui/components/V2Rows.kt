@@ -23,6 +23,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -44,6 +47,8 @@ fun V2ResultRow(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     kind: String? = null,
+    /** What is drawn at the trailing edge when it differs from the accessible [kind]. */
+    kindDisplay: String? = null,
     topHit: Boolean = false,
     surface: V2ResultSurface = if (LauncherTheme.isLauncher) V2ResultSurface.Glass else V2ResultSurface.Solid,
     showHint: Boolean = topHit,
@@ -113,10 +118,11 @@ fun V2ResultRow(
             if (showHint) V2KeycapHint()
         } else if (kind != null) {
             Text(
-                text = kind.uppercase(),
+                text = (kindDisplay ?: kind).uppercase(),
                 style = typography.accessory,
                 color = metaColor,
                 maxLines = 1,
+                modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(kind) },
             )
         }
     }

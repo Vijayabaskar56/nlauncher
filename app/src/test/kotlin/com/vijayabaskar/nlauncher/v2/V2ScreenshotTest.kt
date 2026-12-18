@@ -100,6 +100,78 @@ class V2ScreenshotTest {
     }
 
     @Test
+    fun searchEmpty() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-empty",
+            wallpaper = true,
+            blurredWallpaper = true,
+        ) {
+            SearchEmptyFixture()
+        }
+    }
+
+    @Test
+    fun searchResults() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-results",
+            wallpaper = true,
+            blurredWallpaper = true,
+        ) {
+            SearchResultsFixture()
+        }
+    }
+
+    @Test
+    fun searchCalculator() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-calculator",
+            wallpaper = true,
+            blurredWallpaper = true,
+        ) {
+            SearchCalculatorFixture()
+        }
+    }
+
+    @Test
+    fun searchAction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-action",
+            wallpaper = true,
+            blurredWallpaper = true,
+        ) {
+            SearchActionFixture()
+        }
+    }
+
+    @Test
+    fun searchTags() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-tags",
+            wallpaper = true,
+            blurredWallpaper = true,
+        ) {
+            SearchTagsFixture()
+        }
+    }
+
+    @Test
+    fun allAppsAToZ() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "all-apps-a-to-z",
+            wallpaper = true,
+            blurredWallpaper = true,
+        ) {
+            AllAppsFixture()
+        }
+    }
+
+    @Test
     @Config(qualifiers = "w200dp-h500dp-mdpi")
     fun azRail() {
         V2Screenshot.capture(
