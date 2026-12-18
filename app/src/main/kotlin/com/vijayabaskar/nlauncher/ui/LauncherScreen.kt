@@ -71,6 +71,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
 import com.vijayabaskar.nlauncher.ui.components.V2AskPillMode
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.V2OverflowAction
 import com.vijayabaskar.nlauncher.ui.components.V2ResultRow
 import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
 import com.vijayabaskar.nlauncher.ui.home.IconBadge
@@ -117,6 +118,9 @@ fun LauncherScreen(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenAllApps: () -> Unit = {},
+    onOpenWallpaper: (() -> Unit)? = null,
+    onOpenHiddenApps: (() -> Unit)? = null,
+    onOpenTags: (() -> Unit)? = null,
     /** Overrides for screenshot fixtures; production reads the window insets. */
     statusBarInset: Dp? = null,
     navigationBarInset: Dp? = null,
@@ -144,9 +148,19 @@ fun LauncherScreen(
     val searchLabel = stringResource(R.string.launcher_search_label)
     val settingsLabel = stringResource(R.string.launcher_settings)
     val allAppsLabel = stringResource(R.string.launcher_title_all_apps)
+    val wallpaperLabel = stringResource(R.string.home_edit_wallpaper)
+    val hiddenAppsLabel = stringResource(R.string.hidden_apps_title)
+    val tagsLabel = stringResource(R.string.launcher_tags)
     val placeholder = stringResource(R.string.launcher_search_placeholder)
     val actionLabel = enterActionLabel(launchTarget)
     val enterDescription = launchTarget?.let { result -> launchDescription(result) }
+    val overflowActions = listOfNotNull(
+        V2OverflowAction(settingsLabel, V2Glyphs.Settings) { onOpenSettings() },
+        V2OverflowAction(allAppsLabel, V2Glyphs.Grid, onOpenAllApps),
+        onOpenWallpaper?.let { V2OverflowAction(wallpaperLabel, V2Glyphs.Gallery, it) },
+        onOpenHiddenApps?.let { V2OverflowAction(hiddenAppsLabel, V2Glyphs.Labels, it) },
+        onOpenTags?.let { V2OverflowAction(tagsLabel, V2Glyphs.Tag, it) },
+    )
 
     val density = LocalDensity.current
     val statusTop = statusBarInset ?: with(density) { WindowInsets.statusBars.getTop(this).toDp() }
@@ -217,12 +231,7 @@ fun LauncherScreen(
         onQueryChange = onQueryChange,
         onEnter = { launchTarget?.let(onLaunch) },
         onGo = { launchTarget?.let(onLaunch) },
-        onTrailingClick = if (query.isBlank()) onOpenAllApps else null,
-        markGlyph = V2Glyphs.Settings,
-        markContentDescription = settingsLabel,
-        onMarkClick = onOpenSettings,
-        trailingGlyph = if (query.isBlank()) V2Glyphs.Grid else V2Glyphs.Mic,
-        trailingContentDescription = if (query.isBlank()) allAppsLabel else null,
+        overflowActions = overflowActions,
         fieldModifier = Modifier
             .focusRequester(focusRequester)
             .semantics { hintText = searchLabel },
@@ -491,7 +500,6 @@ internal fun ProductionResultRow(
     val actionsLabel = stringResource(R.string.launcher_show_actions)
     val openLabel = stringResource(launchVerb(result))
     val kind = stringResource(kindLabel(result))
-    val displayKind = kindDisplay(result)
     val dragGuard = remember { DragSlopGuard() }
     Box(
         modifier = modifier
@@ -532,7 +540,6 @@ internal fun ProductionResultRow(
             title = result.title,
             subtitle = result.subtitle,
             kind = kind,
-            kindDisplay = displayKind,
             topHit = topHit,
             leading = {
                 ProductionRowIcon(
@@ -669,17 +676,6 @@ private fun enterActionLabel(result: LauncherResult?): String? {
     }
 }
 
-private fun kindDisplay(result: LauncherResult): String? = when (result) {
-    is AppResult -> "App"
-    is ShortcutResult -> null
-    is SettingResult -> null
-    is CommandResult -> when (result.command) {
-        is WebSearch -> "Web"
-        is OpenLink -> null
-        is Calculation, is Conversion -> "Calc"
-    }
-}
-
 private fun kindLabel(result: LauncherResult): Int = when (result) {
     is AppResult -> R.string.launcher_kind_application
     is ShortcutResult -> R.string.launcher_kind_shortcut
@@ -692,7 +688,7 @@ private fun kindLabel(result: LauncherResult): Int = when (result) {
     }
 }
 
-private fun launchVerb(result: LauncherResult): Int = when ((result as? CommandResult)?.command) {
+internal fun launchVerb(result: LauncherResult): Int = when ((result as? CommandResult)?.command) {
     is Calculation, is Conversion -> R.string.launcher_copy
     is WebSearch -> R.string.launcher_search_web
     is OpenLink, null -> R.string.launcher_open

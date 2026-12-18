@@ -21,6 +21,7 @@ private const val HIDDEN_APPS_KEY = "hiddenApps"
 private const val APP_TAGS_KEY = "appTags"
 private const val SEARCH_ENGINE_KEY = "searchEngine"
 private const val APP_LIST_ORDER_KEY = "appListOrder"
+private const val ALL_APPS_LAYOUT_KEY = "allAppsLayout"
 private const val LEARN_FROM_USAGE_KEY = "learnFromUsage"
 private const val HOME_KEY = "home"
 private const val WIDGETS_KEY = "widgets"
@@ -84,6 +85,9 @@ object SettingsJson {
         val appListOrder = root[APP_LIST_ORDER_KEY]
             ?.let { element -> decodeOrNull(AppListOrder.serializer(), element) }
             ?: AppListOrder.Alphabetical
+        val allAppsLayout = root[ALL_APPS_LAYOUT_KEY]
+            ?.let { element -> decodeOrNull(AllAppsLayout.serializer(), element) }
+            ?: AllAppsLayout.List
         val learnFromUsage = root[LEARN_FROM_USAGE_KEY]
             ?.let { element -> decodeOrNull(Boolean.serializer(), element) }
             ?: true
@@ -97,6 +101,7 @@ object SettingsJson {
             appTags = tags,
             searchEngine = searchEngine,
             appListOrder = appListOrder,
+            allAppsLayout = allAppsLayout,
             learnFromUsage = learnFromUsage,
             home = home,
         )

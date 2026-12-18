@@ -3,6 +3,7 @@ package com.vijayabaskar.nlauncher.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -45,19 +46,23 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.settings.AllAppsLayout
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2AZRail
@@ -69,8 +74,11 @@ import com.vijayabaskar.nlauncher.ui.components.V2Chip
 import com.vijayabaskar.nlauncher.ui.components.V2GlassCard
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.V2OverflowAction
+import com.vijayabaskar.nlauncher.ui.components.V2OverflowMenuOverlay
 import com.vijayabaskar.nlauncher.ui.components.V2PageTitle
 import com.vijayabaskar.nlauncher.ui.components.V2SegmentedControl
+import com.vijayabaskar.nlauncher.ui.home.IconBadge
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
@@ -93,14 +101,9 @@ internal fun SearchSurfaceV2(
     onQueryChange: ((String) -> Unit)?,
     onEnter: () -> Unit = {},
     onGo: (() -> Unit)? = null,
-    onTrailingClick: (() -> Unit)? = null,
-    markGlyph: ImageVector? = null,
-    markContentDescription: String? = null,
-    onMarkClick: (() -> Unit)? = null,
-    trailingGlyph: ImageVector = V2Glyphs.Mic,
+    overflowActions: List<V2OverflowAction> = emptyList(),
     fieldModifier: Modifier = Modifier,
     enterContentDescription: String? = null,
-    trailingContentDescription: String? = null,
     topInset: Dp = StatusInsetDefault,
     bottomMargin: Dp = 0.dp,
     bottomPadding: Dp = V2Spacing.cardGap,
@@ -114,6 +117,8 @@ internal fun SearchSurfaceV2(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LauncherTheme.colors
+    var overflowOpen by remember { mutableStateOf(false) }
+    var overflowAnchor by remember { mutableStateOf<Rect?>(null) }
     if (autoScrollKey != null) {
         LaunchedEffect(autoScrollKey, scrollToBottom) {
             snapshotFlow { scrollState.maxValue }.collectLatest { max ->
@@ -172,16 +177,12 @@ internal fun SearchSurfaceV2(
                 placeholder = placeholder,
                 actionLabel = actionLabel,
                 onEnterClick = onEnter,
-                onTrailingClick = onTrailingClick,
-                markGlyph = markGlyph,
-                markContentDescription = markContentDescription,
-                trailingGlyph = trailingGlyph,
-                onMarkClick = onMarkClick,
+                onOverflowClick = { overflowOpen = true },
+                onOverflowAnchor = { anchor -> overflowAnchor = anchor },
                 onQueryChange = onQueryChange,
                 onGo = onGo,
                 fieldModifier = fieldModifier,
                 enterContentDescription = enterContentDescription,
-                trailingContentDescription = trailingContentDescription,
             )
             Spacer(Modifier.height(bottomPadding))
         }
@@ -191,6 +192,12 @@ internal fun SearchSurfaceV2(
         if (bottomBar != null) {
             bottomBar()
         }
+        V2OverflowMenuOverlay(
+            open = overflowOpen,
+            anchor = overflowAnchor,
+            actions = overflowActions,
+            onDismiss = { overflowOpen = false },
+        )
     }
 }
 
@@ -205,12 +212,7 @@ internal fun AllAppsSurfaceV2(
     query: String = "",
     onQueryChange: ((String) -> Unit)? = null,
     fieldModifier: Modifier = Modifier,
-    onTrailingClick: (() -> Unit)? = null,
-    markGlyph: ImageVector? = null,
-    markContentDescription: String? = null,
-    onMarkClick: (() -> Unit)? = null,
-    trailingGlyph: ImageVector = V2Glyphs.Mic,
-    trailingContentDescription: String? = null,
+    overflowActions: List<V2OverflowAction> = emptyList(),
     onPillClick: (() -> Unit)? = null,
     bottomBar: (@Composable BoxScope.() -> Unit)? = null,
     scrollState: ScrollState = rememberScrollState(),
@@ -220,6 +222,8 @@ internal fun AllAppsSurfaceV2(
 ) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
+    var overflowOpen by remember { mutableStateOf(false) }
+    var overflowAnchor by remember { mutableStateOf<Rect?>(null) }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -287,12 +291,8 @@ internal fun AllAppsSurfaceV2(
                 query = query,
                 placeholder = placeholder,
                 onQueryChange = onQueryChange,
-                onTrailingClick = onTrailingClick,
-                markGlyph = markGlyph,
-                markContentDescription = markContentDescription,
-                onMarkClick = onMarkClick,
-                trailingGlyph = trailingGlyph,
-                trailingContentDescription = trailingContentDescription,
+                onOverflowClick = { overflowOpen = true },
+                onOverflowAnchor = { anchor -> overflowAnchor = anchor },
                 onPillClick = onPillClick,
                 fieldModifier = fieldModifier,
             )
@@ -300,6 +300,12 @@ internal fun AllAppsSurfaceV2(
         if (bottomBar != null) {
             bottomBar()
         }
+        V2OverflowMenuOverlay(
+            open = overflowOpen,
+            anchor = overflowAnchor,
+            actions = overflowActions,
+            onDismiss = { overflowOpen = false },
+        )
     }
 }
 
@@ -336,6 +342,7 @@ data class V2GridApp(
 )
 
 private val GridColumns = 5
+private const val AllAppsGridColumns = 4
 
 @Composable
 internal fun V2FavouritesCard(
@@ -507,6 +514,8 @@ internal fun AllAppsScreenV2(
     onOpenSearch: (() -> Unit)? = null,
     statusBarInset: Dp? = null,
     navigationBarInset: Dp? = null,
+    layout: AllAppsLayout = AllAppsLayout.List,
+    overflowActions: List<V2OverflowAction> = emptyList(),
 ) {
     val colors = LauncherTheme.colors
     val density = LocalDensity.current
@@ -524,6 +533,22 @@ internal fun AllAppsScreenV2(
                 tag.equals(selectedTag, ignoreCase = true)
             }
         }
+    }
+    val letterGroups = remember(visibleApps) {
+        val groups = mutableListOf<Pair<String, List<LauncherResult>>>()
+        var currentLetter: String? = null
+        var bucket = mutableListOf<LauncherResult>()
+        visibleApps.forEach { result ->
+            val letter = alphabetRailLetter(result.title)
+            if (letter != currentLetter) {
+                if (currentLetter != null && bucket.isNotEmpty()) groups += currentLetter to bucket.toList()
+                currentLetter = letter
+                bucket = mutableListOf()
+            }
+            bucket += result
+        }
+        if (currentLetter != null && bucket.isNotEmpty()) groups += currentLetter to bucket.toList()
+        groups
     }
     val railJumps = remember(visibleApps) { alphabetJumps(visibleApps.map(LauncherResult::title)) }
     val descriptions = railJumps.map { jump ->
@@ -549,20 +574,13 @@ internal fun AllAppsScreenV2(
         val offset = rowOffsets[result.id] ?: return
         scope.launch { scrollState.scrollTo(offset) }
     }
-    val settingsLabel = stringResource(R.string.launcher_settings)
-    val searchLabel = stringResource(R.string.launcher_search_label)
     AllAppsSurfaceV2(
         title = stringResource(R.string.launcher_title_all_apps),
         countLabel = stringResource(R.string.launcher_all_apps_count, visibleApps.size),
         placeholder = stringResource(R.string.launcher_search_placeholder_all_apps),
         topInset = statusTop,
         bottomMargin = navBottom,
-        markGlyph = V2Glyphs.Settings,
-        markContentDescription = settingsLabel,
-        onMarkClick = onOpenSettings,
-        trailingGlyph = V2Glyphs.Search,
-        trailingContentDescription = searchLabel,
-        onTrailingClick = onOpenSearch,
+        overflowActions = overflowActions,
         onPillClick = onOpenSearch,
         scrollState = scrollState,
         chips = {
@@ -585,25 +603,113 @@ internal fun AllAppsScreenV2(
             )
         },
     ) {
-        var currentLetter: String? = null
-        visibleApps.forEach { result ->
-            val letter = alphabetRailLetter(result.title)
-            if (letter != currentLetter) {
-                currentLetter = letter
+        if (layout == AllAppsLayout.Grid) {
+            letterGroups.forEach { (letter, letterApps) ->
                 V2LetterHeader(letter)
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = V2Spacing.gridGap),
+                    verticalArrangement = Arrangement.spacedBy(V2Spacing.gridGap),
+                ) {
+                    letterApps.chunked(AllAppsGridColumns).forEach { rowApps ->
+                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                            rowApps.forEach { result ->
+                                Box(
+                                    modifier = Modifier.weight(1f),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    AllAppsGridCell(
+                                        result = result,
+                                        icons = icons,
+                                        iconStyleKey = iconStyleKey,
+                                        badgeCount = badgeCount(result),
+                                        onLaunch = onLaunch,
+                                        onShowActions = onShowActions,
+                                        modifier = Modifier.onGloballyPositioned { coordinates ->
+                                            rowOffsets[result.id] = coordinates.positionInParent().y.toInt()
+                                        },
+                                    )
+                                }
+                            }
+                            repeat(AllAppsGridColumns - rowApps.size) {
+                                Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
             }
-            ProductionResultRow(
+        } else {
+            var currentLetter: String? = null
+            visibleApps.forEach { result ->
+                val letter = alphabetRailLetter(result.title)
+                if (letter != currentLetter) {
+                    currentLetter = letter
+                    V2LetterHeader(letter)
+                }
+                ProductionResultRow(
+                    result = result,
+                    isHighlighted = false,
+                    topHit = false,
+                    icons = icons,
+                    iconStyleKey = iconStyleKey,
+                    badgeCount = badgeCount(result),
+                    onLaunch = onLaunch,
+                    onShowActions = onShowActions,
+                    modifier = Modifier.onGloballyPositioned { coordinates ->
+                        rowOffsets[result.id] = coordinates.positionInParent().y.toInt()
+                    },
+                )
+            }
+        }
+    }
+}
+
+/** One app circle in the All apps grid: tap launches, long press opens the actions sheet. */
+@Composable
+private fun AllAppsGridCell(
+    result: LauncherResult,
+    icons: RowIcons,
+    iconStyleKey: Any?,
+    badgeCount: Int,
+    onLaunch: (LauncherResult) -> Unit,
+    onShowActions: (LauncherResult) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val actionsLabel = stringResource(R.string.launcher_show_actions)
+    val openLabel = stringResource(launchVerb(result))
+    Box(
+        modifier = modifier.combinedClickable(
+            interactionSource = null,
+            indication = selectionIndication(),
+            role = Role.Button,
+            onClickLabel = openLabel,
+            onLongClickLabel = actionsLabel,
+            onLongClick = { onShowActions(result) },
+            onClick = { onLaunch(result) },
+        ).semantics {
+            customActions = listOf(
+                CustomAccessibilityAction(actionsLabel) {
+                    onShowActions(result)
+                    true
+                },
+            )
+        },
+    ) {
+        V2AppCircle(
+            label = result.title,
+            surface = V2AppCircleSurface.Glass,
+            size = V2Spacing.appCircle,
+            iconSize = V2Spacing.appIcon,
+            badge = if (badgeCount > 0) {
+                { IconBadge(count = badgeCount) }
+            } else {
+                null
+            },
+        ) { _ ->
+            ProductionRowIcon(
                 result = result,
-                isHighlighted = false,
-                topHit = false,
                 icons = icons,
                 iconStyleKey = iconStyleKey,
-                badgeCount = badgeCount(result),
-                onLaunch = onLaunch,
-                onShowActions = onShowActions,
-                modifier = Modifier.onGloballyPositioned { coordinates ->
-                    rowOffsets[result.id] = coordinates.positionInParent().y.toInt()
-                },
+                badgeCount = 0,
             )
         }
     }
@@ -631,6 +737,7 @@ internal fun SearchTagsScreenV2(
     statusBarInset: Dp? = null,
     navigationBarInset: Dp? = null,
     imeInset: Dp? = null,
+    overflowActions: List<V2OverflowAction> = emptyList(),
 ) {
     val density = LocalDensity.current
     val statusTop = statusBarInset ?: with(density) { WindowInsets.statusBars.getTop(this).toDp() }
@@ -646,8 +753,6 @@ internal fun SearchTagsScreenV2(
         focusRequester.requestFocus()
         window?.let { WindowCompat.getInsetsController(it, view).show(WindowInsetsCompat.Type.ime()) }
     }
-    val settingsLabel = stringResource(R.string.launcher_settings)
-    val searchLabel = stringResource(R.string.launcher_search_label)
     val favoritesLabel = stringResource(R.string.launcher_section_favorites)
     val editLabel = stringResource(R.string.launcher_edit_tags)
     val labels = listOf(favoritesLabel) + tagApps.keys
@@ -662,12 +767,7 @@ internal fun SearchTagsScreenV2(
         actionLabel = null,
         onQueryChange = onQueryChange,
         fieldModifier = Modifier.focusRequester(focusRequester),
-        markGlyph = V2Glyphs.Settings,
-        markContentDescription = settingsLabel,
-        onMarkClick = onOpenSettings,
-        trailingGlyph = V2Glyphs.Search,
-        trailingContentDescription = searchLabel,
-        onTrailingClick = onOpenSearch,
+        overflowActions = overflowActions,
         topInset = statusTop,
         bottomMargin = bottomMargin,
         bottomPadding = bottomPadding,

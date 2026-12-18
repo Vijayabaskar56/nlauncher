@@ -176,6 +176,8 @@
     <string name="setting_search_launcher_search_keywords">search, web search, search engine, default search engine, google, duckduckgo, engine, browser</string>
     <string name="setting_search_launcher_app_order">All apps order</string>
     <string name="setting_search_launcher_app_order_keywords">sort, order, a to z, z to a, alphabet, alphabetical, most used, app list, all apps, list order</string>
+    <string name="setting_search_launcher_apps_layout">All apps layout</string>
+    <string name="setting_search_launcher_apps_layout_keywords">all apps, list, grid, layout, app list, view</string>
     <string name="setting_search_launcher_learn_usage">Learn from my usage</string>
     <string name="setting_search_launcher_learn_usage_keywords">usage, history, learn, learning, suggestions, recent, ranking, privacy, personalise, track usage</string>
     <string name="setting_search_launcher_clear_history">Clear learned history</string>

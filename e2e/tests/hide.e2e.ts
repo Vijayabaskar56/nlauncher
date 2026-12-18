@@ -1,6 +1,6 @@
 import { test } from '@e2e-dev/mobile';
 import { expect } from 'e2e';
-import { nothingMatches, rowTitle, searchField, startFresh } from './helpers';
+import { nothingMatches, openSettingsFromOverflow, rowTitle, searchField, startFresh } from './helpers';
 
 test('a hidden app leaves search until it is unhidden in Settings', async ({ app, screen }) => {
   await startFresh(app, screen);
@@ -12,7 +12,7 @@ test('a hidden app leaves search until it is unhidden in Settings', async ({ app
   await expect(nothingMatches(screen, 'enamelexample')).toBeVisible();
 
   await searchField(screen).fill('');
-  await screen.getByRole('group', 'Settings').tap();
+  await openSettingsFromOverflow(screen);
   const hiddenApps = screen.getByText('Hidden apps');
   await screen.scrollUntilVisible(hiddenApps);
   await expect(screen.getByText('1 app hidden')).toBeVisible();

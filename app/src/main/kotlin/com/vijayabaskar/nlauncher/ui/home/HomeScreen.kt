@@ -73,6 +73,8 @@ import com.vijayabaskar.nlauncher.ui.components.V2EditBarAction
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2MenuItemPill
+import com.vijayabaskar.nlauncher.ui.components.V2OverflowAction
+import com.vijayabaskar.nlauncher.ui.components.V2OverflowMenuOverlay
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -163,6 +165,8 @@ fun HomeScreen(
     onDeleteWidget: (appWidgetId: Int) -> Unit,
     modifier: Modifier = Modifier,
     onOpenWallpaper: () -> Unit = {},
+    onOpenAllApps: () -> Unit = {},
+    onOpenTags: () -> Unit = {},
     shortcutsFor: (InstalledApp) -> List<AppShortcut> = { emptyList() },
     onLaunchShortcut: (AppShortcut) -> Unit = {},
 ) {
@@ -193,6 +197,22 @@ fun HomeScreen(
     var selectedKey by remember { mutableStateOf<HomeItemKey?>(null) }
     var tileMenuKey by remember { mutableStateOf<HomeItemKey?>(null) }
     var tileMenuLabel by remember { mutableStateOf("") }
+    var overflowOpen by remember { mutableStateOf(false) }
+    var overflowAnchor by remember { mutableStateOf<Rect?>(null) }
+    val overflowActions = listOf(
+        V2OverflowAction(stringResource(R.string.launcher_settings), V2Glyphs.Settings) { onOpenSettings(null) },
+        V2OverflowAction(stringResource(R.string.launcher_title_all_apps), V2Glyphs.Grid, onOpenAllApps),
+        V2OverflowAction(stringResource(R.string.home_edit_menu), V2Glyphs.Edit) {
+            editing = true
+            selectedKey = null
+            tileMenuKey = null
+        },
+        V2OverflowAction(stringResource(R.string.home_edit_wallpaper), V2Glyphs.Gallery, onOpenWallpaper),
+        V2OverflowAction(stringResource(R.string.hidden_apps_title), V2Glyphs.Labels) {
+            onOpenSettings(LauncherSettingsSection.Apps)
+        },
+        V2OverflowAction(stringResource(R.string.launcher_tags), V2Glyphs.Tag, onOpenTags),
+    )
     val dragSlop = LocalViewConfiguration.current.touchSlop
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -911,6 +931,8 @@ fun HomeScreen(
                                 resizeWidgetId = null
                                 onOpenSearch()
                             },
+                            onOverflowClick = { overflowOpen = true },
+                            onOverflowAnchor = { anchor -> overflowAnchor = anchor },
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -1073,6 +1095,13 @@ fun HomeScreen(
                     onDismiss = { menuPage = null },
                 )
             }
+            V2OverflowMenuOverlay(
+                open = overflowOpen,
+                anchor = overflowAnchor,
+                actions = overflowActions,
+                onDismiss = { overflowOpen = false },
+                modifier = Modifier.bleedIntoSystemBars(),
+            )
         }
     }
 }

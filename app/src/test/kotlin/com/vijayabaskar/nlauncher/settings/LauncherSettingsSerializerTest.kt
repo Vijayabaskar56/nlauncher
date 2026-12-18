@@ -39,6 +39,7 @@ class LauncherSettingsSerializerTest {
         appTags = mapOf("app/one" to listOf("work", "chat")),
         searchEngine = SearchEngine.DuckDuckGo,
         appListOrder = AppListOrder.MostUsed,
+        allAppsLayout = AllAppsLayout.Grid,
         learnFromUsage = false,
         home = HomeSettings(
             showClock = false,
@@ -467,8 +468,35 @@ class LauncherSettingsSerializerTest {
         val settings = read("""{"searchEngine":"duckduckgo","favoriteApps":["a"]}""")
 
         assertEquals(AppListOrder.Alphabetical, settings.appListOrder)
+        assertEquals(AllAppsLayout.List, settings.allAppsLayout)
         assertEquals(true, settings.learnFromUsage)
         assertEquals(SearchEngine.DuckDuckGo, settings.searchEngine)
+    }
+
+    @Test
+    fun allAppsLayoutRoundTripsAndDefaultsToList() = runTest {
+        assertEquals(AllAppsLayout.List, LauncherSettings().allAppsLayout)
+        assertEquals(AllAppsLayout.List, read("{}").allAppsLayout)
+
+        val output = ByteArrayOutputStream()
+        LauncherSettingsSerializer.writeTo(customised, output)
+        val readBack = LauncherSettingsSerializer.readFrom(ByteArrayInputStream(output.toByteArray()))
+        assertEquals(AllAppsLayout.Grid, readBack.allAppsLayout)
+
+        val olderFile = """{"allAppsLayout":"Graph"}"""
+        val older = read(olderFile)
+        assertEquals(AllAppsLayout.List, older.allAppsLayout)
+        assertEquals(AllAppsLayout.List, read("""{"allAppsLayout":7}""").allAppsLayout)
+    }
+
+    @Test
+    fun allAppsLayoutSurvivesABrokenFieldElsewhere() {
+        val settings = read(
+            """{"allAppsLayout":"Grid","theme":{"backgroundOpacity":"lots"},"favoriteApps":["a"]}""",
+        )
+
+        assertEquals(AllAppsLayout.Grid, settings.allAppsLayout)
+        assertEquals(listOf("a"), settings.favoriteApps)
     }
 
     @Test

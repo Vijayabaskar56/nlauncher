@@ -88,6 +88,10 @@ object V2Spacing {
     val chipHeight = 36.dp
     val keyHeight = 42.dp
     val menuItemHeight = 52.dp
+    val overflowMenuWidth = 240.dp
+    val overflowMenuGap = 6.dp
+    val overflowMenuAnchorGap = 8.dp
+    val overflowMenuMargin = 16.dp
     val doneHeight = 52.dp
     val sectionRowHeight = 30.dp
     val sectionPadding = 14.dp

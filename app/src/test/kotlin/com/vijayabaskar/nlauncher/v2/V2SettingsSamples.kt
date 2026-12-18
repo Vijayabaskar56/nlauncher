@@ -338,6 +338,8 @@ private fun SearchPage(dark: Boolean) {
             onLearnFromUsageChange = {},
             onClearUsageHistory = {},
             showTitle = false,
+            allAppsLayout = settings.allAppsLayout,
+            onAllAppsLayoutChange = {},
         )
     }
 }

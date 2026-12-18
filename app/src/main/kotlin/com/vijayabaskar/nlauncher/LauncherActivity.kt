@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -37,6 +38,7 @@ import com.vijayabaskar.nlauncher.notifications.NotificationState
 import com.vijayabaskar.nlauncher.notifications.NotifyingApp
 import com.vijayabaskar.nlauncher.settings.AppOverride
 import com.vijayabaskar.nlauncher.settings.LauncherSettings
+import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.theme.LauncherMotion
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
@@ -57,6 +59,8 @@ import com.vijayabaskar.nlauncher.ui.SearchPanel
 import com.vijayabaskar.nlauncher.ui.SearchTagsScreenV2
 import com.vijayabaskar.nlauncher.ui.Surface
 import com.vijayabaskar.nlauncher.ui.appIsOnHome
+import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
+import com.vijayabaskar.nlauncher.ui.components.V2OverflowAction
 import com.vijayabaskar.nlauncher.ui.gridIconSizeDp
 import com.vijayabaskar.nlauncher.ui.home.HomeIcons
 import com.vijayabaskar.nlauncher.ui.home.HomeScreen
@@ -125,6 +129,10 @@ class LauncherActivity : ComponentActivity() {
                             hiddenApps = rememberHiddenApps(viewModel, settings),
                             backup = backupController.ui(),
                             onSearchSettings = viewModel::openSearchFromSettings,
+                            onOpenHome = viewModel::openHomeFromSettings,
+                            onOpenAllApps = viewModel::openAllAppsFromSettings,
+                            onOpenWallpaper = viewModel::openWallpaper,
+                            onOpenTags = viewModel::openTagsFromSettings,
                         )
                     } else {
                         val searchFromTop = viewModel.searchFromTop
@@ -327,6 +335,14 @@ private fun HomeSurface(viewModel: LauncherViewModel, settings: LauncherSettings
         onOpenSettings = { section -> viewModel.openSettings(section) },
         onDeleteWidget = { appWidgetId -> host?.deleteWidget(appWidgetId) },
         onOpenWallpaper = viewModel::openWallpaper,
+        onOpenAllApps = {
+            viewModel.openSearch()
+            viewModel.openAllApps()
+        },
+        onOpenTags = {
+            viewModel.openSearch()
+            viewModel.openTags()
+        },
         shortcutsFor = { app ->
             shortcuts.filter { shortcut ->
                 shortcut.packageName == app.component.packageName && shortcut.userSerial == app.userSerial
@@ -372,6 +388,20 @@ private fun Launcher(viewModel: LauncherViewModel, settings: LauncherSettings) {
     val badges by NotificationState.badges.collectAsStateWithLifecycle()
     val showBadges = settings.home.showBadges
     val badgeCount: (LauncherResult) -> Int = { result -> if (showBadges) badges.countFor(result) else 0 }
+    val settingsLabel = stringResource(R.string.launcher_settings)
+    val allAppsLabel = stringResource(R.string.launcher_title_all_apps)
+    val wallpaperLabel = stringResource(R.string.home_edit_wallpaper)
+    val hiddenAppsLabel = stringResource(R.string.hidden_apps_title)
+    val tagsLabel = stringResource(R.string.launcher_tags)
+    val settingsAction = V2OverflowAction(settingsLabel, V2Glyphs.Settings) { viewModel.openSettings() }
+    val allAppsAction = V2OverflowAction(allAppsLabel, V2Glyphs.Grid) { viewModel.openAllApps() }
+    val wallpaperAction = V2OverflowAction(wallpaperLabel, V2Glyphs.Gallery) { viewModel.openWallpaper() }
+    val hiddenAppsAction = V2OverflowAction(hiddenAppsLabel, V2Glyphs.Labels) {
+        viewModel.openSettings(LauncherSettingsSection.Apps)
+    }
+    val tagsAction = V2OverflowAction(tagsLabel, V2Glyphs.Tag) { viewModel.openTags() }
+    val searchOverflowActions = listOf(settingsAction, allAppsAction, wallpaperAction, hiddenAppsAction, tagsAction)
+    val allAppsOverflowActions = listOf(settingsAction, wallpaperAction, hiddenAppsAction, tagsAction)
 
     when (viewModel.searchPanel) {
         SearchPanel.Search -> LauncherScreen(
@@ -386,6 +416,9 @@ private fun Launcher(viewModel: LauncherViewModel, settings: LauncherSettings) {
             onClose = viewModel::closeSearch,
             badgeCount = badgeCount,
             onOpenAllApps = viewModel::openAllApps,
+            onOpenWallpaper = viewModel::openWallpaper,
+            onOpenHiddenApps = { viewModel.openSettings(LauncherSettingsSection.Apps) },
+            onOpenTags = viewModel::openTags,
         )
         SearchPanel.AllApps -> {
             val apps by viewModel.apps.collectAsStateWithLifecycle()
@@ -404,6 +437,8 @@ private fun Launcher(viewModel: LauncherViewModel, settings: LauncherSettings) {
                 onEditTags = viewModel::openTags,
                 onOpenSettings = { viewModel.openSettings() },
                 onOpenSearch = viewModel::closeSearchPanel,
+                layout = settings.allAppsLayout,
+                overflowActions = allAppsOverflowActions,
             )
         }
         SearchPanel.Tags -> {
@@ -431,6 +466,7 @@ private fun Launcher(viewModel: LauncherViewModel, settings: LauncherSettings) {
                     viewModel.onQueryChange(typed)
                     if (typed.isNotEmpty()) viewModel.closeSearchPanel()
                 },
+                overflowActions = searchOverflowActions,
             )
         }
     }
