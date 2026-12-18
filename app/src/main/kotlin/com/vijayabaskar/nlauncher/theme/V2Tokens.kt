@@ -51,6 +51,7 @@ object V2Spacing {
     val pageGlyph = 22.dp
     val backButton = 40.dp
     val backGlyph = 17.dp
+    val backTitleGap = 2.dp
     val sectionLabelInset = 18.dp
     val sectionRowPageHeight = 34.dp
     val accentSwatch = 32.dp

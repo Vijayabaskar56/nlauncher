@@ -35,7 +35,7 @@ import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Radii
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 
-/** The page surface's circular back button: 40 dp white tile with a 17 dp arrow. */
+/** The page surface's circular back button: 40 dp white tile with a 17 dp arrow, 48 dp touch target. */
 @Composable
 fun V2BackButton(
     onClick: () -> Unit,
@@ -45,9 +45,7 @@ fun V2BackButton(
     val colors = LauncherTheme.colors
     Box(
         modifier = modifier
-            .size(V2Spacing.backButton)
-            .clip(LauncherTheme.shapes.pill)
-            .background(colors.tile)
+            .size(V2Spacing.touchTarget)
             .clickable(role = Role.Button, onClick = onClick)
             .then(
                 if (contentDescription.isNotEmpty()) {
@@ -58,11 +56,19 @@ fun V2BackButton(
             ),
         contentAlignment = Alignment.Center,
     ) {
-        V2Icon(V2Glyphs.ArrowLeft, V2Spacing.backGlyph, colors.text)
+        Box(
+            modifier = Modifier
+                .size(V2Spacing.backButton)
+                .clip(LauncherTheme.shapes.pill)
+                .background(colors.tile, LauncherTheme.shapes.pill),
+            contentAlignment = Alignment.Center,
+        ) {
+            V2Icon(V2Glyphs.ArrowLeft, V2Spacing.backGlyph, colors.text)
+        }
     }
 }
 
-/** A settings subpage's header: back button, 10 dp gap, then the serif page title. */
+/** A settings subpage's header: back button, a 10 dp visual gap, then the serif page title. */
 @Composable
 fun V2PageHeader(
     title: String,
@@ -72,8 +78,15 @@ fun V2PageHeader(
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
         if (onBack != null) {
-            V2BackButton(onClick = onBack, contentDescription = backDescription)
-            Spacer(Modifier.height(V2Spacing.pageTitleGap))
+            val touchOverhang = (V2Spacing.touchTarget - V2Spacing.backButton) / 2
+            Box(Modifier.height(V2Spacing.touchTarget)) {
+                V2BackButton(
+                    onClick = onBack,
+                    contentDescription = backDescription,
+                    modifier = Modifier.offset(x = -touchOverhang, y = -touchOverhang),
+                )
+            }
+            Spacer(Modifier.height(V2Spacing.backTitleGap))
         }
         V2PageTitle(
             title = title,
