@@ -250,7 +250,11 @@ fun V2SettingsGesturesLight() = GesturesPage(dark = false)
 fun V2SettingsGesturesDark() = GesturesPage(dark = true)
 
 @Composable
-private fun SearchPage(dark: Boolean) {
+private fun SearchPage(
+    dark: Boolean,
+    providers: List<Pair<com.vijayabaskar.nlauncher.search.SearchProviderId, com.vijayabaskar.nlauncher.search.ProviderState>> = emptyList(),
+    onlineResults: Boolean = false,
+) {
     val settings = LauncherSettings()
     ProductionSubPage(
         dark = dark,
@@ -267,6 +271,8 @@ private fun SearchPage(dark: Boolean) {
             showTitle = false,
             allAppsLayout = settings.allAppsLayout,
             onAllAppsLayoutChange = {},
+            providers = providers,
+            onlineResults = onlineResults,
         )
     }
 }
@@ -276,6 +282,24 @@ fun V2SettingsSearchLight() = SearchPage(dark = false)
 
 @Composable
 fun V2SettingsSearchDark() = SearchPage(dark = true)
+
+/** Every provider, in the states a user meets: one waiting for access, one off, the rest ready. */
+private fun providerRows(onlineResults: Boolean): List<Pair<com.vijayabaskar.nlauncher.search.SearchProviderId, com.vijayabaskar.nlauncher.search.ProviderState>> {
+    val granted = setOf(com.vijayabaskar.nlauncher.search.RequiredAccess.Calendar, com.vijayabaskar.nlauncher.search.RequiredAccess.Media)
+    val off = setOf(com.vijayabaskar.nlauncher.search.SearchProviderId.Files, com.vijayabaskar.nlauncher.search.SearchProviderId.Currency)
+    return com.vijayabaskar.nlauncher.search.SearchProviderId.entries.map { id ->
+        id to com.vijayabaskar.nlauncher.search.providerState(id, enabled = id !in off, onlineResults = onlineResults, granted = granted)
+    }
+}
+
+@Composable
+fun V2SettingsSearchProvidersLight() = SearchPage(dark = false, providers = providerRows(onlineResults = false))
+
+@Composable
+fun V2SettingsSearchProvidersDark() = SearchPage(dark = true, providers = providerRows(onlineResults = false))
+
+@Composable
+fun V2SettingsSearchProvidersOnlineDark() = SearchPage(dark = true, providers = providerRows(onlineResults = true), onlineResults = true)
 
 @Composable
 private fun WidgetsPage(dark: Boolean) {

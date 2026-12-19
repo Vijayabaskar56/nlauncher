@@ -1,22 +1,46 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
 import com.vijayabaskar.nlauncher.ui.SettingRow
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.commands.SearchEngine
 import com.vijayabaskar.nlauncher.commands.defaultSearchEngines
+import com.vijayabaskar.nlauncher.search.ProviderState
+import com.vijayabaskar.nlauncher.search.RequiredAccess
+import com.vijayabaskar.nlauncher.search.SearchProviderId
+import com.vijayabaskar.nlauncher.search.providerState
+import com.vijayabaskar.nlauncher.settings.LauncherSettings
+import com.vijayabaskar.nlauncher.system.Permissions
+import com.vijayabaskar.nlauncher.ui.providerRegistry
+import com.vijayabaskar.nlauncher.ui.rememberAccessRequester
 import com.vijayabaskar.nlauncher.settings.AllAppsLayout
 import com.vijayabaskar.nlauncher.settings.AppListOrder
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Spacing
+import com.vijayabaskar.nlauncher.ui.accessTitle
+import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
+import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 
-/** The engine an unprefixed web search uses, how the app list is ordered and how usage is learned. */
+/**
+ * The engine an unprefixed web search uses, how the app list is ordered and how usage is learned,
+ * then a card per kind of source: a switch per registered provider with what it still needs, and
+ * for online ones the online-results switch that gates them all.
+ */
 @Composable
 internal fun SearchSection(
     searchEngine: SearchEngine,
@@ -29,6 +53,12 @@ internal fun SearchSection(
     showTitle: Boolean = true,
     allAppsLayout: AllAppsLayout = AllAppsLayout.List,
     onAllAppsLayoutChange: (AllAppsLayout) -> Unit = {},
+    /** Each registered provider and where it stands, in the order to list them. */
+    providers: List<Pair<SearchProviderId, ProviderState>> = emptyList(),
+    onlineResults: Boolean = false,
+    onProviderEnabledChange: (SearchProviderId, Boolean) -> Unit = { _, _ -> },
+    onOnlineResultsChange: (Boolean) -> Unit = {},
+    onAllowAccess: (RequiredAccess) -> Unit = {},
 ) {
     var isChoosing by rememberSaveable { mutableStateOf(false) }
     var isConfirmingClear by rememberSaveable { mutableStateOf(false) }
@@ -77,6 +107,33 @@ internal fun SearchSection(
         )
     }
 
+    val (online, local) = providers.partition { (id, _) -> id.online }
+    if (local.isNotEmpty()) {
+        SettingsSectionLabel(title = stringResource(R.string.settings_search_sources))
+        SettingsCard {
+            local.forEachIndexed { index, (id, state) ->
+                if (index > 0) SettingsDivider()
+                ProviderRow(id = id, state = state, onEnabledChange = onProviderEnabledChange, onAllowAccess = onAllowAccess)
+            }
+        }
+    }
+    if (online.isNotEmpty()) {
+        SettingsSectionLabel(title = stringResource(R.string.settings_search_online))
+        SettingsCard {
+            SwitchRow(
+                label = stringResource(R.string.settings_online_results),
+                description = stringResource(R.string.settings_online_results_description),
+                checked = onlineResults,
+                onCheckedChange = onOnlineResultsChange,
+                leading = { SettingsRowIcon(SettingRow.OnlineResults) },
+            )
+            online.forEach { (id, state) ->
+                SettingsDivider()
+                ProviderRow(id = id, state = state, onEnabledChange = onProviderEnabledChange, onAllowAccess = onAllowAccess)
+            }
+        }
+    }
+
     if (isChoosing) {
         SearchEngineDialog(
             selected = searchEngine,
@@ -101,6 +158,43 @@ internal fun SearchSection(
             onDismiss = { isConfirmingClear = false },
         )
     }
+}
+
+/**
+ * The Search page's content from the stored settings: [SearchSection] with a row for each
+ * registered provider, its permission state read live, and Allow wired to the system dialog.
+ */
+@Composable
+internal fun SearchSettingsContent(
+    settings: LauncherSettings,
+    onSettingsChange: (transform: (LauncherSettings) -> LauncherSettings) -> Unit,
+    onClearUsageHistory: () -> Unit,
+) {
+    val context = LocalContext.current
+    val permissions = remember(context) { Permissions.getInstance(context) }
+    val granted by permissions.granted.collectAsState()
+    val requestAccess = rememberAccessRequester()
+    val providers = providerRegistry.map { registration ->
+        val id = registration.id
+        id to providerState(id, settings.isProviderEnabled(id), settings.onlineResults, granted)
+    }
+    SearchSection(
+        searchEngine = settings.searchEngine,
+        appListOrder = settings.appListOrder,
+        learnFromUsage = settings.learnFromUsage,
+        onSearchEngineChange = { engine -> onSettingsChange { current -> current.copy(searchEngine = engine) } },
+        onAppListOrderChange = { order -> onSettingsChange { current -> current.copy(appListOrder = order) } },
+        onLearnFromUsageChange = { learn -> onSettingsChange { current -> current.copy(learnFromUsage = learn) } },
+        onClearUsageHistory = onClearUsageHistory,
+        showTitle = false,
+        allAppsLayout = settings.allAppsLayout,
+        onAllAppsLayoutChange = { layout -> onSettingsChange { current -> current.copy(allAppsLayout = layout) } },
+        providers = providers,
+        onlineResults = settings.onlineResults,
+        onProviderEnabledChange = { id, enabled -> onSettingsChange { current -> current.withProviderEnabled(id, enabled) } },
+        onOnlineResultsChange = { online -> onSettingsChange { current -> current.copy(onlineResults = online) } },
+        onAllowAccess = requestAccess,
+    )
 }
 
 @Composable
@@ -149,4 +243,86 @@ private fun SearchEngineDialog(
             }
         },
     )
+}
+
+/**
+ * One provider's switch. Its second line says what it searches, or what it still needs: access,
+ * with an Allow pill under it, or the online-results switch above.
+ */
+@Composable
+private fun ProviderRow(
+    id: SearchProviderId,
+    state: ProviderState,
+    onEnabledChange: (SearchProviderId, Boolean) -> Unit,
+    onAllowAccess: (RequiredAccess) -> Unit,
+) {
+    val description = when (state) {
+        is ProviderState.NeedsAccess -> stringResource(R.string.settings_provider_needs_access)
+        ProviderState.NeedsOnline -> stringResource(R.string.settings_provider_needs_online)
+        ProviderState.Ready, ProviderState.Off -> stringResource(providerDescription(id))
+    }
+    val label = stringResource(providerLabel(id))
+    // Dimmed, not disabled: the user can still choose it now, for when online results go on.
+    val waiting = state == ProviderState.NeedsOnline
+    Column(modifier = Modifier.fillMaxWidth().alpha(if (waiting) WAITING_ALPHA else 1f)) {
+        V2SettingsRow(
+            title = label,
+            subtitle = description,
+            trailing = V2SettingsTrailing.Switch,
+            checked = state != ProviderState.Off,
+            onCheckedChange = { enabled -> onEnabledChange(id, enabled) },
+            leading = { SettingsRowIcon(providerRow(id)) },
+            attention = state is ProviderState.NeedsAccess,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (state is ProviderState.NeedsAccess) {
+            val accessTitle = stringResource(accessTitle(state.access))
+            NamedActionButton(
+                label = stringResource(R.string.access_allow),
+                spokenLabel = accessTitle,
+                onClick = { onAllowAccess(state.access) },
+                compact = true,
+                modifier = Modifier.padding(start = AllowInset, bottom = V2Spacing.pageNotePadding),
+            )
+        }
+    }
+}
+
+/** A provider waiting for the online switch; lighter than a disabled row, so its hint still reads. */
+private const val WAITING_ALPHA = 0.5f
+
+/** Lines the Allow pill up with the row's label, past its glyph. */
+private val AllowInset = V2Spacing.pageRowPadding + V2Spacing.pageGlyph + V2Spacing.pageRowGap
+
+private fun providerRow(id: SearchProviderId): SettingRow = when (id) {
+    SearchProviderId.Contacts -> SettingRow.ContactsSearch
+    SearchProviderId.Calendar -> SettingRow.CalendarSearch
+    SearchProviderId.Files -> SettingRow.FilesSearch
+    SearchProviderId.QuickActions -> SettingRow.QuickActions
+    SearchProviderId.Wikipedia -> SettingRow.WikipediaSearch
+    SearchProviderId.Websites -> SettingRow.WebsitePreviews
+    SearchProviderId.Currency -> SettingRow.CurrencyRates
+    SearchProviderId.Places -> SettingRow.PlacesSearch
+}
+
+private fun providerLabel(id: SearchProviderId): Int = when (id) {
+    SearchProviderId.Contacts -> R.string.settings_provider_contacts
+    SearchProviderId.Calendar -> R.string.settings_provider_calendar
+    SearchProviderId.Files -> R.string.settings_provider_files
+    SearchProviderId.QuickActions -> R.string.settings_provider_quick_actions
+    SearchProviderId.Wikipedia -> R.string.settings_provider_wikipedia
+    SearchProviderId.Websites -> R.string.settings_provider_websites
+    SearchProviderId.Currency -> R.string.settings_provider_currency
+    SearchProviderId.Places -> R.string.settings_provider_places
+}
+
+private fun providerDescription(id: SearchProviderId): Int = when (id) {
+    SearchProviderId.Contacts -> R.string.settings_provider_contacts_description
+    SearchProviderId.Calendar -> R.string.settings_provider_calendar_description
+    SearchProviderId.Files -> R.string.settings_provider_files_description
+    SearchProviderId.QuickActions -> R.string.settings_provider_quick_actions_description
+    SearchProviderId.Wikipedia -> R.string.settings_provider_wikipedia_description
+    SearchProviderId.Websites -> R.string.settings_provider_websites_description
+    SearchProviderId.Currency -> R.string.settings_provider_currency_description
+    SearchProviderId.Places -> R.string.settings_provider_places_description
 }

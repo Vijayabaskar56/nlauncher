@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Search results from providers: contacts, calendar, files, online sources and quick actions. -->
+    <string name="system_action_unavailable">No app on this phone can do that</string>
+
+    <string name="launcher_kind_contact">Contact</string>
+    <string name="launcher_kind_event">Event</string>
+    <string name="launcher_kind_file">File</string>
+    <string name="launcher_kind_article">Article</string>
+    <string name="launcher_kind_website">Website</string>
+    <string name="launcher_kind_place">Place</string>
+
+    <string name="launcher_section_actions">Actions</string>
+    <string name="launcher_section_contacts">Contacts</string>
+    <string name="launcher_section_events">Calendar</string>
+    <string name="launcher_section_files">Files</string>
+    <string name="launcher_section_places">Places</string>
+    <string name="launcher_section_articles">Articles</string>
+    <string name="launcher_section_websites">Websites</string>
+
+    <string name="quick_action_call">Call</string>
+    <string name="quick_action_message">Message</string>
+    <string name="quick_action_email">Email</string>
+    <string name="quick_action_add_contact">Add to contacts</string>
+    <string name="quick_action_set_alarm">Set alarm</string>
+    <string name="quick_action_start_timer">Start timer</string>
+    <string name="quick_action_schedule_event">New event</string>
+    <string name="quick_action_show_on_map">Show on map</string>
+    <string name="quick_action_share">Share</string>
+    <!-- What Enter or a tap does with a quick action row, such as "Call 555 0100". -->
+    <string name="quick_action_description">%1$s %2$s</string>
+
+    <!-- The row a search section shows until the user grants what its provider needs. -->
+    <string name="access_contacts_title">Allow access to contacts</string>
+    <string name="access_calendar_title">Allow access to your calendar</string>
+    <string name="access_media_title">Allow access to files</string>
+    <string name="access_location_title">Allow access to your location</string>
+    <string name="access_contacts_reason">To find people as you type</string>
+    <string name="access_calendar_reason">To find events as you type</string>
+    <string name="access_media_reason">To find photos, videos and music</string>
+    <string name="access_location_reason">To find places near you</string>
+    <string name="access_allow">Allow</string>
+    <string name="access_allow_description">%1$s. %2$s</string>
+
+    <!-- Settings, Search page: which sources search reads. -->
+    <string name="settings_search_sources">On this phone</string>
+    <string name="settings_search_online">Online</string>
+    <string name="settings_provider_contacts">Contacts</string>
+    <string name="settings_provider_calendar">Calendar</string>
+    <string name="settings_provider_files">Files</string>
+    <string name="settings_provider_quick_actions">Quick actions</string>
+    <string name="settings_provider_wikipedia">Wikipedia</string>
+    <string name="settings_provider_websites">Website previews</string>
+    <string name="settings_provider_currency">Currency rates</string>
+    <string name="settings_provider_places">Places</string>
+    <string name="settings_provider_contacts_description">Names, numbers and email addresses</string>
+    <string name="settings_provider_calendar_description">Events in the weeks around today</string>
+    <string name="settings_provider_files_description">Photos, videos, music and downloads</string>
+    <string name="settings_provider_quick_actions_description">Call, message or set an alarm from what you type</string>
+    <string name="settings_provider_wikipedia_description">A summary of the article your search names</string>
+    <string name="settings_provider_websites_description">The title of a site you type</string>
+    <string name="settings_provider_currency_description">Daily exchange rates for conversions</string>
+    <string name="settings_provider_places_description">Shops, stops and sights near you</string>
+    <string name="settings_provider_needs_access">Needs access. Tap Allow to grant it</string>
+    <string name="settings_provider_needs_online">Turn on online results to use it</string>
+    <string name="settings_online_results">Online results</string>
+    <string name="settings_online_results_description">Sends what you type to the sources below. Off until you turn it on</string>
+</resources>

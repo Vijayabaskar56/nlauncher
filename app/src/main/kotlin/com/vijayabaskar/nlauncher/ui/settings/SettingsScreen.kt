@@ -381,18 +381,7 @@ fun SettingsScreen(
                 onBack = ::goUp,
                 modifier = Modifier.fillMaxSize(),
             ) {
-                SearchSection(
-                    searchEngine = settings.searchEngine,
-                    appListOrder = settings.appListOrder,
-                    learnFromUsage = settings.learnFromUsage,
-                    onSearchEngineChange = { engine -> onSettingsChange { current -> current.copy(searchEngine = engine) } },
-                    onAppListOrderChange = { order -> onSettingsChange { current -> current.copy(appListOrder = order) } },
-                    onLearnFromUsageChange = { learn -> onSettingsChange { current -> current.copy(learnFromUsage = learn) } },
-                    onClearUsageHistory = onClearUsageHistory,
-                    showTitle = false,
-                    allAppsLayout = settings.allAppsLayout,
-                    onAllAppsLayoutChange = { layout -> onSettingsChange { current -> current.copy(allAppsLayout = layout) } },
-                )
+                SearchSettingsContent(settings = settings, onSettingsChange = onSettingsChange, onClearUsageHistory = onClearUsageHistory)
             }
             SettingsPage.Gestures -> SettingsSectionPage(
                 title = stringResource(R.string.settings_section_gestures),

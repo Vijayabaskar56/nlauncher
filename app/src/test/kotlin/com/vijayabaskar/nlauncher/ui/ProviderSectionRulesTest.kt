@@ -1,0 +1,147 @@
+package com.vijayabaskar.nlauncher.ui
+
+import com.vijayabaskar.nlauncher.commands.Calculation
+import com.vijayabaskar.nlauncher.commands.QuickAction
+import com.vijayabaskar.nlauncher.commands.WebSearch
+import com.vijayabaskar.nlauncher.search.ContactItem
+import com.vijayabaskar.nlauncher.search.FileItem
+import com.vijayabaskar.nlauncher.search.ProviderOutput
+import com.vijayabaskar.nlauncher.search.ProviderState
+import com.vijayabaskar.nlauncher.search.RequiredAccess
+import com.vijayabaskar.nlauncher.search.SearchCandidate
+import com.vijayabaskar.nlauncher.search.SearchProviderId
+import com.vijayabaskar.nlauncher.search.UsageHistory
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ProviderSectionRulesTest {
+    private fun contact(key: String, name: String) = ContactResult(ContactItem(lookupKey = key, lookupUri = "content://contacts/$key", name = name))
+    private val maya = contact("k1", "Maya Patel")
+    private val mark = contact("k2", "Mark Ruiz")
+    private val photo = FileResult(FileItem(contentUri = "content://media/1", name = "maya.jpg"))
+    private val call = QuickActionResult(QuickAction.Call("555 0100"), display = "555 0100")
+
+    private fun sections(
+        states: Map<SearchProviderId, ProviderState>,
+        answers: Map<SearchProviderId, ProviderOutput<LauncherResult>> = emptyMap(),
+        query: String = "ma",
+        hidden: Set<String> = emptySet(),
+    ) = providerSections(query, states, answers, UsageHistory(), hidden, nowMs = 0)
+
+    @Test
+    fun aProviderWaitingForAccessShowsOneRowThatAsks() {
+        val result = sections(mapOf(SearchProviderId.Contacts to ProviderState.NeedsAccess(RequiredAccess.Contacts)))
+        assertEquals(
+            listOf(ResultSection(ResultSectionKind.Contacts, listOf(AccessResult(SearchProviderId.Contacts, RequiredAccess.Contacts)))),
+            result,
+        )
+    }
+
+    @Test
+    fun providersSwitchedOffOrWaitingForOnlineShowNothing() {
+        val result = sections(
+            mapOf(SearchProviderId.Contacts to ProviderState.Off, SearchProviderId.Wikipedia to ProviderState.NeedsOnline),
+            answers = mapOf(SearchProviderId.Contacts to ProviderOutput.Ranked(listOf(maya))),
+        )
+        assertEquals(emptyList<ResultSection>(), result)
+    }
+
+    @Test
+    fun candidatesAreMatchedAndHighlightedLikeApps() {
+        val candidates = listOf(maya, mark, contact("k3", "Zoe")).map { result ->
+            SearchCandidate<LauncherResult>(item = result, id = result.id, label = result.title)
+        }
+        val result = sections(
+            mapOf(SearchProviderId.Contacts to ProviderState.Ready),
+            answers = mapOf(SearchProviderId.Contacts to ProviderOutput.Candidates(candidates)),
+            query = "may",
+        )
+        val rows = result.single().results
+        assertEquals(listOf(maya.id), rows.map(LauncherResult::id))
+        assertEquals(listOf(0..2), rows.single().titleHighlights)
+    }
+
+    @Test
+    fun rankedResultsKeepTheProvidersOrderAndSectionsFollowListOrder() {
+        val result = sections(
+            mapOf(
+                SearchProviderId.Files to ProviderState.Ready,
+                SearchProviderId.Contacts to ProviderState.Ready,
+                SearchProviderId.QuickActions to ProviderState.Ready,
+            ),
+            answers = mapOf(
+                SearchProviderId.Files to ProviderOutput.Ranked(listOf(photo)),
+                SearchProviderId.Contacts to ProviderOutput.Ranked(listOf(mark, maya)),
+                SearchProviderId.QuickActions to ProviderOutput.Ranked(listOf(call)),
+            ),
+        )
+        assertEquals(listOf(ResultSectionKind.QuickActions, ResultSectionKind.Contacts, ResultSectionKind.Files), result.map(ResultSection::kind))
+        assertEquals(listOf(mark, maya), result[1].results)
+    }
+
+    @Test
+    fun hiddenResultsAreLeftOut() {
+        val result = sections(
+            mapOf(SearchProviderId.Contacts to ProviderState.Ready),
+            answers = mapOf(SearchProviderId.Contacts to ProviderOutput.Ranked(listOf(maya, mark))),
+            hidden = setOf(maya.key.serialized),
+        )
+        assertEquals(listOf(mark), result.single().results)
+    }
+
+    @Test
+    fun aBlankQueryAddsNothingEvenWhileAccessIsMissing() {
+        val result = sections(mapOf(SearchProviderId.Contacts to ProviderState.NeedsAccess(RequiredAccess.Contacts)), query = " ")
+        assertEquals(emptyList<ResultSection>(), result)
+    }
+
+    @Test
+    fun providerSectionsSitAfterTheMatchesSoEnterStillOpensAnApp() {
+        val apps = ResultSection(ResultSectionKind.Results, listOf(maya))
+        val web = ResultSection(ResultSectionKind.Web, listOf(CommandResult(WebSearch("Google", "ma", "https://g/?q=ma"))))
+        val contacts = ResultSection(ResultSectionKind.Contacts, listOf(mark))
+
+        val merged = mergeProviderSections(listOf(apps, web), listOf(contacts))
+
+        assertEquals(listOf(ResultSectionKind.Results, ResultSectionKind.Contacts, ResultSectionKind.Web), merged.map(ResultSection::kind))
+    }
+
+    @Test
+    fun aCalculatorAnswerKeepsItsPlaceOverAProviders() {
+        val calculator = ResultSection(ResultSectionKind.Answer, listOf(CommandResult(Calculation("1 + 1", "2"))))
+        val currency = ResultSection(ResultSectionKind.Answer, listOf(CommandResult(Calculation("1 EUR", "1.08 USD"))))
+
+        assertEquals(listOf(calculator), mergeProviderSections(listOf(calculator), listOf(currency)))
+        assertEquals(listOf(currency), mergeProviderSections(emptyList(), listOf(currency)))
+    }
+
+    @Test
+    fun theBrowseViewOfABlankFieldGetsNoProviderSections() {
+        val browse = listOf(ResultSection(ResultSectionKind.Applications, listOf(maya)))
+        assertEquals(browse, mergeProviderSections(browse, listOf(ResultSection(ResultSectionKind.Contacts, listOf(mark)))))
+    }
+
+    @Test
+    fun enterSkipsASectionThatOnlyAsksForAccess() {
+        val search = CommandResult(WebSearch("Google", "zq", "https://g/?q=zq"))
+        val sections = listOf(
+            ResultSection(ResultSectionKind.Contacts, listOf(AccessResult(SearchProviderId.Contacts, RequiredAccess.Contacts))),
+            ResultSection(ResultSectionKind.Web, listOf(search)),
+        )
+        assertEquals(listOf(search), enterCandidates(sections))
+    }
+
+    @Test
+    fun enterTakesTheFirstSectionsRowsWhenThereIsSomethingToOpen() {
+        val sections = listOf(ResultSection(ResultSectionKind.Results, listOf(maya)), ResultSection(ResultSectionKind.Contacts, listOf(mark)))
+        assertEquals(listOf(maya), enterCandidates(sections))
+        assertEquals(emptyList<LauncherResult>(), enterCandidates(emptyList()))
+    }
+
+    @Test
+    fun everyProviderHasASectionTheTypedListDraws() {
+        val drawn = ResultSectionKind.entries.toSet() - BrowseKinds
+        assertTrue(SearchProviderId.entries.all { id -> sectionKindFor(id) in drawn })
+    }
+}

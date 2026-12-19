@@ -359,6 +359,29 @@ rows 52 dp (73 with a subtitle), search pill 56, switch 40 x 28 with a 24 dp thu
 cap 13 dp (18 sp), subtitles and section labels cap 10 dp (14 sp), dot titles cap 25 dp on the main
 page and 22 dp on subpages. Nothing's Home follows light mode (white circles); ours stays dark.
 
+### Batch 1, foundation
+
+- Apps, shortcuts and settings stay on the one `search()` call in `ui/LauncherViewModel.kt`. They are ranked against each other in one tested call, and splitting them into providers would change that ranking. Only the new kinds go through `search/SearchProvider.kt`.
+- The provider list is `providerRegistry` in `ui/SearchProviders.kt`, not a list inside the view model. A batch adds its provider in one line, and Settings lists providers without the view model. It is empty for now, so neither Search nor Settings offers a source with nothing behind it.
+- Provider sections come after the app matches, in the order Answer, Results, QuickActions, Contacts, Events, Files, Places, Articles, Websites, Web (`ResultSectionKind`). Enter still opens the top app, and an access row is never the Enter target.
+- While a provider searches a new query, its answer to the previous query stays, so sections do not blink on each keystroke. A provider that fails, times out or is no longer asked loses its section. Online providers wait for a 300 ms pause in typing and time out after 4 s; local providers time out after 1.5 s.
+- One `onlineResults` switch, off by default, gates every online provider. Each online provider's own switch defaults on, so turning online results on enables them all, and the user can turn single ones off. Their rows dim while the gate is off.
+- Provider switches are stored as overrides only, like gestures (`withProviderEnabled`), so a later change of default reaches users who never touched the switch.
+- `ResultKey` is stored as `"1:<kind>:<value>"`. The value is the rest of the string, so it may contain `:`. An app's value is `InstalledApp.id` unchanged, so usage history and app marks line up. Settings keep keys as text, so a key written by a newer build survives a round trip.
+- `resultTags`, `favoriteResults` and `hiddenResults` sit beside `appTags`, `favoriteApps` and `hiddenApps`; batch 5 migrates the app fields. `hiddenResults` already filters provider rows.
+- A built-in widget's kind is stored in `PlacedWidget.provider` as `nlauncher:builtin:<kind>`, with a negative id the launcher picks (`nextBuiltinId`). The placed-widget format does not change, and Home keeps keying every item by id. `reconcileWidgets` skips built-ins. An older build that restores a backup with built-ins drops them, because its reconciler sees a provider that is not installed.
+- The new gesture slots are `EdgeSwipeLeft` and `EdgeSwipeRight`, not `SwipeLeft` and `SwipeRight`. Old builds stored gestures under those names, and those values must stay dropped. The new slots (with `HomeButton`) and actions (`PowerMenu`, `Recents`, `LaunchResult`, `WidgetPanel`) are stored but hidden from Home and Settings (`readyGestures`, `readyGestureActions`) until batch 7 makes them run.
+- Access is asked for only when the user taps the access row in Search or the Allow pill in Settings; Enter never asks, and passes to the next section. Once Android stops showing its dialog (it asked the launcher to explain once, and no longer does), the tap opens the app's settings page instead; a dialog dismissed without an answer is shown again. That flag lives in `shared_prefs/access_rationale_seen`, which the backup rules leave out on purpose: it describes this device.
+- A provider row's picture (a contact photo, a site icon) is loaded square and cropped to the round plate by the row, not the loader.
+- Files access counts as granted when any of `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO` or `READ_MEDIA_AUDIO` is granted. Android 14's partial photo access (`READ_MEDIA_VISUAL_USER_SELECTED`) is not requested.
+- The manifest follows the batch 1 task list. It leaves out `ACCESS_HIDDEN_PROFILES`, the `TileService`, `ASSIST` and pin-shortcut entries, which their batches add. The alarm permission is `com.android.alarm.permission.SET_ALARM`. The intent helpers start the intent and catch `ActivityNotFoundException`, so no `<queries>` entries are needed.
+- `res/xml/backup_rules.xml` and `data_extraction_rules.xml` are unchanged: every new setting lives in the DataStore document under `files/datastore/`.
+- `quickActions` stores the user's order. Kinds the user never ordered are appended on read (`effectiveQuickActions`), so a new kind reaches existing users. Quick-action rows are never remembered as picks.
+- User web engines use the existing `{terms}` placeholder. An engine without it, a name or an id is dropped when settings are read.
+- A long press on a provider row offers only Open for now (`ActionTargetKind.Found`). Tags, favourites and hiding arrive with batch 5.
+- Currency results go in the Answer section, and a calculator answer wins over them.
+- Website rows use the browser glyph, so they do not sit as a second globe beside the web search row.
+
 ### Process rules from the owner
 
 - A UI change is done only when its screenshot looks right on the emulator and on the owner's phone: readable,

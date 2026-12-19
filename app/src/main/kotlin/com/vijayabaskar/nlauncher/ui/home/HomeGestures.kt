@@ -362,4 +362,8 @@ internal fun gestureActionLabel(action: GestureAction): Int = when (action) {
     GestureAction.LockScreen -> R.string.gesture_action_lock_screen
     GestureAction.OpenSearch -> R.string.gesture_action_open_search
     GestureAction.HomeMenu -> R.string.gesture_action_home_menu
+    GestureAction.PowerMenu -> R.string.gesture_action_power_menu
+    GestureAction.Recents -> R.string.gesture_action_recents
+    GestureAction.LaunchResult -> R.string.gesture_action_launch_result
+    GestureAction.WidgetPanel -> R.string.gesture_action_widget_panel
 }

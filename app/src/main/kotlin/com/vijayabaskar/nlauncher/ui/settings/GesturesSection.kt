@@ -23,6 +23,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.home.gestureActionLabel
 import com.vijayabaskar.nlauncher.ui.home.gestureActionsOn
+import com.vijayabaskar.nlauncher.ui.home.readyGestures
 import com.vijayabaskar.nlauncher.ui.home.withGestureAction
 
 /** What each gesture on the launcher's screen does. */
@@ -49,7 +50,7 @@ internal fun GesturesSection(home: HomeSettings, onHomeChange: HomeChange, showT
             )
             SettingsDivider()
         }
-        HomeGesture.entries.forEachIndexed { index, gesture ->
+        readyGestures.forEachIndexed { index, gesture ->
             if (index > 0) SettingsDivider()
             NavigationRow(
                 label = stringResource(gestureLabel(gesture)),
@@ -113,6 +114,9 @@ private fun gestureRow(gesture: HomeGesture): SettingRow = when (gesture) {
     HomeGesture.SwipeUp -> SettingRow.SwipeUp
     HomeGesture.DoubleTap -> SettingRow.DoubleTap
     HomeGesture.LongPress -> SettingRow.LongPress
+    HomeGesture.EdgeSwipeLeft -> SettingRow.EdgeSwipeLeft
+    HomeGesture.EdgeSwipeRight -> SettingRow.EdgeSwipeRight
+    HomeGesture.HomeButton -> SettingRow.HomeButton
 }
 
 private fun gestureLabel(gesture: HomeGesture): Int = when (gesture) {
@@ -120,10 +124,16 @@ private fun gestureLabel(gesture: HomeGesture): Int = when (gesture) {
     HomeGesture.SwipeUp -> R.string.gesture_swipe_up
     HomeGesture.DoubleTap -> R.string.gesture_double_tap
     HomeGesture.LongPress -> R.string.gesture_long_press
+    HomeGesture.EdgeSwipeLeft -> R.string.gesture_swipe_left
+    HomeGesture.EdgeSwipeRight -> R.string.gesture_swipe_right
+    HomeGesture.HomeButton -> R.string.gesture_home_button
 }
 
 /** Where on the screen a gesture works, when that is not obvious from its name. */
 private fun gestureWhere(gesture: HomeGesture): Int? = when (gesture) {
     HomeGesture.PullDown, HomeGesture.SwipeUp -> R.string.gesture_pull_down_description
     HomeGesture.DoubleTap, HomeGesture.LongPress -> R.string.gesture_empty_space_description
+    HomeGesture.EdgeSwipeLeft -> R.string.gesture_swipe_left_description
+    HomeGesture.EdgeSwipeRight -> R.string.gesture_swipe_right_description
+    HomeGesture.HomeButton -> R.string.gesture_home_button_description
 }

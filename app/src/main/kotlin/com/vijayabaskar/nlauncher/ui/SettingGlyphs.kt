@@ -193,12 +193,24 @@ internal enum class SettingRow(val page: SettingsGlyphPage) {
     AllAppsLayout(SettingsGlyphPage.Search),
     LearnFromUsage(SettingsGlyphPage.Search),
     ClearUsage(SettingsGlyphPage.Search),
+    ContactsSearch(SettingsGlyphPage.Search),
+    CalendarSearch(SettingsGlyphPage.Search),
+    FilesSearch(SettingsGlyphPage.Search),
+    QuickActions(SettingsGlyphPage.Search),
+    OnlineResults(SettingsGlyphPage.Search),
+    WikipediaSearch(SettingsGlyphPage.Search),
+    WebsitePreviews(SettingsGlyphPage.Search),
+    CurrencyRates(SettingsGlyphPage.Search),
+    PlacesSearch(SettingsGlyphPage.Search),
 
     LockScreenAccess(SettingsGlyphPage.Gestures),
     PullDown(SettingsGlyphPage.Gestures),
     SwipeUp(SettingsGlyphPage.Gestures),
     DoubleTap(SettingsGlyphPage.Gestures),
     LongPress(SettingsGlyphPage.Gestures),
+    EdgeSwipeLeft(SettingsGlyphPage.Gestures),
+    EdgeSwipeRight(SettingsGlyphPage.Gestures),
+    HomeButton(SettingsGlyphPage.Gestures),
 
     AddWidget(SettingsGlyphPage.Widgets),
 
@@ -442,6 +454,53 @@ internal object SettingRowGlyphs {
         lineTo(15.5f, 7.5f)
     }
 
+    /** A fingertip drawn to the left. */
+    val SwipeLeft: ImageVector = v2Glyph("setting_swipe_left") {
+        circle(17.5f, 12f, 2.5f)
+        moveTo(15f, 12f)
+        lineTo(4f, 12f)
+        moveTo(7.5f, 8.5f)
+        lineTo(4f, 12f)
+        lineTo(7.5f, 15.5f)
+    }
+
+    /** A fingertip drawn to the right. */
+    val SwipeRight: ImageVector = v2Glyph("setting_swipe_right") {
+        circle(6.5f, 12f, 2.5f)
+        moveTo(9f, 12f)
+        lineTo(20f, 12f)
+        moveTo(16.5f, 8.5f)
+        lineTo(20f, 12f)
+        lineTo(16.5f, 15.5f)
+    }
+
+    /** A pill-shaped button with a dot: the Home button. */
+    val HomeButton: ImageVector = v2Glyph("setting_home_button") {
+        roundedRect(left = 3.5f, top = 8f, width = 17f, height = 8f, radius = 4f)
+        circle(12f, 12f, 1.5f)
+    }
+
+    /** A lightning bolt: something done straight from what was typed. */
+    val Bolt: ImageVector = v2Glyph("setting_bolt") {
+        moveTo(13.5f, 3f)
+        lineTo(6f, 13.5f)
+        lineTo(11.5f, 13.5f)
+        lineTo(10.5f, 21f)
+        lineTo(18f, 10.5f)
+        lineTo(12.5f, 10.5f)
+        close()
+    }
+
+    /** A browser window, its bar and three dots: a page from the web. */
+    val Browser: ImageVector = v2Glyph("setting_browser") {
+        roundedRect(left = 3.5f, top = 4.5f, width = 17f, height = 15f, radius = 2.5f)
+        moveTo(3.5f, 9f)
+        lineTo(20.5f, 9f)
+        dot(6.5f, 6.75f)
+        dot(9f, 6.75f)
+        dot(11.5f, 6.75f)
+    }
+
     /** A touch with two rings: two quick taps. */
     val DoubleTap: ImageVector = v2Glyph("setting_double_tap") {
         circle(12f, 12f, 2.5f)
@@ -531,11 +590,23 @@ internal object SettingRowGlyphs {
         SettingRow.AllAppsLayout -> AppsLayout
         SettingRow.LearnFromUsage -> V2Glyphs.Bulb
         SettingRow.ClearUsage -> Trash
+        SettingRow.ContactsSearch -> V2Glyphs.Contact
+        SettingRow.CalendarSearch -> V2Glyphs.Calendar
+        SettingRow.FilesSearch -> V2Glyphs.Folder
+        SettingRow.QuickActions -> Bolt
+        SettingRow.OnlineResults -> V2Glyphs.Cloud
+        SettingRow.WikipediaSearch -> V2Glyphs.Book
+        SettingRow.WebsitePreviews -> Browser
+        SettingRow.CurrencyRates -> V2Glyphs.Bank
+        SettingRow.PlacesSearch -> V2Glyphs.Map
         SettingRow.LockScreenAccess -> Lock
         SettingRow.PullDown -> SwipeDown
         SettingRow.SwipeUp -> SwipeUp
         SettingRow.DoubleTap -> DoubleTap
         SettingRow.LongPress -> LongPress
+        SettingRow.EdgeSwipeLeft -> SwipeLeft
+        SettingRow.EdgeSwipeRight -> SwipeRight
+        SettingRow.HomeButton -> HomeButton
         SettingRow.AddWidget -> V2Glyphs.Plus
         SettingRow.NotificationAccess -> V2Glyphs.ShieldCheck
         SettingRow.Badges -> Badge

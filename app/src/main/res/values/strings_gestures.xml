@@ -7,6 +7,12 @@
     <string name="gesture_swipe_up">Swipe up</string>
     <string name="gesture_double_tap">Double tap</string>
     <string name="gesture_long_press">Long press</string>
+    <string name="gesture_swipe_left">Swipe left</string>
+    <string name="gesture_swipe_right">Swipe right</string>
+    <string name="gesture_home_button">Home button</string>
+    <string name="gesture_swipe_left_description">On the last home page</string>
+    <string name="gesture_swipe_right_description">On the first home page</string>
+    <string name="gesture_home_button_description">While Home already shows its first page</string>
     <string name="gesture_empty_space_description">On empty space of a home page</string>
     <string name="gesture_action_none">Do nothing</string>
     <string name="gesture_action_notifications">Open notifications</string>
@@ -15,6 +21,10 @@
     <string name="gesture_action_lock_screen">Lock the screen</string>
     <string name="gesture_action_open_search">Open search</string>
     <string name="gesture_action_home_menu">Home menu</string>
+    <string name="gesture_action_power_menu">Open the power menu</string>
+    <string name="gesture_action_recents">Show recent apps</string>
+    <string name="gesture_action_launch_result">Open an app or result</string>
+    <string name="gesture_action_widget_panel">Open the widget panel</string>
     <string name="gesture_shade_unavailable">This phone does not let the launcher open notifications</string>
 
     <!-- Locking the screen goes through an accessibility service the user turns on -->

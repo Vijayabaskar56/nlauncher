@@ -122,6 +122,7 @@ fun ResultActionPanel(
                 is Calculation, is Conversion -> resultActions(ActionTargetKind.Answer)
                 is WebSearch, is OpenLink -> resultActions(ActionTargetKind.Web)
             }
+            is ProviderResult, is AccessResult -> resultActions(ActionTargetKind.Found)
         }
     }
     ActionSheet(
@@ -272,7 +273,7 @@ private fun ActionSheet(
 private fun LauncherResult.ownerApp(): InstalledApp? = when (this) {
     is AppResult -> app
     is ShortcutResult -> app
-    is SettingResult, is CommandResult -> null
+    is SettingResult, is CommandResult, is ProviderResult, is AccessResult -> null
 }
 
 /**

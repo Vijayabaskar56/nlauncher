@@ -7,6 +7,7 @@ import com.vijayabaskar.nlauncher.ui.Surface
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HomeGestureRulesTest {
@@ -100,12 +101,26 @@ class HomeGestureRulesTest {
     @Test
     fun lockingTheScreenIsOfferedFromAndroid9() {
         assertFalse(GestureAction.LockScreen in gestureActionsOn(sdkInt = 27))
-        assertEquals(GestureAction.entries, gestureActionsOn(sdkInt = 28))
+        assertEquals(readyGestureActions, gestureActionsOn(sdkInt = 28))
     }
 
     @Test
     fun everyOtherActionIsOfferedOnTheOldestAndroid() {
-        assertEquals(GestureAction.entries - GestureAction.LockScreen, gestureActionsOn(sdkInt = 26))
+        assertEquals(readyGestureActions - GestureAction.LockScreen, gestureActionsOn(sdkInt = 26))
+    }
+
+    @Test
+    fun actionsThatDoNotRunYetAreNeverOffered() {
+        val waiting = listOf(GestureAction.PowerMenu, GestureAction.Recents, GestureAction.LaunchResult, GestureAction.WidgetPanel)
+        assertTrue(waiting.none { action -> action in gestureActionsOn(sdkInt = 36) })
+    }
+
+    @Test
+    fun gesturesWithNoDetectorYetDoNothingEvenWhenSet() {
+        val home = HomeSettings(gestures = mapOf(HomeGesture.EdgeSwipeLeft to GestureAction.OpenSearch, HomeGesture.HomeButton to GestureAction.QuickSettings))
+        val active = home.activeGestureActions(surface = Surface.Home)
+        assertFalse(HomeGesture.EdgeSwipeLeft in active)
+        assertFalse(HomeGesture.HomeButton in active)
     }
 
     @Test

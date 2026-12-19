@@ -50,7 +50,8 @@ fun reconcileWidgets(stored: List<PlacedWidget>, host: HostWidgets, pendingIds: 
     val toDrop = mutableSetOf<Int>()
     val deferred = mutableSetOf<Int>()
     val keepOnFailedRebind = mutableSetOf<Int>()
-    for (widget in stored) {
+    // The launcher draws built-in widgets itself; the system holds no id for them, so they are never lost.
+    for (widget in stored.filterNot { widget -> widget.isBuiltin }) {
         val id = widget.appWidgetId
         val bound = host.boundProviders[id]
         if (bound == widget.provider) continue
