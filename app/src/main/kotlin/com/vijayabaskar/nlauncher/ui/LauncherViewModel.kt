@@ -837,6 +837,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 aliases = setting.keywords,
                 kindOrder = SETTING_KIND_ORDER,
                 aliasesAreHints = true,
+                yieldsToNames = true,
             )
         }
         return appCandidates + shortcutCandidates + settingCandidates

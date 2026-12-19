@@ -36,8 +36,13 @@ internal const val MIN_TYPO_WORD_LENGTH = 4
 
 private const val MAX_TYPOS = 1
 
-/** The best way [word], already folded, matches this text, or null when it does not. */
-internal fun FoldedText.match(word: String): TextMatch? {
+/**
+ * The best way [word], already folded, matches this text, or null when it does not. Without
+ * [scattered], a word inside another word ([MatchClass.Substring]) and letters in order
+ * ([MatchClass.Subsequence]) do not count, which keeps a settings page from answering almost any
+ * short query.
+ */
+internal fun FoldedText.match(word: String, scattered: Boolean = true): TextMatch? {
     if (word.isEmpty()) return null
     val length = word.length
 
@@ -49,10 +54,7 @@ internal fun FoldedText.match(word: String): TextMatch? {
 
     acronymRanges(word)?.let { ranges -> return TextMatch(MatchClass.Acronym, ranges) }
 
-    val substringStart = text.indexOf(word)
-    if (substringStart >= 0) return TextMatch(MatchClass.Substring, intArrayOf(substringStart, substringStart + length))
-
-    subsequenceRanges(word)?.let { ranges -> return TextMatch(MatchClass.Subsequence, ranges) }
+    if (scattered) scatteredMatch(word)?.let { match -> return match }
 
     if (length < MIN_TYPO_WORD_LENGTH) return null
     for (start in wordStarts) {
@@ -60,6 +62,12 @@ internal fun FoldedText.match(word: String): TextMatch? {
         if (end > start) return TextMatch(MatchClass.Typo, intArrayOf(start, end))
     }
     return null
+}
+
+private fun FoldedText.scatteredMatch(word: String): TextMatch? {
+    val substringStart = text.indexOf(word)
+    if (substringStart >= 0) return TextMatch(MatchClass.Substring, intArrayOf(substringStart, substringStart + word.length))
+    return subsequenceRanges(word)?.let { ranges -> TextMatch(MatchClass.Subsequence, ranges) }
 }
 
 private fun FoldedText.acronymRanges(word: String): IntArray? {
