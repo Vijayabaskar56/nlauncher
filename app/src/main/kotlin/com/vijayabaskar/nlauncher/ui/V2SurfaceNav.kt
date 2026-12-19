@@ -223,6 +223,8 @@ fun V2SearchSurfaceStack(
                         if (onPullDismiss != null) {
                             Modifier.v2PullToDismiss(
                                 state = pull,
+                                // The field sits at the bottom edge, with little room to pull below it.
+                                shortPullNearBottom = true,
                                 canPull = {
                                     !searchBackdrop.isCovered && state.progress.value >= FullyShownProgress
                                 },

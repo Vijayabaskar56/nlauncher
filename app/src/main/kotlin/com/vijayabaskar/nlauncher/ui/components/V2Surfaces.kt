@@ -256,7 +256,10 @@ fun V2AppCircle(
 
 enum class V2FolderSize { OneByOne, TwoByTwo }
 
-/** A glass folder tile: 176 dp for 2x2 (9 mini circles), or 82 dp for 1x1 (2x2 mini circles). */
+/**
+ * A glass folder tile: 176 dp for 2x2 (9 mini circles), or 82 dp for 1x1 (2x2 mini circles).
+ * Home passes its app circle size as [tileSize], so a folder lines up with the apps beside it.
+ */
 @Composable
 fun V2FolderTile(
     apps: List<@Composable (Color) -> Unit>,
@@ -264,16 +267,18 @@ fun V2FolderTile(
     size: V2FolderSize = V2FolderSize.TwoByTwo,
     showMore: Boolean = false,
     onClick: (() -> Unit)? = null,
+    tileSize: Dp = if (size == V2FolderSize.TwoByTwo) V2Spacing.twoCellTile else V2Spacing.homeCell,
+    shape: Shape = LauncherTheme.shapes.widget,
 ) {
     val colors = LauncherTheme.colors
-    val shapes = LauncherTheme.shapes
-    val shape = shapes.widget
-    val tileSize = if (size == V2FolderSize.TwoByTwo) V2Spacing.twoCellTile else V2Spacing.homeCell
-    val padding = if (size == V2FolderSize.TwoByTwo) V2Spacing.folderGridPaddingLarge else V2Spacing.folderGridPaddingSmall
-    val gap = if (size == V2FolderSize.TwoByTwo) V2Spacing.folderGridGapLarge else V2Spacing.folderGridGapSmall
+    // A 1x1 tile smaller than the app circle (a small icon size, a dense grid) shrinks its mini
+    // grid with it, so the slots never get smaller than the glyphs inside them.
+    val shrink = if (size == V2FolderSize.TwoByTwo) 1f else folderTileShrink(tileSize)
+    val padding = if (size == V2FolderSize.TwoByTwo) V2Spacing.folderGridPaddingLarge else V2Spacing.folderGridPaddingSmall * shrink
+    val gap = if (size == V2FolderSize.TwoByTwo) V2Spacing.folderGridGapLarge else V2Spacing.folderGridGapSmall * shrink
     val columns = if (size == V2FolderSize.TwoByTwo) 3 else 2
     val cell = (tileSize - padding * 2 - gap * (columns - 1)) / columns
-    val iconSize = if (size == V2FolderSize.TwoByTwo) V2Spacing.folderGridIconLarge else V2Spacing.folderGridIconSmall
+    val iconSize = if (size == V2FolderSize.TwoByTwo) V2Spacing.folderGridIconLarge else V2Spacing.folderGridIconSmall * shrink
     var tileModifier = modifier
         .size(tileSize)
         .clip(shape)
@@ -310,6 +315,9 @@ fun V2FolderTile(
         }
     }
 }
+
+/** How much a 1x1 folder's mini grid shrinks at [tileSize]: 1 at the app circle's size and above. */
+fun folderTileShrink(tileSize: Dp): Float = (tileSize / V2Spacing.appCircle).coerceAtMost(1f)
 
 /** The brief card: glass, corner 24, a mark, a title with detail and a 48 dp inner action target. */
 @Composable

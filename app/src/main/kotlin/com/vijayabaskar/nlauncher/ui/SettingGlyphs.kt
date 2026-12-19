@@ -181,7 +181,6 @@ internal enum class SettingRow(val page: SettingsGlyphPage) {
     PaletteDark(SettingsGlyphPage.Appearance),
     PaletteLight(SettingsGlyphPage.Appearance),
 
-    HomeGrid(SettingsGlyphPage.HomeScreen),
     AppLabels(SettingsGlyphPage.HomeScreen),
     Clock(SettingsGlyphPage.HomeScreen),
     Columns(SettingsGlyphPage.HomeScreen),
@@ -579,7 +578,6 @@ internal object SettingRowGlyphs {
         SettingRow.IconPack -> IconPack
         SettingRow.PaletteDark -> Moon
         SettingRow.PaletteLight -> Sun
-        SettingRow.HomeGrid -> V2Glyphs.Grid
         SettingRow.AppLabels -> Caption
         SettingRow.Clock -> V2Glyphs.Clock
         SettingRow.Columns -> Columns

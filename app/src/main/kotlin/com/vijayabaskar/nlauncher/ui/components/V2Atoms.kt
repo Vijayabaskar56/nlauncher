@@ -15,13 +15,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -47,6 +45,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -144,12 +143,17 @@ fun V2PageTitle(
 /** Whether a section label row sits on a launcher backdrop or on a page ground. */
 enum class V2SectionTone { Launcher, Page }
 
-/** A section label row: tracked uppercase mono at the start, optional meta at the end. */
+/**
+ * A section label row: tracked uppercase mono at the start, optional meta at the end. The meta
+ * (a count, say) is never cut. [metaDetail] follows it after a dot only while the whole row fits,
+ * and the title gives way last. Screen readers always hear the meta and its detail in full.
+ */
 @Composable
 fun V2SectionLabelRow(
     title: String,
     modifier: Modifier = Modifier,
     meta: String? = null,
+    metaDetail: String? = null,
     drawnTitle: String = title,
     tone: V2SectionTone = V2SectionTone.Launcher,
 ) {
@@ -159,40 +163,87 @@ fun V2SectionLabelRow(
     val color = if (isPage) colors.text3 else colors.text2
     val height = if (isPage) V2Spacing.sectionRowHeightPage else V2Spacing.sectionRowHeight
     val padding = if (isPage) V2Spacing.pageRowPadding else V2Spacing.sectionPadding
-    Row(
+    val spokenMeta = listOfNotNull(meta, metaDetail).joinToString(SectionMetaSeparator)
+    Layout(
         modifier = modifier
             .heightIn(min = height)
             .padding(horizontal = padding, vertical = V2Spacing.sectionVerticalPadding),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(
-            text = drawnTitle.uppercase(),
-            style = typography.section,
-            color = color,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false).clearAndSetSemantics {
-                heading()
-                text = AnnotatedString(title)
-            },
-        )
-        if (meta != null) {
-            Spacer(Modifier.width(V2Spacing.sectionLabelGap))
+        content = {
             Text(
-                text = meta.uppercase(),
+                text = drawnTitle.uppercase(),
                 style = typography.section,
                 color = color,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .widthIn(max = V2Spacing.sectionMetaMaxWidth)
-                    .weight(1f, fill = false)
-                    .clearAndSetSemantics { text = AnnotatedString(meta) },
+                modifier = Modifier.clearAndSetSemantics {
+                    heading()
+                    text = AnnotatedString(title)
+                },
             )
+            if (meta != null) {
+                Text(
+                    text = meta.uppercase(),
+                    style = typography.section,
+                    color = color,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .testTag(SectionMetaTag)
+                        .clearAndSetSemantics { text = AnnotatedString(spokenMeta) },
+                )
+                if (metaDetail != null) {
+                    Text(
+                        text = (SectionMetaSeparator + metaDetail).uppercase(),
+                        style = typography.section,
+                        color = color,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier
+                            .testTag(SectionMetaDetailTag)
+                            .clearAndSetSemantics {},
+                    )
+                }
+            }
+        },
+    ) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val unbounded = Constraints()
+        val gap = if (meta != null) V2Spacing.sectionLabelGap.roundToPx() else 0
+        val metaPlaceable = measurables.getOrNull(1)?.measure(unbounded)
+        val detailPlaceable = measurables.getOrNull(2)?.measure(unbounded)
+        val metaWidth = metaPlaceable?.width ?: 0
+        val titleNaturalWidth = measurables[0].maxIntrinsicWidth(loose.maxHeight)
+        val showDetail = detailPlaceable != null &&
+            titleNaturalWidth + gap + metaWidth + detailPlaceable.width <= loose.maxWidth
+        val endWidth = metaWidth + if (showDetail) detailPlaceable?.width ?: 0 else 0
+        val titleMaxWidth = (loose.maxWidth - gap - endWidth).coerceAtLeast(0)
+        val titlePlaceable = measurables[0].measure(loose.copy(maxWidth = titleMaxWidth))
+        val rowHeight = maxOf(
+            titlePlaceable.height,
+            metaPlaceable?.height ?: 0,
+            constraints.minHeight,
+        )
+        // Like a Row: as wide as its content unless the caller asks for more, then meta at the end.
+        val rowWidth = (titlePlaceable.width + gap + endWidth).coerceIn(constraints.minWidth, constraints.maxWidth)
+        layout(rowWidth, rowHeight) {
+            titlePlaceable.placeRelative(0, (rowHeight - titlePlaceable.height) / 2)
+            var x = rowWidth - endWidth
+            if (metaPlaceable != null) {
+                metaPlaceable.placeRelative(x, (rowHeight - metaPlaceable.height) / 2)
+                x += metaPlaceable.width
+            }
+            if (showDetail && detailPlaceable != null) {
+                detailPlaceable.placeRelative(x, (rowHeight - detailPlaceable.height) / 2)
+            }
         }
     }
 }
+
+private const val SectionMetaSeparator = " · "
+
+internal const val SectionMetaTag = "section_meta"
+
+internal const val SectionMetaDetailTag = "section_meta_detail"
 
 /**
  * The page indicator dots: the active page is a 16 x 6 pill, the others 6 x 6 dots. The active
@@ -770,7 +821,7 @@ private fun AtomsPreview() {
                 V2AiMark(onInverse = true)
                 V2PageDots(count = 3, activeIndex = 1)
             }
-            V2SectionLabelRow("Results", meta = "6 matches · best at the bottom", modifier = Modifier.width(380.dp))
+            V2SectionLabelRow("Results", meta = "6 matches", metaDetail = "best at the bottom", modifier = Modifier.width(380.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 V2Chip("Shortcuts", leading = { V2Icon(V2Glyphs.Star, 16.dp, LauncherTheme.colors.text2) })
                 V2Chip("Apps", selected = true, leading = { V2Icon(V2Glyphs.Grid, 16.dp, LauncherTheme.colors.onInverse) })

@@ -136,7 +136,8 @@ fun SearchResultsFixture() {
             )
             V2SectionLabelRow(
                 "Results",
-                meta = "6 matches · best at the bottom",
+                meta = "6 matches",
+                metaDetail = "best at the bottom",
                 modifier = Modifier.fillMaxWidth(),
             )
             FixtureRow("Charging", subtitle = "Battery", kind = "Setting", glyph = V2Glyphs.Charging)

@@ -249,14 +249,29 @@ private fun PlacedWidgetRow(
             horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageRowGap),
         ) {
             WidgetProviderIcon(providerInfo)
-            Text(
-                text = label,
-                style = LauncherTheme.typography.title,
-                color = colors.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            // Two widgets from one app share a glyph and often a label; size and spot tell them apart.
+            val detail = stringResource(R.string.widgets_placed_detail, widget.spanX, widget.spanY, widget.y + 1, widget.x + 1)
+            val spokenDetail = stringResource(R.string.widgets_placed_detail_spoken, widget.spanX, widget.spanY, widget.y + 1, widget.x + 1)
+            Column(
                 modifier = Modifier.weight(1f),
-            )
+                verticalArrangement = Arrangement.spacedBy(V2Spacing.hairline),
+            ) {
+                Text(
+                    text = label,
+                    style = LauncherTheme.typography.title,
+                    color = colors.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = detail,
+                    style = LauncherTheme.typography.subtitle,
+                    color = colors.text2,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.clearAndSetSemantics { contentDescription = spokenDetail },
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap)) {
                 if (pageCount > 1) {
                     NamedActionButton(

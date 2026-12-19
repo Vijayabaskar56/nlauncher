@@ -28,8 +28,9 @@ import kotlin.math.max
 
 /**
  * Whether a released downward pull closes its surface: a downward fling faster than
- * [flingThresholdPxPerSecond], or a pull past [fraction] of [extentPx] that was not flicked back
- * up. Nothing closes without a pull, so a fling that merely reaches the top of a list never does.
+ * [flingThresholdPxPerSecond], or a pull past [distancePx] (by default [fraction] of [extentPx])
+ * that was not flicked back up. Nothing closes without a pull, so a fling that merely reaches the
+ * top of a list never does.
  */
 fun shouldDismissPull(
     offsetPx: Float,
@@ -37,12 +38,35 @@ fun shouldDismissPull(
     velocityPxPerSecond: Float,
     flingThresholdPxPerSecond: Float,
     fraction: Float = V2Motion.sheetDismissFraction,
+    distancePx: Float = extentPx * fraction,
 ): Boolean {
     if (offsetPx <= 0f) return false
     if (velocityPxPerSecond > flingThresholdPxPerSecond) return true
     if (velocityPxPerSecond < -flingThresholdPxPerSecond) return false
-    return extentPx > 0f && offsetPx > extentPx * fraction
+    return extentPx > 0f && offsetPx > distancePx
 }
+
+/**
+ * How far a pull must go to close: [fraction] of the surface, but no more than half the room the
+ * finger has below where it went down, so a pull that starts near the bottom edge (Search's
+ * field) can still close without a fling. Never less than [minPullPx], so the pull is deliberate.
+ */
+fun pullDistanceToDismiss(
+    extentPx: Float,
+    roomBelowPx: Float,
+    minPullPx: Float,
+    fraction: Float = V2Motion.sheetDismissFraction,
+): Float {
+    val share = extentPx * fraction
+    val reachable = (roomBelowPx * RoomBelowShare).coerceAtLeast(minPullPx)
+    return minOf(share, reachable)
+}
+
+/** The share of the room below the finger that a pull started low has to cover. */
+private const val RoomBelowShare = 0.5f
+
+/** The shortest pull that closes a surface without a fling. */
+internal val MinDismissPull = 32.dp
 
 /**
  * How far a surface has been pulled down by the finger, in pixels, and the spring that returns
@@ -59,6 +83,12 @@ class V2PullDismissState {
 
     /** The distance a full pull covers; set from the surface's measured height. */
     var extentPx by mutableFloatStateOf(0f)
+
+    /**
+     * How much room the finger had below where the current direct drag went down; unbounded for
+     * a pull handed over by a scrolling child. Read only when the pull is released.
+     */
+    var roomBelowPx: Float = Float.POSITIVE_INFINITY
 
     /** The pull as a share of [extentPx], 0 at rest and 1 at a full pull. */
     val fraction: Float get() = if (extentPx <= 0f) 0f else (offsetPx / extentPx).coerceIn(0f, 1f)
@@ -121,6 +151,7 @@ internal class V2PullDismissConnection(
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
         if (!isEnabled() || source != NestedScrollSource.UserInput || available.y <= 0f) return Offset.Zero
         state.cancelSettle()
+        if (state.offsetPx <= 0f) state.roomBelowPx = Float.POSITIVE_INFINITY
         state.pull(available.y)
         return Offset(0f, available.y)
     }
@@ -138,6 +169,8 @@ internal class V2PullDismissConnection(
  * directly. The caller draws the pull from [state] (an offset, a scrim fade) and closes in
  * [onDismiss]; a pull that does not pass [shouldDismissPull] springs back. [canPull] is asked
  * outside composition, for conditions that change every frame (a surface still animating in).
+ * With [shortPullNearBottom], a direct drag that starts near the bottom edge closes on a shorter
+ * pull ([pullDistanceToDismiss]); the fling speed that closes stays the same.
  */
 @Composable
 fun Modifier.v2PullToDismiss(
@@ -146,6 +179,7 @@ fun Modifier.v2PullToDismiss(
     enabled: Boolean = true,
     canPull: () -> Boolean = { true },
     onDragStarted: () -> Unit = {},
+    shortPullNearBottom: Boolean = false,
 ): Modifier {
     val scope = rememberCoroutineScope()
     val disabled = rememberAnimationsDisabled()
@@ -155,10 +189,15 @@ fun Modifier.v2PullToDismiss(
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     val currentOnDragStarted by rememberUpdatedState(onDragStarted)
     val flingThresholdPx = with(LocalDensity.current) { V2Motion.sheetDismissVelocityDpPerSecond.dp.toPx() }
-    val release = remember(state, scope, flingThresholdPx) {
+    val minPullPx = with(LocalDensity.current) { MinDismissPull.toPx() }
+    val currentShortPull by rememberUpdatedState(shortPullNearBottom)
+    val release = remember(state, scope, flingThresholdPx, minPullPx) {
         { velocity: Float ->
             state.cancelSettle()
-            if (shouldDismissPull(state.offsetPx, state.extentPx, velocity, flingThresholdPx)) {
+            val roomBelow = if (currentShortPull) state.roomBelowPx else Float.POSITIVE_INFINITY
+            state.roomBelowPx = Float.POSITIVE_INFINITY
+            val distance = pullDistanceToDismiss(state.extentPx, roomBelow, minPullPx)
+            if (shouldDismissPull(state.offsetPx, state.extentPx, velocity, flingThresholdPx, distancePx = distance)) {
                 currentOnDismiss()
             } else {
                 state.settle(scope, currentDisabled)
@@ -181,8 +220,9 @@ fun Modifier.v2PullToDismiss(
             state = dragState,
             orientation = Orientation.Vertical,
             enabled = enabled,
-            onDragStarted = {
+            onDragStarted = { start ->
                 state.cancelSettle()
+                state.roomBelowPx = state.extentPx - start.y
                 currentOnDragStarted()
             },
             onDragStopped = { velocity -> if (state.offsetPx > 0f) release(velocity) },

@@ -322,13 +322,13 @@ fun V2SettingsSearchProvidersDark() = SearchPage(dark = true, providers = provid
 fun V2SettingsSearchProvidersOnlineDark() = SearchPage(dark = true, providers = providerRows(onlineResults = true), onlineResults = true)
 
 @Composable
-private fun WidgetsPage(dark: Boolean) {
+private fun WidgetsPage(dark: Boolean, home: HomeSettings = HomeSettings()) {
     ProductionSubPage(
         dark = dark,
         title = androidx.compose.ui.res.stringResource(com.vijayabaskar.nlauncher.R.string.settings_section_widgets),
     ) {
         com.vijayabaskar.nlauncher.ui.settings.WidgetsSection(
-            home = HomeSettings(),
+            home = home,
             onHomeChange = {},
             showTitle = false,
         )
@@ -340,6 +340,25 @@ fun V2SettingsWidgetsLight() = WidgetsPage(dark = false)
 
 @Composable
 fun V2SettingsWidgetsDark() = WidgetsPage(dark = true)
+
+/** Two widgets from one provider on page 1: same glyph and label, told apart by size and spot. */
+private val TwinWidgetsHome = HomeSettings(
+    pageCount = 2,
+    widgets = listOf(
+        com.vijayabaskar.nlauncher.settings.PlacedWidget(
+            appWidgetId = 41, provider = "com.example.clock/.ClockWidget", heightDp = 176, page = 0, x = 0, y = 0, spanX = 4, spanY = 2,
+        ),
+        com.vijayabaskar.nlauncher.settings.PlacedWidget(
+            appWidgetId = 42, provider = "com.example.clock/.ClockWidget", heightDp = 176, page = 0, x = 2, y = 3, spanX = 2, spanY = 2,
+        ),
+    ),
+)
+
+@Composable
+fun V2SettingsWidgetsPlacedLight() = WidgetsPage(dark = false, home = TwinWidgetsHome)
+
+@Composable
+fun V2SettingsWidgetsPlacedDark() = WidgetsPage(dark = true, home = TwinWidgetsHome)
 
 @Composable
 private fun NotificationsPage(dark: Boolean) {

@@ -49,6 +49,7 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -524,7 +525,8 @@ private fun TypedSectionLabel(section: ResultSection) {
     when (section.kind) {
         ResultSectionKind.Results -> V2SectionLabelRow(
             title = stringResource(R.string.launcher_section_results),
-            meta = stringResource(R.string.launcher_section_results_meta, section.results.size),
+            meta = pluralStringResource(R.plurals.launcher_section_results_count, section.results.size, section.results.size),
+            metaDetail = stringResource(R.string.launcher_section_results_detail),
             modifier = Modifier
                 .fillMaxWidth()
                 .semantics { liveRegion = LiveRegionMode.Polite },

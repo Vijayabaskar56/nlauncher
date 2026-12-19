@@ -475,3 +475,30 @@ Phase 2 checks on the vijay emulator (`/tmp/nl-verify-p2/`): 13 of 14 checks pas
 - Answers round to the currency's own decimals (`java.util.Currency`), so JPY has none. A result that would round to zero keeps 2 significant digits. Each answer carries the rate to 6 significant digits and the rate date, which the UI should show.
 - The conversion is not a new `Command` subtype, because the result list matches `Command` exhaustively in `ui/`. `CurrencyConversion.conversion` gives the existing `Conversion` row. A row of its own, showing the rate date, needs a `Command` subtype and those `when` branches.
 - Out of scope for Batch 3: decimal commas (`10,50 €`), amounts with suffixes (`10k`), multi-word currency names (`us dollar`), currencies the ECB does not publish, cryptocurrencies, and resolving a site's own manifest icon.
+### Device QA fixes
+
+- Edit mode: only the remove badge or a drop on Remove takes an item off Home. The badge's touch
+  area is centred on the 24 dp badge and sized from the item: up to 36 dp, always 4 dp short of
+  the item's centre, and on the smallest items the badge moves out over the corner. The old 48 dp
+  box started at the item's corner and reached past the centre of a 64 dp app circle and an 82 dp
+  folder, so a tap on the item removed it.
+- Edit chrome over the wallpaper is two-toned: the resize handles, the resize Done pill and the
+  remove badge each carry a ring in the page colour, so one tone stands out on any wallpaper.
+  Done sits above the widget, below it when there is no room, and stays on screen.
+- A 1x1 folder on Home is drawn at the app circle's size, with the group corner, so it stays a
+  rounded square and lines up with the apps beside it.
+- The resize Done pill above a widget may cover the bottom of the tile in the row above. It is
+  the frame's only control while resizing, so that overlap is accepted.
+- Search's results header: the count comes from a plurals resource and is never cut. "Best at
+  the bottom" shows only while the whole row fits; the title gives way last.
+- Home screen settings: the "Grid 4 × 5" row is gone. Columns, Rows, Icon size and App labels
+  share the Layout group. The group labels already use the secondary-text token; how faint they
+  look is the token value.
+- Settings → Widgets: each placed widget shows its size and its row and column, so two widgets
+  from one app are told apart.
+- Settings, its pages and Search's panel switches use the springs Search opens and closes on
+  (`backdropSpring` in, `sheetExitSpring` out, `contentSlideSpring` for slides), and snap under
+  reduced motion.
+- A pull that starts on Search directly, not through a list, closes after half the room below the
+  finger, at least 32 dp and never more than the usual fifth of the screen. The fling speed is
+  the same 700 dp/s as every other pull.

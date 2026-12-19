@@ -46,6 +46,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.layout.PinnableContainer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -445,31 +446,29 @@ internal fun WidgetResizeOverlay(
                     height = metrics.widgetHeight(previewSpanY).dp,
                 )
                 .border(HomeMetrics.selectedStroke, colors.text, LauncherTheme.shapes.widget),
-            contentAlignment = Alignment.TopStart,
-        ) {
-            Box(
-                modifier = Modifier
-                    .padding(HomeMetrics.labelGap)
-                    .heightIn(min = MinTouchTarget)
-                    .clip(LauncherTheme.shapes.chip)
-                    .background(colors.tile)
-                    .clickable(
-                        interactionSource = null,
-                        indication = selectionIndication(),
-                        role = Role.Button,
-                        onClick = finishResize,
-                    )
-                    .padding(horizontal = HomeMetrics.padH),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(R.string.home_widget_resize_done),
-                    style = LauncherTheme.typography.title,
-                    color = colors.text,
-                    maxLines = 1,
+        )
+        ResizeDonePill(
+            onClick = finishResize,
+            modifier = Modifier.layout { measurable, constraints ->
+                val pill = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                val top = ResizeRules.donePillTop(
+                    widgetTop = (widget.y * strideYDp).dp.toPx(),
+                    widgetBottom = (widget.y * strideYDp + metrics.widgetHeight(previewSpanY)).dp.toPx(),
+                    handleReach = (V2Spacing.touchTarget / 2).toPx(),
+                    pillHeight = pill.height.toFloat(),
+                    gap = HomeMetrics.labelGap.toPx(),
+                    areaHeight = constraints.maxHeight.toFloat(),
                 )
-            }
-        }
+                val start = ResizeRules.donePillStart(
+                    widgetStart = (widget.x * strideXDp).dp.toPx(),
+                    pillWidth = pill.width.toFloat(),
+                    areaWidth = constraints.maxWidth.toFloat(),
+                )
+                layout(constraints.maxWidth, constraints.maxHeight) {
+                    pill.placeRelative(start.roundToInt(), top.roundToInt())
+                }
+            },
+        )
         Box(
             modifier = Modifier
                 .offset(
@@ -540,6 +539,38 @@ internal fun WidgetResizeOverlay(
                 )
             }
         }
+    }
+}
+
+/**
+ * The resize frame's Done button: an inverse pill ringed in the page colour, so one of its two
+ * tones stands out on any wallpaper, light or dark.
+ */
+@Composable
+private fun ResizeDonePill(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = LauncherTheme.colors
+    val shape = LauncherTheme.shapes.pill
+    Box(
+        modifier = modifier
+            .heightIn(min = MinTouchTarget)
+            .clip(shape)
+            .background(colors.inverse)
+            .border(HomeMetrics.resizeHandleStroke, colors.bg, shape)
+            .clickable(
+                interactionSource = null,
+                indication = selectionIndication(),
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = HomeMetrics.padH),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = stringResource(R.string.home_widget_resize_done),
+            style = LauncherTheme.typography.title,
+            color = colors.onInverse,
+            maxLines = 1,
+        )
     }
 }
 

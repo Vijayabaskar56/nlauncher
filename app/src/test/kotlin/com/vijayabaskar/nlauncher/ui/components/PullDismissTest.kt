@@ -53,4 +53,24 @@ class PullDismissTest {
         state.pull(50f)
         assertEquals(0.25f, state.fraction, 0.001f)
     }
+
+    @Test
+    fun aPullStartedLowNeedsOnlyHalfTheRoomBelowIt() {
+        // Search's field sits 50 px above the bottom of a 1000 px screen: 20% of the screen is out of reach.
+        val distance = pullDistanceToDismiss(extentPx = extent, roomBelowPx = 120f, minPullPx = 32f, fraction = 0.2f)
+        assertEquals(60f, distance, 0.001f)
+        assertTrue(shouldDismissPull(offsetPx = 61f, extentPx = extent, velocityPxPerSecond = 0f, flingThresholdPxPerSecond = fling, distancePx = distance))
+        assertFalse(shouldDismissPull(offsetPx = 59f, extentPx = extent, velocityPxPerSecond = 0f, flingThresholdPxPerSecond = fling, distancePx = distance))
+    }
+
+    @Test
+    fun aPullStartedLowStillNeedsADeliberateDistance() {
+        assertEquals(32f, pullDistanceToDismiss(extentPx = extent, roomBelowPx = 20f, minPullPx = 32f, fraction = 0.2f), 0.001f)
+    }
+
+    @Test
+    fun aPullWithRoomUsesTheUsualShareOfTheSurface() {
+        assertEquals(200f, pullDistanceToDismiss(extentPx = extent, roomBelowPx = 900f, minPullPx = 32f, fraction = 0.2f), 0.001f)
+        assertEquals(200f, pullDistanceToDismiss(extentPx = extent, roomBelowPx = Float.POSITIVE_INFINITY, minPullPx = 32f, fraction = 0.2f), 0.001f)
+    }
 }

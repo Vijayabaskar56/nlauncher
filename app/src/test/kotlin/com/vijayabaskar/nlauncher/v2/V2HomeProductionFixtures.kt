@@ -179,11 +179,16 @@ private fun folderTile(id: String, title: String, page: Int, x: Int, y: Int, lab
     folder = HomeFolder(id = id, title = title, appIds = labels.map { label -> app(label).id }),
 )
 
-private fun productionHome(widgets: List<PlacedWidget> = emptyList()): HomeSettings = HomeSettings(
+private val ProductionLayout = HomeLayout(columns = 4, rows = 5, iconScalePercent = 100, showLabels = false)
+
+private fun productionHome(
+    widgets: List<PlacedWidget> = emptyList(),
+    layout: HomeLayout = ProductionLayout,
+): HomeSettings = HomeSettings(
     showClock = true,
     showMedia = true,
     pageCount = 3,
-    layout = HomeLayout(columns = 4, rows = 5, iconScalePercent = 100, showLabels = false),
+    layout = layout,
     widgets = widgets,
     tiles = listOf(
         folderTile("work", "Work", page = 0, x = 0, y = 2, labels = FolderLabels),
@@ -216,8 +221,10 @@ private fun ProductionHome(
     openFolderId: String? = null,
     onOpenFolder: (String?) -> Unit = {},
     widgets: List<PlacedWidget> = emptyList(),
+    layout: HomeLayout = ProductionLayout,
+    onHomeChanged: ((HomeSettings) -> Unit)? = null,
 ) {
-    val home = productionHome(widgets)
+    var home by remember(widgets, layout) { mutableStateOf(productionHome(widgets, layout)) }
     ProductionLauncherFrame {
         HomeScreen(
             home = home,
@@ -236,7 +243,12 @@ private fun ProductionHome(
             onOpenFolder = onOpenFolder,
             onLaunch = {},
             onOpenSearch = {},
-            onHomeChange = {},
+            onHomeChange = { change ->
+                if (onHomeChanged != null) {
+                    home = change(home)
+                    onHomeChanged(home)
+                }
+            },
             onAppInfo = {},
             onUninstall = {},
             loadSystemFlags = { null },
@@ -276,20 +288,44 @@ fun ProductionFolderOpenFixture() {
 /** The shipped Home with one widget placed on page 0, for its long-press menu. */
 @Composable
 fun ProductionHomeWidgetFixture() {
+    ProductionHome(widgets = listOf(ProductionWidget))
+}
+
+private val ProductionWidget = PlacedWidget(
+    appWidgetId = 99,
+    provider = "com.example.widget/.ClockWidget",
+    heightDp = 176,
+    page = 0,
+    x = 1,
+    y = 3,
+    spanX = 2,
+    spanY = 2,
+)
+
+/**
+ * The shipped Home whose edits land: [onHomeChanged] sees every written settings document, so a
+ * test can tell whether a tap removed anything.
+ */
+@Composable
+fun ProductionEditableHomeFixture(
+    withWidget: Boolean = false,
+    layout: HomeLayout = ProductionLayout,
+    widgetSpan: Int = 2,
+    onHomeChanged: (HomeSettings) -> Unit,
+) {
     ProductionHome(
-        widgets = listOf(
-            PlacedWidget(
-                appWidgetId = 99,
-                provider = "com.example.widget/.ClockWidget",
-                heightDp = 176,
-                page = 0,
-                x = 1,
-                y = 3,
-                spanX = 2,
-                spanY = 2,
-            ),
-        ),
+        widgets = if (withWidget) listOf(ProductionWidget.copy(spanX = widgetSpan, spanY = widgetSpan)) else emptyList(),
+        layout = layout,
+        onHomeChanged = onHomeChanged,
     )
+}
+
+/** Long-presses empty Home space and enters edit mode through the Home menu, selecting nothing. */
+fun enterEditMode(rule: ComposeContentTestRule, emptyPoint: Offset = Offset(206f, 600f)) {
+    rule.onRoot().performTouchInput { longClick(emptyPoint) }
+    rule.waitForIdle()
+    rule.onNodeWithText("Edit Home").performClick()
+    rule.waitForIdle()
 }
 
 /** Taps the page's Work folder tile to open it. */
@@ -300,10 +336,7 @@ fun openWorkFolder(rule: ComposeContentTestRule) {
 
 /** Long-presses empty Home space and enters edit mode through the Home menu. */
 fun openEditMode(rule: ComposeContentTestRule) {
-    rule.onRoot().performTouchInput { longClick(Offset(206f, 600f)) }
-    rule.waitForIdle()
-    rule.onNodeWithText("Edit Home").performClick()
-    rule.waitForIdle()
+    enterEditMode(rule)
     rule.onNodeWithContentDescription("Work").performClick()
     rule.waitForIdle()
 }
@@ -311,6 +344,13 @@ fun openEditMode(rule: ComposeContentTestRule) {
 /** Long-presses the page's widget to open its raised menu beside it. */
 fun openWidgetMenu(rule: ComposeContentTestRule) {
     rule.onNodeWithContentDescription("Widget").performTouchInput { longClick() }
+    rule.waitForIdle()
+}
+
+/** Opens the page widget's resize frame through its long-press menu. */
+fun openWidgetResize(rule: ComposeContentTestRule) {
+    openWidgetMenu(rule)
+    rule.onNodeWithText("Resize").performClick()
     rule.waitForIdle()
 }
 

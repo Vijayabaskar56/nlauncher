@@ -64,7 +64,8 @@ fun V2LauncherComponentsSample() {
             V2AskPill(Modifier.fillMaxWidth(), mode = V2AskPillMode.Resting)
             V2SectionLabelRow(
                 "Results",
-                meta = "6 matches · best at the bottom",
+                meta = "6 matches",
+                metaDetail = "best at the bottom",
                 modifier = Modifier.fillMaxWidth(),
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {

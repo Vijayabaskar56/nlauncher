@@ -78,6 +78,21 @@ class V2ScreenshotTest {
     }
 
     @Test
+    fun productionHomeLightWallpaper() {
+        V2Screenshot.capture(rule = composeRule, screen = "home-prod", lightWallpaper = true) { ProductionHomeFixture() }
+    }
+
+    @Test
+    fun productionHomeEditLightWallpaper() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "home-edit-prod",
+            lightWallpaper = true,
+            interact = { openEditMode(this) },
+        ) { ProductionHomeEditFixture() }
+    }
+
+    @Test
     fun productionHomeLongPress() {
         V2Screenshot.capture(
             rule = composeRule,
@@ -175,6 +190,35 @@ class V2ScreenshotTest {
             screen = "home-widget-long-press-production",
             interact = { openWidgetMenu(this) },
         ) { ProductionHomeWidgetFixture() }
+    }
+
+    @Test
+    fun homeWidgetResizeProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "home-widget-resize-prod",
+            interact = { openWidgetResize(this) },
+        ) { ProductionHomeWidgetFixture() }
+    }
+
+    @Test
+    fun homeWidgetResizeProductionLightWallpaper() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "home-widget-resize-prod",
+            lightWallpaper = true,
+            interact = { openWidgetResize(this) },
+        ) { ProductionHomeWidgetFixture() }
+    }
+
+    @Test
+    fun productionFolderOpenLightWallpaper() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "folder-open-prod",
+            lightWallpaper = true,
+            interact = { openWorkFolder(this) },
+        ) { ProductionFolderOpenFixture() }
     }
 
     @Test
@@ -387,6 +431,44 @@ class V2ScreenshotTest {
     }
 
     @Test
+    fun searchResultsProductionLightWallpaper() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-results-production",
+            wallpaper = true,
+            blurredWallpaper = true,
+            lightWallpaper = true,
+        ) {
+            SearchResultsProductionFixture()
+        }
+    }
+
+    @Test
+    fun searchOneResultProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-one-result-production",
+            wallpaper = true,
+            blurredWallpaper = true,
+        ) {
+            SearchResultsProductionFixture(resultCount = 1)
+        }
+    }
+
+    @Test
+    fun searchOneResultProductionLightWallpaper() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-one-result-production",
+            wallpaper = true,
+            blurredWallpaper = true,
+            lightWallpaper = true,
+        ) {
+            SearchResultsProductionFixture(resultCount = 1)
+        }
+    }
+
+    @Test
     fun searchResultsProduction() {
         V2Screenshot.capture(
             rule = composeRule,
@@ -593,6 +675,16 @@ class V2ScreenshotTest {
     @Test
     fun settingsWidgets() {
         V2Screenshot.capture(rule = composeRule, screen = "settings-widgets") { V2SettingsWidgetsLight() }
+    }
+
+    @Test
+    fun settingsWidgetsPlaced() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-widgets-placed") { V2SettingsWidgetsPlacedLight() }
+    }
+
+    @Test
+    fun settingsWidgetsPlacedDark() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-widgets-placed-dark") { V2SettingsWidgetsPlacedDark() }
     }
 
     @Test

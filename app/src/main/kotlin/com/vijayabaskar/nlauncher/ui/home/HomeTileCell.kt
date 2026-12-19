@@ -64,12 +64,12 @@ import com.vijayabaskar.nlauncher.settings.TileKind
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
-import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.AsyncIcon
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircle
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
 import com.vijayabaskar.nlauncher.ui.components.V2FolderSize
 import com.vijayabaskar.nlauncher.ui.components.V2FolderTile
+import com.vijayabaskar.nlauncher.ui.components.folderTileShrink
 import com.vijayabaskar.nlauncher.ui.components.V2HapticType
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
@@ -181,7 +181,6 @@ internal fun HomeTileCell(
     dragState: HomeDragState? = null,
 ) {
     val colors = LauncherTheme.colors
-    val shapes = LauncherTheme.shapes
     val typography = LauncherTheme.typography
     val density = LocalDensity.current
     val folderDefault = stringResource(R.string.home_folder_default)
@@ -299,12 +298,13 @@ internal fun HomeTileCell(
                 .then(interactionModifier)
                 .then(tileSemantics),
         )
-        val shapeSize: Dp = if (view is HomeTileView.Folder) V2Spacing.homeCell else iconSize
+        val shapeSize: Dp = iconSize
+        val folderShape = homeFolderShape()
         if (showOrigin) {
             // Same column as the tile below, so the dotted ring sits exactly where the icon was.
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 OriginPlaceholder(
-                    shape = if (view is HomeTileView.Folder) shapes.widget else CircleShape,
+                    shape = if (view is HomeTileView.Folder) folderShape else CircleShape,
                     modifier = Modifier.size(shapeSize),
                 )
                 if (showLabels) {
@@ -347,13 +347,15 @@ internal fun HomeTileCell(
                                     member = member,
                                     icons = icons,
                                     iconStyleKey = iconStyleKey,
-                                    size = HomeMetrics.folderMiniGlyph,
+                                    size = HomeMetrics.folderMiniGlyph * folderTileShrink(iconSize),
                                 )
                             }
                         },
                         size = V2FolderSize.OneByOne,
                         showMore = view.memberApps.size > view.previewMembers.size ||
                             view.previewMembers.any { member -> member == null },
+                        tileSize = iconSize,
+                        shape = folderShape,
                     )
                 }
                 EditChromeVisibility(
@@ -361,7 +363,10 @@ internal fun HomeTileCell(
                     enter = editEnter,
                     exit = editExit,
                 ) {
-                    V2SelectedTileFrame(Modifier.size(shapeSize))
+                    V2SelectedTileFrame(
+                        modifier = Modifier.size(shapeSize),
+                        shape = if (view is HomeTileView.Folder) folderShape else CircleShape,
+                    )
                 }
                 when (view) {
                     is HomeTileView.App -> view.app?.let { installed ->
@@ -377,7 +382,7 @@ internal fun HomeTileCell(
                         modifier = Modifier.align(Alignment.TopEnd),
                     )
                 }
-                val badgeOffset = removeBadgeOffset(isCircle = view is HomeTileView.App, shapeSize = shapeSize)
+                val badge = tileRemoveBadge(isCircle = view is HomeTileView.App, shapeSize = shapeSize)
                 EditChromeVisibility(
                     visible = editing && onRemove != null,
                     enter = editEnter,
@@ -385,9 +390,9 @@ internal fun HomeTileCell(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         // offset follows the layout direction, so this mirrors itself in RTL.
-                        .offset(x = badgeOffset, y = badgeOffset),
+                        .offset(x = badge.offset, y = badge.offset),
                 ) {
-                    V2RemoveBadge(onClick = { onRemove?.invoke() })
+                    V2RemoveBadge(onClick = { onRemove?.invoke() }, hitSize = badge.hitSize)
                 }
             }
             if (showLabels) {

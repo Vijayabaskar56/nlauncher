@@ -10,7 +10,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -26,9 +25,6 @@ import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.SettingRow
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2HomePreviewCard
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /** Changes the home settings through a transform, like every other settings section. */
@@ -50,11 +46,9 @@ internal fun SettingsHomeScreenPage(
 ) {
     val colors = LauncherTheme.colors
     val resources = LocalResources.current
-    val scope = rememberCoroutineScope()
     val scrollState = rememberScrollState()
     val layout = home.layout
     var clockAnchor by remember { mutableStateOf<Int?>(null) }
-    var layoutAnchor by remember { mutableStateOf<Int?>(null) }
     var didScroll by rememberSaveable { mutableStateOf(false) }
     var showNoRoom by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(clockAnchor) {
@@ -85,43 +79,6 @@ internal fun SettingsHomeScreenPage(
             modifier = Modifier.fillMaxWidth(),
         )
         SettingsSectionLabel(title = stringResource(R.string.settings_page_layout))
-        SettingsCard {
-            V2SettingsRow(
-                title = stringResource(R.string.settings_home_grid),
-                subtitle = stringResource(R.string.settings_subtitle_home_grid),
-                trailing = V2SettingsTrailing.Value,
-                value = stringResource(R.string.settings_home_grid_value, layout.columns, layout.rows),
-                leading = { SettingsRowIcon(SettingRow.HomeGrid) },
-                onClick = { scope.launch { layoutAnchor?.let { scrollState.animateScrollTo(it) } } },
-            )
-            SettingsDivider()
-            SwitchRow(
-                label = stringResource(R.string.settings_home_app_labels),
-                description = stringResource(R.string.settings_subtitle_app_labels),
-                checked = layout.showLabels,
-                onCheckedChange = { isOn ->
-                    onHomeChange { current -> current.copy(layout = current.layout.copy(showLabels = isOn)) }
-                },
-                leading = { SettingsRowIcon(SettingRow.AppLabels) },
-            )
-        }
-        SettingsSectionLabel(
-            title = stringResource(R.string.settings_section_home),
-            modifier = Modifier.onPlaced { coordinates -> clockAnchor = coordinates.positionInParent().y.roundToInt() },
-        )
-        SettingsCard {
-            SwitchRow(
-                label = stringResource(R.string.settings_home_clock),
-                description = stringResource(R.string.settings_home_clock_description),
-                checked = home.showClock,
-                onCheckedChange = { isOn -> onHomeChange { current -> current.copy(showClock = isOn) } },
-                leading = { SettingsRowIcon(SettingRow.Clock) },
-            )
-        }
-        SettingsSectionLabel(
-            title = stringResource(R.string.settings_section_home_layout),
-            modifier = Modifier.onPlaced { coordinates -> layoutAnchor = coordinates.positionInParent().y.roundToInt() },
-        )
         SettingsCard {
             ChoiceRow(
                 label = stringResource(R.string.settings_home_columns),
@@ -158,6 +115,29 @@ internal fun SettingsHomeScreenPage(
                     }
                 },
                 leading = { SettingsRowIcon(SettingRow.IconSize) },
+            )
+            SettingsDivider()
+            SwitchRow(
+                label = stringResource(R.string.settings_home_app_labels),
+                description = stringResource(R.string.settings_subtitle_app_labels),
+                checked = layout.showLabels,
+                onCheckedChange = { isOn ->
+                    onHomeChange { current -> current.copy(layout = current.layout.copy(showLabels = isOn)) }
+                },
+                leading = { SettingsRowIcon(SettingRow.AppLabels) },
+            )
+        }
+        SettingsSectionLabel(
+            title = stringResource(R.string.settings_section_home),
+            modifier = Modifier.onPlaced { coordinates -> clockAnchor = coordinates.positionInParent().y.roundToInt() },
+        )
+        SettingsCard {
+            SwitchRow(
+                label = stringResource(R.string.settings_home_clock),
+                description = stringResource(R.string.settings_home_clock_description),
+                checked = home.showClock,
+                onCheckedChange = { isOn -> onHomeChange { current -> current.copy(showClock = isOn) } },
+                leading = { SettingsRowIcon(SettingRow.Clock) },
             )
         }
         Spacer(Modifier.height(V2Spacing.pageTailHome))

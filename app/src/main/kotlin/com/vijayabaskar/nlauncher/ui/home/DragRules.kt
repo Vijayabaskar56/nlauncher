@@ -205,6 +205,30 @@ internal object ResizeRules {
         val grid = gridSpan.coerceAtLeast(1)
         return rounded.coerceIn(lower, upper).coerceIn(1, grid)
     }
+
+    /**
+     * Where the resize frame's Done pill goes, so it never covers the widget: [gap] above it,
+     * or below it and its bottom handle's [handleReach] when there is no room above. When the
+     * widget fills the page it stays at the top, on screen. All values are in one unit.
+     */
+    fun donePillTop(
+        widgetTop: Float,
+        widgetBottom: Float,
+        handleReach: Float,
+        pillHeight: Float,
+        gap: Float,
+        areaHeight: Float,
+    ): Float {
+        val above = widgetTop - gap - pillHeight
+        if (above >= 0f) return above
+        val below = widgetBottom + handleReach + gap
+        if (below + pillHeight <= areaHeight) return below
+        return 0f
+    }
+
+    /** The Done pill's start: lined up with the widget, pulled back so it ends on screen. */
+    fun donePillStart(widgetStart: Float, pillWidth: Float, areaWidth: Float): Float =
+        widgetStart.coerceIn(0f, (areaWidth - pillWidth).coerceAtLeast(0f))
 }
 
 /**

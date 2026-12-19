@@ -297,7 +297,7 @@ private fun FixtureKeyboard(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun SearchResultsProductionFixture() {
+fun SearchResultsProductionFixture(resultCount: Int = Int.MAX_VALUE) {
     val apps = productionApps()
     val chrome = apps.app("chrome", "Chrome", 0xFF4285F4.toInt())
     val clock = apps.app("clock", "Clock", 0xFF202124.toInt())
@@ -312,7 +312,7 @@ fun SearchResultsProductionFixture() {
                 setting("battery", "Battery", SettingCategory.Battery),
                 setting("wifi", "Wi-Fi", SettingCategory.Network),
                 setting("cast", "Cast", SettingCategory.Connections),
-            ),
+            ).take(resultCount),
         ),
         ResultSection(ResultSectionKind.Web, listOf(webSearch("ch"))),
     )

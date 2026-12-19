@@ -264,6 +264,31 @@ class DragRulesTest {
     }
 
     @Test
+    fun `the resize Done pill sits above the widget when there is room`() {
+        val top = ResizeRules.donePillTop(widgetTop = 200f, widgetBottom = 400f, handleReach = 24f, pillHeight = 48f, gap = 8f, areaHeight = 700f)
+        assertEquals(144f, top, 0f)
+    }
+
+    @Test
+    fun `the resize Done pill goes below the widget and its handle when the widget is at the top`() {
+        val top = ResizeRules.donePillTop(widgetTop = 0f, widgetBottom = 200f, handleReach = 24f, pillHeight = 48f, gap = 8f, areaHeight = 700f)
+        assertEquals(232f, top, 0f)
+    }
+
+    @Test
+    fun `the resize Done pill stays on screen when the widget fills the page`() {
+        val top = ResizeRules.donePillTop(widgetTop = 0f, widgetBottom = 700f, handleReach = 24f, pillHeight = 48f, gap = 8f, areaHeight = 700f)
+        assertEquals(0f, top, 0f)
+    }
+
+    @Test
+    fun `the resize Done pill starts at the widget but never runs off the end`() {
+        assertEquals(94f, ResizeRules.donePillStart(widgetStart = 94f, pillWidth = 100f, areaWidth = 364f), 0f)
+        assertEquals(264f, ResizeRules.donePillStart(widgetStart = 282f, pillWidth = 100f, areaWidth = 364f), 0f)
+        assertEquals(0f, ResizeRules.donePillStart(widgetStart = 10f, pillWidth = 400f, areaWidth = 364f), 0f)
+    }
+
+    @Test
     fun `a drop commits the moved value once for the owning pointer`() {
         val drag = DragLifecycle("start")
         assertFalse(drag.isDragging)
