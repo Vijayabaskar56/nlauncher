@@ -244,10 +244,10 @@ internal fun FolderCard(
                             if (animationsDisabled) {
                                 EnterTransition.None togetherWith ExitTransition.None
                             } else {
-                                ((fadeIn(tween(180, easing = V2Motion.EaseOut)) +
-                                    slideInVertically(tween(180, easing = V2Motion.EaseOut)) { height -> height / 16 }) togetherWith
-                                    (fadeOut(tween(120, easing = V2Motion.EaseOut)) +
-                                        slideOutVertically(tween(120, easing = V2Motion.EaseOut)) { height -> -height / 16 }))
+                                ((fadeIn(tween(V2Motion.listEnterMs, easing = V2Motion.EaseOut)) +
+                                    slideInVertically(V2Motion.contentSlideSpring) { height -> height / 16 }) togetherWith
+                                    (fadeOut(tween(V2Motion.scrimExitMs, easing = V2Motion.EaseOut)) +
+                                        slideOutVertically(V2Motion.contentSlideSpring) { height -> -height / 16 }))
                                     .using(SizeTransform(clip = false))
                             }
                         },

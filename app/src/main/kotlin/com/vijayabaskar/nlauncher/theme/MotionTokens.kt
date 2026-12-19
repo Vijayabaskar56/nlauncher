@@ -3,6 +3,7 @@ package com.vijayabaskar.nlauncher.theme
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.unit.IntOffset
@@ -258,6 +259,13 @@ object V2Motion {
 
     /** Re-rank placement for rows moved by a list change: gentle non-bouncy spring. */
     val placementSpring: SpringSpec<Float> = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)
+
+    /**
+     * Content that slides as it swaps inside a surface (a sheet's tag editor, a folder's rename
+     * field): no bounce, settles in ~170 ms, and a reversed swap continues from where it is.
+     */
+    val contentSlideSpring: SpringSpec<IntOffset> =
+        spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium, visibilityThreshold = IntOffset.VisibilityThreshold)
 
     /** Lazy-list item placement (animateItem) spring: same gentle non-bouncy spec as [placementSpring]. */
     val itemPlacementSpring: SpringSpec<IntOffset> = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)
