@@ -102,6 +102,14 @@ object V2Spacing {
     val overflowMenuGap = 6.dp
     val overflowMenuAnchorGap = 8.dp
     val overflowMenuMargin = 16.dp
+
+    // The compact popup the overflow (three-dot) buttons open: one solid card of rows.
+    val popupMenuWidth = 220.dp
+    val popupMenuItemHeight = 48.dp
+    val popupMenuPadding = 6.dp
+    val popupMenuItemPaddingHorizontal = 14.dp
+    val popupMenuItemGap = 12.dp
+    val popupMenuElevation = 16.dp
     val sectionRowHeight = 30.dp
     val sectionPadding = 14.dp
     val sectionLabelGap = 8.dp

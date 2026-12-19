@@ -57,8 +57,11 @@ class V2BackdropState {
             return strongest
         }
 
-    /** Whether any overlay is open over the surface, however far it has animated. */
-    val isCovered: Boolean get() = covers.isNotEmpty()
+    /**
+     * Whether an overlay is showing over the surface at all. Read it outside composition (in a
+     * gesture's enabled check); an overlay that has finished closing no longer counts.
+     */
+    val isCovered: Boolean get() = covers.any { cover -> cover() > 0f }
 
     internal fun add(cover: () -> Float) {
         covers.add(cover)
