@@ -11,6 +11,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -71,5 +72,33 @@ class QueryOrNullTest {
 
         assertTrue(provider.sawCancel)
         assertTrue(search.isCancelled)
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class QueryOrNullFailureTest {
+    private val authority = "com.vijayabaskar.nlauncher.test.failing"
+    private val uri = Uri.parse("content://$authority/items")
+    private val resolver = RuntimeEnvironment.getApplication().contentResolver
+
+    @Test
+    fun `a provider fault reads as no results`() = runBlocking {
+        val provider = RecordingProvider.install(authority)
+        provider.answer = { throw android.database.sqlite.SQLiteException("no such column") }
+
+        assertNull(resolver.queryOrNull(uri, arrayOf("_id"), null, null, null) { cursor -> cursor.count })
+    }
+
+    @Test
+    fun `a failure while reading rows reads as no results`() = runBlocking {
+        val provider = RecordingProvider.install(authority)
+        provider.answer = { cursorOf(listOf("_id"), listOf(mapOf("_id" to 1L))) }
+
+        val read = resolver.queryOrNull(uri, arrayOf("_id"), null, null, null) { cursor ->
+            cursor.moveToNext()
+            cursor.getColumnIndexOrThrow("missing")
+        }
+        assertNull(read)
     }
 }

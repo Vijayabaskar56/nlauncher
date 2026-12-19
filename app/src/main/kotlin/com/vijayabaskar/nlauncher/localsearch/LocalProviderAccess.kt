@@ -7,6 +7,7 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.CancellationSignal
 import android.os.OperationCanceledException
+import android.util.Log
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -57,22 +58,25 @@ suspend fun <T> ContentResolver.queryOrNull(
         }
     }
     try {
-        val cursor = try {
-            query(uri, projection, selection, selectionArgs, sortOrder, signal)
-        } catch (cancelled: OperationCanceledException) {
-            ensureActive()
-            throw CancellationException("The provider query was cancelled", cancelled)
-        } catch (_: SecurityException) {
-            null
-        } catch (_: IllegalArgumentException) {
-            // A provider that does not know a column or URI on this Android version.
-            null
-        }
-        cursor?.use { opened -> read(opened) }
+        query(uri, projection, selection, selectionArgs, sortOrder, signal)?.use { opened -> read(opened) }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: OperationCanceledException) {
+        // Our own signal fired, so the caller is being cancelled: let that win.
+        ensureActive()
+        null
+    } catch (error: Exception) {
+        // A refusal (a permission revoked since the check), a column or URI this Android version
+        // lacks, or a provider fault. A search must not crash on a keystroke. Only the class is
+        // logged: the message can hold the query.
+        Log.w(TAG, "Provider query failed: ${error.javaClass.name}")
+        null
     } finally {
         canceller.cancel()
     }
 }
+
+private const val TAG = "LocalSearch"
 
 /** The column's value, or null when the cursor lacks the column or holds null there. */
 fun Cursor.stringOrNull(column: String): String? {
