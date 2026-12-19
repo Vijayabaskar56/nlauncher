@@ -393,8 +393,9 @@ internal fun SettingsDialog(
 ) {
     val colors = LauncherTheme.colors
     // Its own window, so the scrim covers the whole screen: composed inline, the dialog was laid
-    // out at the end of the scrolling page with no scrim over the rows. V2Dialog draws the scrim
-    // and handles Back, so the window adds no dim and leaves Back to it.
+    // out at the end of the scrolling page with no scrim over the rows. V2Dialog handles Back and
+    // draws the scrim, but its light-theme scrim is a faint white that barely shows on the light
+    // page ground, so the window dims the page in light theme only.
     Dialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(
@@ -405,7 +406,8 @@ internal fun SettingsDialog(
         ),
     ) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect { window?.setDimAmount(0f) }
+        val dimAmount = if (colors.isDark) 0f else LIGHT_DIALOG_DIM
+        SideEffect { window?.setDimAmount(dimAmount) }
         SettingsDialogPanel(
             onDismissRequest = onDismissRequest,
             title = title,
@@ -416,6 +418,9 @@ internal fun SettingsDialog(
         )
     }
 }
+
+/** How much the window darkens the page behind a settings dialog in light theme. */
+private const val LIGHT_DIALOG_DIM = 0.32f
 
 @Composable
 private fun SettingsDialogPanel(
