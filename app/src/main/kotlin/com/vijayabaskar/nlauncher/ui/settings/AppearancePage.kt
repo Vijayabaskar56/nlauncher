@@ -210,6 +210,7 @@ internal fun SettingsAppearancePage(
                     },
                     onDuplicate = { source -> onDuplicatePalette(isDark, source) },
                     onEdit = onOpenPalette,
+                    glyph = if (isDark) SettingRow.PaletteDark else SettingRow.PaletteLight,
                 )
             }
         }

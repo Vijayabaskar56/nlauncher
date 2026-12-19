@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher
 
+import com.vijayabaskar.nlauncher.ui.SettingRowGlyphs
 import android.content.Intent
 import android.os.Bundle
 import android.os.PowerManager
@@ -627,7 +628,7 @@ private fun Launcher(
     val settingsAction = V2OverflowAction(settingsLabel, V2Glyphs.Settings) { viewModel.openSettings() }
     val allAppsAction = V2OverflowAction(allAppsLabel, V2Glyphs.Grid) { viewModel.openAllApps() }
     val wallpaperAction = V2OverflowAction(wallpaperLabel, V2Glyphs.Gallery) { viewModel.openWallpaper() }
-    val hiddenAppsAction = V2OverflowAction(hiddenAppsLabel, V2Glyphs.Labels) {
+    val hiddenAppsAction = V2OverflowAction(hiddenAppsLabel, SettingRowGlyphs.Hidden) {
         viewModel.openSettings(LauncherSettingsSection.Apps)
     }
     val tagsAction = V2OverflowAction(tagsLabel, V2Glyphs.Tag) { viewModel.openTags() }

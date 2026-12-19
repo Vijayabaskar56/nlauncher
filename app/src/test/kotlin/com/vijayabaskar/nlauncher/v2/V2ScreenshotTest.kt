@@ -5,6 +5,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasImeAction
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.input.ImeAction
@@ -545,6 +546,16 @@ class V2ScreenshotTest {
         V2Screenshot.capture(rule = composeRule, screen = "settings-appearance-production-dark") {
             V2SettingsProductionAppearanceDark()
         }
+    }
+
+    /** The Appearance page scrolled to its palette rows, each with its own glyph. */
+    @Test
+    fun settingsAppearancePalettesDark() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "settings-appearance-palettes-dark",
+            interact = { onNodeWithText("Palette for light").performScrollTo() },
+        ) { V2SettingsProductionAppearanceDark() }
     }
 
     @Test

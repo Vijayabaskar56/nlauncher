@@ -193,7 +193,7 @@ fun LauncherScreen(
         V2OverflowAction(settingsLabel, V2Glyphs.Settings) { onOpenSettings() },
         V2OverflowAction(allAppsLabel, V2Glyphs.Grid, onOpenAllApps),
         onOpenWallpaper?.let { V2OverflowAction(wallpaperLabel, V2Glyphs.Gallery, it) },
-        onOpenHiddenApps?.let { V2OverflowAction(hiddenAppsLabel, V2Glyphs.Labels, it) },
+        onOpenHiddenApps?.let { V2OverflowAction(hiddenAppsLabel, SettingRowGlyphs.Hidden, it) },
         onOpenTags?.let { V2OverflowAction(tagsLabel, V2Glyphs.Tag, it) },
     )
 

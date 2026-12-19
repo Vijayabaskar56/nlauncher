@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.ui.home
 
+import com.vijayabaskar.nlauncher.ui.SettingRowGlyphs
 import android.content.ComponentName
 import android.os.SystemClock
 import android.os.UserHandle
@@ -243,7 +244,7 @@ fun HomeScreen(
             tileMenuKey = null
         },
         V2OverflowAction(stringResource(R.string.home_edit_wallpaper), V2Glyphs.Gallery, onOpenWallpaper),
-        V2OverflowAction(stringResource(R.string.hidden_apps_title), V2Glyphs.Labels) {
+        V2OverflowAction(stringResource(R.string.hidden_apps_title), SettingRowGlyphs.Hidden) {
             onOpenSettings(LauncherSettingsSection.Apps)
         },
         V2OverflowAction(stringResource(R.string.launcher_tags), V2Glyphs.Tag, onOpenTags),
