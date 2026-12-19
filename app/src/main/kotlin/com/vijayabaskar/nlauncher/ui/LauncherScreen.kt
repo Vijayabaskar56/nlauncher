@@ -69,6 +69,7 @@ import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.commands.Calculation
 import com.vijayabaskar.nlauncher.commands.Command
 import com.vijayabaskar.nlauncher.commands.Conversion
+import com.vijayabaskar.nlauncher.commands.CurrencyConversion
 import com.vijayabaskar.nlauncher.commands.OpenLink
 import com.vijayabaskar.nlauncher.commands.WebSearch
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
@@ -528,7 +529,7 @@ private fun ColumnScope.TypedQueryContent(
                         rowRects[result.id] = coordinates.boundsInParent()
                     }
                 when {
-                    section.kind == ResultSectionKind.Answer && (command is Calculation || command is Conversion) -> ProductionAnswerCard(
+                    section.kind == ResultSectionKind.Answer && (command is Calculation || command is Conversion || command is CurrencyConversion) -> ProductionAnswerCard(
                         result = result,
                         command = command,
                         isHighlighted = result == highlighted,
@@ -660,7 +661,7 @@ internal fun ProductionResultRow(
     val scope = rememberCoroutineScope()
     val animationsDisabled = rememberAnimationsDisabled()
     var liftJob by remember { mutableStateOf<Job?>(null) }
-    val shape = LauncherTheme.shapes.row
+    val shape = if (result is WebsiteResult) LauncherTheme.shapes.card else LauncherTheme.shapes.row
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -707,27 +708,31 @@ internal fun ProductionResultRow(
                 )
             },
     ) {
-        V2ResultRow(
-            title = result.title,
-            subtitle = result.subtitle,
-            kind = kind,
-            topHit = topHit,
-            highlight = highlight,
-            leading = {
-                ProductionRowIcon(
-                    result = result,
-                    icons = icons,
-                    iconStyleKey = iconStyleKey,
-                    badgeCount = badgeCount,
-                )
-            },
-            trailing = if (result is ContactResult) {
-                { ContactRowActions(result = result, onLaunch = onLaunch) }
-            } else {
-                null
-            },
-            modifier = Modifier.fillMaxWidth(),
-        )
+        when (result) {
+            is ArticleResult -> ArticleRowBody(result = result, icons = icons, iconStyleKey = iconStyleKey)
+            is WebsiteResult -> WebsiteCardBody(result = result, icons = icons, iconStyleKey = iconStyleKey)
+            else -> V2ResultRow(
+                title = result.title,
+                subtitle = result.subtitle,
+                kind = kind,
+                topHit = topHit,
+                highlight = highlight,
+                leading = {
+                    ProductionRowIcon(
+                        result = result,
+                        icons = icons,
+                        iconStyleKey = iconStyleKey,
+                        badgeCount = badgeCount,
+                    )
+                },
+                trailing = if (result is ContactResult) {
+                    { ContactRowActions(result = result, onLaunch = onLaunch) }
+                } else {
+                    null
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
 }
 
@@ -796,11 +801,13 @@ private fun ProductionAnswerCard(
     val expression = when (command) {
         is Calculation -> command.expression
         is Conversion -> command.amount
+        is CurrencyConversion -> command.amount
         else -> result.title
     }
     val answer = when (command) {
         is Calculation -> command.answer
         is Conversion -> command.answer
+        is CurrencyConversion -> command.answer
         else -> result.title
     }
     Box(
@@ -865,6 +872,7 @@ private fun ProductionAnswerCard(
             },
         ) {
             V2AnswerFigureRow(value = answer)
+            if (command is CurrencyConversion) CurrencyRateNote(command)
         }
     }
 }
@@ -881,7 +889,7 @@ private fun quickActionDescription(result: QuickActionResult): String =
 
 @Composable
 private fun commandLaunchDescription(result: LauncherResult): String = when (val command = (result as? CommandResult)?.command) {
-    is Calculation, is Conversion -> stringResource(R.string.launcher_copy_answer, result.title)
+    is Calculation, is Conversion, is CurrencyConversion -> stringResource(R.string.launcher_copy_answer, result.title)
     is WebSearch -> stringResource(R.string.launcher_search_web_for, command.engineName, command.terms)
     is OpenLink, null -> stringResource(R.string.launcher_open_app, result.title)
 }
@@ -891,7 +899,7 @@ private fun enterActionLabel(result: LauncherResult?): String? {
     if (result == null) return null
     if (result is QuickActionResult) return quickActionDescription(result)
     return when (val command = (result as? CommandResult)?.command) {
-        is Calculation, is Conversion -> stringResource(R.string.action_copy)
+        is Calculation, is Conversion, is CurrencyConversion -> stringResource(R.string.action_copy)
         is WebSearch -> stringResource(R.string.launcher_search_web)
         is OpenLink, null -> stringResource(R.string.launcher_open_app, result.title)
     }
@@ -906,6 +914,7 @@ private fun kindLabel(result: LauncherResult): Int = when (result) {
     is CommandResult -> when (result.command) {
         is Calculation -> R.string.launcher_kind_calculator
         is Conversion -> R.string.launcher_kind_conversion
+        is CurrencyConversion -> R.string.launcher_kind_currency
         is WebSearch -> R.string.launcher_kind_web_search
         is OpenLink -> R.string.launcher_kind_link
     }
@@ -915,7 +924,7 @@ internal fun launchVerb(result: LauncherResult): Int = when (result) {
     is QuickActionResult -> quickActionLabel(result.action.kind)
     is AccessResult -> R.string.access_allow
     else -> when ((result as? CommandResult)?.command) {
-        is Calculation, is Conversion -> R.string.launcher_copy
+        is Calculation, is Conversion, is CurrencyConversion -> R.string.launcher_copy
         is WebSearch -> R.string.launcher_search_web
         is OpenLink, null -> R.string.launcher_open
     }

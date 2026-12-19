@@ -199,6 +199,7 @@ internal enum class SettingRow(val page: SettingsGlyphPage) {
     QuickActions(SettingsGlyphPage.Search),
     OnlineResults(SettingsGlyphPage.Search),
     WikipediaSearch(SettingsGlyphPage.Search),
+    WikiAddress(SettingsGlyphPage.Search),
     WebsitePreviews(SettingsGlyphPage.Search),
     CurrencyRates(SettingsGlyphPage.Search),
     PlacesSearch(SettingsGlyphPage.Search),
@@ -641,6 +642,7 @@ internal object SettingRowGlyphs {
         SettingRow.QuickActions -> Bolt
         SettingRow.OnlineResults -> V2Glyphs.Cloud
         SettingRow.WikipediaSearch -> V2Glyphs.Book
+        SettingRow.WikiAddress -> V2Glyphs.Edit
         SettingRow.WebsitePreviews -> Browser
         SettingRow.CurrencyRates -> V2Glyphs.Bank
         SettingRow.PlacesSearch -> V2Glyphs.Map

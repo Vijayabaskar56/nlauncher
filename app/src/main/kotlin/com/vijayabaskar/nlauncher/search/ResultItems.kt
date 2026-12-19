@@ -43,11 +43,14 @@ data class FileItem(
 /** A summary from an encyclopedia such as Wikipedia. */
 data class ArticleItem(
     val title: String,
+    /** The intro, a sentence or two. */
     val summary: String? = null,
     val url: String,
     val imageUrl: String? = null,
     /** Which wiki it came from, such as `Wikipedia`. */
     val source: String,
+    /** A few words on what the article is about, such as `Planet in the Solar System`. */
+    val description: String? = null,
 )
 
 /** A preview of a site the query names. */

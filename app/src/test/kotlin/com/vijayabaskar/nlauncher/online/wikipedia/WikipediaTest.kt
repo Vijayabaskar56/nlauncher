@@ -195,4 +195,27 @@ class WikipediaTest {
 
         assertEquals(1, transport.requests.size)
     }
+
+    @Test
+    fun aTypedWikiAddressIsSavedWithoutItsTrailingSlash() {
+        assertEquals("https://wiki.example.org", typedWikiBaseUrl(" https://wiki.example.org/ "))
+    }
+
+    @Test
+    fun aTypedWikiHostGetsHttps() {
+        assertEquals("https://wiki.example.org", typedWikiBaseUrl("wiki.example.org"))
+    }
+
+    @Test
+    fun anEmptyWikiAddressMeansWikipedia() {
+        assertEquals("", typedWikiBaseUrl("   "))
+    }
+
+    @Test
+    fun aTypedWikiAddressThatIsNotHttpsIsRefused() {
+        assertNull(typedWikiBaseUrl("http://wiki.example.org"))
+        assertNull(typedWikiBaseUrl("ftp://wiki.example.org"))
+        assertNull(typedWikiBaseUrl("https://"))
+        assertNull(typedWikiBaseUrl("wiki example"))
+    }
 }

@@ -27,7 +27,15 @@ internal val providerRegistry: List<ProviderRegistration> = listOf(
     ProviderRegistration(SearchProviderId.Contacts, ::ContactsSearchProvider),
     ProviderRegistration(SearchProviderId.Calendar, ::CalendarSearchProvider),
     ProviderRegistration(SearchProviderId.Files, ::FilesSearchProvider),
+    ProviderRegistration(SearchProviderId.Wikipedia) { context -> WikipediaProvider(OnlineServices.get(context)) },
+    ProviderRegistration(SearchProviderId.Websites) { context -> WebsiteProvider(OnlineServices.get(context)) },
 )
+
+/**
+ * Sources that feed a command rather than a section of their own, so they run no search: currency
+ * rates answer a conversion through `commandsFor`. Settings lists their switches after the providers'.
+ */
+internal val commandSourceIds: List<SearchProviderId> = listOf(SearchProviderId.Currency)
 
 /**
  * Draws pictures for one kind of provider row, such as contact photos. Return the picture square
@@ -41,7 +49,12 @@ internal interface ResultImageLoader {
 }
 
 /** Picture loaders by result kind. A kind with none draws its glyph. A batch adds its loader with one line here. */
-internal fun resultImageLoaders(context: Context): Map<ResultKind, ResultImageLoader> = mapOf(
-    ResultKind.Contact to contactPhotoLoader(context.contentResolver),
-    ResultKind.File to fileThumbnailLoader(context.contentResolver),
-)
+internal fun resultImageLoaders(context: Context): Map<ResultKind, ResultImageLoader> {
+    val onlinePictures = OnlinePictureLoader(OnlineServices.get(context))
+    return mapOf(
+        ResultKind.Contact to contactPhotoLoader(context.contentResolver),
+        ResultKind.File to fileThumbnailLoader(context.contentResolver),
+        ResultKind.Article to onlinePictures,
+        ResultKind.Website to onlinePictures,
+    )
+}

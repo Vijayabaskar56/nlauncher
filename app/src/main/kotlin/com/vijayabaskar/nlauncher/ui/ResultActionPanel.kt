@@ -53,6 +53,7 @@ import com.vijayabaskar.nlauncher.apps.AppSystemFlags
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.commands.Calculation
 import com.vijayabaskar.nlauncher.commands.Conversion
+import com.vijayabaskar.nlauncher.commands.CurrencyConversion
 import com.vijayabaskar.nlauncher.commands.OpenLink
 import com.vijayabaskar.nlauncher.commands.WebSearch
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
@@ -120,7 +121,7 @@ fun ResultActionPanel(
             is ShortcutResult -> resultActions(ActionTargetKind.Shortcut, isFavorite = isFavorite, hasOwnerApp = result.app != null)
             is SettingResult -> resultActions(ActionTargetKind.Setting, isFavorite = isFavorite)
             is CommandResult -> when (result.command) {
-                is Calculation, is Conversion -> resultActions(ActionTargetKind.Answer)
+                is Calculation, is Conversion, is CurrencyConversion -> resultActions(ActionTargetKind.Answer)
                 is WebSearch, is OpenLink -> resultActions(ActionTargetKind.Web)
             }
             is ContactResult -> contactActions(result.contact, isFavorite = isFavorite)

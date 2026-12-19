@@ -48,6 +48,8 @@ data class LauncherSettings(
     val tagList: List<TagEntry> = emptyList(),
     /** How each tagged, starred or hidden result looked, keyed by `ResultKey.serialized`; entries nothing marks are dropped on write. */
     val savedResults: Map<String, SavedResult> = emptyMap(),
+    /** The user's own MediaWiki to search instead of their language's Wikipedia; blank for Wikipedia. */
+    val wikipediaUrl: String = "",
 ) {
     fun isProviderEnabled(id: SearchProviderId): Boolean = searchProviders[id] ?: id.defaultEnabled
 

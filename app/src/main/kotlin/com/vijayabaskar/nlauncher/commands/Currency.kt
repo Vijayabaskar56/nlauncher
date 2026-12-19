@@ -4,6 +4,7 @@ import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import java.util.Currency
 import java.util.Locale
 
@@ -17,10 +18,7 @@ class ExchangeRates(val date: LocalDate, perEuro: Map<String, BigDecimal>) {
             (EURO to BigDecimal.ONE)
 }
 
-/**
- * An amount in one currency expressed in another, worked out from cached rates.
- * Not a [Command]: the result list matches commands exhaustively, so wiring shows [conversion].
- */
+/** An amount in one currency expressed in another, worked out from cached rates. */
 data class CurrencyConversion(
     /** The amount as understood, such as `10 USD`. */
     val amount: String,
@@ -30,9 +28,16 @@ data class CurrencyConversion(
     val rate: String,
     /** The day the rates are for. Show it: rates are a day old at best. */
     val rateDate: LocalDate,
-) {
-    /** The answer as the list's existing conversion row. */
-    val conversion: Conversion get() = Conversion(amount, answer)
+) : Command
+
+/**
+ * How many days old rates dated [rateDate] are on [today], or null while they are the latest the
+ * ECB could have published. It skips weekends and TARGET holidays, so the longest normal gap is
+ * Maundy Thursday's rates on Easter Tuesday morning, five days; only older rates are called old.
+ */
+fun staleRateDays(rateDate: LocalDate, today: LocalDate): Long? {
+    val days = ChronoUnit.DAYS.between(rateDate, today)
+    return days.takeIf { age -> age > MAX_CURRENT_RATE_AGE_DAYS }
 }
 
 /**
@@ -106,9 +111,10 @@ private class CurrencyLookup(private val rates: ExchangeRates, private val defau
 }
 
 private const val EURO = "EUR"
-private const val FALLBACK_CURRENCY = "USD"
+internal const val FALLBACK_CURRENCY = "USD"
 private const val ISO_CODE_LENGTH = 3
 private const val DEFAULT_DECIMALS = 2
+private const val MAX_CURRENT_RATE_AGE_DAYS = 5L
 
 /** Longer text is a search, not a conversion; the bound keeps every keystroke cheap. */
 private const val MAX_QUERY_LENGTH = 80

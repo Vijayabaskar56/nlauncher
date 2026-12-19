@@ -33,17 +33,23 @@ private val IPV4_LITERAL = Regex("""[0-9]+(\.[0-9]+){3}""")
  * Uses the list's own link detection ([linkIn]), and leaves out `http`, `localhost`, IP literals
  * and local-network names, so a keystroke never reaches a device on the user's network.
  */
-fun previewUrlFor(query: String): String? {
-    val url = linkIn(query)?.url ?: return null
-    if (!url.startsWith("https://")) return null
+fun previewUrlFor(query: String): String? = linkIn(query)?.url?.takeIf(::isFetchableWebUrl)
+
+/**
+ * Whether [url] is an `https` address on a public name, so fetching it never reaches a device on
+ * the user's network. Pictures a page names (its icon) pass through this too, since the page, not
+ * the user, chose them.
+ */
+fun isFetchableWebUrl(url: String): Boolean {
+    if (!url.startsWith("https://")) return false
     val host = try {
         URI(url).host
     } catch (_: Exception) {
         null
-    }?.lowercase(Locale.ROOT)?.trimEnd('.') ?: return null
+    }?.lowercase(Locale.ROOT)?.trimEnd('.') ?: return false
     val isLocal = host == "localhost" || IPV4_LITERAL.matches(host) || host.startsWith("[") ||
         LOCAL_SUFFIXES.any { suffix -> host.endsWith(suffix) }
-    return url.takeUnless { isLocal }
+    return !isLocal
 }
 
 /**

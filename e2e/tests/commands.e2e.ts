@@ -1,6 +1,6 @@
 import { test } from '@e2e-dev/mobile';
 import { expect } from 'e2e';
-import { dismissClipboardPreview, nothingMatches, searchField, startFresh } from './helpers';
+import { dismissClipboardPreview, emulatorShell, nothingMatches, searchField, startFresh } from './helpers';
 
 const CHROME = 'com.android.chrome';
 
@@ -37,6 +37,27 @@ test('a unit conversion shows its answer first', async ({ app, screen }) => {
   await expect(screen.getByRole('button', 'Copy 30.48 cm')).toBeVisible();
 });
 
+// Currency answers need the ECB's rates, which a cleared launcher fetches once online results are
+// on. The emulator usually has internet; without it there are no rates to answer with.
+test('a currency conversion answers with the ECB rate date once online results are on', async ({ app, screen }) => {
+  test.skip(!hasInternet(), 'the emulator has no validated internet connection, so no rates can be fetched');
+  await startFresh(app, screen);
+  await searchField(screen).fill('search engine');
+  await screen.getByText('Launcher search').tap();
+  await expect(screen.getByRole('heading', 'Search')).toBeVisible();
+  const onlineResults = screen.getByText('Online results');
+  await screen.scrollUntilVisible(onlineResults);
+  await onlineResults.tap();
+  // The online sources stop asking for the switch once it is on.
+  await expect(screen.getByText('Turn on online results to use it')).toHaveCount(0);
+
+  await app.back();
+  await searchField(screen).fill('10 usd to eur');
+  await expect(screen.getByText('10 USD')).toBeVisible({ timeout: 15_000 });
+  await expect(screen.getByText(/ECB rate, /)).toBeVisible();
+  await expect(screen.getByText(/^1 USD = [0-9.]+ EUR/)).toBeVisible();
+});
+
 test('an app still leads when its name is typed', async ({ app, screen }) => {
   await startFresh(app, screen);
   await searchField(screen).fill('chrome');
@@ -64,3 +85,8 @@ test('a typed address opens in the browser', async ({ app, device, screen }) => 
   await screen.getByRole('button', 'Open example.com').tap();
   await expect.poll(async () => (await device.foregroundApp()).bundleId, { timeout: 15_000 }).toBe(CHROME);
 });
+
+/** Whether Android has validated that the active network reaches the internet. */
+function hasInternet(): boolean {
+  return /\bVALIDATED\b/.test(emulatorShell('dumpsys', 'connectivity'));
+}

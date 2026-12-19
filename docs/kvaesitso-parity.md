@@ -485,7 +485,7 @@ Phase 2 checks on the vijay emulator (`/tmp/nl-verify-p2/`): 13 of 14 checks pas
 - Currency conversion (`commands/Currency.kt`) reads `10 usd to eur`, `€20 in inr`, `20€ in inr`, `eur 20 to inr`, `100 jpy` (to the locale's currency), `usd eur` (one unit) and `10 usd eur`, with unit conversion's connectors. It answers only when both currencies have a rate, so ordinary three-letter words are never read as codes.
 - Ambiguous symbols follow the default currency: `$` and "dollar" mean the default when that is a dollar currency, otherwise USD. `¥` means CNY only for a CNY default, otherwise JPY. `kr` needs a Nordic default. `ft` is left out, because `10 ft` means feet.
 - Answers round to the currency's own decimals (`java.util.Currency`), so JPY has none. A result that would round to zero keeps 2 significant digits. Each answer carries the rate to 6 significant digits and the rate date, which the UI should show.
-- The conversion is not a new `Command` subtype, because the result list matches `Command` exhaustively in `ui/`. `CurrencyConversion.conversion` gives the existing `Conversion` row. A row of its own, showing the rate date, needs a `Command` subtype and those `when` branches.
+- `CurrencyConversion` is a `Command` of its own, so its answer card can show the rate and its date.
 - Out of scope for Batch 3: decimal commas (`10,50 €`), amounts with suffixes (`10k`), multi-word currency names (`us dollar`), currencies the ECB does not publish, cryptocurrencies, and resolving a site's own manifest icon.
 ### Device QA fixes
 
@@ -514,3 +514,20 @@ Phase 2 checks on the vijay emulator (`/tmp/nl-verify-p2/`): 13 of 14 checks pas
 - A pull that starts on Search directly, not through a list, closes after half the room below the
   finger, at least 32 dp and never more than the usual fifth of the screen. The fling speed is
   the same 700 dp/s as every other pull.
+
+### Online providers wired into Search
+
+- Wikipedia and website previews are registered providers, so the provider runner already debounces them (300 ms), cancels the previous lookup and drops a failed or offline one without a row. They run only while online results and their own switch are on.
+- Wikipedia shows at most 2 articles (`WIKIPEDIA_ROWS`): each row has a title, the kind and short description, and two lines of the intro, so more would push the apps off the first screen. The lead image fills the row's round plate.
+- A website preview is a glass card: icon, "Website · host", a two-line title and a two-line description. A preview with no title is named by its site name, then its description; one that names nothing has no row.
+- Article images and site icons load through one `OnlinePictureLoader`: only while online results are on, only from public `https` addresses (`isFetchableWebUrl`, the same check typed addresses pass, since a page picks its own icon), held in memory only.
+- One `OnlineServices` per process holds the shared HTTP client and the rates source, so the providers, the picture loader and the view model share its caches.
+- Currency answers come from `commandsFor`, after a sum and a unit conversion, so either wins over a currency. The rates are used only while the Currency switch is on and online results are on; rates still in memory after the switch goes off are not used.
+- Currency keeps its own switch, listed in the online card after the providers (`commandSourceIds`), as every online source has one. It runs no search of its own, so it is not in `providerRegistry`.
+- The rates refresh each time Search shows with currency on, and when currency is turned on while Search shows; never per keystroke. Offline, the refresh loads the last feed kept on disk.
+- The answer card shows the unit rate and date ("1 USD = 0.93423 EUR · ECB rate, 19 Dec", with the year outside this year). Rates more than 5 days old also say "· 9 days old": the ECB publishes on TARGET working days only, and Maundy Thursday's rates on Easter Tuesday morning, 5 days, are the oldest that are still current.
+- The custom wiki is a `wikipediaUrl` setting, blank for the device language's Wikipedia, edited in a dialog under the Wikipedia switch. It must be a plain `https` address; a bare host gets `https://`, and a wrong address is pointed out on Save, not while typing. A custom wiki is named by its host on the row.
+- The online results switch says what it sends: "Sends your search to Wikipedia, and a site address you type to that site". The currency feed sends nothing the user typed.
+- The search pill's Enter label is capped at 160 dp with an ellipsis, so a long site title no longer pushes the query and the Enter button out of the pill.
+- The Search overlay draws the same in light and dark for now (the light Home taste call above), so the online rows' light screenshots match the dark ones.
+- The currency e2e test turns online results on through Settings and fetches the real ECB feed; it skips itself when the emulator has no validated internet. Seeding rates through a debug-only path would mean writing the disk cache's binary format from adb, which is not worth it for one test.

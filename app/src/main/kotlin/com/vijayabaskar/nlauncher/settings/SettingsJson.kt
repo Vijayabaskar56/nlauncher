@@ -40,6 +40,7 @@ private const val HIDDEN_RESULTS_KEY = "hiddenResults"
 private const val QUICK_ACTIONS_KEY = "quickActions"
 private const val TAG_LIST_KEY = "tagList"
 private const val SAVED_RESULTS_KEY = "savedResults"
+private const val WIKIPEDIA_URL_KEY = "wikipediaUrl"
 
 private val appIdList = ListSerializer(String.serializer())
 
@@ -163,6 +164,7 @@ object SettingsJson {
             quickActions = quickActions,
             tagList = tagList,
             savedResults = savedResults,
+            wikipediaUrl = root[WIKIPEDIA_URL_KEY]?.let { element -> decodeOrNull(String.serializer(), element) }.orEmpty(),
         )
     }
 
