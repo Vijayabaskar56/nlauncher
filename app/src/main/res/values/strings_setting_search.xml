@@ -152,8 +152,8 @@
     <string name="setting_search_launcher_text_keywords">font, text size, font size, density, compact, comfortable, spacious, monospace, serif</string>
     <string name="setting_search_launcher_icons">Launcher icons</string>
     <string name="setting_search_launcher_icons_keywords">icons, icon pack, themed icons, icon shape, shape</string>
-    <string name="setting_search_launcher_hidden_apps">Hidden apps</string>
-    <string name="setting_search_launcher_hidden_apps_keywords">hidden apps, hide, unhide, show hidden</string>
+    <string name="setting_search_launcher_hidden_apps">Hidden items</string>
+    <string name="setting_search_launcher_hidden_apps_keywords">hidden apps, hidden contacts, hidden files, hide, unhide, show hidden</string>
     <string name="setting_search_launcher_home">Home clock</string>
     <string name="setting_search_launcher_home_keywords">clock, time, date, home screen</string>
     <string name="setting_search_launcher_home_columns">Grid columns</string>

@@ -64,18 +64,31 @@ class ActionRulesTest {
     }
 
     @Test
-    fun resultActions_offerAShortcutItsAppsInfo() {
-        assertEquals(listOf(ResultAction.Open, ResultAction.AppInfo), resultActions(ActionTargetKind.Shortcut, hasOwnerApp = true))
+    fun resultActions_offerAShortcutMarksAndItsAppsInfo() {
+        assertEquals(
+            listOf(ResultAction.Open, ResultAction.AddToFavourites, ResultAction.EditTags, ResultAction.Hide, ResultAction.AppInfo),
+            resultActions(ActionTargetKind.Shortcut, hasOwnerApp = true),
+        )
     }
 
     @Test
-    fun resultActions_offerAShortcutWithoutAnAppOnlyOpen() {
-        assertEquals(listOf(ResultAction.Open), resultActions(ActionTargetKind.Shortcut, hasOwnerApp = false))
+    fun resultActions_offerAShortcutWithoutAnAppNoAppInfo() {
+        assertEquals(
+            listOf(ResultAction.Open, ResultAction.AddToFavourites, ResultAction.EditTags, ResultAction.Hide),
+            resultActions(ActionTargetKind.Shortcut, hasOwnerApp = false),
+        )
     }
 
     @Test
-    fun resultActions_offerASettingOnlyOpen() {
-        assertEquals(listOf(ResultAction.Open), resultActions(ActionTargetKind.Setting, isFavorite = true, hasOwnerApp = true))
+    fun resultActions_offerASettingAndAFoundRowTheMarks() {
+        val expected = listOf(ResultAction.Open, ResultAction.RemoveFromFavourites, ResultAction.EditTags, ResultAction.Hide)
+        assertEquals(expected, resultActions(ActionTargetKind.Setting, isFavorite = true, hasOwnerApp = true))
+        assertEquals(expected, resultActions(ActionTargetKind.Found, isFavorite = true))
+    }
+
+    @Test
+    fun resultActions_offerAQuickActionOnlyOpen() {
+        assertEquals(listOf(ResultAction.Open), resultActions(ActionTargetKind.QuickAction, isFavorite = true))
     }
 
     @Test
@@ -146,14 +159,16 @@ class ActionRulesTest {
         ContactItem(lookupKey = "k", lookupUri = "content://contacts/k", name = "Anna", phones = phones, emails = emails)
 
     @Test
-    fun contactActions_offerCallMessageAndEmailWhereTheContactHasThem() {
+    fun contactActions_offerCallMessageAndEmailWhereTheContactHasThem_thenMarks() {
+        val marks = listOf(ResultAction.AddToFavourites, ResultAction.EditTags, ResultAction.Hide)
         assertEquals(
-            listOf(ResultAction.Open, ResultAction.Call, ResultAction.Message, ResultAction.Email),
+            listOf(ResultAction.Open, ResultAction.Call, ResultAction.Message, ResultAction.Email) + marks,
             contactActions(person(phones = listOf("555 0100"), emails = listOf("anna@example.com"))),
         )
-        assertEquals(listOf(ResultAction.Open, ResultAction.Email), contactActions(person(emails = listOf("anna@example.com"))))
-        assertEquals(listOf(ResultAction.Open, ResultAction.Call, ResultAction.Message), contactActions(person(phones = listOf("555 0100"))))
-        assertEquals(listOf(ResultAction.Open), contactActions(person()))
+        assertEquals(listOf(ResultAction.Open, ResultAction.Email) + marks, contactActions(person(emails = listOf("anna@example.com"))))
+        assertEquals(listOf(ResultAction.Open, ResultAction.Call, ResultAction.Message) + marks, contactActions(person(phones = listOf("555 0100"))))
+        assertEquals(listOf(ResultAction.Open) + marks, contactActions(person()))
+        assertEquals(ResultAction.RemoveFromFavourites, contactActions(person(), isFavorite = true)[1])
     }
 
     @Test

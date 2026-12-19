@@ -167,6 +167,13 @@ internal fun SettingsMainPage(
             )
             SettingsCard {
                 V2SettingsRow(
+                    title = stringResource(R.string.launcher_tags),
+                    subtitle = stringResource(R.string.settings_subtitle_tags),
+                    leading = { SettingsRowIcon(SettingRow.Tags) },
+                    onClick = onOpenTags,
+                )
+                SettingsDivider()
+                V2SettingsRow(
                     title = stringResource(R.string.hidden_apps_title),
                     subtitle = hiddenAppsSubtitle,
                     leading = { SettingsRowIcon(SettingRow.HiddenApps) },

@@ -110,6 +110,14 @@ class BackupFileTest {
         ),
     )
 
+    @Test
+    fun aBlankAppIdInTheOldFieldsStillReads() {
+        val backup = readOrFail(envelope("""{"favoriteApps":["","app/one"],"appTags":{"":["work"],"app/two":["chat"]}}"""))
+
+        assertEquals(1, backup.counts.favorites)
+        assertEquals(1, backup.counts.taggedItems)
+    }
+
     private fun envelope(settings: String): String =
         """{"format":"nlauncher-backup","formatVersion":1,"createdAtMs":1797250800000,"appVersion":"0.1.0","settings":$settings}"""
 

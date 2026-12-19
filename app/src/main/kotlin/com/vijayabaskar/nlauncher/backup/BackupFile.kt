@@ -1,5 +1,7 @@
 package com.vijayabaskar.nlauncher.backup
 
+import com.vijayabaskar.nlauncher.search.ResultKey
+import com.vijayabaskar.nlauncher.search.ResultKind
 import com.vijayabaskar.nlauncher.settings.LauncherSettings
 import com.vijayabaskar.nlauncher.settings.PaletteColors
 import com.vijayabaskar.nlauncher.settings.SettingsJson
@@ -42,6 +44,8 @@ private val SETTINGS_KEYS = setOf(
     "allAppsLayout",
     "learnFromUsage",
     "home",
+    "resultTags",
+    "favoriteResults",
 )
 
 /** 0xFF000000 as a signed Int: the alpha bit every palette colour must carry. */
@@ -55,8 +59,10 @@ enum class BackupRefusal { TooLarge, NotText, NotABackup, NewerFormat }
 
 data class BackupCounts(
     val favorites: Int,
-    val hiddenApps: Int,
-    val taggedApps: Int,
+    /** Hidden apps and hidden results of other kinds. */
+    val hiddenItems: Int,
+    /** Results with at least one tag, of every kind. */
+    val taggedItems: Int,
     val appOverrides: Int,
     val customPalettes: Int,
     val widgets: Int,
@@ -170,9 +176,11 @@ fun backupFileName(at: LocalDateTime): String =
     "nlauncher-backup-${at.format(BACKUP_FILE_NAME_FORMAT)}.json"
 
 private fun LauncherSettings.entryCounts(): BackupCounts = BackupCounts(
-    favorites = favoriteApps.size,
-    hiddenApps = hiddenApps.size,
-    taggedApps = appTags.size,
+    // A file from an older build holds only the app-keyed fields, a newer one only the result-keyed
+    // ones; restoring moves the first into the second, so both count.
+    favorites = (favoriteApps.mapNotNull(::appKey) + favoriteResults).distinct().size,
+    hiddenItems = hiddenApps.size + hiddenResults.size,
+    taggedItems = (appTags.keys.mapNotNull(::appKey) + resultTags.keys).distinct().size,
     appOverrides = appOverrides.size,
     customPalettes = theme.customPalettes.size,
     widgets = home.widgets.size,
@@ -184,9 +192,9 @@ private fun rawEntryCounts(settings: JsonObject): BackupCounts {
     val theme = settings["theme"] as? JsonObject
     val home = settings["home"] as? JsonObject
     return BackupCounts(
-        favorites = (settings["favoriteApps"] as? JsonArray)?.size ?: 0,
-        hiddenApps = (settings["hiddenApps"] as? JsonArray)?.size ?: 0,
-        taggedApps = (settings["appTags"] as? JsonObject)?.size ?: 0,
+        favorites = settings.sizeOf<JsonArray>("favoriteApps") + settings.sizeOf<JsonArray>("favoriteResults"),
+        hiddenItems = settings.sizeOf<JsonArray>("hiddenApps") + settings.sizeOf<JsonArray>("hiddenResults"),
+        taggedItems = settings.sizeOf<JsonObject>("appTags") + settings.sizeOf<JsonObject>("resultTags"),
         appOverrides = (settings["appOverrides"] as? JsonObject)?.size ?: 0,
         customPalettes = (theme?.get("customPalettes") as? JsonArray)?.size ?: 0,
         widgets = (home?.get("widgets") as? JsonArray)?.size ?: 0,
@@ -197,14 +205,23 @@ private fun rawEntryCounts(settings: JsonObject): BackupCounts {
 
 private fun BackupCounts.leftOut(kept: BackupCounts): Int = listOf(
     favorites - kept.favorites,
-    hiddenApps - kept.hiddenApps,
-    taggedApps - kept.taggedApps,
+    hiddenItems - kept.hiddenItems,
+    taggedItems - kept.taggedItems,
     appOverrides - kept.appOverrides,
     customPalettes - kept.customPalettes,
     widgets - kept.widgets,
     changedGestures - kept.changedGestures,
     homeTiles - kept.homeTiles,
 ).sumOf { difference -> difference.coerceAtLeast(0) }
+
+/** Null for a blank id, which names no app and which `ResultKey` refuses. */
+private fun appKey(appId: String): String? = appId.takeIf(String::isNotBlank)?.let { id -> ResultKey(ResultKind.App, id).serialized }
+
+private inline fun <reified T : JsonElement> JsonObject.sizeOf(key: String): Int = when (val element = get(key) as? T) {
+    is JsonArray -> element.size
+    is JsonObject -> element.size
+    else -> 0
+}
 
 private fun PaletteColors.opaque(): PaletteColors = PaletteColors(
     background = background or OPAQUE_ALPHA,

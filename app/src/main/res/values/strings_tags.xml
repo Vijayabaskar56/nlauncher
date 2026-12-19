@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tag manager -->
+    <string name="tags_manager_title">Tags</string>
+    <string name="tags_manager_favourites">Favourites</string>
+    <string name="tags_manager_section_tags">Your tags</string>
+    <plurals name="tags_manager_items">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+    <string name="tags_manager_none_items">Nothing yet</string>
+    <string name="tags_manager_count_pinned">%1$s · On Search</string>
+    <string name="tags_manager_none">No tags yet. Make one here, or long-press anything in search and choose Edit tags.</string>
+    <string name="tags_manager_new">New tag</string>
+    <string name="tags_manager_name_label">Tag name</string>
+    <string name="tags_manager_create">Create</string>
+    <string name="tags_manager_save">Save</string>
+    <string name="tags_manager_rename">Rename</string>
+    <string name="tags_manager_pin">Show on Search</string>
+    <string name="tags_manager_pin_description">A chip at the top of the empty Search screen</string>
+    <string name="tags_manager_move_up">Move up</string>
+    <string name="tags_manager_move_down">Move down</string>
+    <string name="tags_manager_add_items">Add items</string>
+    <string name="tags_manager_delete">Delete tag</string>
+    <string name="tags_manager_delete_title">Delete %1$s?</string>
+    <string name="tags_manager_delete_message">Its items stay where they are; they only lose this tag.</string>
+    <string name="tags_manager_delete_confirm">Delete</string>
+    <string name="tags_manager_items_section">Items</string>
+    <string name="tags_manager_tag_empty">Nothing has this tag yet. Add items here, or long-press anything in search and choose Edit tags.</string>
+    <string name="tags_manager_remove_item">Remove %1$s</string>
+    <string name="tags_manager_move_item_up">Move %1$s up</string>
+    <string name="tags_manager_move_item_down">Move %1$s down</string>
+    <string name="tags_manager_pick_title">Add to %1$s</string>
+    <string name="tags_manager_pick_filter">Find an app</string>
+    <string name="tags_manager_pick_placeholder">Type part of its name</string>
+    <string name="tags_manager_pick_none">No app matches</string>
+    <string name="tags_manager_favourites_empty">No favourites yet. Long-press anything in search and choose Add to favourites.</string>
+    <string name="tags_chips_manage">Manage tags</string>
+
+    <!-- What kind of result a row is, under its name in the tag manager and the hidden list -->
+    <string name="result_kind_app">App</string>
+    <string name="result_kind_shortcut">Shortcut</string>
+    <string name="result_kind_setting">Setting</string>
+    <string name="result_kind_contact">Contact</string>
+    <string name="result_kind_event">Event</string>
+    <string name="result_kind_file">File</string>
+    <string name="result_kind_article">Article</string>
+    <string name="result_kind_website">Website</string>
+    <string name="result_kind_place">Place</string>
+    <string name="result_kind_action">Action</string>
+</resources>

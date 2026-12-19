@@ -117,6 +117,18 @@ class ProviderSectionRulesTest {
     }
 
     @Test
+    fun aRowTheMatchesAlreadyHoldIsNotRepeatedInItsProvidersSection() {
+        // Found through its tag among the matches, and again by the contacts provider.
+        val matches = ResultSection(ResultSectionKind.Results, listOf(maya))
+        val contacts = ResultSection(ResultSectionKind.Contacts, listOf(maya, mark))
+        val onlyRepeats = ResultSection(ResultSectionKind.Files, listOf(maya))
+
+        val merged = mergeProviderSections(listOf(matches), listOf(contacts, onlyRepeats))
+
+        assertEquals(listOf(matches, ResultSection(ResultSectionKind.Contacts, listOf(mark))), merged)
+    }
+
+    @Test
     fun theBrowseViewOfABlankFieldGetsNoProviderSections() {
         val browse = listOf(ResultSection(ResultSectionKind.Applications, listOf(maya)))
         assertEquals(browse, mergeProviderSections(browse, listOf(ResultSection(ResultSectionKind.Contacts, listOf(mark)))))

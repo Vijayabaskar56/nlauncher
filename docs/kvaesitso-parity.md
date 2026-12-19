@@ -382,6 +382,18 @@ page and 22 dp on subpages. Nothing's Home follows light mode (white circles); o
 - Currency results go in the Answer section, and a calculator answer wins over them.
 - Website rows use the browser glyph, so they do not sit as a second globe beside the web search row.
 
+### Tags and favourites (Batch 5)
+
+- `settings/TagMigration.kt` moves `appTags` and `favoriteApps` into `resultTags` and `favoriteResults` and empties the old fields, so it runs once in effect and a removed favourite cannot come back. The repository migrates on every read and on both sides of every write, so an older settings file or backup migrates on read and restores migrated. `hiddenApps` stays: Home reads it. Other kinds hide by key in `hiddenResults`.
+- A build from before this batch that imports a newer backup sees no tags or favourites: it reads only the old fields.
+- `tagList` holds the user's tags in order with a pinned flag, so a tag can exist with nothing tagged. Tags found only on items are added on read, pinned. New tags are pinned, so their chip shows at once.
+- `savedResults` keeps a small snapshot (title, subtitle, what opens it) of each tagged, starred or hidden contact, event, file, article, site or place, because providers only search while something is typed. Apps, shortcuts and settings are read live. Snapshots nothing marks are dropped on write.
+- A tag match scores like a user alias: just under the same class of name match, so "work" lists an app named Work… first, then everything tagged work, then names with a word starting "work". Tags on settings count in full, apart from the setting's hint keywords.
+- Tagged contacts and files are found through their snapshots among the matches; the provider's own row for the same key is dropped.
+- The tag manager is the Search surface's Tags panel, drawn as a settings page in the app theme. Settings → Tags and ⋯ → Tags both open it, so Back from it returns to Search, not Settings.
+- Favourites reorder with move up and down in the manager; the favourites list on the empty Search screen has no drag.
+- The empty Search screen shows the chips row only while a tag is pinned, so a launcher with no tags looks as before.
+
 ### Process rules from the owner
 
 - A UI change is done only when its screenshot looks right on the emulator and on the owner's phone: readable,

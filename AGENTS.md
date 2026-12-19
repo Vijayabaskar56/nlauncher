@@ -117,6 +117,9 @@ hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` r
   `search()` ranks them together. Commands are not searched: `commandsFor()` works them out from
   the query, an answer goes above the matches and web rows below, and they are never remembered
   as picks.
+- `ui/tags/` holds tags, favourites and hiding by result key: `TagRules.kt` (plain Kotlin, JVM tests),
+  the snapshots of marked contacts and files (`SavedResults.kt`), and the tag manager screen. Old
+  app-keyed fields migrate in `settings/TagMigration.kt`.
 - `search/` and `commands/` are plain Kotlin with no Android imports, so they run in JVM unit
   tests under `app/src/test`. Write the test first when changing how results rank or what a
   command answers.

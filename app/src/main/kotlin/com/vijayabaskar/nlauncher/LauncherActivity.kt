@@ -52,6 +52,7 @@ import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.SystemBarsEffect
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.theme.WallpaperBlurEffect
 import com.vijayabaskar.nlauncher.theme.backdropBlur
@@ -66,11 +67,20 @@ import com.vijayabaskar.nlauncher.ui.LauncherViewModel
 import com.vijayabaskar.nlauncher.ui.ResultActionPanel
 import com.vijayabaskar.nlauncher.ui.RowIcons
 import com.vijayabaskar.nlauncher.ui.SearchPanel
-import com.vijayabaskar.nlauncher.ui.SearchTagsScreenV2
 import com.vijayabaskar.nlauncher.ui.Surface
 import com.vijayabaskar.nlauncher.ui.V2SearchNavState
 import com.vijayabaskar.nlauncher.ui.V2SearchSurfaceStack
 import com.vijayabaskar.nlauncher.ui.appIsOnHome
+import com.vijayabaskar.nlauncher.ui.resultKey
+import com.vijayabaskar.nlauncher.ui.tags.TagManagerContent
+import com.vijayabaskar.nlauncher.ui.tags.TagManagerScreen
+import com.vijayabaskar.nlauncher.ui.tags.appTagsById
+import com.vijayabaskar.nlauncher.ui.tags.effectiveTags
+import com.vijayabaskar.nlauncher.ui.tags.taggedKeys
+import com.vijayabaskar.nlauncher.ui.tags.isFavorite
+import com.vijayabaskar.nlauncher.ui.tags.tagsOf
+import com.vijayabaskar.nlauncher.search.ResultKey
+import com.vijayabaskar.nlauncher.search.ResultKind
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowAction
 import com.vijayabaskar.nlauncher.ui.components.V2SurfaceSpecs
@@ -80,6 +90,8 @@ import com.vijayabaskar.nlauncher.ui.home.HomeIcons
 import com.vijayabaskar.nlauncher.ui.home.HomeScreen
 import com.vijayabaskar.nlauncher.ui.home.activeGestureActions
 import com.vijayabaskar.nlauncher.ui.settings.HiddenApps
+import com.vijayabaskar.nlauncher.ui.settings.HiddenResult
+import com.vijayabaskar.nlauncher.ui.ResultIcon
 import com.vijayabaskar.nlauncher.ui.settings.SettingsScreen
 import com.vijayabaskar.nlauncher.ui.settings.WidgetPickerSheet
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetAdder
@@ -444,17 +456,35 @@ private fun rememberIconStyle(settings: LauncherSettings): IconStyle {
     }
 }
 
-/** The hidden apps that are still installed, with what the settings page needs to draw and unhide them. */
+/** What the user hid that is still there, with what the settings page needs to draw and unhide it. */
 @Composable
 private fun rememberHiddenApps(viewModel: LauncherViewModel, settings: LauncherSettings): HiddenApps {
     val allApps by viewModel.allApps.collectAsStateWithLifecycle()
+    val lookup by viewModel.markedResults.collectAsStateWithLifecycle()
     val iconStyle = rememberIconStyle(settings)
-    return remember(allApps, settings.hiddenApps, iconStyle) {
+    val rowIcons = remember(viewModel, iconStyle) {
+        RowIcons(
+            cached = { result, sizePx -> viewModel.cachedRowIcon(result, sizePx, iconStyle) },
+            lastShown = viewModel::lastShownRowIcon,
+            load = { result, sizePx -> viewModel.loadRowIcon(result, sizePx, iconStyle) },
+        )
+    }
+    return remember(allApps, settings.hiddenApps, settings.hiddenResults, lookup, iconStyle, rowIcons) {
         HiddenApps(
             apps = allApps.filter { app -> app.id in settings.hiddenApps },
             loadIcon = { app, sizePx -> viewModel.loadIcon(app, sizePx, iconStyle) },
             cachedIcon = { app, sizePx -> viewModel.cachedIcon(app, sizePx, iconStyle) },
-            onUnhide = { app -> viewModel.setHidden(app, isHidden = false) },
+            onUnhide = { app -> viewModel.setHidden(ResultKey(ResultKind.App, app.id), isHidden = false) },
+            others = settings.hiddenResults.mapNotNull { serialized ->
+                val key = ResultKey.parse(serialized) ?: return@mapNotNull null
+                val row = lookup.resolve(serialized)
+                val label = row?.title ?: lookup.savedTitle(serialized) ?: return@mapNotNull null
+                HiddenResult(key = key, label = label, result = row)
+            },
+            onUnhideResult = { hidden -> viewModel.setHidden(hidden.key, isHidden = false) },
+            resultIcon = { hidden ->
+                hidden.result?.let { row -> ResultIcon(result = row, size = V2Spacing.leadingPlate, icons = rowIcons, iconStyleKey = iconStyle) }
+            },
         )
     }
 }
@@ -679,7 +709,9 @@ private fun Launcher(
             label = "searchPanel",
         ) { panel ->
             when (panel) {
-                SearchPanel.Search -> LauncherScreen(
+                SearchPanel.Search -> {
+                    val tagShelf by viewModel.tagShelf.collectAsStateWithLifecycle()
+                    LauncherScreen(
                     query = viewModel.query,
                     sections = sections,
                     onQueryChange = viewModel::onQueryChange,
@@ -695,10 +727,13 @@ private fun Launcher(
                     onOpenHiddenApps = { viewModel.openSettings(LauncherSettingsSection.Apps) },
                     onOpenTags = viewModel::openTags,
                     focusReady = searchNav.focusReady,
+                    tagShelf = tagShelf,
+                    onManageTags = viewModel::openTags,
                 )
+                }
                 SearchPanel.AllApps -> {
                     val apps by viewModel.apps.collectAsStateWithLifecycle()
-                    val appTags = settings.appTags
+                    val appTags = remember(settings.resultTags) { settings.appTagsById() }
                     val tags = remember(appTags) {
                         appTags.values.flatten().distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
                     }
@@ -721,35 +756,26 @@ private fun Launcher(
                 }
                 SearchPanel.Tags -> {
                     val apps by viewModel.apps.collectAsStateWithLifecycle()
-                    val appTags = settings.appTags
-                    val favorites = remember(settings.favoriteApps, apps) {
-                        settings.favoriteApps.mapNotNull { id -> apps.firstOrNull { app -> app.id == id } }.map(::AppResult)
+                    val lookup by viewModel.markedResults.collectAsStateWithLifecycle()
+                    val content = remember(settings.tagList, settings.resultTags, settings.favoriteResults, lookup, apps) {
+                        val tags = settings.effectiveTags()
+                        TagManagerContent(
+                            tags = tags,
+                            itemsByTag = tags.associate { entry -> entry.name to lookup.resolveAll(settings.taggedKeys(entry.name)) },
+                            favorites = lookup.resolveAll(settings.favoriteResults),
+                            pickable = apps.map(::AppResult),
+                        )
                     }
-                    val tagApps = remember(appTags, apps) {
-                        val tagOrder = appTags.values.flatten().distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
-                        tagOrder.associateWith { tag ->
-                            apps.filter { app -> appTags[app.id].orEmpty().any { value -> value.equals(tag, ignoreCase = true) } }.map(::AppResult)
-                        }
+                    // The manager is a settings page: an opaque page ground in the app's light or dark theme.
+                    NLauncherTheme(settings.theme, surface = V2Surface.Page) {
+                        TagManagerScreen(
+                            content = content,
+                            icons = rowIcons,
+                            iconStyleKey = iconReloadKey,
+                            onEdit = viewModel::updateSettings,
+                            onBack = viewModel::closeSearchPanel,
+                        )
                     }
-                    SearchTagsScreenV2(
-                        favorites = favorites,
-                        tagApps = tagApps,
-                        icons = rowIcons,
-                        iconStyleKey = iconReloadKey,
-                        badgeCount = badgeCount,
-                        onLaunch = launch,
-                        onEditTags = {},
-                        onOpenSettings = { viewModel.openSettings() },
-                        onOpenSearch = viewModel::closeSearchPanel,
-                        showEditTags = false,
-                        focusReady = searchNav.focusReady,
-                        query = viewModel.query,
-                        onQueryChange = { typed ->
-                            viewModel.onQueryChange(typed)
-                            if (typed.isNotEmpty()) viewModel.closeSearchPanel()
-                        },
-                        overflowActions = searchOverflowActions,
-                    )
                 }
             }
         }
@@ -757,11 +783,12 @@ private fun Launcher(
 
     viewModel.actionTarget?.let { target ->
         val targetAppId = (target as? AppResult)?.app?.id
+        val targetKey = target.resultKey?.serialized
         ResultActionPanel(
             result = target,
-            isFavorite = targetAppId in settings.favoriteApps,
+            isFavorite = targetKey != null && settings.isFavorite(targetKey),
             isOnHome = targetAppId != null && appIsOnHome(settings.home, targetAppId),
-            tags = targetAppId?.let { id -> settings.appTags[id] }.orEmpty(),
+            tags = targetKey?.let(settings::tagsOf).orEmpty(),
             loadSystemFlags = viewModel::systemFlags,
             icons = rowIcons,
             iconStyleKey = iconReloadKey,
@@ -770,7 +797,7 @@ private fun Launcher(
             onAddToHome = viewModel::addToHome,
             onSaveTags = viewModel::setTags,
             onCustomize = viewModel::startCustomizing,
-            onHide = { app -> viewModel.setHidden(app, isHidden = true) },
+            onHide = { result -> viewModel.setHidden(result, isHidden = true) },
             onAppInfo = viewModel::openAppInfo,
             onUninstall = viewModel::uninstall,
             onDismiss = viewModel::dismissActions,

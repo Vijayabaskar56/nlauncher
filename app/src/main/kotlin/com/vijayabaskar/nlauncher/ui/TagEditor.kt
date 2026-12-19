@@ -78,14 +78,14 @@ private val ChipAreaMaxHeight = V2Spacing.chipAreaMaxHeight
 private val TagListSaver = Saver<List<String>, ArrayList<String>>(save = { tags -> ArrayList(tags) }, restore = { tags -> tags })
 
 /**
- * Edits an app's tags: the current ones as removable chips and a field that adds more. A comma or
+ * Edits one result's tags: the current ones as removable chips and a field that adds more. A comma or
  * the keyboard's Done ends a tag; Save also keeps whatever is still in the field, so typing one tag
  * and tapping Save never loses it. Every tag follows [cleanTags]. Takes plain inputs, so previews
  * can draw it.
  */
 @Composable
 internal fun TagEditorContent(
-    appLabel: String,
+    itemLabel: String,
     initialTags: List<String>,
     onSave: (List<String>) -> Unit,
     onCancel: () -> Unit,
@@ -116,7 +116,7 @@ internal fun TagEditorContent(
             .padding(top = EditorGap, bottom = EditorPadding),
     ) {
         Text(
-            text = stringResource(R.string.tags_title, appLabel),
+            text = stringResource(R.string.tags_title, itemLabel),
             style = LauncherTheme.typography.cardHeader,
             color = colors.text,
             maxLines = 1,

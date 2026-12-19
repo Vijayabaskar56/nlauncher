@@ -13,7 +13,9 @@ import androidx.compose.ui.text.input.ImeAction
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.search.UsageHistory
 import com.vijayabaskar.nlauncher.search.search
+import com.vijayabaskar.nlauncher.settings.LauncherSettings
 import com.vijayabaskar.nlauncher.settings.ThemeMode
+import com.vijayabaskar.nlauncher.ui.tags.withItemTags
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Surface
@@ -84,7 +86,7 @@ class TagSaveFlowTest {
         // Saved on the tap, before any frame of the sheet's exit runs.
         assertEquals(listOf(calculator.id to listOf("maths")), saved)
 
-        val stored = emptyMap<String, List<String>>().withTags(calculator.id, saved.single().second)
+        val stored = LauncherSettings().withItemTags(AppResult(calculator).key(), saved.single().second, saved = null).resultTags
         val candidates = listOf(calendar, calculator).map { app -> appSearchCandidate(app, stored) }
         val found = search(candidates, "maths", UsageHistory(), nowMs = 0L).map { match -> match.item.id }
         assertEquals(listOf(calculator.id), found)
@@ -127,8 +129,10 @@ class TagSaveFlowTest {
 
     @Test
     fun savingNoTagsRemovesTheAppsEntry() {
-        val stored = mapOf(calculator.id to listOf("maths"), calendar.id to listOf("dates"))
+        val stored = LauncherSettings(resultTags = mapOf(AppResult(calculator).key() to listOf("maths"), AppResult(calendar).key() to listOf("dates")))
 
-        assertEquals(mapOf(calendar.id to listOf("dates")), stored.withTags(calculator.id, emptyList()))
+        assertEquals(mapOf(AppResult(calendar).key() to listOf("dates")), stored.withItemTags(AppResult(calculator).key(), emptyList(), saved = null).resultTags)
     }
+
+    private fun AppResult.key(): String = requireNotNull(resultKey).serialized
 }

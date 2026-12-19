@@ -149,7 +149,7 @@ internal object SettingGlyphs {
 }
 
 /** The launcher settings pages whose rows show a glyph. */
-internal enum class SettingsGlyphPage { Main, Appearance, HomeScreen, Search, Gestures, Widgets, Notifications, Backup, About, PaletteEditor }
+internal enum class SettingsGlyphPage { Main, Appearance, HomeScreen, Search, Gestures, Widgets, Notifications, Backup, About, PaletteEditor, Tags, Tag }
 
 /**
  * Every launcher settings row that shows a glyph, with the page it sits on. [SettingRowGlyphs]
@@ -166,6 +166,7 @@ internal enum class SettingRow(val page: SettingsGlyphPage) {
     Backup(SettingsGlyphPage.Main),
     About(SettingsGlyphPage.Main),
     HiddenApps(SettingsGlyphPage.Main),
+    Tags(SettingsGlyphPage.Main),
 
     Accent(SettingsGlyphPage.Appearance),
     ThemedIcons(SettingsGlyphPage.Appearance),
@@ -227,6 +228,16 @@ internal enum class SettingRow(val page: SettingsGlyphPage) {
     UsePalette(SettingsGlyphPage.PaletteEditor),
     SharePalette(SettingsGlyphPage.PaletteEditor),
     DeletePalette(SettingsGlyphPage.PaletteEditor),
+
+    TagFavourites(SettingsGlyphPage.Tags),
+    NewTag(SettingsGlyphPage.Tags),
+
+    RenameTag(SettingsGlyphPage.Tag),
+    PinTag(SettingsGlyphPage.Tag),
+    MoveTagUp(SettingsGlyphPage.Tag),
+    MoveTagDown(SettingsGlyphPage.Tag),
+    AddTagItems(SettingsGlyphPage.Tag),
+    DeleteTag(SettingsGlyphPage.Tag),
 }
 
 /**
@@ -405,6 +416,42 @@ internal object SettingRowGlyphs {
     }
 
     /** A bin: something is wiped for good. */
+    /** A push pin: a tag kept as a chip on the empty Search screen. */
+    val Pin: ImageVector = v2Glyph("setting_pin") {
+        moveTo(9f, 4f)
+        lineTo(15f, 4f)
+        moveTo(10f, 4f)
+        lineTo(10f, 9.5f)
+        lineTo(7f, 13f)
+        lineTo(17f, 13f)
+        lineTo(14f, 9.5f)
+        lineTo(14f, 4f)
+        moveTo(12f, 13f)
+        lineTo(12f, 20f)
+    }
+
+    /** An arrow rising to a bar: earlier in the order. */
+    val MoveUp: ImageVector = v2Glyph("setting_move_up") {
+        moveTo(6f, 4.5f)
+        lineTo(18f, 4.5f)
+        moveTo(12f, 19.5f)
+        lineTo(12f, 9f)
+        moveTo(7.5f, 13.5f)
+        lineTo(12f, 9f)
+        lineTo(16.5f, 13.5f)
+    }
+
+    /** An arrow falling to a bar: later in the order. */
+    val MoveDown: ImageVector = v2Glyph("setting_move_down") {
+        moveTo(6f, 19.5f)
+        lineTo(18f, 19.5f)
+        moveTo(12f, 4.5f)
+        lineTo(12f, 15f)
+        moveTo(7.5f, 10.5f)
+        lineTo(12f, 15f)
+        lineTo(16.5f, 10.5f)
+    }
+
     val Trash: ImageVector = v2Glyph("setting_trash") {
         moveTo(4.5f, 7f)
         lineTo(19.5f, 7f)
@@ -617,6 +664,15 @@ internal object SettingRowGlyphs {
         SettingRow.UsePalette -> V2Glyphs.Palette
         SettingRow.SharePalette -> V2Glyphs.Send
         SettingRow.DeletePalette -> Trash
+        SettingRow.Tags -> V2Glyphs.Tag
+        SettingRow.TagFavourites -> V2Glyphs.Star
+        SettingRow.NewTag -> V2Glyphs.Plus
+        SettingRow.RenameTag -> V2Glyphs.Edit
+        SettingRow.PinTag -> Pin
+        SettingRow.MoveTagUp -> MoveUp
+        SettingRow.MoveTagDown -> MoveDown
+        SettingRow.AddTagItems -> V2Glyphs.Plus
+        SettingRow.DeleteTag -> Trash
     }
 }
 

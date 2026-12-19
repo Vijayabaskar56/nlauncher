@@ -19,6 +19,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 private const val SETTINGS_FILE_NAME = "launcher_settings.json"
 private const val LOG_TAG = "SettingsRepository"
@@ -34,7 +35,7 @@ class DataStoreSettingsRepository internal constructor(
 ) : SettingsRepository {
 
     // This is the Home app, so any read error must degrade to defaults rather than crash on every start.
-    override val settings: Flow<LauncherSettings> = dataStore.data.catch { error ->
+    override val settings: Flow<LauncherSettings> = dataStore.data.map(TagMigration::migrate).catch { error ->
         if (error is CancellationException) throw error
         Log.w(LOG_TAG, "Settings could not be read; showing defaults", error)
         emit(LauncherSettings())
@@ -45,7 +46,9 @@ class DataStoreSettingsRepository internal constructor(
             var before: List<PlacedWidget>? = null
             val written = dataStore.updateData { current ->
                 before = current.home.widgets
-                transform(current).sanitized()
+                // Migrated before the edit, so it sees what the flow showed; and after, so restoring
+                // an older backup's app-keyed fields is stored migrated.
+                TagMigration.migrate(transform(TagMigration.migrate(current))).sanitized()
             }
             before?.let { widgets -> onWidgetsWritten(widgets, written.home.widgets) }
         } catch (cancelled: CancellationException) {

@@ -16,8 +16,11 @@ enum class ActionTargetKind {
     /** A web search or a typed address, whose row opens the browser. */
     Web,
 
-    /** Something a search provider found, such as a contact or a file. Tags, favourites and hiding come with the tags batch. */
+    /** Something a search provider found, such as a contact or a file. */
     Found,
+
+    /** An action worked out from the query, such as calling a typed number; nothing lasting to mark. */
+    QuickAction,
 }
 
 /** One entry of the action panel, in the order the panel lists them. */
@@ -50,9 +53,10 @@ enum class ResultAction {
  * The actions the panel offers for a row.
  *
  * An app gets the full set, minus [ResultAction.AddToHome] when it is already on Home
- * ([isOnHome]). A shortcut can be opened, and its app's details shown when the shortcut has an
- * app in the list ([hasOwnerApp]). A setting, a web search and a typed address can only be
- * opened, and an answer only copied. The uninstall entry follows [uninstallAction].
+ * ([isOnHome]). A shortcut, a setting and a found row (a contact, an event, a file) can be opened,
+ * starred, tagged and hidden; a shortcut also shows its app's details when it has an app in the
+ * list ([hasOwnerApp]). A web search, a typed address and a quick action can only be opened, and
+ * an answer only copied. The uninstall entry follows [uninstallAction].
  */
 fun resultActions(
     kind: ActionTargetKind,
@@ -62,9 +66,10 @@ fun resultActions(
     isSystemApp: Boolean = false,
     isUpdatedSystemApp: Boolean = false,
 ): List<ResultAction> = when (kind) {
-    ActionTargetKind.Setting, ActionTargetKind.Web, ActionTargetKind.Found -> listOf(ResultAction.Open)
+    ActionTargetKind.Web, ActionTargetKind.QuickAction -> listOf(ResultAction.Open)
     ActionTargetKind.Answer -> listOf(ResultAction.Copy)
-    ActionTargetKind.Shortcut -> if (hasOwnerApp) listOf(ResultAction.Open, ResultAction.AppInfo) else listOf(ResultAction.Open)
+    ActionTargetKind.Setting, ActionTargetKind.Found -> listOf(ResultAction.Open) + markActions(isFavorite)
+    ActionTargetKind.Shortcut -> listOf(ResultAction.Open) + markActions(isFavorite) + listOfNotNull(ResultAction.AppInfo.takeIf { hasOwnerApp })
     ActionTargetKind.App -> listOfNotNull(
         ResultAction.Open,
         if (isOnHome) null else ResultAction.AddToHome,
@@ -80,9 +85,14 @@ fun resultActions(
 /** The quick actions a contact row offers after Open, in panel order. */
 val ContactQuickActions = listOf(ResultAction.Call, ResultAction.Message, ResultAction.Email)
 
-/** What a contact's row and long press offer: Open, then each of [ContactQuickActions] the contact has a number or address for. */
-fun contactActions(contact: ContactItem): List<ResultAction> =
-    listOf(ResultAction.Open) + ContactQuickActions.filter { action -> contactQuickAction(contact, action) != null }
+/**
+ * What a contact's long press offers: Open, each of [ContactQuickActions] the contact has a number
+ * or address for, then star, tag and hide like any found row.
+ */
+fun contactActions(contact: ContactItem, isFavorite: Boolean = false): List<ResultAction> =
+    listOf(ResultAction.Open) +
+        ContactQuickActions.filter { action -> contactQuickAction(contact, action) != null } +
+        markActions(isFavorite)
 
 /**
  * The buttons on a contact's row: Call and Message for a contact with a number, else Email for one
@@ -104,6 +114,12 @@ fun contactQuickAction(contact: ContactItem, action: ResultAction): QuickAction?
     ResultAction.Email -> contact.emails.firstOrNull()?.let(QuickAction::Email)
     else -> null
 }
+
+private fun markActions(isFavorite: Boolean): List<ResultAction> = listOf(
+    if (isFavorite) ResultAction.RemoveFromFavourites else ResultAction.AddToFavourites,
+    ResultAction.EditTags,
+    ResultAction.Hide,
+)
 
 /** What asking for an app to be placed on Home did, for the action panel to report. */
 enum class AddToHomeOutcome { Added, AlreadyThere, NoRoom }
