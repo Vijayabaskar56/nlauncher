@@ -706,6 +706,7 @@ private fun Launcher(
                     onOpenHiddenApps = { viewModel.openSettings(LauncherSettingsSection.Apps) },
                     onOpenTags = viewModel::openTags,
                     focusReady = searchNav.focusReady,
+                    onDismissAccessRow = { viewModel.updateSettings { current -> current.copy(searchAccessRow = false) } },
                 )
                 SearchPanel.AllApps -> {
                     val apps by viewModel.apps.collectAsStateWithLifecycle()

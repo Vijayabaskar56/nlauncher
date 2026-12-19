@@ -45,6 +45,11 @@ data class LauncherSettings(
     val hiddenResults: Set<String> = emptySet(),
     /** The user's order and switches for quick actions. Read through [effectiveQuickActions]. */
     val quickActions: List<QuickActionEntry> = emptyList(),
+    /**
+     * Whether Search shows its one row offering to find contacts, events and files while that
+     * access is missing. The row's dismiss button turns it off; Settings → Search turns it back on.
+     */
+    val searchAccessRow: Boolean = true,
 ) {
     fun isProviderEnabled(id: SearchProviderId): Boolean = searchProviders[id] ?: id.defaultEnabled
 

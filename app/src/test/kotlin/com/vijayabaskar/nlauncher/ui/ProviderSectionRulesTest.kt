@@ -27,15 +27,56 @@ class ProviderSectionRulesTest {
         answers: Map<SearchProviderId, ProviderOutput<LauncherResult>> = emptyMap(),
         query: String = "ma",
         hidden: Set<String> = emptySet(),
-    ) = providerSections(query, states, answers, UsageHistory(), hidden, nowMs = 0)
+        showAccessRow: Boolean = true,
+    ) = providerSections(query, states, answers, UsageHistory(), hidden, nowMs = 0, showAccessRow = showAccessRow)
 
     @Test
     fun aProviderWaitingForAccessShowsOneRowThatAsks() {
         val result = sections(mapOf(SearchProviderId.Contacts to ProviderState.NeedsAccess(RequiredAccess.Contacts)))
         assertEquals(
-            listOf(ResultSection(ResultSectionKind.Contacts, listOf(AccessResult(SearchProviderId.Contacts, RequiredAccess.Contacts)))),
+            listOf(ResultSection(ResultSectionKind.Contacts, listOf(AccessResult(listOf(RequiredAccess.Contacts))))),
             result,
         )
+    }
+
+    @Test
+    fun providersWaitingForAccessShareOneRowThatAsksForAll() {
+        val result = sections(
+            linkedMapOf(
+                SearchProviderId.Contacts to ProviderState.NeedsAccess(RequiredAccess.Contacts),
+                SearchProviderId.Calendar to ProviderState.NeedsAccess(RequiredAccess.Calendar),
+                SearchProviderId.Files to ProviderState.NeedsAccess(RequiredAccess.Media),
+            ),
+        )
+        assertEquals(
+            listOf(ResultSection(ResultSectionKind.Contacts, listOf(AccessResult(listOf(RequiredAccess.Contacts, RequiredAccess.Calendar, RequiredAccess.Media))))),
+            result,
+        )
+    }
+
+    @Test
+    fun theSharedRowSitsWithTheFirstProviderStillWaiting() {
+        val result = sections(
+            linkedMapOf(
+                SearchProviderId.Contacts to ProviderState.Ready,
+                SearchProviderId.Calendar to ProviderState.NeedsAccess(RequiredAccess.Calendar),
+                SearchProviderId.Files to ProviderState.NeedsAccess(RequiredAccess.Media),
+            ),
+            answers = mapOf(SearchProviderId.Contacts to ProviderOutput.Ranked(listOf(maya))),
+        )
+        assertEquals(
+            listOf(
+                ResultSection(ResultSectionKind.Contacts, listOf(maya)),
+                ResultSection(ResultSectionKind.Events, listOf(AccessResult(listOf(RequiredAccess.Calendar, RequiredAccess.Media)))),
+            ),
+            result,
+        )
+    }
+
+    @Test
+    fun theRowIsLeftOutWhenItShouldNotShow() {
+        val result = sections(mapOf(SearchProviderId.Contacts to ProviderState.NeedsAccess(RequiredAccess.Contacts)), showAccessRow = false)
+        assertEquals(emptyList<ResultSection>(), result)
     }
 
     @Test
@@ -126,7 +167,7 @@ class ProviderSectionRulesTest {
     fun enterSkipsASectionThatOnlyAsksForAccess() {
         val search = CommandResult(WebSearch("Google", "zq", "https://g/?q=zq"))
         val sections = listOf(
-            ResultSection(ResultSectionKind.Contacts, listOf(AccessResult(SearchProviderId.Contacts, RequiredAccess.Contacts))),
+            ResultSection(ResultSectionKind.Contacts, listOf(AccessResult(listOf(RequiredAccess.Contacts)))),
             ResultSection(ResultSectionKind.Web, listOf(search)),
         )
         assertEquals(listOf(search), enterCandidates(sections))

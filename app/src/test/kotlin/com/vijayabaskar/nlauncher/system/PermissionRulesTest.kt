@@ -61,4 +61,28 @@ class PermissionRulesTest {
             RequiredAccess.entries.forEach { access -> assertTrue(permissionsFor(access, sdk).isNotEmpty()) }
         }
     }
+
+    @Test
+    fun oneTapAsksForEveryAccessTheDialogCanStillShow() {
+        val plan = accessAskPlan(
+            linkedMapOf(
+                RequiredAccess.Contacts to AccessAskStep.Request,
+                RequiredAccess.Calendar to AccessAskStep.Refresh,
+                RequiredAccess.Media to AccessAskStep.Request,
+            ),
+        )
+        assertEquals(AccessAskPlan(request = listOf(RequiredAccess.Contacts, RequiredAccess.Media), openSettings = false), plan)
+    }
+
+    @Test
+    fun anAccessRefusedForGoodDoesNotStopTheOthersBeingAsked() {
+        val plan = accessAskPlan(linkedMapOf(RequiredAccess.Contacts to AccessAskStep.OpenSettings, RequiredAccess.Calendar to AccessAskStep.Request))
+        assertEquals(AccessAskPlan(request = listOf(RequiredAccess.Calendar), openSettings = false), plan)
+    }
+
+    @Test
+    fun onlyWhenNoDialogCanShowDoesTheTapOpenSettings() {
+        val plan = accessAskPlan(linkedMapOf(RequiredAccess.Contacts to AccessAskStep.OpenSettings, RequiredAccess.Calendar to AccessAskStep.Refresh))
+        assertEquals(AccessAskPlan(request = emptyList(), openSettings = true), plan)
+    }
 }

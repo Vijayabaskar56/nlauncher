@@ -307,6 +307,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         .map { currentSettings -> currentSettings?.hiddenResults.orEmpty() }
         .distinctUntilChanged()
 
+    private val accessRowAllowed = settings
+        .map { currentSettings -> currentSettings?.searchAccessRow ?: true }
+        .distinctUntilChanged()
+
     /** The list, top to bottom: [baseSections], with what the providers found slotted in after the matches. */
     val sections: StateFlow<List<ResultSection>> =
         combine(
@@ -314,10 +318,20 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             providerFindings,
             providerStates,
             combine(usage.filterNotNull(), searchPreferences) { history, preferences -> effectiveUsage(history, preferences.learnFromUsage) },
-            combine(snapshotFlow { query }, hiddenResults) { currentQuery, hidden -> currentQuery to hidden },
-        ) { base, findings, states, historyInUse, queryAndHidden ->
-            val (currentQuery, hidden) = queryAndHidden
-            val extra = providerSections(currentQuery, states, findings, historyInUse, hidden, nowMs = System.currentTimeMillis())
+            combine(snapshotFlow { query }, hiddenResults, accessRowAllowed, ::Triple),
+        ) { base, findings, states, historyInUse, queryHiddenAndAccess ->
+            val (currentQuery, hidden, accessRowOn) = queryHiddenAndAccess
+            // An app the user is plainly typing the name of keeps the access row out of the way.
+            val showAccessRow = accessRowOn && !hasStrongAppMatch(base, currentQuery)
+            val extra = providerSections(
+                currentQuery,
+                states,
+                findings,
+                historyInUse,
+                hidden,
+                nowMs = System.currentTimeMillis(),
+                showAccessRow = showAccessRow,
+            )
             mergeProviderSections(base, extra)
         }
             .flowOn(Dispatchers.Default)

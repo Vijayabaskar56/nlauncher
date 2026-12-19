@@ -18,7 +18,6 @@ import com.vijayabaskar.nlauncher.search.EventItem
 import com.vijayabaskar.nlauncher.search.FileItem
 import com.vijayabaskar.nlauncher.search.PlaceItem
 import com.vijayabaskar.nlauncher.search.RequiredAccess
-import com.vijayabaskar.nlauncher.search.SearchProviderId
 import com.vijayabaskar.nlauncher.search.WebsiteItem
 import com.vijayabaskar.nlauncher.settings.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
@@ -188,12 +187,12 @@ fun SearchOnlineProvidersFixture() = ProviderSearch(
     imeInset = 0,
 )
 
-/** Contacts and files are on but not yet allowed: their sections hold the row that asks, with the keyboard up. */
+/**
+ * A fresh install: contacts, calendar and files are on but not yet allowed, and no app starts with
+ * the query, so one row asks for all three, with the keyboard up.
+ */
 private val accessSections = listOf(
-    ResultSection(ResultSectionKind.Results, listOf(maps)),
-    ResultSection(ResultSectionKind.Contacts, listOf(AccessResult(SearchProviderId.Contacts, RequiredAccess.Contacts))),
-    ResultSection(ResultSectionKind.Events, listOf(event)),
-    ResultSection(ResultSectionKind.Files, listOf(AccessResult(SearchProviderId.Files, RequiredAccess.Media))),
+    ResultSection(ResultSectionKind.Contacts, listOf(AccessResult(listOf(RequiredAccess.Contacts, RequiredAccess.Calendar, RequiredAccess.Media)))),
     ResultSection(ResultSectionKind.Web, listOf(web)),
 )
 

@@ -37,6 +37,7 @@ private const val RESULT_TAGS_KEY = "resultTags"
 private const val FAVORITE_RESULTS_KEY = "favoriteResults"
 private const val HIDDEN_RESULTS_KEY = "hiddenResults"
 private const val QUICK_ACTIONS_KEY = "quickActions"
+private const val SEARCH_ACCESS_ROW_KEY = "searchAccessRow"
 
 private val appIdList = ListSerializer(String.serializer())
 
@@ -132,6 +133,9 @@ object SettingsJson {
         val quickActions = (root[QUICK_ACTIONS_KEY] as? JsonArray)
             ?.mapNotNull { element -> decodeOrNull(QuickActionEntry.serializer(), element) }
             .orEmpty()
+        val searchAccessRow = root[SEARCH_ACCESS_ROW_KEY]
+            ?.let { element -> decodeOrNull(Boolean.serializer(), element) }
+            ?: true
         return LauncherSettings(
             theme = theme,
             icons = icons,
@@ -151,6 +155,7 @@ object SettingsJson {
             favoriteResults = salvageStrings(root[FAVORITE_RESULTS_KEY]),
             hiddenResults = salvageStrings(root[HIDDEN_RESULTS_KEY]).toSet(),
             quickActions = quickActions,
+            searchAccessRow = searchAccessRow,
         )
     }
 

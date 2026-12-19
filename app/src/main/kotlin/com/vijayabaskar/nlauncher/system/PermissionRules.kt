@@ -29,6 +29,25 @@ fun accessAskStep(granted: Boolean, rationaleSeenBefore: Boolean, showRationale:
     else -> AccessAskStep.Request
 }
 
+/** What one tap on a row asking for several accesses does: which to ask for in one request, or the settings page instead. */
+data class AccessAskPlan(
+    /** Asked together; Android shows their dialogs one after another. */
+    val request: List<RequiredAccess>,
+    /** True only when no dialog can show any more and something is still refused. */
+    val openSettings: Boolean,
+)
+
+/**
+ * One tap for several accesses, from each one's [AccessAskStep] in order. Every access whose
+ * dialog can still show is asked for; one refused for good never stops the others. The settings
+ * page opens only when nothing is left to ask, so the user is not sent away mid-way.
+ */
+fun accessAskPlan(steps: Map<RequiredAccess, AccessAskStep>): AccessAskPlan {
+    val request = steps.filterValues { step -> step == AccessAskStep.Request }.keys.toList()
+    val refusedForGood = steps.values.any { step -> step == AccessAskStep.OpenSettings }
+    return AccessAskPlan(request = request, openSettings = request.isEmpty() && refusedForGood)
+}
+
 /** Android's name for each permission behind [access], on a phone running [sdkInt]. Granting any one counts. */
 fun permissionsFor(access: RequiredAccess, sdkInt: Int): List<String> = when (access) {
     RequiredAccess.Contacts -> listOf(READ_CONTACTS)
