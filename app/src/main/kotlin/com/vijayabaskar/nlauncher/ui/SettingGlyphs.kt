@@ -202,6 +202,7 @@ internal enum class SettingRow(val page: SettingsGlyphPage) {
     WebsitePreviews(SettingsGlyphPage.Search),
     CurrencyRates(SettingsGlyphPage.Search),
     PlacesSearch(SettingsGlyphPage.Search),
+    SearchAccessRow(SettingsGlyphPage.Search),
 
     LockScreenAccess(SettingsGlyphPage.Gestures),
     PullDown(SettingsGlyphPage.Gestures),
@@ -599,6 +600,7 @@ internal object SettingRowGlyphs {
         SettingRow.WebsitePreviews -> Browser
         SettingRow.CurrencyRates -> V2Glyphs.Bank
         SettingRow.PlacesSearch -> V2Glyphs.Map
+        SettingRow.SearchAccessRow -> V2Glyphs.ShieldCheck
         SettingRow.LockScreenAccess -> Lock
         SettingRow.PullDown -> SwipeDown
         SettingRow.SwipeUp -> SwipeUp

@@ -80,6 +80,7 @@ private enum class SettingsPage {
     PaletteEditor,
     ColorEditor,
     HiddenApps,
+    QuickActions,
 }
 
 private fun rootPageFor(section: LauncherSettingsSection?): SettingsPage = when (section) {
@@ -110,7 +111,7 @@ private val SettingsPage.depth: Int
         SettingsPage.About,
         SettingsPage.HiddenApps,
         -> 1
-        SettingsPage.PaletteEditor -> 2
+        SettingsPage.PaletteEditor, SettingsPage.QuickActions -> 2
         SettingsPage.ColorEditor -> 3
     }
 
@@ -152,6 +153,7 @@ fun SettingsScreen(
     var editorPaletteId by rememberSaveable { mutableStateOf<String?>(null) }
     var editorRoleName by rememberSaveable { mutableStateOf<String?>(null) }
     var isHiddenAppsOpen by rememberSaveable { mutableStateOf(false) }
+    var isQuickActionsOpen by rememberSaveable { mutableStateOf(false) }
     // A palette just created is shown before the store reports it back, so opening it never flashes the main page.
     var createdPalette by remember { mutableStateOf<CustomPalette?>(null) }
 
@@ -165,6 +167,7 @@ fun SettingsScreen(
             editorPaletteId = null
             editorRoleName = null
             isHiddenAppsOpen = false
+            isQuickActionsOpen = false
         }
     }
 
@@ -175,6 +178,7 @@ fun SettingsScreen(
     val editedRole = editorRoleName?.let { roleName -> PaletteRole.entries.firstOrNull { role -> role.name == roleName } }
     val page = when {
         isHiddenAppsOpen -> SettingsPage.HiddenApps
+        isQuickActionsOpen -> SettingsPage.QuickActions
         editedPalette != null && editedRole != null -> SettingsPage.ColorEditor
         editedPalette != null -> SettingsPage.PaletteEditor
         else -> selectedPage ?: rootPage.value
@@ -185,6 +189,7 @@ fun SettingsScreen(
             editorRoleName != null -> editorRoleName = null
             editorPaletteId != null -> editorPaletteId = null
             isHiddenAppsOpen -> isHiddenAppsOpen = false
+            isQuickActionsOpen -> isQuickActionsOpen = false
             selectedPage != null -> selectedPage = null
             else -> onBack()
         }
@@ -209,7 +214,7 @@ fun SettingsScreen(
 
     // At a root page the hosting activity owns Back so its predictive gesture can slide the
     // whole Settings surface away; inside Settings the page stack pops one level at a time.
-    val atRoot = selectedPage == null && editorRoleName == null && editorPaletteId == null && !isHiddenAppsOpen
+    val atRoot = selectedPage == null && editorRoleName == null && editorPaletteId == null && !isHiddenAppsOpen && !isQuickActionsOpen
     LaunchedEffect(atRoot) { onAtRootChanged(atRoot) }
     BackHandler(enabled = !atRoot, onBack = ::goUp)
 
@@ -381,7 +386,19 @@ fun SettingsScreen(
                 onBack = ::goUp,
                 modifier = Modifier.fillMaxSize(),
             ) {
-                SearchSettingsContent(settings = settings, onSettingsChange = onSettingsChange, onClearUsageHistory = onClearUsageHistory)
+                SearchSettingsContent(
+                    settings = settings,
+                    onSettingsChange = onSettingsChange,
+                    onClearUsageHistory = onClearUsageHistory,
+                    onOpenQuickActions = { isQuickActionsOpen = true },
+                )
+            }
+            SettingsPage.QuickActions -> SettingsSectionPage(
+                title = stringResource(R.string.settings_quick_actions_title),
+                onBack = ::goUp,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                QuickActionsSettingsContent(settings = settings, onSettingsChange = onSettingsChange)
             }
             SettingsPage.Gestures -> SettingsSectionPage(
                 title = stringResource(R.string.settings_section_gestures),

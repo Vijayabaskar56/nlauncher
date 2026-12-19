@@ -50,4 +50,33 @@ class QuickActionScreenshotTest {
             QuickActionSearch(query = "pizza near me")
         }
     }
+
+    @Test
+    fun accessRow() {
+        V2Screenshot.capture(rule = composeRule, screen = "search-access-row-single", wallpaper = true, blurredWallpaper = true) {
+            AccessRowSearch()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = TALL_SCREEN)
+    fun quickActionsSettingsLight() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-quick-actions", heightDp = SETTINGS_HEIGHT_DP) {
+            QuickActionsSettingsPage(dark = false)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = TALL_SCREEN)
+    fun quickActionsSettingsDark() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-quick-actions-dark", heightDp = SETTINGS_HEIGHT_DP) {
+            QuickActionsSettingsPage(dark = true)
+        }
+    }
+
+    private companion object {
+        /** Tall enough for every action and engine row without scrolling. */
+        const val SETTINGS_HEIGHT_DP = 1560
+        const val TALL_SCREEN = "w412dp-h1560dp-mdpi"
+    }
 }
