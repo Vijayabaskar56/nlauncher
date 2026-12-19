@@ -69,6 +69,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2AppCircle
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
 import com.vijayabaskar.nlauncher.ui.components.V2FolderSize
 import com.vijayabaskar.nlauncher.ui.components.V2FolderTile
+import com.vijayabaskar.nlauncher.ui.components.folderTileShrink
 import com.vijayabaskar.nlauncher.ui.components.V2HapticType
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
@@ -346,7 +347,7 @@ internal fun HomeTileCell(
                                     member = member,
                                     icons = icons,
                                     iconStyleKey = iconStyleKey,
-                                    size = HomeMetrics.folderMiniGlyph,
+                                    size = HomeMetrics.folderMiniGlyph * folderTileShrink(iconSize),
                                 )
                             }
                         },
@@ -381,7 +382,7 @@ internal fun HomeTileCell(
                         modifier = Modifier.align(Alignment.TopEnd),
                     )
                 }
-                val badgeOffset = removeBadgeOffset(isCircle = view is HomeTileView.App, shapeSize = shapeSize)
+                val badge = tileRemoveBadge(isCircle = view is HomeTileView.App, shapeSize = shapeSize)
                 EditChromeVisibility(
                     visible = editing && onRemove != null,
                     enter = editEnter,
@@ -389,9 +390,9 @@ internal fun HomeTileCell(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         // offset follows the layout direction, so this mirrors itself in RTL.
-                        .offset(x = badgeOffset, y = badgeOffset),
+                        .offset(x = badge.offset, y = badge.offset),
                 ) {
-                    V2RemoveBadge(onClick = { onRemove?.invoke() })
+                    V2RemoveBadge(onClick = { onRemove?.invoke() }, hitSize = badge.hitSize)
                 }
             }
             if (showLabels) {

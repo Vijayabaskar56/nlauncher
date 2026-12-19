@@ -238,15 +238,19 @@ internal fun HomePage(
                         ) {
                             EditWidgetFrame(Modifier.matchParentSize())
                         }
+                        val badge = widgetRemoveBadge(
+                            width = metrics.widgetWidth(widget.spanX).dp,
+                            height = metrics.widgetHeight(widget.spanY).dp,
+                        )
                         AnimatedVisibility(
                             visible = editing,
                             enter = enter,
                             exit = exit,
                             modifier = Modifier
                                 .align(Alignment.TopStart)
-                                .offset(x = WidgetRemoveBadgeOffset, y = WidgetRemoveBadgeOffset),
+                                .offset(x = badge.offset, y = badge.offset),
                         ) {
-                            V2RemoveBadge(onClick = { onRemoveTile(widgetKey) })
+                            V2RemoveBadge(onClick = { onRemoveTile(widgetKey) }, hitSize = badge.hitSize)
                         }
                     }
                 },

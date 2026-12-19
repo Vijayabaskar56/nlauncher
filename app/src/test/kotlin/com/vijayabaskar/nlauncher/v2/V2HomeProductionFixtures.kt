@@ -179,11 +179,16 @@ private fun folderTile(id: String, title: String, page: Int, x: Int, y: Int, lab
     folder = HomeFolder(id = id, title = title, appIds = labels.map { label -> app(label).id }),
 )
 
-private fun productionHome(widgets: List<PlacedWidget> = emptyList()): HomeSettings = HomeSettings(
+private val ProductionLayout = HomeLayout(columns = 4, rows = 5, iconScalePercent = 100, showLabels = false)
+
+private fun productionHome(
+    widgets: List<PlacedWidget> = emptyList(),
+    layout: HomeLayout = ProductionLayout,
+): HomeSettings = HomeSettings(
     showClock = true,
     showMedia = true,
     pageCount = 3,
-    layout = HomeLayout(columns = 4, rows = 5, iconScalePercent = 100, showLabels = false),
+    layout = layout,
     widgets = widgets,
     tiles = listOf(
         folderTile("work", "Work", page = 0, x = 0, y = 2, labels = FolderLabels),
@@ -216,9 +221,10 @@ private fun ProductionHome(
     openFolderId: String? = null,
     onOpenFolder: (String?) -> Unit = {},
     widgets: List<PlacedWidget> = emptyList(),
+    layout: HomeLayout = ProductionLayout,
     onHomeChanged: ((HomeSettings) -> Unit)? = null,
 ) {
-    var home by remember(widgets) { mutableStateOf(productionHome(widgets)) }
+    var home by remember(widgets, layout) { mutableStateOf(productionHome(widgets, layout)) }
     ProductionLauncherFrame {
         HomeScreen(
             home = home,
@@ -303,10 +309,13 @@ private val ProductionWidget = PlacedWidget(
 @Composable
 fun ProductionEditableHomeFixture(
     withWidget: Boolean = false,
+    layout: HomeLayout = ProductionLayout,
+    widgetSpan: Int = 2,
     onHomeChanged: (HomeSettings) -> Unit,
 ) {
     ProductionHome(
-        widgets = if (withWidget) listOf(ProductionWidget) else emptyList(),
+        widgets = if (withWidget) listOf(ProductionWidget.copy(spanX = widgetSpan, spanY = widgetSpan)) else emptyList(),
+        layout = layout,
         onHomeChanged = onHomeChanged,
     )
 }

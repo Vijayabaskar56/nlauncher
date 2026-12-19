@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
@@ -44,31 +45,48 @@ private val FolderCornerInset = 6.dp
 /** The share of a circle's diameter from its bounding box corner to the circle at 45 degrees. */
 private const val CircleCornerFraction = 0.1464f
 
-/**
- * How far the remove badge's touch area reaches around its visible circle. It stays well short of
- * the 48 dp touch target: a 48 dp box from the corner of a 64 dp app circle or an 82 dp folder
- * reached past its centre, so a plain tap on the item in edit mode removed it.
- */
-internal val RemoveBadgeHitSize = 36.dp
+/** The largest touch area a remove badge gets around its 24 dp circle. */
+internal val RemoveBadgeMaxHit = 36.dp
 
-/** The offset that puts a [V2RemoveBadge]'s visible circle at [centre] from the item's top-start. */
-internal fun removeBadgeHitOffset(centre: Dp): Dp = centre - RemoveBadgeHitSize / 2
+/** How far the badge's touch area always stops short of the item's centre. */
+private val RemoveBadgeCentreClearance = 4.dp
+
+/** Where a widget's remove badge centres: inside its top-start corner, on the widget. */
+private val WidgetRemoveBadgeCentre = 18.dp
+
+/** Where a [V2RemoveBadge]'s touch area starts, from the item's top-start, and how big it is. */
+internal class RemoveBadgePlacement(val offset: Dp, val hitSize: Dp)
 
 /**
- * Where a remove badge goes, from the top-start of the item's shape: its centre sits on the
- * circle's edge at the top-start diagonal, or on a rounded square's corner, so the badge looks
- * attached to the shape instead of straddling its bounding box.
+ * Places a remove badge whose circle would centre at [preferredCentre] on an item whose smaller
+ * side is [itemSize]. A tap on the item's centre selects it, so the touch area, centred on the
+ * badge, always stops [RemoveBadgeCentreClearance] short of the centre: it shrinks on small items
+ * down to the badge itself, and on the smallest the badge moves out over the corner. A fixed
+ * 48 dp box from the corner once reached past the centre, so tapping an item removed it.
  */
-internal fun removeBadgeOffset(isCircle: Boolean, shapeSize: Dp): Dp {
-    val centre = if (isCircle) shapeSize * CircleCornerFraction else FolderCornerInset
-    return removeBadgeHitOffset(centre)
+private fun removeBadgePlacement(preferredCentre: Dp, itemSize: Dp): RemoveBadgePlacement {
+    val badge = HomeMetrics.removeBadge
+    val centre = min(preferredCentre, itemSize / 2 - badge / 2 - RemoveBadgeCentreClearance)
+    val toItemCentre = itemSize / 2 - centre
+    val hitSize = ((toItemCentre - RemoveBadgeCentreClearance) * 2).coerceIn(badge, RemoveBadgeMaxHit)
+    return RemoveBadgePlacement(offset = centre - hitSize / 2, hitSize = hitSize)
 }
 
-/** Where a widget's remove badge sits: inside its top-start corner, on the widget, never above it. */
-private val WidgetRemoveBadgeInset = 6.dp
+/**
+ * A tile's remove badge: its centre sits on the circle's edge at the top-start diagonal, or on a
+ * rounded square's corner, so the badge looks attached to the shape.
+ */
+internal fun tileRemoveBadge(isCircle: Boolean, shapeSize: Dp): RemoveBadgePlacement {
+    val centre = if (isCircle) shapeSize * CircleCornerFraction else FolderCornerInset
+    return removeBadgePlacement(centre, shapeSize)
+}
 
-/** The offset that puts a widget's remove badge [WidgetRemoveBadgeInset] in from its corner. */
-internal val WidgetRemoveBadgeOffset = removeBadgeHitOffset(WidgetRemoveBadgeInset + HomeMetrics.removeBadge / 2)
+/** A widget's remove badge: inside its top-start corner, on the widget, never above it. */
+internal fun widgetRemoveBadge(width: Dp, height: Dp): RemoveBadgePlacement =
+    removeBadgePlacement(WidgetRemoveBadgeCentre, min(width, height))
+
+/** A design sample's badge, centred [centre] in from its item's corner, at the full touch size. */
+internal fun sampleRemoveBadgeOffset(centre: Dp): Dp = centre - RemoveBadgeMaxHit / 2
 
 /** The faint frame each widget shows in edit mode, so its badge and bounds read as one item. */
 @Composable
@@ -89,12 +107,16 @@ private const val EditFrameAlpha = 0.28f
  * Its touch target is a full 48 dp while the drawn circle keeps its 24 dp corner position.
  */
 @Composable
-internal fun V2RemoveBadge(onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun V2RemoveBadge(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    hitSize: Dp = RemoveBadgeMaxHit,
+) {
     val colors = LauncherTheme.colors
     val removeLabel = stringResource(R.string.home_remove_tile)
     Box(
         modifier = modifier
-            .size(RemoveBadgeHitSize)
+            .size(hitSize)
             .v2PressScale()
             .clickable(role = Role.Button, onClick = onClick)
             .clearAndSetSemantics {

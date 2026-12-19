@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.TileKind
 import org.junit.Assert.assertEquals
@@ -33,10 +34,18 @@ class HomeEditTapTest {
 
     private var latest: HomeSettings? = null
 
-    private fun showEditableHome(withWidget: Boolean = false) {
+    private fun showEditableHome(
+        withWidget: Boolean = false,
+        layout: HomeLayout? = null,
+        widgetSpan: Int = 2,
+    ) {
         rule.setContent {
             V2Screenshot.Frame(V2Screenshot.SCREEN_WIDTH_DP, V2Screenshot.SCREEN_HEIGHT_DP, wallpaper = false) {
-                ProductionEditableHomeFixture(withWidget = withWidget) { home -> latest = home }
+                if (layout == null) {
+                    ProductionEditableHomeFixture(withWidget = withWidget, widgetSpan = widgetSpan) { home -> latest = home }
+                } else {
+                    ProductionEditableHomeFixture(withWidget = withWidget, layout = layout, widgetSpan = widgetSpan) { home -> latest = home }
+                }
             }
         }
         rule.waitForIdle()
@@ -48,6 +57,13 @@ class HomeEditTapTest {
         )
         enterEditMode(rule, emptyPoint = underWork)
     }
+
+    private val DensestSmallLayout = HomeLayout(
+        columns = HomeLayout.MAX_COLUMNS,
+        rows = HomeLayout.MAX_ROWS,
+        iconScalePercent = HomeLayout.MIN_ICON_SCALE,
+        showLabels = false,
+    )
 
     private fun folderCount(home: HomeSettings?): Int? =
         home?.tiles?.count { tile -> tile.kind == TileKind.Folder }
@@ -81,6 +97,17 @@ class HomeEditTapTest {
         rule.waitForIdle()
 
         assertNull("a tap wrote a change: ${latest?.widgets}", latest)
+    }
+
+    @Test
+    fun onTheDensestGridAtTheSmallestIconsATapStillOnlySelects() {
+        showEditableHome(withWidget = true, layout = DensestSmallLayout, widgetSpan = 1)
+
+        listOf("Work", "Chrome", "Widget").forEach { label ->
+            rule.onNodeWithContentDescription(label).performTouchInput { click(center) }
+            rule.waitForIdle()
+            assertNull("a tap on $label wrote a change", latest)
+        }
     }
 
     @Test
