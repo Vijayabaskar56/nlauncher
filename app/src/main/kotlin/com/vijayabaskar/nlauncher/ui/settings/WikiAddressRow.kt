@@ -14,7 +14,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import com.vijayabaskar.nlauncher.R
-import com.vijayabaskar.nlauncher.online.wikipedia.customWikiBaseUrl
+import com.vijayabaskar.nlauncher.online.wikipedia.typedWikiBaseUrl
 import com.vijayabaskar.nlauncher.ui.SettingRow
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
@@ -46,20 +46,24 @@ internal fun WikiAddressRow(url: String, dimmed: Boolean, onChange: (String) -> 
     }
 }
 
+/** Edits the wiki address. A wrong address is pointed out on Save, not while it is being typed. */
 @Composable
-private fun WikiAddressDialog(url: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun WikiAddressDialog(url: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
     var text by rememberSaveable { mutableStateOf(url) }
-    val typed = text.trim()
-    // Blank goes back to Wikipedia; anything else must be a plain https address.
-    val saved = if (typed.isEmpty()) "" else customWikiBaseUrl(typed)
-    val showError = saved == null
+    var triedSave by rememberSaveable { mutableStateOf(false) }
+    val saved = typedWikiBaseUrl(text)
+    val showError = triedSave && saved == null
+    val save = {
+        triedSave = true
+        if (saved != null) onSave(saved)
+    }
     SettingsDialog(
         onDismissRequest = onDismiss,
         title = stringResource(R.string.settings_wiki_address_title),
         confirmButton = {
             V2ActionButton(
                 label = stringResource(R.string.settings_wiki_address_save),
-                onClick = { if (saved != null) onSave(saved) },
+                onClick = save,
             )
         },
         dismissButton = {
@@ -72,7 +76,10 @@ private fun WikiAddressDialog(url: String, onSave: (String) -> Unit, onDismiss: 
         text = {
             V2TextField(
                 value = text,
-                onValueChange = { newText -> text = newText.take(MAX_WIKI_ADDRESS_LENGTH) },
+                onValueChange = { newText ->
+                    text = newText.take(MAX_WIKI_ADDRESS_LENGTH)
+                    triedSave = false
+                },
                 label = stringResource(R.string.settings_wiki_address_field),
                 placeholder = WIKI_ADDRESS_EXAMPLE,
                 supportingText = stringResource(
@@ -80,7 +87,7 @@ private fun WikiAddressDialog(url: String, onSave: (String) -> Unit, onDismiss: 
                 ),
                 isError = showError,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { if (saved != null) onSave(saved) }),
+                keyboardActions = KeyboardActions(onDone = { save() }),
                 modifier = Modifier.fillMaxWidth(),
             )
         },

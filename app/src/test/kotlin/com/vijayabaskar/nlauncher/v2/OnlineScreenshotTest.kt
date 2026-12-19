@@ -1,6 +1,7 @@
 package com.vijayabaskar.nlauncher.v2
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -34,6 +35,9 @@ class OnlineScreenshotTest {
 
     @Test
     fun wikipediaLight() = search("online-wikipedia-light") { SearchWikipediaFixture(dark = false) }
+
+    @Test
+    fun articleTopHitDark() = search("online-article-top-hit-dark") { SearchArticleTopHitFixture(dark = true) }
 
     @Test
     fun websiteDark() = search("online-website-dark") { SearchWebsiteFixture(dark = true) }
@@ -72,6 +76,19 @@ class OnlineScreenshotTest {
         V2Screenshot.capture(rule = composeRule, screen = "online-settings-off-light", heightDp = SETTINGS_HEIGHT_DP) {
             SettingsSearchOnlineFixture(dark = false, onlineResults = false, wikipediaUrl = "")
         }
+    }
+
+    @Test
+    fun wikiDialogDark() = dialog("online-wiki-dialog-dark") { WikiAddressDialogFixture(dark = true, url = "https://wiki.example.org") }
+
+    @Test
+    fun wikiDialogLight() = dialog("online-wiki-dialog-light") { WikiAddressDialogFixture(dark = false, url = "") }
+
+    /** A dialog is its own window, so it is captured with the whole screen rather than the root node. */
+    private fun dialog(screen: String, content: @androidx.compose.runtime.Composable () -> Unit) {
+        composeRule.setContent { content() }
+        composeRule.waitForIdle()
+        captureScreenRoboImage(filePath = V2Screenshot.outputFile(screen).path)
     }
 
     private fun search(screen: String, content: @androidx.compose.runtime.Composable () -> Unit) {

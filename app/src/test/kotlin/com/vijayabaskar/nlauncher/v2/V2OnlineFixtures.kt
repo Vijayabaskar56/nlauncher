@@ -220,3 +220,24 @@ fun SettingsSearchOnlineFixture(dark: Boolean, onlineResults: Boolean = true, wi
         }
     }
 }
+
+/** The wiki address dialog over Settings → Search. */
+@Composable
+fun WikiAddressDialogFixture(dark: Boolean, url: String) {
+    SettingsSearchOnlineFixture(dark = dark)
+    val mode = if (dark) ThemeMode.Dark else ThemeMode.Light
+    NLauncherTheme(ThemeSettings(mode = mode), surface = V2Surface.Page) {
+        com.vijayabaskar.nlauncher.ui.settings.WikiAddressDialog(url = url, onSave = {}, onDismiss = {})
+    }
+}
+
+/** "mercury planet": no app matches, so the first article is the Enter target and wears the plate. */
+@Composable
+fun SearchArticleTopHitFixture(dark: Boolean) = OnlineSearch(
+    dark = dark,
+    query = "mercury planet",
+    sections = listOf(
+        ResultSection(ResultSectionKind.Articles, listOf(planet, element)),
+        ResultSection(ResultSectionKind.Web, listOf(web)),
+    ),
+)

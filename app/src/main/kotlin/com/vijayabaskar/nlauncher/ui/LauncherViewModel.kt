@@ -281,7 +281,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** The rates a conversion reads, or null while currency is off: rates still in memory are not used. */
     private val ratesInUse = combine(currencyReady, exchangeRates.rates) { ready, rates -> if (ready) rates else null }
-        .distinctUntilChanged()
+        // Each refresh parses a new set; one day's rates never change, so the list rebuilds only for a new day.
+        .distinctUntilChanged { old, new -> old?.date == new?.date }
 
     init {
         // Once each time Search shows, not per keystroke; offline it loads the last rates kept on disk.

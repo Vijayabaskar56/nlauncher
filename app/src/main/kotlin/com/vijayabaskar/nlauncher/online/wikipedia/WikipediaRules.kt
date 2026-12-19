@@ -49,6 +49,16 @@ fun wikipediaBaseUrl(customBaseUrl: String?, locale: Locale): String {
     return "https://$language.wikipedia.org"
 }
 
+/**
+ * What the user typed as their wiki, ready to store: blank for Wikipedia, a bare host given
+ * `https://`, or null when it cannot be a plain `https` address.
+ */
+fun typedWikiBaseUrl(text: String): String? {
+    val typed = text.trim()
+    if (typed.isEmpty()) return ""
+    return customWikiBaseUrl(if ("://" in typed) typed else "https://$typed")
+}
+
 /** [text] as a wiki's base address, without a trailing slash, or null unless it is a plain `https` address. */
 fun customWikiBaseUrl(text: String): String? {
     val trimmed = text.trim().trimEnd('/')

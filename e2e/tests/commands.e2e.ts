@@ -44,9 +44,12 @@ test('a currency conversion answers with the ECB rate date once online results a
   await startFresh(app, screen);
   await searchField(screen).fill('search engine');
   await screen.getByText('Launcher search').tap();
+  await expect(screen.getByRole('heading', 'Search')).toBeVisible();
   const onlineResults = screen.getByText('Online results');
   await screen.scrollUntilVisible(onlineResults);
   await onlineResults.tap();
+  // The online sources stop asking for the switch once it is on.
+  await expect(screen.getByText('Turn on online results to use it')).toHaveCount(0);
 
   await app.back();
   await searchField(screen).fill('10 usd to eur');
