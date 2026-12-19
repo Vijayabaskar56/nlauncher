@@ -1,20 +1,10 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.Dispatchers
-import androidx.core.graphics.drawable.toBitmap
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.ColorMatrix
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.runtime.produceState
-import androidx.compose.foundation.Image
 import android.appwidget.AppWidgetProviderInfo
 import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -40,8 +31,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -53,6 +50,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.homegrid.GridSpec
 import com.vijayabaskar.nlauncher.homegrid.HomeGrid
@@ -78,7 +76,9 @@ import com.vijayabaskar.nlauncher.widgets.LocalWidgetAdder
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
 import com.vijayabaskar.nlauncher.widgets.cellsFor
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** The app widgets on the home grid, grouped by page: add, resize, move between pages and remove. */
 @Composable
@@ -249,14 +249,29 @@ private fun PlacedWidgetRow(
             horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageRowGap),
         ) {
             WidgetProviderIcon(providerInfo)
-            Text(
-                text = label,
-                style = LauncherTheme.typography.title,
-                color = colors.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            // Two widgets from one app share a glyph and often a label; size and spot tell them apart.
+            val detail = stringResource(R.string.widgets_placed_detail, widget.spanX, widget.spanY, widget.y + 1, widget.x + 1)
+            val spokenDetail = stringResource(R.string.widgets_placed_detail_spoken, widget.spanX, widget.spanY, widget.y + 1, widget.x + 1)
+            Column(
                 modifier = Modifier.weight(1f),
-            )
+                verticalArrangement = Arrangement.spacedBy(V2Spacing.hairline),
+            ) {
+                Text(
+                    text = label,
+                    style = LauncherTheme.typography.title,
+                    color = colors.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = detail,
+                    style = LauncherTheme.typography.subtitle,
+                    color = colors.text2,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.clearAndSetSemantics { contentDescription = spokenDetail },
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap)) {
                 if (pageCount > 1) {
                     NamedActionButton(

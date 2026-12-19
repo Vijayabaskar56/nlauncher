@@ -678,6 +678,16 @@ class V2ScreenshotTest {
     }
 
     @Test
+    fun settingsWidgetsPlaced() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-widgets-placed") { V2SettingsWidgetsPlacedLight() }
+    }
+
+    @Test
+    fun settingsWidgetsPlacedDark() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-widgets-placed-dark") { V2SettingsWidgetsPlacedDark() }
+    }
+
+    @Test
     fun settingsWidgetsDark() {
         V2Screenshot.capture(rule = composeRule, screen = "settings-widgets-dark") { V2SettingsWidgetsDark() }
     }
