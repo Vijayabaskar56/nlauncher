@@ -1156,7 +1156,7 @@ fun HomeScreen(
                             onDragMove = ::handleDragMove,
                             onDragEnd = finishDrag,
                             onDragCancel = { cancelDrag() },
-                            canStartDrag = { !dragState.isHeld && !editing && resizeWidgetId == null },
+                            canStartDrag = { !dragState.isHeld && resizeWidgetId == null },
                             onHeld = { held -> dragState.holdWidget(held) },
                         )
                         HomePage(
