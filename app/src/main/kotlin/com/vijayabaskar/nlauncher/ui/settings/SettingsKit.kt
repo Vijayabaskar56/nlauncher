@@ -36,15 +36,10 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.sp
 import com.vijayabaskar.nlauncher.R
-import com.vijayabaskar.nlauncher.theme.LauncherFonts
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.SettingRow
@@ -71,21 +66,6 @@ private val Swatch = 18.dp
 /** The back arrow's visible size inside its 48 dp touch target. */
 private val BackGlyph = 24.dp
 
-// Nothing OS draws the main title with a 25 dp cap and a subpage's with 22 dp; Doto's cap is 0.7 em.
-private val MainTitleSize = 36.sp
-private val SubpageTitleSize = 32.sp
-private const val TITLE_LINE_HEIGHT_EM = 1.15f
-
-/** Doto at its heaviest, so neighbouring dots touch as Nothing's do. */
-private fun dotTitleStyle(size: TextUnit) = TextStyle(
-    fontFamily = LauncherFonts.dotRound,
-    fontWeight = FontWeight.Black,
-    fontSize = size,
-    lineHeight = size * TITLE_LINE_HEIGHT_EM,
-)
-
-private val MainDotTitleStyle = dotTitleStyle(MainTitleSize)
-private val SubpageDotTitleStyle = dotTitleStyle(SubpageTitleSize)
 
 /**
  * A settings page title drawn in capitals on a round-dot matrix. Screen readers and tests read
@@ -95,7 +75,8 @@ private val SubpageDotTitleStyle = dotTitleStyle(SubpageTitleSize)
 internal fun SettingsPageTitle(title: String, modifier: Modifier = Modifier, subpage: Boolean = false) {
     Text(
         text = title.uppercase(),
-        style = if (subpage) SubpageDotTitleStyle else MainDotTitleStyle,
+        // Nothing draws a subpage title smaller (22 dp cap) than the main page's (25 dp).
+        style = if (subpage) LauncherTheme.typography.pageTitleCompact else LauncherTheme.typography.pageTitle,
         color = LauncherTheme.colors.text,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,

@@ -43,9 +43,14 @@ class ColorDerivationTest {
     }
 
     @Test
-    fun builtInOnAccentIsWhiteInBothAppearances() {
-        assertEquals(Color.White, colorsFor(BuiltInPalettes.Dark.colors).onAccent)
-        assertEquals(Color.White, colorsFor(BuiltInPalettes.Light.colors, isDark = false).onAccent)
+    fun builtInOnAccentReadsAtAaOnTheAccentInBothAppearances() {
+        val dark = colorsFor(BuiltInPalettes.Dark.colors)
+        val light = colorsFor(BuiltInPalettes.Light.colors, isDark = false)
+        // The dark red is light enough that white misses AA on it, so its glyphs are black.
+        assertEquals(Color.Black, dark.onAccent)
+        assertEquals(Color.White, light.onAccent)
+        assertTrue(contrastRatio(dark.onAccent, dark.accent) >= MIN_TEXT_CONTRAST)
+        assertTrue(contrastRatio(light.onAccent, light.accent) >= MIN_TEXT_CONTRAST)
     }
 
     @Test

@@ -36,7 +36,7 @@ class V2TokensTest {
         assertArgb(0xFF858585, c.text3)
         assertArgb(0x2BFFFFFF, c.dotOff)
         assertArgb(0xFFF33A42, c.accent)
-        assertArgb(0xFFFFFFFF, c.onAccent)
+        assertArgb(0xFF000000, c.onAccent)
         assertArgb(0xFFFFFFFF, c.inverse)
         assertArgb(0xFF121212, c.onInverse)
         assertArgb(0xFF5E5E5E, c.onInverse2)
@@ -60,6 +60,7 @@ class V2TokensTest {
         assertTrue(contrastRatio(c.text2, c.tile) >= 4.5f)
         assertTrue(contrastRatio(c.text2, c.tile2) >= 4.5f)
         assertTrue(contrastRatio(c.accent, c.tile) >= 4.5f)
+        assertTrue(contrastRatio(c.onAccent, c.accent) >= 4.5f)
     }
 
     @Test

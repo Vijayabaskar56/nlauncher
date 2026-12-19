@@ -308,7 +308,8 @@ internal val V2DarkColors = V2ColorSet(
         "v2-dot-off" to 0x2BFFFFFF,
         // Lifted from #EB2A32 so destructive labels reach 4.5:1 on the #1B1B1B card.
         "v2-accent" to 0xFFF33A42,
-        "v2-on-accent" to 0xFFFFFFFF,
+        // White on this red is 3.8:1; black is 5.0:1.
+        "v2-on-accent" to 0xFF000000,
         "v2-inverse" to 0xFFFFFFFF,
         "v2-on-inverse" to 0xFF121212,
         "v2-on-inverse-2" to 0xFF5E5E5E,

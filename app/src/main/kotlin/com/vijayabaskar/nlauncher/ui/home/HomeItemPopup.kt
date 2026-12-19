@@ -140,7 +140,7 @@ internal fun HomeItemPopup(
                 }
                 .widthIn(max = PopupMaxWidth)
                 .clip(shape)
-                .glass(shape)
+                .glass(shape, solid = true)
                 .padding(PopupPadding)
                 .focusRequester(focusRequester)
                 .focusable()
