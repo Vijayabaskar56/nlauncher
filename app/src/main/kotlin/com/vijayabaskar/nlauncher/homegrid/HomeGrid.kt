@@ -493,7 +493,96 @@ object HomeGrid {
         val widgets = home.widgets.map { widget -> if (widget.page > page) widget.copy(page = widget.page - 1) else widget }
         return home.copy(pageCount = pageCount - 1, tiles = tiles, widgets = widgets)
     }
+
+    /**
+     * True when [after] still holds every app (as a tile or a folder member) and every widget of
+     * [before], each placed on a cell, with no two items on a page overlapping. A drop that would
+     * break this is a bug, never a user intent, so the drag refuses it and the item stays put.
+     */
+    fun keepsEveryItem(before: HomeSettings, after: HomeSettings): Boolean {
+        if (!after.appIds().containsAll(before.appIds())) return false
+        val afterWidgets = after.widgets.map { widget -> widget.appWidgetId }.toSet()
+        if (!afterWidgets.containsAll(before.widgets.map { widget -> widget.appWidgetId })) return false
+        val unplacedBefore = before.unplacedCount()
+        if (after.unplacedCount() > unplacedBefore) return false
+        val pages = (after.tiles.orEmpty().map { tile -> tile.page } + after.widgets.map { widget -> widget.page }).toSet()
+        return pages.none { page -> hasOverlap(after, page) }
+    }
+
+    /** [after] when it [keepsEveryItem] of [before], else [before] unchanged. */
+    fun guardedDrop(before: HomeSettings, after: HomeSettings): HomeSettings =
+        if (after === before || keepsEveryItem(before, after)) after else before
+
+    /**
+     * Puts a removed [tile] back: into its own cell or dock slot when that is still free, else
+     * into the first free cell on any page. Unchanged when the tile is already on Home or nothing
+     * has room.
+     */
+    fun restoringTile(home: HomeSettings, tile: HomeTile): HomeSettings {
+        val key = tileKey(tile) ?: return home
+        val tiles = home.tiles.orEmpty()
+        if (findTileIndex(tiles, key) >= 0) return home
+        val spec = GridSpec.of(home)
+        val own = CellRect(tile.x, tile.y)
+        val ownFree = rectFitsPage(spec, tile.page, own) && occupiedOn(home, tile.page).none { cell -> cell.overlaps(own) }
+        if (ownFree) return home.copy(tiles = tiles + tile)
+        if (tile.page == HomeTile.DOCK_PAGE) {
+            firstFreeSpot(spec, occupiedOn(home, HomeTile.DOCK_PAGE), HomeTile.DOCK_PAGE)?.let { rect ->
+                return home.copy(tiles = tiles + tile.copy(x = rect.x, y = rect.y))
+            }
+        }
+        val spot = firstFreePlacement(home, preferredPage = tile.page.coerceAtLeast(0), spanX = 1, spanY = 1) ?: return home
+        return home.copy(
+            tiles = tiles + tile.copy(page = spot.page, x = spot.rect.x, y = spot.rect.y),
+            pageCount = maxOf(home.pageCount, spot.page + 1),
+        )
+    }
+
+    /** Puts a removed [widget] back into its own cells when free, else the first rect that fits. */
+    fun restoringWidget(home: HomeSettings, widget: PlacedWidget): HomeSettings {
+        if (home.widgets.any { placed -> placed.appWidgetId == widget.appWidgetId }) return home
+        val spec = GridSpec.of(home)
+        val own = CellRect(widget.x, widget.y, widget.spanX, widget.spanY)
+        val ownFree = rectFitsPage(spec, widget.page, own) && occupiedOn(home, widget.page).none { cell -> cell.overlaps(own) }
+        if (ownFree) return home.copy(widgets = home.widgets + widget)
+        val spot = firstFreePlacement(home, widget.page.coerceAtLeast(0), widget.spanX, widget.spanY) ?: return home
+        return home.copy(
+            widgets = home.widgets + widget.copy(page = spot.page, x = spot.rect.x, y = spot.rect.y),
+            pageCount = maxOf(home.pageCount, spot.page + 1),
+        )
+    }
+
+    private fun firstFreePlacement(home: HomeSettings, preferredPage: Int, spanX: Int, spanY: Int): GridPlacement? {
+        val spec = GridSpec.of(home)
+        val pageCount = home.pageCount.coerceIn(1, HomeSettings.MAX_PAGES)
+        for (page in candidatePages(preferredPage, pageCount)) {
+            firstFreeSpot(spec, occupiedOn(home, page), page, spanX, spanY)?.let { rect -> return GridPlacement(page, rect) }
+        }
+        if (pageCount >= HomeSettings.MAX_PAGES) return null
+        return firstFreeSpot(spec, emptySet(), pageCount, spanX, spanY)?.let { rect -> GridPlacement(pageCount, rect) }
+    }
+
+    private fun hasOverlap(home: HomeSettings, page: Int): Boolean {
+        val rects = occupiedOn(home, page).toList() +
+            // occupiedOn is a set, so two tiles on one cell collapse; count them separately.
+            home.tiles.orEmpty().filter { tile -> tile.page == page }
+                .groupBy { tile -> tile.x to tile.y }
+                .filterValues { sameCell -> sameCell.size > 1 }
+                .keys.map { (x, y) -> CellRect(x, y) }
+        return rects.indices.any { i -> (i + 1 until rects.size).any { j -> rects[i].overlaps(rects[j]) } }
+    }
 }
+
+private fun HomeSettings.appIds(): Set<String> = tiles.orEmpty().flatMap { tile ->
+    when (tile.kind) {
+        TileKind.App -> listOfNotNull(tile.appId?.takeIf { id -> id.isNotBlank() })
+        TileKind.Folder -> tile.folder?.appIds.orEmpty()
+    }
+}.toSet()
+
+private fun HomeSettings.unplacedCount(): Int =
+    tiles.orEmpty().count { tile -> tile.page != HomeTile.DOCK_PAGE && (tile.page < 0 || tile.x < 0 || tile.y < 0) } +
+        widgets.count { widget -> widget.page < 0 || widget.x < 0 || widget.y < 0 }
 
 /**
  * Brings a stored home back into its invariants: legacy widgets and a missing dock seeded, layout
