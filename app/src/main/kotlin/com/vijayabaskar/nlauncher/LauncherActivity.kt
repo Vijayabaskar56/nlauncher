@@ -13,7 +13,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -38,7 +37,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineStart
 import androidx.lifecycle.lifecycleScope
@@ -75,6 +73,7 @@ import com.vijayabaskar.nlauncher.ui.V2SearchSurfaceStack
 import com.vijayabaskar.nlauncher.ui.appIsOnHome
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowAction
+import com.vijayabaskar.nlauncher.ui.components.V2SurfaceSpecs
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.gridIconSizeDp
 import com.vijayabaskar.nlauncher.ui.home.HomeIcons
@@ -179,15 +178,9 @@ class LauncherActivity : ComponentActivity() {
                         settingsAtRoot = true
                         if (viewModel.isSettingsOpen) {
                             settingsComposed = true
-                            settingsPresence.animateTo(
-                                1f,
-                                tween(if (disabled) 0 else V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing),
-                            )
+                            settingsPresence.animateTo(1f, V2SurfaceSpecs.enter(disabled))
                         } else {
-                            settingsPresence.animateTo(
-                                0f,
-                                tween(if (disabled) 0 else V2Motion.surfaceExitMs, easing = V2Motion.surfaceEasing),
-                            )
+                            settingsPresence.animateTo(0f, V2SurfaceSpecs.exit(disabled))
                             settingsComposed = false
                         }
                     }
@@ -647,7 +640,7 @@ private fun Launcher(
                 scope.launch { viewModel.closeSearchPanel() }
                 scope.launch {
                     if (disabled) panelBack.snapTo(0f)
-                    else panelBack.animateTo(0f, tween(V2Motion.surfaceExitMs, easing = V2Motion.surfaceEasing))
+                    else panelBack.animateTo(0f, V2SurfaceSpecs.exit(animationsDisabled = false))
                 }
             } else {
                 scope.launch {
@@ -673,16 +666,12 @@ private fun Launcher(
             modifier = Modifier.fillMaxSize(),
             transitionSpec = {
                 val forward = panelDepth(targetState) >= panelDepth(initialState)
-                val enterSpec = tween<Float>(if (disabled) 0 else V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing)
-                val exitSpec = tween<Float>(if (disabled) 0 else V2Motion.surfaceExitMs, easing = V2Motion.surfaceEasing)
-                val enterSlide = tween<IntOffset>(if (disabled) 0 else V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing)
-                val exitSlide = tween<IntOffset>(if (disabled) 0 else V2Motion.surfaceExitMs, easing = V2Motion.surfaceEasing)
-                val enter = fadeIn(enterSpec) +
-                    slideInVertically(enterSlide) { height ->
+                val enter = fadeIn(V2SurfaceSpecs.enter(disabled)) +
+                    slideInVertically(V2SurfaceSpecs.slide(disabled)) { height ->
                         if (disabled) 0 else if (forward) height / 12 else -height / 14
                     }
-                val exit = fadeOut(exitSpec) +
-                    slideOutVertically(exitSlide) { height ->
+                val exit = fadeOut(V2SurfaceSpecs.exit(disabled)) +
+                    slideOutVertically(V2SurfaceSpecs.slide(disabled)) { height ->
                         if (disabled) 0 else if (forward) -height / 16 else height / 12
                     }
                 enter togetherWith exit

@@ -6,7 +6,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -61,9 +60,9 @@ import com.vijayabaskar.nlauncher.settings.setCustomPaletteColor
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.SystemBarsEffect
-import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.ui.components.LocalV2ListEnterGroup
 import com.vijayabaskar.nlauncher.ui.components.V2ListEnterGroup
+import com.vijayabaskar.nlauncher.ui.components.V2SurfaceSpecs
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import kotlinx.coroutines.launch
 
@@ -309,12 +308,12 @@ fun SettingsScreen(
                     (EnterTransition.None togetherWith ExitTransition.None).using(null)
                 } else {
                     val forward = targetState.depth >= initialState.depth
-                    val enter = fadeIn(tween(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing)) +
-                        slideInVertically(tween(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing)) {
+                    val enter = fadeIn(V2SurfaceSpecs.enter(animationsDisabled = false)) +
+                        slideInVertically(V2SurfaceSpecs.slide(animationsDisabled = false)) {
                             if (forward) slideOffsetPx else -slideOffsetPx
                         }
-                    val exit = fadeOut(tween(V2Motion.surfaceExitMs, easing = V2Motion.surfaceEasing)) +
-                        slideOutVertically(tween(V2Motion.surfaceExitMs, easing = V2Motion.surfaceEasing)) {
+                    val exit = fadeOut(V2SurfaceSpecs.exit(animationsDisabled = false)) +
+                        slideOutVertically(V2SurfaceSpecs.slide(animationsDisabled = false)) {
                             if (forward) -slideOffsetPx else slideOffsetPx
                         }
                     (enter togetherWith exit).using(null)

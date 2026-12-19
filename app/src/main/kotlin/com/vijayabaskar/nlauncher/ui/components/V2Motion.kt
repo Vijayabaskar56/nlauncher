@@ -6,8 +6,10 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.TargetBasedAnimation
 import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -29,6 +31,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import kotlinx.coroutines.coroutineScope
@@ -89,6 +92,26 @@ fun rememberAnimationsDisabled(): Boolean {
         onDispose { resolver.unregisterContentObserver(observer) }
     }
     return holder.value
+}
+
+// ---------------------------------------------------------------------------------------------
+// Surface transitions
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * How a whole surface (Settings, its pages, Search's panels) comes in and goes out: the no-bounce
+ * springs Search itself opens and closes on, so a transition interrupted part way carries on from
+ * where it is. With reduced motion everything snaps.
+ */
+object V2SurfaceSpecs {
+    fun enter(animationsDisabled: Boolean): FiniteAnimationSpec<Float> =
+        if (animationsDisabled) snap() else V2Motion.backdropSpring
+
+    fun exit(animationsDisabled: Boolean): FiniteAnimationSpec<Float> =
+        if (animationsDisabled) snap() else V2Motion.sheetExitSpring
+
+    fun slide(animationsDisabled: Boolean): FiniteAnimationSpec<IntOffset> =
+        if (animationsDisabled) snap() else V2Motion.contentSlideSpring
 }
 
 // ---------------------------------------------------------------------------------------------
