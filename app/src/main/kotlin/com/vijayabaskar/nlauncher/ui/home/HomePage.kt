@@ -24,6 +24,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Constraints
@@ -168,6 +172,7 @@ internal fun HomePage(
                             onSelect = { onSelectTile(view.key) },
                             onRemove = { onRemoveTile(view.key) },
                             onBounds = { rect -> onTileBounds(view.key, rect) },
+                            dragState = dragState,
                         )
                     }
                 },
@@ -183,10 +188,19 @@ internal fun HomePage(
                     key = homeWidgetKey(widget.appWidgetId),
                     rect = CellRect(x = widget.x, y = widget.y, spanX = widget.spanX, spanY = widget.spanY),
                 ) {
+                    val widgetKey = HomeItemKey.Widget(widget.appWidgetId)
+                    val heldWidget = dragState?.replica?.key == widgetKey
+                    val hiddenForDrag = heldWidget && (dragState?.isDragging == true || dragState?.settling == true)
                     Box(modifier = Modifier.fillMaxSize()) {
+                        if (heldWidget && dragState?.isDragging == true) {
+                            OriginPlaceholder(shape = LauncherTheme.shapes.widget, modifier = Modifier.matchParentSize())
+                        }
                         WidgetCell(
                             widget = widget,
                             metrics = metrics,
+                            modifier = Modifier
+                                .graphicsLayer { alpha = if (hiddenForDrag) 0f else 1f }
+                                .onGloballyPositioned { layout -> onTileBounds(widgetKey, layout.boundsInWindow()) },
                             onDragStart = { label, position -> widgetGestureHandlers.onDragStart(widget, label, position) },
                             onDragMove = widgetGestureHandlers.onDragMove,
                             onDragEnd = widgetGestureHandlers.onDragEnd,
@@ -195,7 +209,6 @@ internal fun HomePage(
                             canStartDrag = widgetGestureHandlers.canStartDrag,
                             onHeld = widgetGestureHandlers.onHeld,
                         )
-                        val widgetKey = HomeItemKey.Widget(widget.appWidgetId)
                         val enter = if (animationsDisabled) {
                             EnterTransition.None
                         } else {

@@ -29,6 +29,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -179,6 +181,7 @@ internal fun HomeTileCell(
     onRemove: (() -> Unit)? = null,
     circleSurface: V2AppCircleSurface = V2AppCircleSurface.Glass,
     onBounds: (Rect) -> Unit = {},
+    dragState: HomeDragState? = null,
 ) {
     val colors = LauncherTheme.colors
     val shapes = LauncherTheme.shapes
@@ -281,6 +284,11 @@ internal fun HomeTileCell(
         Modifier
     }
 
+    // While this tile is held the drag overlay draws it under the finger; the cell keeps only a
+    // dotted outline, so there is never a second copy at the origin.
+    val heldReplica = dragState?.replica?.takeIf { replica -> replica.key == view.key && replica.fromFolderId == null }
+    val hiddenForDrag = heldReplica != null && (dragState.isDragging || dragState.settling)
+    val showOrigin = heldReplica != null && dragState.isDragging
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -295,8 +303,19 @@ internal fun HomeTileCell(
                 .then(interactionModifier)
                 .then(tileSemantics),
         )
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            val shapeSize: Dp = if (view is HomeTileView.Folder) V2Spacing.homeCell else iconSize
+        val shapeSize: Dp = if (view is HomeTileView.Folder) V2Spacing.homeCell else iconSize
+        if (showOrigin) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.align(Alignment.TopCenter)) {
+                OriginPlaceholder(
+                    shape = if (view is HomeTileView.Folder) shapes.widget else CircleShape,
+                    modifier = Modifier.size(shapeSize),
+                )
+            }
+        }
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.graphicsLayer { alpha = if (hiddenForDrag) 0f else 1f },
+        ) {
             Box(contentAlignment = Alignment.Center) {
                 when (view) {
                     is HomeTileView.App -> V2AppCircle(

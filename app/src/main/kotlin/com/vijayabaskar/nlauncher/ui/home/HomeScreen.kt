@@ -1058,7 +1058,7 @@ fun HomeScreen(
                                 startDrag(
                                     key = HomeItemKey.Widget(widget.appWidgetId),
                                     label = label,
-                                    bitmap = null,
+                                    bitmap = widgetHost?.snapshot(widget.appWidgetId),
                                     windowPosition = position,
                                     page = page,
                                     spanX = widget.spanX,
@@ -1195,6 +1195,7 @@ fun HomeScreen(
                             onOpenFolder(folder.id)
                         },
                         onTileBounds = { key, rect -> tileBounds[key] = rect },
+                        dragState = dragState,
                     )
                     Spacer(Modifier.height(HomeMetrics.bottomBand))
                     Box(modifier = Modifier.fillMaxWidth()) {
