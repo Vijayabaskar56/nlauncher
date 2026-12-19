@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TileMode
@@ -22,6 +23,13 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 
 private val GlassHairline = 1.dp
+
+/**
+ * How much of [LauncherColors.scrim] a fully covered layer takes, on top of the overlay's own
+ * glass scrim. Together they read as one even dark tint (about 70% in dark mode), so a white
+ * field under a menu blurs to a dark grey instead of a mid-grey smear.
+ */
+private const val BackdropDimShare = 0.6f
 
 /** Below this radius in pixels a blur is not drawn at all, so a settled layer costs nothing. */
 private const val MinBlurRadiusPx = 0.5f
@@ -103,7 +111,16 @@ fun V2BackdropLayer(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    Box(modifier = modifier.backdropBlur { state?.fraction ?: 0f }) {
+    val dim = LauncherTheme.colors.scrim
+    Box(
+        modifier = modifier
+            .drawWithContent {
+                drawContent()
+                val fraction = state?.fraction ?: 0f
+                if (fraction > 0f) drawRect(dim, alpha = dim.alpha * BackdropDimShare * fraction.coerceAtMost(1f))
+            }
+            .backdropBlur { state?.fraction ?: 0f },
+    ) {
         val scope = this
         CompositionLocalProvider(LocalV2Backdrop provides null) { scope.content() }
     }

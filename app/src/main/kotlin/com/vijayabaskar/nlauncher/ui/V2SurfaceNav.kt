@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -248,11 +249,18 @@ fun V2SearchSurfaceStack(
                         translationY = v2SearchTranslationY(progress, size.height, fromTop = fromTop && !downward)
                     },
             ) {
-                CompositionLocalProvider(LocalV2Backdrop provides searchBackdrop) { search() }
+                val presence = remember(state, pull) { { v2SearchPulledProgress(state.progress.value, pull.fraction) } }
+                CompositionLocalProvider(LocalV2Backdrop provides searchBackdrop, LocalV2SearchPresence provides presence) { search() }
             }
         }
     }
 }
+
+/**
+ * How far Search is in, 0 to 1, including a pull down to close, for what follows it outside the
+ * graphics layers: the wallpaper blur. Read it in an effect or draw lambda, not in composition.
+ */
+val LocalV2SearchPresence = staticCompositionLocalOf<() -> Float> { { 1f } }
 
 /** Progress at or above which Search counts as fully shown, so a pull may start. */
 private const val FullyShownProgress = 0.99f
