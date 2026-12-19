@@ -71,10 +71,12 @@ internal fun HomeEditDock(
     modifier: Modifier = Modifier,
 ) {
     val colors = LauncherTheme.colors
+    // Opaque, like the Undo pill: its captions must read on any wallpaper.
     V2GlassCard(
         modifier = modifier,
         shape = LauncherTheme.shapes.pill,
         contentPadding = PaddingValues(horizontal = DockPadding),
+        solid = true,
     ) {
         Row(
             modifier = Modifier

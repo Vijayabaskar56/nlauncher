@@ -445,7 +445,7 @@ internal fun WidgetResizeOverlay(
                     width = metrics.widgetWidth(previewSpanX).dp,
                     height = metrics.widgetHeight(previewSpanY).dp,
                 )
-                .border(HomeMetrics.selectedStroke, colors.text, LauncherTheme.shapes.widget),
+                .border(HomeMetrics.selectedStroke, LauncherTheme.homeInk.ink, LauncherTheme.shapes.widget),
         )
         ResizeDonePill(
             onClick = finishResize,

@@ -265,7 +265,7 @@ internal fun FolderCard(
                                     onValueChange = { value -> draft = value },
                                     singleLine = true,
                                     textStyle = typography.folderTitle.copy(color = colors.text),
-                                    cursorBrush = SolidColor(colors.accent),
+                                    cursorBrush = SolidColor(colors.text),
                                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                                     keyboardActions = KeyboardActions(onDone = { commitRename() }),
                                     decorationBox = { innerTextField ->
@@ -291,7 +291,7 @@ internal fun FolderCard(
                                 Text(
                                     text = doneLabel,
                                     style = typography.button,
-                                    color = colors.accent,
+                                    color = colors.text,
                                     maxLines = 1,
                                     modifier = Modifier
                                         .heightIn(min = V2Spacing.touchTarget)

@@ -39,6 +39,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -92,6 +93,8 @@ fun V2AskPill(
     onOverflowAnchor: (Rect) -> Unit = {},
     onPillClick: (() -> Unit)? = null,
     contentDescription: String? = null,
+    /** The centre dot of the leading mark; Home, which carries no red, passes a grey. */
+    markCentre: Color = LauncherTheme.colors.accent,
     /** When set, the field is a live text input the user can type into. */
     onQueryChange: ((String) -> Unit)? = null,
     onGo: (() -> Unit)? = null,
@@ -399,7 +402,7 @@ fun V2AskPill(
                 .clearAndSetSemantics {},
             contentAlignment = Alignment.Center,
         ) {
-            V2AiMark(onInverse = onInverse)
+            V2AiMark(onInverse = onInverse, centre = markCentre)
         }
     }
 }

@@ -126,6 +126,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.layout.layout
+import kotlin.math.roundToInt
 
 private const val FolderDragOutPollMs = 16L
 private const val EdgeDwellPollMs = 50L
@@ -229,6 +232,8 @@ fun HomeScreen(
     val editMotion = rememberEditMotionState()
     val tileBounds = remember { HashMap<HomeItemKey, Rect>() }
     val rootOrigin = remember { mutableStateOf(Offset.Zero) }
+    // Where the page dots' band starts, in this surface's pixels: the Undo pill rests on it.
+    val indicatorTop = remember { mutableFloatStateOf(Float.NaN) }
     var editBarShown by remember { mutableStateOf(editing) }
     LaunchedEffect(editing, animationsDisabled) {
         if (editing) editBarShown = true
@@ -1126,7 +1131,7 @@ fun HomeScreen(
                                 scaleX = scale
                                 scaleY = scale
                             }
-                            .editPageCard(colors.text) { editMotion.fraction },
+                            .editPageCard(LauncherTheme.homeInk.ink) { editMotion.fraction },
                     ) {
                     HorizontalPager(
                         state = pagerState,
@@ -1224,13 +1229,20 @@ fun HomeScreen(
                         )
                     }
                     }
-                    HomePageIndicator(
-                        pagerState = pagerState,
-                        pageCount = pagerCount,
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(HomeMetrics.indicatorBand),
-                    )
+                            .height(HomeMetrics.indicatorBand)
+                            .onGloballyPositioned { coordinates ->
+                                indicatorTop.floatValue = coordinates.positionInWindow().y - rootOrigin.value.y
+                            },
+                    ) {
+                        HomePageIndicator(
+                            pagerState = pagerState,
+                            pageCount = pagerCount,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                     Dock(
                         tiles = dockTiles,
                         apps = apps,
@@ -1339,6 +1351,7 @@ fun HomeScreen(
                                     .padding(horizontal = HomeMetrics.padH)
                                     .graphicsLayer { alpha = 1f - editMotion.fraction },
                                 mode = V2AskPillMode.Resting,
+                                markCentre = LauncherTheme.colors.text2,
                                 placeholder = stringResource(R.string.home_search_placeholder),
                                 onOverflowClick = if (!editing) ({ overflowOpen = true }) else null,
                                 onOverflowAnchor = { anchor -> overflowAnchor = anchor },
@@ -1511,7 +1524,17 @@ fun HomeScreen(
                     },
                     undoLabel = stringResource(R.string.home_undo),
                     onUndo = ::undoRemoval,
-                    modifier = Modifier.align(Alignment.TopCenter),
+                    // Above the page dots, clear of the clock and the editing heading at the top.
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .layout { measurable, constraints ->
+                            val placeable = measurable.measure(constraints)
+                            layout(placeable.width, placeable.height) {
+                                val top = indicatorTop.floatValue
+                                val y = if (top.isNaN()) 0 else (top - placeable.height).roundToInt().coerceAtLeast(0)
+                                placeable.place(0, y)
+                            }
+                        },
                 )
 
                 val currentMenuPage = menuPage
@@ -1603,6 +1626,8 @@ private fun HomePageIndicator(
             activeIndex = current,
             modifier = Modifier.testTag("home_page_dots"),
             contentDescription = stringResource(R.string.home_page_of, current + 1, pageCount),
+            activeColor = LauncherTheme.homeInk.ink,
+            inactiveColor = LauncherTheme.homeInk.dotOff,
         )
     }
 }

@@ -92,11 +92,13 @@ fun V2AiMark(
     modifier: Modifier = Modifier,
     size: Dp = V2Spacing.markSize,
     onInverse: Boolean = false,
+    /** The centre dot; Home, which carries no red, passes a grey. */
+    centre: Color = LauncherTheme.colors.accent,
 ) {
     val colors = LauncherTheme.colors
     val lit = if (onInverse) colors.onInverse else colors.text
     val off = if (onInverse) colors.onInverseDot else colors.dotOff
-    val accent = colors.accent
+    val accent = centre
     Canvas(modifier.size(size).clearAndSetSemantics {}) {
         val cell = this.size.minDimension / 3f
         val radius = cell * 0.35f
@@ -256,8 +258,9 @@ fun V2PageDots(
     activeIndex: Int,
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
+    activeColor: Color = LauncherTheme.colors.text,
+    inactiveColor: Color = LauncherTheme.colors.dotOff,
 ) {
-    val colors = LauncherTheme.colors
     val description = contentDescription ?: stringResource(R.string.v2_page_of, activeIndex + 1, count)
     Row(
         modifier = modifier.semantics {
@@ -270,8 +273,8 @@ fun V2PageDots(
         for (index in 0 until count) {
             V2PageDot(
                 active = index == activeIndex,
-                inactiveColor = colors.dotOff,
-                activeColor = colors.text,
+                inactiveColor = inactiveColor,
+                activeColor = activeColor,
                 modifier = Modifier.testTag("page_dot_$index"),
             )
         }
