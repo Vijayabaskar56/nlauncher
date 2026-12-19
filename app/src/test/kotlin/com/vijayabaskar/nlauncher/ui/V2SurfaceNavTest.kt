@@ -2,6 +2,7 @@ package com.vijayabaskar.nlauncher.ui
 
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -9,7 +10,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.unit.dp
+import com.vijayabaskar.nlauncher.theme.V2BackdropCover
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.ui.home.SwipeUpRule
 import kotlinx.coroutines.CoroutineScope
@@ -202,5 +206,66 @@ class V2SurfaceNavTest {
         }
         assertEquals("follow must only invalidate draw layers, not recompose", baseline, compositions)
         assertTrue(state.progress.value > 0.9f)
+    }
+
+    private fun setOpenStack(covered: Boolean = false, onPullDismiss: () -> Unit): V2SearchNavState {
+        lateinit var state: V2SearchNavState
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            state = remember { V2SearchNavState(initialSearch = true) }
+            V2SearchSurfaceStack(
+                state = state,
+                fromTop = true,
+                onPullDismiss = onPullDismiss,
+                home = { Box(Modifier.fillMaxSize().testTag("home")) },
+                search = {
+                    Box(Modifier.fillMaxSize().testTag("search"))
+                    if (covered) V2BackdropCover { 1f }
+                },
+            )
+        }
+        rule.mainClock.advanceTimeByFrame()
+        return state
+    }
+
+    @Test
+    fun aPullDownOnSearchClosesItAndLeavesDownwardEvenWhenItCameFromTheTop() {
+        var dismissed = 0
+        val state = setOpenStack { dismissed++ }
+        rule.onNodeWithTag("search").performTouchInput { swipeDown(startY = top + 20f, endY = bottom, durationMillis = 300) }
+        rule.mainClock.advanceTimeBy(500)
+        assertEquals(1, dismissed)
+        assertTrue("Search leaves downward after a pull", state.exitsDownward)
+        assertTrue("Home comes back from where the finger left it, was ${state.progress.value}", state.progress.value < 1f)
+    }
+
+    @Test
+    fun aShortSlowPullSpringsSearchBack() {
+        var dismissed = 0
+        setOpenStack { dismissed++ }
+        rule.onNodeWithTag("search").performTouchInput {
+            down(center)
+            moveBy(androidx.compose.ui.geometry.Offset(0f, 60f), delayMillis = 200)
+            moveBy(androidx.compose.ui.geometry.Offset(0f, 2f), delayMillis = 200)
+            up()
+        }
+        rule.mainClock.advanceTimeBy(800)
+        assertEquals(0, dismissed)
+    }
+
+    @Test
+    fun anOverlayOverSearchStopsThePull() {
+        var dismissed = 0
+        setOpenStack(covered = true) { dismissed++ }
+        rule.onNodeWithTag("search").performTouchInput { swipeDown(startY = top + 20f, endY = bottom, durationMillis = 300) }
+        rule.mainClock.advanceTimeBy(500)
+        assertEquals("a sheet or menu over Search owns the swipe", 0, dismissed)
+    }
+
+    @Test
+    fun aPulledProgressScalesTheShownProgress() {
+        assertEquals(1f, v2SearchPulledProgress(1f, 0f), 0.0001f)
+        assertEquals(0.6f, v2SearchPulledProgress(1f, 0.4f), 0.0001f)
+        assertEquals(0f, v2SearchPulledProgress(1f, 2f), 0.0001f)
     }
 }

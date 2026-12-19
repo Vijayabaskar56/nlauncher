@@ -136,23 +136,26 @@ internal class V2PullDismissConnection(
  * Lets the user close a surface by pulling it down from anywhere on it. Scrolling children hand
  * over through nested scroll once they are at their top; areas that do not scroll are dragged
  * directly. The caller draws the pull from [state] (an offset, a scrim fade) and closes in
- * [onDismiss]; a pull that does not pass [shouldDismissPull] springs back.
+ * [onDismiss]; a pull that does not pass [shouldDismissPull] springs back. [canPull] is asked
+ * outside composition, for conditions that change every frame (a surface still animating in).
  */
 @Composable
 fun Modifier.v2PullToDismiss(
     state: V2PullDismissState,
     onDismiss: () -> Unit,
     enabled: Boolean = true,
+    canPull: () -> Boolean = { true },
     onDragStarted: () -> Unit = {},
 ): Modifier {
     val scope = rememberCoroutineScope()
     val disabled = rememberAnimationsDisabled()
     val currentEnabled by rememberUpdatedState(enabled)
+    val currentCanPull by rememberUpdatedState(canPull)
     val currentDisabled by rememberUpdatedState(disabled)
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     val currentOnDragStarted by rememberUpdatedState(onDragStarted)
     val flingThresholdPx = with(LocalDensity.current) { V2Motion.sheetDismissVelocityDpPerSecond.dp.toPx() }
-    val release = remember(state, scope) {
+    val release = remember(state, scope, flingThresholdPx) {
         { velocity: Float ->
             state.cancelSettle()
             if (shouldDismissPull(state.offsetPx, state.extentPx, velocity, flingThresholdPx)) {
@@ -163,10 +166,14 @@ fun Modifier.v2PullToDismiss(
         }
     }
     val connection = remember(state, release) {
-        V2PullDismissConnection(state = state, isEnabled = { currentEnabled }, onRelease = release)
+        V2PullDismissConnection(
+            state = state,
+            isEnabled = { currentEnabled && (state.offsetPx > 0f || currentCanPull()) },
+            onRelease = release,
+        )
     }
     val dragState = rememberDraggableState { delta ->
-        if (currentEnabled) state.pull(delta)
+        if (currentEnabled && (state.offsetPx > 0f || currentCanPull())) state.pull(delta)
     }
     return this
         .nestedScroll(connection)
@@ -178,6 +185,6 @@ fun Modifier.v2PullToDismiss(
                 state.cancelSettle()
                 currentOnDragStarted()
             },
-            onDragStopped = { velocity -> release(velocity) },
+            onDragStopped = { velocity -> if (state.offsetPx > 0f) release(velocity) },
         )
 }

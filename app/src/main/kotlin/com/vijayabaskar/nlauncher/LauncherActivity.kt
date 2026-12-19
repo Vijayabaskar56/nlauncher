@@ -55,6 +55,8 @@ import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.SystemBarsEffect
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.theme.WallpaperBlurEffect
+import com.vijayabaskar.nlauncher.theme.backdropBlur
+import com.vijayabaskar.nlauncher.theme.rememberV2BackdropState
 import com.vijayabaskar.nlauncher.theme.searchBackdropBlurDp
 import com.vijayabaskar.nlauncher.ui.AllAppsScreenV2
 import com.vijayabaskar.nlauncher.ui.AppCustomizeSheet
@@ -264,6 +266,7 @@ class LauncherActivity : ComponentActivity() {
                                 state = searchNav,
                                 fromTop = viewModel.searchFromTop,
                                 modifier = Modifier.fillMaxSize(),
+                                onPullDismiss = viewModel::closeSearch,
                                 home = {
                                     NLauncherTheme(settings.theme, surface = V2Surface.Launcher) {
                                         HomeSurface(
@@ -523,6 +526,7 @@ private fun HomeSurface(
     val shortcuts by viewModel.shortcuts.collectAsStateWithLifecycle()
     var pickerPage by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(viewModel.homeResets) { pickerPage = null }
+    val homeBackdrop = rememberV2BackdropState()
 
     HomeScreen(
         home = settings.home,
@@ -576,7 +580,7 @@ private fun HomeSurface(
         onSwipeUpFollow = onSwipeUpFollow,
         onSwipeUpRelease = onSwipeUpRelease,
         backEnabled = !viewModel.isSettingsOpen && viewModel.surface == Surface.Home,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().backdropBlur { homeBackdrop.fraction },
     )
 
     val addWidgetPage = pickerPage
@@ -591,6 +595,7 @@ private fun HomeSurface(
                     adder.add(widget, page)
                 },
                 onDismiss = { pickerPage = null },
+                backdrop = homeBackdrop,
             )
         }
     }

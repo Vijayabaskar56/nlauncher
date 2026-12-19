@@ -50,6 +50,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -89,6 +90,9 @@ import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.AllAppsLayout
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.LocalV2Backdrop
+import com.vijayabaskar.nlauncher.theme.V2BackdropLayer
+import com.vijayabaskar.nlauncher.theme.rememberV2BackdropState
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2AZRail
@@ -162,78 +166,83 @@ internal fun SearchSurfaceV2(
             }
         }
     }
+    val backdrop = LocalV2Backdrop.current ?: rememberV2BackdropState()
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(colors.scrimGlass),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(start = horizontalInset, end = horizontalInset, top = topInset, bottom = bottomMargin),
-        ) {
-            BoxWithConstraints(
+        V2BackdropLayer(state = backdrop, modifier = Modifier.fillMaxSize()) {
+            Column(
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxSize()
+                    .padding(start = horizontalInset, end = horizontalInset, top = topInset, bottom = bottomMargin),
             ) {
-                val viewportHeight = maxHeight
-                Column(
+                BoxWithConstraints(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .verticalScroll(scrollState)
-                        .heightIn(min = viewportHeight),
-                    verticalArrangement = Arrangement.Bottom,
+                        .weight(1f)
+                        .fillMaxWidth(),
                 ) {
+                    val viewportHeight = maxHeight
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(start = ListMargin, end = ListMargin + railWidth),
+                            .verticalScroll(scrollState)
+                            .heightIn(min = viewportHeight),
+                        verticalArrangement = Arrangement.Bottom,
                     ) {
-                        content()
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = ListMargin, end = ListMargin + railWidth),
+                        ) {
+                            content()
+                        }
+                    }
+                    if (rail != null) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .padding(end = ListMargin),
+                        ) {
+                            rail()
+                        }
                     }
                 }
-                if (rail != null) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .padding(end = ListMargin),
-                    ) {
-                        rail()
-                    }
-                }
+                Spacer(Modifier.height(V2Spacing.searchGap))
+                V2AskPill(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = ListMargin),
+                    mode = mode,
+                    query = query,
+                    placeholder = placeholder,
+                    actionLabel = actionLabel,
+                    onEnterClick = onEnter,
+                    onOverflowClick = { overflowOpen = true },
+                    onOverflowAnchor = { anchor -> overflowAnchor = anchor },
+                    onQueryChange = onQueryChange,
+                    onGo = onGo,
+                    fieldModifier = fieldModifier,
+                    enterContentDescription = enterContentDescription,
+                )
+                Spacer(Modifier.height(bottomPadding))
             }
-            Spacer(Modifier.height(V2Spacing.searchGap))
-            V2AskPill(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = ListMargin),
-                mode = mode,
-                query = query,
-                placeholder = placeholder,
-                actionLabel = actionLabel,
-                onEnterClick = onEnter,
-                onOverflowClick = { overflowOpen = true },
-                onOverflowAnchor = { anchor -> overflowAnchor = anchor },
-                onQueryChange = onQueryChange,
-                onGo = onGo,
-                fieldModifier = fieldModifier,
-                enterContentDescription = enterContentDescription,
+            if (keyboard != null) {
+                Box(modifier = Modifier.align(Alignment.BottomCenter)) { keyboard() }
+            }
+            if (bottomBar != null) {
+                bottomBar()
+            }
+        }
+        CompositionLocalProvider(LocalV2Backdrop provides backdrop) {
+            V2OverflowMenuOverlay(
+                open = overflowOpen,
+                anchor = overflowAnchor,
+                actions = overflowActions,
+                onDismiss = { overflowOpen = false },
             )
-            Spacer(Modifier.height(bottomPadding))
         }
-        if (keyboard != null) {
-            Box(modifier = Modifier.align(Alignment.BottomCenter)) { keyboard() }
-        }
-        if (bottomBar != null) {
-            bottomBar()
-        }
-        V2OverflowMenuOverlay(
-            open = overflowOpen,
-            anchor = overflowAnchor,
-            actions = overflowActions,
-            onDismiss = { overflowOpen = false },
-        )
     }
 }
 
@@ -262,98 +271,103 @@ internal fun AllAppsSurfaceV2(
     val typography = LauncherTheme.typography
     var overflowOpen by remember { mutableStateOf(false) }
     var overflowAnchor by remember { mutableStateOf<Rect?>(null) }
+    val backdrop = LocalV2Backdrop.current ?: rememberV2BackdropState()
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.scrimGlass),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(start = horizontalInset, end = horizontalInset, top = topInset, bottom = bottomMargin),
-        ) {
+        V2BackdropLayer(state = backdrop, modifier = Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = ListMargin, end = ListMargin, top = V2Spacing.stackGap),
+                    .fillMaxSize()
+                    .padding(start = horizontalInset, end = horizontalInset, top = topInset, bottom = bottomMargin),
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = V2Spacing.pageTitleCompactLineHeight)
-                        .padding(horizontal = V2Spacing.stackGap),
-                    verticalAlignment = Alignment.Bottom,
+                        .padding(start = ListMargin, end = ListMargin, top = V2Spacing.stackGap),
                 ) {
-                    V2PageTitle(
-                        title = title,
-                        compact = true,
-                        modifier = Modifier.weight(1f).align(Alignment.Bottom),
-                    )
-                    Spacer(Modifier.width(V2Spacing.stackGap))
-                    Text(
-                        text = countLabel.uppercase(),
-                        style = typography.section,
-                        color = colors.text2,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                    Row(
                         modifier = Modifier
-                            .widthIn(max = V2Spacing.sectionMetaMaxWidth)
-                            .align(Alignment.Bottom)
-                            .semantics { liveRegion = LiveRegionMode.Polite },
-                    )
-                }
-                Spacer(Modifier.height(V2Spacing.cardGap))
-                chips()
-                Spacer(Modifier.height(V2Spacing.stackGap))
-            }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .padding(horizontal = ListMargin),
-            ) {
-                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                    val viewportHeight = maxHeight
-                    if (lazyContent != null) {
-                        lazyContent()
-                    } else {
-                        Column(
+                            .fillMaxWidth()
+                            .heightIn(min = V2Spacing.pageTitleCompactLineHeight)
+                            .padding(horizontal = V2Spacing.stackGap),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        V2PageTitle(
+                            title = title,
+                            compact = true,
+                            modifier = Modifier.weight(1f).align(Alignment.Bottom),
+                        )
+                        Spacer(Modifier.width(V2Spacing.stackGap))
+                        Text(
+                            text = countLabel.uppercase(),
+                            style = typography.section,
+                            color = colors.text2,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(end = V2Spacing.alphabetRailWidth)
-                                .verticalScroll(scrollState)
-                                .heightIn(min = viewportHeight),
-                        ) {
-                            content()
-                        }
+                                .widthIn(max = V2Spacing.sectionMetaMaxWidth)
+                                .align(Alignment.Bottom)
+                                .semantics { liveRegion = LiveRegionMode.Polite },
+                        )
                     }
-                    Box(modifier = Modifier.align(Alignment.CenterEnd)) { rail() }
+                    Spacer(Modifier.height(V2Spacing.cardGap))
+                    chips()
+                    Spacer(Modifier.height(V2Spacing.stackGap))
                 }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .padding(horizontal = ListMargin),
+                ) {
+                    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                        val viewportHeight = maxHeight
+                        if (lazyContent != null) {
+                            lazyContent()
+                        } else {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(end = V2Spacing.alphabetRailWidth)
+                                    .verticalScroll(scrollState)
+                                    .heightIn(min = viewportHeight),
+                            ) {
+                                content()
+                            }
+                        }
+                        Box(modifier = Modifier.align(Alignment.CenterEnd)) { rail() }
+                    }
+                }
+                Spacer(Modifier.height(V2Spacing.searchGap))
+                V2AskPill(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = ListMargin),
+                    mode = V2AskPillMode.Resting,
+                    query = query,
+                    placeholder = placeholder,
+                    onQueryChange = onQueryChange,
+                    onOverflowClick = { overflowOpen = true },
+                    onOverflowAnchor = { anchor -> overflowAnchor = anchor },
+                    onPillClick = onPillClick,
+                    fieldModifier = fieldModifier,
+                )
             }
-            Spacer(Modifier.height(V2Spacing.searchGap))
-            V2AskPill(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = ListMargin),
-                mode = V2AskPillMode.Resting,
-                query = query,
-                placeholder = placeholder,
-                onQueryChange = onQueryChange,
-                onOverflowClick = { overflowOpen = true },
-                onOverflowAnchor = { anchor -> overflowAnchor = anchor },
-                onPillClick = onPillClick,
-                fieldModifier = fieldModifier,
+            if (bottomBar != null) {
+                bottomBar()
+            }
+        }
+        CompositionLocalProvider(LocalV2Backdrop provides backdrop) {
+            V2OverflowMenuOverlay(
+                open = overflowOpen,
+                anchor = overflowAnchor,
+                actions = overflowActions,
+                onDismiss = { overflowOpen = false },
             )
         }
-        if (bottomBar != null) {
-            bottomBar()
-        }
-        V2OverflowMenuOverlay(
-            open = overflowOpen,
-            anchor = overflowAnchor,
-            actions = overflowActions,
-            onDismiss = { overflowOpen = false },
-        )
     }
 }
 

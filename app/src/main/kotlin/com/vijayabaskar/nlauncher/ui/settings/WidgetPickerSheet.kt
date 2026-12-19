@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -52,6 +53,8 @@ import androidx.core.graphics.drawable.toBitmap
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
+import com.vijayabaskar.nlauncher.theme.LocalV2Backdrop
+import com.vijayabaskar.nlauncher.theme.V2BackdropState
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
@@ -96,6 +99,8 @@ internal fun WidgetPickerSheet(
     initialPage: Int,
     onPick: (AvailableWidget, page: Int) -> Unit,
     onDismiss: () -> Unit,
+    /** The surface behind the picker, which blurs while it is open; null keeps the scrim alone. */
+    backdrop: V2BackdropState? = null,
 ) {
     val colors = LauncherTheme.colors
     val pageCountSafe = pageCount.coerceAtLeast(1)
@@ -136,54 +141,56 @@ internal fun WidgetPickerSheet(
     val disabled = rememberAnimationsDisabled()
     val title = stringResource(R.string.widgets_picker_title)
 
-    V2BottomSheet(onDismiss = onDismiss, title = title) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = V2Spacing.pageMargin),
-        ) {
-            Text(
-                text = title,
-                style = LauncherTheme.typography.cardHeader,
-                color = colors.text,
+    CompositionLocalProvider(LocalV2Backdrop provides backdrop) {
+        V2BottomSheet(onDismiss = onDismiss, title = title) {
+            Column(
                 modifier = Modifier
-                    .padding(horizontal = V2Spacing.pageMargin)
-                    .semantics { heading() },
-            )
-            if (pageCountSafe > 1) {
-                NavigationRow(
-                    label = stringResource(R.string.widgets_picker_page),
-                    description = stringResource(R.string.widgets_page_of, page + 1, pageCountSafe),
-                    onClick = { isChoosingPage = true },
-                    modifier = Modifier.padding(horizontal = pageRowInset),
+                    .fillMaxWidth()
+                    .padding(bottom = V2Spacing.pageMargin),
+            ) {
+                Text(
+                    text = title,
+                    style = LauncherTheme.typography.cardHeader,
+                    color = colors.text,
+                    modifier = Modifier
+                        .padding(horizontal = V2Spacing.pageMargin)
+                        .semantics { heading() },
                 )
-            }
-            AnimatedContent(
-                targetState = phase,
-                transitionSpec = {
-                    if (disabled) {
-                        EnterTransition.None togetherWith ExitTransition.None
-                    } else {
-                        fadeIn(tween(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing)) togetherWith
-                            fadeOut(tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing))
-                    }
-                },
-                label = "widgetPickerContent",
-            ) { current ->
-                when (current) {
-                    PickerPhase.Loading -> PickerMessage(stringResource(R.string.widgets_picker_loading))
-                    PickerPhase.Empty -> PickerMessage(stringResource(R.string.widgets_picker_empty))
-                    PickerPhase.Error -> PickerMessage(stringResource(R.string.widgets_picker_error))
-                    PickerPhase.Ready -> LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                        groups.orEmpty().forEach { (group, widgets) ->
-                            item(key = "group:${group.packageName}:${group.userSerial}") {
-                                GroupHeader(group = group, isWork = group.userSerial != personalSerial)
-                            }
-                            items(
-                                items = widgets,
-                                key = { widget -> "widget:${widget.option.provider}:${widget.option.userSerial}" },
-                            ) { widget ->
-                                WidgetOptionRow(host = host, widget = widget, onClick = { onPick(widget, page) })
+                if (pageCountSafe > 1) {
+                    NavigationRow(
+                        label = stringResource(R.string.widgets_picker_page),
+                        description = stringResource(R.string.widgets_page_of, page + 1, pageCountSafe),
+                        onClick = { isChoosingPage = true },
+                        modifier = Modifier.padding(horizontal = pageRowInset),
+                    )
+                }
+                AnimatedContent(
+                    targetState = phase,
+                    transitionSpec = {
+                        if (disabled) {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        } else {
+                            fadeIn(tween(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing)) togetherWith
+                                fadeOut(tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing))
+                        }
+                    },
+                    label = "widgetPickerContent",
+                ) { current ->
+                    when (current) {
+                        PickerPhase.Loading -> PickerMessage(stringResource(R.string.widgets_picker_loading))
+                        PickerPhase.Empty -> PickerMessage(stringResource(R.string.widgets_picker_empty))
+                        PickerPhase.Error -> PickerMessage(stringResource(R.string.widgets_picker_error))
+                        PickerPhase.Ready -> LazyColumn(modifier = Modifier.fillMaxWidth()) {
+                            groups.orEmpty().forEach { (group, widgets) ->
+                                item(key = "group:${group.packageName}:${group.userSerial}") {
+                                    GroupHeader(group = group, isWork = group.userSerial != personalSerial)
+                                }
+                                items(
+                                    items = widgets,
+                                    key = { widget -> "widget:${widget.option.provider}:${widget.option.userSerial}" },
+                                ) { widget ->
+                                    WidgetOptionRow(host = host, widget = widget, onClick = { onPick(widget, page) })
+                                }
                             }
                         }
                     }
