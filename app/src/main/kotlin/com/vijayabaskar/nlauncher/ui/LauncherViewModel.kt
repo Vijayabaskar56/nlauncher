@@ -894,6 +894,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     override fun onCleared() {
         iconSource.close()
         shortcutRepository.close()
+        providers.filterIsInstance<AutoCloseable>().forEach(AutoCloseable::close)
     }
 }
 
