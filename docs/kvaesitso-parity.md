@@ -20,6 +20,29 @@ From three voice notes. The third had video (frames 1–12 show NLauncher, 13–
 emulator repro status is filled in once it is done. Phase 2 fixes these before any parity batch,
 broken features first.
 
+### Emulator repro (Phase 1)
+
+Reproduced on a clean emulator:
+- The page dots sit at the left edge.
+- The edit-dock labels are clipped.
+- A long-press on a hosted widget does nothing, so resize can't be reached.
+- The lifted tile becomes a heavy white disc and leaves a stale copy behind.
+- The remove badge is detached from its item, and removal is instant.
+- Swipe-down closes a sheet only from its handle or scrim, and never closes Search, All apps or the search menu.
+- The app sheet is translucent and square-cornered.
+- The Gestures rows share one icon.
+- The gesture picker has no scrim.
+- No contacts appear in search.
+
+Not reproduced on a clean emulator, so still under investigation:
+- H: settings, hide and tags all worked end to end.
+- K: two widgets were added in a row with no block.
+- A: every gesture fired 3 of 3 times.
+- B: drag worked within a page, to the dock and across pages.
+- G: no clock effect; the grain is the wallpaper.
+
+The owner's video (note 3, 1:12–2:18) does show B failing on the phone. A dragged widget vanished from the page, and swipe-up opened Search in the middle of the drag. So gesture arbitration is the lead.
+
 ### Broken or flaky (first)
 
 | # | Issue | Evidence |
