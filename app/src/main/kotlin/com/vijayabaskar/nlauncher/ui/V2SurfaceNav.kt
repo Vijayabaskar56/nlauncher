@@ -96,6 +96,35 @@ class V2SearchNavState(initialSearch: Boolean = false) {
     }
 
     /**
+     * Opens Search from wherever it is on a no-bounce spring ([V2Motion.backdropSpring], which
+     * also ramps Home's blur), or at once when [animationsDisabled]; focus and the keyboard wait
+     * until it has settled.
+     */
+    suspend fun open(animationsDisabled: Boolean) {
+        reveal()
+        if (progress.value < FullyOpenProgress) {
+            if (animationsDisabled) snapTo(1f) else animateTo(1f, V2Motion.backdropSpring)
+        }
+        focusReady = true
+    }
+
+    /**
+     * Closes Search on a stiffer no-bounce spring ([V2Motion.sheetExitSpring]) from wherever it is,
+     * so after a pull it continues down from where the finger let go; at once when
+     * [animationsDisabled]. The layer is dropped once it reaches Home.
+     */
+    suspend fun close(animationsDisabled: Boolean) {
+        focusReady = false
+        if (!searchComposed) return
+        if (animationsDisabled) {
+            progress.snapTo(0f)
+            searchComposed = false
+        } else {
+            animateTo(0f, V2Motion.sheetExitSpring)
+        }
+    }
+
+    /**
      * Settles a released swipe: a commit springs to the full target and only then marks the field
      * ready for focus and the keyboard; a cancel springs back to Home and drops the Search layer.
      */
@@ -225,6 +254,9 @@ fun V2SearchSurfaceStack(
 
 /** Progress at or above which Search counts as fully shown, so a pull may start. */
 private const val FullyShownProgress = 0.99f
+
+/** Progress at or above which an open has nothing left to animate. */
+private const val FullyOpenProgress = 0.999f
 
 /** The transition progress while Search is pulled down by [pullFraction] of its height. */
 fun v2SearchPulledProgress(progress: Float, pullFraction: Float): Float =
