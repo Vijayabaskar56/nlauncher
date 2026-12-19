@@ -8,6 +8,7 @@ import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.Serializer
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.dataStoreFile
+import com.vijayabaskar.nlauncher.widgets.WidgetLog
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
@@ -28,6 +29,8 @@ private const val LOG_TAG = "SettingsRepository"
  */
 class DataStoreSettingsRepository internal constructor(
     private val dataStore: DataStore<LauncherSettings>,
+    /** Told the widget list before and after each write, including what sanitizing changed. */
+    private val onWidgetsWritten: (before: List<PlacedWidget>, after: List<PlacedWidget>) -> Unit = { _, _ -> },
 ) : SettingsRepository {
 
     // This is the Home app, so any read error must degrade to defaults rather than crash on every start.
@@ -39,7 +42,12 @@ class DataStoreSettingsRepository internal constructor(
 
     override suspend fun update(transform: (LauncherSettings) -> LauncherSettings) {
         try {
-            dataStore.updateData { current -> transform(current).sanitized() }
+            var before: List<PlacedWidget>? = null
+            val written = dataStore.updateData { current ->
+                before = current.home.widgets
+                transform(current).sanitized()
+            }
+            before?.let { widgets -> onWidgetsWritten(widgets, written.home.widgets) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -60,7 +68,11 @@ class DataStoreSettingsRepository internal constructor(
                     createSettingsDataStore(
                         scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
                         produceFile = { appContext.dataStoreFile(SETTINGS_FILE_NAME) },
+                        onWidgetsRead = { stored, kept ->
+                            if (kept < stored) WidgetLog.info("read: kept $kept of $stored stored widget entries")
+                        },
                     ),
+                    onWidgetsWritten = WidgetLog::write,
                 ).also { created -> instance = created }
             }
     }
@@ -69,10 +81,17 @@ class DataStoreSettingsRepository internal constructor(
 /** The document a fresh install starts from: an empty Home that never seeds its dock from favourites. */
 private val FreshSettings = LauncherSettings(home = HomeSettings(tiles = emptyList()))
 
-/** Creates a DataStore for settings. Call it once per file per process; [DataStoreSettingsRepository.getInstance] does. */
-internal fun createSettingsDataStore(scope: CoroutineScope, produceFile: () -> File): DataStore<LauncherSettings> =
+/**
+ * Creates a DataStore for settings. Call it once per file per process; [DataStoreSettingsRepository.getInstance] does.
+ * [onWidgetsRead] hears how many widget entries the file held and how many the read kept.
+ */
+internal fun createSettingsDataStore(
+    scope: CoroutineScope,
+    produceFile: () -> File,
+    onWidgetsRead: (stored: Int, kept: Int) -> Unit = { _, _ -> },
+): DataStore<LauncherSettings> =
     DataStoreFactory.create(
-        serializer = LauncherSettingsSerializer,
+        serializer = WidgetCountingSerializer(onWidgetsRead),
         corruptionHandler = ReplaceFileCorruptionHandler { FreshSettings },
         scope = scope,
         produceFile = produceFile,
@@ -98,5 +117,19 @@ internal object LauncherSettingsSerializer : Serializer<LauncherSettings> {
 
     override suspend fun writeTo(t: LauncherSettings, output: OutputStream) {
         output.write(SettingsJson.encode(t).encodeToByteArray())
+    }
+}
+
+/** Reads as [LauncherSettingsSerializer] does, and reports how many stored widget entries the read kept. */
+internal class WidgetCountingSerializer(
+    private val onWidgetsRead: (stored: Int, kept: Int) -> Unit,
+) : Serializer<LauncherSettings> by LauncherSettingsSerializer {
+    override suspend fun readFrom(input: InputStream): LauncherSettings {
+        val bytes = input.readBytes()
+        val settings = LauncherSettingsSerializer.readFrom(bytes.inputStream())
+        SettingsJson.storedWidgetEntries(bytes.decodeToString())?.let { stored ->
+            onWidgetsRead(stored, settings.home.widgets.size)
+        }
+        return settings
     }
 }

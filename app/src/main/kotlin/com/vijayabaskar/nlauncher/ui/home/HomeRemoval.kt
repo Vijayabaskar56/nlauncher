@@ -32,7 +32,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.vijayabaskar.nlauncher.homegrid.HomeGrid
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
+import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
@@ -44,6 +46,33 @@ import com.vijayabaskar.nlauncher.ui.selectionIndication
 
 /** How long the Undo pill stays after a removal. */
 internal const val UndoWindowMs = 4_000L
+
+/** What Undo can do with a removal. */
+internal enum class UndoOutcome { Restore, NoRoom }
+
+/**
+ * Whether [pending] can come back onto [latest]. While the item is still on [latest], the
+ * removal's own write has not landed yet; the restore queued after it brings the item back, so
+ * that is [UndoOutcome.Restore] too. Freeing the widget's id there would leave it dead.
+ */
+internal fun undoOutcome(latest: HomeSettings, pending: PendingUndo): UndoOutcome {
+    val tile = pending.tile
+    val widget = pending.widget
+    val stillThere = when {
+        tile != null -> latest.tiles.orEmpty().any { placed ->
+            placed.kind == tile.kind && placed.appId == tile.appId && placed.folder?.id == tile.folder?.id
+        }
+        widget != null -> latest.widgets.any { placed -> placed.appWidgetId == widget.appWidgetId }
+        else -> return UndoOutcome.NoRoom
+    }
+    if (stillThere) return UndoOutcome.Restore
+    val restored = when {
+        tile != null -> HomeGrid.restoringTile(latest, tile)
+        widget != null -> HomeGrid.restoringWidget(latest, widget)
+        else -> latest
+    }
+    return if (restored == latest) UndoOutcome.NoRoom else UndoOutcome.Restore
+}
 
 /** How small a removed item shrinks to while it fades out. */
 private const val RemovedScale = 0.6f

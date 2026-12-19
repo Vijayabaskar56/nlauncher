@@ -64,6 +64,17 @@ object SettingsJson {
         return settings.sanitized()
     }
 
+    /** How many entries the stored home widget list holds, or null when the text has none to count. */
+    fun storedWidgetEntries(text: String): Int? {
+        val root = try {
+            json.parseToJsonElement(text)
+        } catch (_: SerializationException) {
+            return null
+        }
+        val home = (root as? JsonObject)?.get(HOME_KEY) as? JsonObject ?: return null
+        return (home[WIDGETS_KEY] as? JsonArray)?.size
+    }
+
     private fun salvageSettings(root: JsonObject): LauncherSettings {
         val theme = (root[THEME_KEY] as? JsonObject)?.let(::salvageTheme) ?: ThemeSettings()
         val icons = (root[ICONS_KEY] as? JsonObject)

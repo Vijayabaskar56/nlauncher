@@ -87,7 +87,6 @@ import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
 import com.vijayabaskar.nlauncher.widgets.WidgetAdder
 import com.vijayabaskar.nlauncher.widgets.WidgetPlacement
 import com.vijayabaskar.nlauncher.widgets.WidgetHost
-import com.vijayabaskar.nlauncher.widgets.applyingReconciliation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.filterNotNull
@@ -367,17 +366,13 @@ class LauncherActivity : ComponentActivity() {
             } catch (error: Exception) {
                 null
             }?.home?.widgets ?: return@launch
-            val outcome = try {
+            // The reconcile writes its own outcome under its lock; applying it twice is not safe.
+            try {
                 widgetHost.reconcile(stored, widgetAdder.pendingIds)
             } catch (error: CancellationException) {
                 throw error
-            } catch (error: Exception) {
+            } catch (_: Exception) {
                 return@launch
-            }
-            if (!outcome.changesList) return@launch
-            viewModel.updateSettings { current ->
-                val widgets = current.home.widgets.applyingReconciliation(outcome.rebound, outcome.dropped)
-                current.copy(home = current.home.copy(widgets = widgets))
             }
         }
     }

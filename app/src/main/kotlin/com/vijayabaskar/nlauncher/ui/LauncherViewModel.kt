@@ -55,6 +55,7 @@ import com.vijayabaskar.nlauncher.theme.resolvePalette
 import com.vijayabaskar.nlauncher.theme.resolveTokens
 import com.vijayabaskar.nlauncher.usage.DataStoreUsageRepository
 import com.vijayabaskar.nlauncher.usage.UsageRepository
+import com.vijayabaskar.nlauncher.widgets.WidgetLog
 import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
@@ -622,7 +623,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     suspend fun systemFlags(app: InstalledApp): AppSystemFlags? = appRepository.systemFlags(app)
 
     fun updateSettings(transform: (LauncherSettings) -> LauncherSettings) {
-        viewModelScope.launch { settingsRepository.update(transform) }
+        val origin = WidgetLog.callSite()
+        viewModelScope.launch {
+            settingsRepository.update { current ->
+                transform(current).also { next -> WidgetLog.removalOrigin(current.home.widgets, next.home.widgets, origin) }
+            }
+        }
     }
 
     fun startCustomizing(app: InstalledApp) {

@@ -2,10 +2,14 @@ package com.vijayabaskar.nlauncher.ui.home
 
 import android.view.View
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
@@ -188,5 +192,55 @@ class WidgetPressGesturesTest {
         rule.onNodeWithTag("page").performTouchInput { doubleClick(Offset(100f, 100f)) }
         rule.waitForIdle()
         assertTrue(HomeGesture.DoubleTap in pageGestures)
+    }
+
+    @Test
+    fun aDragUnderTheEditZoomReportsWhereTheFingerIsInTheWindow() {
+        val starts = mutableListOf<Offset>()
+        val moves = mutableListOf<Offset>()
+        var rootOrigin = Offset.Zero
+        rule.setContent {
+            Box(
+                Modifier
+                    .size(400.dp, 800.dp)
+                    .onGloballyPositioned { layout -> rootOrigin = layout.positionInWindow() }
+                    .testTag("root"),
+            ) {
+                // Edit mode zooms the page about its centre, as the page card does.
+                Box(Modifier.fillMaxSize().graphicsLayer { scaleX = 0.5f; scaleY = 0.5f }) {
+                    Box(
+                        Modifier
+                            .offset(y = 400.dp)
+                            .size(400.dp, 200.dp)
+                            .widgetPressGestures(
+                                WidgetPressCallbacks(
+                                    canStart = { true },
+                                    onHeld = {},
+                                    onMenu = {},
+                                    onDragStart = { position ->
+                                        starts += position
+                                        true
+                                    },
+                                    onDragMove = { position -> moves += position },
+                                    onDragEnd = {},
+                                    onDragCancel = {},
+                                ),
+                            ),
+                    )
+                }
+            }
+        }
+        rule.onNodeWithTag("root").performTouchInput {
+            down(Offset(250f, 450f))
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+            moveTo(Offset(250f, 300f))
+            advanceEventTime(16)
+            moveTo(Offset(250f, 200f))
+            advanceEventTime(16)
+            up()
+        }
+        rule.waitForIdle()
+        assertEquals(listOf(rootOrigin + Offset(250f, 300f)), starts)
+        assertEquals(rootOrigin + Offset(250f, 200f), moves.last())
     }
 }

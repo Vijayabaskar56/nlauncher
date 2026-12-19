@@ -89,6 +89,10 @@ class WidgetAdder(
         val info = widget.info
         val option = widget.option
         val appWidgetId = host.appWidgetHost.allocateAppWidgetId()
+        // Pending clears before the placing write lands; the hold covers that gap, and every
+        // failure below frees the id, which releases it.
+        host.hold(appWidgetId)
+        WidgetLog.info("add: allocated $appWidgetId for page $page")
         val (targetColumns, targetRows) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             info.targetCellWidth.takeIf { width -> width > 0 } to info.targetCellHeight.takeIf { height -> height > 0 }
         } else {
@@ -162,8 +166,12 @@ class WidgetAdder(
         placement.updateHome { currentHome ->
             val widget = pending.toPlacedWidget(currentHome.layout)
             when (val result = HomeGrid.addingWidget(currentHome, widget, pending.page)) {
-                is HomeResult.Placed -> result.home
+                is HomeResult.Placed -> {
+                    WidgetLog.info("add: placing ${pending.appWidgetId} on page ${result.page}")
+                    result.home
+                }
                 HomeResult.NoRoom -> {
+                    WidgetLog.info("add: no room for ${pending.appWidgetId}")
                     if (settled.compareAndSet(false, true)) {
                         activity.runOnUiThread {
                             host.deleteWidget(pending.appWidgetId)
