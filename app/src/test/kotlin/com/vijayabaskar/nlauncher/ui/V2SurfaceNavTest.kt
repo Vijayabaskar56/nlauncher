@@ -9,11 +9,20 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.unit.dp
+import com.vijayabaskar.nlauncher.settings.ThemeMode
+import com.vijayabaskar.nlauncher.settings.ThemeSettings
+import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
+import com.vijayabaskar.nlauncher.settingsearch.SettingCategory
+import com.vijayabaskar.nlauncher.settingsearch.SettingDestination
+import com.vijayabaskar.nlauncher.settingsearch.SettingTarget
+import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2BackdropCover
+import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.ui.home.SwipeUpRule
 import kotlinx.coroutines.CoroutineScope
@@ -267,5 +276,52 @@ class V2SurfaceNavTest {
         assertEquals(1f, v2SearchPulledProgress(1f, 0f), 0.0001f)
         assertEquals(0.6f, v2SearchPulledProgress(1f, 0.4f), 0.0001f)
         assertEquals(0f, v2SearchPulledProgress(1f, 2f), 0.0001f)
+    }
+
+    @Test
+    fun scrubbingTheAlphabetRailDownDoesNotPullSearchClosed() {
+        var dismissed = 0
+        val apps = ('A'..'L').map { letter -> "$letter app" }.map { title ->
+            SettingResult(
+                SettingDestination(
+                    id = "setting:$title",
+                    title = title,
+                    keywords = emptyList(),
+                    target = SettingTarget.Launcher(LauncherSettingsSection.Search),
+                    category = SettingCategory.System,
+                ),
+            )
+        }
+        rule.mainClock.autoAdvance = true
+        rule.setContent {
+            NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+                V2SearchSurfaceStack(
+                    state = remember { V2SearchNavState(initialSearch = true) },
+                    fromTop = false,
+                    onPullDismiss = { dismissed++ },
+                    home = {},
+                    search = {
+                        LauncherScreen(
+                            query = "",
+                            sections = listOf(ResultSection(ResultSectionKind.Applications, apps)),
+                            onQueryChange = {},
+                            onLaunch = {},
+                            icons = RowIcons(cached = { _, _ -> null }, lastShown = { null }, load = { _, _ -> null }),
+                            iconStyleKey = 0,
+                            onOpenSettings = {},
+                            onShowActions = {},
+                            onClose = {},
+                            focusReady = false,
+                        )
+                    },
+                )
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Jump to A").performTouchInput {
+            swipeDown(startY = centerY, endY = centerY + 300f, durationMillis = 300)
+        }
+        rule.waitForIdle()
+        assertEquals("the rail owns its vertical drag", 0, dismissed)
     }
 }

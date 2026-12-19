@@ -918,6 +918,7 @@ private fun AllAppsGridCell(
         modifier = modifier
             .v2Lift(liftState, LauncherTheme.shapes.card)
             .v2PressScale()
+            .clip(LauncherTheme.shapes.card)
             .combinedClickable(
                 interactionSource = null,
                 indication = selectionIndication(),

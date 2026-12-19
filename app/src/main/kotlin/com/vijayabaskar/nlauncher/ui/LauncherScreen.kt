@@ -36,6 +36,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ImageBitmap
@@ -650,6 +651,8 @@ internal fun ProductionResultRow(
             }
             .v2Lift(liftState, shape)
             .v2PressScale()
+            // The pressed fill follows the row's rounded shape, never a square edge.
+            .clip(shape)
             .combinedClickable(
                 interactionSource = null,
                 indication = selectionIndication(),
@@ -768,6 +771,8 @@ private fun ProductionAnswerCard(
             }
             .v2Lift(liftState, shape)
             .v2PressScale()
+            // The pressed fill follows the row's rounded shape, never a square edge.
+            .clip(shape)
             .combinedClickable(
                 interactionSource = null,
                 indication = selectionIndication(),

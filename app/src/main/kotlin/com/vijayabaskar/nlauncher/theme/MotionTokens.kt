@@ -119,15 +119,6 @@ object V2Motion {
     val sheetExitSpring: SpringSpec<Float> = spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium)
 
     /**
-     * Opening a whole surface (Search, All apps) from a tap: no bounce, settles in ~300 ms. A
-     * finger release uses [flingSpring] instead so the release velocity carries over.
-     */
-    val surfaceSpring: SpringSpec<Float> = spring(dampingRatio = 1f, stiffness = 450f)
-
-    /** Closing a surface: stiffer than [surfaceSpring] so Back and swipe-down feel immediate. */
-    val surfaceExitSpring: SpringSpec<Float> = spring(dampingRatio = 1f, stiffness = 900f)
-
-    /**
      * Popup menu scale: a little bounce as it lands (damping 0.8), the one place a non-gesture
      * spring may overshoot, because the menu grows out of the button that opened it.
      */
