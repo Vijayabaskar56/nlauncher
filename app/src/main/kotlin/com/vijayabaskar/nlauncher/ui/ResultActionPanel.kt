@@ -60,6 +60,7 @@ import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.glass
 import com.vijayabaskar.nlauncher.ui.components.V2BottomSheet
+import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2SheetState
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.rememberV2SheetState
@@ -122,6 +123,7 @@ fun ResultActionPanel(
                 is Calculation, is Conversion -> resultActions(ActionTargetKind.Answer)
                 is WebSearch, is OpenLink -> resultActions(ActionTargetKind.Web)
             }
+            is ContactResult -> contactActions(result.contact)
             is ProviderResult, is AccessResult -> resultActions(ActionTargetKind.Found)
         }
     }
@@ -189,6 +191,11 @@ private fun ActionSheet(
             // Copying is what opening an answer's row does, so both run the row.
             ResultAction.Open, ResultAction.Copy -> {
                 onOpen(result)
+                sheetState.requestClose()
+            }
+            ResultAction.Call, ResultAction.Message, ResultAction.Email -> {
+                // Run like the row's own buttons: as a quick action, which is never remembered as a pick.
+                (result as? ContactResult)?.let { contact -> contactQuickActionResult(contact.contact, action) }?.let(onOpen)
                 sheetState.requestClose()
             }
             ResultAction.AddToHome -> {
@@ -402,6 +409,9 @@ private fun ActionRow(action: ResultAction, onClick: () -> Unit) {
 @StringRes
 private fun ResultAction.label(): Int = when (this) {
     ResultAction.Open -> R.string.action_open
+    ResultAction.Call -> R.string.quick_action_call
+    ResultAction.Message -> R.string.quick_action_message
+    ResultAction.Email -> R.string.quick_action_email
     ResultAction.AddToHome -> R.string.home_add_to_home
     ResultAction.Copy -> R.string.action_copy
     ResultAction.AddToFavourites -> R.string.action_add_favourite
@@ -416,6 +426,9 @@ private fun ResultAction.label(): Int = when (this) {
 
 private fun ResultAction.glyph(): ImageVector = when (this) {
     ResultAction.Open -> ActionGlyphs.Open
+    ResultAction.Call -> V2Glyphs.Phone
+    ResultAction.Message -> V2Glyphs.Message
+    ResultAction.Email -> V2Glyphs.Mail
     ResultAction.AddToHome -> ActionGlyphs.Add
     ResultAction.Copy -> ActionGlyphs.Copy
     ResultAction.AddToFavourites -> ActionGlyphs.Favourite

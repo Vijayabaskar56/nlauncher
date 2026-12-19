@@ -10,7 +10,6 @@ import android.provider.ContactsContract.CommonDataKinds.Nickname
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.ContactsContract.CommonDataKinds.StructuredName
 import android.provider.ContactsContract.Data
-import com.vijayabaskar.nlauncher.localsearch.LocalQuery
 import com.vijayabaskar.nlauncher.localsearch.PermissionChecker
 import com.vijayabaskar.nlauncher.localsearch.intOrNull
 import com.vijayabaskar.nlauncher.localsearch.longOrNull
@@ -23,28 +22,24 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /**
- * Searches the address book. Returns nothing until the user grants `READ_CONTACTS`; it never asks.
+ * Reads the address book. Reads nothing until the user grants `READ_CONTACTS`; it never asks.
  *
- * Each search reads every name, nickname, number and email row and lets [rankContacts] decide.
- * A SQL `LIKE` prefilter would miss accented names ("jose" for "José") and numbers saved with
- * formatting, and a capped prefilter would drop real matches before ranking.
+ * It reads every name, nickname, number and email row, for [ContactIndex] to keep and
+ * [rankContacts] to match on each keystroke. A SQL `LIKE` prefilter would miss accented names
+ * ("jose" for "José") and numbers saved with formatting.
  */
 class ContactSource(
     private val contentResolver: ContentResolver,
     private val permissions: PermissionChecker,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
-    /** The contacts [query] finds, best first, at most [limit]. See [rankContacts] for the order. */
-    suspend fun search(query: String, limit: Int): List<Contact> {
-        if (limit <= 0) return emptyList()
-        if (LocalQuery.of(query) == null) return emptyList()
-        if (!permissions.isGranted(Manifest.permission.READ_CONTACTS)) return emptyList()
-        return withContext(ioDispatcher) {
-            rankContacts(assembleContacts(dataRows()), query, limit)
-        }
+    /** Every contact, its raw contacts merged; null without the permission or when the read failed. */
+    suspend fun readAll(): List<Contact>? {
+        if (!permissions.isGranted(Manifest.permission.READ_CONTACTS)) return null
+        return withContext(ioDispatcher) { dataRows()?.let(::assembleContacts) }
     }
 
-    private suspend fun dataRows(): List<ContactDataRow> = contentResolver.queryOrNull(
+    private suspend fun dataRows(): List<ContactDataRow>? = contentResolver.queryOrNull(
         uri = Data.CONTENT_URI,
         projection = DATA_PROJECTION,
         selection = "${Data.MIMETYPE} IN (?, ?, ?, ?)",
@@ -62,7 +57,7 @@ class ContactSource(
             cursor.toDataRow()?.let(rows::add)
         }
         rows
-    }.orEmpty()
+    }
 
     private fun Cursor.toDataRow(): ContactDataRow? {
         val contactId = longOrNull(Data.CONTACT_ID) ?: return null

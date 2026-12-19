@@ -373,7 +373,7 @@ page and 22 dp on subpages. Nothing's Home follows light mode (white circles); o
 - The new gesture slots are `EdgeSwipeLeft` and `EdgeSwipeRight`, not `SwipeLeft` and `SwipeRight`. Old builds stored gestures under those names, and those values must stay dropped. The new slots (with `HomeButton`) and actions (`PowerMenu`, `Recents`, `LaunchResult`, `WidgetPanel`) are stored but hidden from Home and Settings (`readyGestures`, `readyGestureActions`) until batch 7 makes them run.
 - Access is asked for only when the user taps the access row in Search or the Allow pill in Settings; Enter never asks, and passes to the next section. Once Android stops showing its dialog (it asked the launcher to explain once, and no longer does), the tap opens the app's settings page instead; a dialog dismissed without an answer is shown again. That flag lives in `shared_prefs/access_rationale_seen`, which the backup rules leave out on purpose: it describes this device.
 - A provider row's picture (a contact photo, a site icon) is loaded square and cropped to the round plate by the row, not the loader.
-- Files access counts as granted when any of `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO` or `READ_MEDIA_AUDIO` is granted. Android 14's partial photo access (`READ_MEDIA_VISUAL_USER_SELECTED`) is not requested.
+- Files access counts as granted when any of `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO` or `READ_MEDIA_AUDIO` is granted, or on Android 14 and later `READ_MEDIA_VISUAL_USER_SELECTED` (partial photo access), which the wiring step asks for with the others.
 - The manifest follows the batch 1 task list. It leaves out `ACCESS_HIDDEN_PROFILES`, the `TileService`, `ASSIST` and pin-shortcut entries, which their batches add. The alarm permission is `com.android.alarm.permission.SET_ALARM`. The intent helpers start the intent and catch `ActivityNotFoundException`, so no `<queries>` entries are needed.
 - `res/xml/backup_rules.xml` and `data_extraction_rules.xml` are unchanged: every new setting lives in the DataStore document under `files/datastore/`.
 - `quickActions` stores the user's order. Kinds the user never ordered are appended on read (`effectiveQuickActions`), so a new kind reaches existing users. Quick-action rows are never remembered as picks.
@@ -408,7 +408,7 @@ if taken. Don't boot more emulators on vijay. Stop using it if System UI hangs o
 - Shared code for the three sources lives in a new `localsearch/` package: field matching, a `PermissionChecker` fun interface, and `queryOrNull`, which cancels the provider query through a `CancellationSignal` when the caller is cancelled. Any provider failure, including a revoked permission, reads as no results and logs only the exception class.
 - Matching reuses `search/FoldedText.kt` folding, with three classes: prefix of the whole field, then every word at a word start, then contained.
 - Calendar and files prefilter in SQL with `LIKE` on the longest typed word, and the Kotlin rules decide. `LIKE` ignores only ASCII case, so a title or file name that differs from the query in accents ("cafe" and "Café") is not found.
-- Contacts: each search reads every name, nickname, number and email row of `ContactsContract.Data` with no SQL filter, and the rules match them. That finds accented names and formatted numbers, and keeps every number on a result. Its cost on a large address book is not yet measured on a device.
+- Contacts: `ContactSource.readAll` reads every name, nickname, number and email row of `ContactsContract.Data` with no SQL filter, and the rules match them. That finds accented names and formatted numbers, and keeps every number on a result. `ContactIndex` keeps the result in memory: the first search reads it, in the provider's own scope so a keystroke or the 1.5 s timeout never cancels the read, and a `ContentObserver` on `ContactsContract.AUTHORITY_URI` reads it again 2 s after changes stop. A failed read is not kept. The observer is registered after the first successful read (registering needs the permission) and released when the view model is cleared. Its cost on a large address book is not yet measured on a device.
 - Contacts ranking: match class first. On equal class, name beats nickname, which beats number, which beats email; then alphabetical. Emails match only on the part before the `@`.
 - Contact numbers: a query of digits and phone formatting matches numbers by their digits once it has 3 or more digits. A number saved twice is deduped by the digits of its normalized form. The primary number is the user's default, then a primary, then a mobile, then the first.
 - Calendar: `CalendarContract.Instances` from 7 days back to 90 days ahead, at most 500 instances, only visible calendars, with excluded calendar ids applied in SQL and again in the rules.
@@ -421,6 +421,15 @@ if taken. Don't boot more emulators on vijay. Stop using it if System UI hangs o
 - File permissions below Android 13: `READ_EXTERNAL_STORAGE` covers all media, and below Android 10 also other apps' downloads and documents. From Android 10, scoped storage hides those without all-files access, which we do not ask for.
 - A file opens through its media collection's URI (images, video, audio), or the generic files URI for other types.
 - Sizes use decimal units with one decimal below ten ("532 kB", "1.2 MB"), as Android's settings do. File dates read "Today 09:05", "Yesterday 18:00", "3 Feb" or "3 Dec 2024".
+
+### Local providers wired (Batch 2 integration)
+
+- The three providers live in `ui/LocalSearchProviders.kt` and hand back `ProviderOutput.Ranked`, in their own rules' order, at most 5 rows each. `Candidates` would re-match on the title only and drop contacts found by number or email. Titles are highlighted where the query matches them.
+- Event rows read "Sat 21 Dec 19:30 · Dishoom", file rows "1.2 MB · Today 09:05". Day words, size units and the separator come from `strings_providers.xml`, read on each search; the units are symbols, so they take no plural.
+- A contact row carries Call and Message buttons for a contact with a number, else Email; its long press offers Open, Call, Message and Email where the contact has them. Both run a `QuickActionResult`, so they are never remembered as picks. The first number is the contact's default.
+- Photo and video rows show the system thumbnail (`ContentResolver.loadThumbnail`, Android 10+); contact rows show the photo thumbnail. Both are cached in memory, 4 MB each.
+- There is no excluded-calendars setting yet, so every visible calendar is searched.
+- An event's key is `<eventId>@<beginMs>`, one per occurrence, so a weekly meeting's pick history starts over each week.
 
 ### QA queue from device checks
 

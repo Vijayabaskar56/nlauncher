@@ -10,6 +10,19 @@
     <string name="launcher_kind_website">Website</string>
     <string name="launcher_kind_place">Place</string>
 
+    <!-- An event's or a file's date next to today, before its time: "Today 14:00". -->
+    <string name="relative_day_today">Today</string>
+    <string name="relative_day_tomorrow">Tomorrow</string>
+    <string name="relative_day_yesterday">Yesterday</string>
+    <!-- Two parts of a result's second line, such as an event's time and place: "Today 14:00 · Room 3". -->
+    <string name="provider_detail_pair">%1$s · %2$s</string>
+    <!-- File sizes in decimal units, after the number: "532 kB", "1.2 MB". Symbols, so they take no plural. -->
+    <string name="file_size_unit_bytes">B</string>
+    <string name="file_size_unit_kilobytes">kB</string>
+    <string name="file_size_unit_megabytes">MB</string>
+    <string name="file_size_unit_gigabytes">GB</string>
+    <string name="file_size_unit_terabytes">TB</string>
+
     <string name="launcher_section_actions">Actions</string>
     <string name="launcher_section_contacts">Contacts</string>
     <string name="launcher_section_events">Calendar</string>

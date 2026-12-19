@@ -292,6 +292,26 @@ private fun providerRows(onlineResults: Boolean): List<Pair<com.vijayabaskar.nla
     }
 }
 
+/** What ships today: the registered sources only, contacts not yet allowed, calendar ready, files switched off. */
+private fun registeredRows(): List<Pair<com.vijayabaskar.nlauncher.search.SearchProviderId, com.vijayabaskar.nlauncher.search.ProviderState>> {
+    val granted = setOf(com.vijayabaskar.nlauncher.search.RequiredAccess.Calendar)
+    return com.vijayabaskar.nlauncher.ui.providerRegistry.map { registration ->
+        val id = registration.id
+        id to com.vijayabaskar.nlauncher.search.providerState(
+            id,
+            enabled = id != com.vijayabaskar.nlauncher.search.SearchProviderId.Files,
+            onlineResults = false,
+            granted = granted,
+        )
+    }
+}
+
+@Composable
+fun V2SettingsSearchRegisteredLight() = SearchPage(dark = false, providers = registeredRows())
+
+@Composable
+fun V2SettingsSearchRegisteredDark() = SearchPage(dark = true, providers = registeredRows())
+
 @Composable
 fun V2SettingsSearchProvidersLight() = SearchPage(dark = false, providers = providerRows(onlineResults = false))
 

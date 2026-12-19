@@ -8,7 +8,9 @@ import com.vijayabaskar.nlauncher.search.SearchProviderId
 
 /**
  * One search provider the launcher runs. [create] is called once, by the view model, with the
- * application context; Settings lists the provider by [id] without creating it.
+ * application context; Settings lists the provider by [id] without creating it. A provider that
+ * holds something open, such as a content observer, is `AutoCloseable`; the view model closes it
+ * when it is cleared.
  */
 internal class ProviderRegistration(
     val id: SearchProviderId,
@@ -18,10 +20,14 @@ internal class ProviderRegistration(
 /**
  * Every provider the launcher runs, besides apps, shortcuts and settings, which are searched
  * together in the view model. A batch adds its provider with one line here; Search then runs it
- * and Settings shows its switch and permission state. Nothing is registered until a provider
- * exists, so neither Search nor Settings offers a source that finds nothing.
+ * and Settings shows its switch and permission state. Register only a provider that exists, so
+ * neither Search nor Settings offers a source that finds nothing.
  */
-internal val providerRegistry: List<ProviderRegistration> = listOf()
+internal val providerRegistry: List<ProviderRegistration> = listOf(
+    ProviderRegistration(SearchProviderId.Contacts, ::ContactsSearchProvider),
+    ProviderRegistration(SearchProviderId.Calendar, ::CalendarSearchProvider),
+    ProviderRegistration(SearchProviderId.Files, ::FilesSearchProvider),
+)
 
 /**
  * Draws pictures for one kind of provider row, such as contact photos. Return the picture square
@@ -35,4 +41,7 @@ internal interface ResultImageLoader {
 }
 
 /** Picture loaders by result kind. A kind with none draws its glyph. A batch adds its loader with one line here. */
-internal fun resultImageLoaders(@Suppress("UNUSED_PARAMETER") context: Context): Map<ResultKind, ResultImageLoader> = emptyMap()
+internal fun resultImageLoaders(context: Context): Map<ResultKind, ResultImageLoader> = mapOf(
+    ResultKind.Contact to contactPhotoLoader(context.contentResolver),
+    ResultKind.File to fileThumbnailLoader(context.contentResolver),
+)

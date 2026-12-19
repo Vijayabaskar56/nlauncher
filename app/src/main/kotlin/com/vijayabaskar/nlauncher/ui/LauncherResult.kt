@@ -154,6 +154,10 @@ data class FileResult(
     override val key: ResultKey get() = ResultKey(ResultKind.File, file.contentUri)
     override val title: String get() = file.name
     override val subtitle: String? get() = file.detail
+
+    /** Photos and videos show the system's thumbnail. */
+    override val hasImage: Boolean
+        get() = file.mimeType?.let { type -> type.startsWith("image/") || type.startsWith("video/") } == true
     override fun highlighted(highlights: List<IntRange>) = copy(titleHighlights = highlights)
 }
 

@@ -674,6 +674,11 @@ internal fun ProductionResultRow(
                     badgeCount = badgeCount,
                 )
             },
+            trailing = if (result is ContactResult) {
+                { ContactRowActions(result = result, onLaunch = onLaunch) }
+            } else {
+                null
+            },
             modifier = Modifier.fillMaxWidth(),
         )
     }
