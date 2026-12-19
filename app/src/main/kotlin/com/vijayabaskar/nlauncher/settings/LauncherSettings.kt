@@ -44,6 +44,8 @@ data class LauncherSettings(
     val hiddenResults: Set<String> = emptySet(),
     /** The user's order and switches for quick actions. Read through [effectiveQuickActions]. */
     val quickActions: List<QuickActionEntry> = emptyList(),
+    /** The user's own MediaWiki to search instead of their language's Wikipedia; blank for Wikipedia. */
+    val wikipediaUrl: String = "",
 ) {
     fun isProviderEnabled(id: SearchProviderId): Boolean = searchProviders[id] ?: id.defaultEnabled
 

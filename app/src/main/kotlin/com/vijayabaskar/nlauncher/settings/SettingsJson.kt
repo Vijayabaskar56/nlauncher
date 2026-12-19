@@ -37,6 +37,7 @@ private const val RESULT_TAGS_KEY = "resultTags"
 private const val FAVORITE_RESULTS_KEY = "favoriteResults"
 private const val HIDDEN_RESULTS_KEY = "hiddenResults"
 private const val QUICK_ACTIONS_KEY = "quickActions"
+private const val WIKIPEDIA_URL_KEY = "wikipediaUrl"
 
 private val appIdList = ListSerializer(String.serializer())
 
@@ -151,6 +152,7 @@ object SettingsJson {
             favoriteResults = salvageStrings(root[FAVORITE_RESULTS_KEY]),
             hiddenResults = salvageStrings(root[HIDDEN_RESULTS_KEY]).toSet(),
             quickActions = quickActions,
+            wikipediaUrl = root[WIKIPEDIA_URL_KEY]?.let { element -> decodeOrNull(String.serializer(), element) }.orEmpty(),
         )
     }
 
