@@ -41,7 +41,9 @@ import com.vijayabaskar.nlauncher.search.UsageHistory
 import com.vijayabaskar.nlauncher.search.mostUsed
 import com.vijayabaskar.nlauncher.search.recent
 import com.vijayabaskar.nlauncher.search.recordingLaunch
+import com.vijayabaskar.nlauncher.search.savedBelowFirstNamedApp
 import com.vijayabaskar.nlauncher.search.search
+import com.vijayabaskar.nlauncher.search.SearchProviderId
 import com.vijayabaskar.nlauncher.settings.AppListOrder
 import com.vijayabaskar.nlauncher.settings.GestureAction
 import com.vijayabaskar.nlauncher.settings.HomeGesture
@@ -61,7 +63,8 @@ import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.ui.tags.MarkedResults
 import com.vijayabaskar.nlauncher.ui.tags.effectiveTags
 import com.vijayabaskar.nlauncher.ui.tags.isMarkable
-import com.vijayabaskar.nlauncher.ui.tags.savedProviderResult
+import com.vijayabaskar.nlauncher.ui.tags.MarkedItemLookup
+import com.vijayabaskar.nlauncher.ui.tags.lookUpMarked
 import com.vijayabaskar.nlauncher.ui.tags.toSavedResult
 import com.vijayabaskar.nlauncher.ui.tags.withFavorite
 import com.vijayabaskar.nlauncher.ui.tags.withHidden
@@ -77,9 +80,11 @@ import java.time.LocalDate
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -87,6 +92,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -126,6 +132,7 @@ enum class Surface { Home, Search }
 /** Which Search surface shows: the search list, the A-Z all-apps browser or the tags overview. */
 enum class SearchPanel { Search, AllApps, Tags }
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class LauncherViewModel(application: Application) : AndroidViewModel(application) {
     private val appRepository = AppRepository(application)
     private val settingsRepository: SettingsRepository = DataStoreSettingsRepository.getInstance(application)
@@ -264,9 +271,35 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
         .distinctUntilChanged()
 
+    /** Where each registered provider stands, in registry order: off, waiting for online or access, or ready. */
+    private val providerStates = combine(settings, permissions.granted) { currentSettings, granted ->
+        val current = currentSettings ?: LauncherSettings()
+        providers.associate { provider ->
+            provider.id to providerState(provider.id, current.isProviderEnabled(provider.id), current.onlineResults, granted)
+        }
+    }.distinctUntilChanged()
+
+    /** The providers that read marked items by key, by provider. */
+    private val markedLookups: Map<SearchProviderId, MarkedItemLookup> =
+        providers.mapNotNull { provider -> (provider as? MarkedItemLookup)?.let { lookup -> provider.id to lookup } }.toMap()
+
+    /** Bumped when Search or the tag manager opens, so marked contacts and files are read again. */
+    private val markedRefresh = MutableStateFlow(0)
+
+    /**
+     * The tagged, starred and hidden contacts, events and files as their providers read them now,
+     * by key. Only providers that are on and have access are asked; the rest add nothing.
+     */
+    private val liveMarked: StateFlow<Map<String, ProviderResult>> =
+        combine(marks.map { currentMarks -> currentMarks.keys }.distinctUntilChanged(), providerStates, markedRefresh) { keys, states, _ -> keys to states }
+            .mapLatest { (keys, states) -> lookUpMarked(keys, states, markedLookups) }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), emptyMap())
+
     /** Turns tagged, starred and hidden keys back into rows, hidden apps included; see [MarkedResults]. */
-    val markedResults: StateFlow<MarkedResults> = combine(allApps, shortcutRepository.shortcuts, marks) { all, shortcuts, currentMarks ->
-        MarkedResults(all, shortcuts, settingsCatalog.destinations, currentMarks.saved)
+    val markedResults: StateFlow<MarkedResults> = combine(allApps, shortcutRepository.shortcuts, marks, liveMarked) { all, shortcuts, currentMarks, live ->
+        MarkedResults(all, shortcuts, settingsCatalog.destinations, currentMarks.saved, live)
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), MarkedResults(emptyList(), emptyList(), emptyList(), emptyMap()))
@@ -303,8 +336,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
      * Everything a query can find. Built when the apps, shortcuts or tags change and kept between
      * keystrokes, so what a candidate works out about its label is worked out once.
      */
-    private val candidates = combine(apps, shortcutRepository.shortcuts, marks) { visibleApps, shortcuts, currentMarks ->
-        searchCandidates(visibleApps, shortcuts, currentMarks)
+    private val candidates = combine(apps, shortcutRepository.shortcuts, marks, liveMarked) { visibleApps, shortcuts, currentMarks, live ->
+        searchCandidates(visibleApps, shortcuts, currentMarks, live)
     }
 
     /** Apps, shortcuts, settings and commands: favourites, recents, suggestions and every app while nothing is typed, then the matches. */
@@ -325,14 +358,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 matchSections(searchable, historyInUse, currentQuery, preferences.engine)
             }
         }
-
-    /** Where each registered provider stands, in registry order: off, waiting for online or access, or ready. */
-    private val providerStates = combine(settings, permissions.granted) { currentSettings, granted ->
-        val current = currentSettings ?: LauncherSettings()
-        providers.associate { provider ->
-            provider.id to providerState(provider.id, current.isProviderEnabled(provider.id), current.onlineResults, granted)
-        }
-    }.distinctUntilChanged()
 
     /** What the ready providers found for the current query; a keystroke cancels searches still running. */
     private val providerFindings = providerAnswers(
@@ -391,6 +416,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun openSearch(fromTop: Boolean) {
+        markedRefresh.value++
         searchFromTop = fromTop
         searchPanel = SearchPanel.Search
         searchOpened = true
@@ -413,6 +439,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** Opens the tags overview over the Search surface. */
     fun openTags() {
+        markedRefresh.value++
         searchPanel = SearchPanel.Tags
     }
 
@@ -864,6 +891,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         apps: List<InstalledApp>,
         shortcuts: List<AppShortcut>,
         marks: Marks,
+        live: Map<String, ProviderResult>,
     ): List<SearchCandidate<LauncherResult>> {
         val tags = marks.tags
         val hidden = marks.hiddenResults
@@ -896,7 +924,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 tags = tags[key].orEmpty(),
             )
         }
-        return appCandidates + shortcutCandidates + settingCandidates + taggedSavedCandidates(marks)
+        return appCandidates + shortcutCandidates + settingCandidates + taggedLiveCandidates(marks, live)
     }
 
     private fun matchSections(
@@ -905,7 +933,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         query: String,
         defaultEngine: SearchEngine,
     ): List<ResultSection> {
-        val matches = search(candidates, query, history, nowMs = System.currentTimeMillis())
+        val matches = savedBelowFirstNamedApp(
+            search(candidates, query, history, nowMs = System.currentTimeMillis()),
+            isApp = { row -> row is AppResult },
+            isSaved = { row -> row is ProviderResult },
+        )
         val commands = commandsFor(query, defaultEngine)
         return listOf(
             ResultSection(ResultSectionKind.Answer, listOfNotNull(commands.answer).map(::CommandResult)),
@@ -990,16 +1022,15 @@ internal fun appSearchCandidate(app: InstalledApp, tags: Map<String, List<String
     )
 
 /**
- * Tagged contacts, events, files and the like, from what was saved when they were tagged, so
- * typing a tag finds them although their provider only searches their own fields. Their id is the
- * key, the id their provider's rows carry, so the usage history and the merge see one item.
+ * Tagged contacts, events and files as their providers read them now, so typing a tag finds them
+ * although their provider only searches their own fields. Only rows in [live] count: one whose
+ * provider is off or lacks access is never found by typing. Their id is the key, the id their
+ * provider's rows carry, so the usage history and the merge see one item.
  */
-private fun taggedSavedCandidates(marks: Marks): List<SearchCandidate<LauncherResult>> =
+private fun taggedLiveCandidates(marks: Marks, live: Map<String, ProviderResult>): List<SearchCandidate<LauncherResult>> =
     marks.tags.mapNotNull { (serialized, itemTags) ->
         if (serialized in marks.hiddenResults) return@mapNotNull null
-        val key = ResultKey.parse(serialized) ?: return@mapNotNull null
-        val saved = marks.saved[serialized] ?: return@mapNotNull null
-        val row = savedProviderResult(key, saved) ?: return@mapNotNull null
+        val row = live[serialized] ?: return@mapNotNull null
         SearchCandidate<LauncherResult>(item = row, id = serialized, label = row.title, tags = itemTags, kindOrder = SAVED_KIND_ORDER)
     }
 
@@ -1011,6 +1042,9 @@ private data class Marks(
     val saved: Map<String, SavedResult>,
     val tagList: List<TagEntry>,
 ) {
+    /** Every key the user marked: starred, tagged or hidden. */
+    val keys: Set<String> get() = favorites.toSet() + tags.keys + hiddenResults
+
     fun taggedKeys(tag: String): List<String> =
         tags.filterValues { values -> values.any { value -> value.equals(tag, ignoreCase = true) } }.keys.toList()
 }

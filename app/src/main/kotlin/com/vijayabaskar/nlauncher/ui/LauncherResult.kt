@@ -168,7 +168,7 @@ data class ArticleResult(
 ) : ProviderResult {
     override val key: ResultKey get() = ResultKey(ResultKind.Article, article.url)
     override val title: String get() = article.title
-    override val subtitle: String? get() = article.summary ?: article.source
+    override val subtitle: String? get() = article.summary ?: article.source.takeIf(String::isNotEmpty)
     override val hasImage: Boolean get() = article.imageUrl != null
     override fun highlighted(highlights: List<IntRange>) = copy(titleHighlights = highlights)
 }

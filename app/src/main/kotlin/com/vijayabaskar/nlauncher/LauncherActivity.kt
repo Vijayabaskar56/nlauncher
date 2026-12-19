@@ -78,6 +78,7 @@ import com.vijayabaskar.nlauncher.ui.tags.appTagsById
 import com.vijayabaskar.nlauncher.ui.tags.effectiveTags
 import com.vijayabaskar.nlauncher.ui.tags.taggedKeys
 import com.vijayabaskar.nlauncher.ui.tags.isFavorite
+import com.vijayabaskar.nlauncher.ui.tags.kindLabelOf
 import com.vijayabaskar.nlauncher.ui.tags.tagsOf
 import com.vijayabaskar.nlauncher.search.ResultKey
 import com.vijayabaskar.nlauncher.search.ResultKind
@@ -462,6 +463,7 @@ private fun rememberHiddenApps(viewModel: LauncherViewModel, settings: LauncherS
     val allApps by viewModel.allApps.collectAsStateWithLifecycle()
     val lookup by viewModel.markedResults.collectAsStateWithLifecycle()
     val iconStyle = rememberIconStyle(settings)
+    val resources = LocalContext.current.resources
     val rowIcons = remember(viewModel, iconStyle) {
         RowIcons(
             cached = { result, sizePx -> viewModel.cachedRowIcon(result, sizePx, iconStyle) },
@@ -478,7 +480,8 @@ private fun rememberHiddenApps(viewModel: LauncherViewModel, settings: LauncherS
             others = settings.hiddenResults.mapNotNull { serialized ->
                 val key = ResultKey.parse(serialized) ?: return@mapNotNull null
                 val row = lookup.resolve(serialized)
-                val label = row?.title ?: lookup.savedTitle(serialized) ?: return@mapNotNull null
+                // A contact named only by its number saves no name; it is listed by its kind so it can be unhidden.
+                val label = row?.title ?: lookup.savedTitle(serialized) ?: resources.getString(kindLabelOf(key.kind))
                 HiddenResult(key = key, label = label, result = row)
             },
             onUnhideResult = { hidden -> viewModel.setHidden(hidden.key, isHidden = false) },
@@ -761,8 +764,8 @@ private fun Launcher(
                         val tags = settings.effectiveTags()
                         TagManagerContent(
                             tags = tags,
-                            itemsByTag = tags.associate { entry -> entry.name to lookup.resolveAll(settings.taggedKeys(entry.name)) },
-                            favorites = lookup.resolveAll(settings.favoriteResults),
+                            itemsByTag = tags.associate { entry -> entry.name to lookup.entries(settings.taggedKeys(entry.name)) },
+                            favorites = lookup.entries(settings.favoriteResults),
                             pickable = apps.map(::AppResult),
                         )
                     }

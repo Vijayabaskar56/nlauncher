@@ -40,6 +40,7 @@ private const val HIDDEN_RESULTS_KEY = "hiddenResults"
 private const val QUICK_ACTIONS_KEY = "quickActions"
 private const val TAG_LIST_KEY = "tagList"
 private const val SAVED_RESULTS_KEY = "savedResults"
+private const val SAVED_TITLE_KEY = "title"
 
 private val appIdList = ListSerializer(String.serializer())
 
@@ -73,8 +74,12 @@ object SettingsJson {
         if (root !is JsonObject) throw UnreadableSettingsException("Settings are not a JSON object")
 
         val settings = decodeOrNull(LauncherSettings.serializer(), root) ?: salvageSettings(root)
-        return settings.sanitized()
+        return settings.sanitized().copy(holdsOldSnapshots = root.holdsOldSnapshots())
     }
+
+    /** Whether a saved result holds more than its name, as builds before the slim snapshot wrote. */
+    private fun JsonObject.holdsOldSnapshots(): Boolean =
+        (get(SAVED_RESULTS_KEY) as? JsonObject)?.values?.any { saved -> saved is JsonObject && saved.keys.any { key -> key != SAVED_TITLE_KEY } } == true
 
     /** How many entries the stored home widget list holds, or null when the text has none to count. */
     fun storedWidgetEntries(text: String): Int? {

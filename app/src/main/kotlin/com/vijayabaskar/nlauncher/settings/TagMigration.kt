@@ -12,10 +12,16 @@ import java.util.Locale
  *
  * Hidden apps stay in [LauncherSettings.hiddenApps]: Home reads it, and only other kinds of result
  * are hidden by key.
+ *
+ * It also clears [LauncherSettings.holdsOldSnapshots]. The reader has already dropped what older
+ * builds saved beyond a marked result's name; clearing the flag makes the store write the file
+ * again, so a number or address does not wait on disk for the next edit.
  */
 object TagMigration {
     fun migrate(settings: LauncherSettings): LauncherSettings {
-        if (settings.appTags.isEmpty() && settings.favoriteApps.isEmpty()) return settings
+        if (settings.appTags.isEmpty() && settings.favoriteApps.isEmpty()) {
+            return if (settings.holdsOldSnapshots) settings.copy(holdsOldSnapshots = false) else settings
+        }
 
         val tags = LinkedHashMap(settings.resultTags)
         for ((appId, appTags) in settings.appTags) {
@@ -29,6 +35,7 @@ object TagMigration {
             favoriteApps = emptyList(),
             resultTags = tags,
             favoriteResults = favorites,
+            holdsOldSnapshots = false,
         )
     }
 

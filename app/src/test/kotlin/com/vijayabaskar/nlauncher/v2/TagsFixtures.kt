@@ -52,6 +52,8 @@ import com.vijayabaskar.nlauncher.ui.settings.HiddenApps
 import com.vijayabaskar.nlauncher.ui.settings.HiddenAppsPage
 import com.vijayabaskar.nlauncher.ui.settings.HiddenResult
 import com.vijayabaskar.nlauncher.ui.settings.SettingsDetailPage
+import com.vijayabaskar.nlauncher.ui.resultKey
+import com.vijayabaskar.nlauncher.ui.tags.MarkedEntry
 import com.vijayabaskar.nlauncher.ui.tags.TagManagerContent
 import com.vijayabaskar.nlauncher.ui.tags.TagManagerScreen
 
@@ -170,6 +172,13 @@ private fun PageSurface(mode: ThemeMode, content: @Composable () -> Unit) {
     }
 }
 
+private fun entryOf(row: LauncherResult): MarkedEntry = MarkedEntry(requireNotNull(row.resultKey), row.title, row)
+
+private val offFile = MarkedEntry(ResultKey(ResultKind.File, "content://media/external/file/9"), "Boarding pass.pdf", result = null)
+
+/** A contact named only by a number saves no name, so its placeholder names its kind. */
+private val offContact = MarkedEntry(ResultKey(ResultKind.Contact, "k9"), title = null, result = null)
+
 /** The tag manager at its list, or opened at one tag, or at that tag's item picker. */
 @Composable
 fun TagManagerFixture(mode: ThemeMode, openTag: String? = null, picking: Boolean = false) {
@@ -178,8 +187,10 @@ fun TagManagerFixture(mode: ThemeMode, openTag: String? = null, picking: Boolean
         TagManagerScreen(
             content = TagManagerContent(
                 tags = world.tags,
-                itemsByTag = world.itemsByTag,
-                favorites = world.favorites,
+                // Two marked items whose provider is off: a placeholder each, still removable.
+                itemsByTag = world.itemsByTag.mapValues { (_, rows) -> rows.map(::entryOf) } +
+                    ("Travel" to world.itemsByTag.getValue("Travel").map(::entryOf) + offFile),
+                favorites = world.favorites.map(::entryOf) + offContact,
                 pickable = listOf(world.camera, world.clock, world.files, world.mail, world.maps, world.trains, world.slack),
             ),
             icons = world.icons,

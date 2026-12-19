@@ -26,11 +26,13 @@ import com.vijayabaskar.nlauncher.search.ContactItem
 import com.vijayabaskar.nlauncher.search.EventItem
 import com.vijayabaskar.nlauncher.search.FileItem
 import com.vijayabaskar.nlauncher.search.ProviderOutput
+import com.vijayabaskar.nlauncher.search.ResultKey
 import com.vijayabaskar.nlauncher.search.SearchCandidate
 import com.vijayabaskar.nlauncher.search.SearchProvider
 import com.vijayabaskar.nlauncher.search.SearchProviderId
 import com.vijayabaskar.nlauncher.search.UsageHistory
 import com.vijayabaskar.nlauncher.search.search
+import com.vijayabaskar.nlauncher.ui.tags.MarkedItemLookup
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -56,7 +58,7 @@ private const val TAG = "LocalSearch"
  * changes, so a keystroke never reads the contacts provider. The index starts watching the
  * provider after its first read, which needs the permission; [close] stops watching.
  */
-internal class ContactsSearchProvider(context: Context) : SearchProvider<LauncherResult>, AutoCloseable {
+internal class ContactsSearchProvider(context: Context) : SearchProvider<LauncherResult>, MarkedItemLookup, AutoCloseable {
     override val id = SearchProviderId.Contacts
 
     private val appContext = context.applicationContext
@@ -82,6 +84,11 @@ internal class ContactsSearchProvider(context: Context) : SearchProvider<Launche
         }
     }
 
+    override suspend fun lookUp(keys: List<ResultKey>): List<ProviderResult> {
+        val wanted = keys.mapTo(HashSet()) { key -> key.value }
+        return index.contacts().filter { contact -> contact.lookupKey in wanted }.map { contact -> ContactResult(contact.toItem()) }
+    }
+
     private fun observeChanges() {
         if (!observing.compareAndSet(false, true)) return
         try {
@@ -100,7 +107,7 @@ internal class ContactsSearchProvider(context: Context) : SearchProvider<Launche
 }
 
 /** Events around today, read for each query; the calendar provider prefilters by title. */
-internal class CalendarSearchProvider(context: Context) : SearchProvider<LauncherResult> {
+internal class CalendarSearchProvider(context: Context) : SearchProvider<LauncherResult>, MarkedItemLookup {
     override val id = SearchProviderId.Calendar
 
     private val appContext = context.applicationContext
@@ -112,10 +119,17 @@ internal class CalendarSearchProvider(context: Context) : SearchProvider<Launche
         val now = Instant.now()
         return ProviderOutput.Ranked(events.map { event -> EventResult(event.toItem(labels, now), titleHighlights(event.title, query)) })
     }
+
+    override suspend fun lookUp(keys: List<ResultKey>): List<ProviderResult> {
+        val occurrences = keys.mapNotNull { key -> eventOccurrenceOf(key.value) }
+        val labels = DetailLabels.of(appContext)
+        val now = Instant.now()
+        return source.occurrences(occurrences).map { event -> EventResult(event.toItem(labels, now)) }
+    }
 }
 
 /** Files MediaStore indexes, read for each query; only the media types the user allowed. */
-internal class FilesSearchProvider(context: Context) : SearchProvider<LauncherResult> {
+internal class FilesSearchProvider(context: Context) : SearchProvider<LauncherResult>, MarkedItemLookup {
     override val id = SearchProviderId.Files
 
     private val appContext = context.applicationContext
@@ -127,6 +141,24 @@ internal class FilesSearchProvider(context: Context) : SearchProvider<LauncherRe
         val now = Instant.now()
         return ProviderOutput.Ranked(files.map { file -> FileResult(file.toItem(labels, now), titleHighlights(file.name, query)) })
     }
+
+    override suspend fun lookUp(keys: List<ResultKey>): List<ProviderResult> {
+        // Keyed by MediaStore id; each row keeps the URI it was marked by, so it matches its key.
+        val markedUris = keys.mapNotNull { key -> key.value.substringAfterLast('/').toLongOrNull()?.let { id -> id to key.value } }.toMap()
+        val labels = DetailLabels.of(appContext)
+        val now = Instant.now()
+        return source.byIds(markedUris.keys).mapNotNull { file ->
+            val uri = markedUris[file.id] ?: return@mapNotNull null
+            FileResult(file.toItem(labels, now).copy(contentUri = uri))
+        }
+    }
+}
+
+/** The event id and begin an event's key value holds, `<eventId>@<beginMs>`; see [EventResult.key]. */
+private fun eventOccurrenceOf(keyValue: String): Pair<Long, Long>? {
+    val eventId = keyValue.substringBefore('@').toLongOrNull() ?: return null
+    val beginMs = keyValue.substringAfter('@', missingDelimiterValue = "").toLongOrNull() ?: return null
+    return eventId to beginMs
 }
 
 /**
