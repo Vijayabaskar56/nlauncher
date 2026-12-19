@@ -152,8 +152,8 @@ private fun restoreDialogMessage(resources: Resources, preview: RestorePreview):
 private fun countsText(resources: Resources, counts: BackupCounts): String {
     val entries = listOf(
         counts.favorites to R.plurals.backup_count_favorites,
-        counts.hiddenApps to R.plurals.backup_count_hidden_apps,
-        counts.taggedApps to R.plurals.backup_count_tagged_apps,
+        counts.hiddenItems to R.plurals.backup_count_hidden_items,
+        counts.taggedItems to R.plurals.backup_count_tagged_items,
         counts.appOverrides to R.plurals.backup_count_app_overrides,
         counts.customPalettes to R.plurals.backup_count_custom_palettes,
         counts.widgets to R.plurals.backup_count_widgets,
@@ -213,8 +213,8 @@ private val previewBackup = Backup(
     appVersion = "0.1.0",
     counts = BackupCounts(
         favorites = 12,
-        hiddenApps = 3,
-        taggedApps = 4,
+        hiddenItems = 3,
+        taggedItems = 4,
         appOverrides = 2,
         customPalettes = 1,
         widgets = 2,

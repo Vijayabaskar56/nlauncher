@@ -64,8 +64,8 @@ class BackupPreviewTest {
         assertEquals(
             BackupCounts(
                 favorites = 2,
-                hiddenApps = 1,
-                taggedApps = 2,
+                hiddenItems = 1,
+                taggedItems = 2,
                 appOverrides = 1,
                 customPalettes = 3,
                 widgets = 2,
