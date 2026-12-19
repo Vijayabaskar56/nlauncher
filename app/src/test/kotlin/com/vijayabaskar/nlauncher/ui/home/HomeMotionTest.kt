@@ -45,6 +45,7 @@ import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.settings.TileKind
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Surface
+import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2LiftState
 import com.vijayabaskar.nlauncher.ui.components.V2PageDots
 import kotlinx.coroutines.CoroutineScope
@@ -413,86 +414,68 @@ class HomeMotionTest {
     }
 
     @Test
-    fun widgetMenuLiftsTheWidgetPopsTheMenuAndSettlesOnDismiss() {
+    fun itemPopupPopsInAndSettlesOnDismiss() {
         val visible = mutableStateOf(true)
         val pop = PopMotion(false)
-        val lift = V2LiftState()
         var hidden = false
         rule.mainClock.autoAdvance = false
         rule.setContent {
             NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                HomeWidgetMenuOverlay(
-                    label = "Widget",
-                    snapshot = null,
-                    widgetLeftDp = 24f,
-                    widgetTopDp = 220f,
-                    widgetWidthDp = 200f,
-                    widgetHeightDp = 180f,
-                    screenWidthDp = 412f,
-                    screenHeightDp = 915f,
-                    onResize = {},
-                    onRemove = {},
-                    onDismiss = {},
-                    visible = visible.value,
-                    onHidden = { hidden = true },
-                    motion = pop,
-                    liftState = lift,
-                )
-            }
-            }
-        }
-        frame()
-        step(40)
-        assertTrue("menu should pop in, was ${pop.fraction}", pop.fraction > 0f && pop.fraction < 1f)
-        assertTrue("widget should lift, was ${lift.fraction}", lift.fraction > 0f && lift.fraction < 1f)
-        step(500)
-        assertEquals(1f, pop.fraction, 0.001f)
-        assertEquals(1f, lift.fraction, 0.001f)
-
-        visible.value = false
-        Snapshot.sendApplyNotifications()
-        frame()
-        step(60)
-        assertTrue("menu should be settling back, was ${pop.fraction}", pop.fraction > 0f && pop.fraction < 1f)
-        assertFalse(hidden)
-        step(1200)
-        assertEquals(0f, pop.fraction, 0.001f)
-        assertEquals(0f, lift.fraction, 0.001f)
-        assertTrue(hidden)
-    }
-
-    @Test
-    fun longPressTileMenuPopsFromItsAnchor() {
-        val visible = mutableStateOf(true)
-        val pop = PopMotion(false)
-        rule.mainClock.autoAdvance = false
-        rule.setContent {
-            NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    HomeTileMenuOverlay(
-                        label = "Chrome",
-                        app = app("Chrome"),
-                        shortcuts = emptyList(),
-                        icons = emptyIcons,
-                        iconStyleKey = 0,
-                        onAppInfo = null,
-                        onRemove = null,
-                        onLaunchShortcut = {},
+                    HomeItemPopup(
+                        title = "Widget",
+                        itemBounds = Rect(24f, 220f, 224f, 400f),
+                        actions = listOf(
+                            HomePopupAction("Resize", V2Glyphs.Resize) {},
+                            HomePopupAction("Remove", V2Glyphs.CircleMinus) {},
+                        ),
                         onDismiss = {},
-                        anchor = Offset(100f, 100f),
                         visible = visible.value,
+                        onHidden = { hidden = true },
                         motion = pop,
                     )
                 }
             }
         }
         frame()
-        assertEquals(0f, pop.fraction, 0.01f)
-        step(60)
-        assertTrue(pop.fraction > 0f && pop.fraction < 1f)
-        step(400)
+        step(40)
+        assertTrue("popup should pop in, was ${pop.fraction}", pop.fraction > 0f && pop.fraction < 1f)
+        step(500)
         assertEquals(1f, pop.fraction, 0.001f)
+
+        visible.value = false
+        Snapshot.sendApplyNotifications()
+        frame()
+        step(60)
+        assertTrue("popup should be settling back, was ${pop.fraction}", pop.fraction > 0f && pop.fraction < 1f)
+        assertFalse(hidden)
+        step(1200)
+        assertEquals(0f, pop.fraction, 0.001f)
+        assertTrue(hidden)
+    }
+
+    @Test
+    fun itemPopupSitsRightAboveItsItemInsideTheScreen() {
+        rule.setContent {
+            NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    HomeItemPopup(
+                        title = "Chrome",
+                        itemBounds = Rect(0f, 500f, 80f, 580f),
+                        actions = listOf(
+                            HomePopupAction("App info", V2Glyphs.Info) {},
+                            HomePopupAction("Remove", V2Glyphs.CircleMinus) {},
+                        ),
+                        onDismiss = {},
+                    )
+                }
+            }
+        }
+        rule.waitForIdle()
+        val popup = rule.onNodeWithTag("home_item_popup").fetchSemanticsNode().boundsInRoot
+        assertTrue("popup bottom ${popup.bottom} must sit above the item", popup.bottom <= 500f)
+        assertTrue("popup must stay inside the left edge, was ${popup.left}", popup.left >= 0f)
+        assertTrue("popup should hug the item, gap ${500f - popup.bottom}", 500f - popup.bottom < 24f)
     }
 
     @Test

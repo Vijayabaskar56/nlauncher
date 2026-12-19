@@ -121,6 +121,7 @@ import kotlinx.coroutines.launch
 
 private const val FolderDragOutPollMs = 16L
 private const val EdgeDwellPollMs = 50L
+private const val MaxPopupShortcuts = 3
 
 private data class PageScrollRequest(val page: Int, val sequence: Int)
 
@@ -208,10 +209,8 @@ fun HomeScreen(
     var tileMenuLabel by remember { mutableStateOf("") }
     var widgetMenuId by remember { mutableStateOf<Int?>(null) }
     var widgetMenuLabel by remember { mutableStateOf("") }
-    var widgetMenuSnapshot by remember { mutableStateOf<ImageBitmap?>(null) }
     var widgetMenuVisible by remember { mutableStateOf(false) }
     var tileMenuVisible by remember { mutableStateOf(false) }
-    var tileMenuAnchor by remember { mutableStateOf<Offset?>(null) }
     var menuVisible by remember { mutableStateOf(false) }
     var menuAnchor by remember { mutableStateOf<Offset?>(null) }
     var renderedFolderId by remember { mutableStateOf<String?>(null) }
@@ -437,7 +436,6 @@ fun HomeScreen(
         editing = false
         selectedKey = null
         tileMenuKey = null
-        tileMenuAnchor = null
         tileMenuVisible = false
         overflowOpen = false
         overflowAnchor = null
@@ -797,7 +795,6 @@ fun HomeScreen(
             if (!editing) {
                 tileMenuKey = replicaAtRelease.key
                 tileMenuLabel = replicaAtRelease.label
-                tileMenuAnchor = tileBounds[replicaAtRelease.key]?.center?.minus(rootOrigin.value)
                 tileMenuVisible = true
             }
         } else {
@@ -1012,8 +1009,7 @@ fun HomeScreen(
                         .fillMaxSize()
                         .homeBackdropBlur(
                             openFolderId != null || renderedFolderId != null ||
-                                menuPage != null || overflowOpen ||
-                                tileMenuKey != null || widgetMenuId != null,
+                                menuPage != null || overflowOpen,
                         )
                         .padding(top = HomeMetrics.topBand),
                 ) {
@@ -1090,7 +1086,6 @@ fun HomeScreen(
                                     resizeWidgetId = null
                                     widgetMenuId = appWidgetId
                                     widgetMenuLabel = widgetHost?.labelFor(appWidgetId) ?: widgetPlaceholderLabel
-                                    widgetMenuSnapshot = widgetHost?.snapshot(appWidgetId)
                                     widgetMenuVisible = true
                                 }
                             },
@@ -1360,23 +1355,42 @@ fun HomeScreen(
                 }
             }
 
+            fun boundsInRoot(key: HomeItemKey): Rect? = tileBounds[key]?.translate(-rootOrigin.value)
+
             val menuKey = tileMenuKey
             if (menuKey != null) {
                 val menuApp = (menuKey as? HomeItemKey.App)?.let { key -> apps?.get(key.appId) }
                 val menuShortcuts = menuApp?.let(shortcutsFor).orEmpty()
-                HomeTileMenuOverlay(
-                    label = tileMenuLabel,
-                    app = menuApp,
-                    shortcuts = menuShortcuts,
-                    icons = icons,
-                    iconStyleKey = iconStyleKey,
-                    onAppInfo = menuApp?.let { app -> { tileMenuVisible = false; onAppInfo(app) } },
-                    onRemove = if (menuKey is HomeItemKey.App || menuKey is HomeItemKey.Folder) {
-                        { tileMenuVisible = false; removeKey(menuKey) }
-                    } else null,
-                    onLaunchShortcut = { shortcut -> tileMenuVisible = false; onLaunchShortcut(shortcut) },
+                val appInfoLabel = stringResource(R.string.home_drag_app_info)
+                val removeLabel = stringResource(R.string.home_drag_remove)
+                val editLabel = stringResource(R.string.home_edit_menu)
+                HomeItemPopup(
+                    title = tileMenuLabel,
+                    itemBounds = boundsInRoot(menuKey),
+                    actions = listOfNotNull(
+                        menuApp?.let { app ->
+                            HomePopupAction(appInfoLabel, V2Glyphs.Info) {
+                                tileMenuVisible = false
+                                onAppInfo(app)
+                            }
+                        },
+                        HomePopupAction(editLabel, V2Glyphs.Edit) {
+                            tileMenuVisible = false
+                            editing = true
+                            selectedKey = null
+                        },
+                        HomePopupAction(removeLabel, V2Glyphs.CircleMinus) {
+                            tileMenuVisible = false
+                            removeKey(menuKey)
+                        },
+                    ),
+                    shortcuts = menuShortcuts.take(MaxPopupShortcuts).map { shortcut ->
+                        HomePopupAction(shortcut.label, V2Glyphs.Send) {
+                            tileMenuVisible = false
+                            onLaunchShortcut(shortcut)
+                        }
+                    },
                     onDismiss = { tileMenuVisible = false },
-                    anchor = tileMenuAnchor,
                     visible = tileMenuVisible,
                     onHidden = { if (tileMenuKey == menuKey) tileMenuKey = null },
                 )
@@ -1428,25 +1442,20 @@ fun HomeScreen(
                 home.widgets.firstOrNull { widget -> widget.appWidgetId == id }
             }
             if (widgetMenuWidget != null) {
-                val widgetLeft = HomeMetrics.padH.value + widgetMenuWidget.x * (metrics.cellWidth + metrics.gap)
-                val widgetTop = HomeMetrics.topBand.value + widgetMenuWidget.y * (metrics.cellHeight + metrics.gap)
-                HomeWidgetMenuOverlay(
-                    label = widgetMenuLabel,
-                    snapshot = widgetMenuSnapshot,
-                    widgetLeftDp = widgetLeft,
-                    widgetTopDp = widgetTop,
-                    widgetWidthDp = metrics.widgetWidth(widgetMenuWidget.spanX),
-                    widgetHeightDp = metrics.widgetHeight(widgetMenuWidget.spanY),
-                    screenWidthDp = maxWidth.value,
-                    screenHeightDp = maxHeight.value,
-                    onResize = {
-                        widgetMenuVisible = false
-                        resizeWidgetId = widgetMenuWidget.appWidgetId
-                    },
-                    onRemove = {
-                        widgetMenuVisible = false
-                        removeKey(HomeItemKey.Widget(widgetMenuWidget.appWidgetId))
-                    },
+                val widgetKey = HomeItemKey.Widget(widgetMenuWidget.appWidgetId)
+                HomeItemPopup(
+                    title = widgetMenuLabel,
+                    itemBounds = boundsInRoot(widgetKey),
+                    actions = listOf(
+                        HomePopupAction(stringResource(R.string.home_widget_resize), V2Glyphs.Resize) {
+                            widgetMenuVisible = false
+                            resizeWidgetId = widgetMenuWidget.appWidgetId
+                        },
+                        HomePopupAction(stringResource(R.string.home_drag_remove), V2Glyphs.CircleMinus) {
+                            widgetMenuVisible = false
+                            removeKey(widgetKey)
+                        },
+                    ),
                     onDismiss = { widgetMenuVisible = false },
                     visible = widgetMenuVisible,
                     onHidden = {
