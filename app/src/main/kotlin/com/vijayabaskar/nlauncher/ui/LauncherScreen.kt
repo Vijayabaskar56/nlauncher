@@ -171,7 +171,8 @@ fun LauncherScreen(
         window?.let { WindowCompat.getInsetsController(it, view).show(WindowInsetsCompat.Type.ime()) }
     }
 
-    val topResults = sections.firstOrNull()?.results.orEmpty()
+    val listMode = searchListMode(query, sections)
+    val topResults = if (sectionsAnswerQuery(query, sections)) sections.firstOrNull()?.results.orEmpty() else emptyList()
     val launchTarget = launchTarget(topResults)
     val highlighted = highlightedResult(query, topResults)
     val searchLabel = stringResource(R.string.launcher_search_label)
@@ -207,7 +208,7 @@ fun LauncherScreen(
         else -> V2AskPillMode.Resting
     }
 
-    val appsSection = if (query.isBlank()) {
+    val appsSection = if (listMode == SearchListMode.Browse) {
         sections.firstOrNull { section -> section.kind == ResultSectionKind.Applications }
     } else {
         null
@@ -287,11 +288,11 @@ fun LauncherScreen(
         horizontalInset = sideInset,
         railWidth = if (railContent != null) V2Spacing.alphabetRailWidth else 0.dp,
         autoScrollKey = query,
-        scrollToBottom = query.isNotBlank(),
+        scrollToBottom = listMode == SearchListMode.Matches,
         scrollState = scrollState,
         rail = railContent,
     ) {
-        if (query.isBlank()) {
+        if (listMode == SearchListMode.Browse) {
             BlankQueryContent(
                 sections = sections,
                 icons = icons,
@@ -472,7 +473,7 @@ private fun ColumnScope.TypedQueryContent(
                     onLaunch = onLaunch,
                     onShowActions = onShowActions,
                     modifier = Modifier
-                        .v2AnimatePlacement(result.id, placement)
+                        .v2AnimatePlacement(result.id, placement, anchorBottom = true)
                         .onGloballyPositioned { coordinates ->
                             rowRects[result.id] = coordinates.boundsInParent()
                         },
@@ -499,7 +500,7 @@ private fun ColumnScope.TypedQueryContent(
                     onLaunch = onLaunch,
                     onShowActions = onShowActions,
                     modifier = Modifier
-                        .v2AnimatePlacement(result.id, placement)
+                        .v2AnimatePlacement(result.id, placement, anchorBottom = true)
                         .onGloballyPositioned { coordinates ->
                             rowRects[result.id] = coordinates.boundsInParent()
                         },
@@ -530,7 +531,7 @@ private fun ColumnScope.TypedQueryContent(
                         onLaunch = onLaunch,
                         onShowActions = onShowActions,
                         modifier = Modifier
-                            .v2AnimatePlacement(result.id, placement)
+                            .v2AnimatePlacement(result.id, placement, anchorBottom = true)
                             .onGloballyPositioned { coordinates ->
                                 rowRects[result.id] = coordinates.boundsInParent()
                             },

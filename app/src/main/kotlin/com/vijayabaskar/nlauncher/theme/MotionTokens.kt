@@ -281,10 +281,10 @@ object V2Motion {
     val listEnterEasing: Easing = EaseOut
 
     /**
-     * List item enter after its stagger delay: critically damped, settles in ~[listEnterMs] + 120
-     * ms. A spring, so a row retargeted mid-entrance (a re-rank) continues with its velocity.
+     * List item enter after its stagger delay: critically damped, settling in ~170 ms, inside the
+     * [listEnterMs] budget, so the whole stagger still lands under 300 ms.
      */
-    val listEnterSpring: SpringSpec<Float> = spring(dampingRatio = 1f, stiffness = 500f)
+    val listEnterSpring: SpringSpec<Float> = spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium)
 
     /** Stagger delay for a list item at [index], capped at [listStaggerCap]. */
     fun listStaggerDelayMs(index: Int): Int = index.coerceIn(0, listStaggerCap) * listStaggerMs

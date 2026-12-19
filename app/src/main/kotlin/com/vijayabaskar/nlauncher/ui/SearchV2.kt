@@ -160,9 +160,17 @@ internal fun SearchSurfaceV2(
     var overflowOpen by remember { mutableStateOf(false) }
     var overflowAnchor by remember { mutableStateOf<Rect?>(null) }
     if (autoScrollKey != null) {
+        // A new query or view jumps to its anchor once; after that a height change (rows or icons
+        // loading) moves the list back only while it still rests there, so it never yanks a list
+        // the user has scrolled.
         LaunchedEffect(autoScrollKey, scrollToBottom) {
+            var anchor = if (scrollToBottom) scrollState.maxValue else 0
+            scrollState.scrollTo(anchor)
             snapshotFlow { scrollState.maxValue }.collectLatest { max ->
-                if (scrollToBottom) scrollState.scrollTo(max) else scrollState.scrollTo(0)
+                val target = if (scrollToBottom) max else 0
+                val resting = !scrollState.isScrollInProgress && shouldKeepScrollAnchor(scrollState.value, anchor)
+                if (resting && scrollState.value != target) scrollState.scrollTo(target)
+                anchor = target
             }
         }
     }
