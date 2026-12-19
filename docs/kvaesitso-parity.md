@@ -412,3 +412,13 @@ Phase 2 checks on the vijay emulator (`/tmp/nl-verify-p2/`): 13 of 14 checks pas
 - The cleared Search list and All apps have low-contrast subtitles on the light scrim.
 - The folder tile is bigger than the app tiles.
 - Swipe down on the Search field itself needs a long fling, because there is little room below it.
+
+### Orchestrator taste calls (owner asleep)
+
+- Light Home: Home chrome follows the app theme, as Nothing's does. In light mode the icon circles, folder and
+  widget plates, dock and search pill use the light tile tokens; dark mode keeps today's look. The Search overlay
+  follows the theme as well. Queued for the next look batch.
+- Files search stays on MediaStore. It finds media and downloads, and doesn't ask for all-files access, which
+  Play restricts. Documents outside MediaStore are a known gap.
+- Contacts are indexed once, then refreshed through a ContentObserver, not read on every keystroke.
+- Nothing's widget-suggestion long-press sheet is not copied. Our compact anchored popup stays.
