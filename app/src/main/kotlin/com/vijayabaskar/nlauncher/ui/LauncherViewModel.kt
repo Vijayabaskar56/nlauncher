@@ -608,9 +608,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** Stores the user's tags for [app]; an empty list removes them. */
     fun setTags(app: InstalledApp, tags: List<String>) {
-        updateSettings { current ->
-            current.copy(appTags = if (tags.isEmpty()) current.appTags - app.id else current.appTags + (app.id to tags))
-        }
+        updateSettings { current -> current.copy(appTags = current.appTags.withTags(app.id, tags)) }
     }
 
     /** Opens the system's details page for [app]; false when the system refused. */
@@ -759,15 +757,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         tags: Map<String, List<String>>,
     ): List<SearchCandidate<LauncherResult>> {
         val appsByPackage = apps.groupBy { app -> app.component.packageName to app.userSerial }
-        val appCandidates = apps.map { app ->
-            SearchCandidate<LauncherResult>(
-                item = AppResult(app),
-                id = app.id,
-                label = app.label,
-                aliases = tags[app.id].orEmpty(),
-                kindOrder = APP_KIND_ORDER,
-            )
-        }
+        val appCandidates = apps.map { app -> appSearchCandidate(app, tags) }
         // A shortcut whose app is hidden or gone has no owner in the visible list, so it is left out too.
         val shortcutCandidates = shortcuts.mapNotNull { shortcut ->
             val owners = appsByPackage[shortcut.packageName to shortcut.userSerial] ?: return@mapNotNull null
@@ -868,3 +858,17 @@ private fun List<InstalledApp>.withOverriddenLabels(overrides: Map<String, AppOv
     return map { app -> overrides[app.id]?.label?.let { label -> app.copy(label = label) } ?: app }
         .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { app -> app.label })
 }
+
+/** The stored tags with [appId]'s replaced by [tags]; an empty list removes the app's entry. */
+internal fun Map<String, List<String>>.withTags(appId: String, tags: List<String>): Map<String, List<String>> =
+    if (tags.isEmpty()) this - appId else this + (appId to tags)
+
+/** What search matches an app by: its label, and its tags as aliases, so typing a tag finds it. */
+internal fun appSearchCandidate(app: InstalledApp, tags: Map<String, List<String>>): SearchCandidate<LauncherResult> =
+    SearchCandidate(
+        item = AppResult(app),
+        id = app.id,
+        label = app.label,
+        aliases = tags[app.id].orEmpty(),
+        kindOrder = APP_KIND_ORDER,
+    )

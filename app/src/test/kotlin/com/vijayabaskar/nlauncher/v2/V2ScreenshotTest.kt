@@ -2,6 +2,12 @@ package com.vijayabaskar.nlauncher.v2
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasImeAction
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.test.performClick
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -268,6 +274,55 @@ class V2ScreenshotTest {
         }
     }
 
+    /**
+     * Robolectric draws a RenderEffect-blurred layer as nothing, so the Search list behind a sheet
+     * vanishes at API 31+. At API 30 the blur is skipped (the scrim fallback), which keeps the
+     * list visible and shows whether anything behind the sheet bleeds through it.
+     */
+    @Test
+    @Config(sdk = [30])
+    fun searchTagEditorProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-tag-editor-production",
+            wallpaper = true,
+            blurredWallpaper = true,
+            interact = { openTagEditor(this) },
+        ) {
+            SearchTagEditorProductionFixture()
+        }
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun searchTagEditorTypedProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-tag-editor-typed-production",
+            wallpaper = true,
+            blurredWallpaper = true,
+            interact = {
+                openTagEditor(this)
+                onNode(hasImeAction(ImeAction.Done)).performTextInput("maths, numbers, sum")
+            },
+        ) {
+            SearchTagEditorProductionFixture()
+        }
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun searchActionSheetFallbackProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-action-sheet-fallback-production",
+            wallpaper = true,
+            blurredWallpaper = true,
+        ) {
+            SearchTagEditorProductionFixture()
+        }
+    }
+
     @Test
     fun searchResultsProduction() {
         V2Screenshot.capture(
@@ -530,5 +585,14 @@ class V2ScreenshotTest {
     @Test
     fun settingsColorEditorDark() {
         V2Screenshot.capture(rule = composeRule, screen = "settings-color-editor-dark") { V2SettingsColorEditorDark() }
+    }
+
+    /**
+     * Switches the action sheet to its tag editor. A semantics click: in this recording an
+     * injected tap on the row left the sheet on its action list.
+     */
+    private fun openTagEditor(rule: androidx.compose.ui.test.junit4.ComposeContentTestRule) {
+        rule.onNodeWithText("Edit tags").performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
     }
 }
