@@ -396,9 +396,9 @@ Each device has one driver at a time. The orchestrator assigns and releases them
 
 | Device | Host / serial | Use | Holder now |
 |---|---|---|---|
-| Mac emulator (Slim_Pixel) | `local` / `emulator-5554` | e2e suite (pinned), batch e2e files | orchestrator: Phase 2 e2e files |
-| Owner's phone (Nothing A024) | `local` / `<phone serial>` | feel, motion, blur, theme; Nothing references | token-retune worker |
-| vijay emulator (a client AVD) | `b06178b6-…` / `emulator-5554` | manual on-device checks of merged builds | Phase 2 device-check agent |
+| Mac emulator (Slim_Pixel) | `local` / `emulator-5554` | e2e suite (pinned), batch e2e files | orchestrator: batch e2e files |
+| Owner's phone (Nothing A024) | `local` / `<phone serial>` | feel, motion, blur, theme; Nothing references | free |
+| vijay emulator (a client AVD) | `b06178b6-…` / `emulator-5554` | manual on-device checks of merged builds | search typing/jank worker |
 
 The vijay emulator belongs to a client. Touch only `com.vijayabaskar.nlauncher.debug` there, and hand the Home role back
 if taken. Don't boot more emulators on vijay. Stop using it if System UI hangs or QEMU crashes.
