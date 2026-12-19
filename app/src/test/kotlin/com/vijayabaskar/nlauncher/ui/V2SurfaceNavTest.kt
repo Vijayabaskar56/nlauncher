@@ -1,5 +1,8 @@
 package com.vijayabaskar.nlauncher.ui
 
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.click
+import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -194,6 +197,17 @@ class V2SurfaceNavTest {
     }
 
     @Test
+    fun openFromARubberBandedSwipeSettlesBackToSearch() {
+        val (state, scope) = setStack()
+        follow(scope, state, 1.2f)
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnIdle { scope.launch { state.open(animationsDisabled = false) } }
+        rule.mainClock.advanceTimeBy(1000)
+        assertEquals(1f, state.progress.value, 0.001f)
+        assertTrue(state.focusReady)
+    }
+
+    @Test
     fun closeAfterAPullContinuesDownFromWhereTheFingerLeftIt() {
         val state = setOpenStack {}
         // The pull hand-off: progress snaps to where the finger let go, then Search closes.
@@ -228,6 +242,35 @@ class V2SurfaceNavTest {
         assertEquals(0f, state.progress.value, 0.0001f)
         assertFalse(state.searchComposed)
         assertFalse(state.focusReady)
+    }
+
+    @Test
+    fun aTapOnAButtonInsideSearchReachesItAndATapOnEmptySearchSpaceDoesNotReachHome() {
+        var buttonTaps = 0
+        var homeTaps = 0
+        rule.setContent {
+            V2SearchSurfaceStack(
+                state = remember { V2SearchNavState(initialSearch = true) },
+                fromTop = false,
+                onPullDismiss = {},
+                home = {
+                    Box(Modifier.fillMaxSize().testTag("home").clickable { homeTaps++ })
+                },
+                search = {
+                    Box(Modifier.size(120.dp).testTag("button").clickable { buttonTaps++ })
+                },
+            )
+        }
+        rule.waitForIdle()
+
+        // click() injects a move between down and up, as a real finger usually does.
+        rule.onNodeWithTag("button").performTouchInput { click() }
+        // Home's semantics are cleared under Search, so tap through the root, well clear of the button.
+        rule.onRoot().performTouchInput { click(bottomCenter - androidx.compose.ui.geometry.Offset(0f, 40f)) }
+        rule.waitForIdle()
+
+        assertEquals("the tap must reach the button inside Search", 1, buttonTaps)
+        assertEquals("Search must keep taps from the Home below it", 0, homeTaps)
     }
 
     @Test

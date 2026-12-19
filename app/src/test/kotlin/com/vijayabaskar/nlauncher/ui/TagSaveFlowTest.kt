@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasImeAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.input.ImeAction
@@ -87,6 +88,41 @@ class TagSaveFlowTest {
         val candidates = listOf(calendar, calculator).map { app -> appSearchCandidate(app, stored) }
         val found = search(candidates, "maths", UsageHistory(), nowMs = 0L).map { match -> match.item.id }
         assertEquals(listOf(calculator.id), found)
+    }
+
+    @Test
+    fun aTapOnEditTagsOpensTheEditorAndATapOnSaveSaves() {
+        val saved = mutableListOf<List<String>>()
+        rule.setContent {
+            NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+                ResultActionPanel(
+                    result = AppResult(calculator),
+                    isFavorite = false,
+                    isOnHome = false,
+                    tags = emptyList(),
+                    loadSystemFlags = { null },
+                    icons = RowIcons(cached = { _, _ -> null }, lastShown = { null }, load = { _, _ -> null }),
+                    iconStyleKey = 0,
+                    onOpen = {},
+                    onSetFavorite = { _, _ -> },
+                    onAddToHome = { AddToHomeOutcome.Added },
+                    onSaveTags = { _, tags -> saved += tags },
+                    onCustomize = {},
+                    onHide = {},
+                    onAppInfo = { true },
+                    onUninstall = { true },
+                    onDismiss = {},
+                )
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("Edit tags").performClick()
+        rule.waitForIdle()
+        rule.onNode(hasImeAction(ImeAction.Done)).performTextInput("maths")
+        rule.onNodeWithText("Save").performClick()
+        rule.waitForIdle()
+
+        assertEquals(listOf(listOf("maths")), saved)
     }
 
     @Test

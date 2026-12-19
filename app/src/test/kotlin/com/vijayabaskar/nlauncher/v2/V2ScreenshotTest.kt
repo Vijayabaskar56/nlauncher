@@ -3,10 +3,8 @@ package com.vijayabaskar.nlauncher.v2
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasImeAction
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.test.performClick
@@ -662,12 +660,9 @@ class V2ScreenshotTest {
         V2Screenshot.capture(rule = composeRule, screen = "settings-color-editor-dark") { V2SettingsColorEditorDark() }
     }
 
-    /**
-     * Switches the action sheet to its tag editor. A semantics click: in this recording an
-     * injected tap on the row left the sheet on its action list.
-     */
+    /** Taps the action sheet's Edit tags row to switch it to the tag editor. */
     private fun openTagEditor(rule: androidx.compose.ui.test.junit4.ComposeContentTestRule) {
-        rule.onNodeWithText("Edit tags").performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithText("Edit tags").performClick()
         rule.waitForIdle()
     }
 }

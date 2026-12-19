@@ -26,6 +26,7 @@ import com.vijayabaskar.nlauncher.theme.rememberV2BackdropState
 import com.vijayabaskar.nlauncher.ui.components.V2PullDismissState
 import com.vijayabaskar.nlauncher.ui.components.v2PullToDismiss
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 /**
  * State for the Home <-> Search transition. [progress] is 0 on Home and 1 on Search, driven
@@ -102,7 +103,8 @@ class V2SearchNavState(initialSearch: Boolean = false) {
      */
     suspend fun open(animationsDisabled: Boolean) {
         reveal()
-        if (progress.value < FullyOpenProgress) {
+        // Either side of 1: a swipe released past the end rubber-bands back down to it.
+        if (abs(progress.value - 1f) > OpenSettledDistance) {
             if (animationsDisabled) snapTo(1f) else animateTo(1f, V2Motion.backdropSpring)
         }
         focusReady = true
@@ -255,21 +257,21 @@ fun V2SearchSurfaceStack(
 /** Progress at or above which Search counts as fully shown, so a pull may start. */
 private const val FullyShownProgress = 0.99f
 
-/** Progress at or above which an open has nothing left to animate. */
-private const val FullyOpenProgress = 0.999f
+/** How close to 1 progress must be for an open to have nothing left to animate. */
+private const val OpenSettledDistance = 0.001f
 
 /** The transition progress while Search is pulled down by [pullFraction] of its height. */
 fun v2SearchPulledProgress(progress: Float, pullFraction: Float): Float =
     progress * (1f - pullFraction.coerceIn(0f, 1f))
 
 /**
- * Blocks pointer input from passing through a covering surface to the surface below. It sits
- * behind the covering content, so only touches the content itself does not take reach it.
+ * Blocks pointer input from passing through a covering surface to the surface below. Having a
+ * pointer input that covers the surface is what blocks: a touch that hits it is not offered to
+ * the sibling underneath. It reads events without consuming them, because this node sees each
+ * event after the content inside it, and a consumed move cancels the content's own taps.
  */
 fun Modifier.blockPassThroughPointerInput(): Modifier = pointerInput(Unit) {
     awaitPointerEventScope {
-        while (true) {
-            awaitPointerEvent().changes.forEach { it.consume() }
-        }
+        while (true) awaitPointerEvent()
     }
 }
