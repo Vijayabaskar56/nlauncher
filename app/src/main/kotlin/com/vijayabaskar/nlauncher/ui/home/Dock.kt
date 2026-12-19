@@ -52,6 +52,7 @@ internal fun Dock(
     dockHeightDp: Float = metrics.dockHeight,
     onTileBounds: (com.vijayabaskar.nlauncher.homegrid.HomeItemKey, Rect) -> Unit = { _, _ -> },
     dragState: HomeDragState? = null,
+    removalProgress: (com.vijayabaskar.nlauncher.homegrid.HomeItemKey) -> Float = { 0f },
 ) {
     val currentOnTap by rememberUpdatedState(onTap)
     val iconSize = metrics.iconSize.dp
@@ -103,6 +104,7 @@ internal fun Dock(
                                         gestureHandlers = gestureHandlers,
                                         onBounds = { rect -> onTileBounds(view.key, rect) },
                                         dragState = dragState,
+                                        modifier = Modifier.removalLayer { removalProgress(view.key) },
                                     )
                                 }
                             }

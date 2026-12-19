@@ -44,7 +44,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -56,7 +55,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.InstalledApp
@@ -257,7 +255,6 @@ internal fun HomeTileCell(
         onBounds = onBounds,
     )
 
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val animationsDisabled = rememberAnimationsDisabled()
     val editEnter = if (animationsDisabled) {
         EnterTransition.None
@@ -369,18 +366,15 @@ internal fun HomeTileCell(
                         modifier = Modifier.align(Alignment.TopEnd),
                     )
                 }
-                val badgeInset = if (view is HomeTileView.App) V2Spacing.stackGap / 2 else 0.dp
-                val badgeOut = HomeMetrics.removeBadgeOverhang - badgeInset
+                val badgeOffset = removeBadgeOffset(isCircle = view is HomeTileView.App, shapeSize = shapeSize)
                 EditChromeVisibility(
                     visible = editing && onRemove != null,
                     enter = editEnter,
                     exit = editExit,
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .offset(
-                            x = if (rtl) badgeOut else -badgeOut,
-                            y = -HomeMetrics.removeBadgeOverhang,
-                        ),
+                        // offset follows the layout direction, so this mirrors itself in RTL.
+                        .offset(x = badgeOffset, y = badgeOffset),
                 ) {
                     V2RemoveBadge(onClick = { onRemove?.invoke() })
                 }

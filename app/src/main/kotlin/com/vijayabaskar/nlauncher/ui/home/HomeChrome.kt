@@ -27,6 +27,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
@@ -37,8 +38,41 @@ import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 
+/** How far a folder's rounded corner sits in from its bounding square, where its badge centres. */
+private val FolderCornerInset = 6.dp
+
+/** The share of a circle's diameter from its bounding box corner to the circle at 45 degrees. */
+private const val CircleCornerFraction = 0.1464f
+
 /**
- * A glass remove badge: a white 24 dp circle with a black minus glyph, centred on a tile corner.
+ * Where a remove badge's top-start goes, from the top-start of the item's shape: its centre sits
+ * on the circle's edge at the top-start diagonal, or on a rounded square's corner, so the badge
+ * looks attached to the shape instead of straddling its bounding box.
+ */
+internal fun removeBadgeOffset(isCircle: Boolean, shapeSize: Dp): Dp {
+    val centre = if (isCircle) shapeSize * CircleCornerFraction else FolderCornerInset
+    return centre - HomeMetrics.removeBadge / 2
+}
+
+/** Where a widget's remove badge sits: inside its top-start corner, on the widget, never above it. */
+internal val WidgetRemoveBadgeInset = 6.dp
+
+/** The faint frame each widget shows in edit mode, so its badge and bounds read as one item. */
+@Composable
+internal fun EditWidgetFrame(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.border(
+            V2Spacing.hairline,
+            LauncherTheme.colors.text.copy(alpha = EditFrameAlpha),
+            LauncherTheme.shapes.widget,
+        ),
+    )
+}
+
+private const val EditFrameAlpha = 0.28f
+
+/**
+ * A glass remove badge: a white 24 dp circle with a black minus glyph, attached to a tile's shape.
  * Its touch target is a full 48 dp while the drawn circle keeps its 24 dp corner position.
  */
 @Composable

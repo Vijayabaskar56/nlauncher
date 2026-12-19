@@ -22,6 +22,7 @@ import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.ui.components.V2AskPill
 import com.vijayabaskar.nlauncher.ui.components.V2AskPillMode
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -174,5 +175,59 @@ class WidgetLongPressTest {
         rule.onNodeWithText("Remove").performClick()
 
         rule.onNodeWithContentDescription("Widget").assertDoesNotExist()
+    }
+
+    @Test
+    fun undoBringsARemovedWidgetBackAndItsIdIsFreedOnlyAfterTheWindow() {
+        var home by mutableStateOf(home())
+        val deleted = mutableListOf<Int>()
+        rule.setContent {
+            NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+                HomeScreen(
+                    home = home,
+                    apps = emptyMap(),
+                    hiddenApps = emptySet(),
+                    icons = emptyIcons,
+                    iconStyleKey = 0,
+                    badgeCount = { 0 },
+                    initialPage = 0,
+                    resets = 0,
+                    resetToFirstPage = false,
+                    openFolderId = null,
+                    gestureActions = emptyMap(),
+                    onGesture = { _, _ -> },
+                    onPageSettled = {},
+                    onOpenFolder = {},
+                    onLaunch = {},
+                    onOpenSearch = {},
+                    onHomeChange = { transform -> home = transform(home) },
+                    onAppInfo = {},
+                    onUninstall = {},
+                    loadSystemFlags = { null },
+                    onAddWidget = {},
+                    onOpenSettings = {},
+                    onDeleteWidget = { id -> deleted += id },
+                )
+            }
+        }
+
+        longPressWidget()
+        rule.onNodeWithText("Remove").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Widget").assertDoesNotExist()
+        assertTrue("the id must wait for the undo window", deleted.isEmpty())
+
+        rule.onNodeWithText("Undo").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Widget").assertIsDisplayed()
+        assertEquals(7, home.widgets.single().appWidgetId)
+
+        longPressWidget()
+        rule.onNodeWithText("Remove").performClick()
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeBy(UndoWindowMs + 500)
+        rule.waitForIdle()
+        assertEquals(listOf(7), deleted)
+        rule.onNodeWithText("Undo").assertDoesNotExist()
     }
 }

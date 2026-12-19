@@ -241,6 +241,27 @@ fun HomeScreen(
         V2OverflowAction(stringResource(R.string.launcher_tags), V2Glyphs.Tag, onOpenTags),
     )
     val dragSlop = LocalViewConfiguration.current.touchSlop
+    val removals = remember { HomeRemovals() }
+    var pendingUndo by remember { mutableStateOf<PendingUndo?>(null) }
+    val undoSequence = remember { intArrayOf(0) }
+    val latestHome by rememberUpdatedState(home)
+    val currentOnHomeChange by rememberUpdatedState(onHomeChange)
+    val currentOnDeleteWidget by rememberUpdatedState(onDeleteWidget)
+    val folderDefaultLabel = stringResource(R.string.home_folder_default)
+    LaunchedEffect(pendingUndo?.sequence) {
+        val sequence = pendingUndo?.sequence ?: return@LaunchedEffect
+        delay(UndoWindowMs)
+        if (pendingUndo?.sequence == sequence) {
+            val widget = pendingUndo?.widget
+            pendingUndo = null
+            widget?.let { placed -> currentOnDeleteWidget(placed.appWidgetId) }
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            pendingUndo?.widget?.let { placed -> currentOnDeleteWidget(placed.appWidgetId) }
+        }
+    }
     // Read from gesture callbacks, so they see the live state without restarting their detectors.
     val interaction: () -> HomeInteraction = {
         HomeInteraction(itemHeld = dragState.isHeld, editing = editing, resizing = resizeWidgetId != null)
@@ -439,6 +460,8 @@ fun HomeScreen(
         tileMenuVisible = false
         overflowOpen = false
         overflowAnchor = null
+        pendingUndo?.widget?.let { placed -> currentOnDeleteWidget(placed.appWidgetId) }
+        pendingUndo = null
         if (currentResetToFirstPage) {
             folderCloseInstantly = true
             requestPageScroll(0)
@@ -513,19 +536,88 @@ fun HomeScreen(
         return true
     }
 
-    fun removeKey(key: HomeItemKey) {
+    fun tileKey(tile: HomeTile): HomeItemKey? = when (tile.kind) {
+        TileKind.App -> tile.appId?.let { id -> HomeItemKey.App(id) }
+        TileKind.Folder -> tile.folder?.let { folder -> HomeItemKey.Folder(folder.id) }
+    }
+
+    fun labelFor(key: HomeItemKey): String = when (key) {
+        is HomeItemKey.App -> apps?.get(key.appId)?.label.orEmpty()
+        is HomeItemKey.Folder -> home.tiles.orEmpty().firstNotNullOfOrNull { tile ->
+            tile.folder?.takeIf { folder -> folder.id == key.folderId }?.title
+        } ?: folderDefaultLabel
+        is HomeItemKey.Widget -> widgetHost?.labelFor(key.appWidgetId) ?: widgetPlaceholderLabel
+    }
+
+    /** Frees the widget id a closed Undo window was holding back. */
+    fun flushUndo() {
+        val pending = pendingUndo ?: return
+        pendingUndo = null
+        pending.widget?.let { widget -> currentOnDeleteWidget(widget.appWidgetId) }
+    }
+
+    fun commitRemoval(key: HomeItemKey) {
+        val before = latestHome
+        val tile = before.tiles.orEmpty().firstOrNull { tile -> tileKey(tile) == key }
+        val widget = (key as? HomeItemKey.Widget)?.let { widgetKey ->
+            before.widgets.firstOrNull { placed -> placed.appWidgetId == widgetKey.appWidgetId }
+        }
+        val label = labelFor(key)
+        flushUndo()
+        currentOnHomeChange { current -> HomeGrid.removing(current, key) }
+        // A removed widget keeps its id until Undo can no longer bring it back.
+        pendingUndo = PendingUndo(label = label, tile = tile, widget = widget, sequence = ++undoSequence[0])
+    }
+
+    fun undoRemoval() {
+        val pending = pendingUndo ?: return
+        pendingUndo = null
+        val restored = when {
+            pending.tile != null -> HomeGrid.restoringTile(latestHome, pending.tile)
+            pending.widget != null -> HomeGrid.restoringWidget(latestHome, pending.widget)
+            else -> latestHome
+        }
+        if (restored == latestHome) {
+            haptics.performHapticFeedback(HapticFeedbackType.Reject)
+            pending.widget?.let { widget -> currentOnDeleteWidget(widget.appWidgetId) }
+            return
+        }
+        currentOnHomeChange { current ->
+            when {
+                pending.tile != null -> HomeGrid.restoringTile(current, pending.tile)
+                pending.widget != null -> HomeGrid.restoringWidget(current, pending.widget)
+                else -> current
+            }
+        }
+    }
+
+    /**
+     * Takes [key] off Home. From a badge or menu the item springs smaller and fades first; a drop
+     * on the Remove target commits at once, since its replica already vanished into the target.
+     */
+    fun removeKey(key: HomeItemKey, animate: Boolean = true) {
+        if (key in removals) return
         val predicted = HomeGrid.removing(home, key)
         if (predicted == home) {
             haptics.performHapticFeedback(HapticFeedbackType.Reject)
             return
         }
-        if (key is HomeItemKey.Widget) onDeleteWidget(key.appWidgetId)
-        onHomeChange { current -> HomeGrid.removing(current, key) }
+        if (!animate || animationsDisabled) {
+            commitRemoval(key)
+            return
+        }
+        scope.launch {
+            try {
+                removals.animateOut(key)
+            } finally {
+                commitRemoval(key)
+            }
+        }
     }
 
     fun performBarAction(key: HomeItemKey, action: DragBarAction) {
         when (action) {
-            DragBarAction.Remove -> removeKey(key)
+            DragBarAction.Remove -> removeKey(key, animate = false)
             DragBarAction.AppInfo -> {
                 val appKey = key as? HomeItemKey.App ?: return
                 apps?.get(appKey.appId)?.let(onAppInfo)
@@ -535,11 +627,6 @@ fun HomeScreen(
                 apps?.get(appKey.appId)?.let(onUninstall)
             }
         }
-    }
-
-    fun tileKey(tile: HomeTile): HomeItemKey? = when (tile.kind) {
-        TileKind.App -> tile.appId?.let { id -> HomeItemKey.App(id) }
-        TileKind.Folder -> tile.folder?.let { folder -> HomeItemKey.Folder(folder.id) }
     }
 
     fun tileKeyAt(source: HomeSettings, page: Int, x: Int, y: Int): HomeItemKey? =
@@ -1123,6 +1210,7 @@ fun HomeScreen(
                             },
                             dragState = dragState,
                             onTileBounds = { key, rect -> tileBounds[key] = rect },
+                            removalProgress = removals::fraction,
                         )
                     }
                     }
@@ -1191,6 +1279,7 @@ fun HomeScreen(
                         },
                         onTileBounds = { key, rect -> tileBounds[key] = rect },
                         dragState = dragState,
+                        removalProgress = removals::fraction,
                     )
                     Spacer(Modifier.height(HomeMetrics.bottomBand))
                     Box(modifier = Modifier.fillMaxWidth()) {
@@ -1400,6 +1489,15 @@ fun HomeScreen(
                 state = dragState,
                 metrics = metrics,
                 showLabels = showLabels,
+            )
+
+            HomeUndoPill(
+                message = pendingUndo?.takeUnless { dragState.isDragging }?.let { pending ->
+                    stringResource(R.string.home_removed, pending.label)
+                },
+                undoLabel = stringResource(R.string.home_undo),
+                onUndo = ::undoRemoval,
+                modifier = Modifier.align(Alignment.TopCenter),
             )
 
             val currentMenuPage = menuPage

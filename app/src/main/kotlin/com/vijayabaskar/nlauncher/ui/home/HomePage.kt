@@ -29,12 +29,10 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.homegrid.CellRect
@@ -91,12 +89,12 @@ internal fun HomePage(
     onRemoveTile: (HomeItemKey) -> Unit = {},
     dragState: HomeDragState? = null,
     onTileBounds: (HomeItemKey, Rect) -> Unit = { _, _ -> },
+    removalProgress: (HomeItemKey) -> Float = { 0f },
 ) {
     val columns = home.layout.columns
     val rows = home.layout.rows
     val showLabels = home.layout.showLabels
     val iconSize = metrics.iconSize.dp
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val animationsDisabled = rememberAnimationsDisabled()
 
     val entries = buildList {
@@ -173,6 +171,7 @@ internal fun HomePage(
                             onRemove = { onRemoveTile(view.key) },
                             onBounds = { rect -> onTileBounds(view.key, rect) },
                             dragState = dragState,
+                            modifier = Modifier.removalLayer { removalProgress(view.key) },
                         )
                     }
                 },
@@ -191,7 +190,7 @@ internal fun HomePage(
                     val widgetKey = HomeItemKey.Widget(widget.appWidgetId)
                     val heldWidget = dragState?.replica?.key == widgetKey
                     val hiddenForDrag = heldWidget && (dragState?.isDragging == true || dragState?.settling == true)
-                    Box(modifier = Modifier.fillMaxSize()) {
+                    Box(modifier = Modifier.fillMaxSize().removalLayer { removalProgress(widgetKey) }) {
                         if (heldWidget && dragState?.isDragging == true) {
                             OriginPlaceholder(shape = LauncherTheme.shapes.widget, modifier = Modifier.matchParentSize())
                         }
@@ -232,15 +231,20 @@ internal fun HomePage(
                             V2SelectedTileFrame(Modifier.matchParentSize())
                         }
                         AnimatedVisibility(
+                            visible = editing && selectedKey != widgetKey,
+                            enter = enter,
+                            exit = exit,
+                            modifier = Modifier.matchParentSize(),
+                        ) {
+                            EditWidgetFrame(Modifier.matchParentSize())
+                        }
+                        AnimatedVisibility(
                             visible = editing,
                             enter = enter,
                             exit = exit,
                             modifier = Modifier
                                 .align(Alignment.TopStart)
-                                .offset(
-                                    x = if (rtl) HomeMetrics.removeBadgeOverhang else -HomeMetrics.removeBadgeOverhang,
-                                    y = -HomeMetrics.removeBadgeOverhang,
-                                ),
+                                .offset(x = WidgetRemoveBadgeInset, y = WidgetRemoveBadgeInset),
                         ) {
                             V2RemoveBadge(onClick = { onRemoveTile(widgetKey) })
                         }
