@@ -41,7 +41,7 @@ private val WIKIPEDIA_LANGUAGES = mapOf("iw" to "he", "in" to "id", "ji" to "yi"
  * of [locale]'s language, such as `https://de.wikipedia.org`. Never ends in a slash.
  */
 fun wikipediaBaseUrl(customBaseUrl: String?, locale: Locale): String {
-    customBaseUrl?.let(::validBaseUrl)?.let { custom -> return custom }
+    customBaseUrl?.let(::customWikiBaseUrl)?.let { custom -> return custom }
     val language = locale.language.lowercase(Locale.ROOT)
         .let { code -> WIKIPEDIA_LANGUAGES[code] ?: code }
         .takeIf(LANGUAGE_CODE::matches)
@@ -49,7 +49,8 @@ fun wikipediaBaseUrl(customBaseUrl: String?, locale: Locale): String {
     return "https://$language.wikipedia.org"
 }
 
-private fun validBaseUrl(text: String): String? {
+/** [text] as a wiki's base address, without a trailing slash, or null unless it is a plain `https` address. */
+fun customWikiBaseUrl(text: String): String? {
     val trimmed = text.trim().trimEnd('/')
     val uri = try {
         URI(trimmed)

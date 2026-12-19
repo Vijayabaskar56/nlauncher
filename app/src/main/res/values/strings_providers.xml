@@ -58,11 +58,18 @@
     <string name="settings_provider_files_description">Photos, videos, music and downloads</string>
     <string name="settings_provider_quick_actions_description">Call, message or set an alarm from what you type</string>
     <string name="settings_provider_wikipedia_description">A summary of the article your search names</string>
-    <string name="settings_provider_websites_description">The title of a site you type</string>
+    <string name="settings_provider_websites_description">A preview of a site address you type</string>
     <string name="settings_provider_currency_description">Daily exchange rates for conversions</string>
     <string name="settings_provider_places_description">Shops, stops and sights near you</string>
     <string name="settings_provider_needs_access">Needs access. Tap Allow to grant it</string>
     <string name="settings_provider_needs_online">Turn on online results to use it</string>
     <string name="settings_online_results">Online results</string>
-    <string name="settings_online_results_description">Sends what you type to the sources below. Off until you turn it on</string>
+    <string name="settings_online_results_description">Sends what you type to Wikipedia, and a typed address to that site. Off until you turn it on</string>
+    <string name="settings_wiki_address">Wiki</string>
+    <string name="settings_wiki_address_default">Wikipedia in your language</string>
+    <string name="settings_wiki_address_title">Wiki to search</string>
+    <string name="settings_wiki_address_field">Address</string>
+    <string name="settings_wiki_address_hint">A MediaWiki site. Leave empty for Wikipedia</string>
+    <string name="settings_wiki_address_error">Use an https address, such as https://wiki.example.org</string>
+    <string name="settings_wiki_address_save">Save</string>
 </resources>

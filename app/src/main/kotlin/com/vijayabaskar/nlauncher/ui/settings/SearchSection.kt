@@ -60,6 +60,9 @@ internal fun SearchSection(
     onProviderEnabledChange: (SearchProviderId, Boolean) -> Unit = { _, _ -> },
     onOnlineResultsChange: (Boolean) -> Unit = {},
     onAllowAccess: (RequiredAccess) -> Unit = {},
+    /** The user's own wiki for Wikipedia search; blank for their language's Wikipedia. */
+    wikipediaUrl: String = "",
+    onWikipediaUrlChange: (String) -> Unit = {},
 ) {
     var isChoosing by rememberSaveable { mutableStateOf(false) }
     var isConfirmingClear by rememberSaveable { mutableStateOf(false) }
@@ -131,6 +134,10 @@ internal fun SearchSection(
             online.forEach { (id, state) ->
                 SettingsDivider()
                 ProviderRow(id = id, state = state, onEnabledChange = onProviderEnabledChange, onAllowAccess = onAllowAccess)
+                if (id == SearchProviderId.Wikipedia) {
+                    SettingsDivider()
+                    WikiAddressRow(url = wikipediaUrl, dimmed = state != ProviderState.Ready, onChange = onWikipediaUrlChange)
+                }
             }
         }
     }
@@ -194,6 +201,8 @@ internal fun SearchSettingsContent(
         onProviderEnabledChange = { id, enabled -> onSettingsChange { current -> current.withProviderEnabled(id, enabled) } },
         onOnlineResultsChange = { online -> onSettingsChange { current -> current.copy(onlineResults = online) } },
         onAllowAccess = requestAccess,
+        wikipediaUrl = settings.wikipediaUrl,
+        onWikipediaUrlChange = { url -> onSettingsChange { current -> current.copy(wikipediaUrl = url) } },
     )
 }
 
@@ -289,7 +298,7 @@ private fun ProviderRow(
 }
 
 /** A provider waiting for the online switch; lighter than a disabled row, so its hint still reads. */
-private const val WAITING_ALPHA = 0.5f
+internal const val WAITING_ALPHA = 0.5f
 
 /** Lines the Allow pill up with the row's label, past its glyph. */
 private val AllowInset = V2Spacing.pageRowPadding + V2Spacing.pageGlyph + V2Spacing.pageRowGap
