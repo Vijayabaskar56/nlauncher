@@ -360,3 +360,22 @@ Each device has one driver at a time. The orchestrator assigns and releases them
 
 The vijay emulator belongs to a client. Touch only `com.vijayabaskar.nlauncher.debug` there, and hand the Home role back
 if taken. Don't boot more emulators on vijay. Stop using it if System UI hangs or QEMU crashes.
+
+### Local providers (Batch 2)
+
+- Shared code for the three sources lives in a new `localsearch/` package: field matching, a `PermissionChecker` fun interface, and `queryOrNull`, which cancels the provider query through a `CancellationSignal` when the caller is cancelled. Any provider failure, including a revoked permission, reads as no results and logs only the exception class.
+- Matching reuses `search/FoldedText.kt` folding, with three classes: prefix of the whole field, then every word at a word start, then contained.
+- Calendar and files prefilter in SQL with `LIKE` on the longest typed word, and the Kotlin rules decide. `LIKE` ignores only ASCII case, so a title or file name that differs from the query in accents ("cafe" and "Café") is not found.
+- Contacts: each search reads every name, nickname, number and email row of `ContactsContract.Data` with no SQL filter, and the rules match them. That finds accented names and formatted numbers, and keeps every number on a result. Its cost on a large address book is not yet measured on a device.
+- Contacts ranking: match class first. On equal class, name beats nickname, which beats number, which beats email; then alphabetical. Emails match only on the part before the `@`.
+- Contact numbers: a query of digits and phone formatting matches numbers by their digits once it has 3 or more digits. A number saved twice is deduped by the digits of its normalized form. The primary number is the user's default, then a primary, then a mobile, then the first.
+- Calendar: `CalendarContract.Instances` from 7 days back to 90 days ahead, at most 500 instances, only visible calendars, with excluded calendar ids applied in SQL and again in the rules.
+- Calendar ranking: a title match beats a location or description match. Then upcoming events, nearest first (an event under way counts as now), come before past events, most recent first. A recurring event shows once, as its nearest instance.
+- All-day events are read in UTC, as the provider stores them, and compared with today in the user's zone. One that is still running is labelled "Today".
+- Event labels: "Today 14:00", "Tomorrow", "Mon 3 Mar 10:00", with the year added outside this year. The day words are passed in, so the wiring step can take them from `strings.xml`.
+- Files: `MediaStore.Files` on the external volume, newest first, at most 300 rows scanned per query. Folders (no mime type) and hidden files (a leading dot) are left out.
+- File matching: a prefix or word start only, no contained matches. A more recent change breaks ties.
+- File permissions on Android 13 and later: each `READ_MEDIA_*` permission adds its own type. On 14 and later, `READ_MEDIA_VISUAL_USER_SELECTED` counts as photos and videos, and MediaStore limits the query to the user's picks.
+- File permissions below Android 13: `READ_EXTERNAL_STORAGE` covers all media, and below Android 10 also other apps' downloads and documents. From Android 10, scoped storage hides those without all-files access, which we do not ask for.
+- A file opens through its media collection's URI (images, video, audio), or the generic files URI for other types.
+- Sizes use decimal units with one decimal below ten ("532 kB", "1.2 MB"), as Android's settings do. File dates read "Today 09:05", "Yesterday 18:00", "3 Feb" or "3 Dec 2024".
