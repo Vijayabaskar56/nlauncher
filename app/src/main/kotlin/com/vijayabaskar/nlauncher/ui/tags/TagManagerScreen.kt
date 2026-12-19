@@ -305,7 +305,8 @@ private fun TagPageContent(
             if (items.isEmpty()) {
                 SettingsNote(stringResource(R.string.tags_manager_tag_empty))
             }
-            items.forEach { row ->
+            items.forEachIndexed { itemIndex, row ->
+                if (itemIndex > 0) SettingsDivider()
                 ItemRow(result = row, icons = icons, iconStyleKey = iconStyleKey) {
                     GlyphButton(
                         glyph = V2Glyphs.Close,
@@ -316,8 +317,11 @@ private fun TagPageContent(
                         },
                     )
                 }
-                SettingsDivider()
             }
+        }
+        // Its own card: a glyph row beside the items' larger icons would break their text column.
+        SettingsCardGap()
+        SettingsCard {
             NavigationRow(
                 label = stringResource(R.string.tags_manager_add_items),
                 leading = { SettingsRowIcon(SettingRow.AddTagItems) },
@@ -382,12 +386,15 @@ private fun FavouritesPage(
                 if (index > 0) SettingsDivider()
                 val key = row.resultKey?.serialized
                 ItemRow(result = row, icons = icons, iconStyleKey = iconStyleKey) {
+                    // Each button keeps its column, so the arrows line up down the card.
                     if (key != null && index > 0) {
                         GlyphButton(
                             glyph = SettingRowGlyphs.MoveUp,
                             contentDescription = stringResource(R.string.tags_manager_move_item_up, row.title),
                             onClick = { onEdit { current -> current.withFavoriteMoved(key, -1) } },
                         )
+                    } else {
+                        Spacer(Modifier.width(V2Spacing.touchTarget))
                     }
                     if (key != null && index < favorites.lastIndex) {
                         GlyphButton(
@@ -395,6 +402,8 @@ private fun FavouritesPage(
                             contentDescription = stringResource(R.string.tags_manager_move_item_down, row.title),
                             onClick = { onEdit { current -> current.withFavoriteMoved(key, 1) } },
                         )
+                    } else {
+                        Spacer(Modifier.width(V2Spacing.touchTarget))
                     }
                     if (key != null) {
                         GlyphButton(
@@ -433,6 +442,7 @@ private fun PickPage(
             value = filter,
             onValueChange = { typed -> filter = typed },
             label = stringResource(R.string.tags_manager_pick_filter),
+            placeholder = stringResource(R.string.tags_manager_pick_placeholder),
             modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, imeAction = ImeAction.Search),
         )
