@@ -2,8 +2,6 @@ package com.vijayabaskar.nlauncher.ui.settings
 
 import com.vijayabaskar.nlauncher.ui.SettingRow
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.unit.dp
-import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
