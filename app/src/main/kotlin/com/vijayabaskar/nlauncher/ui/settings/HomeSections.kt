@@ -24,8 +24,6 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
-import com.vijayabaskar.nlauncher.homegrid.HomeGrid
-import com.vijayabaskar.nlauncher.homegrid.HomeResult
 import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
@@ -78,20 +76,11 @@ internal fun SettingsHomeScreenPage(
         }
     }
 
-    fun changeGrid(columns: Int, rows: Int) {
-        if (columns == home.layout.columns && rows == home.layout.rows) return
+    fun changeGrid(change: GridChange) {
         onHomeChange { current ->
-            when (val result = HomeGrid.withGrid(current, columns, rows)) {
-                is HomeResult.Placed -> {
-                    showNoRoom = false
-                    result.home
-                }
-                HomeResult.NoRoom -> {
-                    showNoRoom = true
-                    current
-                }
-                is HomeResult.AlreadyThere -> current
-            }
+            val next = applyGridChange(current, change)
+            showNoRoom = next == null
+            next ?: current
         }
     }
 
@@ -166,7 +155,7 @@ internal fun SettingsHomeScreenPage(
                 options = ColumnChoices,
                 selected = layout.columns,
                 optionLabel = { columns -> columns.toString() },
-                onSelect = { columns -> changeGrid(columns = columns, rows = layout.rows) },
+                onSelect = { columns -> changeGrid(GridChange.Columns(columns)) },
             )
             V2SettingsDivider()
             ChoiceRow(
@@ -174,7 +163,7 @@ internal fun SettingsHomeScreenPage(
                 options = RowChoices,
                 selected = layout.rows,
                 optionLabel = { rows -> rows.toString() },
-                onSelect = { rows -> changeGrid(columns = layout.columns, rows = rows) },
+                onSelect = { rows -> changeGrid(GridChange.Rows(rows)) },
             )
             V2SettingsDivider()
             SliderRow(

@@ -2,7 +2,6 @@ package com.vijayabaskar.nlauncher.ui.settings
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -27,13 +26,11 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.vijayabaskar.nlauncher.R
@@ -46,7 +43,6 @@ import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsDivider
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupCard
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
-import kotlinx.coroutines.launch
 
 /**
  * The apps the user hid, and how settings draws and unhides them. The activity builds it, the way
@@ -155,32 +151,18 @@ private fun HiddenAppItem(
     onUnhide: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val disabled = rememberAnimationsDisabled()
-    val scope = rememberCoroutineScope()
-    val exit = remember { Animatable(0f) }
-    var exiting by remember { mutableStateOf(false) }
-    val hide: () -> Unit = {
-        if (!exiting) {
-            if (disabled) {
-                onUnhide()
-            } else {
-                exiting = true
-                scope.launch {
-                    exit.animateTo(1f, tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing))
-                    onUnhide()
-                }
-            }
+    // Saved at once, never after an exit animation: leaving the page mid-animation cancelled the
+    // save. The list's animateItem fade plays the exit instead.
+    var unhiding by remember { mutableStateOf(false) }
+    val unhide: () -> Unit = {
+        if (!unhiding) {
+            unhiding = true
+            onUnhide()
         }
     }
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                val p = exit.value
-                alpha = 1f - p
-                scaleX = 1f - 0.03f * p
-                scaleY = 1f - 0.03f * p
-            }
             .padding(horizontal = V2Spacing.pageMargin)
             .clip(LauncherTheme.shapes.group.cardPart(isFirst = isFirst, isLast = isLast))
             .background(LauncherTheme.colors.tile),
@@ -190,7 +172,7 @@ private fun HiddenAppItem(
                 startIndent = V2Spacing.pageRowPadding + V2Spacing.leadingPlate + V2Spacing.pageRowGap,
             )
         }
-        HiddenAppRow(label = label, icon = icon, onUnhide = hide)
+        HiddenAppRow(label = label, icon = icon, onUnhide = unhide)
     }
 }
 
