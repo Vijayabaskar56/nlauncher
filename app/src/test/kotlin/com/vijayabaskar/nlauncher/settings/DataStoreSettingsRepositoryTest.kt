@@ -68,4 +68,22 @@ class DataStoreSettingsRepositoryTest {
         assertEquals(1, seen.size)
         job.cancel()
     }
+
+    @Test
+    fun everyWriteReportsTheWidgetListBeforeAndAfter() = runTest {
+        val reports = mutableListOf<Pair<List<Int>, List<Int>>>()
+        val repository = DataStoreSettingsRepository(
+            createSettingsDataStore(scope = backgroundScope, produceFile = { file }),
+            onWidgetsWritten = { before, after ->
+                reports += before.map { widget -> widget.appWidgetId } to after.map { widget -> widget.appWidgetId }
+            },
+        )
+        val widget = PlacedWidget(appWidgetId = 7, provider = "search/.Widget", page = 0, x = 0, y = 3, spanX = 4, spanY = 1)
+        repository.update { current -> current.copy(home = current.home.copy(widgets = listOf(widget))) }
+        // A duplicate id is dropped by sanitizing, which the report shows too.
+        repository.update { current -> current.copy(home = current.home.copy(widgets = current.home.widgets + widget.copy(x = 1))) }
+        repository.update { current -> current.copy(home = current.home.copy(widgets = emptyList())) }
+
+        assertEquals(listOf(emptyList<Int>() to listOf(7), listOf(7) to listOf(7), listOf(7) to emptyList()), reports)
+    }
 }

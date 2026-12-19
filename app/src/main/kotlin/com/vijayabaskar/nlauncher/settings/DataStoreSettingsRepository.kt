@@ -8,6 +8,7 @@ import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.Serializer
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.dataStoreFile
+import com.vijayabaskar.nlauncher.widgets.WidgetLog
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
@@ -28,6 +29,8 @@ private const val LOG_TAG = "SettingsRepository"
  */
 class DataStoreSettingsRepository internal constructor(
     private val dataStore: DataStore<LauncherSettings>,
+    /** Told the widget list before and after each write, including what sanitizing changed. */
+    private val onWidgetsWritten: (before: List<PlacedWidget>, after: List<PlacedWidget>) -> Unit = { _, _ -> },
 ) : SettingsRepository {
 
     // This is the Home app, so any read error must degrade to defaults rather than crash on every start.
@@ -39,7 +42,12 @@ class DataStoreSettingsRepository internal constructor(
 
     override suspend fun update(transform: (LauncherSettings) -> LauncherSettings) {
         try {
-            dataStore.updateData { current -> transform(current).sanitized() }
+            var before: List<PlacedWidget>? = null
+            val written = dataStore.updateData { current ->
+                before = current.home.widgets
+                transform(current).sanitized()
+            }
+            before?.let { widgets -> onWidgetsWritten(widgets, written.home.widgets) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -61,6 +69,7 @@ class DataStoreSettingsRepository internal constructor(
                         scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
                         produceFile = { appContext.dataStoreFile(SETTINGS_FILE_NAME) },
                     ),
+                    onWidgetsWritten = WidgetLog::write,
                 ).also { created -> instance = created }
             }
     }
