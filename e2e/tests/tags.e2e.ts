@@ -32,12 +32,13 @@ test('a tag made in the tag manager filters the empty Search screen to its app',
   await screen.getByLabel('More options').tap();
   await screen.getByRole('button', 'Tags').tap();
   await screen.getByText('New tag').tap();
-  await screen.getByLabel('Tag name').fill(TAG);
+  // The dialog's only text field; its "Tag name" label is a child group, not the field itself.
+  await screen.getByRole('textbox').fill(TAG);
   await screen.getByText('Create').tap();
 
   // The new tag opens on its own page; Add items lists the apps to tag.
   await screen.getByText('Add items').tap();
-  await screen.getByLabel('Find an app').fill('files');
+  await screen.getByRole('textbox').fill('files');
   // A picker row is a checkbox holding the app's name and its kind; the field also holds the typed text.
   await screen.getByRole('checkbox').filter({ hasText: /^Files$/ }).tap();
 
