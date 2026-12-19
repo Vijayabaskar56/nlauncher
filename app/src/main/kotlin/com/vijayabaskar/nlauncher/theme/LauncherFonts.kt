@@ -10,6 +10,9 @@ import com.vijayabaskar.nlauncher.R
 /** Doto's roundness axis: 0 draws square dots, 100 round ones. The v2 screens draw square dots. */
 private const val DOT_ROUNDNESS = 0f
 
+/** Round dots, like an LED matrix: the settings page titles. */
+private const val DOT_ROUNDNESS_ROUND = 100f
+
 /** Doto's natural line height: hhea ascent 950 + descent 250 over a 1000 unit em. */
 internal const val DOT_LINE_HEIGHT_EM = 1.2f
 
@@ -21,6 +24,7 @@ internal const val DOT_LINE_HEIGHT_EM = 1.2f
  * - [ui]: Space Grotesk, for everything read in a list: rows, buttons, body, the query.
  * - [serif]: Instrument Serif, titles.
  * - [dot]: Doto, a dot-matrix face for figures only at weight 800: the clock, an answer's value.
+ * - [dotRound]: the same Doto file with round dots, for the settings page titles.
  * - [mono]: Geist Mono, for labels, metadata, units, expressions and captions.
  */
 object LauncherFonts {
@@ -33,14 +37,18 @@ object LauncherFonts {
         Font(R.font.instrument_serif_italic, FontWeight.Normal, FontStyle.Italic),
     )
 
-    val dot: FontFamily = FontFamily(
+    val dot: FontFamily = dotFamily(DOT_ROUNDNESS)
+
+    val dotRound: FontFamily = dotFamily(DOT_ROUNDNESS_ROUND)
+
+    private fun dotFamily(roundness: Float): FontFamily = FontFamily(
         listOf(FontWeight.Normal, FontWeight.SemiBold, FontWeight.Bold, FontWeight.ExtraBold).map { weight ->
             Font(
                 R.font.doto,
                 weight,
                 variationSettings = FontVariation.Settings(
                     FontVariation.weight(weight.weight),
-                    FontVariation.Setting("ROND", DOT_ROUNDNESS),
+                    FontVariation.Setting("ROND", roundness),
                 ),
             )
         },
