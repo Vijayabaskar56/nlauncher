@@ -3,6 +3,7 @@ package com.vijayabaskar.nlauncher.v2
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.vijayabaskar.nlauncher.settings.ThemeMode
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -49,6 +50,18 @@ class TagsScreenshotTest {
 
     @Test
     fun searchManyTagChipsLight() = searchChips(ThemeMode.Light, "search-tag-chips-many-light", manyTags = true)
+
+    /** Scrolled to the middle of the line: both edges fade, nothing wraps, and the edit button stays put. */
+    @Test
+    fun searchManyTagChipsScrolledDark() = V2Screenshot.capture(
+        rule = composeRule,
+        screen = "search-tag-chips-many-scrolled-dark",
+        wallpaper = true,
+        blurredWallpaper = true,
+        interact = { onNodeWithText("Finance").performScrollTo() },
+    ) {
+        SearchTagChipsFixture(ThemeMode.Dark, manyTags = true)
+    }
 
     @Test
     fun tagManagerPickAnyKindDark() = capturePage("tag-manager-pick-any-dark") {

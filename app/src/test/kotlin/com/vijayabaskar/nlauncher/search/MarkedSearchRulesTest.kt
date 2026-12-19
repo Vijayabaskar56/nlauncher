@@ -58,6 +58,14 @@ class MarkedSearchRulesTest {
     }
 
     @Test
+    fun anAppTheQueryNamesWithATypoStillKeepsTheTopSlot() {
+        val usage = (1..5).fold(UsageHistory()) { history, step -> history.recordingLaunch("saved:Spotted owl.jpg", "spotfy", nowMs - step) }
+        val candidates = listOf(app("Spotify"), saved("Spotted owl.jpg", tags = listOf("spotfy")))
+
+        assertEquals("Spotify", ranked(candidates, "spotfy", usage).first())
+    }
+
+    @Test
     fun withNoAppNamedByTheQuerySavedItemsKeepTheirPlace() {
         val candidates = listOf(saved("Ada Lovelace", tags = listOf("work")), app("Notes"))
 

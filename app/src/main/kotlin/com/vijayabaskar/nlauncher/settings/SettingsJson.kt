@@ -2,6 +2,8 @@ package com.vijayabaskar.nlauncher.settings
 
 import com.vijayabaskar.nlauncher.commands.SearchEngine
 import com.vijayabaskar.nlauncher.homegrid.normalized
+import com.vijayabaskar.nlauncher.search.ResultKey
+import com.vijayabaskar.nlauncher.search.ResultKind
 import com.vijayabaskar.nlauncher.search.SearchProviderId
 import java.util.Locale
 import kotlinx.serialization.KSerializer
@@ -258,7 +260,10 @@ fun LauncherSettings.sanitized(): LauncherSettings {
             .map { entry -> entry.copy(name = entry.name.trim()) }
             .filter { entry -> entry.name.isNotEmpty() }
             .distinctBy { entry -> entry.name.lowercase(Locale.ROOT) },
-        savedResults = savedResults.filterKeys { key -> key in favoriteResults || key in resultTags || key in hiddenResults },
+        savedResults = savedResults
+            .filterKeys { key -> key in favoriteResults || key in resultTags || key in hiddenResults }
+            // Older builds saved a nameless contact under its number or address.
+            .filterNot { (key, saved) -> ResultKey.parse(key)?.kind == ResultKind.Contact && isNumberOrAddress(saved.title) },
     )
 }
 

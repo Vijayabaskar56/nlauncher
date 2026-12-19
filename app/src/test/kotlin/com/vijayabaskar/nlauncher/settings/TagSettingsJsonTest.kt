@@ -45,6 +45,26 @@ class TagSettingsJsonTest {
     }
 
     @Test
+    fun anOldSnapshotNamedByANumberOrAddressIsDroppedWhole() {
+        val stored = """
+            {"favoriteResults":["1:contact:k2","1:contact:k3","1:file:f"],
+             "savedResults":{
+               "1:contact:k2":{"title":"+44 20 7946 0999","subtitle":"+44 20 7946 0999"},
+               "1:contact:k3":{"title":"grace@example.com","subtitle":"grace@example.com"},
+               "1:file:f":{"title":"2024-03-01.pdf"}}}
+        """.trimIndent()
+
+        val settings = TagMigration.migrate(SettingsJson.decode(stored))
+        val written = SettingsJson.encode(settings)
+
+        // A file named by digits keeps its name; only a contact's name can be its number.
+        assertEquals(mapOf("1:file:f" to SavedResult(title = "2024-03-01.pdf")), settings.savedResults)
+        assertEquals(listOf("1:contact:k2", "1:contact:k3", "1:file:f"), settings.favoriteResults)
+        assertFalse("7946" in written)
+        assertFalse("grace@" in written)
+    }
+
+    @Test
     fun aDocumentWithOldSnapshotsIsFlaggedForRewritingUntilMigrated() {
         val old = SettingsJson.decode("""{"favoriteResults":["1:contact:k1"],"savedResults":{"1:contact:k1":{"title":"Ada","subtitle":"+44 20 7946 0102"}}}""")
         val slim = SettingsJson.decode("""{"favoriteResults":["1:contact:k1"],"savedResults":{"1:contact:k1":{"title":"Ada"}}}""")

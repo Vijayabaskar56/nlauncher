@@ -22,3 +22,9 @@ data class TagEntry(
 data class SavedResult(
     val title: String,
 )
+
+/**
+ * Whether a contact's [name] is its number or address rather than a name, as Android names a
+ * contact that has none. Such a name is never stored.
+ */
+fun isNumberOrAddress(name: String): Boolean = '@' in name || (name.any(Char::isDigit) && name.none(Char::isLetter))

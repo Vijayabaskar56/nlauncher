@@ -1,11 +1,11 @@
 package com.vijayabaskar.nlauncher.ui.tags
 
 import com.vijayabaskar.nlauncher.search.ArticleItem
-import com.vijayabaskar.nlauncher.search.ContactItem
 import com.vijayabaskar.nlauncher.search.ResultKey
 import com.vijayabaskar.nlauncher.search.ResultKind
 import com.vijayabaskar.nlauncher.search.WebsiteItem
 import com.vijayabaskar.nlauncher.settings.SavedResult
+import com.vijayabaskar.nlauncher.settings.isNumberOrAddress
 import com.vijayabaskar.nlauncher.ui.AccessResult
 import com.vijayabaskar.nlauncher.ui.AppResult
 import com.vijayabaskar.nlauncher.ui.ArticleResult
@@ -31,7 +31,7 @@ val LauncherResult.isMarkable: Boolean
  */
 fun LauncherResult.toSavedResult(): SavedResult? = when (this) {
     is AppResult, is QuickActionResult, is CommandResult, is AccessResult -> null
-    is ContactResult -> if (contact.isNamedByNumberOrAddress()) null else SavedResult(title)
+    is ContactResult -> if (isNumberOrAddress(contact.name)) null else SavedResult(title)
     else -> SavedResult(title)
 }
 
@@ -43,10 +43,4 @@ fun rowFromKey(key: ResultKey, title: String): ProviderResult? = when (key.kind)
     ResultKind.Article -> ArticleResult(ArticleItem(title = title, url = key.value, source = ""))
     ResultKind.Website -> WebsiteResult(WebsiteItem(url = key.value, title = title))
     else -> null
-}
-
-/** Android names a contact with no name by its number or address. */
-private fun ContactItem.isNamedByNumberOrAddress(): Boolean {
-    val looksLikeNumber = name.any(Char::isDigit) && name.none(Char::isLetter)
-    return looksLikeNumber || emails.any { email -> email.equals(name.trim(), ignoreCase = true) }
 }

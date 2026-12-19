@@ -182,7 +182,11 @@ class BackupFileTest {
     @Test
     fun anOldFatSnapshotInABackupIsReadAsItsNameOnly() {
         val backup = readOrFail(
-            envelope("""{"favoriteResults":["1:contact:k1"],"savedResults":{"1:contact:k1":{"title":"Ada","subtitle":"+44 20 7946 0102","uri":"content://contacts/k1"}}}"""),
+            envelope(
+                """{"favoriteResults":["1:contact:k1","1:contact:k2"],"savedResults":{""" +
+                    """"1:contact:k1":{"title":"Ada","subtitle":"+44 20 7946 0102","uri":"content://contacts/k1"},""" +
+                    """"1:contact:k2":{"title":"ben@example.com","subtitle":"ben@example.com"}}}""",
+            ),
         )
 
         val restored = SettingsJson.encode(TagMigration.migrate(backup.settings))
@@ -190,6 +194,7 @@ class BackupFileTest {
         assertEquals(mapOf("1:contact:k1" to SavedResult("Ada")), backup.settings.savedResults)
         assertFalse("7946" in restored)
         assertFalse("content://contacts" in restored)
+        assertFalse("ben@" in restored)
     }
 
     private fun envelope(settings: String): String =
