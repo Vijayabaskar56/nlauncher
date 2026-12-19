@@ -106,7 +106,11 @@ import kotlinx.coroutines.launch
 private const val AlphabetHintVisibleMs = 600L
 private val SuggestedGap = V2Spacing.suggestedGap
 private val AppIconSize = V2Spacing.appIcon
-private val SuggestionIconSize = V2Spacing.appIcon
+/** Suggested icons fill their circle; at the 24 dp glyph size they read as empty circles. */
+private val SuggestionIconSize = V2Spacing.folderCircle
+
+/** Columns in the Suggested row; the view model suggests no more than this. */
+private const val SuggestedColumns = 5
 
 /** Whether the gesture on a result row passed touch slop before lifting. */
 private class DragSlopGuard {
@@ -201,7 +205,7 @@ fun LauncherScreen(
         maxOf(systemBars.getLeft(this, LayoutDirection.Ltr), systemBars.getRight(this, LayoutDirection.Ltr)).toDp()
     }
     val bottomMargin = maxOf(imeBottom, navBottom)
-    val bottomPadding = if (imeBottom > 0.dp) V2Spacing.cardGap else 0.dp
+    val bottomPadding = if (imeBottom > 0.dp) V2Spacing.searchPillGap else 0.dp
     val pillMode = when {
         query.isNotEmpty() -> V2AskPillMode.Typing
         imeBottom > 0.dp -> V2AskPillMode.Idle
@@ -380,7 +384,8 @@ private fun ColumnScope.BlankQueryContent(
                 }
             }
             ResultSectionKind.Suggested -> {
-                if (section.results.isNotEmpty()) {
+                val suggestedApps = section.results.filterIsInstance<AppResult>()
+                if (suggestedApps.isNotEmpty()) {
                     V2SectionLabelRow(
                         title = stringResource(R.string.launcher_section_suggested),
                         drawnTitle = stringResource(R.string.launcher_section_suggested_now),
@@ -388,7 +393,7 @@ private fun ColumnScope.BlankQueryContent(
                     )
                     Spacer(Modifier.height(SuggestedGap))
                     ProductionSuggestedRow(
-                        results = section.results,
+                        apps = suggestedApps,
                         icons = icons,
                         iconStyleKey = iconStyleKey,
                         onLaunch = onLaunch,
@@ -552,9 +557,13 @@ private fun ColumnScope.TypedQueryContent(
     }
 }
 
+/**
+ * The Suggested row: up to [SuggestedColumns] app icons, each filling its circle, laid out as
+ * fixed columns from the start so two suggestions sit together rather than at either edge.
+ */
 @Composable
 private fun ProductionSuggestedRow(
-    results: List<LauncherResult>,
+    apps: List<AppResult>,
     icons: RowIcons,
     iconStyleKey: Any?,
     onLaunch: (LauncherResult) -> Unit,
@@ -567,31 +576,36 @@ private fun ProductionSuggestedRow(
             .fillMaxWidth()
             .height(V2Spacing.quickActionsHeight)
             .padding(horizontal = V2Spacing.quickActionInset),
-        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        results.filterIsInstance<AppResult>().forEach { appResult ->
+        apps.take(SuggestedColumns).forEach { appResult ->
             val enterModifier = if (enter != null) {
                 val enterKey = "$enterNamespace-${appResult.id}"
                 Modifier.v2ListEnter(index = enter.indexFor(enterKey), state = enter.stateFor(enterKey))
             } else {
                 Modifier
             }
-            V2AppCircle(
-                modifier = enterModifier,
-                label = appResult.app.label,
-                surface = V2AppCircleSurface.Glass,
-                icon = {
-                    AsyncIcon(
-                        key = Pair(appResult.id, iconStyleKey),
-                        size = SuggestionIconSize,
-                        load = { sizePx -> icons.load(appResult, sizePx) },
-                        cached = { sizePx -> icons.cached(appResult, sizePx) },
-                        lastShown = { icons.lastShown(appResult) },
-                        placeholder = { V2Icon(V2Glyphs.Grid, V2Spacing.leadingGlyph, colors.text) },
-                    )
-                },
-                onClick = { onLaunch(appResult) },
-            )
+            Box(modifier = Modifier.weight(1f).then(enterModifier), contentAlignment = Alignment.TopCenter) {
+                V2AppCircle(
+                    label = appResult.app.label,
+                    surface = V2AppCircleSurface.Glass,
+                    size = SuggestionIconSize,
+                    iconSize = SuggestionIconSize,
+                    icon = {
+                        AsyncIcon(
+                            key = Pair(appResult.id, iconStyleKey),
+                            size = SuggestionIconSize,
+                            load = { sizePx -> icons.load(appResult, sizePx) },
+                            cached = { sizePx -> icons.cached(appResult, sizePx) },
+                            lastShown = { icons.lastShown(appResult) },
+                            placeholder = { V2Icon(V2Glyphs.Grid, V2Spacing.leadingGlyph, colors.text) },
+                        )
+                    },
+                    onClick = { onLaunch(appResult) },
+                )
+            }
+        }
+        repeat(SuggestedColumns - apps.size.coerceAtMost(SuggestedColumns)) {
+            Spacer(Modifier.weight(1f))
         }
     }
 }

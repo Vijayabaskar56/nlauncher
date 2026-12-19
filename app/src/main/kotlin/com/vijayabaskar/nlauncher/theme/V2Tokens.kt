@@ -81,6 +81,14 @@ object V2Spacing {
     val appCircle = HomeMetrics.baseIcon
 
     val askPillHeight = 60.dp
+
+    // The Search surfaces' denser chrome: a lower pill, plain icon buttons, tighter margins.
+    val askPillCompactHeight = 52.dp
+    val askPillCompactPaddingStart = 16.dp
+    val askPillCompactContentGap = 10.dp
+    val askPillCompactGlyph = 20.dp
+    val searchMargin = 12.dp
+    val searchPillGap = 6.dp
     val resultRowHeight = 56.dp
     val resultRowPaddingStart = 8.dp
     val resultRowPaddingEnd = 14.dp

@@ -122,7 +122,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
-private val ListMargin = V2Spacing.pageMargin
+private val ListMargin = V2Spacing.searchMargin
 private val StatusInsetDefault = V2Spacing.statusBarHeight
 
 /**
@@ -145,7 +145,7 @@ internal fun SearchSurfaceV2(
     enterContentDescription: String? = null,
     topInset: Dp = StatusInsetDefault,
     bottomMargin: Dp = 0.dp,
-    bottomPadding: Dp = V2Spacing.cardGap,
+    bottomPadding: Dp = V2Spacing.searchPillGap,
     railWidth: Dp = 0.dp,
     horizontalInset: Dp = 0.dp,
     autoScrollKey: Any? = null,
@@ -217,7 +217,7 @@ internal fun SearchSurfaceV2(
                         }
                     }
                 }
-                Spacer(Modifier.height(V2Spacing.searchGap))
+                Spacer(Modifier.height(V2Spacing.searchPillGap))
                 V2AskPill(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -233,6 +233,7 @@ internal fun SearchSurfaceV2(
                     onGo = onGo,
                     fieldModifier = fieldModifier,
                     enterContentDescription = enterContentDescription,
+                    compact = true,
                 )
                 Spacer(Modifier.height(bottomPadding))
             }
@@ -349,7 +350,7 @@ internal fun AllAppsSurfaceV2(
                         Box(modifier = Modifier.align(Alignment.CenterEnd)) { rail() }
                     }
                 }
-                Spacer(Modifier.height(V2Spacing.searchGap))
+                Spacer(Modifier.height(V2Spacing.searchPillGap))
                 V2AskPill(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -362,6 +363,7 @@ internal fun AllAppsSurfaceV2(
                     onOverflowAnchor = { anchor -> overflowAnchor = anchor },
                     onPillClick = onPillClick,
                     fieldModifier = fieldModifier,
+                    compact = true,
                 )
             }
             if (bottomBar != null) {
@@ -996,7 +998,7 @@ internal fun SearchTagsScreenV2(
         maxOf(systemBars.getLeft(this, LayoutDirection.Ltr), systemBars.getRight(this, LayoutDirection.Ltr)).toDp()
     }
     val bottomMargin = maxOf(imeBottom, navBottom)
-    val bottomPadding = if (imeBottom > 0.dp) V2Spacing.cardGap else 0.dp
+    val bottomPadding = if (imeBottom > 0.dp) V2Spacing.searchPillGap else 0.dp
     val focusRequester = remember { FocusRequester() }
     val view = LocalView.current
     val window = LocalActivity.current?.window
