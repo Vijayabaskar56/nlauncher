@@ -13,7 +13,7 @@ class WidgetReconcilerTest {
         stored: List<PlacedWidget>,
         hostIds: Set<Int>,
         boundProviders: Map<Int, String> = emptyMap(),
-        installedProviders: Set<String> = emptySet(),
+        installedProviders: Set<String>? = emptySet(),
         pendingIds: Set<Int> = emptySet(),
     ) = reconcileWidgets(
         stored = stored,
@@ -58,16 +58,94 @@ class WidgetReconcilerTest {
     }
 
     @Test
-    fun `a widget whose provider was uninstalled is dropped and its id freed`() {
+    fun `a widget whose provider was uninstalled is dropped`() {
+        // Uninstalling a provider deletes its widget ids from the host, so the stored id is gone.
+        val plan = reconcile(
+            stored = listOf(clock, notes),
+            hostIds = setOf(2),
+            boundProviders = mapOf(2 to notes.provider),
+            installedProviders = setOf(notes.provider),
+        )
+        assertEquals(setOf(1), plan.toDrop)
+        assertEquals(emptySet<Int>(), plan.idsToDelete)
+        assertEquals(true, plan.changesList)
+    }
+
+    @Test
+    fun `a stored id the host still holds but cannot describe is kept, never dropped or freed`() {
+        // getAppWidgetInfo returned null or threw for id 1, and its provider was not listed.
         val plan = reconcile(
             stored = listOf(clock, notes),
             hostIds = setOf(1, 2),
             boundProviders = mapOf(2 to notes.provider),
             installedProviders = setOf(notes.provider),
         )
+        assertEquals(emptySet<Int>(), plan.toDrop)
+        assertEquals(emptySet<Int>(), plan.idsToDelete)
+        assertEquals(emptyList<PlacedWidget>(), plan.toRebind)
+        assertEquals(setOf(1), plan.deferred)
+        assertEquals(false, plan.changesList)
+    }
+
+    @Test
+    fun `providers that could not be listed drop nothing`() {
+        val plan = reconcile(stored = listOf(clock, notes), hostIds = emptySet(), installedProviders = null)
+        assertEquals(emptySet<Int>(), plan.toDrop)
+        assertEquals(emptyList<PlacedWidget>(), plan.toRebind)
+        assertEquals(setOf(1, 2), plan.deferred)
+        assertEquals(false, plan.changesList)
+    }
+
+    @Test
+    fun `a stored id is never freed before its replacement binds`() {
+        val stored = listOf(clock, notes)
+        val host = HostWidgets(
+            hostIds = setOf(1, 2),
+            boundProviders = mapOf(1 to notes.provider, 2 to notes.provider),
+            installedProviders = setOf(clock.provider, notes.provider),
+        )
+        val plan = reconcileWidgets(stored, host, pendingIds = emptySet())
+        assertEquals(emptySet<Int>(), plan.idsToDelete)
+        assertEquals(listOf(clock), plan.toRebind)
+
+        val bound = settleRebinds(plan, host.hostIds, newIds = mapOf(1 to 11))
+        assertEquals(mapOf(1 to 11), bound.rebound)
+        assertEquals(setOf(1), bound.idsToFree)
+
+        val failed = settleRebinds(plan, host.hostIds, newIds = mapOf(1 to null))
+        assertEquals(setOf(1), failed.dropped)
+        assertEquals(setOf(1), failed.refused)
+        assertEquals(setOf(1), failed.idsToFree)
+    }
+
+    @Test
+    fun `a failed rebind of an id the host still holds keeps the widget`() {
+        val plan = reconcile(stored = listOf(clock), hostIds = setOf(1), installedProviders = setOf(clock.provider))
+        val settled = settleRebinds(plan, hostIds = setOf(1), newIds = mapOf(1 to null))
+        assertEquals(emptySet<Int>(), settled.dropped)
+        assertEquals(emptySet<Int>(), settled.idsToFree)
+    }
+
+    @Test
+    fun `a failed rebind of an id the host lost drops the widget, as the bind prompt is not shown at start`() {
+        val plan = reconcile(stored = listOf(clock), hostIds = emptySet(), installedProviders = setOf(clock.provider))
+        val settled = settleRebinds(plan, hostIds = emptySet(), newIds = mapOf(1 to null))
+        assertEquals(setOf(1), settled.dropped)
+        assertEquals(setOf(1), settled.refused)
+        assertEquals(emptySet<Int>(), settled.idsToFree)
+    }
+
+    @Test
+    fun `a dropped id the host still holds is freed with the drop`() {
+        val plan = reconcile(
+            stored = listOf(clock),
+            hostIds = setOf(1),
+            boundProviders = mapOf(1 to notes.provider),
+            installedProviders = setOf(notes.provider),
+        )
         assertEquals(setOf(1), plan.toDrop)
-        assertEquals(setOf(1), plan.idsToDelete)
-        assertEquals(true, plan.changesList)
+        assertEquals(emptySet<Int>(), plan.idsToDelete)
+        assertEquals(setOf(1), settleRebinds(plan, setOf(1), emptyMap()).idsToFree)
     }
 
     @Test
@@ -79,14 +157,16 @@ class WidgetReconcilerTest {
             installedProviders = setOf(clock.provider, notes.provider),
         )
         assertEquals(listOf(clock), plan.toRebind)
-        assertEquals(setOf(1), plan.idsToDelete)
+        assertEquals(emptySet<Int>(), plan.idsToDelete)
+        assertEquals(setOf(1), settleRebinds(plan, setOf(1), mapOf(1 to 11)).idsToFree)
     }
 
     @Test
     fun `an id the host holds but left unbound is rebound when its provider is installed`() {
         val plan = reconcile(stored = listOf(clock), hostIds = setOf(1), installedProviders = setOf(clock.provider))
         assertEquals(listOf(clock), plan.toRebind)
-        assertEquals(setOf(1), plan.idsToDelete)
+        assertEquals(emptySet<Int>(), plan.idsToDelete)
+        assertEquals(setOf(1), settleRebinds(plan, setOf(1), mapOf(1 to 11)).idsToFree)
     }
 
     @Test
@@ -127,7 +207,8 @@ class WidgetReconcilerTest {
         )
         assertEquals(listOf(clock), plan.toRebind)
         assertEquals(emptySet<Int>(), plan.toDrop)
-        assertEquals(setOf(1, 4), plan.idsToDelete)
+        assertEquals(setOf(4), plan.idsToDelete)
+        assertEquals(setOf(1), settleRebinds(plan, setOf(1, 4), mapOf(1 to 11)).idsToFree)
     }
 
     @Test

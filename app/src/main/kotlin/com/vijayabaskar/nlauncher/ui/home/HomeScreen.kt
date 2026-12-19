@@ -112,6 +112,8 @@ import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.ui.selectionIndication
 import com.vijayabaskar.nlauncher.ui.uninstallAction
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
+import com.vijayabaskar.nlauncher.widgets.WidgetLog
+import com.vijayabaskar.nlauncher.widgets.describeCells
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -565,6 +567,8 @@ fun HomeScreen(
         }
         val label = labelFor(key)
         flushUndo()
+        // Reconciling must not free the id while Undo can still bring the widget back.
+        widget?.let { placed -> widgetHost?.hold(placed.appWidgetId) }
         currentOnHomeChange { current -> HomeGrid.removing(current, key) }
         // A removed widget keeps its id until Undo can no longer bring it back.
         pendingUndo = PendingUndo(label = label, tile = tile, widget = widget, sequence = ++undoSequence[0])
@@ -573,12 +577,7 @@ fun HomeScreen(
     fun undoRemoval() {
         val pending = pendingUndo ?: return
         pendingUndo = null
-        val restored = when {
-            pending.tile != null -> HomeGrid.restoringTile(latestHome, pending.tile)
-            pending.widget != null -> HomeGrid.restoringWidget(latestHome, pending.widget)
-            else -> latestHome
-        }
-        if (restored == latestHome) {
+        if (undoOutcome(latestHome, pending) == UndoOutcome.NoRoom) {
             haptics.performHapticFeedback(HapticFeedbackType.Reject)
             pending.widget?.let { widget -> currentOnDeleteWidget(widget.appWidgetId) }
             return
@@ -1310,6 +1309,7 @@ fun HomeScreen(
                                     }
                                 },
                                 onDone = {
+                                    WidgetLog.info("edit done: ${home.widgets.describeCells()}")
                                     editing = false
                                     selectedKey = null
                                 },
