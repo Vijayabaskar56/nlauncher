@@ -1,0 +1,371 @@
+package com.vijayabaskar.nlauncher.online.http
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.IOException
+import java.net.SocketTimeoutException
+import java.time.Duration
+
+class OnlineHttpClientTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private val transport = FakeTransport()
+    private val clock = TestClock()
+    private var online = true
+    private val logged = mutableListOf<String>()
+
+    private fun client(diskCache: DiskCache? = null, memoryCache: MemoryCache = MemoryCache(1024 * 1024)) = OnlineHttpClient(
+        transport = transport,
+        network = { online },
+        userAgent = userAgentFor("1.2.3"),
+        memoryCache = memoryCache,
+        diskCache = diskCache,
+        now = { clock.instant },
+        log = { message -> logged += message },
+    )
+
+    private fun get(ttl: Duration = Duration.ofMinutes(10), disk: Boolean = false, stale: Boolean = false, maxBytes: Int = DEFAULT_MAX_BYTES) =
+        HttpGet("https://example.com/a", cacheTtl = ttl, maxBytes = maxBytes, useDiskCache = disk, staleWhenUnavailable = stale)
+
+    // Request shape
+
+    @Test
+    fun sendsTheUserAgentGzipAndTimeouts() = runTest {
+        client().get(HttpGet("https://example.com/a", Duration.ofMinutes(1), maxBytes = 1000, accept = "application/json"))
+
+        val sent = transport.requests.single()
+        assertEquals("NLauncher/1.2.3", sent.headers["User-Agent"])
+        assertEquals("gzip", sent.headers["Accept-Encoding"])
+        assertEquals("application/json", sent.headers["Accept"])
+        assertEquals(3_000, sent.connectTimeoutMillis)
+        assertEquals(5_000, sent.readTimeoutMillis)
+        assertEquals(1000, sent.maxBytes)
+    }
+
+    @Test
+    fun userAgentNamesOnlyTheAppAndVersion() {
+        assertEquals("NLauncher/0.1.0", userAgentFor("0.1.0"))
+    }
+
+    @Test
+    fun returnsTheBodyAndItsType() = runTest {
+        transport.respond = { request -> FakeTransport.ok(request, "héllo", "text/plain; charset=utf-8") }
+
+        val body = client().get(get())!!
+
+        assertEquals("héllo", body.text())
+        assertEquals("https://example.com/a", body.finalUrl)
+        assertEquals(clock.instant, body.fetchedAt)
+        assertFalse(body.isStale)
+    }
+
+    // Failures
+
+    @Test
+    fun aStatusOutside2xxIsNull() = runTest {
+        transport.respond = { request -> FakeTransport.status(request, 503) }
+
+        assertNull(client().get(get()))
+        assertEquals(listOf("Request failed: HTTP 503"), logged)
+    }
+
+    @Test
+    fun aTransportFailureIsNullAndLogsOnlyTheClass() = runTest {
+        transport.respond = { throw IOException("https://example.com/secret-query") }
+
+        assertNull(client().get(get()))
+        assertEquals(listOf("Request failed: java.io.IOException"), logged)
+    }
+
+    @Test
+    fun aSocketTimeoutIsNull() = runTest {
+        transport.respond = { throw SocketTimeoutException("Read timed out") }
+
+        assertNull(client().get(get()))
+    }
+
+    @Test
+    fun aRefusedPermissionIsNull() = runTest {
+        transport.respond = { throw SecurityException("Permission denied (missing INTERNET permission?)") }
+
+        assertNull(client().get(get()))
+    }
+
+    @Test
+    fun aRequestPastTheTotalTimeoutIsNull() = runTest {
+        transport.respond = { request ->
+            delay(TOTAL_TIMEOUT_MILLIS + 1)
+            FakeTransport.ok(request, "late")
+        }
+
+        assertNull(client().get(get()))
+    }
+
+    @Test
+    fun aRequestJustInsideTheTotalTimeoutAnswers() = runTest {
+        transport.respond = { request ->
+            delay(TOTAL_TIMEOUT_MILLIS - 1)
+            FakeTransport.ok(request, "in time")
+        }
+
+        assertEquals("in time", client().get(get())?.text())
+    }
+
+    // Offline
+
+    @Test
+    fun offlineSendsNothing() = runTest {
+        online = false
+
+        assertNull(client().get(get()))
+        assertTrue(transport.requests.isEmpty())
+    }
+
+    @Test
+    fun aNetworkCheckThatThrowsStillTriesTheRequest() = runTest {
+        val client = OnlineHttpClient(
+            transport = transport,
+            network = { throw SecurityException("no ACCESS_NETWORK_STATE") },
+            userAgent = "NLauncher/1",
+            log = {},
+        )
+
+        assertEquals("body", client.get(get())?.text())
+    }
+
+    // Memory cache
+
+    @Test
+    fun aFreshMemoryEntryAnswersWithoutARequest() = runTest {
+        val client = client()
+        client.get(get())
+        clock.advance(Duration.ofMinutes(9))
+
+        assertEquals("body", client.get(get())?.text())
+        assertEquals(1, transport.requests.size)
+    }
+
+    @Test
+    fun anExpiredMemoryEntryIsFetchedAgain() = runTest {
+        val client = client()
+        client.get(get())
+        clock.advance(Duration.ofMinutes(10))
+
+        client.get(get())
+
+        assertEquals(2, transport.requests.size)
+    }
+
+    @Test
+    fun eachReadAppliesItsOwnTtl() = runTest {
+        val client = client()
+        client.get(get(ttl = Duration.ofHours(1)))
+        clock.advance(Duration.ofMinutes(5))
+
+        client.get(get(ttl = Duration.ofMinutes(1)))
+
+        assertEquals(2, transport.requests.size)
+    }
+
+    @Test
+    fun aDifferentCapIsADifferentEntry() = runTest {
+        val client = client()
+        client.get(get(maxBytes = 64))
+
+        client.get(get(maxBytes = 1024))
+
+        assertEquals(2, transport.requests.size)
+    }
+
+    @Test
+    fun theMemoryCacheDropsTheLeastRecentlyUsedPastItsSize() {
+        val cache = MemoryCache(maxBytes = 10)
+        val entry = { text: String -> CachedResponse(text.toByteArray(), null, "u", clock.instant) }
+        cache.put("a", entry("aaaa"))
+        cache.put("b", entry("bbbb"))
+        cache.get("a")
+
+        cache.put("c", entry("cccc"))
+
+        assertEquals("aaaa", cache.get("a")?.body?.decodeToString())
+        assertNull(cache.get("b"))
+        assertEquals("cccc", cache.get("c")?.body?.decodeToString())
+    }
+
+    @Test
+    fun theMemoryCacheSkipsABodyLargerThanItself() {
+        val cache = MemoryCache(maxBytes = 3)
+
+        cache.put("a", CachedResponse("abcd".toByteArray(), null, "u", clock.instant))
+
+        assertNull(cache.get("a"))
+    }
+
+    // Disk cache
+
+    @Test
+    fun aFreshDiskEntryOutlivesTheProcess() = runTest {
+        val directory = folder.newFolder("online")
+        client(DiskCache(directory, 1024 * 1024)).get(get(disk = true))
+
+        val restarted = client(DiskCache(directory, 1024 * 1024))
+        clock.advance(Duration.ofMinutes(5))
+
+        assertEquals("body", restarted.get(get(disk = true))?.text())
+        assertEquals(1, transport.requests.size)
+    }
+
+    @Test
+    fun theDiskIsUsedOnlyWhenTheRequestAsks() = runTest {
+        val directory = folder.newFolder("online")
+        client(DiskCache(directory, 1024 * 1024)).get(get(disk = false))
+
+        assertTrue(directory.listFiles().orEmpty().isEmpty())
+    }
+
+    @Test
+    fun diskFileNamesHoldNoAddress() = runTest {
+        val directory = folder.newFolder("online")
+        client(DiskCache(directory, 1024 * 1024)).get(get(disk = true))
+
+        val name = directory.listFiles()!!.single().name
+        assertFalse(name.contains("example"))
+        assertTrue(name.matches(Regex("[0-9a-f]{64}")))
+    }
+
+    @Test
+    fun anExpiredDiskEntryIsKeptForStaleUse() = runTest {
+        val directory = folder.newFolder("online")
+        client(DiskCache(directory, 1024 * 1024)).get(get(disk = true, stale = true))
+        clock.advance(Duration.ofDays(3))
+        online = false
+
+        val body = client(DiskCache(directory, 1024 * 1024)).get(get(disk = true, stale = true))!!
+
+        assertEquals("body", body.text())
+        assertTrue(body.isStale)
+    }
+
+    @Test
+    fun aFailedRefreshServesStaleWhenAllowed() = runTest {
+        val client = client(DiskCache(folder.newFolder("online"), 1024 * 1024))
+        client.get(get(disk = true, stale = true))
+        clock.advance(Duration.ofHours(1))
+        transport.respond = { throw IOException() }
+
+        val body = client.get(get(disk = true, stale = true))!!
+
+        assertTrue(body.isStale)
+        assertEquals(2, transport.requests.size)
+    }
+
+    @Test
+    fun aFailedRefreshIsNullWhenStaleIsNotAllowed() = runTest {
+        val client = client()
+        client.get(get())
+        clock.advance(Duration.ofHours(1))
+        transport.respond = { throw IOException() }
+
+        assertNull(client.get(get()))
+    }
+
+    @Test
+    fun theDiskCacheDropsTheOldestPastItsSize() {
+        val directory = folder.newFolder("online")
+        val cache = DiskCache(directory, maxBytes = 300)
+        val entry = CachedResponse(ByteArray(100), null, "u", clock.instant)
+        cache.put("a", entry)
+        directory.listFiles()!!.single().setLastModified(1_000)
+        cache.put("b", entry)
+        directory.listFiles()!!.first { file -> file.lastModified() != 1_000L }.setLastModified(2_000)
+
+        cache.put("c", entry)
+
+        assertNull(cache.get("a"))
+        assertTrue(cache.get("b") != null)
+        assertTrue(cache.get("c") != null)
+    }
+
+    @Test
+    fun aCorruptDiskEntryReadsAsMissing() {
+        val directory = folder.newFolder("online")
+        val cache = DiskCache(directory, 1024)
+        cache.put("a", CachedResponse("x".toByteArray(), "text/plain", "u", clock.instant))
+        directory.listFiles()!!.single().writeBytes(byteArrayOf(1, 2, 3))
+
+        assertNull(cache.get("a"))
+    }
+
+    @Test
+    fun aDiskEntryKeepsEveryField() {
+        val cache = DiskCache(folder.newFolder("online"), 1024)
+        cache.put("a", CachedResponse("x".toByteArray(), "text/html", "https://b", clock.instant, truncated = true))
+
+        val read = cache.get("a")!!
+
+        assertEquals("x", read.body.decodeToString())
+        assertEquals("text/html", read.contentType)
+        assertEquals("https://b", read.finalUrl)
+        assertEquals(clock.instant, read.fetchedAt)
+        assertTrue(read.truncated)
+    }
+
+    // Cancellation
+
+    @Test
+    fun cancellingTheCallerCancelsTheTransport() = runTest {
+        val started = CompletableDeferred<Unit>()
+        val cancelled = CompletableDeferred<Unit>()
+        transport.respond = {
+            started.complete(Unit)
+            try {
+                awaitCancellation()
+            } finally {
+                cancelled.complete(Unit)
+            }
+        }
+
+        val job = launch { client().get(get()) }
+        started.await()
+        job.cancel()
+        runCurrent()
+
+        assertTrue(cancelled.isCompleted)
+        assertTrue(job.isCancelled)
+    }
+
+    @Test
+    fun aDisconnectFailureAfterCancelEndsAsCancelledNotLogged() = runTest {
+        val started = CompletableDeferred<Unit>()
+        transport.respond = {
+            started.complete(Unit)
+            try {
+                awaitCancellation()
+            } finally {
+                @Suppress("ThrowFromFinallyBlock")
+                throw IOException("Socket closed")
+            }
+        }
+
+        val job = launch { client().get(get()) }
+        started.await()
+        job.cancel()
+        advanceTimeBy(1)
+
+        assertTrue(job.isCancelled)
+        assertTrue(logged.isEmpty())
+    }
+}
