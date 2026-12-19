@@ -338,7 +338,26 @@ First samples, from the dark-mode captures in `docs/reference/nothing-os/` (540 
 | Active / on state | `#FFFFFF` (white thumb and fill, no red) | accent `#EB2A32` |
 | Home folder and widget plates | translucent dark over the wallpaper, about `#1E1515` on red | glass `#FFFFFF` at 11% |
 
-Text greys, dividers and light mode still need full-resolution captures.
+Full-resolution samples (1260 x 2800, 3 px/dp) and where the tokens landed. Greys move a step off
+the sample only where the sample misses 4.5:1 on a surface text is drawn on.
+
+| Token | Nothing OS dark / light | Ours dark / light |
+|---|---|---|
+| bg | `#000000` / `#F1F1F1` | same |
+| tile (card, QS tile, search pill) | `#1B1B1B` / `#FCFCFC` | same |
+| tile-2 (plate on a card) | `#303030` / `#F1F1F1`-`#E2E2E2` | `#303030` / `#EAEAEA` |
+| text | `#F1F1F1` / `#1B1B1B` | same |
+| text-2 (subtitle, section label) | `#919191` / `#777777` | `#999999` / `#666666` |
+| divider | 1 dp cut of the page ground; vertical `#474747` / `#C6C6C6` | 1 dp cut; line `#FFFFFF` 19% / `#000000` 22% |
+| switch on | track `#F2F2F2`, thumb `#121212` / track `#1C1C1C`, thumb `#FCFCFC` | inverse track, on-inverse thumb |
+| switch off | track `#929292`, same thumb | `controlOff` `#929292` |
+| Home icon circle | opaque `#1E1515` | glass `#1B1B1B` at 88% |
+| accent | red only for destructive and error | `#F33A42` / `#C4141B`; badges, rail and mono icons off red |
+
+Geometry: group corners 16 dp, QS tiles and Home plates about 18, margin 12, 14 between groups,
+rows 52 dp (73 with a subtitle), search pill 56, switch 40 x 28 with a 24 dp thumb. Type: row titles
+cap 13 dp (18 sp), subtitles and section labels cap 10 dp (14 sp), dot titles cap 25 dp on the main
+page and 22 dp on subpages. Nothing's Home follows light mode (white circles); ours stays dark.
 
 ### Process rules from the owner
 

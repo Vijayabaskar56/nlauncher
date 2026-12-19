@@ -136,17 +136,17 @@ data class LauncherShadow(
 
 @Immutable
 data class LauncherShapes(
-    /** Widget tile and folder: 32 dp. */
+    /** Widget tile and folder: 18 dp. */
     val widget: CornerBasedShape,
-    /** Card and square widget: 28 dp. */
+    /** Card and square widget: 18 dp. */
     val card: CornerBasedShape,
-    /** Draft bubble inside an action card: 20 dp. */
+    /** Draft bubble inside an action card: 14 dp. */
     val bubble: CornerBasedShape,
-    /** Brief, settings group, picker plate: 24 dp. */
+    /** Brief, settings group, picker plate: 16 dp. */
     val group: CornerBasedShape,
     /** Legacy panel shape: the settings group radius. */
     val panel: CornerBasedShape,
-    /** Result row and row container: 18 dp. */
+    /** Result row and row container: 12 dp. */
     val row: CornerBasedShape,
     /** Key: 8 dp. */
     val key: CornerBasedShape,
@@ -156,7 +156,7 @@ data class LauncherShapes(
     val field: CornerBasedShape,
     /** Chips and small buttons: a pill. */
     val chip: CornerBasedShape,
-    /** Bottom sheets and the open folder, rounded at the top only. */
+    /** Bottom sheets and the open folder, rounded 24 dp at the top only. */
     val sheet: CornerBasedShape,
     /** Fully rounded ends: bars, chips, 2x1 widgets, switches. Square when corners are 0. */
     val pill: CornerBasedShape,
@@ -170,11 +170,11 @@ data class LauncherTypography(
     val query: TextStyle,
     /** The typed query while Enter has something to run: ui 18 medium. */
     val queryActive: TextStyle,
-    /** A result row's main line: ui 16 400. */
+    /** A result or settings row's main line: ui 18 400. */
     val title: TextStyle,
-    /** The leading line of a card or the top hit: ui 16 500. */
+    /** The leading line of a card or the top hit: ui 18 500. */
     val titleStrong: TextStyle,
-    /** A result row's second line: ui 13. */
+    /** A row's second line: ui 14. */
     val subtitle: TextStyle,
     /** A settings or menu option: ui 14. */
     val option: TextStyle,
@@ -206,19 +206,19 @@ data class LauncherTypography(
     val clockPage: TextStyle,
     /** A notification count on an icon. */
     val badge: TextStyle,
-    /** A settings page's title, in the serif: Instrument Serif 42. */
+    /** A page's title, in capitals on round dots: Doto 900 36. */
     val pageTitle: TextStyle,
-    /** A launcher page's title: Instrument Serif 40. */
+    /** A launcher page's title, in capitals on round dots: Doto 900 30. */
     val pageTitleCompact: TextStyle,
-    /** A folder or sheet title: Instrument Serif 32. */
+    /** A folder title: ui 24. */
     val folderTitle: TextStyle,
-    /** A large sheet title: Instrument Serif 38. */
+    /** A sheet or dialog title: ui 24. */
     val sheetTitle: TextStyle,
-    /** A card or widget header, in the serif: Instrument Serif 24. */
+    /** A card or widget header: ui 20. */
     val cardHeader: TextStyle,
-    /** A widget's title, in the serif: Instrument Serif 24. */
+    /** A widget's title: ui 20. */
     val widgetTitle: TextStyle,
-    /** A title in a small tile: Instrument Serif 20. */
+    /** A title in a small tile: ui 18. */
     val smallTitle: TextStyle,
     /** The "=" beside a calculator answer: Space Grotesk 40 normal. */
     val answerEquals: TextStyle,
@@ -254,7 +254,7 @@ data class LauncherTypography(
     val compactOption: TextStyle,
     /** Selected compact segmented option: ui 12 500. */
     val compactOptionSelected: TextStyle,
-    /** Board or showcase title: Instrument Serif 44. */
+    /** Board or showcase title, on round dots: Doto 900 40. */
     val displayTitle: TextStyle,
     /** A page paragraph or preview explanation: ui 14, 1.4 line height. */
     val paragraph: TextStyle,

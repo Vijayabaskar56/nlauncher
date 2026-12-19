@@ -22,9 +22,9 @@ internal const val DOT_LINE_HEIGHT_EM = 1.2f
  * that setting swaps.
  *
  * - [ui]: Space Grotesk, for everything read in a list: rows, buttons, body, the query.
- * - [serif]: Instrument Serif, titles.
+ * - [serif]: Instrument Serif. No style draws it since the Nothing OS retune; titles use [dotRound].
  * - [dot]: Doto, a dot-matrix face for figures only at weight 800: the clock, an answer's value.
- * - [dotRound]: the same Doto file with round dots, for the settings page titles.
+ * - [dotRound]: the same Doto file with round dots, for page titles.
  * - [mono]: Geist Mono, for labels, metadata, units, expressions and captions.
  */
 object LauncherFonts {
