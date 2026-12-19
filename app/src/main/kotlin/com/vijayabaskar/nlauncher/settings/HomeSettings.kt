@@ -10,6 +10,10 @@ import kotlinx.serialization.Serializable
 data class HomeSettings(
     /** The clock row at the top of page 0. */
     val showClock: Boolean = true,
+    /** How the clock row draws the time. An unknown face from a newer build reads as the default. */
+    val clockFace: ClockFace = ClockFace.DotDigital,
+    /** The next alarm beside the clock's date, while one is set. */
+    val showNextAlarm: Boolean = true,
     /** The media card row at the top of page 0. */
     val showMedia: Boolean = true,
     /** A count on an app's icon while it has notifications. Needs notification access. */
@@ -34,6 +38,19 @@ data class HomeSettings(
     companion object {
         const val MAX_PAGES = 8
     }
+}
+
+/** The faces the Home clock offers. */
+@Serializable
+enum class ClockFace {
+    /** The time in the clock's own dot digits. */
+    DotDigital,
+
+    /** A ring of minute dots with hands drawn as rows of dots. */
+    DotAnalog,
+
+    /** A large plain time in the interface face. */
+    Minimal,
 }
 
 /** The grid and icon sizing of the home pages. */

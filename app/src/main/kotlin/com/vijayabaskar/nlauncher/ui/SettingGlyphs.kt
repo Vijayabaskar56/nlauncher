@@ -183,6 +183,8 @@ internal enum class SettingRow(val page: SettingsGlyphPage) {
 
     AppLabels(SettingsGlyphPage.HomeScreen),
     Clock(SettingsGlyphPage.HomeScreen),
+    ClockFace(SettingsGlyphPage.HomeScreen),
+    NextAlarm(SettingsGlyphPage.HomeScreen),
     Columns(SettingsGlyphPage.HomeScreen),
     Rows(SettingsGlyphPage.HomeScreen),
     IconSize(SettingsGlyphPage.HomeScreen),
@@ -580,6 +582,8 @@ internal object SettingRowGlyphs {
         SettingRow.PaletteLight -> Sun
         SettingRow.AppLabels -> Caption
         SettingRow.Clock -> V2Glyphs.Clock
+        SettingRow.ClockFace -> V2Glyphs.DotMatrix
+        SettingRow.NextAlarm -> V2Glyphs.Bell
         SettingRow.Columns -> Columns
         SettingRow.Rows -> Rows
         SettingRow.IconSize -> V2Glyphs.Resize

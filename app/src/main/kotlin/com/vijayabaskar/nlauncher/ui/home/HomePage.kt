@@ -108,7 +108,12 @@ internal fun HomePage(
                         rect = CellRect(x = 0, y = row, spanX = columns, spanY = 1),
                     ) {
                         Box(modifier = Modifier.fillMaxWidth()) {
-                            HomeClock(editing = editing, editFraction = editFraction)
+                            HomeClock(
+                                face = home.clockFace,
+                                showNextAlarm = home.showNextAlarm,
+                                rowHeight = metrics.cellHeight.dp,
+                                editFraction = editFraction,
+                            )
                         }
                     },
                 )

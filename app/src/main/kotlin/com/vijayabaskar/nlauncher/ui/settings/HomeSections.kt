@@ -18,6 +18,7 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.settings.ClockFace
 import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
@@ -29,6 +30,12 @@ import kotlin.math.roundToInt
 
 /** Changes the home settings through a transform, like every other settings section. */
 internal typealias HomeChange = (transform: (HomeSettings) -> HomeSettings) -> Unit
+
+private fun clockFaceLabel(face: ClockFace): Int = when (face) {
+    ClockFace.DotDigital -> R.string.settings_home_clock_face_dot
+    ClockFace.DotAnalog -> R.string.settings_home_clock_face_analog
+    ClockFace.Minimal -> R.string.settings_home_clock_face_minimal
+}
 
 private val ColumnChoices = (HomeLayout.MIN_COLUMNS..HomeLayout.MAX_COLUMNS).toList()
 private val RowChoices = (HomeLayout.MIN_ROWS..HomeLayout.MAX_ROWS).toList()
@@ -139,6 +146,25 @@ internal fun SettingsHomeScreenPage(
                 onCheckedChange = { isOn -> onHomeChange { current -> current.copy(showClock = isOn) } },
                 leading = { SettingsRowIcon(SettingRow.Clock) },
             )
+            if (home.showClock) {
+                SettingsDivider()
+                ChoiceRow(
+                    label = stringResource(R.string.settings_home_clock_face),
+                    options = ClockFace.entries,
+                    selected = home.clockFace,
+                    optionLabel = { face -> stringResource(clockFaceLabel(face)) },
+                    onSelect = { face -> onHomeChange { current -> current.copy(clockFace = face) } },
+                    leading = { SettingsRowIcon(SettingRow.ClockFace) },
+                )
+                SettingsDivider()
+                SwitchRow(
+                    label = stringResource(R.string.settings_home_next_alarm),
+                    description = stringResource(R.string.settings_home_next_alarm_description),
+                    checked = home.showNextAlarm,
+                    onCheckedChange = { isOn -> onHomeChange { current -> current.copy(showNextAlarm = isOn) } },
+                    leading = { SettingsRowIcon(SettingRow.NextAlarm) },
+                )
+            }
         }
         Spacer(Modifier.height(V2Spacing.pageTailHome))
     }
