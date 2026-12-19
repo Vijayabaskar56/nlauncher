@@ -51,6 +51,13 @@ data class Contact(
         ?: phones.firstOrNull(ContactPhone::isPrimary)
         ?: phones.firstOrNull { phone -> phone.kind == PhoneKind.Mobile }
         ?: phones.firstOrNull()
+
+    /** Every number as saved, [primaryPhone] first, so a row's subtitle and its Call agree. */
+    val numbersPrimaryFirst: List<String>
+        get() {
+            val primary = primaryPhone ?: return emptyList()
+            return listOf(primary.number) + phones.filter { phone -> phone !== primary }.map(ContactPhone::number)
+        }
 }
 
 /**

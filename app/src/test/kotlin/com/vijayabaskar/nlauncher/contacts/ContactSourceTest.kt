@@ -12,6 +12,7 @@ import com.vijayabaskar.nlauncher.localsearch.RecordingProvider
 import com.vijayabaskar.nlauncher.localsearch.cursorOf
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -63,10 +64,10 @@ class ContactSourceTest {
         ContactSource(context.contentResolver, permissions)
 
     @Test
-    fun `contacts come back merged, ranked and with their numbers`() = runTest {
-        val contacts = source().search("ann", limit = 10)
+    fun `contacts come back merged, with their numbers`() = runTest {
+        val contacts = source().readAll().orEmpty()
 
-        assertEquals(listOf("Anna Lee", "Joanna"), contacts.map(Contact::displayName))
+        assertEquals(listOf("Anna Lee", "Joanna", "José Álvarez"), contacts.map(Contact::displayName))
         val anna = contacts.first()
         assertEquals("key7", anna.lookupKey)
         assertEquals("content://photo/7", anna.photoThumbnailUri)
@@ -77,7 +78,7 @@ class ContactSourceTest {
 
     @Test
     fun `one read covers names, nicknames, numbers and emails`() = runTest {
-        source().search("ann", limit = 10)
+        source().readAll()
 
         val query = provider.queries.single()
         assertEquals(
@@ -88,7 +89,7 @@ class ContactSourceTest {
 
     @Test
     fun `a contact found by number keeps its other numbers and email`() = runTest {
-        val anna = source().search("555-0111", limit = 10).single()
+        val anna = rankContacts(source().readAll().orEmpty(), "555-0111", limit = 10).single()
 
         assertEquals(listOf("555 0100", "555 0111"), anna.phones.map(ContactPhone::number))
         assertEquals(listOf("anna@example.com"), anna.emails)
@@ -96,27 +97,21 @@ class ContactSourceTest {
 
     @Test
     fun `an accented name is found without its accents`() = runTest {
-        assertEquals(listOf("José Álvarez"), source().search("jose", limit = 10).map(Contact::displayName))
+        val found = rankContacts(source().readAll().orEmpty(), "jose", limit = 10)
+
+        assertEquals(listOf("José Álvarez"), found.map(Contact::displayName))
     }
 
     @Test
     fun `without the permission nothing is read`() = runTest {
-        val contacts = source(permissions = { false }).search("ann", limit = 10)
-
-        assertTrue(contacts.isEmpty())
+        assertNull(source(permissions = { false }).readAll())
         assertTrue(provider.queries.isEmpty())
     }
 
     @Test
-    fun `a revoked permission reads as no results`() = runTest {
+    fun `a revoked permission reads as a failed read, not an empty address book`() = runTest {
         provider.answer = { throw SecurityException("revoked") }
 
-        assertTrue(source().search("ann", limit = 10).isEmpty())
-    }
-
-    @Test
-    fun `a blank query reads nothing`() = runTest {
-        assertTrue(source().search("  ", limit = 10).isEmpty())
-        assertTrue(provider.queries.isEmpty())
+        assertNull(source().readAll())
     }
 }

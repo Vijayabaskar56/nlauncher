@@ -238,4 +238,22 @@ class ContactRulesTest {
     fun `a blank query finds nothing`() {
         assertTrue(rankContacts(listOf(contact(1, "Anna")), " ", limit = 10).isEmpty())
     }
+
+    @Test
+    fun `the number a tap calls is listed first, the rest keep their order`() {
+        val contact = assembleContacts(
+            listOf(
+                row(1, ContactDataKind.Phone, "111", phoneKind = PhoneKind.Home),
+                row(1, ContactDataKind.Phone, "222", phoneKind = PhoneKind.Work),
+                row(1, ContactDataKind.Phone, "333", phoneKind = PhoneKind.Mobile),
+            ),
+        ).single()
+
+        assertEquals(listOf("333", "111", "222"), contact.numbersPrimaryFirst)
+    }
+
+    @Test
+    fun `a contact without numbers lists none`() {
+        assertTrue(contact(1, "Anna").numbersPrimaryFirst.isEmpty())
+    }
 }
