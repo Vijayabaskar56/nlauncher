@@ -10,7 +10,11 @@
     <string name="launcher_section_suggested">Suggested</string>
     <string name="launcher_section_suggested_now">Suggested now</string>
     <string name="launcher_section_continue">Continue</string>
-    <string name="launcher_section_results_meta">%1$d matches · best at the bottom</string>
+    <plurals name="launcher_section_results_count">
+        <item quantity="one">%1$d match</item>
+        <item quantity="other">%1$d matches</item>
+    </plurals>
+    <string name="launcher_section_results_detail">best at the bottom</string>
     <string name="launcher_title_all_apps">All apps</string>
     <plurals name="launcher_all_apps_count">
         <item quantity="one">%1$d app</item>

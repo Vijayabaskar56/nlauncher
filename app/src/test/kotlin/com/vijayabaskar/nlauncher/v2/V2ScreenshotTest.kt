@@ -431,6 +431,44 @@ class V2ScreenshotTest {
     }
 
     @Test
+    fun searchResultsProductionLightWallpaper() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-results-production",
+            wallpaper = true,
+            blurredWallpaper = true,
+            lightWallpaper = true,
+        ) {
+            SearchResultsProductionFixture()
+        }
+    }
+
+    @Test
+    fun searchOneResultProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-one-result-production",
+            wallpaper = true,
+            blurredWallpaper = true,
+        ) {
+            SearchResultsProductionFixture(resultCount = 1)
+        }
+    }
+
+    @Test
+    fun searchOneResultProductionLightWallpaper() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-one-result-production",
+            wallpaper = true,
+            blurredWallpaper = true,
+            lightWallpaper = true,
+        ) {
+            SearchResultsProductionFixture(resultCount = 1)
+        }
+    }
+
+    @Test
     fun searchResultsProduction() {
         V2Screenshot.capture(
             rule = composeRule,
