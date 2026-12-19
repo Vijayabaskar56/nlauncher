@@ -393,3 +393,27 @@ Phase 2 checks on the vijay emulator (`/tmp/nl-verify-p2/`): 13 of 14 checks pas
 - The cleared Search list and All apps have low-contrast subtitles on the light scrim.
 - The folder tile is bigger than the app tiles.
 - Swipe down on the Search field itself needs a long fling, because there is little room below it.
+
+### Device QA fixes
+
+- Edit mode: only the remove badge or a drop on Remove takes an item off Home. The badge's touch
+  area is 36 dp, centred on the 24 dp badge. The old 48 dp box started at the item's corner and
+  reached past the centre of a 64 dp app circle and an 82 dp folder, so a tap on the item removed it.
+- Edit chrome over the wallpaper is two-toned: the resize handles, the resize Done pill and the
+  remove badge each carry a ring in the page colour, so one tone stands out on any wallpaper.
+  Done sits above the widget, below it when there is no room, and stays on screen.
+- A 1x1 folder on Home is drawn at the app circle's size, with the group corner, so it stays a
+  rounded square and lines up with the apps beside it.
+- Search's results header: the count comes from a plurals resource and is never cut. "Best at
+  the bottom" shows only while the whole row fits; the title gives way last.
+- Home screen settings: the "Grid 4 × 5" row is gone. Columns, Rows, Icon size and App labels
+  share the Layout group. The group labels already use the secondary-text token; how faint they
+  look is the token value.
+- Settings → Widgets: each placed widget shows its size and its row and column, so two widgets
+  from one app are told apart.
+- Settings, its pages and Search's panel switches use the springs Search opens and closes on
+  (`backdropSpring` in, `sheetExitSpring` out, `contentSlideSpring` for slides), and snap under
+  reduced motion.
+- A pull that starts on Search directly, not through a list, closes after half the room below the
+  finger, at least 32 dp and never more than the usual fifth of the screen. The fling speed is
+  the same 700 dp/s as every other pull.
