@@ -1,0 +1,299 @@
+# Kvaesitso parity
+
+This list compares NLauncher with Kvaesitso, feature by feature, and ranks the gaps for implementation.
+The goal is every Kvaesitso feature, drawn in NLauncher's own monochrome, dot-matrix style.
+Paths below are under `app/src/main/kotlin/com/vijayabaskar/nlauncher/` unless they start with `app/`.
+
+Kvaesitso (`~/work/references/Kvaesitso`) is GPL-3.0. It is a read-only reference: read it to learn
+which features exist and which Android APIs and permissions they need, then write NLauncher's code
+fresh. Copy none of its code, strings or docs.
+
+Priorities: P0 is core search-launcher value the owner asked for. P1 is strong daily value. P2 is
+polish. P3 is niche, needs an account, server or API key, or depends on a third-party app.
+
+NLauncher's manifest has no `INTERNET` permission today. Every online feature (Wikipedia, websites,
+currency rates, weather, places) needs it, plus `ACCESS_NETWORK_STATE` to skip requests offline.
+
+## User-reported bugs
+
+From three voice notes. The third had video (frames 1–12 show NLauncher, 13–16 Kvaesitso). The
+emulator repro status is filled in once it is done. Phase 2 fixes these before any parity batch,
+broken features first.
+
+### Broken or flaky (first)
+
+| # | Issue | Evidence |
+|---|---|---|
+| H | Settings changes, hidden apps and tags are flaky or broken end to end | notes 2, 3 |
+| K | Adding a second widget gets stuck or blocks something | note 2 |
+| B, 3.2 | Drag and move on Home work only sometimes; long-press and drag fight the page swiper and swipe gestures | notes 2, 3 |
+| A | Home gestures (swipe up and down, double-tap) often don't fire | note 2 |
+| 6, E | Sheets, overlays and Search don't close with a swipe down | notes 1, 2 |
+| 2 | Widget resize fails or is hard to find, on Home and in a second place | note 1 |
+| 4 | Removing an item breaks the layout, and the remove icon looks poor | note 1 |
+| 3.7 | The search results animation is linear and flaky | note 3, frames 10–11 |
+
+### Look and feel (after the parity foundations)
+
+| # | Issue | Evidence |
+|---|---|---|
+| 1, B | The Home page-indicator dots sit at the far left above the Search pill; centre them | note 3, frame 6 |
+| 3.3, G | Remove the red wallpaper tint and glow on Home, and the "fuse" effect on the clock; redesign the clock (it also clips at the left edge) | note 3, frames 4–6 |
+| 3.4 | The long-press menu should anchor near the item, like the OS popup, not float as glass pills over the list | note 3, frames 6, 11 |
+| 3.5 | The search page has too much padding around the field and buttons, and an odd button variant; tighten it after Kvaesitso's layout | note 3, frames 3, 13–16 |
+| 3.6 | Rework the "Suggested" and adjustment row; let the user resize search-page widgets | note 3, frame 9 |
+| 3 | The selection highlight on long-press or drag is too heavy | note 1 |
+| C | Replace the ring or outline drop indicator with a better one | note 2 |
+| 7 | Straight edges should be curved | note 1 |
+| D | Use real blur behind sheets, settings and folders (RenderEffect, API 31+), with a scrim fallback | note 2 |
+| F | Replace linear easing with springs and emphasized curves everywhere | notes 2, 3 |
+| I, 10, 3.1 | Settings should look like Nothing OS: grouped cards, a distinct icon per row, a dot-matrix display header, chevrons, a blurred background | notes 1–3, frames 1–2 |
+| J | Redesign the add-widget flow | note 2 |
+| 5 | "I don't want the drawer, but this one is fine" | note 1 |
+
+### Parity the owner called out by name
+
+Tags (high), a grid or list choice for the app list, hiding apps, filter chips (Favourites,
+Actions, People) with Personal and Private profile tabs (frame 14), widgets on the search page
+(frame 16: weather, clock, notes), and contacts in search. These are in the tables below.
+
+Reference screenshots of Nothing OS settings and the owner's Kvaesitso setup, taken from the
+owner's phone, are under `docs/reference/`.
+
+### Home, drawer, folder and blur reference: Nothing Launcher (note 4)
+
+Frames in `docs/reference/nothing-launcher/`. Kvaesitso stays the reference for search and
+features; Nothing Launcher is the reference for how Home, the drawer, folders and blur look and
+move. Write our own code and draw our own assets.
+
+- Home: circular monochrome icon tiles, large dot-matrix widgets (analog clock, weather blob),
+  a pill widget, and a folder drawn as a rounded square of small glyphs, opened in place. A dock
+  sits above a search pill.
+- The drawer opens with search focused. The app grid shows only after a swipe.
+- Moving items is smooth, and several items can be picked up and moved together. The owner
+  wants multi-select move.
+- Folders and widget detail open over a strong blur of Home (`rec-0m57s.png`) and close with an
+  ✕ button and a swipe.
+- Edit mode zooms the page out into a rounded card with a "Remove" pill on top
+  (`rec-0m72s.png`). Adopt this.
+- The owner does NOT want Nothing's long-press sheet with widget suggestions. Design our own
+  menu, anchored near the item.
+
+## Search providers
+
+| Feature | Kvaesitso | NLauncher today | Android API / permission needed | Priority | Notes |
+|---|---|---|---|---|---|
+| Apps | Yes | Have: `apps/AppRepository.kt`, `search/Search.kt` | `LauncherApps` | - | Fuzzy and folded-text match in `search/TextMatch.kt`, `search/FoldedText.kt`. |
+| App shortcuts | Yes, with a block list | Have: `apps/ShortcutRepository.kt` | `LauncherApps.getShortcuts` (default launcher) | - | No per-app block list or on/off switch. |
+| Contacts | Yes; tap can call | Missing | `ContactsContract`, `READ_CONTACTS` (runtime) | P0 | Row actions: call, message, email, open contact. |
+| Calendar events | Yes, with excluded calendars | Missing | `CalendarContract.Instances`, `READ_CALENDAR` (runtime) | P0 | Search the next and recent weeks; let the user exclude calendars. |
+| Tasks (Tasks.org) | Yes | Missing | Tasks.org content provider, `org.tasks.permission.READ_TASKS` | P3 | Only for users of one third-party app. |
+| Local files | Yes | Missing | `MediaStore.Files`; `READ_MEDIA_*` (13+) or `MANAGE_EXTERNAL_STORAGE` for all files | P0 | MediaStore covers media and downloads; documents outside it need all-files access, which Play restricts. |
+| Cloud files (Nextcloud, ownCloud) | Yes, through account login | Missing | `INTERNET`, server login, WebDAV search | P3 | Needs a user server and stored credentials. |
+| Wikipedia | Yes, optional images, custom wiki URL | Missing; only a web-search row: `commands/WebQuery.kt` | `INTERNET`; MediaWiki REST API (no key) | P0 | Online, so behind the online filter. Show summary and lead image. |
+| Websites | Yes: a query that is a site shows its preview | Partial: a link row opens it, `commands/Commands.kt` `OpenLink` | `INTERNET`; fetch page title, description, icon | P0 | Preview card for a typed domain. |
+| Web search actions | Yes, user-defined engines, import from a site | Partial: fixed engine list, `commands/WebQuery.kt` `SearchEngine` | `Intent.ACTION_VIEW` | P0 | Add user-defined templates, reorder, per-engine icon. |
+| Calculator | Yes | Have: `commands/Calculator.kt` | none | - | |
+| Unit converter | Yes, many dimensions | Have: `commands/UnitConversion.kt` | none | - | Already covers length, mass, temperature, volume, area, speed, time, data, energy. |
+| Currency conversion | Yes, daily ECB rates | Missing | `INTERNET`; ECB daily rates feed (no key), cached | P0 | Cache rates on disk; convert offline from the last fetch. |
+| Places / locations | Yes, OpenStreetMap Overpass, map preview | Missing | `INTERNET`, `ACCESS_COARSE_LOCATION`/`FINE`; Overpass API, map tiles | P1 | Results near the user; open in a maps app with a `geo:` URI. |
+| Settings pages | No | Have: `settingsearch/` | `Settings.ACTION_*` intents | - | NLauncher-only. |
+| Plugin providers (files, contacts, calendar, places, weather) | Yes, plugin SDK | Missing | Exported `ContentProvider` contract and a permission | P3 | A public API other apps must implement; large surface. |
+
+## Search actions (quick actions)
+
+| Feature | Kvaesitso | NLauncher today | Android API / permission needed | Priority | Notes |
+|---|---|---|---|---|---|
+| Call a typed number | Yes | Missing | `ACTION_DIAL` (no permission) or `ACTION_CALL` + `CALL_PHONE` | P0 | Prefer dial, which needs no permission. |
+| Message a typed number | Yes | Missing | `ACTION_SENDTO` `smsto:` | P0 | |
+| Email a typed address | Yes | Missing | `ACTION_SENDTO` `mailto:` | P0 | |
+| Add a typed number or address to contacts | Yes | Missing | `ContactsContract.Intents.Insert.ACTION` | P0 | |
+| Set an alarm for a typed time | Yes | Missing | `AlarmClock.ACTION_SET_ALARM`, `SET_ALARM` | P0 | Parse `16:30`, `4:30 pm`. |
+| Start a timer for a typed span | Yes | Missing | `AlarmClock.ACTION_SET_TIMER`, `SET_ALARM` | P0 | Parse `10 min`, `30 s`. |
+| Schedule an event for a typed date | Yes | Missing | `CalendarContract` `ACTION_INSERT` | P0 | Locale-aware date parsing. |
+| Open a typed URL | Yes | Have: `commands/Commands.kt` `OpenLink` | `ACTION_VIEW` | - | |
+| Search inside an app | Yes, experimental | Missing | `ACTION_SEARCH` to a chosen package | P1 | |
+| Custom intent action | Yes | Missing | Arbitrary `Intent` built from user fields | P2 | Power-user feature. |
+| Share the query | Yes | Missing | `ACTION_SEND` chooser | P1 | |
+| Lock private space | Yes | Missing | `UserManager.requestQuietModeEnabled` (Android 15+) | P1 | Ships with private-space support. |
+| Manage, reorder and toggle actions | Yes | Missing | none | P0 | A settings page for all actions above. |
+
+## Search behaviour, filters and ranking
+
+| Feature | Kvaesitso | NLauncher today | Android API / permission needed | Priority | Notes |
+|---|---|---|---|---|---|
+| Usage-based ranking | Yes, with a weight setting | Have: `search/UsageHistory.kt`, `usage/UsageRepository.kt` | none | - | Kvaesitso lets the user set how strongly usage counts; NLauncher has on/off only. |
+| Type filters (apps, contacts, files, ...) | Yes, filter menu and bar above keyboard | Missing | none | P1 | Needs the new providers first. |
+| Online results filter, off by default | Yes | Missing | none | P0 | Privacy gate for every online provider; part of the foundation batch. |
+| Default filter set and customisable filter bar | Yes | Missing | none | P1 | |
+| Show hidden items in search | Yes, as a filter | Partial: hidden apps page, `ui/settings/HiddenAppsPage.kt` | none | P1 | |
+| Launch top result on Enter | Yes | Have: `ui/LauncherScreen.kt` passes `onGo` to launch the top target | none | - | Kvaesitso makes it a setting. |
+| Open keyboard on search | Yes, a setting | Have, always on | `WindowInsetsController` / IME | P2 | Add the setting. |
+| Search bar at bottom, fixed, reversed results | Yes | Missing | none | P2 | Layout options for one-handed use. |
+| Per-provider enable switches | Yes | Missing | none | P0 | Part of the foundation batch. |
+| Assist intent (long-press Home opens search) | Yes, `ACTION_ASSIST` | Missing | `android.intent.action.ASSIST` intent filter | P1 | Manifest change only, plus open on Search. |
+| Transliteration for non-Latin labels | Yes, a locale setting | Partial: `search/FoldedText.kt` folds accents | `android.icu.text.Transliterator` | P2 | |
+
+## Tags, favourites and hidden items
+
+| Feature | Kvaesitso | NLauncher today | Android API / permission needed | Priority | Notes |
+|---|---|---|---|---|---|
+| Tags on apps | Yes | Have: `ui/TagEditor.kt`, `settings/LauncherSettings.kt` `appTags` | none | - | |
+| Tags on any result (shortcut, contact, file, event, setting) | Yes | Missing; tags key on app id only | none | P0 | Move to tags keyed by a result key, with a migration from `appTags`. |
+| Tags searchable as keywords | Yes | Have: aliases in `search/Search.kt` | none | - | |
+| Tags pinned into favourites, open a tag's items | Yes | Partial: tags screen in `LauncherActivity.kt` (`SearchPanel.Tags`) | none | P0 | Pin a tag chip; tapping it lists its items. |
+| Tag manager: rename, delete, assign by drag | Yes | Partial: per-app editor only | none | P0 | |
+| Favourites (pinned items) | Yes, any result type | Partial: apps only, `favoriteApps` | none | P0 | Allow shortcuts, contacts, files and more. |
+| Frequently used row in favourites | Yes | Partial: Recent and Suggested sections, `ui/LauncherResult.kt` | none | P2 | |
+| Hide apps | Yes | Have: `hiddenApps`, `ui/settings/HiddenAppsPage.kt` | none | - | |
+| Hide any result type | Yes | Missing | none | P1 | Goes with the result-key change in the tags batch. |
+
+## Per-item customisation and icons
+
+| Feature | Kvaesitso | NLauncher today | Android API / permission needed | Priority | Notes |
+|---|---|---|---|---|---|
+| Rename an app | Yes, both names searchable | Have: `ui/AppCustomizeSheet.kt`, `AppOverride.label` | none | - | Check the original name still matches. |
+| Pick an icon from any installed pack | Yes, with search | Have: `ui/AppCustomizeSheet.kt`, `icons/PackIndex.kt` | Icon pack `appfilter.xml` | - | |
+| Customise non-app results | Yes | Missing | none | P2 | After result keys exist. |
+| Icon packs | Yes | Have: `icons/IconPackParser.kt`, `icons/PackStore.kt` | Icon pack intents in manifest | - | |
+| Themed (monochrome) icons | Yes, backported, themed packs | Have: `icons/IconPainter.kt`, themed pack grayscale map | `AdaptiveIconDrawable.getMonochrome` (13+) | - | |
+| Generated themed icon for apps without monochrome | Yes | Missing | Bitmap processing | P2 | Fits the monochrome style well. |
+| Force themed icons | Yes | Missing | none | P2 | |
+| Make legacy icons adaptive | Yes, several modes | Partial: `icons/IconGeometry.kt` fits legacy icons | none | P2 | |
+| Icon shapes | Yes, many | Have: `icons/IconShapes.kt` (5 shapes) | none | P3 | Add more only if wanted. |
+| Text and placeholder icons | Yes | Missing | none | P3 | |
+| Live calendar and clock icons | Yes | Partial: pack calendar icons, `icons/IconPackParser.kt` | none | P2 | Clock icon missing. |
+
+## Home screen, widgets and clock
+
+| Feature | Kvaesitso | NLauncher today | Android API / permission needed | Priority | Notes |
+|---|---|---|---|---|---|
+| Third-party app widgets | Yes | Have: `widgets/WidgetHost.kt`, `widgets/WidgetAdder.kt` | `AppWidgetHost`, `BIND_APPWIDGET` | - | |
+| Widget resize | Yes | Partial: app widgets resize, `ui/home/DragRules.kt` `ResizeRules`, `ui/home/HomeChrome.kt` resize handle; built-in widgets do not exist yet | `AppWidgetHostView.updateAppWidgetSize` | P0 | Built-in widgets must share it. Check against user bug reports. |
+| Widget panel | Yes: up to four scrolling widget screens, each opened by a gesture, with an edit button | Missing; widgets live on the Home grid pages | none | P1 | Could be a page outside the grid holding a column of widgets. |
+| Widget configure and reconfigure | Yes | Partial: configure on add, `widgets/WidgetAdder.kt` | `AppWidgetHost.startAppWidgetConfigureActivityForResult` | P1 | Reconfigure from the widget menu. |
+| Weather widget | Yes, compact mode, several providers | Missing | `INTERNET`, location; MET Norway API (no key, needs User-Agent) | P0 | Manual location or coarse location. |
+| Music widget | Yes, player chooser, app allow list | Partial: media card on page 0, `ui/home/MediaCard.kt`, `notifications/MediaTracker.kt` | `MediaSessionManager`, notification access | P0 | Make it a placeable, resizable widget; add allow list. |
+| Calendar widget | Yes, next 7 days, hide all-day | Missing | `CalendarContract.Instances`, `READ_CALENDAR` | P0 | Shares the calendar reader with search. |
+| Favourites widget | Yes | Missing | none | P0 | Uses the favourites list. |
+| Notes widget | Yes, Markdown, file linking, export | Missing | Storage Access Framework for linking | P1 | Start with plain notes; linking later. |
+| Clock styles | Yes, several faces and a compact layout | Partial: one clock, `ui/home/HomeClock.kt` | none | P1 | Dot-matrix faces fit the style. |
+| Clock parts: date, alarm, battery, media, favourites | Yes | Partial: date only | `AlarmManager.getNextAlarmClock`, battery broadcast | P1 | |
+| At a glance (Smartspacer) | Yes, through Smartspacer | Missing | Smartspacer SDK permission | P3 | Third-party app dependency. |
+| Dock | Yes, rows | Have: `ui/home/Dock.kt` | none | - | |
+| Folders | Not found in its UI code | Have: `ui/home/FolderOverlay.kt` | none | - | NLauncher-only. |
+| Pin shortcuts from other apps | Yes, `CONFIRM_PIN_SHORTCUT` | Missing | `LauncherApps.PinItemRequest`, intent filter | P1 | Lets apps add shortcuts and widgets to Home. |
+| Feed page (Discover, Neo-Feed) | Yes, through bridge apps | Missing | Launcher overlay AIDL, unofficial | P3 | Google feed needs an unofficial bridge app. |
+
+## Gestures and system actions
+
+| Feature | Kvaesitso | NLauncher today | Android API / permission needed | Priority | Notes |
+|---|---|---|---|---|---|
+| Swipe down, swipe up, double tap, long press | Yes | Have: `settings/HomeSettings.kt` `HomeGesture`, `ui/home/HomeGestures.kt` | none | - | |
+| Swipe left and right, Home button press | Yes | Missing | none | P1 | Left and right clash with the pager; use them at the first and last page. |
+| Actions: notifications, quick settings, lock screen, search, settings | Yes | Have: `GestureAction`, `system/LockScreenService.kt` | Accessibility `GLOBAL_ACTION_*` for lock | - | |
+| Actions: power menu, recents | Yes | Missing | `GLOBAL_ACTION_POWER_DIALOG`, `GLOBAL_ACTION_RECENTS` | P1 | The service must keep asking for no events or window content. |
+| Action: launch an app or result | Yes | Missing | none | P1 | |
+| Action: open a widget screen | Yes | Missing | none | P1 | Comes with the widget panel. |
+| Quick settings | Kvaesitso has no tile (`TileService` not found); it only has a gesture that opens the quick settings panel | Have the gesture: `GestureAction.QuickSettings` | `TileService`, `BIND_QUICK_SETTINGS_TILE` | P0 | The owner asked for "quick settings"; which feature that means is unconfirmed. Proposal, not parity: a tile that opens NLauncher search from anywhere. |
+
+## Appearance
+
+| Feature | Kvaesitso | NLauncher today | Android API / permission needed | Priority | Notes |
+|---|---|---|---|---|---|
+| Colour schemes, custom and system | Yes, Material 3 key colours | Have: `theme/Palettes.kt`, `ui/settings/PaletteEditorPage.kt`, `theme/LauncherTheme.kt` dynamic colour | `dynamicColorScheme` (12+) | - | |
+| Fonts | Yes, typography presets | Partial: `theme/LauncherFonts.kt`, `FontChoice` (3) | none | P3 | |
+| Wallpaper blur and dim | Yes | Partial: blur, `theme/WallpaperBlurEffect.kt` | `FLAG_BLUR_BEHIND` (12+) | P3 | Dim missing. |
+| Surface opacity, corner radius, borders | Yes | Partial: opacity and radius in `ThemeSettings` | none | P3 | |
+| Hide status and navigation bars | Yes | Missing | `WindowInsetsControllerCompat` | P2 | |
+| Charging animation | Yes | Missing | Battery broadcast | P3 | |
+| Grid columns, icon size, labels | Yes | Have: `HomeLayout`, `AllAppsLayout` | none | - | |
+
+## Badges and notifications
+
+| Feature | Kvaesitso | NLauncher today | Android API / permission needed | Priority | Notes |
+|---|---|---|---|---|---|
+| Notification badges | Yes | Have: `notifications/BadgeRules.kt`, `ui/home/IconBadge.kt` | Notification listener | - | |
+| Work profile badge | Yes | Have: `apps/ShortcutRepository.kt` | `UserManager` | - | |
+| Suspended app, shortcut and hidden badges | Yes | Missing | `LauncherApps` `isPackageSuspended` | P2 | |
+
+## Profiles, backup and the rest
+
+| Feature | Kvaesitso | NLauncher today | Android API / permission needed | Priority | Notes |
+|---|---|---|---|---|---|
+| Work profile apps | Yes, optional separate section | Partial: apps listed per profile, `apps/InstalledApp.kt` | `LauncherApps`, `UserManager` | P1 | Add the separate section and a pause switch. |
+| Private space | Yes | Missing | `ACCESS_HIDDEN_PROFILES` (Android 15+), `LauncherUserInfo` | P1 | Show, lock and unlock the private space. |
+| Backup and restore | Yes | Have: `backup/` | Storage Access Framework | - | |
+| Plugins | Yes, plugin SDK | Missing | Exported provider contract | P3 | See search providers. |
+| Breezy Weather integration | Yes, broadcast from that app | Missing | Broadcast receiver | P3 | Third-party app dependency. |
+| OpenWeatherMap provider | Yes | Missing | API key | P3 | Needs a user API key; MET Norway covers the default. |
+| Crash reporter, logs | Yes | Missing | none | P3 | |
+| Accessibility | Material components | Have: work in `ui/components/V2Semantics.kt` | TalkBack | - | Keep auditing. |
+
+## Batches
+
+Shared files are `ui/LauncherResult.kt`, `ui/LauncherViewModel.kt`, `LauncherActivity.kt`,
+`settings/LauncherSettings.kt`, `settings/SettingsJson.kt`, `settings/HomeSettings.kt`,
+`ui/settings/SearchSection.kt`, `system/SystemActions.kt`, `app/src/main/AndroidManifest.xml` and
+`app/src/main/res/values/strings.xml`. Batch 1 makes every structural change to them: all
+permissions and manifest entries, every setting field, and one registration list per kind. Later
+workers own new files only. Each later batch ends with one integration step, done by one worker
+after the others merge, that adds its entries to the registration lists and its strings. Batches
+run in series on the shared files; inside a batch the workers run in parallel. Write rule tests
+first, as `AGENTS.md` asks.
+
+1. **Foundation (P0, 1 worker, first).**
+   - A plain-Kotlin `search/SearchProvider.kt` interface and a provider list in
+     `ui/LauncherViewModel.kt` that later batches append to.
+   - Result kinds in `ui/LauncherResult.kt` and `ResultSectionKind` for contacts, events, files,
+     articles, websites, places and quick actions.
+   - A stable result key in `search/ResultKey.kt` for tags, favourites and hiding.
+   - A runtime-permission flow in `system/Permissions.kt` with an in-context ask row.
+   - Intent helpers in `system/SystemActions.kt` for dial, message, email, insert contact, alarm,
+     timer, insert event, share and `geo:` URIs, used by batches 2, 4 and 11.
+   - Every new setting field with defaults in `settings/LauncherSettings.kt`,
+     `settings/HomeSettings.kt` and `settings/SettingsJson.kt`: per-provider switches, online
+     filter (off by default), user web engines, result-keyed tags and favourites, quick action
+     list, built-in widget kind on `PlacedWidget`, new gesture slots and actions.
+   - Manifest: `INTERNET`, `ACCESS_NETWORK_STATE`, `READ_CONTACTS`, `READ_CALENDAR`,
+     `READ_MEDIA_IMAGES`/`VIDEO`/`AUDIO` (13+) and `READ_EXTERNAL_STORAGE` (below 13),
+     `ACCESS_COARSE_LOCATION`, `SET_ALARM`, `ACCESS_HIDDEN_PROFILES`, the `TileService`, the
+     `ASSIST` and `CONFIRM_PIN_SHORTCUT` filters. Request each only when its feature is used.
+2. **Local providers (P0, 3 workers).** Contacts in a new `contacts/` package; calendar events
+   in a new `calendar/` package (excluded calendars); files in a new `files/` package (MediaStore,
+   open through a content URI). One worker per package.
+3. **Online providers (P0, 2 workers).** Wikipedia and website previews in a new `online/`
+   package (shared HTTP client, timeouts, disk cache, behind the online filter). Currency rates
+   in `online/rates/` with the conversion in a new `commands/Currency.kt`.
+4. **Search actions (P0, 2 workers).** Classifier and actions in new `commands/QueryClassifier.kt`
+   and `commands/QuickActions.kt`. User web engines in `commands/WebQuery.kt` plus a management
+   page in a new `ui/settings/QuickActionsPage.kt`.
+5. **Tags and favourites parity (P0, 2 workers).** Migration of `appTags` and `favoriteApps` to
+   result keys in a new `settings/TagMigration.kt` (worker 1). Tag manager, pinned tag chips,
+   any-type favourites and hide-any-result in `ui/TagEditor.kt` and a new `ui/tags/` package
+   (worker 2).
+6. **Built-in widgets (P0, 3 workers; calendar widget after batch 2).** Placement and resize of
+   launcher-drawn widgets in `homegrid/` and `ui/home/WidgetItems.kt` (worker 1). Weather data
+   in a new `weather/` package (MET Norway, location, cache) with its widget (worker 2). Music,
+   calendar and favourites widgets in a new `ui/home/builtin/` package, reusing
+   `notifications/MediaTracker.kt` and `calendar/` (worker 3). Verify resize against bug reports.
+7. **Quick settings tile and gestures (P0 tile, P1 rest, 2 workers).** Tile in a new
+   `system/SearchTileService.kt` (worker 1). Gesture slots and actions in
+   `ui/home/HomeGestureRules.kt`, `ui/home/HomeGestures.kt`, `system/LockScreenService.kt` and
+   `ui/settings/GesturesSection.kt` (worker 2).
+8. **Filters and search layout (P1, 2 workers).** Type filters and default filters in a new
+   `search/Filters.kt`; filter bar and bottom search bar in `ui/components/` and `ui/SearchV2.kt`.
+9. **Profiles and pinning (P1, 2 workers).** Private space and a separate work section in
+   `apps/` and a new `ui/settings/ProfilesPage.kt`. Pin requests in a new `pinning/` package.
+10. **Clock, notes and widget panel (P1, 3 workers).** Clock faces and parts in a new
+    `ui/home/clock/` package replacing `ui/home/HomeClock.kt`. Notes in a new `notes/` package and
+    `ui/home/builtin/NotesWidget.kt`. Widget panel in a new `ui/widgetpanel/` package.
+11. **Places (P1, 1 worker).** Overpass search near the user in `online/places/`.
+12. **Icon and appearance polish (P2, 2 workers).** Generated and forced themed icons, legacy
+    icon modes and a live clock icon in `icons/`. Customise non-app results, suspended badges,
+    hide system bars and a keyboard-open setting in `ui/`.
+13. **Out of scope until the owner decides (P3).** Cloud files, plugin SDK, Smartspacer,
+    Tasks.org, feed, Breezy Weather, OpenWeatherMap, text icons, more shapes and fonts, charging
+    animation, wallpaper dim.
+
+## Decisions
