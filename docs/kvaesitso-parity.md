@@ -339,3 +339,11 @@ First samples, from the dark-mode captures in `docs/reference/nothing-os/` (540 
 | Home folder and widget plates | translucent dark over the wallpaper, about `#1E1515` on red | glass `#FFFFFF` at 11% |
 
 Text greys, dividers and light mode still need full-resolution captures.
+
+### Process rules from the owner
+
+- A UI change is done only when its screenshot looks right on the emulator and on the owner's phone: readable,
+  with clear contrast and hierarchy, no overlap, good spacing. Correct tokens alone don't prove it.
+- Every sheet, dialog and popup has an opaque surface. Blur sits over a near-opaque fill, never over raw content.
+- Per batch: run the unit-test gate, then only the e2e files that cover the change. Run the full suite once, at the end.
+- Use Claude models only: Opus for UI, design judgment, debugging and review, Sonnet for device driving.
