@@ -125,6 +125,15 @@ class QuickActionsTest {
     }
 
     @Test
+    fun aShortNumberShowsItsPillsButLeavesEnterToTheWebSearch() {
+        // A zip code or an order number is too often not something to call.
+        val offers = offered("90210")
+
+        assertEquals(QuickActionKind.Call, offers.first().action.kind)
+        assertTrue(offers.none(OfferedQuickAction::takesEnter))
+    }
+
+    @Test
     fun textLinksAndDaysNeverTakeEnter() {
         listOf("pizza near me", "example.com", "dinner tomorrow", "24 dec").forEach { query ->
             assertTrue(query, offered(query).none(OfferedQuickAction::takesEnter))

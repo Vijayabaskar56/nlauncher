@@ -1,6 +1,11 @@
 package com.vijayabaskar.nlauncher.v2
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -71,6 +76,29 @@ class QuickActionScreenshotTest {
     fun quickActionsSettingsDark() {
         V2Screenshot.capture(rule = composeRule, screen = "settings-quick-actions-dark", heightDp = SETTINGS_HEIGHT_DP) {
             QuickActionsSettingsPage(dark = true)
+        }
+    }
+
+    @Test
+    fun engineDialogLight() = engineDialog(dark = false, screen = "settings-web-engine-dialog")
+
+    @Test
+    fun engineDialogDark() = engineDialog(dark = true, screen = "settings-web-engine-dialog-dark")
+
+    /** The dialog opens in its own window, so the whole screen is captured, not the page's root. */
+    @OptIn(ExperimentalRoborazziApi::class)
+    private fun engineDialog(dark: Boolean, screen: String) {
+        composeRule.setContent { QuickActionsSettingsPage(dark = dark) }
+        composeRule.onNodeWithText("Kagi").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        captureScreenRoboImage(V2Screenshot.outputFile(screen).path)
+    }
+
+    @Test
+    @Config(qualifiers = TALL_SCREEN)
+    fun searchSettingsWithQuickActions() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-search-quick-actions-dark", heightDp = SETTINGS_HEIGHT_DP) {
+            SearchSettingsWithQuickActions(dark = true)
         }
     }
 

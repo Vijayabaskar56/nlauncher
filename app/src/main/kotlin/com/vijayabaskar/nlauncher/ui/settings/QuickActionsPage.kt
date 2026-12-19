@@ -187,7 +187,7 @@ private const val NEW_ENGINE = "new"
 /** Rows the user can arrange dim this much while the whole feature is off. */
 private const val OFF_ALPHA = 0.5f
 
-private val ArrowColumnWidth = 40.dp
+private val ArrowColumnWidth = 48.dp
 private val ArrowHeight = 26.dp
 private val ArrowGlyph = 16.dp
 
@@ -205,18 +205,15 @@ private fun ReorderableRow(
 ) {
     val moveUp = stringResource(R.string.settings_quick_actions_move_up, label)
     val moveDown = stringResource(R.string.settings_quick_actions_move_down, label)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics {
-                customActions = listOfNotNull(
-                    CustomAccessibilityAction(moveUp) { onMove(-1); true }.takeIf { canMoveUp },
-                    CustomAccessibilityAction(moveDown) { onMove(1); true }.takeIf { canMoveDown },
-                )
-            },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(modifier = Modifier.weight(1f)) { row(Modifier.fillMaxWidth()) }
+    // On the row's own node, which holds its switch or click, so TalkBack offers the moves there.
+    val moves = Modifier.semantics {
+        customActions = listOfNotNull(
+            CustomAccessibilityAction(moveUp) { onMove(-1); true }.takeIf { canMoveUp },
+            CustomAccessibilityAction(moveDown) { onMove(1); true }.takeIf { canMoveDown },
+        )
+    }
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(modifier = Modifier.weight(1f)) { row(Modifier.fillMaxWidth().then(moves)) }
         Column(modifier = Modifier.width(ArrowColumnWidth).clearAndSetSemantics {}) {
             MoveArrow(up = true, enabled = canMoveUp, onClick = { onMove(-1) })
             MoveArrow(up = false, enabled = canMoveDown, onClick = { onMove(1) })

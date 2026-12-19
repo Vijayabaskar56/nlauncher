@@ -19,6 +19,9 @@ import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.ui.AccessResult
 import com.vijayabaskar.nlauncher.ui.settings.QuickActionsSettingsContent
 import com.vijayabaskar.nlauncher.ui.settings.SettingsSectionPage
+import com.vijayabaskar.nlauncher.ui.settings.SearchSection
+import com.vijayabaskar.nlauncher.search.ProviderState
+import com.vijayabaskar.nlauncher.search.SearchProviderId
 import com.vijayabaskar.nlauncher.ui.components.V2StatusBar
 import com.vijayabaskar.nlauncher.commands.SearchEngine
 import com.vijayabaskar.nlauncher.commands.commandsFor
@@ -110,6 +113,38 @@ internal fun QuickActionsSettingsPage(dark: Boolean) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 SettingsSectionPage(title = stringResource(R.string.settings_quick_actions_title), onBack = {}) {
                     QuickActionsSettingsContent(settings = settings, onSettingsChange = {})
+                }
+            }
+        }
+    }
+}
+
+/** Settings → Search with the Quick actions row and the switch that brings the access row back. */
+@Composable
+internal fun SearchSettingsWithQuickActions(dark: Boolean) {
+    val settings = LauncherSettings()
+    NLauncherTheme(ThemeSettings(mode = if (dark) ThemeMode.Dark else ThemeMode.Light), surface = V2Surface.Page) {
+        Column(Modifier.fillMaxSize().background(LauncherTheme.colors.bg)) {
+            V2StatusBar()
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                SettingsSectionPage(title = stringResource(R.string.settings_section_search), onBack = {}) {
+                    SearchSection(
+                        searchEngine = settings.searchEngine,
+                        appListOrder = settings.appListOrder,
+                        learnFromUsage = settings.learnFromUsage,
+                        onSearchEngineChange = {},
+                        onAppListOrderChange = {},
+                        onLearnFromUsageChange = {},
+                        onClearUsageHistory = {},
+                        showTitle = false,
+                        providers = listOf(
+                            SearchProviderId.Contacts to ProviderState.NeedsAccess(RequiredAccess.Contacts),
+                            SearchProviderId.Calendar to ProviderState.Ready,
+                            SearchProviderId.Files to ProviderState.Ready,
+                        ),
+                        onOpenQuickActions = {},
+                        accessRowShown = false,
+                    )
                 }
             }
         }

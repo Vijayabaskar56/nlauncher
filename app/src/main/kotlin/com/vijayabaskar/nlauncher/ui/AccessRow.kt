@@ -34,6 +34,7 @@ import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 private val AccessRowHeight = 52.dp
 private val AccessRowGap = 10.dp
 private val AccessRowPaddingStart = 16.dp
+private val AccessRowPaddingEnd = 2.dp
 private val DismissWidth = 40.dp
 private val DismissGlyph = 16.dp
 
@@ -61,7 +62,7 @@ internal fun ProductionAccessRow(
             .heightIn(min = AccessRowHeight)
             .clip(LauncherTheme.shapes.row)
             .background(colors.glass)
-            .padding(start = AccessRowPaddingStart, end = 2.dp),
+            .padding(start = AccessRowPaddingStart, end = AccessRowPaddingEnd),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(AccessRowGap),
     ) {

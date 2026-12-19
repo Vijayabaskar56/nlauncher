@@ -92,8 +92,12 @@ private fun actionsFor(kind: QueryKind, display: String, webSearch: WebSearch?, 
     }
 }
 
+/** Fewer digits than a local number has are more often a zip or an order number; they show pills but keep Enter off them. */
+private const val MIN_ENTER_PHONE_DIGITS = 7
+
 /** A query that can only mean one thing, so its first action may run on Enter. */
 private fun QueryKind.isSpecific(): Boolean = when (this) {
-    is QueryKind.PhoneNumber, is QueryKind.EmailAddress, is QueryKind.TimeOfDay, is QueryKind.Duration, is QueryKind.Coordinates -> true
+    is QueryKind.PhoneNumber -> number.count(Char::isDigit) >= MIN_ENTER_PHONE_DIGITS
+    is QueryKind.EmailAddress, is QueryKind.TimeOfDay, is QueryKind.Duration, is QueryKind.Coordinates -> true
     is QueryKind.Link, is QueryKind.Day, is QueryKind.Text -> false
 }
