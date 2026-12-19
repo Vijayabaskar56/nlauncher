@@ -13,7 +13,8 @@ import java.util.Locale
 
 /**
  * Every tag in the user's order: the stored list, then tags found only on items, alphabetically.
- * A tag only on items is pinned, as a new one is.
+ * A tag only on items comes from before the list existed, such as one migrated from an older
+ * build, and stays pinned so its chip does not vanish. A tag made now enters the list unpinned.
  */
 fun LauncherSettings.effectiveTags(): List<TagEntry> {
     val known = tagList.mapTo(HashSet()) { entry -> entry.name.lowercase(Locale.ROOT) }
@@ -30,11 +31,14 @@ fun LauncherSettings.effectiveTags(): List<TagEntry> {
 fun LauncherSettings.taggedKeys(tag: String): List<String> =
     resultTags.filterValues { tags -> tags.any { value -> value.equals(tag, ignoreCase = true) } }.keys.toList()
 
-/** [name] added at the end of the list, pinned and with nothing tagged. Unchanged when it is blank or exists in any case. */
+/**
+ * [name] added at the end of the list, unpinned and with nothing tagged; its page has the pin.
+ * Unchanged when it is blank or exists in any case.
+ */
 fun LauncherSettings.withNewTag(name: String): LauncherSettings {
     val cleaned = cleanTags(listOf(name)).firstOrNull() ?: return this
     if (spellingOf(cleaned) != null) return this
-    return copy(tagList = tagList + TagEntry(cleaned))
+    return copy(tagList = tagList + TagEntry(cleaned, pinned = false))
 }
 
 /**
@@ -94,7 +98,7 @@ fun LauncherSettings.withItemsTagged(tag: String, items: Map<String, SavedResult
     val name = spellingOf(tag) ?: cleanTags(listOf(tag)).firstOrNull() ?: return this
     val tags = LinkedHashMap(resultTags)
     for (key in items.keys) tags[key] = cleanTags(tags[key].orEmpty() + name)
-    return copy(resultTags = tags, savedResults = savedResults + items.savedOnly())
+    return withNewTagsListed(listOf(name)).copy(resultTags = tags, savedResults = savedResults + items.savedOnly())
 }
 
 /** [key] no longer tagged [tag]; untagged when that was its last. */
@@ -107,7 +111,7 @@ fun LauncherSettings.withoutItemInTag(tag: String, key: String): LauncherSetting
 fun LauncherSettings.withItemTags(key: String, tags: List<String>, saved: SavedResult?): LauncherSettings {
     val cleaned = cleanTags(tags)
     if (cleaned.isEmpty()) return copy(resultTags = resultTags - key)
-    return copy(resultTags = resultTags + (key to cleaned), savedResults = savedResults.with(key, saved))
+    return withNewTagsListed(cleaned).copy(resultTags = resultTags + (key to cleaned), savedResults = savedResults.with(key, saved))
 }
 
 fun LauncherSettings.tagsOf(key: String): List<String> = resultTags[key].orEmpty()
@@ -144,6 +148,13 @@ fun LauncherSettings.withHidden(key: ResultKey, isHidden: Boolean, saved: SavedR
     key.kind == ResultKind.App -> copy(hiddenApps = if (isHidden) hiddenApps + key.value else hiddenApps - key.value)
     isHidden -> copy(hiddenResults = hiddenResults + key.serialized, savedResults = savedResults.with(key.serialized, saved))
     else -> copy(hiddenResults = hiddenResults - key.serialized)
+}
+
+/** Each of [names] no tag has yet, added to the end of the list unpinned, as [withNewTag] adds one. */
+private fun LauncherSettings.withNewTagsListed(names: List<String>): LauncherSettings {
+    val known = effectiveTags().mapTo(HashSet()) { entry -> entry.name.lowercase(Locale.ROOT) }
+    val added = names.filter { name -> known.add(name.lowercase(Locale.ROOT)) }.map { name -> TagEntry(name, pinned = false) }
+    return if (added.isEmpty()) this else copy(tagList = tagList + added)
 }
 
 /** The spelling [name] already has, in the list or on an item; null when no tag has it. */
