@@ -363,9 +363,10 @@ if taken. Don't boot more emulators on vijay. Stop using it if System UI hangs o
 
 ### Local providers (Batch 2)
 
-- Shared code for the three sources lives in a new `localsearch/` package: field matching, a `PermissionChecker` fun interface, and `queryOrNull`, which cancels the provider query through a `CancellationSignal` when the caller is cancelled. A revoked permission (`SecurityException`) reads as no results.
-- Matching reuses `search/FoldedText.kt` folding, with three classes: prefix of the whole field, then every word at a word start, then contained. SQL `LIKE` on the longest typed word is only a loose prefilter; the Kotlin rules decide. `LIKE` ignores only ASCII case, so a query and a stored name that differ in accents ("jose" and "José") are not found.
-- Contacts: one prefilter read of `ContactsContract.Data` collects up to 200 contact ids. A second read loads every name, nickname, number and email row of those contacts, so each result carries all its numbers.
+- Shared code for the three sources lives in a new `localsearch/` package: field matching, a `PermissionChecker` fun interface, and `queryOrNull`, which cancels the provider query through a `CancellationSignal` when the caller is cancelled. Any provider failure, including a revoked permission, reads as no results and logs only the exception class.
+- Matching reuses `search/FoldedText.kt` folding, with three classes: prefix of the whole field, then every word at a word start, then contained.
+- Calendar and files prefilter in SQL with `LIKE` on the longest typed word, and the Kotlin rules decide. `LIKE` ignores only ASCII case, so a title or file name that differs from the query in accents ("cafe" and "Café") is not found.
+- Contacts: each search reads every name, nickname, number and email row of `ContactsContract.Data` with no SQL filter, and the rules match them. That finds accented names and formatted numbers, and keeps every number on a result. Its cost on a large address book is not yet measured on a device.
 - Contacts ranking: match class first. On equal class, name beats nickname, which beats number, which beats email; then alphabetical. Emails match only on the part before the `@`.
 - Contact numbers: a query of digits and phone formatting matches numbers by their digits once it has 3 or more digits. A number saved twice is deduped by the digits of its normalized form. The primary number is the user's default, then a primary, then a mobile, then the first.
 - Calendar: `CalendarContract.Instances` from 7 days back to 90 days ahead, at most 500 instances, only visible calendars, with excluded calendar ids applied in SQL and again in the rules.

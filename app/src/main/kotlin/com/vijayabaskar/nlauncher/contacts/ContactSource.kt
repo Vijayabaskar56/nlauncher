@@ -10,11 +10,9 @@ import android.provider.ContactsContract.CommonDataKinds.Nickname
 import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.ContactsContract.CommonDataKinds.StructuredName
 import android.provider.ContactsContract.Data
-import com.vijayabaskar.nlauncher.localsearch.LIKE_ESCAPE_CLAUSE
 import com.vijayabaskar.nlauncher.localsearch.LocalQuery
 import com.vijayabaskar.nlauncher.localsearch.PermissionChecker
 import com.vijayabaskar.nlauncher.localsearch.intOrNull
-import com.vijayabaskar.nlauncher.localsearch.likeContains
 import com.vijayabaskar.nlauncher.localsearch.longOrNull
 import com.vijayabaskar.nlauncher.localsearch.queryOrNull
 import com.vijayabaskar.nlauncher.localsearch.stringOrNull
@@ -25,12 +23,12 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 /**
- * At most this many contacts are read for one query. The store's `LIKE` prefilter is loose, so a
- * one-letter query can match nearly everyone; the cap bounds the second read.
+ * Searches the address book. Returns nothing until the user grants `READ_CONTACTS`; it never asks.
+ *
+ * Each search reads every name, nickname, number and email row and lets [rankContacts] decide.
+ * A SQL `LIKE` prefilter would miss accented names ("jose" for "José") and numbers saved with
+ * formatting, and a capped prefilter would drop real matches before ranking.
  */
-private const val MAX_CANDIDATE_CONTACTS = 200
-
-/** Searches the address book. Returns nothing until the user grants `READ_CONTACTS`; it never asks. */
 class ContactSource(
     private val contentResolver: ContentResolver,
     private val permissions: PermissionChecker,
@@ -39,53 +37,17 @@ class ContactSource(
     /** The contacts [query] finds, best first, at most [limit]. See [rankContacts] for the order. */
     suspend fun search(query: String, limit: Int): List<Contact> {
         if (limit <= 0) return emptyList()
-        val localQuery = LocalQuery.of(query) ?: return emptyList()
+        if (LocalQuery.of(query) == null) return emptyList()
         if (!permissions.isGranted(Manifest.permission.READ_CONTACTS)) return emptyList()
         return withContext(ioDispatcher) {
-            val contactIds = candidateContactIds(query, localQuery)
-            if (contactIds.isEmpty()) return@withContext emptyList()
-            rankContacts(assembleContacts(dataRows(contactIds)), query, limit)
+            rankContacts(assembleContacts(dataRows()), query, limit)
         }
     }
 
-    /** Contacts whose name, nickname, email or number might match: a superset the rules narrow down. */
-    private suspend fun candidateContactIds(query: String, localQuery: LocalQuery): Set<Long> {
-        val textPattern = likeContains(localQuery.longestRawWord)
-        var selection = "${Data.DISPLAY_NAME} LIKE ? $LIKE_ESCAPE_CLAUSE" +
-            " OR (${Data.MIMETYPE} IN (?, ?) AND ${Data.DATA1} LIKE ? $LIKE_ESCAPE_CLAUSE)"
-        val selectionArgs = mutableListOf(textPattern, Nickname.CONTENT_ITEM_TYPE, Email.CONTENT_ITEM_TYPE, textPattern)
-
-        val queryDigits = if (isPhoneQuery(query)) digitsOf(query) else ""
-        if (queryDigits.length >= MIN_PHONE_QUERY_DIGITS) {
-            // "%5%5%5%" finds the digits in order whatever formatting sits between them.
-            selection += " OR (${Data.MIMETYPE} = ? AND ${Data.DATA1} LIKE ?)"
-            selectionArgs += Phone.CONTENT_ITEM_TYPE
-            selectionArgs += queryDigits.toList().joinToString(separator = "%", prefix = "%", postfix = "%")
-        }
-
-        return contentResolver.queryOrNull(
-            uri = Data.CONTENT_URI,
-            projection = arrayOf(Data.CONTACT_ID),
-            selection = selection,
-            selectionArgs = selectionArgs.toTypedArray(),
-            sortOrder = null,
-        ) { cursor ->
-            val ids = LinkedHashSet<Long>()
-            val idColumn = cursor.getColumnIndexOrThrow(Data.CONTACT_ID)
-            while (ids.size < MAX_CANDIDATE_CONTACTS && cursor.moveToNext()) {
-                currentCoroutineContext().ensureActive()
-                ids.add(cursor.getLong(idColumn))
-            }
-            ids
-        }.orEmpty()
-    }
-
-    /** Every name, nickname, number and email row of [contactIds], so each result shows all its numbers. */
-    private suspend fun dataRows(contactIds: Set<Long>): List<ContactDataRow> = contentResolver.queryOrNull(
+    private suspend fun dataRows(): List<ContactDataRow> = contentResolver.queryOrNull(
         uri = Data.CONTENT_URI,
         projection = DATA_PROJECTION,
-        // Ids are longs read back from the provider, so inlining them is safe.
-        selection = "${Data.CONTACT_ID} IN (${contactIds.joinToString()}) AND ${Data.MIMETYPE} IN (?, ?, ?, ?)",
+        selection = "${Data.MIMETYPE} IN (?, ?, ?, ?)",
         selectionArgs = arrayOf(
             StructuredName.CONTENT_ITEM_TYPE,
             Nickname.CONTENT_ITEM_TYPE,
