@@ -21,10 +21,13 @@ import com.vijayabaskar.nlauncher.apps.ShortcutRepository
 import com.vijayabaskar.nlauncher.commands.Calculation
 import com.vijayabaskar.nlauncher.commands.Command
 import com.vijayabaskar.nlauncher.commands.Conversion
+import com.vijayabaskar.nlauncher.commands.CurrencyConversion
 import com.vijayabaskar.nlauncher.commands.OpenLink
 import com.vijayabaskar.nlauncher.commands.SearchEngine
 import com.vijayabaskar.nlauncher.commands.WebSearch
+import com.vijayabaskar.nlauncher.commands.ExchangeRates
 import com.vijayabaskar.nlauncher.commands.commandsFor
+import com.vijayabaskar.nlauncher.commands.defaultCurrencyFor
 import com.vijayabaskar.nlauncher.homegrid.HomeGrid
 import com.vijayabaskar.nlauncher.homegrid.HomeResult
 import com.vijayabaskar.nlauncher.icons.IconPack
@@ -33,6 +36,7 @@ import com.vijayabaskar.nlauncher.icons.LauncherIconSource
 import com.vijayabaskar.nlauncher.search.ProviderRequest
 import com.vijayabaskar.nlauncher.search.ProviderState
 import com.vijayabaskar.nlauncher.search.SearchCandidate
+import com.vijayabaskar.nlauncher.search.SearchProviderId
 import com.vijayabaskar.nlauncher.search.providerAnswers
 import com.vijayabaskar.nlauncher.search.providerState
 import com.vijayabaskar.nlauncher.search.UsageHistory
@@ -62,6 +66,7 @@ import com.vijayabaskar.nlauncher.usage.DataStoreUsageRepository
 import com.vijayabaskar.nlauncher.usage.UsageRepository
 import com.vijayabaskar.nlauncher.widgets.WidgetLog
 import java.time.LocalDate
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.Dispatchers
@@ -72,6 +77,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -123,6 +129,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** Every source besides apps, shortcuts and settings; see `ui/SearchProviders.kt`. */
     private val providers = providerRegistry.map { registration -> registration.create(application) }
     private val resultImages = resultImageLoaders(application)
+    private val exchangeRates = OnlineServices.get(application).rates
 
     // These listen for package changes until closed, so they live exactly as long as this view model.
     private val iconSource = LauncherIconSource(application)
@@ -263,6 +270,29 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         searchCandidates(visibleApps, shortcuts, marks.tags)
     }
 
+    /** Whether currency conversions may use the ECB's rates: the currency switch, behind online results. */
+    private val currencyReady = settings
+        .map { currentSettings ->
+            val current = currentSettings ?: LauncherSettings()
+            val id = SearchProviderId.Currency
+            providerState(id, current.isProviderEnabled(id), current.onlineResults, granted = emptySet()) == ProviderState.Ready
+        }
+        .distinctUntilChanged()
+
+    /** The rates a conversion reads, or null while currency is off: rates still in memory are not used. */
+    private val ratesInUse = combine(currencyReady, exchangeRates.rates) { ready, rates -> if (ready) rates else null }
+        .distinctUntilChanged()
+
+    init {
+        // Once each time Search shows, not per keystroke; offline it loads the last rates kept on disk.
+        viewModelScope.launch {
+            combine(snapshotFlow { surface == Surface.Search }, currencyReady) { searching, ready -> searching && ready }
+                .distinctUntilChanged()
+                .filter { refreshNow -> refreshNow }
+                .collect { exchangeRates.refresh() }
+        }
+    }
+
     /** Apps, shortcuts, settings and commands: favourites, recents, suggestions and every app while nothing is typed, then the matches. */
     private val baseSections =
         combine(
@@ -270,14 +300,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             appMarks,
             candidates,
             usage.filterNotNull(),
-            combine(searchPreferences, snapshotFlow { query }) { preferences, currentQuery -> preferences to currentQuery },
-        ) { visibleApps, marks, searchable, history, preferencesAndQuery ->
-            val (preferences, currentQuery) = preferencesAndQuery
+            combine(searchPreferences, snapshotFlow { query }, ratesInUse) { preferences, currentQuery, rates ->
+                Triple(preferences, currentQuery, rates)
+            },
+        ) { visibleApps, marks, searchable, history, preferencesQueryAndRates ->
+            val (preferences, currentQuery, rates) = preferencesQueryAndRates
             val historyInUse = effectiveUsage(history, preferences.learnFromUsage)
             if (currentQuery.isBlank()) {
                 homeSections(visibleApps, marks, historyInUse, preferences.appListOrder).also { home -> drawFirstScreen(home) }
             } else {
-                matchSections(searchable, historyInUse, currentQuery, preferences.engine)
+                matchSections(searchable, historyInUse, currentQuery, preferences.engine, rates)
             }
         }
 
@@ -534,6 +566,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         when (command) {
             is Calculation -> systemActions.copy(command.answer)
             is Conversion -> systemActions.copy(command.answer)
+            is CurrencyConversion -> systemActions.copy(command.answer)
             is WebSearch -> systemActions.openLink(command.url)
             is OpenLink -> systemActions.openLink(command.url)
         }
@@ -847,9 +880,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         history: UsageHistory,
         query: String,
         defaultEngine: SearchEngine,
+        rates: ExchangeRates?,
     ): List<ResultSection> {
         val matches = search(candidates, query, history, nowMs = System.currentTimeMillis())
-        val commands = commandsFor(query, defaultEngine)
+        val commands = commandsFor(query, defaultEngine, rates, defaultCurrencyFor(Locale.getDefault()))
         return listOf(
             ResultSection(ResultSectionKind.Answer, listOfNotNull(commands.answer).map(::CommandResult)),
             ResultSection(ResultSectionKind.Results, matches.map { match -> match.item.withHighlights(match.labelHighlights) }),

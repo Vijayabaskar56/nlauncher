@@ -21,7 +21,16 @@ internal class ProviderRegistration(
  * and Settings shows its switch and permission state. Nothing is registered until a provider
  * exists, so neither Search nor Settings offers a source that finds nothing.
  */
-internal val providerRegistry: List<ProviderRegistration> = listOf()
+internal val providerRegistry: List<ProviderRegistration> = listOf(
+    ProviderRegistration(SearchProviderId.Wikipedia) { context -> WikipediaProvider(OnlineServices.get(context)) },
+    ProviderRegistration(SearchProviderId.Websites) { context -> WebsiteProvider(OnlineServices.get(context)) },
+)
+
+/**
+ * Sources that feed a command rather than a section of their own, so they run no search: currency
+ * rates answer a conversion through `commandsFor`. Settings lists their switches after the providers'.
+ */
+internal val commandSourceIds: List<SearchProviderId> = listOf(SearchProviderId.Currency)
 
 /**
  * Draws pictures for one kind of provider row, such as contact photos. Return the picture square
@@ -35,4 +44,10 @@ internal interface ResultImageLoader {
 }
 
 /** Picture loaders by result kind. A kind with none draws its glyph. A batch adds its loader with one line here. */
-internal fun resultImageLoaders(@Suppress("UNUSED_PARAMETER") context: Context): Map<ResultKind, ResultImageLoader> = emptyMap()
+internal fun resultImageLoaders(context: Context): Map<ResultKind, ResultImageLoader> {
+    val onlinePictures = OnlinePictureLoader(OnlineServices.get(context))
+    return mapOf(
+        ResultKind.Article to onlinePictures,
+        ResultKind.Website to onlinePictures,
+    )
+}

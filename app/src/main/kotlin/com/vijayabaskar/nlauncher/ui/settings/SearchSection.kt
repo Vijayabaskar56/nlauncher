@@ -24,6 +24,7 @@ import com.vijayabaskar.nlauncher.search.SearchProviderId
 import com.vijayabaskar.nlauncher.search.providerState
 import com.vijayabaskar.nlauncher.settings.LauncherSettings
 import com.vijayabaskar.nlauncher.system.Permissions
+import com.vijayabaskar.nlauncher.ui.commandSourceIds
 import com.vijayabaskar.nlauncher.ui.providerRegistry
 import com.vijayabaskar.nlauncher.ui.rememberAccessRequester
 import com.vijayabaskar.nlauncher.settings.AllAppsLayout
@@ -174,8 +175,7 @@ internal fun SearchSettingsContent(
     val permissions = remember(context) { Permissions.getInstance(context) }
     val granted by permissions.granted.collectAsState()
     val requestAccess = rememberAccessRequester()
-    val providers = providerRegistry.map { registration ->
-        val id = registration.id
+    val providers = (providerRegistry.map { registration -> registration.id } + commandSourceIds).map { id ->
         id to providerState(id, settings.isProviderEnabled(id), settings.onlineResults, granted)
     }
     SearchSection(
