@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -73,6 +74,9 @@ private fun Char.isPatternSpace(): Boolean = this == ' ' || this == '\u00A0' || 
 internal fun formatClockTime(now: ZonedDateTime, locale: Locale, is24Hour: Boolean): String =
     now.format(DateTimeFormatter.ofPattern(clockTimePattern(locale, is24Hour), locale))
 
+/** A fixed clock for screenshots; Home leaves it null and shows the live time. */
+internal val LocalPinnedClock = staticCompositionLocalOf<ClockModel?> { null }
+
 /**
  * The Home clock in the chosen [face], fitted into [rowHeight]: the time, the date and, when
  * [showNextAlarm] is on and an alarm is set, the next alarm, all in the phone's own formats.
@@ -85,6 +89,11 @@ fun HomeClock(
     modifier: Modifier = Modifier,
     editFraction: () -> Float = { 0f },
 ) {
+    val pinned = LocalPinnedClock.current
+    if (pinned != null) {
+        HomeClockFace(face, pinned, rowHeight, modifier, stringResource(R.string.home_edit_heading), editFraction)
+        return
+    }
     val context = LocalContext.current
     val locale = ConfigurationCompat.getLocales(LocalConfiguration.current)[0] ?: Locale.getDefault()
     val now = currentMinute(context)

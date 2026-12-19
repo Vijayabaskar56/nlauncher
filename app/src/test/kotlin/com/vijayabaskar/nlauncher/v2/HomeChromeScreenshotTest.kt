@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.vijayabaskar.nlauncher.settings.ClockFace
+import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.settings.ThemeMode
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -61,6 +62,17 @@ class HomeChromeScreenshotTest(private val theme: ThemeMode, private val lightWa
 
     @Test
     fun editUndo() = shot("edit-undo", interact = { removeTileForUndo(this) }) { ProductionHomeEditFixture() }
+
+    @Test
+    fun editAnalog() = shot("edit-analog", interact = { enterEditMode(this) }) { ProductionHomeEditFixture(ClockFace.DotAnalog) }
+
+    @Test
+    fun editMinimal() = shot("edit-minimal", interact = { enterEditMode(this) }) { ProductionHomeEditFixture(ClockFace.Minimal) }
+
+    @Test
+    fun denseGrid() = shot("dense") {
+        ProductionHomeFixture(ClockFace.DotDigital, HomeLayout(columns = 5, rows = 7, showLabels = true))
+    }
 
     @Test
     fun widgetResize() = shot("resize", interact = { openWidgetResize(this) }) { ProductionHomeWidgetFixture() }

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +49,8 @@ import com.vijayabaskar.nlauncher.ui.components.V2GestureBar
 import com.vijayabaskar.nlauncher.ui.components.V2StatusBar
 import com.vijayabaskar.nlauncher.ui.home.HomeIcons
 import com.vijayabaskar.nlauncher.ui.home.HomeScreen
+import com.vijayabaskar.nlauncher.ui.home.LocalPinnedClock
+import com.vijayabaskar.nlauncher.ui.home.clock.ClockModel
 import com.vijayabaskar.nlauncher.ui.home.activeGestureActions
 
 private val FolderLabels = listOf(
@@ -206,9 +209,29 @@ private fun productionHome(
 /** The app theme the production fixtures draw Home in; screenshot tests set it per run. */
 internal val LocalFixtureThemeMode = staticCompositionLocalOf { ThemeMode.Dark }
 
+/** The widest time the dot face draws, with an alarm set: the case that once clipped. */
+private val WidestClock = ClockModel(
+    time = "12:58",
+    hour = 12,
+    minute = 58,
+    shortDate = "SUN 20 DEC",
+    weekday = "Sunday",
+    dayMonth = "20 December",
+    alarm = "7:00",
+    description = "12:58, Sunday 20 December",
+)
+
+/** Ten past ten, so the analog hands stand apart. */
+private val AnalogClock = WidestClock.copy(time = "10:10", hour = 10, minute = 10, description = "10:10, Sunday 20 December")
+
 @Composable
-private fun ProductionLauncherFrame(content: @Composable () -> Unit) {
+private fun ProductionLauncherFrame(clock: ClockModel, content: @Composable () -> Unit) {
     val tone = if (LocalLightWallpaper.current) WallpaperTone.Light else WallpaperTone.Dark
+    CompositionLocalProvider(LocalPinnedClock provides clock) { HomeFrame(tone, content) }
+}
+
+@Composable
+private fun HomeFrame(tone: WallpaperTone, content: @Composable () -> Unit) {
     NLauncherHomeTheme(ThemeSettings(mode = LocalFixtureThemeMode.current), tone) {
         Box(Modifier.fillMaxSize()) {
             FixtureWallpaper()
@@ -231,7 +254,8 @@ private fun ProductionHome(
     onHomeChanged: ((HomeSettings) -> Unit)? = null,
 ) {
     var home by remember(widgets, layout, clockFace) { mutableStateOf(productionHome(widgets, layout).copy(clockFace = clockFace)) }
-    ProductionLauncherFrame {
+    val pinnedClock = if (clockFace == ClockFace.DotAnalog) AnalogClock else WidestClock
+    ProductionLauncherFrame(pinnedClock) {
         val glyph = LauncherTheme.colors.text.toArgb()
         val icons = remember(glyph) { prodIcons(glyph) }
         HomeScreen(
@@ -270,14 +294,14 @@ private fun ProductionHome(
 
 /** The shipped Home composable with realistic app data: clock, grid, dock, dots and pill. */
 @Composable
-fun ProductionHomeFixture(clockFace: ClockFace = ClockFace.DotDigital) {
-    ProductionHome(clockFace = clockFace)
+fun ProductionHomeFixture(clockFace: ClockFace = ClockFace.DotDigital, layout: HomeLayout = ProductionLayout) {
+    ProductionHome(clockFace = clockFace, layout = layout)
 }
 
 /** The shipped Home after long-pressing empty space and choosing Edit Home, with a tile selected. */
 @Composable
-fun ProductionHomeEditFixture() {
-    ProductionHome()
+fun ProductionHomeEditFixture(clockFace: ClockFace = ClockFace.DotDigital) {
+    ProductionHome(clockFace = clockFace)
 }
 
 /** The shipped Home with the app menu opened by long-pressing the dock's Maps tile. */
