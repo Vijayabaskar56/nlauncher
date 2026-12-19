@@ -26,6 +26,8 @@ data class HomeSettings(
      * The empty list is a real layout with an empty dock, not a missing one.
      */
     val tiles: List<HomeTile>? = null,
+    /** What a [GestureAction.LaunchResult] gesture opens, as `ResultKey.serialized`. */
+    val gestureTargets: Map<HomeGesture, String> = emptyMap(),
 ) {
     fun actionFor(gesture: HomeGesture): GestureAction = gestures[gesture] ?: gesture.defaultAction
 
@@ -89,7 +91,24 @@ data class HomeFolder(
     val appIds: List<String>,
 )
 
-/** One app widget on a home page. */
+/**
+ * A widget the launcher draws itself rather than hosting from another app. Stored inside
+ * [PlacedWidget.provider] as [PlacedWidget.BUILTIN_PROVIDER_PREFIX] plus [token], so the
+ * placed-widget format is unchanged and a kind a newer build added still reads as built-in.
+ */
+enum class BuiltinWidgetKind(val token: String) {
+    Weather("weather"),
+    Music("music"),
+    Calendar("calendar"),
+    Favorites("favorites"),
+    Notes("notes"),
+}
+
+/**
+ * One widget on a home page: an app widget the system hosts, or a built-in one the launcher draws.
+ * A built-in widget has a negative [appWidgetId] the launcher picks (see [nextBuiltinId]); the
+ * system never hands out a negative id, so the two never clash and every item stays keyed by id.
+ */
 @Serializable
 data class PlacedWidget(
     /** The id the system gave this widget. It is only valid while the system still holds it. */
@@ -108,11 +127,27 @@ data class PlacedWidget(
     val spanX: Int = 1,
     val spanY: Int = 1,
 ) {
+    /** True for a widget the launcher draws, even of a kind this build does not know. The system holds no id for it. */
+    val isBuiltin: Boolean get() = provider.startsWith(BUILTIN_PROVIDER_PREFIX)
+
+    /** Which built-in widget this is; null for an app widget or a built-in kind from a newer build. */
+    val builtinKind: BuiltinWidgetKind?
+        get() = if (isBuiltin) BuiltinWidgetKind.entries.firstOrNull { kind -> provider == builtinProvider(kind) } else null
+
     companion object {
         const val DEFAULT_HEIGHT_DP = 160
         const val MIN_HEIGHT_DP = 56
         const val MAX_HEIGHT_DP = 640
         const val UNPLACED = -1
+
+        /** Cannot be a flattened component name, which always holds a `/` after a package. */
+        const val BUILTIN_PROVIDER_PREFIX = "nlauncher:builtin:"
+
+        fun builtinProvider(kind: BuiltinWidgetKind): String = BUILTIN_PROVIDER_PREFIX + kind.token
+
+        /** An id for a new built-in widget: below every negative id already in [widgets]. */
+        fun nextBuiltinId(widgets: List<PlacedWidget>): Int =
+            minOf(0, widgets.minOfOrNull { widget -> widget.appWidgetId } ?: 0) - 1
     }
 }
 
@@ -130,9 +165,18 @@ enum class HomeGesture(val defaultAction: GestureAction) {
     DoubleTap(GestureAction.None),
     /** On empty space of a page. */
     LongPress(GestureAction.HomeMenu),
+    /**
+     * A swipe left on the last page, where the pager has nowhere to go. Not named `SwipeLeft`: an
+     * old build stored gestures under that name, and those must stay dropped rather than revive.
+     */
+    EdgeSwipeLeft(GestureAction.None),
+    /** A swipe right on the first page, where the pager has nowhere to go. Not `SwipeRight`, as above. */
+    EdgeSwipeRight(GestureAction.None),
+    /** The Home button pressed while Home is already showing page 0. */
+    HomeButton(GestureAction.None),
 }
 
-/** What a gesture does. Only [LockScreen] needs access the user must grant. */
+/** What a gesture does. [LockScreen], [PowerMenu] and [Recents] need access the user must grant. */
 @Serializable
 enum class GestureAction {
     None,
@@ -144,4 +188,16 @@ enum class GestureAction {
     LockScreen,
     OpenSearch,
     HomeMenu,
+
+    /** The power menu. Needs the launcher's accessibility service, like [LockScreen]. */
+    PowerMenu,
+
+    /** Recent apps. Needs the launcher's accessibility service, like [LockScreen]. */
+    Recents,
+
+    /** Opens the result stored for the gesture in [HomeSettings.gestureTargets]. */
+    LaunchResult,
+
+    /** Opens the widget panel. */
+    WidgetPanel,
 }

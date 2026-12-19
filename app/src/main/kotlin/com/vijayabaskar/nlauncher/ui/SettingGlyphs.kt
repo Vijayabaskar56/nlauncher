@@ -197,6 +197,9 @@ internal enum class SettingRow(val page: SettingsGlyphPage) {
     SwipeUp(SettingsGlyphPage.Gestures),
     DoubleTap(SettingsGlyphPage.Gestures),
     LongPress(SettingsGlyphPage.Gestures),
+    EdgeSwipeLeft(SettingsGlyphPage.Gestures),
+    EdgeSwipeRight(SettingsGlyphPage.Gestures),
+    HomeButton(SettingsGlyphPage.Gestures),
 
     AddWidget(SettingsGlyphPage.Widgets),
 
@@ -413,6 +416,32 @@ internal object SettingRowGlyphs {
         lineTo(15.5f, 7.5f)
     }
 
+    /** A fingertip drawn to the left. */
+    val SwipeLeft: ImageVector = v2Glyph("setting_swipe_left") {
+        circle(17.5f, 12f, 2.5f)
+        moveTo(15f, 12f)
+        lineTo(4f, 12f)
+        moveTo(7.5f, 8.5f)
+        lineTo(4f, 12f)
+        lineTo(7.5f, 15.5f)
+    }
+
+    /** A fingertip drawn to the right. */
+    val SwipeRight: ImageVector = v2Glyph("setting_swipe_right") {
+        circle(6.5f, 12f, 2.5f)
+        moveTo(9f, 12f)
+        lineTo(20f, 12f)
+        moveTo(16.5f, 8.5f)
+        lineTo(20f, 12f)
+        lineTo(16.5f, 15.5f)
+    }
+
+    /** A pill-shaped button with a dot: the Home button. */
+    val HomeButton: ImageVector = v2Glyph("setting_home_button") {
+        roundedRect(left = 3.5f, top = 8f, width = 17f, height = 8f, radius = 4f)
+        circle(12f, 12f, 1.5f)
+    }
+
     /** A touch with two rings: two quick taps. */
     val DoubleTap: ImageVector = v2Glyph("setting_double_tap") {
         circle(12f, 12f, 2.5f)
@@ -505,6 +534,9 @@ internal object SettingRowGlyphs {
         SettingRow.SwipeUp -> SwipeUp
         SettingRow.DoubleTap -> DoubleTap
         SettingRow.LongPress -> LongPress
+        SettingRow.EdgeSwipeLeft -> SwipeLeft
+        SettingRow.EdgeSwipeRight -> SwipeRight
+        SettingRow.HomeButton -> HomeButton
         SettingRow.AddWidget -> V2Glyphs.Plus
         SettingRow.NotificationAccess -> V2Glyphs.ShieldCheck
         SettingRow.Badges -> Badge

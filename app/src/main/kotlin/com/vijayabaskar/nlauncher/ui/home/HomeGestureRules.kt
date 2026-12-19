@@ -86,9 +86,24 @@ internal object SwipeUpRule {
 /** Android 9, the first version that lets an accessibility service lock the screen. */
 private const val LOCK_SCREEN_MIN_SDK = 28
 
+/**
+ * The gestures Home detects and Settings lists. The others are stored already, so their batch adds
+ * only the detector, and stay out until then so no setting does nothing.
+ */
+internal val readyGestures: List<HomeGesture> =
+    listOf(HomeGesture.PullDown, HomeGesture.SwipeUp, HomeGesture.DoubleTap, HomeGesture.LongPress)
+
+/** The actions that run. The rest are stored already and stay out of the picker until their batch makes them work. */
+internal val readyGestureActions: List<GestureAction> = GestureAction.entries - setOf(
+    GestureAction.PowerMenu,
+    GestureAction.Recents,
+    GestureAction.LaunchResult,
+    GestureAction.WidgetPanel,
+)
+
 /** The actions a gesture can be given on a phone running Android [sdkInt]. */
 internal fun gestureActionsOn(sdkInt: Int): List<GestureAction> =
-    GestureAction.entries.filter { action -> action != GestureAction.LockScreen || sdkInt >= LOCK_SCREEN_MIN_SDK }
+    readyGestureActions.filter { action -> action != GestureAction.LockScreen || sdkInt >= LOCK_SCREEN_MIN_SDK }
 
 /**
  * The gestures that do something on [surface], with what they do. A gesture missing here gets no
@@ -96,7 +111,7 @@ internal fun gestureActionsOn(sdkInt: Int): List<GestureAction> =
  */
 internal fun HomeSettings.activeGestureActions(surface: Surface): Map<HomeGesture, GestureAction> {
     if (surface != Surface.Home) return emptyMap()
-    return HomeGesture.entries
+    return readyGestures
         .associateWith(::actionFor)
         .filterValues { action -> action != GestureAction.None }
 }

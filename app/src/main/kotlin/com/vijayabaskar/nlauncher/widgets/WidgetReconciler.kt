@@ -31,8 +31,10 @@ data class WidgetReconciliation(
  * not hold are freed, except [pendingIds], which an add in progress owns.
  */
 fun reconcileWidgets(stored: List<PlacedWidget>, host: HostWidgets, pendingIds: Set<Int>): WidgetReconciliation {
-    val kept = stored.filter { widget -> host.boundProviders[widget.appWidgetId] == widget.provider }
-    val lost = stored - kept.toSet()
+    // The launcher draws built-in widgets itself; the system holds no id for them, so they are never lost.
+    val hosted = stored.filterNot { widget -> widget.isBuiltin }
+    val kept = hosted.filter { widget -> host.boundProviders[widget.appWidgetId] == widget.provider }
+    val lost = hosted - kept.toSet()
     val (toRebind, toDrop) = lost.partition { widget -> widget.provider in host.installedProviders }
     val keptIds = kept.map { widget -> widget.appWidgetId }.toSet()
     return WidgetReconciliation(

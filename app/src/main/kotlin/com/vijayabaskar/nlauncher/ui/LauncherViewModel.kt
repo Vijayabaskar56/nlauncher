@@ -514,6 +514,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             GestureAction.OpenSearch -> openSearch(fromTop = gesture == HomeGesture.PullDown)
             // The Home menu belongs to the Home screen's own state.
             GestureAction.HomeMenu, GestureAction.None, null -> Unit
+            // Stored already but not offered yet (see readyGestureActions); their batch makes them run.
+            GestureAction.PowerMenu, GestureAction.Recents, GestureAction.LaunchResult, GestureAction.WidgetPanel -> Unit
         }
     }
 

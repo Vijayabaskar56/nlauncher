@@ -2,6 +2,7 @@ package com.vijayabaskar.nlauncher.settings
 
 import com.vijayabaskar.nlauncher.commands.SearchEngine
 import com.vijayabaskar.nlauncher.homegrid.normalized
+import com.vijayabaskar.nlauncher.search.SearchProviderId
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
@@ -28,6 +29,14 @@ private const val WIDGETS_KEY = "widgets"
 private const val GESTURES_KEY = "gestures"
 private const val TILES_KEY = "tiles"
 private const val LAYOUT_KEY = "layout"
+private const val GESTURE_TARGETS_KEY = "gestureTargets"
+private const val SEARCH_PROVIDERS_KEY = "searchProviders"
+private const val ONLINE_RESULTS_KEY = "onlineResults"
+private const val WEB_ENGINES_KEY = "webEngines"
+private const val RESULT_TAGS_KEY = "resultTags"
+private const val FAVORITE_RESULTS_KEY = "favoriteResults"
+private const val HIDDEN_RESULTS_KEY = "hiddenResults"
+private const val QUICK_ACTIONS_KEY = "quickActions"
 
 private val appIdList = ListSerializer(String.serializer())
 
@@ -92,6 +101,26 @@ object SettingsJson {
             ?.let { element -> decodeOrNull(Boolean.serializer(), element) }
             ?: true
         val home = (root[HOME_KEY] as? JsonObject)?.let(::salvageHome) ?: HomeSettings()
+        val searchProviders = (root[SEARCH_PROVIDERS_KEY] as? JsonObject)
+            ?.mapNotNull { (provider, enabled) ->
+                val readProvider = decodeOrNull(SearchProviderId.serializer(), JsonPrimitive(provider)) ?: return@mapNotNull null
+                decodeOrNull(Boolean.serializer(), enabled)?.let { readEnabled -> readProvider to readEnabled }
+            }
+            ?.toMap()
+            .orEmpty()
+        val onlineResults = root[ONLINE_RESULTS_KEY]
+            ?.let { element -> decodeOrNull(Boolean.serializer(), element) }
+            ?: false
+        val webEngines = (root[WEB_ENGINES_KEY] as? JsonArray)
+            ?.mapNotNull { element -> decodeOrNull(WebEngine.serializer(), element) }
+            .orEmpty()
+        val resultTags = (root[RESULT_TAGS_KEY] as? JsonObject)
+            ?.mapNotNull { (key, value) -> decodeOrNull(appIdList, value)?.let { key to it } }
+            ?.toMap()
+            .orEmpty()
+        val quickActions = (root[QUICK_ACTIONS_KEY] as? JsonArray)
+            ?.mapNotNull { element -> decodeOrNull(QuickActionEntry.serializer(), element) }
+            .orEmpty()
         return LauncherSettings(
             theme = theme,
             icons = icons,
@@ -104,6 +133,13 @@ object SettingsJson {
             allAppsLayout = allAppsLayout,
             learnFromUsage = learnFromUsage,
             home = home,
+            searchProviders = searchProviders,
+            onlineResults = onlineResults,
+            webEngines = webEngines,
+            resultTags = resultTags,
+            favoriteResults = salvageStrings(root[FAVORITE_RESULTS_KEY]),
+            hiddenResults = salvageStrings(root[HIDDEN_RESULTS_KEY]).toSet(),
+            quickActions = quickActions,
         )
     }
 
@@ -125,15 +161,23 @@ object SettingsJson {
         // Kept null when the document has no tiles array, so the dock still seeds on first read.
         val tiles = (homeObject[TILES_KEY] as? JsonArray)
             ?.mapNotNull { element -> decodeOrNull(HomeTile.serializer(), element) }
+        val gestureTargets = (homeObject[GESTURE_TARGETS_KEY] as? JsonObject)
+            ?.mapNotNull { (gesture, target) ->
+                val readGesture = decodeOrNull(HomeGesture.serializer(), JsonPrimitive(gesture)) ?: return@mapNotNull null
+                decodeOrNull(String.serializer(), target)?.let { readTarget -> readGesture to readTarget }
+            }
+            ?.toMap()
+            .orEmpty()
         val layout = (homeObject[LAYOUT_KEY] as? JsonObject)
             ?.let { layoutObject -> salvageFields(layoutObject, HomeLayout.serializer()) }
             ?: HomeLayout()
-        val otherFields = JsonObject(homeObject - WIDGETS_KEY - GESTURES_KEY - TILES_KEY - LAYOUT_KEY)
+        val otherFields = JsonObject(homeObject - WIDGETS_KEY - GESTURES_KEY - TILES_KEY - LAYOUT_KEY - GESTURE_TARGETS_KEY)
         return salvageFields(otherFields, HomeSettings.serializer()).copy(
             widgets = widgets,
             gestures = gestures,
             tiles = tiles,
             layout = layout,
+            gestureTargets = gestureTargets,
         )
     }
 
@@ -144,6 +188,10 @@ object SettingsJson {
         val otherFields = JsonObject(themeObject - CUSTOM_PALETTES_KEY)
         return salvageFields(otherFields, ThemeSettings.serializer()).copy(customPalettes = palettes)
     }
+
+    /** Every string in [element] when it is an array, skipping entries that are not strings. */
+    private fun salvageStrings(element: JsonElement?): List<String> =
+        (element as? JsonArray)?.mapNotNull { entry -> decodeOrNull(String.serializer(), entry) }.orEmpty()
 
     /** Keeps each field that reads on its own. Only valid for classes whose every field has a default. */
     private fun <T> salvageFields(source: JsonObject, serializer: KSerializer<T>): T {
@@ -167,12 +215,22 @@ fun LauncherSettings.sanitized(): LauncherSettings {
     return copy(
         theme = theme.sanitized(),
         favoriteApps = favorites,
-        appTags = appTags
-            .mapValues { (_, tags) -> tags.map(String::trim).filter(String::isNotEmpty).distinct() }
-            .filterValues { tags -> tags.isNotEmpty() },
+        appTags = appTags.sanitizedTags(),
         home = home.sanitized(favorites),
+        resultTags = resultTags.filterKeys(String::isNotBlank).sanitizedTags(),
+        favoriteResults = favoriteResults.filter(String::isNotBlank).distinct(),
+        hiddenResults = hiddenResults.filterTo(LinkedHashSet(), String::isNotBlank),
+        // An id names one engine, and an engine needs a name and a place for the terms.
+        webEngines = webEngines
+            .filter { engine -> engine.id.isNotBlank() && engine.name.isNotBlank() && WebEngine.TERMS_PLACEHOLDER in engine.urlTemplate }
+            .distinctBy { engine -> engine.id },
+        quickActions = quickActions.distinctBy { entry -> entry.kind },
     )
 }
+
+private fun Map<String, List<String>>.sanitizedTags(): Map<String, List<String>> =
+    mapValues { (_, tags) -> tags.map(String::trim).filter(String::isNotEmpty).distinct() }
+        .filterValues { tags -> tags.isNotEmpty() }
 
 private fun HomeSettings.sanitized(favoriteApps: List<String>): HomeSettings {
     val keptLayout = layout.sanitized()

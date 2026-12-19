@@ -1,6 +1,8 @@
 package com.vijayabaskar.nlauncher.settings
 
+import com.vijayabaskar.nlauncher.commands.QuickActionKind
 import com.vijayabaskar.nlauncher.commands.SearchEngine
+import com.vijayabaskar.nlauncher.search.SearchProviderId
 import kotlinx.serialization.Serializable
 
 /**
@@ -28,6 +30,55 @@ data class LauncherSettings(
     /** When false, launches and picks are not recorded, and stored history does not affect the list. */
     val learnFromUsage: Boolean = true,
     val home: HomeSettings = HomeSettings(),
+    /** Only the providers the user switched. Read through [isProviderEnabled], which fills in the defaults. */
+    val searchProviders: Map<SearchProviderId, Boolean> = emptyMap(),
+    /** The gate for every online provider. Nothing leaves the phone while it is off, and it starts off. */
+    val onlineResults: Boolean = false,
+    /** Engines the user added, in their order, after the built-in [SearchEngine]s. */
+    val webEngines: List<WebEngine> = emptyList(),
+    /** The user's tags on any result, keyed by `ResultKey.serialized`. Kept beside [appTags] until those move here. */
+    val resultTags: Map<String, List<String>> = emptyMap(),
+    /** Starred results of any kind, as `ResultKey.serialized`, in the order starred. Beside [favoriteApps] until those move here. */
+    val favoriteResults: List<String> = emptyList(),
+    /** Results of any kind kept out of search, as `ResultKey.serialized`. Beside [hiddenApps] until those move here. */
+    val hiddenResults: Set<String> = emptySet(),
+    /** The user's order and switches for quick actions. Read through [effectiveQuickActions]. */
+    val quickActions: List<QuickActionEntry> = emptyList(),
+) {
+    fun isProviderEnabled(id: SearchProviderId): Boolean = searchProviders[id] ?: id.defaultEnabled
+
+    /**
+     * Every quick action in the user's order: the stored entries first, then any kind they have
+     * never ordered (a new build's), switched on, in the order this build declares them.
+     */
+    fun effectiveQuickActions(): List<QuickActionEntry> {
+        val stored = quickActions.distinctBy { entry -> entry.kind }
+        val storedKinds = stored.mapTo(HashSet()) { entry -> entry.kind }
+        return stored + QuickActionKind.entries.filterNot { kind -> kind in storedKinds }.map { kind -> QuickActionEntry(kind) }
+    }
+}
+
+/** A web search site the user added. [urlTemplate] holds [TERMS_PLACEHOLDER] where the encoded terms go. */
+@Serializable
+data class WebEngine(
+    /** Stable and unique among the user's engines; never shown. */
+    val id: String,
+    val name: String,
+    val urlTemplate: String,
+    /** Typed as the query's first word, it picks this engine. Blank: none. */
+    val prefix: String = "",
+    val enabled: Boolean = true,
+) {
+    companion object {
+        const val TERMS_PLACEHOLDER = "{terms}"
+    }
+}
+
+/** One quick action in the user's list: which kind, and whether it is offered. */
+@Serializable
+data class QuickActionEntry(
+    val kind: QuickActionKind,
+    val enabled: Boolean = true,
 )
 
 /** How the Applications list is ordered while nothing is typed. */
