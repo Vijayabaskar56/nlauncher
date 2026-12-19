@@ -166,6 +166,16 @@ class DragRulesTest {
     }
 
     @Test
+    fun `a drag that lifts as it reaches the band never flips`() {
+        // A scripted swipe moves straight to the edge and lifts: the band arms but never dwells.
+        val rules = edgeRules()
+        assertNull(rules.at(x = 600f, nowMs = 0L, page = 1))
+        assertNull(rules.at(x = 990f, nowMs = 120L, page = 1))
+        rules.onEnd()
+        assertNull(rules.at(x = 990f, nowMs = 900L, page = 1))
+    }
+
+    @Test
     fun `edge flips dwell 500ms in the right band`() {
         val rules = edgeRules()
         assertNull(rules.at(x = 990f, nowMs = 0L))
