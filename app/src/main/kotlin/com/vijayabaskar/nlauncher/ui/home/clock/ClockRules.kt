@@ -40,6 +40,29 @@ object DotGlyphs {
         digits[char]?.map { row -> row.map { it == '#' } } ?: emptyList()
 }
 
+/**
+ * [time] as the dot glyphs can draw it: every digit, in any script, as its ASCII digit, and each
+ * run of separators the locale writes ("12.58", "12 h 58") as one colon. Spaces and direction
+ * marks are dropped.
+ */
+fun dotTimeText(time: String): String {
+    val out = StringBuilder()
+    var pendingSeparator = false
+    for (char in time) {
+        val digit = Character.digit(char, 10)
+        when {
+            digit >= 0 -> {
+                if (pendingSeparator && out.isNotEmpty()) out.append(':')
+                pendingSeparator = false
+                out.append('0' + digit)
+            }
+            char.isWhitespace() || Character.getType(char) == Character.FORMAT.toInt() -> Unit
+            else -> pendingSeparator = true
+        }
+    }
+    return out.toString()
+}
+
 /** One cell of the dot matrix. [inGlyph] cells draw an unlit dot when they are not [lit]. */
 data class DotCell(val column: Int, val row: Int, val lit: Boolean, val inGlyph: Boolean)
 

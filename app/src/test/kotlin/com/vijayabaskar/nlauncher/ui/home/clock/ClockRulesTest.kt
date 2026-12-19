@@ -19,6 +19,17 @@ class ClockRulesTest {
     }
 
     @Test
+    fun `any script's digits and any separator become what the glyphs draw`() {
+        assertEquals("12:58", dotTimeText("12:58"))
+        assertEquals("12:58", dotTimeText("12.58"))
+        assertEquals("12:58", dotTimeText("12 h 58"))
+        assertEquals("12:58", dotTimeText("\u0661\u0662:\u0665\u0668"))
+        assertEquals("12:58", dotTimeText("\u06F1\u06F2:\u06F5\u06F8"))
+        assertEquals("12:58", dotTimeText("\u0967\u0968:\u096B\u096E"))
+        assertEquals("12:58", dotTimeText("\u200F12:58\u200F"))
+    }
+
+    @Test
     fun `a time lays out glyphs left to right with one column between them`() {
         val grid = dotTimeGrid("12:58")
         // Four digits of five columns, a one-column colon and four gaps.

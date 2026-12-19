@@ -221,7 +221,7 @@ private fun StackedFace(
 @Composable
 private fun DotFigure(time: String, modifier: Modifier = Modifier) {
     val ink = LauncherTheme.homeInk
-    val grid = remember(time) { dotTimeGrid(time) }
+    val grid = remember(time) { dotTimeGrid(dotTimeText(time)) }
     Spacer(
         modifier = modifier
             .layout { measurable, constraints ->
