@@ -2,7 +2,7 @@ import { afterEach, test } from '@e2e-dev/mobile';
 import type { Screen } from 'e2e';
 import { expect } from 'e2e';
 import { APP_ID } from '../e2e.config';
-import { emulatorShell, focusedWindow, searchField, startFresh, startHome } from './helpers';
+import { emulatorShell, focusedWindow, openSearchButton, searchField, startFresh, startHome } from './helpers';
 
 // After a fresh start the defaults apply on Home: a swipe down opens notifications and a long
 // press on empty space opens the Home menu, which holds Settings.
@@ -53,16 +53,35 @@ test('a long press on empty Home space opens the Home menu, whose Settings opens
   await expect(screen.getByText('Appearance')).toBeVisible();
 });
 
-test('with a query typed, a pull down only scrolls', async ({ app, screen }) => {
+test('with a query typed, a pull down on results resting at their top closes Search', async ({ app, screen }) => {
   await startFresh(app, screen);
+  // Only the web rows match, so the list is short and already at its top.
   await searchField(screen).fill('zzq');
   await expect(screen.getByText('Web search')).toBeVisible();
 
   await screen.swipe({ from: { x: '50%', y: '25%' }, to: { x: '50%', y: '50%' }, duration: PULL_DURATION_MS });
+
+  await expect(openSearchButton(screen)).toBeVisible({ timeout: 5_000 });
+  await expect(searchField(screen)).toHaveCount(0, { timeout: 5_000 });
+});
+
+test('with a query typed, a pull down on a list scrolled from its top scrolls it and leaves Search open', async ({
+  app,
+  screen,
+}) => {
+  await startFresh(app, screen);
+  // Most apps and settings pages hold an "e", and matches rest at the bottom with the best
+  // last, so the list starts far from its top.
+  await searchField(screen).fill('e');
+  await pause(SETTLE_MS);
+
+  // Longer than the pull that closes a list at its top, shorter than the list's scroll range.
+  await screen.swipe({ from: { x: '50%', y: '20%' }, to: { x: '50%', y: '32%' }, duration: PULL_DURATION_MS });
   await pause(SETTLE_MS);
 
   expect(focusedWindow()).toContain(APP_ID);
-  await expect(screen.getByText('Web search')).toBeVisible();
+  await expect(searchField(screen)).toBeVisible();
+  await expect(openSearchButton(screen)).toHaveCount(0);
 });
 
 test('a sideways swipe across a row does not open it', async ({ app, screen }) => {
