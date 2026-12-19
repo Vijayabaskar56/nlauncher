@@ -154,6 +154,8 @@ internal fun SearchSurfaceV2(
     keyboard: (@Composable () -> Unit)? = null,
     bottomBar: (@Composable BoxScope.() -> Unit)? = null,
     rail: (@Composable () -> Unit)? = null,
+    /** Drawn right above the pill, outside the scrolling list, such as the quick-action pills; it spans the full width. */
+    aboveField: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LauncherTheme.colors
@@ -217,6 +219,7 @@ internal fun SearchSurfaceV2(
                         }
                     }
                 }
+                if (aboveField != null) aboveField()
                 Spacer(Modifier.height(V2Spacing.searchPillGap))
                 V2AskPill(
                     modifier = Modifier

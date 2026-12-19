@@ -205,6 +205,8 @@ data class QuickActionResult(
     val action: QuickAction,
     /** What the action acts on, as the row shows it, such as `+44 20 7946 0958` or `16:30`. */
     val display: String,
+    /** Whether Enter may run it from the quick actions section; only the first action of a plain number, address, time, span or place. */
+    val takesEnter: Boolean = false,
 ) : ProviderResult {
     /** One key per kind, not per query, so the row stays the same row while the user types. */
     override val key: ResultKey get() = ResultKey(ResultKind.QuickAction, action.kind.name)

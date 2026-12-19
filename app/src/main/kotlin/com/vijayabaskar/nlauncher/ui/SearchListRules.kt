@@ -42,11 +42,17 @@ fun shouldKeepScrollAnchor(position: Int, previousAnchor: Int): Boolean = positi
 
 /**
  * The rows Enter and the top-hit highlight choose from: those of the first section with something
- * to open. A row that asks for access is never opened by Enter, so a section holding only that
- * hands Enter on to the next one, such as the web search.
+ * to open. A row that asks for access is never opened by Enter, nor a quick action that does not
+ * take it, so a section holding only those hands Enter on to the next one, such as the web search.
  */
 fun enterCandidates(sections: List<ResultSection>): List<LauncherResult> =
     sections.asSequence()
-        .map { section -> section.results.filterNot { result -> result is AccessResult } }
+        .map { section -> section.results.filter(::canTakeEnter) }
         .firstOrNull { results -> results.isNotEmpty() }
         .orEmpty()
+
+private fun canTakeEnter(result: LauncherResult): Boolean = when (result) {
+    is AccessResult -> false
+    is QuickActionResult -> result.takesEnter
+    else -> true
+}

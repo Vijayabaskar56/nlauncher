@@ -219,6 +219,12 @@ fun LauncherScreen(
         else -> V2AskPillMode.Resting
     }
 
+    val quickActions = if (listMode == SearchListMode.Matches) {
+        sections.firstOrNull { section -> section.kind == ResultSectionKind.QuickActions }?.results?.filterIsInstance<QuickActionResult>().orEmpty()
+    } else {
+        emptyList()
+    }
+
     val appsSection = if (listMode == SearchListMode.Browse) {
         sections.firstOrNull { section -> section.kind == ResultSectionKind.Applications }
     } else {
@@ -302,6 +308,11 @@ fun LauncherScreen(
         scrollToBottom = listMode == SearchListMode.Matches,
         scrollState = scrollState,
         rail = railContent,
+        aboveField = if (quickActions.isNotEmpty()) {
+            { QuickActionPills(actions = quickActions, enterTarget = launchTarget, onLaunch = onLaunchRow) }
+        } else {
+            null
+        },
     ) {
         if (listMode == SearchListMode.Browse) {
             BlankQueryContent(
@@ -451,7 +462,10 @@ private fun ColumnScope.TypedQueryContent(
     placement: V2PlacementState,
 ) {
     // Bottom up: the list is anchored at the search field, so the first section sits nearest it.
-    val drawn = sections.filter { section -> section.results.isNotEmpty() && section.kind !in BrowseKinds }
+    // Quick actions are drawn as pills by the field, not as rows.
+    val drawn = sections.filter { section ->
+        section.results.isNotEmpty() && section.kind !in BrowseKinds && section.kind != ResultSectionKind.QuickActions
+    }
 
     val highlightState = rememberV2HighlightState()
     val rowRects = remember { mutableStateMapOf<String, Rect>() }
@@ -842,7 +856,8 @@ private fun commandLaunchDescription(result: LauncherResult): String = when (val
 @Composable
 private fun enterActionLabel(result: LauncherResult?): String? {
     if (result == null) return null
-    if (result is QuickActionResult) return quickActionDescription(result)
+    // The verb alone: the pill row shows the action, and a long number or address would crowd out the typed text.
+    if (result is QuickActionResult) return stringResource(quickActionLabel(result.action.kind))
     return when (val command = (result as? CommandResult)?.command) {
         is Calculation, is Conversion -> stringResource(R.string.action_copy)
         is WebSearch -> stringResource(R.string.launcher_search_web)

@@ -79,6 +79,11 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import com.vijayabaskar.nlauncher.commands.CustomEngine
+import com.vijayabaskar.nlauncher.commands.QuickActionKind
+import com.vijayabaskar.nlauncher.commands.readsDayFirst
+import java.time.ZoneId
+import java.util.Locale
 
 private const val STOP_SHARING_AFTER_MS = 5_000L
 
@@ -247,6 +252,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 engine = current.searchEngine,
                 appListOrder = current.appListOrder,
                 learnFromUsage = current.learnFromUsage,
+                quickActionKinds = current.offeredQuickActionKinds(),
+                customEngines = current.customSearchEngines(),
             )
         }
         .distinctUntilChanged()
@@ -277,7 +284,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             if (currentQuery.isBlank()) {
                 homeSections(visibleApps, marks, historyInUse, preferences.appListOrder).also { home -> drawFirstScreen(home) }
             } else {
-                matchSections(searchable, historyInUse, currentQuery, preferences.engine)
+                matchSections(searchable, historyInUse, currentQuery, preferences)
             }
         }
 
@@ -846,13 +853,25 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         candidates: List<SearchCandidate<LauncherResult>>,
         history: UsageHistory,
         query: String,
-        defaultEngine: SearchEngine,
+        preferences: SearchPreferences,
     ): List<ResultSection> {
         val matches = search(candidates, query, history, nowMs = System.currentTimeMillis())
-        val commands = commandsFor(query, defaultEngine)
-        return listOf(
+        val commands = commandsFor(query, preferences.engine, preferences.customEngines)
+        val quickActions = quickActionSection(
+            query,
+            QuickActionContext(
+                order = preferences.quickActionKinds,
+                engine = preferences.engine,
+                customEngines = preferences.customEngines,
+                today = LocalDate.now(),
+                zone = ZoneId.systemDefault(),
+                dayFirst = readsDayFirst(Locale.getDefault()),
+            ),
+        )
+        return listOfNotNull(
             ResultSection(ResultSectionKind.Answer, listOfNotNull(commands.answer).map(::CommandResult)),
             ResultSection(ResultSectionKind.Results, matches.map { match -> match.item.withHighlights(match.labelHighlights) }),
+            quickActions,
             ResultSection(ResultSectionKind.Web, commands.web.map(::CommandResult)),
         ).filter { section -> section.results.isNotEmpty() }
     }
@@ -884,11 +903,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** What the user marked apps with, read from settings as one value so the list rebuilds once per change. */
     private data class AppMarks(val favorites: List<String>, val tags: Map<String, List<String>>)
 
-    /** The settings that shape Search: which engine, how the app list is ordered and whether usage counts. */
+    /** The settings that shape Search: which engines, how the app list is ordered, whether usage counts and which quick actions show. */
     private data class SearchPreferences(
         val engine: SearchEngine,
         val appListOrder: AppListOrder,
         val learnFromUsage: Boolean,
+        val quickActionKinds: List<QuickActionKind>,
+        val customEngines: List<CustomEngine>,
     )
 
     override fun onCleared() {
