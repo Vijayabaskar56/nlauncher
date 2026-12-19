@@ -255,3 +255,47 @@ internal class DragLifecycle<T>(initial: T) {
         return true
     }
 }
+
+/** The page area's unscaled window bounds and the grid's side inset, in pixels. */
+internal data class PageFrame(
+    val left: Float = 0f,
+    val top: Float = 0f,
+    val width: Float = 0f,
+    val height: Float = 0f,
+    val padH: Float = 0f,
+)
+
+/** The grid's unscaled cells, in pixels. */
+internal data class PageCells(
+    val cellWidth: Float = 0f,
+    val cellHeight: Float = 0f,
+    val gap: Float = 0f,
+    val columns: Int = 0,
+    val rows: Int = 0,
+    val headerRows: Int = 0,
+)
+
+/** Where the grid's first cell starts and how big cells are once the page is zoomed. */
+internal data class ScaledPageGrid(
+    val left: Float,
+    val top: Float,
+    val cellWidth: Float,
+    val cellHeight: Float,
+    val gap: Float,
+)
+
+/**
+ * The grid of [frame] and [cells] seen through a [scale] about the page's centre, as edit mode
+ * draws it, so a drop lands on the cell under the finger at any zoom.
+ */
+internal fun scaledPageGrid(frame: PageFrame, cells: PageCells, scale: Float): ScaledPageGrid {
+    val centerX = frame.left + frame.width / 2f
+    val centerY = frame.top + frame.height / 2f
+    return ScaledPageGrid(
+        left = centerX + (frame.left + frame.padH - centerX) * scale,
+        top = centerY + (frame.top - centerY) * scale,
+        cellWidth = cells.cellWidth * scale,
+        cellHeight = cells.cellHeight * scale,
+        gap = cells.gap * scale,
+    )
+}

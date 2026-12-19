@@ -133,8 +133,5 @@ internal class EditMotionState {
 @Composable
 internal fun rememberEditMotionState(): EditMotionState = remember { EditMotionState() }
 
-internal fun editPageScale(fraction: Float): Float =
-    1f - (1f - V2Motion.editPageScale) * fraction
-
 internal fun editDockAlpha(fraction: Float): Float =
     1f - (1f - V2Motion.editDockAlpha) * fraction

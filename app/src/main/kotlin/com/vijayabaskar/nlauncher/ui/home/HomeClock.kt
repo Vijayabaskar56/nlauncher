@@ -16,6 +16,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -145,6 +146,9 @@ fun HomeClockHeader(
         .graphicsLayer {
             val f = fraction().coerceIn(0f, 1f)
             alpha = 1f - (1f - 0.35f) * f
+            // Doto's first dots sit left of the text box; an offscreen alpha layer would cut
+            // them at the column's edge, so fade each draw instead of the layer.
+            compositingStrategy = CompositingStrategy.ModulateAlpha
         }
     if (semanticsLabel != null) {
         columnModifier = columnModifier.clearAndSetSemantics { contentDescription = semanticsLabel }
@@ -191,7 +195,8 @@ fun HomeClockHeader(
             style = typography.clock,
             color = colors.text,
             maxLines = 1,
-            overflow = TextOverflow.Clip,
+            softWrap = false,
+            overflow = TextOverflow.Visible,
             modifier = Modifier.offset(y = -clockLift),
         )
     }

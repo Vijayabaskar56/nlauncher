@@ -61,6 +61,7 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Spacer
 import com.vijayabaskar.nlauncher.apps.AppShortcut
@@ -68,7 +69,6 @@ import com.vijayabaskar.nlauncher.ui.components.V2AppCircle
 import com.vijayabaskar.nlauncher.ui.components.V2AskPill
 import com.vijayabaskar.nlauncher.ui.components.V2AskPillMode
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
-import com.vijayabaskar.nlauncher.ui.components.V2EditBar
 import com.vijayabaskar.nlauncher.ui.components.V2EditBarAction
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
@@ -494,6 +494,7 @@ fun HomeScreen(
         } else {
             null
         }
+        dragState.setPageScale(editCardScale(editMotion.fraction))
         val fingerCell = dragState.dropLayout.fingerCellAt(windowPosition.x, windowPosition.y)
         val grabOffset = if (sourceCell != null) {
             grabCellOffset(fingerCell, sourceCell.x, sourceCell.y)
@@ -1104,24 +1105,28 @@ fun HomeScreen(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth()
+                            .onGloballyPositioned { coordinates ->
+                                // Unscaled bounds: the drag maps them through the edit zoom itself.
+                                val position = coordinates.positionInWindow()
+                                dragState.updatePageFrame(
+                                    left = position.x,
+                                    top = position.y,
+                                    width = coordinates.size.width.toFloat(),
+                                    height = coordinates.size.height.toFloat(),
+                                    padH = with(density) { HomeMetrics.padH.toPx() },
+                                )
+                            }
                             .graphicsLayer {
-                                val scale = editPageScale(editMotion.fraction)
+                                val scale = editCardScale(editMotion.fraction)
                                 scaleX = scale
                                 scaleY = scale
-                            },
+                            }
+                            .editPageCard(colors.text) { editMotion.fraction },
                     ) {
                     HorizontalPager(
                         state = pagerState,
                         modifier = Modifier
-                            .fillMaxSize()
-                            .onGloballyPositioned { coordinates ->
-                                val position = coordinates.positionInWindow()
-                                val padHPx = with(density) { HomeMetrics.padH.toPx() }
-                                dragState.updatePagePosition(
-                                    left = position.x + padHPx,
-                                    top = position.y,
-                                )
-                            },
+                            .fillMaxSize(),
                         // One neighbour stays composed so a swipe's destination is ready before its
                         // animation starts; a drag keeps its source page through a pin instead.
                         beyondViewportPageCount = 1,
@@ -1289,7 +1294,7 @@ fun HomeScreen(
                                 V2EditBarAction(stringResource(R.string.home_edit_wallpaper), V2Glyphs.Gallery),
                                 V2EditBarAction(stringResource(R.string.home_edit_settings), V2Glyphs.Settings),
                             )
-                            V2EditBar(
+                            HomeEditDock(
                                 actions = editActions,
                                 onAction = { index ->
                                     when (index) {
@@ -1581,12 +1586,15 @@ private fun HomePageIndicator(
 ) {
     if (pageCount <= 1) return
     val current = pagerState.currentPage
-    V2PageDots(
-        count = pageCount,
-        activeIndex = current,
-        modifier = modifier,
-        contentDescription = stringResource(R.string.home_page_of, current + 1, pageCount),
-    )
+    // The dots row only wraps its dots; the band centres it instead of leaving it at the start.
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        V2PageDots(
+            count = pageCount,
+            activeIndex = current,
+            modifier = Modifier.testTag("home_page_dots"),
+            contentDescription = stringResource(R.string.home_page_of, current + 1, pageCount),
+        )
+    }
 }
 
 // ---- Previews ---------------------------------------------------------------------------------

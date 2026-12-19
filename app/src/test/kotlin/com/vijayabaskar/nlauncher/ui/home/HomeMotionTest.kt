@@ -108,7 +108,7 @@ class HomeMotionTest {
             rows = 5,
             headerRows = 0,
         )
-        dragState.updatePagePosition(0f, 0f)
+        dragState.updatePageFrame(left = 0f, top = 0f, width = 400f, height = 600f, padH = 0f)
         dragState.updateBarHit(DragBarAction.Remove, BarHit(DragBarAction.Remove, 150f, 10f, 260f, 50f))
         var scope: CoroutineScope? = null
         rule.mainClock.autoAdvance = false
@@ -360,7 +360,7 @@ class HomeMotionTest {
             Box(modifier = Modifier.fillMaxSize())
         }
         frame()
-        assertEquals(1f, editPageScale(0f), 0.0001f)
+        assertEquals(1f, editCardScale(0f), 0.0001f)
         assertEquals(1f, editDockAlpha(0f), 0.0001f)
 
         editing.value = true
@@ -369,7 +369,7 @@ class HomeMotionTest {
         step(80)
         val mid = motion.fraction
         assertTrue("edit should be partway in, was $mid", mid > 0f && mid < 1f)
-        assertTrue(editPageScale(mid) < 1f && editPageScale(mid) > 0.95f)
+        assertTrue(editCardScale(mid) < 1f && editCardScale(mid) > EditCardScale)
 
         // Back mid-enter reverses from the current value, never jumping to 1 or 0.
         editing.value = false

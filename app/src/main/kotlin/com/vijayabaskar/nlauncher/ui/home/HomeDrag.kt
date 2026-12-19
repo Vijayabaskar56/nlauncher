@@ -393,8 +393,16 @@ internal class HomeDragState {
         )
     }
 
-    fun updatePagePosition(left: Float, top: Float) {
-        dropLayout = dropLayout.copy(pageLeft = left, pageTop = top)
+    private var pageFrame = PageFrame()
+    private var pageCells = PageCells()
+    private var pageScale = 1f
+
+    /** The page area's unscaled window bounds and the grid's side inset, in pixels. */
+    fun updatePageFrame(left: Float, top: Float, width: Float, height: Float, padH: Float) {
+        val next = PageFrame(left, top, width, height, padH)
+        if (next == pageFrame) return
+        pageFrame = next
+        rebuildPageLayout()
     }
 
     fun updatePageMetrics(
@@ -405,13 +413,30 @@ internal class HomeDragState {
         rows: Int,
         headerRows: Int,
     ) {
+        val next = PageCells(cellWidth, cellHeight, gap, columns, rows, headerRows)
+        if (next == pageCells) return
+        pageCells = next
+        rebuildPageLayout()
+    }
+
+    /** The zoom edit mode applies to the page, about its centre; set when a drag starts. */
+    fun setPageScale(scale: Float) {
+        if (scale == pageScale) return
+        pageScale = scale
+        rebuildPageLayout()
+    }
+
+    private fun rebuildPageLayout() {
+        val scaled = scaledPageGrid(pageFrame, pageCells, pageScale)
         dropLayout = dropLayout.copy(
-            cellWidth = cellWidth,
-            cellHeight = cellHeight,
-            gap = gap,
-            columns = columns,
-            rows = rows,
-            headerRows = headerRows,
+            pageLeft = scaled.left,
+            pageTop = scaled.top,
+            cellWidth = scaled.cellWidth,
+            cellHeight = scaled.cellHeight,
+            gap = scaled.gap,
+            columns = pageCells.columns,
+            rows = pageCells.rows,
+            headerRows = pageCells.headerRows,
         )
     }
 
