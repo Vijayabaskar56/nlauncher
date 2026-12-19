@@ -20,14 +20,18 @@ object V2Blur {
     const val backdrop = 30
 }
 
-/** Container corners that grow with size. Controls are fully round through [LauncherShapes]. */
+/**
+ * Container corners, fitted to Nothing OS captures: settings groups 16, Quick Settings tiles and
+ * Home plates 17 to 19. Controls are fully round through [LauncherShapes].
+ */
 object V2Radii {
-    val widget = 32.dp
-    val card = 28.dp
-    val group = 24.dp
-    val bubble = 20.dp
-    val preview = 16.dp
-    val row = 18.dp
+    val widget = 18.dp
+    val card = 18.dp
+    val group = 16.dp
+    val bubble = 14.dp
+    val preview = 12.dp
+    val row = 12.dp
+    val sheet = 24.dp
     val key = 8.dp
     val hint = 6.dp
 }
@@ -42,17 +46,17 @@ object V2Spacing {
     val gestureHandleHeight = 4.dp
 
     val pageTopPadding = 8.dp
-    val pageMargin = 16.dp
+    val pageMargin = 12.dp
     val pageTitleInset = 8.dp
     val pageTitleGap = 10.dp
     val pageMainTitleGap = 14.dp
-    val pageGroupGap = 12.dp
+    val pageGroupGap = 14.dp
     val pageRowPadding = 18.dp
-    val pageRowGap = 14.dp
+    val pageRowGap = 12.dp
     val settingsDividerInset = 54.dp
     val pageGlyph = 22.dp
     val backButton = 40.dp
-    val backGlyph = 17.dp
+    val backGlyph = 20.dp
     val backTitleGap = 2.dp
     val accentSwatch = 32.dp
     val accentSwatchInner = 22.dp
@@ -80,7 +84,7 @@ object V2Spacing {
     val twoCellTile = HomeMetrics.twoCellTile
     val appCircle = HomeMetrics.baseIcon
 
-    val askPillHeight = 60.dp
+    val askPillHeight = 56.dp
 
     // The Search surfaces' denser chrome: a lower pill, plain icon buttons, tighter margins.
     val askPillCompactHeight = 52.dp
@@ -94,8 +98,8 @@ object V2Spacing {
     val resultRowPaddingEnd = 14.dp
     val resultRowGap = 12.dp
     val resultRowVerticalPadding = 4.dp
-    val settingsRowHeight = 64.dp
-    val pageRowVerticalPadding = 8.dp
+    val settingsRowHeight = 52.dp
+    val pageRowVerticalPadding = 14.dp
     val settingsValueMaxWidth = 140.dp
     val attentionDot = 8.dp
     val chipHeight = 36.dp
@@ -204,8 +208,8 @@ object V2Spacing {
     val enter = 44.dp
     val folderCircle = 48.dp
     val smallIcon = 36.dp
-    val switchWidth = 52.dp
-    val switchHeight = 32.dp
+    val switchWidth = 40.dp
+    val switchHeight = 28.dp
     val switchThumb = 24.dp
     val iconSmall = 16.dp
     val touchTarget = 48.dp
@@ -288,61 +292,71 @@ internal value class V2ColorSet(
     operator fun get(token: String): Long = values.getValue(token)
 }
 
+// Sampled from Nothing OS dark (Settings, Quick Settings, Home) at full resolution on the A024.
+// Greys sit a step off the sample where the sample misses 4.5:1 on a surface text is drawn on.
 internal val V2DarkColors = V2ColorSet(
     mapOf(
         "v2-bg" to 0xFF000000,
-        "v2-tile" to 0xFF141414,
-        "v2-tile-2" to 0xFF212121,
-        "v2-tile-3" to 0xFF2E2E2E,
-        "v2-line" to 0x24FFFFFF,
-        "v2-text" to 0xFFFFFFFF,
-        "v2-text-2" to 0xFFA6A6A6,
-        "v2-text-3" to 0xFF8A8A8A,
+        "v2-tile" to 0xFF1B1B1B,
+        "v2-tile-2" to 0xFF303030,
+        "v2-tile-3" to 0xFF474747,
+        "v2-line" to 0x30FFFFFF,
+        "v2-text" to 0xFFF1F1F1,
+        // Nothing draws #919191; that is 4.2:1 on tile-2, so lifted to 4.6:1.
+        "v2-text-2" to 0xFF999999,
+        "v2-text-3" to 0xFF858585,
         "v2-dot-off" to 0x2BFFFFFF,
-        "v2-accent" to 0xFFEB2A32,
-        "v2-on-accent" to 0xFFFFFFFF,
+        // Lifted from #EB2A32 so destructive labels reach 4.5:1 on the #1B1B1B card.
+        "v2-accent" to 0xFFF33A42,
+        // White on this red is 3.8:1; black is 5.0:1.
+        "v2-on-accent" to 0xFF000000,
         "v2-inverse" to 0xFFFFFFFF,
-        "v2-on-inverse" to 0xFF000000,
+        "v2-on-inverse" to 0xFF121212,
         "v2-on-inverse-2" to 0xFF5E5E5E,
         "v2-on-inverse-dot" to 0x30000000,
+        "v2-control-off" to 0xFF929292,
         "v2-scrim" to 0xC7000000,
-        "v2-glass" to 0x1CFFFFFF,
-        "v2-glass-2" to 0x26FFFFFF,
-        "v2-glass-line" to 0x2BFFFFFF,
+        // Nothing's Home circles are a near-opaque dark plate that takes a faint wallpaper tint.
+        "v2-glass" to 0xE01B1B1B,
+        "v2-glass-2" to 0x17FFFFFF,
+        "v2-glass-line" to 0x0FFFFFFF,
         "v2-scrim-glass" to 0x73000000,
-        "v2-wallpaper-dim" to 0x26000000,
+        "v2-wallpaper-dim" to 0x0D000000,
         "v2-kbd" to 0xFF000000,
-        "v2-key" to 0xFF212121,
-        "v2-key-2" to 0xFF141414,
+        "v2-key" to 0xFF303030,
+        "v2-key-2" to 0xFF1B1B1B,
     ),
 )
 
+// Sampled from Nothing OS light (Settings, Quick Settings) on the A024.
 internal val V2LightColors = V2ColorSet(
     mapOf(
-        "v2-bg" to 0xFFE9E9E6,
-        "v2-tile" to 0xFFFFFFFF,
-        "v2-tile-2" to 0xFFE2E2DE,
-        "v2-tile-3" to 0xFFD2D2CD,
-        "v2-line" to 0x1F000000,
-        "v2-text" to 0xFF0A0A0A,
-        "v2-text-2" to 0xFF575757,
-        "v2-text-3" to 0xFF5C5C5C,
+        "v2-bg" to 0xFFF1F1F1,
+        "v2-tile" to 0xFFFCFCFC,
+        "v2-tile-2" to 0xFFEAEAEA,
+        "v2-tile-3" to 0xFFC6C6C6,
+        "v2-line" to 0x37000000,
+        "v2-text" to 0xFF1B1B1B,
+        // Nothing draws #777777; that is 4.0:1 on the page, so darkened to 4.5:1 on every tile.
+        "v2-text-2" to 0xFF666666,
+        "v2-text-3" to 0xFF686868,
         "v2-dot-off" to 0x24000000,
         "v2-accent" to 0xFFC4141B,
         "v2-on-accent" to 0xFFFFFFFF,
-        "v2-inverse" to 0xFF0A0A0A,
-        "v2-on-inverse" to 0xFFFFFFFF,
+        "v2-inverse" to 0xFF1B1B1B,
+        "v2-on-inverse" to 0xFFFCFCFC,
         "v2-on-inverse-2" to 0xFFA6A6A6,
         "v2-on-inverse-dot" to 0x38FFFFFF,
+        "v2-control-off" to 0xFF929292,
         "v2-scrim" to 0x80000000,
-        "v2-glass" to 0x73FFFFFF,
-        "v2-glass-2" to 0xA6FFFFFF,
-        "v2-glass-line" to 0x99FFFFFF,
+        "v2-glass" to 0xE0FCFCFC,
+        "v2-glass-2" to 0x0F000000,
+        "v2-glass-line" to 0x14000000,
         "v2-scrim-glass" to 0x40FFFFFF,
-        "v2-wallpaper-dim" to 0x26000000,
-        "v2-kbd" to 0xFFDDDDD9,
-        "v2-key" to 0xFFFFFFFF,
-        "v2-key-2" to 0xFFCFCFCA,
+        "v2-wallpaper-dim" to 0x0D000000,
+        "v2-kbd" to 0xFFE2E2E2,
+        "v2-key" to 0xFFFCFCFC,
+        "v2-key-2" to 0xFFD1D1D1,
     ),
 )
 

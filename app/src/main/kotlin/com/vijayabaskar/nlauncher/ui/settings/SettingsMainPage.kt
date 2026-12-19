@@ -194,7 +194,7 @@ internal fun SettingsMainPage(
         }
         V2AskPill(
             modifier = Modifier.fillMaxWidth().padding(horizontal = V2Spacing.pageMargin),
-            mode = V2AskPillMode.Idle,
+            mode = V2AskPillMode.Resting,
             placeholder = stringResource(R.string.settings_search_placeholder),
             contentDescription = stringResource(R.string.settings_search_placeholder),
             onOverflowClick = { overflowOpen = true },

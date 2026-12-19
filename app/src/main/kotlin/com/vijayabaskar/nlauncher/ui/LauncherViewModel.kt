@@ -369,7 +369,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     val iconStyle = IconStyle(
                         settings = currentSettings.icons,
                         themedBackgroundArgb = colors.backgroundSecondary.toArgb(),
-                        themedForegroundArgb = colors.accent.toArgb(),
+                        themedForegroundArgb = colors.text.toArgb(),
                     )
                     val density = getApplication<Application>().resources.displayMetrics.density
                     val gridSizePx = (gridIconSizeDp(currentSettings.home) * density).roundToInt()

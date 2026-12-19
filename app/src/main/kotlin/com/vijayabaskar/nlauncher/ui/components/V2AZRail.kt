@@ -400,7 +400,7 @@ fun V2AZRail(
                         Text(
                             text = letter.uppercase(),
                             style = typography.railLetter,
-                            color = colors.accent,
+                            color = colors.text,
                             textAlign = TextAlign.Center,
                             maxLines = 1,
                             modifier = Modifier
