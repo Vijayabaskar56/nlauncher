@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Quick actions: the pills above the search field, worked out from what is typed. -->
+    <string name="quick_action_search_web">Search web</string>
+    <string name="quick_action_open_link">Open link</string>
+    <!-- Spoken for the pill row as a whole. -->
+    <string name="quick_actions_row_description">Actions for what you typed</string>
+
+    <!-- Search's one row that asks for access for every source still waiting, such as "Find contacts, events and files". -->
+    <string name="access_row_find_one">Find %1$s</string>
+    <string name="access_row_find_two">Find %1$s and %2$s</string>
+    <string name="access_row_find_three">Find %1$s, %2$s and %3$s</string>
+    <string name="access_row_find_four">Find %1$s, %2$s, %3$s and %4$s</string>
+    <string name="access_noun_contacts">contacts</string>
+    <string name="access_noun_calendar">events</string>
+    <string name="access_noun_media">files</string>
+    <string name="access_noun_location">places</string>
+    <string name="access_row_dismiss">Hide this row</string>
+    <!-- Settings → Search: the switch that brings the dismissed row back. -->
+    <string name="settings_search_access_row">Offer access in Search</string>
+    <string name="settings_search_access_row_description">One row asks to find contacts, events and files while they are off</string>
+
+    <!-- Settings → Search → Quick actions. -->
+    <string name="settings_quick_actions_title">Quick actions</string>
+    <string name="settings_quick_actions_summary">Pills for what you type, and your own web engines</string>
+    <string name="settings_quick_actions_show">Show quick actions</string>
+    <string name="settings_quick_actions_show_description">Pills above the search field, such as Call for a number</string>
+    <string name="settings_quick_actions_actions">Actions</string>
+    <string name="settings_quick_actions_enter_note">The first pill runs on Enter for a number, an address, a time, a timer or a place.</string>
+    <string name="settings_quick_actions_move_up">Move %1$s up</string>
+    <string name="settings_quick_actions_move_down">Move %1$s down</string>
+    <string name="quick_action_when_open_link">For a web address</string>
+    <string name="quick_action_when_call">For a phone number</string>
+    <string name="quick_action_when_message">For a phone number</string>
+    <string name="quick_action_when_email">For an email address</string>
+    <string name="quick_action_when_add_contact">For a number or an address</string>
+    <string name="quick_action_when_set_alarm">For a time, such as 7:30</string>
+    <string name="quick_action_when_start_timer">For a span, such as 10 min</string>
+    <string name="quick_action_when_schedule_event">For a day, or any text</string>
+    <string name="quick_action_when_search_web">With your default engine</string>
+    <string name="quick_action_when_show_on_map">For a place or coordinates</string>
+    <string name="quick_action_when_share">For anything you type</string>
+    <string name="settings_web_engines">Web engines</string>
+    <string name="settings_web_engines_note">Type an engine’s prefix first, such as “kg cats”, to search it. The default engine is set on the Search page.</string>
+    <string name="settings_web_engine_add">Add engine</string>
+    <string name="settings_web_engine_edit">Edit engine</string>
+    <string name="settings_web_engine_no_prefix">No prefix</string>
+    <string name="settings_web_engine_detail">%1$s · %2$s</string>
+    <string name="settings_web_engine_name">Name</string>
+    <string name="settings_web_engine_name_hint">Kagi</string>
+    <string name="settings_web_engine_address">Search address</string>
+    <string name="settings_web_engine_address_hint" formatted="false">https://kagi.com/search?q=%s</string>
+    <string name="settings_web_engine_address_help" formatted="false">%s marks where the search goes</string>
+    <string name="settings_web_engine_prefix">Prefix (optional)</string>
+    <string name="settings_web_engine_prefix_hint">kg</string>
+    <string name="settings_web_engine_error_name">Give the engine a name</string>
+    <string name="settings_web_engine_error_address" formatted="false">Use an http or https address with %s once</string>
+    <string name="settings_web_engine_error_prefix">One word, no spaces</string>
+    <string name="settings_web_engine_error_prefix_taken">Another of your engines uses this prefix</string>
+    <string name="settings_web_engine_save">Save</string>
+    <string name="settings_web_engine_delete">Delete</string>
+</resources>

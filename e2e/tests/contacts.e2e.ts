@@ -64,11 +64,33 @@ test('a contact shows in Search once contacts access is granted', async ({ app, 
   await expect(screen.getByLabel(`Call ${NUMBER}`)).toBeVisible();
 });
 
-test('without contacts access, the Contacts section asks for it instead', async ({ app, device, screen }) => {
+test('without access, one row offers to find contacts, events and files', async ({ app, device, screen }) => {
   await startHome(app, device, screen);
   await openSearch(screen);
   await searchField(screen).fill('zz');
 
-  // The access row is one button whose name joins its title and reason.
-  await expect(screen.getByLabel('Allow access to contacts', { exact: false })).toBeVisible({ timeout: 10_000 });
+  // One row asks for every source still waiting; its button is named by its words.
+  await expect(screen.getByRole('button', 'Find contacts, events and files')).toBeVisible({ timeout: 10_000 });
+  await expect(screen.getByRole('button', 'Hide this row')).toBeVisible();
+});
+
+test('the access row stays out of the way of an app name', async ({ app, device, screen }) => {
+  await startHome(app, device, screen);
+  await openSearch(screen);
+  await searchField(screen).fill('chro');
+
+  await expect(screen.getByRole('button', 'Open Chrome')).toBeVisible({ timeout: 10_000 });
+  await expect(screen.getByRole('button', 'Find contacts, events and files')).toHaveCount(0);
+});
+
+test('hiding the access row keeps it hidden', async ({ app, device, screen }) => {
+  await startHome(app, device, screen);
+  await openSearch(screen);
+  await searchField(screen).fill('zz');
+  await screen.getByRole('button', 'Hide this row').tap();
+  await expect(screen.getByRole('button', 'Find contacts, events and files')).toHaveCount(0);
+
+  await searchField(screen).fill('zzq');
+  await expect(screen.getByText('Web search')).toBeVisible();
+  await expect(screen.getByRole('button', 'Find contacts, events and files')).toHaveCount(0);
 });

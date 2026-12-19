@@ -50,16 +50,17 @@ data class QueryCommands(
 )
 
 /**
- * Every command [query] asks for, searching the web with [defaultEngine] when the query names none.
- * A currency conversion needs [rates], and a bare amount converts to [defaultCurrency]; a sum or a
- * unit conversion wins over it. A blank query asks for none.
+ * Every command [query] asks for, searching the web with [defaultEngine] when the query names
+ * none of the built-in or [customEngines]. A currency conversion needs [rates], and a bare amount
+ * converts to [defaultCurrency]; a sum or a unit conversion wins over it. A blank query asks for none.
  */
 fun commandsFor(
     query: String,
     defaultEngine: SearchEngine = SearchEngine.Google,
     rates: ExchangeRates? = null,
     defaultCurrency: String = FALLBACK_CURRENCY,
+    customEngines: List<CustomEngine> = emptyList(),
 ): QueryCommands = QueryCommands(
     answer = calculate(query) ?: convertUnits(query) ?: convertCurrency(query, rates, defaultCurrency),
-    web = listOfNotNull(linkIn(query), webSearch(query, defaultEngine)),
+    web = listOfNotNull(linkIn(query), webSearch(query, defaultEngine, customEngines)),
 )

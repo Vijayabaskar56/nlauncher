@@ -1,6 +1,7 @@
 package com.vijayabaskar.nlauncher.settings
 
 import com.vijayabaskar.nlauncher.commands.QuickActionKind
+import com.vijayabaskar.nlauncher.commands.defaultQuickActionOrder
 import com.vijayabaskar.nlauncher.search.SearchProviderId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -56,7 +57,7 @@ class FoundationSettingsJsonTest {
         assertTrue(settings.resultTags.isEmpty())
         assertTrue(settings.favoriteResults.isEmpty())
         assertTrue(settings.hiddenResults.isEmpty())
-        assertEquals(QuickActionKind.entries, settings.effectiveQuickActions().map { entry -> entry.kind })
+        assertEquals(defaultQuickActionOrder, settings.effectiveQuickActions().map { entry -> entry.kind })
     }
 
     /** One bad entry in each new field, beside good ones, and a broken field elsewhere that forces salvage. */

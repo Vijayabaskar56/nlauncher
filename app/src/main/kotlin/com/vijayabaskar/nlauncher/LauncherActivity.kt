@@ -729,6 +729,7 @@ private fun Launcher(
                     focusReady = searchNav.focusReady,
                     tagShelf = tagShelf,
                     onManageTags = viewModel::openTags,
+                    onDismissAccessRow = { viewModel.updateSettings { current -> current.copy(searchAccessRow = false) } },
                 )
                 }
                 SearchPanel.AllApps -> {

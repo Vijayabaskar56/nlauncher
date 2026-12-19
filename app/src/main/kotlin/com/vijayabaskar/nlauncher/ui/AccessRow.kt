@@ -4,13 +4,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -22,7 +21,9 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.search.RequiredAccess
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
@@ -30,58 +31,92 @@ import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 
+private val AccessRowHeight = 52.dp
+private val AccessRowGap = 10.dp
+private val AccessRowPaddingStart = 16.dp
+private val AccessRowPaddingEnd = 2.dp
+private val DismissWidth = 40.dp
+private val DismissGlyph = 16.dp
+
 /**
- * The row a provider's section shows until the user grants what it needs: what it asks for, why,
- * and an Allow pill. The whole row is one button, so a tap anywhere asks, and TalkBack reads it as
- * one item. Laid out like a result row so it sits in the list without a jump.
+ * The one row Search shows while sources still wait for access: "Find contacts, events and
+ * files", an Allow pill, and a button that hides the row until Settings → Search brings it back.
+ * No leading glyph: the words need the whole width to stay on one line beside the two buttons.
+ * The row is the Allow button, so a tap anywhere but the hide button asks for all of it at once.
  */
 @Composable
 internal fun ProductionAccessRow(
     result: AccessResult,
     onAllow: () -> Unit,
+    onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
-    val title = stringResource(accessTitle(result.access))
-    val reason = stringResource(accessReason(result.access))
+    val title = accessRowTitle(result.accesses)
     val allow = stringResource(R.string.access_allow)
-    val spoken = stringResource(R.string.access_allow_description, title, reason)
+    val dismiss = stringResource(R.string.access_row_dismiss)
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = V2Spacing.resultRowHeight)
-            .v2PressScale()
+            .heightIn(min = AccessRowHeight)
             .clip(LauncherTheme.shapes.row)
-            .clickable(role = Role.Button, onClickLabel = allow, onClick = onAllow)
-            .semantics { contentDescription = spoken }
-            .padding(
-                start = V2Spacing.resultRowPaddingStart,
-                end = V2Spacing.resultRowPaddingEnd,
-                top = V2Spacing.resultRowVerticalPadding,
-                bottom = V2Spacing.resultRowVerticalPadding,
-            ),
+            .background(colors.glass)
+            .padding(start = AccessRowPaddingStart, end = AccessRowPaddingEnd),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(V2Spacing.resultRowGap),
+        horizontalArrangement = Arrangement.spacedBy(AccessRowGap),
     ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = AccessRowHeight)
+                .v2PressScale()
+                .clickable(role = Role.Button, onClickLabel = allow, onClick = onAllow)
+                .semantics { contentDescription = title },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(AccessRowGap),
+        ) {
+            Text(
+                text = title,
+                style = typography.body,
+                color = colors.text,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).clearAndSetSemantics {},
+            )
+            // Drawn for the eye; the row is the button, so the pill adds no second TalkBack stop.
+            Box(modifier = Modifier.clearAndSetSemantics {}) {
+                V2ActionButton(label = allow, onClick = onAllow, compact = true)
+            }
+        }
         Box(
             modifier = Modifier
-                .size(V2Spacing.leadingPlate)
-                .background(colors.glass2, RoundedCornerShape(50)),
+                .size(width = DismissWidth, height = V2Spacing.touchTarget)
+                .clip(CircleShape)
+                .clickable(role = Role.Button, onClick = onDismiss)
+                .semantics { contentDescription = dismiss },
             contentAlignment = Alignment.Center,
         ) {
-            V2Icon(V2Glyphs.ShieldCheck, V2Spacing.leadingGlyph, colors.text)
-        }
-        Column(
-            modifier = Modifier.weight(1f).clearAndSetSemantics {},
-            verticalArrangement = Arrangement.spacedBy(V2Spacing.hairline),
-        ) {
-            Text(text = title, style = typography.title, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(text = reason, style = typography.subtitle, color = colors.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        }
-        // Drawn for the eye; the row is the button, so the pill adds no second TalkBack stop.
-        Box(modifier = Modifier.clearAndSetSemantics {}) {
-            V2ActionButton(label = allow, onClick = onAllow, compact = true)
+            V2Icon(V2Glyphs.Close, DismissGlyph, colors.text2)
         }
     }
+}
+
+/** "Find contacts, events and files", naming only the sources still waiting, in their order. */
+@Composable
+private fun accessRowTitle(accesses: List<RequiredAccess>): String {
+    val nouns = accesses.map { access -> stringResource(accessNoun(access)) }
+    return when (nouns.size) {
+        0, 1 -> stringResource(R.string.access_row_find_one, nouns.firstOrNull().orEmpty())
+        2 -> stringResource(R.string.access_row_find_two, nouns[0], nouns[1])
+        3 -> stringResource(R.string.access_row_find_three, nouns[0], nouns[1], nouns[2])
+        else -> stringResource(R.string.access_row_find_four, nouns[0], nouns[1], nouns[2], nouns[3])
+    }
+}
+
+private fun accessNoun(access: RequiredAccess): Int = when (access) {
+    RequiredAccess.Contacts -> R.string.access_noun_contacts
+    RequiredAccess.Calendar -> R.string.access_noun_calendar
+    RequiredAccess.Media -> R.string.access_noun_media
+    RequiredAccess.Location -> R.string.access_noun_location
 }

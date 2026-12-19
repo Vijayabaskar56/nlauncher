@@ -1,6 +1,7 @@
 package com.vijayabaskar.nlauncher.settings
 
 import com.vijayabaskar.nlauncher.commands.QuickActionKind
+import com.vijayabaskar.nlauncher.commands.defaultQuickActionOrder
 import com.vijayabaskar.nlauncher.commands.SearchEngine
 import com.vijayabaskar.nlauncher.search.SearchProviderId
 import kotlinx.serialization.Serializable
@@ -50,6 +51,11 @@ data class LauncherSettings(
     val savedResults: Map<String, SavedResult> = emptyMap(),
     /** The user's own MediaWiki to search instead of their language's Wikipedia; blank for Wikipedia. */
     val wikipediaUrl: String = "",
+    /**
+     * Whether Search shows its one row offering to find contacts, events and files while that
+     * access is missing. The row's dismiss button turns it off; Settings → Search turns it back on.
+     */
+    val searchAccessRow: Boolean = true,
 ) {
     fun isProviderEnabled(id: SearchProviderId): Boolean = searchProviders[id] ?: id.defaultEnabled
 
@@ -59,12 +65,12 @@ data class LauncherSettings(
 
     /**
      * Every quick action in the user's order: the stored entries first, then any kind they have
-     * never ordered (a new build's), switched on, in the order this build declares them.
+     * never ordered (a new build's), switched on, in [defaultQuickActionOrder].
      */
     fun effectiveQuickActions(): List<QuickActionEntry> {
         val stored = quickActions.distinctBy { entry -> entry.kind }
         val storedKinds = stored.mapTo(HashSet()) { entry -> entry.kind }
-        return stored + QuickActionKind.entries.filterNot { kind -> kind in storedKinds }.map { kind -> QuickActionEntry(kind) }
+        return stored + defaultQuickActionOrder.filterNot { kind -> kind in storedKinds }.map { kind -> QuickActionEntry(kind) }
     }
 }
 

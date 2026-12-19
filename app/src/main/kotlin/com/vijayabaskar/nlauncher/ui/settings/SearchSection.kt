@@ -63,6 +63,11 @@ internal fun SearchSection(
     /** The user's own wiki for Wikipedia search; blank for their language's Wikipedia. */
     wikipediaUrl: String = "",
     onWikipediaUrlChange: (String) -> Unit = {},
+    /** Opens the Quick actions page; null leaves its row out. */
+    onOpenQuickActions: (() -> Unit)? = null,
+    /** Whether Search shows its one row asking for access; null leaves the switch out. */
+    accessRowShown: Boolean? = null,
+    onAccessRowShownChange: (Boolean) -> Unit = {},
 ) {
     var isChoosing by rememberSaveable { mutableStateOf(false) }
     var isConfirmingClear by rememberSaveable { mutableStateOf(false) }
@@ -75,6 +80,15 @@ internal fun SearchSection(
             onClick = { isChoosing = true },
             leading = { SettingsRowIcon(SettingRow.SearchEngine) },
         )
+        if (onOpenQuickActions != null) {
+            SettingsDivider()
+            NavigationRow(
+                label = stringResource(R.string.settings_quick_actions_title),
+                description = stringResource(R.string.settings_quick_actions_summary),
+                onClick = onOpenQuickActions,
+                leading = { SettingsRowIcon(SettingRow.QuickActions) },
+            )
+        }
         SettingsDivider()
         ChoiceRow(
             label = stringResource(R.string.settings_app_order),
@@ -118,6 +132,16 @@ internal fun SearchSection(
             local.forEachIndexed { index, (id, state) ->
                 if (index > 0) SettingsDivider()
                 ProviderRow(id = id, state = state, onEnabledChange = onProviderEnabledChange, onAllowAccess = onAllowAccess)
+            }
+            if (accessRowShown != null) {
+                SettingsDivider()
+                SwitchRow(
+                    label = stringResource(R.string.settings_search_access_row),
+                    description = stringResource(R.string.settings_search_access_row_description),
+                    checked = accessRowShown,
+                    onCheckedChange = onAccessRowShownChange,
+                    leading = { SettingsRowIcon(SettingRow.SearchAccessRow) },
+                )
             }
         }
     }
@@ -177,6 +201,7 @@ internal fun SearchSettingsContent(
     settings: LauncherSettings,
     onSettingsChange: (transform: (LauncherSettings) -> LauncherSettings) -> Unit,
     onClearUsageHistory: () -> Unit,
+    onOpenQuickActions: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val permissions = remember(context) { Permissions.getInstance(context) }
@@ -203,6 +228,9 @@ internal fun SearchSettingsContent(
         onAllowAccess = requestAccess,
         wikipediaUrl = settings.wikipediaUrl,
         onWikipediaUrlChange = { url -> onSettingsChange { current -> current.copy(wikipediaUrl = url) } },
+        onOpenQuickActions = onOpenQuickActions,
+        accessRowShown = settings.searchAccessRow,
+        onAccessRowShownChange = { shown -> onSettingsChange { current -> current.copy(searchAccessRow = shown) } },
     )
 }
 

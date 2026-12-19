@@ -12,7 +12,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.vijayabaskar.nlauncher.search.RequiredAccess
-import com.vijayabaskar.nlauncher.system.AccessAskStep
+import com.vijayabaskar.nlauncher.system.accessAskPlan
 import com.vijayabaskar.nlauncher.system.Permissions
 import com.vijayabaskar.nlauncher.system.SystemActions
 
@@ -24,27 +24,42 @@ import com.vijayabaskar.nlauncher.system.SystemActions
  */
 @Composable
 internal fun rememberAccessRequester(): (RequiredAccess) -> Unit {
+    val askAll = rememberAccessListRequester()
+    return remember(askAll) { { access -> askAll(listOf(access)) } }
+}
+
+/**
+ * Like [rememberAccessRequester], for several accesses from one tap: every one whose dialog can
+ * still show goes in one request, and Android shows their dialogs one after another. The settings
+ * page opens only when no dialog is left to show (see [accessAskPlan]).
+ */
+@Composable
+internal fun rememberAccessListRequester(): (List<RequiredAccess>) -> Unit {
     val context = LocalContext.current
     val activity = LocalActivity.current
     val permissions = remember(context) { Permissions.getInstance(context) }
-    var asking by rememberSaveable { mutableStateOf<RequiredAccess?>(null) }
+    // Names joined by commas, so the ask survives the activity being recreated behind the dialog.
+    var asking by rememberSaveable { mutableStateOf("") }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        asking?.let { access -> permissions.onAsked(access, activity) }
-        asking = null
+        asking.split(',')
+            .mapNotNull { name -> RequiredAccess.entries.firstOrNull { access -> access.name == name } }
+            .forEach { access -> permissions.onAsked(access, activity) }
+        asking = ""
     }
     LifecycleResumeEffect(permissions) {
         permissions.refresh()
         onPauseOrDispose {}
     }
     return remember(permissions, launcher, activity) {
-        { access ->
-            when (permissions.askStep(access, activity)) {
-                AccessAskStep.Refresh -> permissions.refresh()
-                AccessAskStep.Request -> {
-                    asking = access
-                    launcher.launch(permissions.permissionsFor(access).toTypedArray())
+        { accesses ->
+            val plan = accessAskPlan(accesses.associateWith { access -> permissions.askStep(access, activity) })
+            permissions.refresh()
+            when {
+                plan.request.isNotEmpty() -> {
+                    asking = plan.request.joinToString(",") { access -> access.name }
+                    launcher.launch(plan.request.flatMap(permissions::permissionsFor).distinct().toTypedArray())
                 }
-                AccessAskStep.OpenSettings -> SystemActions(context).openAppDetails()
+                plan.openSettings -> SystemActions(context).openAppDetails()
             }
         }
     }

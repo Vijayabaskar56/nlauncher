@@ -209,6 +209,8 @@ data class QuickActionResult(
     val action: QuickAction,
     /** What the action acts on, as the row shows it, such as `+44 20 7946 0958` or `16:30`. */
     val display: String,
+    /** Whether Enter may run it from the quick actions section; only the first action of a plain number, address, time, span or place. */
+    val takesEnter: Boolean = false,
 ) : ProviderResult {
     /** One key per kind, not per query, so the row stays the same row while the user types. */
     override val key: ResultKey get() = ResultKey(ResultKind.QuickAction, action.kind.name)
@@ -220,13 +222,14 @@ data class QuickActionResult(
 }
 
 /**
- * Stands in a provider's section while the user has not granted the [access] it needs. A tap
- * asks for it; nothing is asked until then. Its row draws its own words, so [title] is only a name.
+ * The one row that stands in for every provider still waiting for access, listing the [accesses]
+ * they need in provider order. A tap asks for all of them; nothing is asked until then. Its row
+ * draws its own words, so [title] is only a name.
  */
 @Immutable
-data class AccessResult(val provider: SearchProviderId, val access: RequiredAccess) : LauncherResult {
-    override val id: String get() = "access:${access.name}"
-    override val title: String get() = provider.name
+data class AccessResult(val accesses: List<RequiredAccess>) : LauncherResult {
+    override val id: String get() = "access"
+    override val title: String get() = accesses.joinToString { access -> access.name }
     override val subtitle: String? get() = null
     override val titleHighlights: List<IntRange> get() = emptyList()
 }

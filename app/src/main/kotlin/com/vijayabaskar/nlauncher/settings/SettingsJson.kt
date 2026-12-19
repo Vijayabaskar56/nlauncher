@@ -41,6 +41,7 @@ private const val QUICK_ACTIONS_KEY = "quickActions"
 private const val TAG_LIST_KEY = "tagList"
 private const val SAVED_RESULTS_KEY = "savedResults"
 private const val WIKIPEDIA_URL_KEY = "wikipediaUrl"
+private const val SEARCH_ACCESS_ROW_KEY = "searchAccessRow"
 
 private val appIdList = ListSerializer(String.serializer())
 
@@ -143,6 +144,9 @@ object SettingsJson {
             ?.mapNotNull { (key, value) -> decodeOrNull(SavedResult.serializer(), value)?.let { key to it } }
             ?.toMap()
             .orEmpty()
+        val searchAccessRow = root[SEARCH_ACCESS_ROW_KEY]
+            ?.let { element -> decodeOrNull(Boolean.serializer(), element) }
+            ?: true
         return LauncherSettings(
             theme = theme,
             icons = icons,
@@ -165,6 +169,7 @@ object SettingsJson {
             tagList = tagList,
             savedResults = savedResults,
             wikipediaUrl = root[WIKIPEDIA_URL_KEY]?.let { element -> decodeOrNull(String.serializer(), element) }.orEmpty(),
+            searchAccessRow = searchAccessRow,
         )
     }
 

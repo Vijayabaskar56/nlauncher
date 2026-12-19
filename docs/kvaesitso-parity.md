@@ -127,19 +127,19 @@ move. Write our own code and draw our own assets.
 
 | Feature | Kvaesitso | NLauncher today | Android API / permission needed | Priority | Notes |
 |---|---|---|---|---|---|
-| Call a typed number | Yes | Missing | `ACTION_DIAL` (no permission) or `ACTION_CALL` + `CALL_PHONE` | P0 | Prefer dial, which needs no permission. |
-| Message a typed number | Yes | Missing | `ACTION_SENDTO` `smsto:` | P0 | |
-| Email a typed address | Yes | Missing | `ACTION_SENDTO` `mailto:` | P0 | |
-| Add a typed number or address to contacts | Yes | Missing | `ContactsContract.Intents.Insert.ACTION` | P0 | |
-| Set an alarm for a typed time | Yes | Missing | `AlarmClock.ACTION_SET_ALARM`, `SET_ALARM` | P0 | Parse `16:30`, `4:30 pm`. |
-| Start a timer for a typed span | Yes | Missing | `AlarmClock.ACTION_SET_TIMER`, `SET_ALARM` | P0 | Parse `10 min`, `30 s`. |
-| Schedule an event for a typed date | Yes | Missing | `CalendarContract` `ACTION_INSERT` | P0 | Locale-aware date parsing. |
+| Call a typed number | Yes | Have: `commands/QuickActions.kt` | `ACTION_DIAL` (no permission) or `ACTION_CALL` + `CALL_PHONE` | P0 | Prefer dial, which needs no permission. |
+| Message a typed number | Yes | Have: `commands/QuickActions.kt` | `ACTION_SENDTO` `smsto:` | P0 | |
+| Email a typed address | Yes | Have: `commands/QuickActions.kt` | `ACTION_SENDTO` `mailto:` | P0 | |
+| Add a typed number or address to contacts | Yes | Have: `commands/QuickActions.kt` | `ContactsContract.Intents.Insert.ACTION` | P0 | |
+| Set an alarm for a typed time | Yes | Have: `commands/QueryClassifier.kt` | `AlarmClock.ACTION_SET_ALARM`, `SET_ALARM` | P0 | Parse `16:30`, `4:30 pm`. |
+| Start a timer for a typed span | Yes | Have: `commands/QueryClassifier.kt` | `AlarmClock.ACTION_SET_TIMER`, `SET_ALARM` | P0 | Parse `10 min`, `30 s`. |
+| Schedule an event for a typed date | Yes | Have: `commands/QueryClassifier.kt` | `CalendarContract` `ACTION_INSERT` | P0 | Locale-aware date parsing. |
 | Open a typed URL | Yes | Have: `commands/Commands.kt` `OpenLink` | `ACTION_VIEW` | - | |
 | Search inside an app | Yes, experimental | Missing | `ACTION_SEARCH` to a chosen package | P1 | |
 | Custom intent action | Yes | Missing | Arbitrary `Intent` built from user fields | P2 | Power-user feature. |
-| Share the query | Yes | Missing | `ACTION_SEND` chooser | P1 | |
+| Share the query | Yes | Have: `commands/QuickActions.kt` | `ACTION_SEND` chooser | P1 | |
 | Lock private space | Yes | Missing | `UserManager.requestQuietModeEnabled` (Android 15+) | P1 | Ships with private-space support. |
-| Manage, reorder and toggle actions | Yes | Missing | none | P0 | A settings page for all actions above. |
+| Manage, reorder and toggle actions | Yes | Have: `ui/settings/QuickActionsPage.kt` | none | P0 | A settings page for all actions above. |
 
 ## Search behaviour, filters and ranking
 
@@ -466,6 +466,32 @@ Phase 2 checks on the vijay emulator (`/tmp/nl-verify-p2/`): 13 of 14 checks pas
   Play restricts. Documents outside MediaStore are a known gap.
 - Contacts are indexed once, then refreshed through a ContentObserver, not read on every keystroke.
 - Nothing's widget-suggestion long-press sheet is not copied. Our compact anchored popup stays.
+
+### Search actions (Batch 4)
+
+- `commands/QueryClassifier.kt` reads a query as one of: link (`linkIn`), email, coordinates, time, duration, day, phone number, or text. It checks in that order, so a date, a time, a sum or a decimal is never read as a phone number.
+  - Phone: 5 to 15 digits with spaces, dashes, brackets, a leading `+`, or two or more dots.
+  - Time: `7am`, `7:30 pm`, `16:30`. Without am or pm it needs a colon, so `7.30` is text.
+  - Duration: `10 min`, `1h30`, `1 hr 30 min`, up to a day, optionally with `timer` before or after it.
+  - Day: `today`, `tomorrow`, full weekday names (not `sun`, `sat` or `wed`), `24 dec`, `March 3rd`, `2027-01-05`, `24/12`. Slash dates read day first except in month-first countries (`readsDayFirst`). The words around a day become the event title (`dinner tomorrow`).
+  - Coordinates: two decimals, latitude then longitude, optionally prefixed `geo:`.
+- What each kind offers:
+  - Number: Call, Message, Add to contacts, Share.
+  - Email: Email, Add to contacts, Share.
+  - Link: Open link, Share.
+  - Time: Set alarm. Duration: Start timer. Place: Show on map, Share.
+  - Day: an all-day event on that day, Search web, Share.
+  - Text: New event titled with the text, Search web, Show on map, Share.
+- `SearchWeb` and `OpenLink` were added at the end of `QuickActionKind`. The default pill order is `defaultQuickActionOrder`, not the enum order; `effectiveQuickActions` appends kinds the user never ordered in that order.
+- Enter: only the first pill of a number with 7 or more digits, an email, a time, a duration or a place takes Enter (`QuickActionResult.takesEnter`), and only when no answer or app match comes first. A 5- or 6-digit number (a zip, an order number) shows its pills but leaves Enter on the web search. `10m` and `5 s` do take Enter: unit conversion needs a connector (`10 m in ft`), so they answer nothing else. Text, links and days never take Enter from a pill, so the existing web-search and link Enter rules hold.
+- The pills sit right above the search field, outside the scrolling list (`SearchSurfaceV2`'s `aboveField`). The `QuickActions` section is never drawn as rows. The Enter pill is filled, like the top hit.
+- A pill's accessible name is its action alone ("Call"), because the Enter button already reads "Call 5550142". When the target is a pill, the Enter button shows only the verb, so a long number does not crowd out the typed text.
+- User web engines: the editor takes `%s` and stores the existing `{terms}` placeholder, so the Batch 1 format is unchanged. Only `http`/`https` templates with a valid host are accepted. A user prefix beats a built-in one (`g`, `yt`). Two of the user's engines cannot share a prefix. A user engine cannot yet be the default; the default stays the built-in picker, whose labels the e2e tests use.
+- The Quick actions page (Settings → Search → Quick actions, the bolt glyph) has a switch for all pills (the `QuickActions` provider switch), a switch and up/down arrows per action, and add, edit, delete and reorder for engines. TalkBack gets the moves as custom actions.
+- Access row: one row, "Find contacts, events and files", lists only the sources still waiting and asks for all of them in one request; Android shows the dialogs one after another. A source refused for good never stops the others. App settings open only when no dialog can show.
+  - It shows only while no app name starts with the query, a stateless rule (`hasStrongAppMatch`). A "first few queries" limit would need a stored counter.
+  - Its ✕ sets `searchAccessRow = false`; Settings → Search → "Offer access in Search" turns it back on.
+  - It sits in the first waiting provider's section, with no section label over it.
 
 ### Online providers (Batch 3)
 

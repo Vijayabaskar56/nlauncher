@@ -97,6 +97,10 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import com.vijayabaskar.nlauncher.commands.CustomEngine
+import com.vijayabaskar.nlauncher.commands.QuickActionKind
+import com.vijayabaskar.nlauncher.commands.readsDayFirst
+import java.time.ZoneId
 
 private const val STOP_SHARING_AFTER_MS = 5_000L
 
@@ -298,6 +302,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 engine = current.searchEngine,
                 appListOrder = current.appListOrder,
                 learnFromUsage = current.learnFromUsage,
+                quickActionKinds = current.offeredQuickActionKinds(),
+                customEngines = current.customSearchEngines(),
             )
         }
         .distinctUntilChanged()
@@ -355,7 +361,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 val favorites = lookup.resolveAll(currentMarks.favorites).filterNot { row -> row.isHiddenBy(hidden, currentMarks.hiddenResults) }
                 homeSections(visibleApps, favorites, historyInUse, preferences.appListOrder).also { home -> drawFirstScreen(home) }
             } else {
-                matchSections(searchable, historyInUse, currentQuery, preferences.engine, rates)
+                matchSections(searchable, historyInUse, currentQuery, preferences, rates)
             }
         }
 
@@ -378,6 +384,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         .map { currentSettings -> currentSettings?.hiddenResults.orEmpty() }
         .distinctUntilChanged()
 
+    private val accessRowAllowed = settings
+        .map { currentSettings -> currentSettings?.searchAccessRow ?: true }
+        .distinctUntilChanged()
+
     /** The list, top to bottom: [baseSections], with what the providers found slotted in after the matches. */
     val sections: StateFlow<List<ResultSection>> =
         combine(
@@ -385,10 +395,20 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             providerFindings,
             providerStates,
             combine(usage.filterNotNull(), searchPreferences) { history, preferences -> effectiveUsage(history, preferences.learnFromUsage) },
-            combine(snapshotFlow { query }, hiddenResults) { currentQuery, hidden -> currentQuery to hidden },
-        ) { base, findings, states, historyInUse, queryAndHidden ->
-            val (currentQuery, hidden) = queryAndHidden
-            val extra = providerSections(currentQuery, states, findings, historyInUse, hidden, nowMs = System.currentTimeMillis())
+            combine(snapshotFlow { query }, hiddenResults, accessRowAllowed, ::Triple),
+        ) { base, findings, states, historyInUse, queryHiddenAndAccess ->
+            val (currentQuery, hidden, accessRowOn) = queryHiddenAndAccess
+            // An app the user is plainly typing the name of keeps the access row out of the way.
+            val showAccessRow = accessRowOn && !hasStrongAppMatch(base, currentQuery)
+            val extra = providerSections(
+                currentQuery,
+                states,
+                findings,
+                historyInUse,
+                hidden,
+                nowMs = System.currentTimeMillis(),
+                showAccessRow = showAccessRow,
+            )
             mergeProviderSections(base, extra)
         }
             .flowOn(Dispatchers.Default)
@@ -937,14 +957,32 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         candidates: List<SearchCandidate<LauncherResult>>,
         history: UsageHistory,
         query: String,
-        defaultEngine: SearchEngine,
+        preferences: SearchPreferences,
         rates: ExchangeRates?,
     ): List<ResultSection> {
         val matches = search(candidates, query, history, nowMs = System.currentTimeMillis())
-        val commands = commandsFor(query, defaultEngine, rates, defaultCurrencyFor(Locale.getDefault()))
-        return listOf(
+        val commands = commandsFor(
+            query,
+            preferences.engine,
+            rates,
+            defaultCurrencyFor(Locale.getDefault()),
+            preferences.customEngines,
+        )
+        val quickActions = quickActionSection(
+            query,
+            QuickActionContext(
+                order = preferences.quickActionKinds,
+                engine = preferences.engine,
+                customEngines = preferences.customEngines,
+                today = LocalDate.now(),
+                zone = ZoneId.systemDefault(),
+                dayFirst = readsDayFirst(Locale.getDefault()),
+            ),
+        )
+        return listOfNotNull(
             ResultSection(ResultSectionKind.Answer, listOfNotNull(commands.answer).map(::CommandResult)),
             ResultSection(ResultSectionKind.Results, matches.map { match -> match.item.withHighlights(match.labelHighlights) }),
+            quickActions,
             ResultSection(ResultSectionKind.Web, commands.web.map(::CommandResult)),
         ).filter { section -> section.results.isNotEmpty() }
     }
@@ -974,11 +1012,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     )
 
 
-    /** The settings that shape Search: which engine, how the app list is ordered and whether usage counts. */
+    /** The settings that shape Search: which engines, how the app list is ordered, whether usage counts and which quick actions show. */
     private data class SearchPreferences(
         val engine: SearchEngine,
         val appListOrder: AppListOrder,
         val learnFromUsage: Boolean,
+        val quickActionKinds: List<QuickActionKind>,
+        val customEngines: List<CustomEngine>,
     )
 
     override fun onCleared() {

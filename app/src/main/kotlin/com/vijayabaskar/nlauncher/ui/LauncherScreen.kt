@@ -173,6 +173,8 @@ fun LauncherScreen(
     tagShelf: TagShelf = TagShelf(),
     /** Opens the tag manager from the chips row's edit button; null leaves the button out. */
     onManageTags: (() -> Unit)? = null,
+    /** Hides the row asking for access until Settings → Search turns it back on. */
+    onDismissAccessRow: () -> Unit = {},
 ) {
     val focusRequester = remember { FocusRequester() }
     val view = LocalView.current
@@ -184,10 +186,10 @@ fun LauncherScreen(
         window?.let { WindowCompat.getInsetsController(it, view).show(WindowInsetsCompat.Type.ime()) }
     }
 
-    val requestAccess = rememberAccessRequester()
-    // An access row asks for its permission here; the view model has nothing to open for it.
+    val requestAccess = rememberAccessListRequester()
+    // The access row asks for its permissions here; the view model has nothing to open for it.
     val onLaunchRow: (LauncherResult) -> Unit = remember(onLaunch, requestAccess) {
-        { result -> if (result is AccessResult) requestAccess(result.access) else onLaunch(result) }
+        { result -> if (result is AccessResult) requestAccess(result.accesses) else onLaunch(result) }
     }
     val listMode = searchListMode(query, sections)
     val topResults = if (sectionsAnswerQuery(query, sections)) enterCandidates(sections) else emptyList()
@@ -224,6 +226,12 @@ fun LauncherScreen(
         query.isNotEmpty() -> V2AskPillMode.Typing
         imeBottom > 0.dp -> V2AskPillMode.Idle
         else -> V2AskPillMode.Resting
+    }
+
+    val quickActions = if (listMode == SearchListMode.Matches) {
+        sections.firstOrNull { section -> section.kind == ResultSectionKind.QuickActions }?.results?.filterIsInstance<QuickActionResult>().orEmpty()
+    } else {
+        emptyList()
     }
 
     val appsSection = if (listMode == SearchListMode.Browse) {
@@ -309,6 +317,11 @@ fun LauncherScreen(
         scrollToBottom = listMode == SearchListMode.Matches,
         scrollState = scrollState,
         rail = railContent,
+        aboveField = if (quickActions.isNotEmpty()) {
+            { QuickActionPills(actions = quickActions, enterTarget = launchTarget, onLaunch = onLaunchRow) }
+        } else {
+            null
+        },
     ) {
         if (listMode == SearchListMode.Browse) {
             BlankQueryContent(
@@ -338,6 +351,7 @@ fun LauncherScreen(
                 onLaunch = onLaunchRow,
                 onShowActions = onShowActions,
                 placement = placement,
+                onDismissAccessRow = onDismissAccessRow,
             )
         }
     }
@@ -496,9 +510,13 @@ private fun ColumnScope.TypedQueryContent(
     onLaunch: (LauncherResult) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
     placement: V2PlacementState,
+    onDismissAccessRow: () -> Unit,
 ) {
     // Bottom up: the list is anchored at the search field, so the first section sits nearest it.
-    val drawn = sections.filter { section -> section.results.isNotEmpty() && section.kind !in BrowseKinds }
+    // Quick actions are drawn as pills by the field, not as rows.
+    val drawn = sections.filter { section ->
+        section.results.isNotEmpty() && section.kind !in BrowseKinds && section.kind != ResultSectionKind.QuickActions
+    }
 
     val highlightState = rememberV2HighlightState()
     val rowRects = remember { mutableStateMapOf<String, Rect>() }
@@ -515,7 +533,9 @@ private fun ColumnScope.TypedQueryContent(
 
     Column(modifier = Modifier.fillMaxWidth().v2HighlightPlate(highlightState)) {
         drawn.asReversed().forEach { section ->
-            if (section.kind == ResultSectionKind.Answer) {
+            val onlyAsksForAccess = section.results.all { result -> result is AccessResult }
+            if (section.kind == ResultSectionKind.Answer || onlyAsksForAccess) {
+                // The access row speaks for several sources, so no one section's label goes over it.
                 if (drawn.size > 1) Spacer(Modifier.height(V2Spacing.searchGap))
             } else {
                 TypedSectionLabel(section)
@@ -536,7 +556,12 @@ private fun ColumnScope.TypedQueryContent(
                         onLaunch = onLaunch,
                         onShowActions = onShowActions,
                     )
-                    result is AccessResult -> ProductionAccessRow(result = result, onAllow = { onLaunch(result) }, modifier = rowModifier)
+                    result is AccessResult -> ProductionAccessRow(
+                        result = result,
+                        onAllow = { onLaunch(result) },
+                        onDismiss = onDismissAccessRow,
+                        modifier = rowModifier,
+                    )
                     else -> ProductionResultRow(
                         result = result,
                         isHighlighted = result == highlighted,
@@ -897,7 +922,8 @@ private fun commandLaunchDescription(result: LauncherResult): String = when (val
 @Composable
 private fun enterActionLabel(result: LauncherResult?): String? {
     if (result == null) return null
-    if (result is QuickActionResult) return quickActionDescription(result)
+    // The verb alone: the pill row shows the action, and a long number or address would crowd out the typed text.
+    if (result is QuickActionResult) return stringResource(quickActionLabel(result.action.kind))
     return when (val command = (result as? CommandResult)?.command) {
         is Calculation, is Conversion, is CurrencyConversion -> stringResource(R.string.action_copy)
         is WebSearch -> stringResource(R.string.launcher_search_web)

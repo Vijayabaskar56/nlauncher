@@ -2,6 +2,7 @@ package com.vijayabaskar.nlauncher.ui
 
 import com.vijayabaskar.nlauncher.search.ProviderOutput
 import com.vijayabaskar.nlauncher.search.ProviderState
+import com.vijayabaskar.nlauncher.search.RequiredAccess
 import com.vijayabaskar.nlauncher.search.SearchProviderId
 import com.vijayabaskar.nlauncher.search.UsageHistory
 import com.vijayabaskar.nlauncher.search.search
@@ -19,10 +20,11 @@ internal fun sectionKindFor(id: SearchProviderId): ResultSectionKind = when (id)
 }
 
 /**
- * The sections the providers add for [query], in list order. A provider waiting for access gets
- * one row that asks for it, once per access; one that is ready gets what it found, ranked with the
- * usage history when it handed back candidates. Results the user hid ([hiddenKeys], as
- * `ResultKey.serialized`) are left out. A blank query gets none.
+ * The sections the providers add for [query], in list order. Providers waiting for access share
+ * one row that asks for all of it, in the section of the first one, and only while
+ * [showAccessRow]; one that is ready gets what it found, ranked with the usage history when it
+ * handed back candidates. Results the user hid ([hiddenKeys], as `ResultKey.serialized`) are left
+ * out. A blank query gets none.
  */
 internal fun providerSections(
     query: String,
@@ -31,19 +33,27 @@ internal fun providerSections(
     usage: UsageHistory,
     hiddenKeys: Set<String>,
     nowMs: Long,
+    showAccessRow: Boolean = true,
 ): List<ResultSection> {
     if (query.isBlank()) return emptyList()
     val byKind = LinkedHashMap<ResultSectionKind, MutableList<LauncherResult>>()
-    val askedAccess = HashSet<Any>()
+    val missingAccess = LinkedHashSet<RequiredAccess>()
+    var accessRowKind: ResultSectionKind? = null
     for ((id, state) in states) {
         val rows = when (state) {
-            is ProviderState.NeedsAccess -> if (askedAccess.add(state.access)) listOf(AccessResult(id, state.access)) else emptyList()
+            is ProviderState.NeedsAccess -> {
+                missingAccess += state.access
+                if (accessRowKind == null) accessRowKind = sectionKindFor(id)
+                emptyList()
+            }
             ProviderState.Ready -> answers[id]?.let { output -> output.rows(query, usage, nowMs) }.orEmpty()
             ProviderState.Off, ProviderState.NeedsOnline -> emptyList()
         }
         val shown = rows.filterNot { row -> row.resultKey?.serialized in hiddenKeys }
         if (shown.isNotEmpty()) byKind.getOrPut(sectionKindFor(id)) { ArrayList() }.addAll(shown)
     }
+    val rowKind = accessRowKind
+    if (showAccessRow && rowKind != null) byKind.getOrPut(rowKind) { ArrayList() }.add(AccessResult(missingAccess.toList()))
     return byKind.entries
         .sortedBy { (kind, _) -> kind.ordinal }
         .map { (kind, rows) -> ResultSection(kind, rows.distinctBy(LauncherResult::id)) }
@@ -53,6 +63,18 @@ private fun ProviderOutput<LauncherResult>.rows(query: String, usage: UsageHisto
     is ProviderOutput.Ranked -> items
     is ProviderOutput.Candidates -> search(candidates, query, usage, nowMs).map { match ->
         (match.item as? ProviderResult)?.highlighted(match.labelHighlights) ?: match.item
+    }
+}
+
+/**
+ * Whether [sections] hold an app whose name starts with [query], ignoring case: then the user is
+ * after that app, and Search leaves out the row asking for access to contacts, events and files.
+ */
+internal fun hasStrongAppMatch(sections: List<ResultSection>, query: String): Boolean {
+    val typed = query.trim()
+    if (typed.isEmpty()) return false
+    return sections.any { section ->
+        section.results.any { result -> result is AppResult && result.title.startsWith(typed, ignoreCase = true) }
     }
 }
 
