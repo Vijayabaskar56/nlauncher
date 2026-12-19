@@ -397,13 +397,17 @@ Phase 2 checks on the vijay emulator (`/tmp/nl-verify-p2/`): 13 of 14 checks pas
 ### Device QA fixes
 
 - Edit mode: only the remove badge or a drop on Remove takes an item off Home. The badge's touch
-  area is 36 dp, centred on the 24 dp badge. The old 48 dp box started at the item's corner and
-  reached past the centre of a 64 dp app circle and an 82 dp folder, so a tap on the item removed it.
+  area is centred on the 24 dp badge and sized from the item: up to 36 dp, always 4 dp short of
+  the item's centre, and on the smallest items the badge moves out over the corner. The old 48 dp
+  box started at the item's corner and reached past the centre of a 64 dp app circle and an 82 dp
+  folder, so a tap on the item removed it.
 - Edit chrome over the wallpaper is two-toned: the resize handles, the resize Done pill and the
   remove badge each carry a ring in the page colour, so one tone stands out on any wallpaper.
   Done sits above the widget, below it when there is no room, and stays on screen.
 - A 1x1 folder on Home is drawn at the app circle's size, with the group corner, so it stays a
   rounded square and lines up with the apps beside it.
+- The resize Done pill above a widget may cover the bottom of the tile in the row above. It is
+  the frame's only control while resizing, so that overlap is accepted.
 - Search's results header: the count comes from a plurals resource and is never cut. "Best at
   the bottom" shows only while the whole row fits; the title gives way last.
 - Home screen settings: the "Grid 4 × 5" row is gone. Columns, Rows, Icon size and App labels
