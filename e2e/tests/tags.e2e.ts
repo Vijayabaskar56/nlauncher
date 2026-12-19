@@ -42,7 +42,9 @@ test('a tag made in the tag manager filters the empty Search screen to its app',
   await screen.getByRole('checkbox').filter({ hasText: /^Files$/ }).tap();
 
   // Back steps out of the picker, the tag and the manager; the first press may only close the keyboard.
-  for (let presses = 0; presses < 5 && !(await searchField(screen).isVisible()); presses++) {
+  // Each press waits for its page to settle, so a press never lands mid-transition and carries on to Home.
+  const atSearch = () => searchField(screen).waitFor({ timeout: 2_000 }).then(() => true, () => false);
+  for (let presses = 0; presses < 5 && !(await atSearch()); presses++) {
     await app.back();
   }
   await expect(searchField(screen)).toBeVisible();

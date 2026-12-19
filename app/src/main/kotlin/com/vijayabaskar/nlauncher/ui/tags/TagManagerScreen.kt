@@ -1,6 +1,7 @@
 package com.vijayabaskar.nlauncher.ui.tags
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,12 +35,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.core.view.WindowCompat
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.LauncherSettings
 import com.vijayabaskar.nlauncher.settings.TagEntry
@@ -110,7 +114,12 @@ fun TagManagerScreen(
     initialPick: Boolean = false,
 ) {
     var pageName by rememberSaveable { mutableStateOf(initialTag?.let { tag -> if (initialPick) "pick:$tag" else "tag:$tag" } ?: "list") }
-    val shownPage = pageOf(pageName)
+    // A tag is one tag whatever its case, so a page opened by a name in another case finds it.
+    val shownPage = when (val page = pageOf(pageName)) {
+        is TagPage.Tag -> TagPage.Tag(content.spellingOf(page.name))
+        is TagPage.Pick -> TagPage.Pick(content.spellingOf(page.tag))
+        else -> page
+    }
     fun open(next: TagPage) {
         pageName = nameOf(next)
     }
@@ -122,6 +131,7 @@ fun TagManagerScreen(
         }
     }
     BackHandler(enabled = shownPage != TagPage.List) { goUp() }
+    PageSystemBars()
 
     Box(
         modifier = modifier
@@ -169,6 +179,33 @@ fun TagManagerScreen(
                 onEdit = onEdit,
                 onBack = ::goUp,
             )
+        }
+    }
+}
+
+/** The stored spelling of [name], or [name] itself for a tag the store has not reported back yet. */
+private fun TagManagerContent.spellingOf(name: String): String =
+    tags.firstOrNull { entry -> entry.name.equals(name, ignoreCase = true) }?.name ?: name
+
+/**
+ * The manager sits in the Search stack, whose bars are drawn for the dark launcher; a light page
+ * needs dark bar icons. The Search stack's own setting comes back when the manager leaves.
+ */
+@Composable
+private fun PageSystemBars() {
+    val isDark = LauncherTheme.colors.isDark
+    val window = LocalActivity.current?.window ?: return
+    val view = LocalView.current
+    if (view.isInEditMode) return
+    DisposableEffect(window, view, isDark) {
+        val controller = WindowCompat.getInsetsController(window, view)
+        val lightStatus = controller.isAppearanceLightStatusBars
+        val lightNavigation = controller.isAppearanceLightNavigationBars
+        controller.isAppearanceLightStatusBars = !isDark
+        controller.isAppearanceLightNavigationBars = !isDark
+        onDispose {
+            controller.isAppearanceLightStatusBars = lightStatus
+            controller.isAppearanceLightNavigationBars = lightNavigation
         }
     }
 }

@@ -178,9 +178,9 @@ fun backupFileName(at: LocalDateTime): String =
 private fun LauncherSettings.entryCounts(): BackupCounts = BackupCounts(
     // A file from an older build holds only the app-keyed fields, a newer one only the result-keyed
     // ones; restoring moves the first into the second, so both count.
-    favorites = (favoriteApps.map(::appKey) + favoriteResults).distinct().size,
+    favorites = (favoriteApps.mapNotNull(::appKey) + favoriteResults).distinct().size,
     hiddenItems = hiddenApps.size + hiddenResults.size,
-    taggedItems = (appTags.keys.map(::appKey) + resultTags.keys).distinct().size,
+    taggedItems = (appTags.keys.mapNotNull(::appKey) + resultTags.keys).distinct().size,
     appOverrides = appOverrides.size,
     customPalettes = theme.customPalettes.size,
     widgets = home.widgets.size,
@@ -214,7 +214,8 @@ private fun BackupCounts.leftOut(kept: BackupCounts): Int = listOf(
     homeTiles - kept.homeTiles,
 ).sumOf { difference -> difference.coerceAtLeast(0) }
 
-private fun appKey(appId: String): String = ResultKey(ResultKind.App, appId).serialized
+/** Null for a blank id, which names no app and which `ResultKey` refuses. */
+private fun appKey(appId: String): String? = appId.takeIf(String::isNotBlank)?.let { id -> ResultKey(ResultKind.App, id).serialized }
 
 private inline fun <reified T : JsonElement> JsonObject.sizeOf(key: String): Int = when (val element = get(key) as? T) {
     is JsonArray -> element.size
