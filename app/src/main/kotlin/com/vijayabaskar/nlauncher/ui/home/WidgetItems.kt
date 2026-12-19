@@ -14,6 +14,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
@@ -38,14 +40,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.layout.PinnableContainer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -64,8 +65,8 @@ import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
-import com.vijayabaskar.nlauncher.ui.MinTouchTarget
 import com.vijayabaskar.nlauncher.theme.V2Spacing
+import com.vijayabaskar.nlauncher.ui.MinTouchTarget
 import com.vijayabaskar.nlauncher.ui.components.V2HapticType
 import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
@@ -74,8 +75,8 @@ import com.vijayabaskar.nlauncher.ui.selectionIndication
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
 import com.vijayabaskar.nlauncher.widgets.WidgetHost
 import com.vijayabaskar.nlauncher.widgets.WidgetSizeDp
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /** The key of a widget's item on Home. */
 fun homeWidgetKey(appWidgetId: Int): String = "home:widget:$appWidgetId"
@@ -445,31 +446,29 @@ internal fun WidgetResizeOverlay(
                     height = metrics.widgetHeight(previewSpanY).dp,
                 )
                 .border(HomeMetrics.selectedStroke, colors.text, LauncherTheme.shapes.widget),
-            contentAlignment = Alignment.TopStart,
-        ) {
-            Box(
-                modifier = Modifier
-                    .padding(HomeMetrics.labelGap)
-                    .heightIn(min = MinTouchTarget)
-                    .clip(LauncherTheme.shapes.chip)
-                    .background(colors.tile)
-                    .clickable(
-                        interactionSource = null,
-                        indication = selectionIndication(),
-                        role = Role.Button,
-                        onClick = finishResize,
-                    )
-                    .padding(horizontal = HomeMetrics.padH),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = stringResource(R.string.home_widget_resize_done),
-                    style = LauncherTheme.typography.title,
-                    color = colors.text,
-                    maxLines = 1,
+        )
+        ResizeDonePill(
+            onClick = finishResize,
+            modifier = Modifier.layout { measurable, constraints ->
+                val pill = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                val top = ResizeRules.donePillTop(
+                    widgetTop = (widget.y * strideYDp).dp.toPx(),
+                    widgetBottom = (widget.y * strideYDp + metrics.widgetHeight(previewSpanY)).dp.toPx(),
+                    handleReach = (V2Spacing.touchTarget / 2).toPx(),
+                    pillHeight = pill.height.toFloat(),
+                    gap = HomeMetrics.labelGap.toPx(),
+                    areaHeight = constraints.maxHeight.toFloat(),
                 )
-            }
-        }
+                val start = ResizeRules.donePillStart(
+                    widgetStart = (widget.x * strideXDp).dp.toPx(),
+                    pillWidth = pill.width.toFloat(),
+                    areaWidth = constraints.maxWidth.toFloat(),
+                )
+                layout(constraints.maxWidth, constraints.maxHeight) {
+                    pill.placeRelative(start.roundToInt(), top.roundToInt())
+                }
+            },
+        )
         Box(
             modifier = Modifier
                 .offset(
@@ -540,6 +539,38 @@ internal fun WidgetResizeOverlay(
                 )
             }
         }
+    }
+}
+
+/**
+ * The resize frame's Done button: an inverse pill ringed in the page colour, so one of its two
+ * tones stands out on any wallpaper, light or dark.
+ */
+@Composable
+private fun ResizeDonePill(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = LauncherTheme.colors
+    val shape = LauncherTheme.shapes.pill
+    Box(
+        modifier = modifier
+            .heightIn(min = MinTouchTarget)
+            .clip(shape)
+            .background(colors.inverse)
+            .border(HomeMetrics.resizeHandleStroke, colors.bg, shape)
+            .clickable(
+                interactionSource = null,
+                indication = selectionIndication(),
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .padding(horizontal = HomeMetrics.padH),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = stringResource(R.string.home_widget_resize_done),
+            style = LauncherTheme.typography.title,
+            color = colors.onInverse,
+            maxLines = 1,
+        )
     }
 }
 

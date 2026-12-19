@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
@@ -18,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -109,7 +111,9 @@ internal fun V2RemoveBadge(onClick: () -> Unit, modifier: Modifier = Modifier) {
             modifier = Modifier
                 .size(HomeMetrics.removeBadge)
                 .clip(CircleShape)
-                .background(colors.inverse),
+                .background(colors.inverse)
+                // A page-colour ring keeps the badge's edge on a wallpaper as light as its fill.
+                .border(HomeMetrics.selectedStroke, colors.bg, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             V2Icon(V2Glyphs.Remove, V2Spacing.iconSmall, colors.onInverse)
@@ -119,11 +123,18 @@ internal fun V2RemoveBadge(onClick: () -> Unit, modifier: Modifier = Modifier) {
 
 /** The white 1.5 dp frame around the selected tile in edit mode. */
 @Composable
-internal fun V2SelectedTileFrame(modifier: Modifier = Modifier) {
+internal fun V2SelectedTileFrame(modifier: Modifier = Modifier, shape: Shape = LauncherTheme.shapes.widget) {
     Box(
-        modifier = modifier.border(HomeMetrics.selectedStroke, LauncherTheme.colors.text, LauncherTheme.shapes.widget),
+        modifier = modifier.border(HomeMetrics.selectedStroke, LauncherTheme.colors.text, shape),
     )
 }
+
+/**
+ * A 1x1 folder's corner on Home. It is drawn at the app circle's size, where the widget corner
+ * would round it into a circle, so it takes the smaller group corner and stays a rounded square.
+ */
+@Composable
+internal fun homeFolderShape(): Shape = LauncherTheme.shapes.group
 
 /** Which way a resize handle drags: a bar on the right edge, a bar on the bottom edge, or a dot. */
 internal enum class ResizeHandleAxis { Horizontal, Vertical, Free }
@@ -133,7 +144,7 @@ private val HandleBarThickness = 6.dp
 
 /**
  * A resize handle: a 16 dp dot, or for one axis a short rounded bar along the edge it moves,
- * drawn in the text colour with a background ring so it reads on any widget. When the drag
+ * drawn in the text colour inside a ring of the page colour so it reads on any widget or wallpaper. When the drag
  * callbacks are given, it sits inside a 48 dp touch target that reports drag deltas.
  */
 @Composable
@@ -152,8 +163,13 @@ internal fun V2ResizeHandle(
         ResizeHandleAxis.Horizontal -> Modifier.size(width = HandleBarThickness, height = HandleBarLength)
         ResizeHandleAxis.Vertical -> Modifier.size(width = HandleBarLength, height = HandleBarThickness)
     }
-    val visual = visualSize
-        .border(HomeMetrics.resizeHandleStroke, colors.bg, shape)
+    // The page-colour ring sits outside the text-colour fill, so the handle is two-toned and
+    // one tone always stands out from the wallpaper behind it.
+    val ring = HomeMetrics.resizeHandleStroke
+    val visual = Modifier
+        .background(colors.bg, shape)
+        .padding(ring)
+        .then(visualSize)
         .background(colors.text, shape)
     if (onDrag == null) {
         Box(modifier = modifier.then(visual))

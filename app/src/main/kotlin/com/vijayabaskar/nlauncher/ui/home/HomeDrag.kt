@@ -595,11 +595,14 @@ private fun DragReplicaLayer(
                 // raises it: no bare icon at full circle size, no square box behind it.
                 val iconSize = metrics.iconSize.dp
                 val isFolder = replica.key is HomeItemKey.Folder
-                Box(modifier = Modifier.liftShadow(lift, if (isFolder) panelShape else CircleShape)) {
+                val folderShape = homeFolderShape()
+                Box(modifier = Modifier.liftShadow(lift, if (isFolder) folderShape else CircleShape)) {
                     when {
                         isFolder -> V2FolderTile(
                             apps = emptyList(),
                             size = V2FolderSize.OneByOne,
+                            tileSize = iconSize,
+                            shape = folderShape,
                         )
                         else -> V2AppCircle(
                             surface = V2AppCircleSurface.Glass,

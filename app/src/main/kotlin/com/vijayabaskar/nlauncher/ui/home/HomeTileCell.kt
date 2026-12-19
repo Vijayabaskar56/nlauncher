@@ -64,7 +64,6 @@ import com.vijayabaskar.nlauncher.settings.TileKind
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
-import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.AsyncIcon
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircle
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
@@ -181,7 +180,6 @@ internal fun HomeTileCell(
     dragState: HomeDragState? = null,
 ) {
     val colors = LauncherTheme.colors
-    val shapes = LauncherTheme.shapes
     val typography = LauncherTheme.typography
     val density = LocalDensity.current
     val folderDefault = stringResource(R.string.home_folder_default)
@@ -299,12 +297,13 @@ internal fun HomeTileCell(
                 .then(interactionModifier)
                 .then(tileSemantics),
         )
-        val shapeSize: Dp = if (view is HomeTileView.Folder) V2Spacing.homeCell else iconSize
+        val shapeSize: Dp = iconSize
+        val folderShape = homeFolderShape()
         if (showOrigin) {
             // Same column as the tile below, so the dotted ring sits exactly where the icon was.
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 OriginPlaceholder(
-                    shape = if (view is HomeTileView.Folder) shapes.widget else CircleShape,
+                    shape = if (view is HomeTileView.Folder) folderShape else CircleShape,
                     modifier = Modifier.size(shapeSize),
                 )
                 if (showLabels) {
@@ -354,6 +353,8 @@ internal fun HomeTileCell(
                         size = V2FolderSize.OneByOne,
                         showMore = view.memberApps.size > view.previewMembers.size ||
                             view.previewMembers.any { member -> member == null },
+                        tileSize = iconSize,
+                        shape = folderShape,
                     )
                 }
                 EditChromeVisibility(
@@ -361,7 +362,10 @@ internal fun HomeTileCell(
                     enter = editEnter,
                     exit = editExit,
                 ) {
-                    V2SelectedTileFrame(Modifier.size(shapeSize))
+                    V2SelectedTileFrame(
+                        modifier = Modifier.size(shapeSize),
+                        shape = if (view is HomeTileView.Folder) folderShape else CircleShape,
+                    )
                 }
                 when (view) {
                     is HomeTileView.App -> view.app?.let { installed ->

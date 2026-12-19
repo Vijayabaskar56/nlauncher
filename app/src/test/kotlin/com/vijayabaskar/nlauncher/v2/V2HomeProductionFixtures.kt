@@ -338,6 +338,13 @@ fun openWidgetMenu(rule: ComposeContentTestRule) {
     rule.waitForIdle()
 }
 
+/** Opens the page widget's resize frame through its long-press menu. */
+fun openWidgetResize(rule: ComposeContentTestRule) {
+    openWidgetMenu(rule)
+    rule.onNodeWithText("Resize").performClick()
+    rule.waitForIdle()
+}
+
 /** Long-presses the dock's Maps app to open its menu. */
 fun openTileMenu(rule: ComposeContentTestRule) {
     rule.onNodeWithContentDescription("Maps").performTouchInput {

@@ -256,7 +256,10 @@ fun V2AppCircle(
 
 enum class V2FolderSize { OneByOne, TwoByTwo }
 
-/** A glass folder tile: 176 dp for 2x2 (9 mini circles), or 82 dp for 1x1 (2x2 mini circles). */
+/**
+ * A glass folder tile: 176 dp for 2x2 (9 mini circles), or 82 dp for 1x1 (2x2 mini circles).
+ * Home passes its app circle size as [tileSize], so a folder lines up with the apps beside it.
+ */
 @Composable
 fun V2FolderTile(
     apps: List<@Composable (Color) -> Unit>,
@@ -264,11 +267,10 @@ fun V2FolderTile(
     size: V2FolderSize = V2FolderSize.TwoByTwo,
     showMore: Boolean = false,
     onClick: (() -> Unit)? = null,
+    tileSize: Dp = if (size == V2FolderSize.TwoByTwo) V2Spacing.twoCellTile else V2Spacing.homeCell,
+    shape: Shape = LauncherTheme.shapes.widget,
 ) {
     val colors = LauncherTheme.colors
-    val shapes = LauncherTheme.shapes
-    val shape = shapes.widget
-    val tileSize = if (size == V2FolderSize.TwoByTwo) V2Spacing.twoCellTile else V2Spacing.homeCell
     val padding = if (size == V2FolderSize.TwoByTwo) V2Spacing.folderGridPaddingLarge else V2Spacing.folderGridPaddingSmall
     val gap = if (size == V2FolderSize.TwoByTwo) V2Spacing.folderGridGapLarge else V2Spacing.folderGridGapSmall
     val columns = if (size == V2FolderSize.TwoByTwo) 3 else 2

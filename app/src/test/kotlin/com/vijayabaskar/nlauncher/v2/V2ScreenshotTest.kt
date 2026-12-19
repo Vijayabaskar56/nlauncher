@@ -78,6 +78,21 @@ class V2ScreenshotTest {
     }
 
     @Test
+    fun productionHomeLightWallpaper() {
+        V2Screenshot.capture(rule = composeRule, screen = "home-prod", lightWallpaper = true) { ProductionHomeFixture() }
+    }
+
+    @Test
+    fun productionHomeEditLightWallpaper() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "home-edit-prod",
+            lightWallpaper = true,
+            interact = { openEditMode(this) },
+        ) { ProductionHomeEditFixture() }
+    }
+
+    @Test
     fun productionHomeLongPress() {
         V2Screenshot.capture(
             rule = composeRule,
@@ -175,6 +190,35 @@ class V2ScreenshotTest {
             screen = "home-widget-long-press-production",
             interact = { openWidgetMenu(this) },
         ) { ProductionHomeWidgetFixture() }
+    }
+
+    @Test
+    fun homeWidgetResizeProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "home-widget-resize-prod",
+            interact = { openWidgetResize(this) },
+        ) { ProductionHomeWidgetFixture() }
+    }
+
+    @Test
+    fun homeWidgetResizeProductionLightWallpaper() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "home-widget-resize-prod",
+            lightWallpaper = true,
+            interact = { openWidgetResize(this) },
+        ) { ProductionHomeWidgetFixture() }
+    }
+
+    @Test
+    fun productionFolderOpenLightWallpaper() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "folder-open-prod",
+            lightWallpaper = true,
+            interact = { openWorkFolder(this) },
+        ) { ProductionFolderOpenFixture() }
     }
 
     @Test
