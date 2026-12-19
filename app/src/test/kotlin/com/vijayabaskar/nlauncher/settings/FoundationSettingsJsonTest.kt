@@ -120,6 +120,17 @@ class FoundationSettingsJsonTest {
     }
 
     @Test
+    fun aProviderSwitchStoresOnlyWhatDiffersFromItsDefault() {
+        val off = LauncherSettings().withProviderEnabled(SearchProviderId.Contacts, enabled = false)
+        assertEquals(mapOf(SearchProviderId.Contacts to false), off.searchProviders)
+        assertFalse(off.isProviderEnabled(SearchProviderId.Contacts))
+
+        val backOn = off.withProviderEnabled(SearchProviderId.Contacts, enabled = true)
+        assertEquals(emptyMap<SearchProviderId, Boolean>(), backOn.searchProviders)
+        assertTrue(backOn.isProviderEnabled(SearchProviderId.Contacts))
+    }
+
+    @Test
     fun quickActionsKeepTheUserOrderAndAppendKindsTheyNeverOrdered() {
         val settings = LauncherSettings(quickActions = listOf(QuickActionEntry(QuickActionKind.Share, enabled = false)))
 

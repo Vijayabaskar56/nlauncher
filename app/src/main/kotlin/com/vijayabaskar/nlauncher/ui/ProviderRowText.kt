@@ -15,7 +15,7 @@ internal fun providerGlyph(result: ProviderResult): ImageVector = when (result) 
     is EventResult -> V2Glyphs.Calendar
     is FileResult -> V2Glyphs.Document
     is ArticleResult -> V2Glyphs.Book
-    is WebsiteResult -> V2Glyphs.Globe
+    is WebsiteResult -> SettingRowGlyphs.Browser
     is PlaceResult -> V2Glyphs.Map
     is QuickActionResult -> quickActionGlyph(result.action.kind)
 }

@@ -47,6 +47,10 @@ data class LauncherSettings(
 ) {
     fun isProviderEnabled(id: SearchProviderId): Boolean = searchProviders[id] ?: id.defaultEnabled
 
+    /** [id] switched to [enabled]. A provider back on its default is dropped from the stored map, so a new default reaches it. */
+    fun withProviderEnabled(id: SearchProviderId, enabled: Boolean): LauncherSettings =
+        copy(searchProviders = if (enabled == id.defaultEnabled) searchProviders - id else searchProviders + (id to enabled))
+
     /**
      * Every quick action in the user's order: the stored entries first, then any kind they have
      * never ordered (a new build's), switched on, in the order this build declares them.
