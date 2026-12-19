@@ -44,7 +44,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.layout.PinnableContainer
 import androidx.compose.ui.layout.onSizeChanged
@@ -120,7 +119,9 @@ internal fun Modifier.widgetPressGestures(callbacks: WidgetPressCallbacks): Modi
                 val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                 val tracker = WidgetPressTracker(slop)
                 tracker.onDown(down.position.x, down.position.y)
-                fun window(local: Offset): Offset = (coordinates.value?.positionInWindow() ?: Offset.Zero) + local
+                // Through the layout, not origin + local: edit mode zooms the page, and a local
+                // offset is in the unzoomed space, so adding it would overshoot the finger.
+                fun window(local: Offset): Offset = coordinates.value?.localToWindow(local) ?: local
                 var lifted = false
                 try {
                     val beforeTimeout = withTimeoutOrNull(timeout) {

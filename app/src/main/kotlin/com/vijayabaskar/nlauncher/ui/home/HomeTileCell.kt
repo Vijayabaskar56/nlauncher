@@ -41,7 +41,6 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.layout.PinnableContainer
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -517,9 +516,10 @@ private fun tileInteraction(
             }
             detectDragGesturesAfterLongPress(
                 onDragStart = { local ->
-                    val origin = coordinates.value?.positionInWindow() ?: Offset.Zero
+                    // Through the layout: edit mode zooms the page, and local is unzoomed.
+                    val window = coordinates.value?.localToWindow(local) ?: local
                     val handle = pinnableContainer?.pin()
-                    if (owner.onDragStart(currentOnDragStart(origin + local))) {
+                    if (owner.onDragStart(currentOnDragStart(window))) {
                         pinned = handle
                         haptic.performV2Haptic(V2HapticType.Lift)
                     } else {
@@ -529,8 +529,7 @@ private fun tileInteraction(
                 onDrag = { change, _ ->
                     if (owner.ownsDrag) {
                         change.consume()
-                        val origin = coordinates.value?.positionInWindow() ?: Offset.Zero
-                        currentOnDrag(origin + change.position)
+                        currentOnDrag(coordinates.value?.localToWindow(change.position) ?: change.position)
                     }
                 },
                 onDragEnd = {
