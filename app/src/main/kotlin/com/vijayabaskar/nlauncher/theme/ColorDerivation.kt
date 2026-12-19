@@ -169,6 +169,7 @@ internal fun deriveColors(
         onInverse = onInverse,
         onInverse2 = onInverse2,
         onInverseDot = token("v2-on-inverse-dot"),
+        controlOff = token("v2-control-off"),
         scrim = token("v2-scrim"),
         glass = token("v2-glass"),
         glass2 = token("v2-glass-2"),

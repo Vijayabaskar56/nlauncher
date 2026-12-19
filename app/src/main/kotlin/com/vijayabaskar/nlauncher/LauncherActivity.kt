@@ -463,7 +463,7 @@ private fun rememberIconStyle(settings: LauncherSettings): IconStyle {
         IconStyle(
             settings = settings.icons,
             themedBackgroundArgb = colors.backgroundSecondary.toArgb(),
-            themedForegroundArgb = colors.accent.toArgb(),
+            themedForegroundArgb = colors.text.toArgb(),
         )
     }
 }

@@ -306,7 +306,7 @@ fun V2SettingsRow(
             Box(
                 Modifier
                     .size(V2Spacing.attentionDot)
-                    .background(colors.accent, LauncherTheme.shapes.pill)
+                    .background(colors.inverse, LauncherTheme.shapes.pill)
                     .clearAndSetSemantics { contentDescription = attentionLabel },
             )
         }

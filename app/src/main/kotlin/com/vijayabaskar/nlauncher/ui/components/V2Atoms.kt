@@ -455,7 +455,7 @@ class V2SwitchState(initialChecked: Boolean) {
 fun rememberV2SwitchState(checked: Boolean): V2SwitchState =
     remember { V2SwitchState(checked) }
 
-/** iOS-style / v2 pill switch: 52 x 32 with a 24 dp thumb, inside a 48 dp touch target. */
+/** Nothing OS pill switch: 40 x 28 with a 24 dp thumb in on-inverse, inside a 48 dp touch target. */
 @Composable
 fun V2Switch(
     checked: Boolean,
@@ -490,7 +490,7 @@ fun V2Switch(
                 .drawBehind {
                     val fraction = switchState.fraction
                     drawRoundRect(
-                        color = lerp(colors.tile3, colors.inverse, fraction),
+                        color = lerp(colors.controlOff, colors.inverse, fraction),
                         size = size,
                         cornerRadius = CornerRadius(size.height / 2f),
                     )
@@ -498,7 +498,7 @@ fun V2Switch(
                     val pad = (size.height - thumb) / 2f
                     val x = pad + (size.width - thumb - 2 * pad) * fraction
                     drawRoundRect(
-                        color = lerp(colors.text2, colors.onInverse, fraction),
+                        color = colors.onInverse,
                         topLeft = Offset(x, pad),
                         size = Size(thumb, thumb),
                         cornerRadius = CornerRadius(thumb / 2f),

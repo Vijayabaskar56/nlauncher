@@ -52,6 +52,8 @@ data class LauncherColors(
     val onInverse2: Color,
     /** v2-on-inverse-dot: unlit dot on inverse. */
     val onInverseDot: Color,
+    /** v2-control-off: switch track when off, the same grey in both modes as on Nothing OS. */
+    val controlOff: Color,
     /** v2-scrim: dim over a solid page. */
     val scrim: Color,
     /** v2-glass: glass tile, card, resting pill, app circle. */

@@ -10,7 +10,7 @@ class GlassTest {
 
     @Test
     fun theSingleGlassSurfaceRecipeUsesTheV2GlassAndLineTokens() {
-        assertEquals(0x1CFFFFFFL, colors.glass.toArgb().toLong() and 0xFFFFFFFFL)
-        assertEquals(0x2BFFFFFFL, colors.glassLine.toArgb().toLong() and 0xFFFFFFFFL)
+        assertEquals(0xE01B1B1BL, colors.glass.toArgb().toLong() and 0xFFFFFFFFL)
+        assertEquals(0x0FFFFFFFL, colors.glassLine.toArgb().toLong() and 0xFFFFFFFFL)
     }
 }
