@@ -42,7 +42,7 @@ object LauncherFonts {
     val dotRound: FontFamily = dotFamily(DOT_ROUNDNESS_ROUND)
 
     private fun dotFamily(roundness: Float): FontFamily = FontFamily(
-        listOf(FontWeight.Normal, FontWeight.SemiBold, FontWeight.Bold, FontWeight.ExtraBold).map { weight ->
+        listOf(FontWeight.Normal, FontWeight.SemiBold, FontWeight.Bold, FontWeight.ExtraBold, FontWeight.Black).map { weight ->
             Font(
                 R.font.doto,
                 weight,

@@ -41,7 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.LauncherFonts
@@ -55,7 +55,7 @@ import com.vijayabaskar.nlauncher.ui.components.v2NamedButton
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 
 /** The gap between two rows of one card, showing the page ground like a cut. */
-private val RowGap = 2.dp
+private val RowGap = V2Spacing.hairline
 
 /** Space between the title and the first card, and above each section label. */
 private val TitleGap = 24.dp
@@ -71,27 +71,31 @@ private val Swatch = 18.dp
 /** The back arrow's visible size inside its 48 dp touch target. */
 private val BackGlyph = 24.dp
 
-private val TitleSize = 34.sp
+// Nothing OS draws the main title with a 25 dp cap and a subpage's with 22 dp; Doto's cap is 0.7 em.
+private val MainTitleSize = 36.sp
+private val SubpageTitleSize = 32.sp
 private const val TITLE_LINE_HEIGHT_EM = 1.15f
-private const val TITLE_TRACKING_EM = 0.04f
 
-private val DotTitleStyle = TextStyle(
+/** Doto at its heaviest, so neighbouring dots touch as Nothing's do. */
+private fun dotTitleStyle(size: TextUnit) = TextStyle(
     fontFamily = LauncherFonts.dotRound,
-    fontWeight = FontWeight.ExtraBold,
-    fontSize = TitleSize,
-    lineHeight = TitleSize * TITLE_LINE_HEIGHT_EM,
-    letterSpacing = TITLE_TRACKING_EM.em,
+    fontWeight = FontWeight.Black,
+    fontSize = size,
+    lineHeight = size * TITLE_LINE_HEIGHT_EM,
 )
+
+private val MainDotTitleStyle = dotTitleStyle(MainTitleSize)
+private val SubpageDotTitleStyle = dotTitleStyle(SubpageTitleSize)
 
 /**
  * A settings page title drawn in capitals on a round-dot matrix. Screen readers and tests read
  * it in its own case, as a heading.
  */
 @Composable
-internal fun SettingsPageTitle(title: String, modifier: Modifier = Modifier) {
+internal fun SettingsPageTitle(title: String, modifier: Modifier = Modifier, subpage: Boolean = false) {
     Text(
         text = title.uppercase(),
-        style = DotTitleStyle,
+        style = if (subpage) SubpageDotTitleStyle else MainDotTitleStyle,
         color = LauncherTheme.colors.text,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
@@ -121,7 +125,11 @@ internal fun SettingsPageHeader(title: String, onBack: (() -> Unit)?, modifier: 
             }
             Spacer(Modifier.height(V2Spacing.backTitleGap))
         }
-        SettingsPageTitle(title = title, modifier = Modifier.padding(horizontal = V2Spacing.pageTitleInset))
+        SettingsPageTitle(
+            title = title,
+            subpage = onBack != null,
+            modifier = Modifier.padding(horizontal = V2Spacing.pageTitleInset),
+        )
     }
 }
 
