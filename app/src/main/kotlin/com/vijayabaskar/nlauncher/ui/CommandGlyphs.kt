@@ -4,8 +4,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import com.vijayabaskar.nlauncher.commands.Calculation
 import com.vijayabaskar.nlauncher.commands.Command
 import com.vijayabaskar.nlauncher.commands.Conversion
+import com.vijayabaskar.nlauncher.commands.CurrencyConversion
 import com.vijayabaskar.nlauncher.commands.OpenLink
 import com.vijayabaskar.nlauncher.commands.WebSearch
+import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 
 /** Line glyphs for command rows, drawn on the palette's 24-unit grid. */
 internal object CommandGlyphs {
@@ -64,6 +66,7 @@ internal object CommandGlyphs {
     fun forCommand(command: Command): ImageVector = when (command) {
         is Calculation -> Calculator
         is Conversion -> Conversion
+        is CurrencyConversion -> V2Glyphs.Bank
         is WebSearch -> Web
         is OpenLink -> Link
     }

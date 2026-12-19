@@ -174,8 +174,34 @@ class CurrencyTest {
     }
 
     @Test
-    fun showsAsAPlainConversionRow() {
-        assertEquals(Conversion("10 USD", "9.34 EUR"), convert("10 usd to eur")?.conversion)
+    fun isACommandOfItsOwn() {
+        val command: Command? = convert("10 usd to eur")
+
+        assertEquals(CurrencyConversion("10 USD", "9.34 EUR", "1 USD = 0.93423 EUR", date), command)
+    }
+
+    // How old the rates are
+
+    @Test
+    fun ratesFromTheLastWorkingDayAreNotCalledOld() {
+        // Friday's rates on Monday morning, before the ECB publishes.
+        assertNull(staleRateDays(LocalDate.of(2026, 12, 18), today = LocalDate.of(2026, 12, 21)))
+    }
+
+    @Test
+    fun ratesOverALongHolidayAreNotCalledOld() {
+        // Maundy Thursday's rates on Easter Tuesday morning: Good Friday and Easter Monday have none.
+        assertNull(staleRateDays(LocalDate.of(2026, 4, 2), today = LocalDate.of(2026, 4, 7)))
+    }
+
+    @Test
+    fun ratesPastAWorkingWeekAreCalledOldByDays() {
+        assertEquals(8L, staleRateDays(LocalDate.of(2026, 12, 10), today = LocalDate.of(2026, 12, 18)))
+    }
+
+    @Test
+    fun ratesDatedAfterTodayAreNotCalledOld() {
+        assertNull(staleRateDays(LocalDate.of(2026, 12, 19), today = LocalDate.of(2026, 12, 18)))
     }
 
     // Not a currency query

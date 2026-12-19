@@ -6,6 +6,7 @@ import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.commands.Calculation
 import com.vijayabaskar.nlauncher.commands.Command
 import com.vijayabaskar.nlauncher.commands.Conversion
+import com.vijayabaskar.nlauncher.commands.CurrencyConversion
 import com.vijayabaskar.nlauncher.commands.OpenLink
 import com.vijayabaskar.nlauncher.commands.QuickAction
 import com.vijayabaskar.nlauncher.commands.WebSearch
@@ -79,6 +80,7 @@ data class CommandResult(val command: Command) : LauncherResult {
         get() = when (command) {
             is Calculation -> "command:calculation"
             is Conversion -> "command:conversion"
+            is CurrencyConversion -> "command:currency"
             is WebSearch -> "command:web-search"
             is OpenLink -> "command:link"
         }
@@ -87,6 +89,7 @@ data class CommandResult(val command: Command) : LauncherResult {
         get() = when (command) {
             is Calculation -> command.answer
             is Conversion -> command.answer
+            is CurrencyConversion -> command.answer
             is WebSearch -> command.terms
             is OpenLink -> command.display
         }
@@ -95,6 +98,7 @@ data class CommandResult(val command: Command) : LauncherResult {
         get() = when (command) {
             is Calculation -> command.expression
             is Conversion -> command.amount
+            is CurrencyConversion -> command.amount
             is WebSearch -> command.engineName
             is OpenLink -> null
         }

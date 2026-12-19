@@ -3,8 +3,15 @@ package com.vijayabaskar.nlauncher.commands
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.math.BigDecimal
+import java.time.LocalDate
 
 class CommandsTest {
+    private val rates = ExchangeRates(
+        date = LocalDate.of(2026, 12, 18),
+        perEuro = mapOf("USD" to BigDecimal("1.0704"), "JPY" to BigDecimal("172.87")),
+    )
+
     @Test
     fun commandsFor_answersASum() {
         assertEquals(Calculation(expression = "12 × 4", answer = "48"), commandsFor("12*4").answer)
@@ -13,6 +20,35 @@ class CommandsTest {
     @Test
     fun commandsFor_answersAConversion() {
         assertEquals(Conversion(amount = "12 in", answer = "30.48 cm"), commandsFor("12 in in cm").answer)
+    }
+
+    @Test
+    fun commandsFor_answersACurrencyConversionWithRates() {
+        val answer = commandsFor("10 usd to eur", rates = rates, defaultCurrency = "USD").answer
+
+        assertEquals("9.34 EUR", (answer as CurrencyConversion).answer)
+    }
+
+    @Test
+    fun commandsFor_hasNoCurrencyAnswerWithoutRates() {
+        assertNull(commandsFor("10 usd to eur").answer)
+    }
+
+    @Test
+    fun commandsFor_convertsABareAmountToTheDefaultCurrency() {
+        val answer = commandsFor("100 jpy", rates = rates, defaultCurrency = "EUR").answer
+
+        assertEquals("100 JPY", (answer as CurrencyConversion).amount)
+    }
+
+    @Test
+    fun commandsFor_letsASumWinOverACurrency() {
+        assertEquals(Calculation(expression = "12 × 4", answer = "48"), commandsFor("12*4", rates = rates).answer)
+    }
+
+    @Test
+    fun commandsFor_letsAUnitConversionWinOverACurrency() {
+        assertEquals(Conversion(amount = "12 in", answer = "30.48 cm"), commandsFor("12 in in cm", rates = rates).answer)
     }
 
     @Test

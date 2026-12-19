@@ -1,9 +1,10 @@
 package com.vijayabaskar.nlauncher.commands
 
 /**
- * Something a query asks for besides a thing on the phone: a sum, a unit conversion, a web search
- * or a link. Each kind is worked out from the typed text alone by one function in this package.
- * Plain Kotlin with no Android imports, so it runs in JVM unit tests; nothing here uses the network.
+ * Something a query asks for besides a thing on the phone: a sum, a unit or currency conversion,
+ * a web search or a link. Each kind is worked out from the typed text alone by one function in this package.
+ * Plain Kotlin with no Android imports, so it runs in JVM unit tests; nothing here uses the network:
+ * a currency conversion reads rates fetched elsewhere.
  */
 sealed interface Command
 
@@ -48,8 +49,17 @@ data class QueryCommands(
     val web: List<Command>,
 )
 
-/** Every command [query] asks for, searching the web with [defaultEngine] when the query names none. A blank query asks for none. */
-fun commandsFor(query: String, defaultEngine: SearchEngine = SearchEngine.Google): QueryCommands = QueryCommands(
-    answer = calculate(query) ?: convertUnits(query),
+/**
+ * Every command [query] asks for, searching the web with [defaultEngine] when the query names none.
+ * A currency conversion needs [rates], and a bare amount converts to [defaultCurrency]; a sum or a
+ * unit conversion wins over it. A blank query asks for none.
+ */
+fun commandsFor(
+    query: String,
+    defaultEngine: SearchEngine = SearchEngine.Google,
+    rates: ExchangeRates? = null,
+    defaultCurrency: String = FALLBACK_CURRENCY,
+): QueryCommands = QueryCommands(
+    answer = calculate(query) ?: convertUnits(query) ?: convertCurrency(query, rates, defaultCurrency),
     web = listOfNotNull(linkIn(query), webSearch(query, defaultEngine)),
 )
