@@ -511,12 +511,14 @@ Phase 2 checks on the vijay emulator (`/tmp/nl-verify-p2/`): 13 of 14 checks pas
   Ink drawn straight on the wallpaper (the clock, labels, page dots, edit frames, drop previews)
   follows the wallpaper through `LauncherTheme.homeInk`. Search keeps the always-dark Launcher
   surface.
-- The wallpaper's tone comes from `WallpaperColors`: `HINT_SUPPORTS_DARK_TEXT` on Android 12 and
-  later, else the primary colour's luminance above 0.5, else dark. It reads only the colours the
+- The wallpaper's tone comes from `WallpaperColors`: the system's `HINT_SUPPORTS_DARK_TEXT` or
+  `HINT_SUPPORTS_DARK_THEME` verdict on Android 12 and later; with neither, the primary colour's
+  luminance above 0.3; with no colours, dark. While Home shows, the status and navigation bar
+  icons follow the same tone. It reads only the colours the
   system publishes, so it needs no permission; the wallpaper bitmap behind the clock and dock is
   not sampled, because reading it needs storage access.
-- The edit bar and the Undo pill are opaque tiles. The Undo pill rests above the page dots, clear
-  of the clock and the editing heading.
+- The edit bar and the Undo pill are opaque tiles. The Undo pill sits at the top over the clock,
+  and in edit mode above the page dots, clear of the editing heading.
 - The clock has three faces, chosen in Settings → Home screen (`HomeSettings.clockFace`, default
   Dot): Dot draws its own 5 × 7 round-dot digits on a Canvas (no Doto text, so nothing overhangs
   and clips), Analog a plate with a sixty-dot ring and dot-row hands beside the day and date, and
