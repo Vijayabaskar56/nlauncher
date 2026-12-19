@@ -244,7 +244,7 @@ internal fun HomePage(
                             exit = exit,
                             modifier = Modifier
                                 .align(Alignment.TopStart)
-                                .offset(x = WidgetRemoveBadgeInset, y = WidgetRemoveBadgeInset),
+                                .offset(x = WidgetRemoveBadgeOffset, y = WidgetRemoveBadgeOffset),
                         ) {
                             V2RemoveBadge(onClick = { onRemoveTile(widgetKey) })
                         }

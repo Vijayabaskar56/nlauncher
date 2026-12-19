@@ -141,7 +141,7 @@ private fun DragStatesPreview() = ChromePreviewFrame(ThemeMode.Dark) {
                 .background(LauncherTheme.colors.tile),
         )
         EditWidgetFrame(Modifier.fillMaxSize())
-        V2RemoveBadge(onClick = {}, modifier = Modifier.offset(x = WidgetRemoveBadgeInset, y = WidgetRemoveBadgeInset))
+        V2RemoveBadge(onClick = {}, modifier = Modifier.offset(x = WidgetRemoveBadgeOffset, y = WidgetRemoveBadgeOffset))
     }
 }
 

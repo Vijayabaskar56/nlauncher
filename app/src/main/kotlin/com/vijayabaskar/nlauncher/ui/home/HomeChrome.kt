@@ -43,17 +43,30 @@ private val FolderCornerInset = 6.dp
 private const val CircleCornerFraction = 0.1464f
 
 /**
- * Where a remove badge's top-start goes, from the top-start of the item's shape: its centre sits
- * on the circle's edge at the top-start diagonal, or on a rounded square's corner, so the badge
- * looks attached to the shape instead of straddling its bounding box.
+ * How far the remove badge's touch area reaches around its visible circle. It stays well short of
+ * the 48 dp touch target: a 48 dp box from the corner of a 64 dp app circle or an 82 dp folder
+ * reached past its centre, so a plain tap on the item in edit mode removed it.
+ */
+internal val RemoveBadgeHitSize = 36.dp
+
+/** The offset that puts a [V2RemoveBadge]'s visible circle at [centre] from the item's top-start. */
+internal fun removeBadgeHitOffset(centre: Dp): Dp = centre - RemoveBadgeHitSize / 2
+
+/**
+ * Where a remove badge goes, from the top-start of the item's shape: its centre sits on the
+ * circle's edge at the top-start diagonal, or on a rounded square's corner, so the badge looks
+ * attached to the shape instead of straddling its bounding box.
  */
 internal fun removeBadgeOffset(isCircle: Boolean, shapeSize: Dp): Dp {
     val centre = if (isCircle) shapeSize * CircleCornerFraction else FolderCornerInset
-    return centre - HomeMetrics.removeBadge / 2
+    return removeBadgeHitOffset(centre)
 }
 
 /** Where a widget's remove badge sits: inside its top-start corner, on the widget, never above it. */
-internal val WidgetRemoveBadgeInset = 6.dp
+private val WidgetRemoveBadgeInset = 6.dp
+
+/** The offset that puts a widget's remove badge [WidgetRemoveBadgeInset] in from its corner. */
+internal val WidgetRemoveBadgeOffset = removeBadgeHitOffset(WidgetRemoveBadgeInset + HomeMetrics.removeBadge / 2)
 
 /** The faint frame each widget shows in edit mode, so its badge and bounds read as one item. */
 @Composable
@@ -79,7 +92,7 @@ internal fun V2RemoveBadge(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val removeLabel = stringResource(R.string.home_remove_tile)
     Box(
         modifier = modifier
-            .size(V2Spacing.touchTarget)
+            .size(RemoveBadgeHitSize)
             .v2PressScale()
             .clickable(role = Role.Button, onClick = onClick)
             .clearAndSetSemantics {
@@ -90,7 +103,7 @@ internal fun V2RemoveBadge(onClick: () -> Unit, modifier: Modifier = Modifier) {
                     true
                 }
             },
-        contentAlignment = Alignment.TopStart,
+        contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier

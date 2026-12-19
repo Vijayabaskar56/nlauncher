@@ -62,6 +62,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2StatusBar
 import com.vijayabaskar.nlauncher.ui.home.HomeClockHeader
 import com.vijayabaskar.nlauncher.ui.home.HomeLiftedTile
 import com.vijayabaskar.nlauncher.ui.home.V2RemoveBadge
+import com.vijayabaskar.nlauncher.ui.home.removeBadgeHitOffset
 import com.vijayabaskar.nlauncher.ui.home.V2ResizeHandle
 import com.vijayabaskar.nlauncher.ui.home.V2SelectedTileFrame
 
@@ -283,7 +284,7 @@ fun V2HomeEditFixture() {
                 FolderTileGlass()
                 V2RemoveBadge(
                     onClick = {},
-                    modifier = Modifier.align(Alignment.TopStart).offset(x = (-6).dp, y = (-6).dp),
+                    modifier = Modifier.align(Alignment.TopStart).offset(x = removeBadgeHitOffset(6.dp), y = removeBadgeHitOffset(6.dp)),
                 )
             }
         }
@@ -293,7 +294,7 @@ fun V2HomeEditFixture() {
                 V2SelectedTileFrame(Modifier.size(176.dp))
                 V2RemoveBadge(
                     onClick = {},
-                    modifier = Modifier.align(Alignment.TopStart).offset(x = (-6).dp, y = (-6).dp),
+                    modifier = Modifier.align(Alignment.TopStart).offset(x = removeBadgeHitOffset(6.dp), y = removeBadgeHitOffset(6.dp)),
                 )
                 V2ResizeHandle(
                     modifier = Modifier.align(Alignment.BottomEnd).offset(x = 6.dp, y = 6.dp),
@@ -305,7 +306,7 @@ fun V2HomeEditFixture() {
                 V2BatteryPill(percent = 85, filled = 17, count = 20)
                 V2RemoveBadge(
                     onClick = {},
-                    modifier = Modifier.align(Alignment.TopStart).offset(x = (-6).dp, y = (-6).dp),
+                    modifier = Modifier.align(Alignment.TopStart).offset(x = removeBadgeHitOffset(6.dp), y = removeBadgeHitOffset(6.dp)),
                 )
             }
         }
@@ -321,7 +322,7 @@ fun V2HomeEditFixture() {
                 }
                 V2RemoveBadge(
                     onClick = {},
-                    modifier = Modifier.align(Alignment.TopStart).offset(x = (-6).dp, y = (-6).dp),
+                    modifier = Modifier.align(Alignment.TopStart).offset(x = removeBadgeHitOffset(6.dp), y = removeBadgeHitOffset(6.dp)),
                 )
             }
         }
@@ -337,7 +338,7 @@ fun V2HomeEditFixture() {
                 }
                 V2RemoveBadge(
                     onClick = {},
-                    modifier = Modifier.align(Alignment.TopStart).offset(x = (-6).dp, y = (-6).dp),
+                    modifier = Modifier.align(Alignment.TopStart).offset(x = removeBadgeHitOffset(6.dp), y = removeBadgeHitOffset(6.dp)),
                 )
             }
         }
