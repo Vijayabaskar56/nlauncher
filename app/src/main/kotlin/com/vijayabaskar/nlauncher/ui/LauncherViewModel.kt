@@ -65,6 +65,7 @@ import com.vijayabaskar.nlauncher.ui.tags.effectiveTags
 import com.vijayabaskar.nlauncher.ui.tags.isMarkable
 import com.vijayabaskar.nlauncher.ui.tags.MarkedItemLookup
 import com.vijayabaskar.nlauncher.ui.tags.lookUpMarked
+import com.vijayabaskar.nlauncher.ui.tags.pickerRows
 import com.vijayabaskar.nlauncher.ui.tags.toSavedResult
 import com.vijayabaskar.nlauncher.ui.tags.withFavorite
 import com.vijayabaskar.nlauncher.ui.tags.withHidden
@@ -207,6 +208,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         private set
 
     var isSettingsOpen by mutableStateOf(false)
+        private set
+
+    /** True while the tag manager shows over Settings, opened from it; Back returns to Settings. */
+    var isTagManagerOverSettings by mutableStateOf(false)
         private set
 
     /** The part of the settings screen to open at; null opens it at the top. */
@@ -386,6 +391,38 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), emptyList())
 
+    /** What the tag manager's Add items field holds; searched like the Search field, but apart from it. */
+    var pickQuery by mutableStateOf("")
+        private set
+
+    /** What the ready providers found for [pickQuery]; runs only while Add items is showing. */
+    private val pickFindings = providerAnswers(
+        combine(snapshotFlow { pickQuery }, providerStates) { currentQuery, states ->
+            ProviderRequest(currentQuery, providers.filter { provider -> states[provider.id] == ProviderState.Ready })
+        }.distinctUntilChanged(),
+    )
+
+    /** What Add items offers for [pickQuery]: the visible apps while it is blank, else every kind it finds; see [pickerRows]. */
+    val pickResults: StateFlow<List<LauncherResult>> =
+        combine(
+            combine(apps, candidates) { visibleApps, searchable -> visibleApps to searchable },
+            pickFindings,
+            providerStates,
+            combine(usage.filterNotNull(), searchPreferences) { history, preferences -> effectiveUsage(history, preferences.learnFromUsage) },
+            combine(snapshotFlow { pickQuery }, hiddenResults) { currentQuery, hidden -> currentQuery to hidden },
+        ) { (visibleApps, searchable), findings, states, historyInUse, queryAndHidden ->
+            val (currentQuery, hidden) = queryAndHidden
+            val nowMs = System.currentTimeMillis()
+            val found = providerSections(currentQuery, states, findings, historyInUse, hidden, nowMs).flatMap { section -> section.results }
+            pickerRows(currentQuery, visibleApps.map(::AppResult), searchable, found, historyInUse, nowMs)
+        }
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), emptyList())
+
+    fun onPickQueryChange(newQuery: String) {
+        pickQuery = newQuery
+    }
+
     /**
      * The icon each row showed last, in any style. A row whose icon must be drawn again (a new
      * style, a new day) shows this until the new one lands, instead of going blank.
@@ -440,6 +477,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** Opens the tags overview over the Search surface. */
     fun openTags() {
         markedRefresh.value++
+        pickQuery = ""
         searchPanel = SearchPanel.Tags
     }
 
@@ -650,6 +688,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun closeSettings() {
         isSettingsOpen = false
+        isTagManagerOverSettings = false
         settingsSection = null
     }
 
@@ -675,12 +714,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         openAllApps()
     }
 
-    /** Leaves Settings for the tags overview. */
+    /** Opens the tag manager over Settings, which stays open beneath it so Back returns there. */
     fun openTagsFromSettings() {
-        closeSettings()
-        clearQuery()
-        openSearch()
-        openTags()
+        markedRefresh.value++
+        pickQuery = ""
+        isTagManagerOverSettings = true
+    }
+
+    fun closeTagManagerOverSettings() {
+        isTagManagerOverSettings = false
     }
 
     /** Places [app] on Home at the current page, or says why it could not be. */

@@ -79,13 +79,15 @@ import com.vijayabaskar.nlauncher.ui.settings.SwitchRow
 /**
  * Everything the tag manager lists, resolved by the caller from settings, so the screen takes
  * plain inputs and previews can draw it. Entries in [itemsByTag] and [favorites] carry their own
- * keys, with a placeholder where the row cannot be drawn now; [pickable] is what Add items offers.
+ * keys, with a placeholder where the row cannot be drawn now. [pickable] is what Add items offers
+ * for [pickQuery]: the apps while it is blank, else whatever Search finds of any kind.
  */
 class TagManagerContent(
     val tags: List<TagEntry>,
     val itemsByTag: Map<String, List<MarkedEntry>>,
     val favorites: List<MarkedEntry>,
     val pickable: List<LauncherResult>,
+    val pickQuery: String = "",
 )
 
 /** Which part of the manager shows; saved, so a rotation keeps the open tag. */
@@ -113,6 +115,7 @@ fun TagManagerScreen(
     onEdit: ((LauncherSettings) -> LauncherSettings) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onPickQueryChange: (String) -> Unit = {},
     initialTag: String? = null,
     initialPick: Boolean = false,
 ) {
@@ -130,7 +133,10 @@ fun TagManagerScreen(
         when (shownPage) {
             TagPage.List -> onBack()
             TagPage.Favourites, is TagPage.Tag -> open(TagPage.List)
-            is TagPage.Pick -> open(TagPage.Tag(shownPage.tag))
+            is TagPage.Pick -> {
+                onPickQueryChange("")
+                open(TagPage.Tag(shownPage.tag))
+            }
         }
     }
     BackHandler(enabled = shownPage != TagPage.List) { goUp() }
@@ -175,6 +181,8 @@ fun TagManagerScreen(
             )
             is TagPage.Pick -> PickPage(
                 tag = shownPage.tag,
+                query = content.pickQuery,
+                onQueryChange = onPickQueryChange,
                 pickable = content.pickable,
                 tagged = content.itemsByTag[shownPage.tag].orEmpty().mapTo(HashSet()) { entry -> entry.key.serialized },
                 icons = icons,
@@ -457,6 +465,8 @@ private fun FavouritesPage(
 @Composable
 private fun PickPage(
     tag: String,
+    query: String,
+    onQueryChange: (String) -> Unit,
     pickable: List<LauncherResult>,
     tagged: Set<String>,
     icons: RowIcons,
@@ -464,19 +474,14 @@ private fun PickPage(
     onEdit: ((LauncherSettings) -> LauncherSettings) -> Unit,
     onBack: () -> Unit,
 ) {
-    var filter by rememberSaveable { mutableStateOf("") }
-    val shown = remember(pickable, filter) {
-        val typed = filter.trim()
-        if (typed.isEmpty()) pickable else pickable.filter { row -> row.title.contains(typed, ignoreCase = true) }
-    }
     SettingsScrollPage(
         title = stringResource(R.string.tags_manager_pick_title, tag),
         onBack = onBack,
         scrollState = rememberScrollState(),
     ) {
         V2TextField(
-            value = filter,
-            onValueChange = { typed -> filter = typed },
+            value = query,
+            onValueChange = onQueryChange,
             label = stringResource(R.string.tags_manager_pick_filter),
             placeholder = stringResource(R.string.tags_manager_pick_placeholder),
             modifier = Modifier.fillMaxWidth(),
@@ -484,10 +489,10 @@ private fun PickPage(
         )
         SettingsCardGap()
         SettingsCard {
-            if (shown.isEmpty()) {
+            if (pickable.isEmpty()) {
                 SettingsNote(stringResource(R.string.tags_manager_pick_none))
             }
-            shown.forEachIndexed { index, row ->
+            pickable.forEachIndexed { index, row ->
                 val resultKey = row.resultKey ?: return@forEachIndexed
                 val key = resultKey.serialized
                 if (index > 0) SettingsDivider()

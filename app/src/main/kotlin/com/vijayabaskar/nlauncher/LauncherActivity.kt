@@ -336,6 +336,11 @@ class LauncherActivity : ComponentActivity() {
                                         onAtRootChanged = { atRoot -> settingsAtRoot = atRoot },
                                     )
                                 }
+                                // Over Settings, which stays composed beneath it, so Back lands on the page it left.
+                                if (viewModel.isTagManagerOverSettings) {
+                                    BackHandler { viewModel.closeTagManagerOverSettings() }
+                                    TagManagerPanel(viewModel, settings, onBack = viewModel::closeTagManagerOverSettings)
+                                }
                             }
                         }
                     }
@@ -610,6 +615,53 @@ private fun HomeSurface(
     }
 }
 
+/**
+ * The tag manager, over Search or over Settings. Back from its list calls [onBack], so it returns to
+ * whichever opened it. It is a settings page: an opaque ground in the app's light or dark theme.
+ */
+@Composable
+private fun TagManagerPanel(viewModel: LauncherViewModel, settings: LauncherSettings, onBack: () -> Unit) {
+    val pickable by viewModel.pickResults.collectAsStateWithLifecycle()
+    val lookup by viewModel.markedResults.collectAsStateWithLifecycle()
+    val pickQuery = viewModel.pickQuery
+    val iconStyle = rememberIconStyle(settings)
+    val iconReloadKey = remember(iconStyle, settings.appOverrides, viewModel.appListGeneration, viewModel.iconDay) {
+        IconReloadKey(
+            style = iconStyle,
+            appOverrides = settings.appOverrides,
+            appListGeneration = viewModel.appListGeneration,
+            iconDay = viewModel.iconDay,
+        )
+    }
+    val rowIcons = remember(viewModel, iconStyle) {
+        RowIcons(
+            cached = { result, sizePx -> viewModel.cachedRowIcon(result, sizePx, iconStyle) },
+            lastShown = viewModel::lastShownRowIcon,
+            load = { result, sizePx -> viewModel.loadRowIcon(result, sizePx, iconStyle) },
+        )
+    }
+    val content = remember(settings.tagList, settings.resultTags, settings.favoriteResults, lookup, pickable, pickQuery) {
+        val tags = settings.effectiveTags()
+        TagManagerContent(
+            tags = tags,
+            itemsByTag = tags.associate { entry -> entry.name to lookup.entries(settings.taggedKeys(entry.name)) },
+            favorites = lookup.entries(settings.favoriteResults),
+            pickable = pickable,
+            pickQuery = pickQuery,
+        )
+    }
+    NLauncherTheme(settings.theme, surface = V2Surface.Page) {
+        TagManagerScreen(
+            content = content,
+            icons = rowIcons,
+            iconStyleKey = iconReloadKey,
+            onEdit = viewModel::updateSettings,
+            onBack = onBack,
+            onPickQueryChange = viewModel::onPickQueryChange,
+        )
+    }
+}
+
 @Composable
 private fun Launcher(
     viewModel: LauncherViewModel,
@@ -757,29 +809,7 @@ private fun Launcher(
                         overflowActions = allAppsOverflowActions,
                     )
                 }
-                SearchPanel.Tags -> {
-                    val apps by viewModel.apps.collectAsStateWithLifecycle()
-                    val lookup by viewModel.markedResults.collectAsStateWithLifecycle()
-                    val content = remember(settings.tagList, settings.resultTags, settings.favoriteResults, lookup, apps) {
-                        val tags = settings.effectiveTags()
-                        TagManagerContent(
-                            tags = tags,
-                            itemsByTag = tags.associate { entry -> entry.name to lookup.entries(settings.taggedKeys(entry.name)) },
-                            favorites = lookup.entries(settings.favoriteResults),
-                            pickable = apps.map(::AppResult),
-                        )
-                    }
-                    // The manager is a settings page: an opaque page ground in the app's light or dark theme.
-                    NLauncherTheme(settings.theme, surface = V2Surface.Page) {
-                        TagManagerScreen(
-                            content = content,
-                            icons = rowIcons,
-                            iconStyleKey = iconReloadKey,
-                            onEdit = viewModel::updateSettings,
-                            onBack = viewModel::closeSearchPanel,
-                        )
-                    }
-                }
+                SearchPanel.Tags -> TagManagerPanel(viewModel, settings, onBack = viewModel::closeSearchPanel)
             }
         }
     }
