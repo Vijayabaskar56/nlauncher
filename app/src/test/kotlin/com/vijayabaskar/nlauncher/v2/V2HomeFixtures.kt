@@ -1,6 +1,5 @@
 package com.vijayabaskar.nlauncher.v2
 
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -69,11 +68,8 @@ import com.vijayabaskar.nlauncher.ui.home.V2SelectedTileFrame
 /** The sample wallpaper and its dim, drawn inside the fixture so menus can blur all of it. */
 @Composable
 internal fun FixtureWallpaper() {
-    val bitmap: ImageBitmap? = remember {
-        Thread.currentThread().contextClassLoader
-            ?.getResourceAsStream("wallpaper.png")
-            ?.use { stream -> BitmapFactory.decodeStream(stream)?.asImageBitmap() }
-    }
+    val light = LocalLightWallpaper.current
+    val bitmap: ImageBitmap? = remember(light) { fixtureWallpaper(light)?.asImageBitmap() }
     if (bitmap != null) {
         Image(
             bitmap = bitmap,

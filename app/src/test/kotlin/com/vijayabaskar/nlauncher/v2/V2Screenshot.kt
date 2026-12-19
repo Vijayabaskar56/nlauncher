@@ -1,7 +1,6 @@
 package com.vijayabaskar.nlauncher.v2
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -52,10 +51,11 @@ object V2Screenshot {
         heightDp: Int,
         wallpaper: Boolean,
         blurredWallpaper: Boolean = false,
+        lightWallpaper: Boolean = false,
         content: @Composable () -> Unit,
     ) {
-        val wallpaperBitmap = if (wallpaper) rememberWallpaper(widthDp, heightDp, blurredWallpaper) else null
-        CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
+        val wallpaperBitmap = if (wallpaper) rememberWallpaper(widthDp, heightDp, blurredWallpaper, lightWallpaper) else null
+        CompositionLocalProvider(LocalDensity provides Density(1f, 1f), LocalLightWallpaper provides lightWallpaper) {
             Box(
                 modifier = Modifier
                     .testTag(ROOT_TAG)
@@ -85,6 +85,7 @@ object V2Screenshot {
         heightDp: Int = SCREEN_HEIGHT_DP,
         wallpaper: Boolean = false,
         blurredWallpaper: Boolean = false,
+        lightWallpaper: Boolean = false,
         interact: ComposeContentTestRule.() -> Unit = {},
         settleAfterInteract: Boolean = true,
         content: @Composable () -> Unit,
@@ -95,22 +96,20 @@ object V2Screenshot {
                 heightDp = heightDp,
                 wallpaper = wallpaper,
                 blurredWallpaper = blurredWallpaper,
+                lightWallpaper = lightWallpaper,
                 content = content,
             )
         }
         rule.waitForIdle()
         rule.interact()
         if (settleAfterInteract) rule.waitForIdle()
-        rule.onNodeWithTag(ROOT_TAG).captureRoboImage(filePath = outputFile(screen).path)
+        rule.onNodeWithTag(ROOT_TAG).captureRoboImage(filePath = outputFile(if (lightWallpaper) "$screen-light-wallpaper" else screen).path)
     }
 
     @Composable
-    private fun rememberWallpaper(widthDp: Int, heightDp: Int, blurred: Boolean): ImageBitmap? =
-        remember(widthDp, heightDp, blurred) {
-            val source = Thread.currentThread().contextClassLoader
-                ?.getResourceAsStream("wallpaper.png")
-                ?.use { stream -> BitmapFactory.decodeStream(stream) }
-                ?: return@remember null
+    private fun rememberWallpaper(widthDp: Int, heightDp: Int, blurred: Boolean, light: Boolean): ImageBitmap? =
+        remember(widthDp, heightDp, blurred, light) {
+            val source = fixtureWallpaper(light) ?: return@remember null
             if (!blurred) {
                 source.asImageBitmap()
             } else {
