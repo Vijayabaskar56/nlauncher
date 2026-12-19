@@ -124,6 +124,32 @@ class OnlineHttpClientTest {
         assertEquals("in time", client().get(get())?.text())
     }
 
+    @Test
+    fun anInvalidBodyIsAFailureAndIsNotCached() = runTest {
+        transport.respond = { request -> FakeTransport.ok(request, "portal") }
+        val client = client()
+        val request = HttpGet("https://example.com/a", Duration.ofMinutes(10), isValid = { body -> body.text() == "real" })
+
+        assertNull(client.get(request))
+        assertNull(client.get(request))
+        assertEquals(2, transport.requests.size)
+        assertEquals("Request failed: invalid body", logged.first())
+    }
+
+    @Test
+    fun anInvalidBodyFallsBackToStale() = runTest {
+        val client = client()
+        val request = HttpGet("https://example.com/a", Duration.ofMinutes(10), staleWhenUnavailable = true, isValid = { body -> body.text() != "portal" })
+        client.get(request)
+        clock.advance(Duration.ofHours(1))
+        transport.respond = { sent -> FakeTransport.ok(sent, "portal") }
+
+        val body = client.get(request)!!
+
+        assertEquals("body", body.text())
+        assertTrue(body.isStale)
+    }
+
     // Offline
 
     @Test

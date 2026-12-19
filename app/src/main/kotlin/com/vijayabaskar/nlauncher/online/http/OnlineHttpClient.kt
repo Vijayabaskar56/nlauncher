@@ -36,6 +36,11 @@ class HttpGet(
     val useDiskCache: Boolean = false,
     /** Offline or on a failed request, answer with the last cached body however old it is. */
     val staleWhenUnavailable: Boolean = false,
+    /**
+     * Whether a 2xx body is the document asked for. One that is not (a captive portal's page, a
+     * maintenance page) counts as a failure and is never cached over a good one.
+     */
+    val isValid: (HttpBody) -> Boolean = { true },
 )
 
 /** A body the client returns, fresh or from cache. */
@@ -83,16 +88,21 @@ class OnlineHttpClient(
         }
 
         val fetched = if (isOnline()) fetch(request) else null
-        if (fetched == null) {
+        val fetchedAt = now()
+        val accepted = fetched?.let { response ->
+            CachedResponse(response.body, response.contentType, response.finalUrl, fetchedAt, response.truncated)
+        }?.takeIf { cached ->
+            request.isValid(cached.toBody(isStale = false)).also { valid -> if (!valid) log("Request failed: invalid body") }
+        }
+        if (accepted == null) {
             if (!request.staleWhenUnavailable) return null
             val stale = memoryCache.get(key) ?: onDisk ?: return null
             return stale.toBody(isStale = !stale.isFresh(time, request.cacheTtl))
         }
 
-        val cached = CachedResponse(fetched.body, fetched.contentType, fetched.finalUrl, now(), fetched.truncated)
-        memoryCache.put(key, cached)
-        if (request.useDiskCache) diskCache?.put(key, cached)
-        return cached.toBody(isStale = false)
+        memoryCache.put(key, accepted)
+        if (request.useDiskCache) diskCache?.put(key, accepted)
+        return accepted.toBody(isStale = false)
     }
 
     private fun isOnline(): Boolean = try {
