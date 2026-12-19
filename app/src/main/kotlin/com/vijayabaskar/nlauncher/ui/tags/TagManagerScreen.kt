@@ -562,7 +562,12 @@ private fun ItemRow(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = if (result != null) kindLabel else stringResource(R.string.tags_manager_unavailable, kindLabel),
+                text = when {
+                    result != null -> kindLabel
+                    // The title already names the kind; saying it twice would push "Unavailable" out of a narrow row.
+                    entry.title == null -> stringResource(R.string.tags_manager_unavailable_unnamed)
+                    else -> stringResource(R.string.tags_manager_unavailable, kindLabel)
+                },
                 style = LauncherTheme.typography.subtitle,
                 color = if (result != null) colors.text2 else colors.text3,
                 maxLines = 1,

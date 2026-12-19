@@ -45,6 +45,22 @@ class TagsScreenshotTest {
     fun searchTagSelectedLight() = searchChips(ThemeMode.Light, "search-tag-selected-light", selectTag = "People")
 
     @Test
+    fun searchManyTagChipsDark() = searchChips(ThemeMode.Dark, "search-tag-chips-many-dark", manyTags = true)
+
+    @Test
+    fun searchManyTagChipsLight() = searchChips(ThemeMode.Light, "search-tag-chips-many-light", manyTags = true)
+
+    @Test
+    fun tagManagerPickAnyKindDark() = capturePage("tag-manager-pick-any-dark") {
+        TagManagerFixture(ThemeMode.Dark, openTag = "Travel", picking = true, pickQuery = "ma")
+    }
+
+    @Test
+    fun tagManagerPickAnyKindLight() = capturePage("tag-manager-pick-any-light") {
+        TagManagerFixture(ThemeMode.Light, openTag = "Travel", picking = true, pickQuery = "ma")
+    }
+
+    @Test
     fun tagManagerDark() = capturePage("tag-manager-dark") { TagManagerFixture(ThemeMode.Dark) }
 
     @Test
@@ -91,7 +107,7 @@ class TagsScreenshotTest {
     @Test
     fun hiddenItemsLight() = capturePage("hidden-items-light") { HiddenItemsFixture(ThemeMode.Light) }
 
-    private fun searchChips(mode: ThemeMode, screen: String, selectTag: String? = null) {
+    private fun searchChips(mode: ThemeMode, screen: String, selectTag: String? = null, manyTags: Boolean = false) {
         V2Screenshot.capture(
             rule = composeRule,
             screen = screen,
@@ -99,7 +115,7 @@ class TagsScreenshotTest {
             blurredWallpaper = true,
             interact = { selectTag?.let { tag -> onNodeWithText(tag).performClick() } },
         ) {
-            SearchTagChipsFixture(mode)
+            SearchTagChipsFixture(mode, manyTags)
         }
     }
 
