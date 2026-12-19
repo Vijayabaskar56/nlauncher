@@ -366,6 +366,21 @@ class V2SurfaceNavTest {
     }
 
     @Test
+    fun aShortSlowPullOnTheFieldAtTheBottomClosesSearch() {
+        var dismissed = 0
+        setOpenStack { dismissed++ }
+        rule.onNodeWithTag("search").performTouchInput {
+            // Where the field sits: about 60 px above the bottom edge, with little room below.
+            down(androidx.compose.ui.geometry.Offset(centerX, bottom - 60f))
+            repeat(10) { moveBy(androidx.compose.ui.geometry.Offset(0f, 5f), delayMillis = 40) }
+            moveBy(androidx.compose.ui.geometry.Offset(0f, 0f), delayMillis = 200)
+            up()
+        }
+        rule.mainClock.advanceTimeBy(800)
+        assertEquals("a short deliberate pull on the field closes Search", 1, dismissed)
+    }
+
+    @Test
     fun anOverlayOverSearchStopsThePull() {
         var dismissed = 0
         setOpenStack(covered = true) { dismissed++ }
