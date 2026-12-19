@@ -157,6 +157,26 @@ class WebsiteTest {
     }
 
     @Test
+    fun aPublicHttpsPictureMayBeFetched() {
+        assertTrue(isFetchableWebUrl("https://upload.wikimedia.org/a/b.jpg"))
+        assertTrue(isFetchableWebUrl("https://example.com/favicon.ico"))
+    }
+
+    @Test
+    fun aPictureOverPlainHttpOrOnTheLocalNetworkIsNotFetched() {
+        listOf(
+            "http://example.com/favicon.ico",
+            "https://localhost/icon.png",
+            "https://192.168.1.1/icon.png",
+            "https://[::1]/icon.png",
+            "https://printer.local/icon.png",
+            "https://router.lan./icon.png",
+            "ftp://example.com/icon.png",
+            "not a url",
+        ).forEach { url -> assertEquals(url, false, isFetchableWebUrl(url)) }
+    }
+
+    @Test
     fun aSearchIsNotFetched() {
         assertNull(previewUrlFor("kotlin coroutines"))
         assertNull(previewUrlFor("chrome"))
