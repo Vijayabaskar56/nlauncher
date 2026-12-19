@@ -106,3 +106,55 @@ internal fun HomeSettings.withGestureAction(gesture: HomeGesture, action: Gestur
     val changed = if (action == gesture.defaultAction) gestures - gesture else gestures + (gesture to action)
     return copy(gestures = changed)
 }
+
+/** A rectangle in pixels, edges inclusive. */
+internal data class PxRect(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+    fun contains(x: Float, y: Float): Boolean = x >= left && x <= right && y >= top && y <= bottom
+    val centerX: Float get() = (left + right) / 2f
+}
+
+/** The cells one placed item covers on a page. */
+internal data class CellBox(val x: Int, val y: Int, val spanX: Int, val spanY: Int)
+
+/** What Home is doing right now, as far as the page swiper and page gestures care. */
+internal data class HomeInteraction(
+    /** A tile or widget is lifted by a long press or being dragged. */
+    val itemHeld: Boolean = false,
+    val editing: Boolean = false,
+    /** The widget resize frame is up. */
+    val resizing: Boolean = false,
+)
+
+/**
+ * Which gesture owns a touch on Home. A held item owns the finger outright: the pager does not
+ * follow it (edge flips are driven by the drag itself) and no swipe, double tap or long press on
+ * the page may fire. Taps and long presses on the page only start on empty space, so a widget's
+ * own touches and its long press never also open the Home menu or lock the screen.
+ */
+internal object HomeGestureArbiter {
+    fun pageSwipeAllowed(interaction: HomeInteraction): Boolean =
+        !interaction.itemHeld && !interaction.resizing
+
+    fun pageGesturesAllowed(interaction: HomeInteraction): Boolean =
+        !interaction.itemHeld && !interaction.editing && !interaction.resizing
+
+    fun isEmptySpace(x: Float, y: Float, items: List<PxRect>): Boolean = items.none { rect -> rect.contains(x, y) }
+
+    /** The page-pixel rects of [cells] on a grid that starts [padH] from the page's left edge. */
+    fun itemRects(
+        cells: List<CellBox>,
+        padH: Float,
+        cellWidth: Float,
+        cellHeight: Float,
+        gap: Float,
+    ): List<PxRect> = cells.map { cell ->
+        val left = padH + cell.x * (cellWidth + gap)
+        val top = cell.y * (cellHeight + gap)
+        PxRect(
+            left = left,
+            top = top,
+            right = left + cell.spanX * cellWidth + (cell.spanX - 1) * gap,
+            bottom = top + cell.spanY * cellHeight + (cell.spanY - 1) * gap,
+        )
+    }
+}

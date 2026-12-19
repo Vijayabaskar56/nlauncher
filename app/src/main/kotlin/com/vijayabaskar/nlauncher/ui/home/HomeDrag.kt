@@ -9,7 +9,7 @@ import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -58,14 +59,16 @@ import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.glass
 import com.vijayabaskar.nlauncher.ui.ResultAction
-import com.vijayabaskar.nlauncher.ui.SeparatorThickness
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.V2AppCircle
+import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
+import com.vijayabaskar.nlauncher.ui.components.V2FolderSize
+import com.vijayabaskar.nlauncher.ui.components.V2FolderTile
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2LiftState
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.rememberV2LiftState
-import com.vijayabaskar.nlauncher.ui.components.v2Lift
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -98,6 +101,16 @@ internal class HomeDragState {
 
     var isDragging by mutableStateOf(false)
         private set
+
+    /** A widget's long press armed and has not moved or lifted yet. */
+    private var widgetHeld by mutableStateOf(false)
+
+    /** True while an item is lifted by a long press or dragged: the finger belongs to it. */
+    val isHeld: Boolean get() = widgetHeld || isDragging
+
+    fun holdWidget(held: Boolean) {
+        widgetHeld = held
+    }
 
     var replica by mutableStateOf<DragReplica?>(null)
         private set
@@ -254,6 +267,7 @@ internal class HomeDragState {
 
     /** Drops any drag, settle or vanish at once, for a Home press reset. */
     fun reset() {
+        widgetHeld = false
         lifecycle.onCancel(dragPointer)
         cancelSettle()
         cancelVanish()
@@ -379,8 +393,16 @@ internal class HomeDragState {
         )
     }
 
-    fun updatePagePosition(left: Float, top: Float) {
-        dropLayout = dropLayout.copy(pageLeft = left, pageTop = top)
+    private var pageFrame = PageFrame()
+    private var pageCells = PageCells()
+    private var pageScale = 1f
+
+    /** The page area's unscaled window bounds and the grid's side inset, in pixels. */
+    fun updatePageFrame(left: Float, top: Float, width: Float, height: Float, padH: Float) {
+        val next = PageFrame(left, top, width, height, padH)
+        if (next == pageFrame) return
+        pageFrame = next
+        rebuildPageLayout()
     }
 
     fun updatePageMetrics(
@@ -391,13 +413,30 @@ internal class HomeDragState {
         rows: Int,
         headerRows: Int,
     ) {
+        val next = PageCells(cellWidth, cellHeight, gap, columns, rows, headerRows)
+        if (next == pageCells) return
+        pageCells = next
+        rebuildPageLayout()
+    }
+
+    /** The zoom edit mode applies to the page, about its centre; set when a drag starts. */
+    fun setPageScale(scale: Float) {
+        if (scale == pageScale) return
+        pageScale = scale
+        rebuildPageLayout()
+    }
+
+    private fun rebuildPageLayout() {
+        val scaled = scaledPageGrid(pageFrame, pageCells, pageScale)
         dropLayout = dropLayout.copy(
-            cellWidth = cellWidth,
-            cellHeight = cellHeight,
-            gap = gap,
-            columns = columns,
-            rows = rows,
-            headerRows = headerRows,
+            pageLeft = scaled.left,
+            pageTop = scaled.top,
+            cellWidth = scaled.cellWidth,
+            cellHeight = scaled.cellHeight,
+            gap = scaled.gap,
+            columns = pageCells.columns,
+            rows = pageCells.rows,
+            headerRows = pageCells.headerRows,
         )
     }
 
@@ -456,7 +495,7 @@ internal fun HomeDragOverlay(
             .onGloballyPositioned { coordinates -> state.overlayOriginInWindow = coordinates.positionInWindow() },
     ) {
         if (overlayActive) {
-            if (state.isDragging) DropTargetHighlight(state = state, metrics = metrics)
+            if (state.isDragging) DropTargetHighlight(state = state)
             DragReplicaLayer(state = state, metrics = metrics, showLabels = showLabels, lift = lift)
         }
         // Kept composed outside the overlay gate so its slide-out can finish after a cancel/drop.
@@ -480,12 +519,12 @@ private fun DragReplicaLayer(
     )
     val spanX = replica.spanX.coerceAtLeast(1)
     val spanY = replica.spanY.coerceAtLeast(1)
-    val spansCells = spanX > 1 || spanY > 1
-    val width = if (spansCells) metrics.widgetWidth(spanX).dp else metrics.cellWidth.dp
-    val height = if (spansCells) metrics.widgetHeight(spanY).dp else (metrics.iconSize + metrics.labelBlock).dp
+    val isWidget = replica.key is HomeItemKey.Widget
+    val width = if (isWidget) metrics.widgetWidth(spanX).dp else metrics.cellWidth.dp
+    val height = if (isWidget) metrics.widgetHeight(spanY).dp else (metrics.iconSize + metrics.labelBlock).dp
     val widthPx = with(density) { width.toPx() }
     val heightPx = with(density) { height.toPx() }
-    val panelShape = LauncherTheme.shapes.row
+    val panelShape = LauncherTheme.shapes.widget
 
     Box(
         modifier = Modifier
@@ -498,58 +537,85 @@ private fun DragReplicaLayer(
                 )
             }
             .graphicsLayer {
+                val liftScale = 1f + (HomeLiftScale - 1f) * lift.fraction
                 val fraction = state.vanishFraction
+                var scale = liftScale
                 if (fraction > 0f) {
                     val target = state.removeTargetCenter
                     if (target != null) {
                         translationX = (target.x - state.position.x) * fraction
                         translationY = (target.y - state.position.y) * fraction
                     }
-                    val scale = 1f - (1f - V2Motion.dragVanishScale) * fraction
-                    scaleX = scale
-                    scaleY = scale
+                    scale *= 1f - (1f - V2Motion.dragVanishScale) * fraction
                     alpha = 1f - fraction
                 }
+                scaleX = scale
+                scaleY = scale
             }
-            .then(Modifier.v2Lift(lift, shape = if (spansCells) panelShape else androidx.compose.ui.graphics.RectangleShape))
             .testTag("home_drag_replica")
             .width(width)
             .height(height),
         contentAlignment = Alignment.Center,
     ) {
-        if (spansCells) {
+        if (isWidget) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .liftShadow(lift, panelShape)
                     .clip(panelShape)
                     .background(colors.tile),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = replica.label,
-                    style = typography.title,
-                    color = colors.text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(HomeMetrics.labelGap),
-                )
+                if (replica.bitmap != null) {
+                    Image(
+                        bitmap = replica.bitmap,
+                        contentDescription = null,
+                        contentScale = ContentScale.FillBounds,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Text(
+                        text = replica.label,
+                        style = typography.title,
+                        color = colors.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(HomeMetrics.labelGap),
+                    )
+                }
             }
         } else {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
+                verticalArrangement = Arrangement.Top,
+                modifier = Modifier.fillMaxSize(),
             ) {
+                // The same glass circle and glyph the tile draws at rest, so lifting it only
+                // raises it: no bare icon at full circle size, no square box behind it.
                 val iconSize = metrics.iconSize.dp
-                if (replica.bitmap != null) {
-                    Image(bitmap = replica.bitmap, contentDescription = null, modifier = Modifier.size(iconSize))
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .size(iconSize)
-                            .clip(LauncherTheme.shapes.chip)
-                            .background(colors.tile2),
-                    )
+                val isFolder = replica.key is HomeItemKey.Folder
+                Box(modifier = Modifier.liftShadow(lift, if (isFolder) panelShape else CircleShape)) {
+                    when {
+                        isFolder -> V2FolderTile(
+                            apps = emptyList(),
+                            size = V2FolderSize.OneByOne,
+                        )
+                        else -> V2AppCircle(
+                            surface = V2AppCircleSurface.Glass,
+                            size = iconSize,
+                            iconSize = HomeMetrics.appGlyph,
+                            icon = { _ ->
+                                if (replica.bitmap != null) {
+                                    Image(
+                                        bitmap = replica.bitmap,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(HomeMetrics.appGlyph),
+                                    )
+                                }
+                            },
+                        )
+                    }
                 }
                 if (showLabels) {
                     Spacer(modifier = Modifier.height(HomeMetrics.labelGap))
@@ -567,6 +633,14 @@ private fun DragReplicaLayer(
         }
     }
 }
+
+/** A soft shadow under [shape] that grows with the lift; drawn in the layer, never recomposed. */
+private fun Modifier.liftShadow(lift: V2LiftState, shape: androidx.compose.ui.graphics.Shape): Modifier =
+    graphicsLayer {
+        shadowElevation = HomeLiftElevation.toPx() * lift.fraction
+        this.shape = shape
+        clip = false
+    }
 
 private class DropBarMemo {
     var key: HomeItemKey? = null
@@ -677,7 +751,7 @@ private fun DropBarPill(
             hover.animateTo(target, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
         }
     }
-    val tint = if (hovered) colors.onAccent else colors.text
+    val tint = if (hovered) colors.onInverse else colors.text
     Box(
         modifier = Modifier
             .then(if (isRemove) Modifier.testTag("home_drag_remove_target") else Modifier)
@@ -690,7 +764,7 @@ private fun DropBarPill(
             .clip(shape)
             .glass(shape)
             .drawBehind {
-                drawRect(color = lerp(Color.Transparent, colors.accent, hover.value))
+                drawRect(color = lerp(Color.Transparent, colors.inverse, hover.value))
             }
             .onGloballyPositioned { coordinates ->
                 val bounds = coordinates.boundsInWindow()
@@ -722,14 +796,13 @@ private fun DropBarPill(
 }
 
 @Composable
-private fun DropTargetHighlight(state: HomeDragState, metrics: HomeCellMetrics) {
+private fun DropTargetHighlight(state: HomeDragState) {
     val hover = state.hover
     val layout = state.dropLayout
     val replica = state.replica ?: return
     if (layout.cellWidth <= 0f || layout.cellHeight <= 0f) return
     val origin = state.overlayOriginInWindow
     val density = LocalDensity.current
-    val colors = LauncherTheme.colors
     val spanX = replica.spanX.coerceAtLeast(1)
     val spanY = replica.spanY.coerceAtLeast(1)
     val bounds: Pair<Offset, Pair<Int, Int>> = when (val target = hover) {
@@ -738,6 +811,8 @@ private fun DropTargetHighlight(state: HomeDragState, metrics: HomeCellMetrics) 
             if (target.x < 0 || target.y < 0) return
             if (target.x + spanX > layout.columns || target.y + spanY > layout.rows) return
             if (target.page == 0 && target.y < layout.headerRows) return
+            // The source cell already shows its own dotted placeholder.
+            if (target.page == state.sourcePage && state.sourceCell == GridCell(target.x, target.y)) return
             val left = layout.pageLeft + target.x * (layout.cellWidth + layout.gap) - origin.x
             val top = layout.pageTop + target.y * (layout.cellHeight + layout.gap) - origin.y
             val width = spanX * layout.cellWidth + (spanX - 1) * layout.gap
@@ -753,13 +828,14 @@ private fun DropTargetHighlight(state: HomeDragState, metrics: HomeCellMetrics) 
         DropTarget.None, is DropTarget.Bar -> return
     }
     val (position, size) = bounds
-    Box(
+    DropCellPreview(
+        shape = LauncherTheme.shapes.widget,
         modifier = Modifier
             .offset { IntOffset(position.x.roundToInt(), position.y.roundToInt()) }
             .size(
                 width = with(density) { size.first.toDp() },
                 height = with(density) { size.second.toDp() },
             )
-            .border(SeparatorThickness, colors.accent, LauncherTheme.shapes.row),
+            .testTag("home_drop_preview"),
     )
 }

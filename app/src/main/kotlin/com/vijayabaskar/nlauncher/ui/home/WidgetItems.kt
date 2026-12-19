@@ -4,10 +4,7 @@ import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import android.graphics.Outline
 import android.os.Build
-import android.view.HapticFeedbackConstants
-import android.view.MotionEvent
 import android.view.View
-import android.view.ViewConfiguration
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
@@ -17,7 +14,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
@@ -42,7 +38,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.layout.PinnableContainer
 import androidx.compose.ui.layout.onSizeChanged
@@ -64,7 +66,7 @@ import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.ui.MinTouchTarget
-import com.vijayabaskar.nlauncher.ui.SeparatorThickness
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2HapticType
 import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
@@ -79,10 +81,104 @@ import kotlin.math.roundToInt
 /** The key of a widget's item on Home. */
 fun homeWidgetKey(appWidgetId: Int): String = "home:widget:$appWidgetId"
 
+/** What a widget's long press and drag report to Home. */
+internal class WidgetPressCallbacks(
+    val canStart: () -> Boolean,
+    /** The press armed (true) or the lift ended without a drag still running (false). */
+    val onHeld: (Boolean) -> Unit,
+    val onMenu: () -> Unit,
+    val onDragStart: (windowPosition: Offset) -> Boolean,
+    val onDragMove: (windowPosition: Offset) -> Unit,
+    val onDragEnd: () -> Unit,
+    val onDragCancel: () -> Unit,
+)
+
+/** Mutable holder for a node's latest layout coordinates, read only from gesture callbacks. */
+private class WidgetCoordinates {
+    var value: LayoutCoordinates? = null
+}
+
+/**
+ * The long press on a widget, read in the [PointerEventPass.Initial] pass of the wrapper around
+ * its view. Compose hands an [AndroidView] its touches only after the pager and the page's
+ * gestures have seen them, so a check inside the widget's own view would always lose a vertical
+ * move to swipe-up and a sideways one to the pager. Here the press is seen first: until the
+ * long-press timeout nothing is taken, so the widget's taps and lists and the page's swipes work
+ * as usual; once armed every event is consumed, which cancels the widget's own touch and keeps
+ * the pager and Home gestures out until the finger lifts. See [WidgetPressTracker].
+ */
+@Composable
+internal fun Modifier.widgetPressGestures(callbacks: WidgetPressCallbacks): Modifier {
+    val current by rememberUpdatedState(callbacks)
+    val coordinates = remember { WidgetCoordinates() }
+    return this
+        .onGloballyPositioned { layout -> coordinates.value = layout }
+        .pointerInput(Unit) {
+            val slop = viewConfiguration.touchSlop
+            val timeout = viewConfiguration.longPressTimeoutMillis
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                val tracker = WidgetPressTracker(slop)
+                tracker.onDown(down.position.x, down.position.y)
+                fun window(local: Offset): Offset = (coordinates.value?.positionInWindow() ?: Offset.Zero) + local
+                var lifted = false
+                try {
+                    val beforeTimeout = withTimeoutOrNull(timeout) {
+                        while (tracker.isWaiting) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change == null || !change.pressed) break
+                            tracker.onMove(change.position.x, change.position.y)
+                        }
+                    }
+                    if (beforeTimeout != null) return@awaitEachGesture
+                    if (!tracker.onLongPress(current.canStart())) return@awaitEachGesture
+                    lifted = true
+                    current.onHeld(true)
+                    while (tracker.isHeld) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        val step = if (change.pressed) {
+                            tracker.onMove(change.position.x, change.position.y)
+                        } else {
+                            tracker.onUp()
+                        }
+                        if (step.consumes) change.consume()
+                        when (step) {
+                            WidgetPressStep.StartDrag -> {
+                                val owned = current.onDragStart(window(change.position))
+                                tracker.onDragStarted(owned)
+                            }
+                            WidgetPressStep.DragMove -> current.onDragMove(window(change.position))
+                            WidgetPressStep.OpenMenu -> {
+                                lifted = false
+                                current.onHeld(false)
+                                current.onMenu()
+                            }
+                            WidgetPressStep.EndDrag -> {
+                                lifted = false
+                                current.onHeld(false)
+                                current.onDragEnd()
+                            }
+                            else -> Unit
+                        }
+                    }
+                } finally {
+                    // A lost pointer, a cancelled gesture or a detached node ends the press here.
+                    when (tracker.onCancel()) {
+                        WidgetPressStep.CancelDrag -> current.onDragCancel()
+                        else -> Unit
+                    }
+                    if (lifted) current.onHeld(false)
+                }
+            }
+        }
+}
+
 /**
  * One placed widget at its span size on the grid. At runtime the span rect wraps the host's
- * [android.appwidget.AppWidgetHostView] in a [WidgetFrameLayout] that turns a long press into a
- * move or a resize request; a preview with no widget host draws a plate at the same span instead.
+ * [android.appwidget.AppWidgetHostView]; a preview with no widget host draws a plate at the same
+ * span instead. Both take their long press and drag from [widgetPressGestures].
  */
 @Composable
 internal fun WidgetCell(
@@ -95,18 +191,54 @@ internal fun WidgetCell(
     onMenuRequested: () -> Unit,
     modifier: Modifier = Modifier,
     canStartDrag: () -> Boolean = { true },
+    onHeld: (Boolean) -> Unit = {},
 ) {
     val host = LocalWidgetHost.current
     val placeholderLabel = stringResource(R.string.home_widget_placeholder)
+    val label = remember(host, widget.appWidgetId, placeholderLabel) {
+        host?.labelFor(widget.appWidgetId) ?: placeholderLabel
+    }
+    val haptics = LocalHapticFeedback.current
+    val pinnableContainer = LocalPinnableContainer.current
+    val pinned = remember { PinnedDragHandle() }
+    val pressGestures = Modifier.widgetPressGestures(
+        WidgetPressCallbacks(
+            canStart = canStartDrag,
+            onHeld = { held ->
+                if (held) haptics.performV2Haptic(V2HapticType.Lift)
+                onHeld(held)
+            },
+            onMenu = onMenuRequested,
+            onDragStart = { position ->
+                val handle = pinnableContainer?.pin()
+                val owned = onDragStart(label, position)
+                if (owned) pinned.replace(handle) else handle?.release()
+                owned
+            },
+            onDragMove = onDragMove,
+            onDragEnd = {
+                try {
+                    onDragEnd()
+                } finally {
+                    pinned.release()
+                }
+            },
+            onDragCancel = {
+                try {
+                    onDragCancel()
+                } finally {
+                    pinned.release()
+                }
+            },
+        ),
+    )
     if (host == null) {
         Box(
             modifier = modifier
                 .fillMaxSize()
+                .then(pressGestures)
                 .clip(LauncherTheme.shapes.widget)
                 .background(LauncherTheme.colors.tile)
-                .pointerInput(widget.appWidgetId) {
-                    detectTapGestures(onLongPress = { onMenuRequested() })
-                }
                 .semantics { contentDescription = placeholderLabel },
             contentAlignment = Alignment.Center,
         ) {
@@ -124,23 +256,10 @@ internal fun WidgetCell(
     val density = LocalDensity.current
     val shape = LauncherTheme.shapes.widget
     val appWidgetId = widget.appWidgetId
-    val label = remember(host, appWidgetId, placeholderLabel) {
-        host.labelFor(appWidgetId) ?: placeholderLabel
-    }
-    val currentOnDragStart by rememberUpdatedState(onDragStart)
-    val currentOnDragMove by rememberUpdatedState(onDragMove)
-    val currentOnDragEnd by rememberUpdatedState(onDragEnd)
-    val currentOnDragCancel by rememberUpdatedState(onDragCancel)
-    val currentOnMenuRequested by rememberUpdatedState(onMenuRequested)
-    val currentCanStartDrag by rememberUpdatedState(canStartDrag)
-    val haptics = LocalHapticFeedback.current
-    val currentOnLift by rememberUpdatedState({ haptics.performV2Haptic(V2HapticType.Lift) })
-    val pinnableContainer = LocalPinnableContainer.current
-    val pinned = remember { PinnedDragHandle() }
 
     var retryAttempt by remember(host, appWidgetId) { mutableIntStateOf(0) }
     var missing by remember(host, appWidgetId) { mutableStateOf(false) }
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(modifier = modifier.fillMaxSize().then(pressGestures)) {
         key(host, appWidgetId, retryAttempt) {
             AndroidView(
                 factory = { context ->
@@ -170,32 +289,6 @@ internal fun WidgetCell(
                     missing = frame.childCount == 0
                     frame.outlineProvider = ShapeOutline(shape, density)
                     frame.clipToOutline = true
-                    frame.listener = WidgetTouchListener(
-                        onDragStart = { x, y ->
-                            val handle = pinnableContainer?.pin()
-                            val owned = currentOnDragStart(label, Offset(x, y))
-                            if (owned) pinned.replace(handle) else handle?.release()
-                            owned
-                        },
-                        onDragMove = { x, y -> currentOnDragMove(Offset(x, y)) },
-                        onDragEnd = {
-                            try {
-                                currentOnDragEnd()
-                            } finally {
-                                pinned.release()
-                            }
-                        },
-                        onDragCancel = {
-                            try {
-                                currentOnDragCancel()
-                            } finally {
-                                pinned.release()
-                            }
-                        },
-                        onMenuRequested = { currentOnMenuRequested() },
-                        canStartDrag = { currentCanStartDrag() },
-                        onLift = { currentOnLift() },
-                    )
                 },
             )
         }
@@ -227,7 +320,7 @@ internal fun WidgetCell(
     }
 }
 
-/** Holds the pinned source page of a widget drag across Android view callbacks. */
+/** Holds the pinned source page of a widget drag across gesture callbacks. */
 private class PinnedDragHandle {
     private var handle: PinnableContainer.PinnedHandle? = null
 
@@ -242,136 +335,8 @@ private class PinnedDragHandle {
     }
 }
 
-/** The events [WidgetFrameLayout] reports once its own long-press timer has fired. */
-private class WidgetTouchListener(
-    val onDragStart: (Float, Float) -> Boolean,
-    val onDragMove: (Float, Float) -> Unit,
-    val onDragEnd: () -> Unit,
-    val onDragCancel: () -> Unit,
-    val onMenuRequested: () -> Unit,
-    val canStartDrag: () -> Boolean,
-    val onLift: () -> Unit,
-)
-
-/**
- * Wraps an [android.appwidget.AppWidgetHostView] so a long press can start a home drag without
- * stealing the widget's own touches first: DOWN is left for the widget's children, a runnable at
- * the platform long-press timeout arms the press, and a move past touch slop or a lift cancels
- * it. When no child handles the touch this view keeps the stream in [onTouchEvent], so a static
- * widget still gets its long press and its UP. Once armed, the first move is intercepted and
- * reported as the drag start only if the gesture owns the shared drag; lifting with no move asks
- * for the resize frame. A widget that handles its own touches keeps them until that point.
- */
-private class WidgetFrameLayout(context: Context) : FrameLayout(context) {
-    var listener: WidgetTouchListener? = null
-
-    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
-    private val longPressTimeout = ViewConfiguration.getLongPressTimeout().toLong()
-    private val windowLocation = IntArray(2)
-    private var downX = 0f
-    private var downY = 0f
-    private var waitingForLongPress = false
-    private var longPressed = false
-    private var dragging = false
-    private var ownsDrag = false
-
-    private val longPressRunnable = Runnable {
-        if (!waitingForLongPress) return@Runnable
-        if (listener?.canStartDrag?.invoke() == false) {
-            cancelPress()
-            return@Runnable
-        }
-        longPressed = true
-        listener?.onLift?.invoke()
-    }
-
-    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-        when (ev.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                downX = ev.rawX
-                downY = ev.rawY
-                waitingForLongPress = true
-                longPressed = false
-                dragging = false
-                ownsDrag = false
-                removeCallbacks(longPressRunnable)
-                postDelayed(longPressRunnable, longPressTimeout)
-                return super.dispatchTouchEvent(ev)
-            }
-            MotionEvent.ACTION_MOVE -> {
-                if (!longPressed) {
-                    if (waitingForLongPress) {
-                        val dx = ev.rawX - downX
-                        val dy = ev.rawY - downY
-                        if (dx * dx + dy * dy > touchSlop * touchSlop) cancelPress()
-                    }
-                    return super.dispatchTouchEvent(ev)
-                }
-                if (!dragging) {
-                    getLocationInWindow(windowLocation)
-                    val owned = listener?.onDragStart(ev.x + windowLocation[0], ev.y + windowLocation[1]) == true
-                    if (!owned) {
-                        reset()
-                        return super.dispatchTouchEvent(ev)
-                    }
-                    dragging = true
-                    ownsDrag = true
-                    // Take the rest of the gesture from the widget so its own click cannot fire.
-                    val cancel = MotionEvent.obtain(ev).apply { action = MotionEvent.ACTION_CANCEL }
-                    super.dispatchTouchEvent(cancel)
-                    cancel.recycle()
-                } else {
-                    getLocationInWindow(windowLocation)
-                    listener?.onDragMove(ev.x + windowLocation[0], ev.y + windowLocation[1])
-                }
-                return true
-            }
-            MotionEvent.ACTION_UP -> {
-                removeCallbacks(longPressRunnable)
-                waitingForLongPress = false
-                if (dragging && ownsDrag) {
-                    getLocationInWindow(windowLocation)
-                    listener?.onDragEnd()
-                    reset()
-                    return true
-                }
-                if (longPressed && !dragging) {
-                    listener?.onMenuRequested()
-                    reset()
-                    return true
-                }
-                reset()
-                return super.dispatchTouchEvent(ev)
-            }
-            MotionEvent.ACTION_CANCEL -> {
-                if (dragging && ownsDrag) listener?.onDragCancel()
-                cancelPress()
-                reset()
-                return super.dispatchTouchEvent(ev)
-            }
-        }
-        return super.dispatchTouchEvent(ev)
-    }
-
-    override fun onDetachedFromWindow() {
-        super.onDetachedFromWindow()
-        if (dragging && ownsDrag) listener?.onDragCancel()
-        reset()
-    }
-
-    private fun cancelPress() {
-        removeCallbacks(longPressRunnable)
-        waitingForLongPress = false
-    }
-
-    private fun reset() {
-        removeCallbacks(longPressRunnable)
-        waitingForLongPress = false
-        longPressed = false
-        dragging = false
-        ownsDrag = false
-    }
-}
+/** Holds an [android.appwidget.AppWidgetHostView] clipped to the widget shape. */
+private class WidgetFrameLayout(context: Context) : FrameLayout(context)
 
 /**
  * The resize frame a long-press release on a widget shows: an accent outline whose handles sit
@@ -478,7 +443,7 @@ internal fun WidgetResizeOverlay(
                     width = metrics.widgetWidth(previewSpanX).dp,
                     height = metrics.widgetHeight(previewSpanY).dp,
                 )
-                .border(SeparatorThickness, colors.accent, LauncherTheme.shapes.widget),
+                .border(HomeMetrics.selectedStroke, colors.text, LauncherTheme.shapes.widget),
             contentAlignment = Alignment.TopStart,
         ) {
             Box(
@@ -499,7 +464,7 @@ internal fun WidgetResizeOverlay(
                 Text(
                     text = stringResource(R.string.home_widget_resize_done),
                     style = LauncherTheme.typography.title,
-                    color = colors.accent,
+                    color = colors.text,
                     maxLines = 1,
                 )
             }
@@ -517,8 +482,10 @@ internal fun WidgetResizeOverlay(
         ) {
             if (canResizeX) {
                 V2ResizeHandle(
+                    axis = ResizeHandleAxis.Horizontal,
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
+                        .offset(x = V2Spacing.touchTarget / 2)
                         .graphicsLayer {
                             val p = presence.value
                             scaleX = 0.8f + 0.2f * p
@@ -544,8 +511,10 @@ internal fun WidgetResizeOverlay(
             }
             if (canResizeY) {
                 V2ResizeHandle(
+                    axis = ResizeHandleAxis.Vertical,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
+                        .offset(y = V2Spacing.touchTarget / 2)
                         .graphicsLayer {
                             val p = presence.value
                             scaleX = 0.8f + 0.2f * p

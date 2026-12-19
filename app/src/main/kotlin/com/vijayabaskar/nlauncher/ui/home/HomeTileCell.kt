@@ -29,6 +29,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -42,7 +44,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -54,7 +55,6 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.InstalledApp
@@ -179,6 +179,7 @@ internal fun HomeTileCell(
     onRemove: (() -> Unit)? = null,
     circleSurface: V2AppCircleSurface = V2AppCircleSurface.Glass,
     onBounds: (Rect) -> Unit = {},
+    dragState: HomeDragState? = null,
 ) {
     val colors = LauncherTheme.colors
     val shapes = LauncherTheme.shapes
@@ -254,7 +255,6 @@ internal fun HomeTileCell(
         onBounds = onBounds,
     )
 
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val animationsDisabled = rememberAnimationsDisabled()
     val editEnter = if (animationsDisabled) {
         EnterTransition.None
@@ -281,6 +281,11 @@ internal fun HomeTileCell(
         Modifier
     }
 
+    // While this tile is held the drag overlay draws it under the finger; the cell keeps only a
+    // dotted outline, so there is never a second copy at the origin.
+    val heldReplica = dragState?.replica?.takeIf { replica -> replica.key == view.key && replica.fromFolderId == null }
+    val hiddenForDrag = heldReplica != null && (dragState.isDragging || dragState.settling)
+    val showOrigin = heldReplica != null && dragState.isDragging
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -295,8 +300,31 @@ internal fun HomeTileCell(
                 .then(interactionModifier)
                 .then(tileSemantics),
         )
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            val shapeSize: Dp = if (view is HomeTileView.Folder) V2Spacing.homeCell else iconSize
+        val shapeSize: Dp = if (view is HomeTileView.Folder) V2Spacing.homeCell else iconSize
+        if (showOrigin) {
+            // Same column as the tile below, so the dotted ring sits exactly where the icon was.
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                OriginPlaceholder(
+                    shape = if (view is HomeTileView.Folder) shapes.widget else CircleShape,
+                    modifier = Modifier.size(shapeSize),
+                )
+                if (showLabels) {
+                    Spacer(modifier = Modifier.height(HomeMetrics.labelGap))
+                    Text(
+                        text = label,
+                        style = typography.iconLabel,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .graphicsLayer { alpha = 0f }
+                            .clearAndSetSemantics {},
+                    )
+                }
+            }
+        }
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.graphicsLayer { alpha = if (hiddenForDrag) 0f else 1f },
+        ) {
             Box(contentAlignment = Alignment.Center) {
                 when (view) {
                     is HomeTileView.App -> V2AppCircle(
@@ -350,18 +378,15 @@ internal fun HomeTileCell(
                         modifier = Modifier.align(Alignment.TopEnd),
                     )
                 }
-                val badgeInset = if (view is HomeTileView.App) V2Spacing.stackGap / 2 else 0.dp
-                val badgeOut = HomeMetrics.removeBadgeOverhang - badgeInset
+                val badgeOffset = removeBadgeOffset(isCircle = view is HomeTileView.App, shapeSize = shapeSize)
                 EditChromeVisibility(
                     visible = editing && onRemove != null,
                     enter = editEnter,
                     exit = editExit,
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .offset(
-                            x = if (rtl) badgeOut else -badgeOut,
-                            y = -HomeMetrics.removeBadgeOverhang,
-                        ),
+                        // offset follows the layout direction, so this mirrors itself in RTL.
+                        .offset(x = badgeOffset, y = badgeOffset),
                 ) {
                     V2RemoveBadge(onClick = { onRemove?.invoke() })
                 }

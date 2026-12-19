@@ -43,6 +43,8 @@
 
     <!-- Drop bar while dragging a tile or widget -->
     <string name="home_drag_remove">Remove</string>
+    <string name="home_removed">Removed %1$s</string>
+    <string name="home_undo">Undo</string>
     <string name="home_drag_app_info">App info</string>
     <string name="home_drag_uninstall">Uninstall</string>
     <string name="home_drag_uninstall_updates">Uninstall updates</string>
