@@ -320,3 +320,22 @@ first, as `AGENTS.md` asks.
     animation, wallpaper dim.
 
 ## Decisions
+
+### Theme retune (owner feedback, note 5)
+
+The owner finds our colours "too dark, too black, too grey" next to Nothing Home and Settings. Retune
+every design token in `theme/` (colours, radii, spacing, type scale, dot font, icon sizes, elevation and blur,
+toggles, chips and buttons) to match Nothing OS, sampled from real screencaps. Do this before the Settings and
+Home restyle.
+
+First samples, from the dark-mode captures in `docs/reference/nothing-os/` (540 px wide, flat areas only):
+
+| Surface | Nothing OS | Ours today |
+|---|---|---|
+| Settings page background | `#000000` | `#000000` |
+| Settings card | `#1B1B1B` | tile `#141414` |
+| Quick settings tile, off | `#1F1F1F` / `#303030` | tile-2 `#212121` |
+| Active / on state | `#FFFFFF` (white thumb and fill, no red) | accent `#EB2A32` |
+| Home folder and widget plates | translucent dark over the wallpaper, about `#1E1515` on red | glass `#FFFFFF` at 11% |
+
+Text greys, dividers and light mode still need full-resolution captures.
