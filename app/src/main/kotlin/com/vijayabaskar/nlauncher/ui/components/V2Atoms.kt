@@ -219,7 +219,8 @@ fun V2SectionLabelRow(
             metaPlaceable?.height ?: 0,
             constraints.minHeight,
         )
-        val rowWidth = if (constraints.hasBoundedWidth) constraints.maxWidth else titlePlaceable.width + gap + endWidth
+        // Like a Row: as wide as its content unless the caller asks for more, then meta at the end.
+        val rowWidth = (titlePlaceable.width + gap + endWidth).coerceIn(constraints.minWidth, constraints.maxWidth)
         layout(rowWidth, rowHeight) {
             titlePlaceable.placeRelative(0, (rowHeight - titlePlaceable.height) / 2)
             var x = rowWidth - endWidth

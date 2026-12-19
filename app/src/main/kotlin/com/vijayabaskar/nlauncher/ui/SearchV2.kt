@@ -1,8 +1,6 @@
 package com.vijayabaskar.nlauncher.ui
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -96,6 +94,7 @@ import com.vijayabaskar.nlauncher.theme.rememberV2BackdropState
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2AZRail
+import com.vijayabaskar.nlauncher.ui.components.V2SurfaceSpecs
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircle
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
 import com.vijayabaskar.nlauncher.ui.components.V2AskPill
@@ -799,7 +798,7 @@ internal fun AllAppsScreenV2(
             } else {
             Crossfade(
                 targetState = layout,
-                animationSpec = if (animationsOff) snap() else tween(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing),
+                animationSpec = V2SurfaceSpecs.enter(animationsOff),
                 label = "allAppsLayout",
             ) { shownLayout ->
                 val state = if (shownLayout == AllAppsLayout.Grid) gridState else listState
