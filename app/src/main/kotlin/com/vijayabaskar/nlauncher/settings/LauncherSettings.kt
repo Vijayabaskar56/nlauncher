@@ -44,6 +44,10 @@ data class LauncherSettings(
     val hiddenResults: Set<String> = emptySet(),
     /** The user's order and switches for quick actions. Read through [effectiveQuickActions]. */
     val quickActions: List<QuickActionEntry> = emptyList(),
+    /** The user's tags in their order, with which are pinned as chips. Tags only on items are added on read; see `ui/tags/TagRules.kt`. */
+    val tagList: List<TagEntry> = emptyList(),
+    /** How each tagged, starred or hidden result looked, keyed by `ResultKey.serialized`; entries nothing marks are dropped on write. */
+    val savedResults: Map<String, SavedResult> = emptyMap(),
 ) {
     fun isProviderEnabled(id: SearchProviderId): Boolean = searchProviders[id] ?: id.defaultEnabled
 

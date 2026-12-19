@@ -418,6 +418,72 @@ class SearchTest {
         assertEquals(listOf("Calendar", "Camera"), find(candidates("Camera", "Calendar", "Gallery"), "ca", usage, nowMs = 0))
     }
 
+    // The user's tags
+
+    private fun tagged(label: String, tags: List<String>, kindOrder: Int = 0, hints: List<String> = emptyList()) =
+        SearchCandidate(
+            item = label,
+            id = label,
+            label = label,
+            aliases = hints,
+            tags = tags,
+            kindOrder = kindOrder,
+            aliasesAreHints = hints.isNotEmpty(),
+        )
+
+    @Test
+    fun aTagFindsItemsOfEveryKind() {
+        val candidates = listOf(
+            tagged("Slack", listOf("Work"), kindOrder = 0),
+            tagged("New message", listOf("work"), kindOrder = 1),
+            tagged("Ada Lovelace", listOf("work"), kindOrder = 3),
+            candidate("Camera"),
+        )
+
+        assertEquals(listOf("Slack", "New message", "Ada Lovelace"), find(candidates, "work"))
+    }
+
+    @Test
+    fun aTaggedItemRanksBelowANameThatStartsWithTheQueryAndAboveOneThatOnlyHasAWordStartingWithIt() {
+        val candidates = listOf(
+            candidate("Team Work Hub"),
+            tagged("Slack", listOf("work")),
+            candidate("Workday"),
+            candidate("Homework"),
+        )
+
+        assertEquals(listOf("Workday", "Slack", "Team Work Hub", "Homework"), find(candidates, "work"))
+    }
+
+    @Test
+    fun aUsersTagOnASettingCountsInFullEvenThoughItsKeywordsAreHints() {
+        val candidates = listOf(
+            tagged("Wi-Fi", tags = listOf("travel"), kindOrder = 2, hints = listOf("network", "internet")),
+            candidate("Camera"),
+            candidate("Atravel Guide"),
+        )
+
+        // The tag is a prefix (95), above the name that only contains the query (60).
+        assertEquals(listOf("Wi-Fi", "Atravel Guide"), find(candidates, "travel"))
+        // Its keywords still count only as hints.
+        assertEquals(listOf("Wi-Fi"), find(candidates, "netw"))
+        assertEquals(emptyList<String>(), find(candidates, "etwork"))
+    }
+
+    @Test
+    fun aTagOfSeveralWordsMatchesThePhrase() {
+        val candidates = listOf(tagged("Notes", listOf("side project")), candidate("Sidebar"))
+
+        assertEquals(listOf("Notes"), find(candidates, "side pro"))
+    }
+
+    @Test
+    fun aTagMatchIsNotHighlighted() {
+        val match = search(listOf(tagged("Team Chat", listOf("work"))), "work", UsageHistory(), NOW).single()
+
+        assertEquals(emptyList<IntRange>(), match.labelHighlights)
+    }
+
     private companion object {
         const val DAY_MS = 24 * 60 * 60 * 1000L
         const val NOW = 400 * DAY_MS

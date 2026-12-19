@@ -3,6 +3,7 @@ package com.vijayabaskar.nlauncher.settings
 import com.vijayabaskar.nlauncher.commands.SearchEngine
 import com.vijayabaskar.nlauncher.homegrid.normalized
 import com.vijayabaskar.nlauncher.search.SearchProviderId
+import java.util.Locale
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.builtins.ListSerializer
@@ -37,6 +38,8 @@ private const val RESULT_TAGS_KEY = "resultTags"
 private const val FAVORITE_RESULTS_KEY = "favoriteResults"
 private const val HIDDEN_RESULTS_KEY = "hiddenResults"
 private const val QUICK_ACTIONS_KEY = "quickActions"
+private const val TAG_LIST_KEY = "tagList"
+private const val SAVED_RESULTS_KEY = "savedResults"
 
 private val appIdList = ListSerializer(String.serializer())
 
@@ -132,6 +135,13 @@ object SettingsJson {
         val quickActions = (root[QUICK_ACTIONS_KEY] as? JsonArray)
             ?.mapNotNull { element -> decodeOrNull(QuickActionEntry.serializer(), element) }
             .orEmpty()
+        val tagList = (root[TAG_LIST_KEY] as? JsonArray)
+            ?.mapNotNull { element -> decodeOrNull(TagEntry.serializer(), element) }
+            .orEmpty()
+        val savedResults = (root[SAVED_RESULTS_KEY] as? JsonObject)
+            ?.mapNotNull { (key, value) -> decodeOrNull(SavedResult.serializer(), value)?.let { key to it } }
+            ?.toMap()
+            .orEmpty()
         return LauncherSettings(
             theme = theme,
             icons = icons,
@@ -151,6 +161,8 @@ object SettingsJson {
             favoriteResults = salvageStrings(root[FAVORITE_RESULTS_KEY]),
             hiddenResults = salvageStrings(root[HIDDEN_RESULTS_KEY]).toSet(),
             quickActions = quickActions,
+            tagList = tagList,
+            savedResults = savedResults,
         )
     }
 
@@ -236,6 +248,12 @@ fun LauncherSettings.sanitized(): LauncherSettings {
             .filter { engine -> engine.id.isNotBlank() && engine.name.isNotBlank() && WebEngine.TERMS_PLACEHOLDER in engine.urlTemplate }
             .distinctBy { engine -> engine.id },
         quickActions = quickActions.distinctBy { entry -> entry.kind },
+        // A tag is one tag whatever its case, as search treats it.
+        tagList = tagList
+            .map { entry -> entry.copy(name = entry.name.trim()) }
+            .filter { entry -> entry.name.isNotEmpty() }
+            .distinctBy { entry -> entry.name.lowercase(Locale.ROOT) },
+        savedResults = savedResults.filterKeys { key -> key in favoriteResults || key in resultTags || key in hiddenResults },
     )
 }
 

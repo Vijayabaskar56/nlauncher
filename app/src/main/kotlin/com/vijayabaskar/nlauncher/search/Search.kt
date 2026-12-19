@@ -16,6 +16,11 @@ class SearchCandidate<T>(
      * so typing part of an app's name is never answered with a settings page first.
      */
     val aliasesAreHints: Boolean = false,
+    /**
+     * The user's tags on the item. They match like [aliases] the user chose, just under the same
+     * class of label match, whatever [aliasesAreHints] says, and are never highlighted.
+     */
+    val tags: List<String> = emptyList(),
 ) {
     /**
      * Folded once and kept, so a candidate reused across keystrokes pays for folding only on the
@@ -24,6 +29,8 @@ class SearchCandidate<T>(
     internal val foldedLabel: FoldedText by lazy(LazyThreadSafetyMode.PUBLICATION) { FoldedText.of(label) }
 
     internal val foldedAliases: List<FoldedText> by lazy(LazyThreadSafetyMode.PUBLICATION) { aliases.map(FoldedText::of) }
+
+    internal val foldedTags: List<FoldedText> by lazy(LazyThreadSafetyMode.PUBLICATION) { tags.map(FoldedText::of) }
 }
 
 class SearchMatch<T>(
@@ -74,7 +81,7 @@ private fun matchScore(matchClass: MatchClass): Double = when (matchClass) {
     MatchClass.Typo -> 20.0
 }
 
-/** An alias match ranks below the same class of label match but above the next class down. */
+/** An alias or tag match ranks below the same class of label match but above the next class down. */
 private const val ALIAS_PENALTY = 5.0
 
 /**
@@ -149,6 +156,10 @@ private fun SearchCandidate<*>.matchWords(words: List<String>, phrase: String): 
                 val aliasMatch = alias.match(word) ?: continue
                 val aliasScore = if (aliasesAreHints) hintScore(aliasMatch.matchClass) ?: continue else matchScore(aliasMatch.matchClass) - ALIAS_PENALTY
                 bestScore = maxOf(bestScore, aliasScore)
+            }
+            for (tag in foldedTags) {
+                val tagMatch = tag.match(word) ?: continue
+                bestScore = maxOf(bestScore, matchScore(tagMatch.matchClass) - ALIAS_PENALTY)
             }
         }
         if (bestScore == Double.NEGATIVE_INFINITY) return null
