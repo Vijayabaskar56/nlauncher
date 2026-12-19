@@ -102,8 +102,44 @@ object V2Motion {
     /** Dragging a sheet down past this share of its height dismisses it. */
     const val sheetDismissFraction = 0.2f
 
-    /** Downward fling speed (dp/s) that dismisses a sheet regardless of distance. */
-    const val sheetDismissVelocityDpPerSecond = 110f
+    /**
+     * Downward fling speed (dp/s) that dismisses a sheet regardless of distance. 110 dp/s let a
+     * slow scroll that ran out at the top close the sheet; 700 dp/s needs a deliberate flick.
+     */
+    const val sheetDismissVelocityDpPerSecond = 700f
+
+    /**
+     * Sheet rise: critically damped so the panel never overshoots and opens a gap at the bottom
+     * edge, soft enough (settles ~330 ms) to read as the drawer motion it replaces.
+     */
+    val sheetEnterSpring: SpringSpec<Float> = spring(dampingRatio = 1f, stiffness = 400f)
+
+    /** Sheet exit: the same no-bounce spring, stiffer so closing settles in ~170 ms. */
+    val sheetExitSpring: SpringSpec<Float> = spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium)
+
+    /**
+     * Opening a whole surface (Search, All apps) from a tap: no bounce, settles in ~300 ms. A
+     * finger release uses [flingSpring] instead so the release velocity carries over.
+     */
+    val surfaceSpring: SpringSpec<Float> = spring(dampingRatio = 1f, stiffness = 450f)
+
+    /** Closing a surface: stiffer than [surfaceSpring] so Back and swipe-down feel immediate. */
+    val surfaceExitSpring: SpringSpec<Float> = spring(dampingRatio = 1f, stiffness = 900f)
+
+    /**
+     * Popup menu scale: a little bounce as it lands (damping 0.8), the one place a non-gesture
+     * spring may overshoot, because the menu grows out of the button that opened it.
+     */
+    val menuScaleSpring: SpringSpec<Float> = spring(dampingRatio = 0.8f, stiffness = 900f)
+
+    /**
+     * Popup menu opacity: reaches full opacity in ~90 ms, well before the scale settles, so a
+     * menu is never seen half transparent over the list behind it.
+     */
+    const val menuFadeInMs = 90
+
+    /** Backdrop blur ramp while a sheet, menu or Search opens over another surface. */
+    val backdropSpring: SpringSpec<Float> = spring(dampingRatio = 1f, stiffness = 600f)
 
     // Menus and popovers. animate/emil: dropdowns/selects 150–250 ms, small popovers 125–200 ms;
     // exit faster than enter; never animate from scale(0) (start at 0.95 + opacity 0); scale in
@@ -243,6 +279,12 @@ object V2Motion {
 
     /** List item enter curve: strong ease-out. */
     val listEnterEasing: Easing = EaseOut
+
+    /**
+     * List item enter after its stagger delay: critically damped, settles in ~[listEnterMs] + 120
+     * ms. A spring, so a row retargeted mid-entrance (a re-rank) continues with its velocity.
+     */
+    val listEnterSpring: SpringSpec<Float> = spring(dampingRatio = 1f, stiffness = 500f)
 
     /** Stagger delay for a list item at [index], capped at [listStaggerCap]. */
     fun listStaggerDelayMs(index: Int): Int = index.coerceIn(0, listStaggerCap) * listStaggerMs
