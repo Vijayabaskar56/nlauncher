@@ -80,23 +80,36 @@ internal fun V2SelectedTileFrame(modifier: Modifier = Modifier) {
     )
 }
 
+/** Which way a resize handle drags: a bar on the right edge, a bar on the bottom edge, or a dot. */
+internal enum class ResizeHandleAxis { Horizontal, Vertical, Free }
+
+private val HandleBarLength = 28.dp
+private val HandleBarThickness = 6.dp
+
 /**
- * The 16 dp resize handle at the selected tile's bottom-right corner in edit mode. When the drag
+ * A resize handle: a 16 dp dot, or for one axis a short rounded bar along the edge it moves,
+ * drawn in the text colour with a background ring so it reads on any widget. When the drag
  * callbacks are given, it sits inside a 48 dp touch target that reports drag deltas.
  */
 @Composable
 internal fun V2ResizeHandle(
     modifier: Modifier = Modifier,
+    axis: ResizeHandleAxis = ResizeHandleAxis.Free,
     onDragStart: (() -> Unit)? = null,
     onDrag: ((Float, Float) -> Unit)? = null,
     onDragEnd: (() -> Unit)? = null,
     onDragCancel: (() -> Unit)? = null,
 ) {
     val colors = LauncherTheme.colors
-    val visual = Modifier
-        .size(HomeMetrics.resizeHandle)
-        .background(colors.text, CircleShape)
-        .border(HomeMetrics.resizeHandleStroke, colors.bg, CircleShape)
+    val shape = if (axis == ResizeHandleAxis.Free) CircleShape else LauncherTheme.shapes.pill
+    val visualSize = when (axis) {
+        ResizeHandleAxis.Free -> Modifier.size(HomeMetrics.resizeHandle)
+        ResizeHandleAxis.Horizontal -> Modifier.size(width = HandleBarThickness, height = HandleBarLength)
+        ResizeHandleAxis.Vertical -> Modifier.size(width = HandleBarLength, height = HandleBarThickness)
+    }
+    val visual = visualSize
+        .border(HomeMetrics.resizeHandleStroke, colors.bg, shape)
+        .background(colors.text, shape)
     if (onDrag == null) {
         Box(modifier = modifier.then(visual))
         return

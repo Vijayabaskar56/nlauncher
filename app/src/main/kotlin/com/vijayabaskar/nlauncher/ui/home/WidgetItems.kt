@@ -66,7 +66,7 @@ import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.ui.MinTouchTarget
-import com.vijayabaskar.nlauncher.ui.SeparatorThickness
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2HapticType
 import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
@@ -443,7 +443,7 @@ internal fun WidgetResizeOverlay(
                     width = metrics.widgetWidth(previewSpanX).dp,
                     height = metrics.widgetHeight(previewSpanY).dp,
                 )
-                .border(SeparatorThickness, colors.accent, LauncherTheme.shapes.widget),
+                .border(HomeMetrics.selectedStroke, colors.text, LauncherTheme.shapes.widget),
             contentAlignment = Alignment.TopStart,
         ) {
             Box(
@@ -464,7 +464,7 @@ internal fun WidgetResizeOverlay(
                 Text(
                     text = stringResource(R.string.home_widget_resize_done),
                     style = LauncherTheme.typography.title,
-                    color = colors.accent,
+                    color = colors.text,
                     maxLines = 1,
                 )
             }
@@ -482,8 +482,10 @@ internal fun WidgetResizeOverlay(
         ) {
             if (canResizeX) {
                 V2ResizeHandle(
+                    axis = ResizeHandleAxis.Horizontal,
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
+                        .offset(x = V2Spacing.touchTarget / 2)
                         .graphicsLayer {
                             val p = presence.value
                             scaleX = 0.8f + 0.2f * p
@@ -509,8 +511,10 @@ internal fun WidgetResizeOverlay(
             }
             if (canResizeY) {
                 V2ResizeHandle(
+                    axis = ResizeHandleAxis.Vertical,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
+                        .offset(y = V2Spacing.touchTarget / 2)
                         .graphicsLayer {
                             val p = presence.value
                             scaleX = 0.8f + 0.2f * p
