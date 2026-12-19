@@ -68,12 +68,17 @@ hotSwanCompiler {
     // HotSwan runs debug code through its interpreter so an edit can be swapped in live. Search
     // runs on every keystroke and icon drawing on every app, and interpreted they took over a
     // second per search and fifteen to draw a phone's icons. Commands parse the query on every
-    // keystroke too. They stay compiled; an edit under search/, icons/ or commands/ needs
-    // `hotswan run` instead of a reload.
+    // keystroke too, and the contacts, calendar and files sources read and rank on every one.
+    // They stay compiled; an edit under search/, icons/, commands/, localsearch/, contacts/,
+    // calendar/ or files/ needs `hotswan run` instead of a reload.
     exclude(
         "com.vijayabaskar.nlauncher.search.*",
         "com.vijayabaskar.nlauncher.icons.*",
         "com.vijayabaskar.nlauncher.commands.*",
+        "com.vijayabaskar.nlauncher.localsearch.*",
+        "com.vijayabaskar.nlauncher.contacts.*",
+        "com.vijayabaskar.nlauncher.calendar.*",
+        "com.vijayabaskar.nlauncher.files.*",
     )
 }
 

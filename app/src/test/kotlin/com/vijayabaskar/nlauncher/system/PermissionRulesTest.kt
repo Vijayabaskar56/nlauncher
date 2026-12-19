@@ -42,6 +42,20 @@ class PermissionRulesTest {
     }
 
     @Test
+    fun picksFromAndroid14sPartialPhotoAccessCountAsFilesAccess() {
+        // "Select photos" grants only this one; search then reads the picked photos and videos.
+        assertEquals(
+            listOf(
+                "android.permission.READ_MEDIA_IMAGES",
+                "android.permission.READ_MEDIA_VIDEO",
+                "android.permission.READ_MEDIA_AUDIO",
+                "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+            ),
+            permissionsFor(RequiredAccess.Media, sdkInt = 34),
+        )
+    }
+
+    @Test
     fun everyAccessNamesAtLeastOnePermissionOnEverySupportedAndroid() {
         (26..37).forEach { sdk ->
             RequiredAccess.entries.forEach { access -> assertTrue(permissionsFor(access, sdk).isNotEmpty()) }

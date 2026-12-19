@@ -33,12 +33,22 @@ fun accessAskStep(granted: Boolean, rationaleSeenBefore: Boolean, showRationale:
 fun permissionsFor(access: RequiredAccess, sdkInt: Int): List<String> = when (access) {
     RequiredAccess.Contacts -> listOf(READ_CONTACTS)
     RequiredAccess.Calendar -> listOf(READ_CALENDAR)
-    // Android 13 split storage into one permission per media type.
-    RequiredAccess.Media -> if (sdkInt >= MEDIA_PERMISSIONS_SDK) listOf(READ_MEDIA_IMAGES, READ_MEDIA_VIDEO, READ_MEDIA_AUDIO) else listOf(READ_EXTERNAL_STORAGE)
+    RequiredAccess.Media -> mediaPermissions(sdkInt)
     RequiredAccess.Location -> listOf(ACCESS_COARSE_LOCATION)
 }
 
+/**
+ * Android 13 split storage into one permission per media type. Android 14 added partial photo
+ * access: asked alongside the others, it lets the user pick photos, and a pick grants only it.
+ */
+private fun mediaPermissions(sdkInt: Int): List<String> = when {
+    sdkInt >= SELECTED_PHOTOS_SDK -> listOf(READ_MEDIA_IMAGES, READ_MEDIA_VIDEO, READ_MEDIA_AUDIO, READ_MEDIA_VISUAL_USER_SELECTED)
+    sdkInt >= MEDIA_PERMISSIONS_SDK -> listOf(READ_MEDIA_IMAGES, READ_MEDIA_VIDEO, READ_MEDIA_AUDIO)
+    else -> listOf(READ_EXTERNAL_STORAGE)
+}
+
 private const val MEDIA_PERMISSIONS_SDK = 33
+private const val SELECTED_PHOTOS_SDK = 34
 
 // Spelled out rather than read from android.Manifest, so this file runs on the JVM.
 private const val READ_CONTACTS = "android.permission.READ_CONTACTS"
@@ -46,5 +56,6 @@ private const val READ_CALENDAR = "android.permission.READ_CALENDAR"
 private const val READ_MEDIA_IMAGES = "android.permission.READ_MEDIA_IMAGES"
 private const val READ_MEDIA_VIDEO = "android.permission.READ_MEDIA_VIDEO"
 private const val READ_MEDIA_AUDIO = "android.permission.READ_MEDIA_AUDIO"
+private const val READ_MEDIA_VISUAL_USER_SELECTED = "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
 private const val READ_EXTERNAL_STORAGE = "android.permission.READ_EXTERNAL_STORAGE"
 private const val ACCESS_COARSE_LOCATION = "android.permission.ACCESS_COARSE_LOCATION"
