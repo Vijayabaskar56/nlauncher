@@ -12,6 +12,9 @@ const SHADE = 'NotificationShade';
 const PULL_DURATION_MS = 400;
 // A gesture that must not fire gets this long to show it did not.
 const SETTLE_MS = 1_500;
+// One pull on Search's results: past the 20% of the height that closes Search, even after
+// touch slop, and quick enough to count as a flick as well.
+const SEARCH_PULL = { from: { x: '50%', y: '25%' }, to: { x: '50%', y: '60%' }, duration: PULL_DURATION_MS } as const;
 
 // Runs even when the test fails, so the shade never stays over the next test.
 afterEach(() => {
@@ -59,7 +62,7 @@ test('with a query typed, a pull down on results resting at their top closes Sea
   await searchField(screen).fill('zzq');
   await expect(screen.getByText('Web search')).toBeVisible();
 
-  await screen.swipe({ from: { x: '50%', y: '25%' }, to: { x: '50%', y: '50%' }, duration: PULL_DURATION_MS });
+  await screen.swipe(SEARCH_PULL);
 
   await expect(openSearchButton(screen)).toBeVisible({ timeout: 5_000 });
   await expect(searchField(screen)).toHaveCount(0, { timeout: 5_000 });
@@ -75,8 +78,8 @@ test('with a query typed, a pull down on a list scrolled from its top scrolls it
   await searchField(screen).fill('e');
   await pause(SETTLE_MS);
 
-  // Longer than the pull that closes a list at its top, shorter than the list's scroll range.
-  await screen.swipe({ from: { x: '50%', y: '20%' }, to: { x: '50%', y: '32%' }, duration: PULL_DURATION_MS });
+  // The same pull that closes Search over a list at its top: here the list spends it scrolling.
+  await screen.swipe(SEARCH_PULL);
   await pause(SETTLE_MS);
 
   expect(focusedWindow()).toContain(APP_ID);
