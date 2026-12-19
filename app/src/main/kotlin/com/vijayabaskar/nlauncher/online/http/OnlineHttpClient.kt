@@ -2,8 +2,11 @@ package com.vijayabaskar.nlauncher.online.http
 
 import android.util.Log
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.nio.charset.Charset
 import java.time.Duration
@@ -73,8 +76,12 @@ class OnlineHttpClient(
     private val diskCache: DiskCache? = null,
     private val now: () -> Instant = Instant::now,
     private val log: (String) -> Unit = { message -> Log.w(TAG, message) },
+    /** Disk reads and writes, and each request's [HttpGet.isValid], run here, never on the caller's thread. */
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
-    suspend fun get(request: HttpGet): HttpBody? {
+    suspend fun get(request: HttpGet): HttpBody? = withContext(ioDispatcher) { getOffMain(request) }
+
+    private suspend fun getOffMain(request: HttpGet): HttpBody? {
         // The cap is part of the key: a body cut at 64 KB must not answer a request for the whole document.
         val key = "${request.maxBytes} ${request.url}"
         val time = now()

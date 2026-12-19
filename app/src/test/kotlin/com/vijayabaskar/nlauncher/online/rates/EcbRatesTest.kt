@@ -5,6 +5,7 @@ import com.vijayabaskar.nlauncher.online.http.DiskCache
 import com.vijayabaskar.nlauncher.online.http.FakeTransport
 import com.vijayabaskar.nlauncher.online.http.OnlineHttpClient
 import com.vijayabaskar.nlauncher.online.http.TestClock
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -18,6 +19,8 @@ import java.time.Duration
 import java.time.LocalDate
 
 class EcbRatesTest {
+    private val io = StandardTestDispatcher()
+
     @get:Rule
     val folder = TemporaryFolder()
 
@@ -97,11 +100,12 @@ class EcbRatesTest {
             diskCache = DiskCache(directory, 1024 * 1024),
             now = { clock.instant },
             log = {},
+            ioDispatcher = io,
         ),
     )
 
     @Test
-    fun startsEmptyAndRefreshFillsIt() = runTest {
+    fun startsEmptyAndRefreshFillsIt() = runTest(io) {
         val source = source(folder.newFolder())
         assertNull(source.rates.value)
 
@@ -113,7 +117,7 @@ class EcbRatesTest {
     }
 
     @Test
-    fun asksTheNetworkAtMostEveryTwelveHours() = runTest {
+    fun asksTheNetworkAtMostEveryTwelveHours() = runTest(io) {
         val directory = folder.newFolder()
         source(directory).refresh()
         clock.advance(Duration.ofHours(11))
@@ -128,7 +132,7 @@ class EcbRatesTest {
     }
 
     @Test
-    fun offlineUsesTheLastFetchHoweverOld() = runTest {
+    fun offlineUsesTheLastFetchHoweverOld() = runTest(io) {
         val directory = folder.newFolder()
         source(directory).refresh()
         clock.advance(Duration.ofDays(10))
@@ -140,7 +144,7 @@ class EcbRatesTest {
     }
 
     @Test
-    fun aFailedFetchKeepsTheRatesAlreadyLoaded() = runTest {
+    fun aFailedFetchKeepsTheRatesAlreadyLoaded() = runTest(io) {
         val source = source(folder.newFolder())
         source.refresh()
         clock.advance(Duration.ofDays(1))
@@ -152,7 +156,7 @@ class EcbRatesTest {
     }
 
     @Test
-    fun aWrongBodyNeverReplacesTheFeedOnDisk() = runTest {
+    fun aWrongBodyNeverReplacesTheFeedOnDisk() = runTest(io) {
         val directory = folder.newFolder()
         source(directory).refresh()
         clock.advance(Duration.ofDays(1))
@@ -166,14 +170,14 @@ class EcbRatesTest {
     }
 
     @Test
-    fun noFeedEverFetchedIsNull() = runTest {
+    fun noFeedEverFetchedIsNull() = runTest(io) {
         transport.respond = { throw IOException() }
 
         assertNull(source(folder.newFolder()).refresh())
     }
 
     @Test
-    fun theFeedIsKeptOnDisk() = runTest {
+    fun theFeedIsKeptOnDisk() = runTest(io) {
         val directory = folder.newFolder()
 
         source(directory).refresh()

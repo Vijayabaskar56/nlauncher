@@ -3,6 +3,7 @@ package com.vijayabaskar.nlauncher.online.website
 import com.vijayabaskar.nlauncher.online.http.FakeTransport
 import com.vijayabaskar.nlauncher.online.http.OnlineHttpClient
 import com.vijayabaskar.nlauncher.online.http.TransportResponse
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -11,6 +12,8 @@ import org.junit.Test
 import java.io.IOException
 
 class WebsiteTest {
+    private val io = StandardTestDispatcher()
+
     private fun fixture(name: String) = javaClass.getResource("/online/$name")!!.readText()
 
     private val fullHead = fixture("page-full-head.html")
@@ -163,10 +166,10 @@ class WebsiteTest {
     // Source
 
     private val transport = FakeTransport { request -> FakeTransport.ok(request, fullHead, "text/html; charset=utf-8") }
-    private val source = WebsiteSource(OnlineHttpClient(transport, network = { true }, userAgent = "NLauncher/test", log = {}))
+    private val source = WebsiteSource(OnlineHttpClient(transport, network = { true }, userAgent = "NLauncher/test", log = {}, ioDispatcher = io))
 
     @Test
-    fun searchFetchesTheHeadAndAsksForAtMost64Kb() = runTest {
+    fun searchFetchesTheHeadAndAsksForAtMost64Kb() = runTest(io) {
         val preview = source.search("example.com")!!
 
         assertEquals("Example & Co", preview.title)
@@ -176,7 +179,7 @@ class WebsiteTest {
     }
 
     @Test
-    fun thePreviewOpensTheAddressRedirectedTo() = runTest {
+    fun thePreviewOpensTheAddressRedirectedTo() = runTest(io) {
         transport.respond = { request ->
             TransportResponse(200, "text/html", fullHead.toByteArray(), "https://www.example.com/en/", truncated = false)
         }
@@ -188,7 +191,7 @@ class WebsiteTest {
     }
 
     @Test
-    fun aCutPageStillPreviews() = runTest {
+    fun aCutPageStillPreviews() = runTest(io) {
         transport.respond = { request ->
             TransportResponse(200, "text/html", fullHead.toByteArray(), request.url, truncated = true)
         }
@@ -197,34 +200,34 @@ class WebsiteTest {
     }
 
     @Test
-    fun somethingOtherThanHtmlIsNoPreview() = runTest {
+    fun somethingOtherThanHtmlIsNoPreview() = runTest(io) {
         transport.respond = { request -> FakeTransport.ok(request, "%PDF-1.7", "application/pdf") }
 
         assertNull(source.search("example.com/file"))
     }
 
     @Test
-    fun aPageThatSaysNothingIsNoPreview() = runTest {
+    fun aPageThatSaysNothingIsNoPreview() = runTest(io) {
         transport.respond = { request -> FakeTransport.ok(request, "<html><body>hi</body></html>", "text/html") }
 
         assertNull(source.search("example.com"))
     }
 
     @Test
-    fun aFailureIsNoPreview() = runTest {
+    fun aFailureIsNoPreview() = runTest(io) {
         transport.respond = { throw IOException() }
 
         assertNull(source.search("example.com"))
     }
 
     @Test
-    fun aQueryThatIsNoAddressSendsNothing() = runTest {
+    fun aQueryThatIsNoAddressSendsNothing() = runTest(io) {
         assertNull(source.search("weather today"))
         assertTrue(transport.requests.isEmpty())
     }
 
     @Test
-    fun readsALatin1Page() = runTest {
+    fun readsALatin1Page() = runTest(io) {
         val html = "<head><title>Caf\u00e9</title></head>"
         transport.respond = { request ->
             TransportResponse(200, "text/html; charset=ISO-8859-1", html.toByteArray(Charsets.ISO_8859_1), request.url, truncated = false)

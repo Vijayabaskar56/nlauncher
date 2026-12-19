@@ -44,15 +44,17 @@ class UrlConnectionTransport(
         request.headers.forEach { (name, value) -> connection.setRequestProperty(name, value) }
         return connection.disconnectOnCancel {
             val status = connection.responseCode
-            val body = if (status in 200..299) {
-                connection.inputStream.use { input -> readCappedBody(input, connection.contentEncoding, request.maxBytes) }
-            } else {
-                CappedBody(ByteArray(0), truncated = false)
+            if (status !in 200..299) {
+                val hop = Hop(
+                    response = TransportResponse(status, connection.contentType, ByteArray(0), url, truncated = false),
+                    location = connection.getHeaderField("Location"),
+                )
+                // Its body is never read, so free the connection instead of leaving it open.
+                connection.disconnect()
+                return@disconnectOnCancel hop
             }
-            Hop(
-                response = TransportResponse(status, connection.contentType, body.bytes, url, body.truncated),
-                location = connection.getHeaderField("Location"),
-            )
+            val body = connection.inputStream.use { input -> readCappedBody(input, connection.contentEncoding, request.maxBytes) }
+            Hop(TransportResponse(status, connection.contentType, body.bytes, url, body.truncated), location = null)
         }
     }
 }

@@ -6,6 +6,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -19,6 +20,8 @@ import java.net.SocketTimeoutException
 import java.time.Duration
 
 class OnlineHttpClientTest {
+    private val io = StandardTestDispatcher()
+
     @get:Rule
     val folder = TemporaryFolder()
 
@@ -35,6 +38,7 @@ class OnlineHttpClientTest {
         diskCache = diskCache,
         now = { clock.instant },
         log = { message -> logged += message },
+        ioDispatcher = io,
     )
 
     private fun get(ttl: Duration = Duration.ofMinutes(10), disk: Boolean = false, stale: Boolean = false, maxBytes: Int = DEFAULT_MAX_BYTES) =
@@ -43,7 +47,7 @@ class OnlineHttpClientTest {
     // Request shape
 
     @Test
-    fun sendsTheUserAgentGzipAndTimeouts() = runTest {
+    fun sendsTheUserAgentGzipAndTimeouts() = runTest(io) {
         client().get(HttpGet("https://example.com/a", Duration.ofMinutes(1), maxBytes = 1000, accept = "application/json"))
 
         val sent = transport.requests.single()
@@ -61,7 +65,7 @@ class OnlineHttpClientTest {
     }
 
     @Test
-    fun returnsTheBodyAndItsType() = runTest {
+    fun returnsTheBodyAndItsType() = runTest(io) {
         transport.respond = { request -> FakeTransport.ok(request, "héllo", "text/plain; charset=utf-8") }
 
         val body = client().get(get())!!
@@ -75,7 +79,7 @@ class OnlineHttpClientTest {
     // Failures
 
     @Test
-    fun aStatusOutside2xxIsNull() = runTest {
+    fun aStatusOutside2xxIsNull() = runTest(io) {
         transport.respond = { request -> FakeTransport.status(request, 503) }
 
         assertNull(client().get(get()))
@@ -83,7 +87,7 @@ class OnlineHttpClientTest {
     }
 
     @Test
-    fun aTransportFailureIsNullAndLogsOnlyTheClass() = runTest {
+    fun aTransportFailureIsNullAndLogsOnlyTheClass() = runTest(io) {
         transport.respond = { throw IOException("https://example.com/secret-query") }
 
         assertNull(client().get(get()))
@@ -91,21 +95,21 @@ class OnlineHttpClientTest {
     }
 
     @Test
-    fun aSocketTimeoutIsNull() = runTest {
+    fun aSocketTimeoutIsNull() = runTest(io) {
         transport.respond = { throw SocketTimeoutException("Read timed out") }
 
         assertNull(client().get(get()))
     }
 
     @Test
-    fun aRefusedPermissionIsNull() = runTest {
+    fun aRefusedPermissionIsNull() = runTest(io) {
         transport.respond = { throw SecurityException("Permission denied (missing INTERNET permission?)") }
 
         assertNull(client().get(get()))
     }
 
     @Test
-    fun aRequestPastTheTotalTimeoutIsNull() = runTest {
+    fun aRequestPastTheTotalTimeoutIsNull() = runTest(io) {
         transport.respond = { request ->
             delay(TOTAL_TIMEOUT_MILLIS + 1)
             FakeTransport.ok(request, "late")
@@ -115,7 +119,7 @@ class OnlineHttpClientTest {
     }
 
     @Test
-    fun aRequestJustInsideTheTotalTimeoutAnswers() = runTest {
+    fun aRequestJustInsideTheTotalTimeoutAnswers() = runTest(io) {
         transport.respond = { request ->
             delay(TOTAL_TIMEOUT_MILLIS - 1)
             FakeTransport.ok(request, "in time")
@@ -125,7 +129,7 @@ class OnlineHttpClientTest {
     }
 
     @Test
-    fun anInvalidBodyIsAFailureAndIsNotCached() = runTest {
+    fun anInvalidBodyIsAFailureAndIsNotCached() = runTest(io) {
         transport.respond = { request -> FakeTransport.ok(request, "portal") }
         val client = client()
         val request = HttpGet("https://example.com/a", Duration.ofMinutes(10), isValid = { body -> body.text() == "real" })
@@ -137,7 +141,7 @@ class OnlineHttpClientTest {
     }
 
     @Test
-    fun anInvalidBodyFallsBackToStale() = runTest {
+    fun anInvalidBodyFallsBackToStale() = runTest(io) {
         val client = client()
         val request = HttpGet("https://example.com/a", Duration.ofMinutes(10), staleWhenUnavailable = true, isValid = { body -> body.text() != "portal" })
         client.get(request)
@@ -153,7 +157,7 @@ class OnlineHttpClientTest {
     // Offline
 
     @Test
-    fun offlineSendsNothing() = runTest {
+    fun offlineSendsNothing() = runTest(io) {
         online = false
 
         assertNull(client().get(get()))
@@ -161,12 +165,13 @@ class OnlineHttpClientTest {
     }
 
     @Test
-    fun aNetworkCheckThatThrowsStillTriesTheRequest() = runTest {
+    fun aNetworkCheckThatThrowsStillTriesTheRequest() = runTest(io) {
         val client = OnlineHttpClient(
             transport = transport,
             network = { throw SecurityException("no ACCESS_NETWORK_STATE") },
             userAgent = "NLauncher/1",
             log = {},
+            ioDispatcher = io,
         )
 
         assertEquals("body", client.get(get())?.text())
@@ -175,7 +180,7 @@ class OnlineHttpClientTest {
     // Memory cache
 
     @Test
-    fun aFreshMemoryEntryAnswersWithoutARequest() = runTest {
+    fun aFreshMemoryEntryAnswersWithoutARequest() = runTest(io) {
         val client = client()
         client.get(get())
         clock.advance(Duration.ofMinutes(9))
@@ -185,7 +190,7 @@ class OnlineHttpClientTest {
     }
 
     @Test
-    fun anExpiredMemoryEntryIsFetchedAgain() = runTest {
+    fun anExpiredMemoryEntryIsFetchedAgain() = runTest(io) {
         val client = client()
         client.get(get())
         clock.advance(Duration.ofMinutes(10))
@@ -196,7 +201,7 @@ class OnlineHttpClientTest {
     }
 
     @Test
-    fun eachReadAppliesItsOwnTtl() = runTest {
+    fun eachReadAppliesItsOwnTtl() = runTest(io) {
         val client = client()
         client.get(get(ttl = Duration.ofHours(1)))
         clock.advance(Duration.ofMinutes(5))
@@ -207,7 +212,7 @@ class OnlineHttpClientTest {
     }
 
     @Test
-    fun aDifferentCapIsADifferentEntry() = runTest {
+    fun aDifferentCapIsADifferentEntry() = runTest(io) {
         val client = client()
         client.get(get(maxBytes = 64))
 
@@ -243,7 +248,7 @@ class OnlineHttpClientTest {
     // Disk cache
 
     @Test
-    fun aFreshDiskEntryOutlivesTheProcess() = runTest {
+    fun aFreshDiskEntryOutlivesTheProcess() = runTest(io) {
         val directory = folder.newFolder("online")
         client(DiskCache(directory, 1024 * 1024)).get(get(disk = true))
 
@@ -255,7 +260,7 @@ class OnlineHttpClientTest {
     }
 
     @Test
-    fun theDiskIsUsedOnlyWhenTheRequestAsks() = runTest {
+    fun theDiskIsUsedOnlyWhenTheRequestAsks() = runTest(io) {
         val directory = folder.newFolder("online")
         client(DiskCache(directory, 1024 * 1024)).get(get(disk = false))
 
@@ -263,7 +268,7 @@ class OnlineHttpClientTest {
     }
 
     @Test
-    fun diskFileNamesHoldNoAddress() = runTest {
+    fun diskFileNamesHoldNoAddress() = runTest(io) {
         val directory = folder.newFolder("online")
         client(DiskCache(directory, 1024 * 1024)).get(get(disk = true))
 
@@ -273,7 +278,7 @@ class OnlineHttpClientTest {
     }
 
     @Test
-    fun anExpiredDiskEntryIsKeptForStaleUse() = runTest {
+    fun anExpiredDiskEntryIsKeptForStaleUse() = runTest(io) {
         val directory = folder.newFolder("online")
         client(DiskCache(directory, 1024 * 1024)).get(get(disk = true, stale = true))
         clock.advance(Duration.ofDays(3))
@@ -286,7 +291,7 @@ class OnlineHttpClientTest {
     }
 
     @Test
-    fun aFailedRefreshServesStaleWhenAllowed() = runTest {
+    fun aFailedRefreshServesStaleWhenAllowed() = runTest(io) {
         val client = client(DiskCache(folder.newFolder("online"), 1024 * 1024))
         client.get(get(disk = true, stale = true))
         clock.advance(Duration.ofHours(1))
@@ -299,7 +304,7 @@ class OnlineHttpClientTest {
     }
 
     @Test
-    fun aFailedRefreshIsNullWhenStaleIsNotAllowed() = runTest {
+    fun aFailedRefreshIsNullWhenStaleIsNotAllowed() = runTest(io) {
         val client = client()
         client.get(get())
         clock.advance(Duration.ofHours(1))
@@ -352,7 +357,7 @@ class OnlineHttpClientTest {
     // Cancellation
 
     @Test
-    fun cancellingTheCallerCancelsTheTransport() = runTest {
+    fun cancellingTheCallerCancelsTheTransport() = runTest(io) {
         val started = CompletableDeferred<Unit>()
         val cancelled = CompletableDeferred<Unit>()
         transport.respond = {
@@ -374,7 +379,7 @@ class OnlineHttpClientTest {
     }
 
     @Test
-    fun aDisconnectFailureAfterCancelEndsAsCancelledNotLogged() = runTest {
+    fun aDisconnectFailureAfterCancelEndsAsCancelledNotLogged() = runTest(io) {
         val started = CompletableDeferred<Unit>()
         transport.respond = {
             started.complete(Unit)
