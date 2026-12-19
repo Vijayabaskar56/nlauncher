@@ -37,9 +37,9 @@ class ProviderScreenshotTest {
     }
 
     @Test
-    fun searchLocalProvidersLight() {
-        V2Screenshot.capture(rule = composeRule, screen = "search-providers-local-light", wallpaper = true, blurredWallpaper = true) {
-            SearchLocalProvidersLightFixture()
+    fun searchContactTopHit() {
+        V2Screenshot.capture(rule = composeRule, screen = "search-contact-top-hit", wallpaper = true, blurredWallpaper = true) {
+            SearchContactTopHitFixture()
         }
     }
 
@@ -61,13 +61,6 @@ class ProviderScreenshotTest {
     fun searchAccessRow() {
         V2Screenshot.capture(rule = composeRule, screen = "search-access-row", wallpaper = true, blurredWallpaper = true) {
             SearchAccessRowFixture()
-        }
-    }
-
-    @Test
-    fun searchAccessRowLight() {
-        V2Screenshot.capture(rule = composeRule, screen = "search-access-row-light", wallpaper = true, blurredWallpaper = true) {
-            SearchAccessRowLightFixture()
         }
     }
 

@@ -56,7 +56,8 @@ test('a contact shows in Search once contacts access is granted', async ({ app, 
   // when it opens.
   emulatorShell('pm', 'grant', APP_ID, READ_CONTACTS);
   await openSearch(screen);
-  await searchField(screen).fill(NAME);
+  // A prefix, so the field's own text never matches the row's name.
+  await searchField(screen).fill(NAME.slice(0, -2));
 
   await expect(screen.getByRole('heading', 'Contacts')).toBeVisible({ timeout: 10_000 });
   await expect(screen.getByText(NAME)).toBeVisible();

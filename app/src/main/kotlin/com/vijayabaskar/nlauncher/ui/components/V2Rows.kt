@@ -90,7 +90,7 @@ fun V2ResultRow(
     showHint: Boolean = topHit,
     glyph: ImageVector? = null,
     leading: (@Composable () -> Unit)? = null,
-    /** Buttons at the trailing edge, such as a contact's Call and Message; each is its own tap target. */
+    /** Buttons at the trailing edge, such as a contact's Call and Message, in place of the top hit's keycap hint. */
     trailing: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
@@ -156,11 +156,13 @@ fun V2ResultRow(
             )
             ResultSecondLine(kind = kind, subtitle = subtitle)
         }
-        if (topHit && showHint) {
+        when {
+            // Buttons take the hint's place: beside them it would squeeze the subtitle, and the
+            // search pill already names what Enter opens.
+            trailing != null -> trailing()
             // Decorative: its glyph carries no description and the row's second line speaks kind.
-            V2KeycapHint()
+            topHit && showHint -> V2KeycapHint()
         }
-        trailing?.invoke()
     }
 }
 

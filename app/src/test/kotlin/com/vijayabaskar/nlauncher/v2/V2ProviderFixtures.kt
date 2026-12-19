@@ -128,10 +128,10 @@ private fun ProviderSearch(
     query: String,
     sections: List<ResultSection>,
     imeInset: Int,
-    dark: Boolean = true,
     overlay: @Composable () -> Unit = {},
 ) {
-    NLauncherTheme(ThemeSettings(mode = if (dark) ThemeMode.Dark else ThemeMode.Light), surface = V2Surface.Launcher) {
+    // Search is a launcher surface, drawn dark in either theme, so there is no light variant to render.
+    NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
         LauncherScreen(
             query = query,
             sections = sections,
@@ -162,8 +162,17 @@ private val localSections = listOf(
 @Composable
 fun SearchLocalProvidersFixture() = ProviderSearch(query = "ma", sections = localSections, imeInset = 0)
 
+/** A name that matches no app: the contact leads the list and is the Enter target, beside its buttons. */
 @Composable
-fun SearchLocalProvidersLightFixture() = ProviderSearch(query = "ma", sections = localSections, imeInset = 0, dark = false)
+fun SearchContactTopHitFixture() = ProviderSearch(
+    query = "maya",
+    sections = listOf(
+        ResultSection(ResultSectionKind.Contacts, listOf(contact, withPhoto)),
+        ResultSection(ResultSectionKind.Events, listOf(event)),
+        ResultSection(ResultSectionKind.Web, listOf(CommandResult(WebSearch(engineName = "Google", terms = "maya", url = "https://www.google.com/search?q=maya")))),
+    ),
+    imeInset = 230,
+)
 
 /** The online kinds: places, an article and a website preview, under the web search. */
 @Composable
@@ -190,9 +199,6 @@ private val accessSections = listOf(
 
 @Composable
 fun SearchAccessRowFixture() = ProviderSearch(query = "ma", sections = accessSections, imeInset = 230)
-
-@Composable
-fun SearchAccessRowLightFixture() = ProviderSearch(query = "ma", sections = accessSections, imeInset = 230, dark = false)
 
 /** A contact's long press: Open, then Call, Message and Email for a contact with a number and an address. */
 @Composable

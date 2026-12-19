@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.ui
 
+import android.Manifest
 import android.content.Context
 import android.database.ContentObserver
 import android.provider.ContactsContract
@@ -34,6 +35,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Clock
 import java.time.Instant
@@ -59,11 +61,17 @@ internal class ContactsSearchProvider(context: Context) : SearchProvider<Launche
 
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val source = ContactSource(appContext.contentResolver, ContextPermissionChecker(appContext))
+    private val permissions = ContextPermissionChecker(appContext)
+    private val source = ContactSource(appContext.contentResolver, permissions)
     private val observing = AtomicBoolean(false)
     private val index = ContactIndex(scope) { source.readAll()?.also { observeChanges() } }
     private val observer = object : ContentObserver(null) {
         override fun onChange(selfChange: Boolean) = index.invalidate()
+    }
+
+    init {
+        // Read ahead when access is already granted, so the first search does not wait on it.
+        if (permissions.isGranted(Manifest.permission.READ_CONTACTS)) scope.launch { index.contacts() }
     }
 
     override suspend fun search(query: String): ProviderOutput<LauncherResult> {
