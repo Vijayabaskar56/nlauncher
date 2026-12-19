@@ -97,6 +97,11 @@ fun V2AskPill(
     onGo: (() -> Unit)? = null,
     fieldModifier: Modifier = Modifier,
     enterContentDescription: String? = null,
+    /**
+     * The Search surfaces' denser pill: lower, with less inset, and the overflow drawn as a plain
+     * glyph button in every mode rather than a filled circle while resting.
+     */
+    compact: Boolean = false,
 ) {
     val colors = LauncherTheme.colors
     val shapes = LauncherTheme.shapes
@@ -120,8 +125,9 @@ fun V2AskPill(
         }
     }
     val borderStroke = remember(density) { Stroke(width = with(density) { 1.dp.toPx() }) }
+    val contentStart = if (compact) V2Spacing.askPillCompactPaddingStart else 22.dp
     var pillModifier = modifier
-        .height(V2Spacing.askPillHeight)
+        .height(if (compact) V2Spacing.askPillCompactHeight else V2Spacing.askPillHeight)
         .clip(shape)
         .drawBehind {
             val fraction = modeFraction.value.coerceIn(0f, 1f)
@@ -191,9 +197,9 @@ fun V2AskPill(
             )
         }
         Row(
-            modifier = Modifier.fillMaxSize().padding(start = 22.dp, end = 6.dp),
+            modifier = Modifier.fillMaxSize().padding(start = contentStart, end = if (compact) 2.dp else 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) V2Spacing.askPillCompactContentGap else 14.dp),
         ) {
             Spacer(Modifier.size(V2Spacing.markSize))
             if (onQueryChange != null) {
@@ -334,7 +340,7 @@ fun V2AskPill(
                     Box(modifier = enterModifier, contentAlignment = Alignment.Center) {
                         Box(
                             modifier = Modifier
-                                .size(V2Spacing.lens)
+                                .size(if (compact) V2Spacing.leadingPlate else V2Spacing.lens)
                                 .clip(trailingShape)
                                 .background(colors.accent),
                             contentAlignment = Alignment.Center,
@@ -366,14 +372,20 @@ fun V2AskPill(
                         .onGloballyPositioned { coordinates -> onOverflowAnchor(coordinates.boundsInWindow()) }
                     // A 48 dp touch target around the 44 dp trailing circle keeps the glyph centred.
                     Box(modifier = overflowModifier, contentAlignment = Alignment.Center) {
-                        Box(
-                            modifier = Modifier
-                                .size(V2Spacing.lens)
-                                .clip(trailingShape)
-                                .then(if (resting) Modifier.background(colors.inverse) else Modifier),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            V2Icon(V2Glyphs.MoreDots, 22.dp, colors.onInverse)
+                        if (compact) {
+                            // A plain glyph on the pill, the same in every mode, like the field's
+                            // other icon buttons.
+                            V2Icon(V2Glyphs.MoreVertical, V2Spacing.askPillCompactGlyph, if (resting) colors.text else colors.onInverse)
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(V2Spacing.lens)
+                                    .clip(trailingShape)
+                                    .then(if (resting) Modifier.background(colors.inverse) else Modifier),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                V2Icon(V2Glyphs.MoreDots, 22.dp, colors.onInverse)
+                            }
                         }
                     }
                 }
@@ -382,7 +394,7 @@ fun V2AskPill(
         Box(
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .padding(start = 22.dp)
+                .padding(start = contentStart)
                 .size(V2Spacing.markSize)
                 .clearAndSetSemantics {},
             contentAlignment = Alignment.Center,
@@ -482,7 +494,7 @@ private fun ModifierKeycap(modifier: Modifier = Modifier, content: @Composable (
     ) { content() }
 }
 
-@Preview(name = "Ask pill / dark", widthDp = 412, heightDp = 240, showBackground = true)
+@Preview(name = "Ask pill / dark", widthDp = 412, heightDp = 460, showBackground = true)
 @Composable
 private fun AskPillPreview() {
     NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
@@ -490,6 +502,9 @@ private fun AskPillPreview() {
             V2AskPill(Modifier.fillMaxWidth(), mode = V2AskPillMode.Resting)
             V2AskPill(Modifier.fillMaxWidth(), mode = V2AskPillMode.Idle)
             V2AskPill(Modifier.fillMaxWidth(), mode = V2AskPillMode.Typing, query = "ch", actionLabel = "Open Chrome")
+            V2AskPill(Modifier.fillMaxWidth(), mode = V2AskPillMode.Resting, compact = true)
+            V2AskPill(Modifier.fillMaxWidth(), mode = V2AskPillMode.Idle, compact = true)
+            V2AskPill(Modifier.fillMaxWidth(), mode = V2AskPillMode.Typing, query = "ch", actionLabel = "Open Chrome", compact = true)
         }
     }
 }

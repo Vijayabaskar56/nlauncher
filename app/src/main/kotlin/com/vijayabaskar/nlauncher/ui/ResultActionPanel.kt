@@ -234,9 +234,9 @@ private fun ActionSheet(
                     fadeIn(tween(0)) togetherWith fadeOut(tween(0))
                 } else {
                     val enter = fadeIn(tween(V2Motion.menuEnterMs, easing = V2Motion.surfaceEasing)) +
-                        slideInVertically(tween(V2Motion.menuEnterMs, easing = V2Motion.surfaceEasing)) { height -> height / 10 }
+                        slideInVertically(V2Motion.contentSlideSpring) { height -> height / 10 }
                     val exit = fadeOut(tween(V2Motion.menuExitMs, easing = V2Motion.surfaceEasing)) +
-                        slideOutVertically(tween(V2Motion.menuExitMs, easing = V2Motion.surfaceEasing)) { height -> height / 14 }
+                        slideOutVertically(V2Motion.contentSlideSpring) { height -> height / 14 }
                     enter togetherWith exit
                 }
             },

@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.os.UserHandle
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
@@ -21,16 +22,20 @@ import com.vijayabaskar.nlauncher.settingsearch.SettingDestination
 import com.vijayabaskar.nlauncher.settingsearch.SettingTarget
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Surface
+import com.vijayabaskar.nlauncher.ui.AddToHomeOutcome
 import com.vijayabaskar.nlauncher.ui.AllAppsScreenV2
 import com.vijayabaskar.nlauncher.ui.AppResult
 import com.vijayabaskar.nlauncher.ui.CommandResult
 import com.vijayabaskar.nlauncher.ui.LauncherResult
 import com.vijayabaskar.nlauncher.ui.LauncherScreen
+import com.vijayabaskar.nlauncher.ui.ResultActionPanel
 import com.vijayabaskar.nlauncher.ui.ResultSection
 import com.vijayabaskar.nlauncher.ui.ResultSectionKind
 import com.vijayabaskar.nlauncher.ui.RowIcons
 import com.vijayabaskar.nlauncher.ui.SearchTagsScreenV2
 import com.vijayabaskar.nlauncher.ui.SettingResult
+import com.vijayabaskar.nlauncher.ui.V2SearchNavState
+import com.vijayabaskar.nlauncher.ui.V2SearchSurfaceStack
 
 private fun iconBitmap(color: Int): ImageBitmap {
     val bitmap = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888)
@@ -144,6 +149,63 @@ fun SearchEmptyProductionFixture() {
             statusBarInset = 36.dp,
             navigationBarInset = 26.dp,
             imeInset = 230.dp,
+        )
+    }
+}
+
+/** The action sheet over the Search list, as the stack hosts it, so the list behind blurs. */
+@Composable
+fun SearchActionSheetProductionFixture() {
+    val apps = productionApps()
+    val chrome = apps.app("chrome", "Chrome", 0xFF4285F4.toInt())
+    val clock = apps.app("clock", "Clock", 0xFF202124.toInt())
+    val files = apps.app("files", "Files", 0xFFFBBC04.toInt())
+    val maps = apps.app("maps", "Maps", 0xFF34A853.toInt())
+    val sections = listOf(
+        ResultSection(ResultSectionKind.Favorites, listOf(maps)),
+        ResultSection(ResultSectionKind.Applications, listOf(chrome, clock, files, maps)),
+    )
+    val icons = apps.icons()
+    LauncherTheme {
+        V2SearchSurfaceStack(
+            state = remember { V2SearchNavState(initialSearch = true) },
+            fromTop = false,
+            home = {},
+            search = {
+                LauncherScreen(
+                    query = "",
+                    sections = sections,
+                    onQueryChange = {},
+                    onLaunch = {},
+                    icons = icons,
+                    iconStyleKey = 0,
+                    onOpenSettings = {},
+                    onShowActions = {},
+                    onClose = {},
+                    statusBarInset = 36.dp,
+                    navigationBarInset = 26.dp,
+                    imeInset = 0.dp,
+                    focusReady = false,
+                )
+                ResultActionPanel(
+                    result = chrome,
+                    isFavorite = false,
+                    isOnHome = false,
+                    tags = emptyList(),
+                    loadSystemFlags = { null },
+                    icons = icons,
+                    iconStyleKey = 0,
+                    onOpen = {},
+                    onSetFavorite = { _, _ -> },
+                    onAddToHome = { AddToHomeOutcome.Added },
+                    onSaveTags = { _, _ -> },
+                    onCustomize = {},
+                    onHide = {},
+                    onAppInfo = { true },
+                    onUninstall = { true },
+                    onDismiss = {},
+                )
+            },
         )
     }
 }

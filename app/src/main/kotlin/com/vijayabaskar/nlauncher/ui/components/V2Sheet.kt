@@ -5,14 +5,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,7 +16,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
@@ -34,8 +29,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -49,10 +42,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.dialog
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -63,17 +54,17 @@ import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
+import com.vijayabaskar.nlauncher.theme.V2BackdropCover
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.glass
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * State for [V2BottomSheet]: a drawer-curve rise from the bottom edge, a faster same-curve close,
- * and a scrim that fades in and out on its own clock. Every animated value is read only in
+ * State for [V2BottomSheet]: a no-bounce spring rise from the bottom edge, a stiffer close, and a
+ * scrim that fades in and out on its own clock. Every animated value is read only in
  * graphics/layout lambdas; a drag or a close during the open continues from the current position.
  * A settle spring is cancelled by the next drag or exit so it can never fight the finger.
  */
@@ -81,9 +72,8 @@ import kotlin.math.roundToInt
 class V2SheetState {
     internal val visible = Animatable(0f)
     internal val scrim = Animatable(0f)
-    internal val dragOffset = mutableFloatStateOf(0f)
+    internal val pull = V2PullDismissState()
     internal var closeRequester: (() -> Unit)? = null
-    private var settleJob: Job? = null
 
     /** Current open fraction (0 hidden, 1 fully shown); for tests and layout offsets. */
     val visibleFraction: Float get() = visible.value
@@ -92,17 +82,16 @@ class V2SheetState {
     val scrimFraction: Float get() = scrim.value
 
     /** Current extra downward drag offset in pixels; for layout offsets and tests. */
-    val dragPx: Float get() = dragOffset.floatValue
+    val dragPx: Float get() = pull.offsetPx
 
     /** Requests the sheet to play its exit and then call the sheet's dismiss callback. */
     fun requestClose() {
         closeRequester?.invoke()
     }
 
-    /** Cancels any in-flight drag-settle spring so a new drag or exit owns [dragOffset]. */
+    /** Cancels any in-flight drag-settle spring so a new drag or exit owns the drag offset. */
     fun cancelSettle() {
-        settleJob?.cancel()
-        settleJob = null
+        pull.cancelSettle()
     }
 
     internal suspend fun animateIn(disabled: Boolean) {
@@ -115,12 +104,7 @@ class V2SheetState {
             launch {
                 scrim.animateTo(1f, tween(V2Motion.scrimEnterMs, easing = V2Motion.surfaceEasing))
             }
-            launch {
-                visible.animateTo(
-                    1f,
-                    tween(V2Motion.sheetEnterMs, easing = V2Motion.sheetEasing),
-                )
-            }
+            launch { visible.animateTo(1f, V2Motion.sheetEnterSpring) }
         }
     }
 
@@ -129,23 +113,18 @@ class V2SheetState {
         if (disabled) {
             visible.snapTo(0f)
             scrim.snapTo(0f)
-            dragOffset.floatValue = 0f
+            pull.reset()
             return
         }
         coroutineScope {
             launch {
                 scrim.animateTo(0f, tween(V2Motion.scrimExitMs, easing = V2Motion.surfaceEasing))
             }
-            launch {
-                // Keep a pulled-down offset during the exit so the panel continues downward from
-                // the finger instead of rising before it leaves.
-                visible.animateTo(
-                    0f,
-                    tween(V2Motion.sheetExitMs, easing = V2Motion.sheetEasing),
-                )
-            }
+            // A pulled-down offset stays during the exit so the panel continues downward from
+            // the finger instead of rising before it leaves.
+            launch { visible.animateTo(0f, V2Motion.sheetExitSpring) }
         }
-        dragOffset.floatValue = 0f
+        pull.reset()
     }
 
     /**
@@ -153,22 +132,7 @@ class V2SheetState {
      * scrim tap, Back or close. Snaps immediately when animations are disabled.
      */
     fun settleDrag(scope: CoroutineScope, disabled: Boolean) {
-        cancelSettle()
-        val start = dragOffset.floatValue
-        if (disabled) {
-            dragOffset.floatValue = 0f
-            return
-        }
-        if (start == 0f) return
-        settleJob = scope.launch {
-            animate(
-                initialValue = start,
-                targetValue = 0f,
-                animationSpec = V2Motion.dragSettleSpring,
-            ) { value, _ ->
-                dragOffset.floatValue = value
-            }
-        }
+        pull.settle(scope, disabled)
     }
 }
 
@@ -176,10 +140,12 @@ class V2SheetState {
 fun rememberV2SheetState(): V2SheetState = remember { V2SheetState() }
 
 /**
- * The launcher's modal bottom sheet: a scrim that fades with the drag, a panel that rises on the
- * sheet curve and leaves in [V2Motion.sheetExitMs], a drag handle that follows the finger and
- * dismisses on distance or downward fling, and Back closing it. [onDismiss] runs once the exit
- * has finished (immediately when animations are disabled).
+ * The launcher's modal bottom sheet: a scrim that fades with the drag, an opaque panel with
+ * rounded top corners drawn edge to edge under the navigation bar, rising on a no-bounce spring.
+ * A downward pull started anywhere on the panel follows the finger and closes on distance or a
+ * fling; a scrolling list inside hands over once it is at its top. Back and a scrim tap close it
+ * too, and the surface behind blurs while it is open (see [V2BackdropCover]). [onDismiss] runs
+ * once the exit has finished (immediately when animations are disabled).
  */
 @Composable
 fun V2BottomSheet(
@@ -197,7 +163,6 @@ fun V2BottomSheet(
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     val currentDisabled by rememberUpdatedState(disabled)
     val closing = remember { mutableStateOf(false) }
-    val panelHeight = remember { mutableIntStateOf(0) }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
@@ -229,28 +194,17 @@ fun V2BottomSheet(
     }
 
     BackHandler { state.requestClose() }
+    V2BackdropCover { state.scrim.value * (1f - state.pull.fraction) }
 
     val density = LocalDensity.current
     val windowHeight = LocalWindowInfo.current.containerSize.height
     val maxPanelHeight = with(density) { (windowHeight * MaxSheetFraction).toDp() }
-    val dismissVelocityPx = with(density) {
-        V2Motion.sheetDismissVelocityDpPerSecond.dp.toPx()
-    }
-    val dragState = rememberDraggableState { delta ->
-        if (!closing.value) {
-            state.dragOffset.floatValue = (state.dragOffset.floatValue + delta).coerceAtLeast(0f)
-        }
-    }
 
     Box(modifier = modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .graphicsLayer {
-                    val heightPx = panelHeight.intValue.toFloat().coerceAtLeast(1f)
-                    val dragged = (state.dragOffset.floatValue / heightPx).coerceIn(0f, 1f)
-                    alpha = state.scrim.value * (1f - dragged)
-                }
+                .graphicsLayer { alpha = state.scrim.value * (1f - state.pull.fraction) }
                 .background(colors.scrimGlass)
                 .clickable(
                     interactionSource = null,
@@ -258,12 +212,14 @@ fun V2BottomSheet(
                     onClickLabel = dismissLabel,
                 ) { state.requestClose() },
         )
+        // The panel reaches the bottom edge: the navigation bar inset is padding inside it, so no
+        // strip of scrim shows below a square edge. Above the keyboard the IME inset already
+        // covers the navigation bar, and the inner padding drops to zero.
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .imePadding()
-                .navigationBarsPadding(),
+                .imePadding(),
         ) {
             Box(
                 modifier = Modifier
@@ -271,46 +227,27 @@ fun V2BottomSheet(
                     // A cap from the window, not the parent: a sheet opened inside a scrolling
                     // page gets unbounded height, and a lazy list in it would crash measuring.
                     .heightIn(max = maxPanelHeight)
-                    .onSizeChanged { if (!closing.value) panelHeight.intValue = it.height }
+                    .onSizeChanged { if (!closing.value) state.pull.extentPx = it.height.toFloat() }
                     .offset {
-                        val heightPx = panelHeight.intValue.toFloat()
+                        val heightPx = state.pull.extentPx
                         val hidden = (1f - state.visible.value).coerceIn(0f, 1f)
-                        IntOffset(0, (hidden * heightPx + state.dragOffset.floatValue).roundToInt())
+                        IntOffset(0, (hidden * heightPx + state.pull.offsetPx).roundToInt())
                     }
                     .clip(shape)
-                    .then(
-                        if (LauncherTheme.isLauncher) {
-                            Modifier.glass(shape)
-                        } else {
-                            Modifier.background(colors.tile)
-                        },
-                    )
+                    .glass(shape, solid = true)
                     .semantics {
                         if (title != null) paneTitle = title
                         isTraversalGroup = true
                     }
                     .focusRequester(focusRequester)
                     .focusable()
-                    .draggable(
-                        state = dragState,
-                        orientation = Orientation.Vertical,
+                    .v2PullToDismiss(
+                        state = state.pull,
+                        onDismiss = { state.requestClose() },
                         enabled = !closing.value,
-                        onDragStarted = { state.cancelSettle() },
-                        onDragStopped = { velocity ->
-                            state.cancelSettle()
-                            val offset = state.dragOffset.floatValue
-                            val threshold = panelHeight.intValue * V2Motion.sheetDismissFraction
-                            val byDistance = offset > threshold
-                            val byFling = !currentDisabled && velocity > dismissVelocityPx
-                            if (byDistance || byFling) {
-                                state.requestClose()
-                            } else {
-                                state.settleDrag(scope, currentDisabled)
-                            }
-                        },
                     ),
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
                     if (dragHandle != null) {
                         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                             dragHandle()
@@ -443,6 +380,7 @@ fun V2Dialog(
     }
 
     BackHandler { state.requestClose() }
+    V2BackdropCover { state.scrim.value }
 
     // The dialog is composed inside scrolling settings pages, where parent constraints have no
     // maximum height. Size the panel cap from the window, not the parent.

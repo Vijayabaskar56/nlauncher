@@ -81,6 +81,14 @@ object V2Spacing {
     val appCircle = HomeMetrics.baseIcon
 
     val askPillHeight = 60.dp
+
+    // The Search surfaces' denser chrome: a lower pill, plain icon buttons, tighter margins.
+    val askPillCompactHeight = 52.dp
+    val askPillCompactPaddingStart = 16.dp
+    val askPillCompactContentGap = 10.dp
+    val askPillCompactGlyph = 20.dp
+    val searchMargin = 12.dp
+    val searchPillGap = 6.dp
     val resultRowHeight = 56.dp
     val resultRowPaddingStart = 8.dp
     val resultRowPaddingEnd = 14.dp
@@ -102,6 +110,14 @@ object V2Spacing {
     val overflowMenuGap = 6.dp
     val overflowMenuAnchorGap = 8.dp
     val overflowMenuMargin = 16.dp
+
+    // The compact popup the overflow (three-dot) buttons open: one solid card of rows.
+    val popupMenuWidth = 220.dp
+    val popupMenuItemHeight = 48.dp
+    val popupMenuPadding = 6.dp
+    val popupMenuItemPaddingHorizontal = 14.dp
+    val popupMenuItemGap = 12.dp
+    val popupMenuElevation = 16.dp
     val sectionRowHeight = 30.dp
     val sectionPadding = 14.dp
     val sectionLabelGap = 8.dp

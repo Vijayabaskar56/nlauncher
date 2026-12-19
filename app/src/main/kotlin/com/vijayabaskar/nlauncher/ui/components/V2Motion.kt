@@ -6,6 +6,8 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.TargetBasedAnimation
+import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -17,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
@@ -253,6 +256,8 @@ fun Modifier.v2Lift(
     clip = false
 }
 
+private const val NanosPerMilli = 1_000_000L
+
 // ---------------------------------------------------------------------------------------------
 // Staggered list appearance
 // ---------------------------------------------------------------------------------------------
@@ -270,14 +275,25 @@ class V2ListEnterState internal constructor(initialProgress: Float = 0f) {
     val fraction: Float get() = progress.value
 
     internal suspend fun enter(index: Int) {
-        progress.animateTo(
+        // A spring has no delay, so the stagger is laid on the same frame-clock timeline a
+        // delayed tween uses: the clock starts on the first frame and the spring runs after it.
+        val delayNanos = V2Motion.listStaggerDelayMs(index) * NanosPerMilli
+        val rise = TargetBasedAnimation(
+            animationSpec = V2Motion.listEnterSpring,
+            typeConverter = Float.VectorConverter,
+            initialValue = progress.value,
             targetValue = 1f,
-            animationSpec = tween(
-                durationMillis = V2Motion.listEnterMs,
-                delayMillis = V2Motion.listStaggerDelayMs(index),
-                easing = V2Motion.listEnterEasing,
-            ),
         )
+        val startNanos = withFrameNanos { frameNanos -> frameNanos }
+        while (true) {
+            val playNanos = withFrameNanos { frameNanos -> frameNanos } - startNanos - delayNanos
+            if (playNanos < 0L) continue
+            if (rise.isFinishedFromNanos(playNanos)) {
+                progress.snapTo(1f)
+                return
+            }
+            progress.snapTo(rise.getValueFromNanos(playNanos))
+        }
     }
 
     internal suspend fun snapVisible() {
@@ -286,10 +302,9 @@ class V2ListEnterState internal constructor(initialProgress: Float = 0f) {
 }
 
 /**
- * Enter transition for list rows/cards: fade from 0 to 1 and rise [V2Motion.listEnterOffset]
- * over [V2Motion.listEnterMs] with [V2Motion.listEnterEasing], staggered by
- * [V2Motion.listStaggerDelayMs] (capped so long lists never wait). The delay is part of the
- * tween, so it stays on the composition's frame clock and can be stepped by tests. When
+ * Enter transition for list rows/cards: fade from 0 to 1 and rise [V2Motion.listEnterOffset] on
+ * [V2Motion.listEnterSpring], staggered by [V2Motion.listStaggerDelayMs] (capped so long lists
+ * never wait). The delay runs on the composition's frame clock and can be stepped by tests. When
  * [enabled] is false or [rememberAnimationsDisabled] is true the item is drawn in its final
  * state and the animation is skipped. Reads happen only in graphicsLayer, so per-frame
  * recomposition is zero.

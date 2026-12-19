@@ -332,12 +332,17 @@ fun rememberV2PlacementState(): V2PlacementState = remember { V2PlacementState()
 /**
  * Animates a row's visual position when its layout y changes (re-rank or filter) on the next
  * composition; place outside the row's own graphics modifiers so row content stays put.
+ *
+ * Set [anchorBottom] for a column drawn up from the bottom of the screen: a row is then measured
+ * from the column's bottom edge, so rows that stay put on screen while rows above them come and
+ * go do not slide. Measured from the top, every keystroke moved the whole list.
  */
 @Composable
 fun Modifier.v2AnimatePlacement(
     key: Any,
     state: V2PlacementState,
     enabled: Boolean = true,
+    anchorBottom: Boolean = false,
 ): Modifier {
     val disabled = rememberAnimationsDisabled()
     val active = enabled && !disabled
@@ -345,7 +350,10 @@ fun Modifier.v2AnimatePlacement(
     val shift = state.shiftFor(key)
     return this
         .onGloballyPositioned { coordinates ->
-            state.onPlaced(key, coordinates.positionInParent().y, scope, !active)
+            val top = coordinates.positionInParent().y
+            val parentHeight = coordinates.parentLayoutCoordinates?.size?.height
+            val y = if (anchorBottom && parentHeight != null) top - parentHeight else top
+            state.onPlaced(key, y, scope, !active)
         }
         .graphicsLayer {
             if (active) translationY = shift.value

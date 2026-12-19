@@ -257,6 +257,18 @@ class V2ScreenshotTest {
     }
 
     @Test
+    fun searchActionSheetProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-action-sheet-production",
+            wallpaper = true,
+            blurredWallpaper = true,
+        ) {
+            SearchActionSheetProductionFixture()
+        }
+    }
+
+    @Test
     fun searchResultsProduction() {
         V2Screenshot.capture(
             rule = composeRule,

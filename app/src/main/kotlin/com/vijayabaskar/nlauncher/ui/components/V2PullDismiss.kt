@@ -1,0 +1,190 @@
+package com.vijayabaskar.nlauncher.ui.components
+
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.dp
+import com.vijayabaskar.nlauncher.theme.V2Motion
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlin.math.max
+
+/**
+ * Whether a released downward pull closes its surface: a downward fling faster than
+ * [flingThresholdPxPerSecond], or a pull past [fraction] of [extentPx] that was not flicked back
+ * up. Nothing closes without a pull, so a fling that merely reaches the top of a list never does.
+ */
+fun shouldDismissPull(
+    offsetPx: Float,
+    extentPx: Float,
+    velocityPxPerSecond: Float,
+    flingThresholdPxPerSecond: Float,
+    fraction: Float = V2Motion.sheetDismissFraction,
+): Boolean {
+    if (offsetPx <= 0f) return false
+    if (velocityPxPerSecond > flingThresholdPxPerSecond) return true
+    if (velocityPxPerSecond < -flingThresholdPxPerSecond) return false
+    return extentPx > 0f && offsetPx > extentPx * fraction
+}
+
+/**
+ * How far a surface has been pulled down by the finger, in pixels, and the spring that returns
+ * it. Read [offsetPx] only in layout or draw lambdas so following the finger never recomposes.
+ * [extentPx] is the distance that counts as a full pull (a sheet's height, a screen's height).
+ */
+@Stable
+class V2PullDismissState {
+    private val offset = mutableFloatStateOf(0f)
+    private var settleJob: Job? = null
+
+    /** The current downward pull in pixels, never negative. */
+    val offsetPx: Float get() = offset.floatValue
+
+    /** The distance a full pull covers; set from the surface's measured height. */
+    var extentPx by mutableFloatStateOf(0f)
+
+    /** The pull as a share of [extentPx], 0 at rest and 1 at a full pull. */
+    val fraction: Float get() = if (extentPx <= 0f) 0f else (offsetPx / extentPx).coerceIn(0f, 1f)
+
+    /** Moves the pull by [deltaPx] (positive is down) and returns the part it used. */
+    fun pull(deltaPx: Float): Float {
+        val before = offset.floatValue
+        val after = max(0f, before + deltaPx)
+        offset.floatValue = after
+        return after - before
+    }
+
+    /** Stops a running return spring so a new drag or a close owns the offset. */
+    fun cancelSettle() {
+        settleJob?.cancel()
+        settleJob = null
+    }
+
+    /** Springs the pull back to rest; snaps when [disabled]. Cancelled by the next drag. */
+    fun settle(scope: CoroutineScope, disabled: Boolean) {
+        cancelSettle()
+        val start = offset.floatValue
+        if (disabled || start == 0f) {
+            offset.floatValue = 0f
+            return
+        }
+        settleJob = scope.launch {
+            animate(initialValue = start, targetValue = 0f, animationSpec = V2Motion.dragSettleSpring) { value, _ ->
+                offset.floatValue = value
+            }
+        }
+    }
+
+    /** Drops the pull without animating, for a surface that has closed. */
+    fun reset() {
+        cancelSettle()
+        offset.floatValue = 0f
+    }
+}
+
+/**
+ * Hands a scrolling child's leftover downward drag to [state] once the child is at its top, takes
+ * it back first when the finger reverses, and decides close or return on the fling. Only touch
+ * scrolling pulls: a fling that runs into the top does not, which is how a sheet avoids closing
+ * when a list is flung back up. Downward leftover is all used here, so an enclosing surface
+ * that also pulls (Search behind a sheet) never moves with this one.
+ */
+internal class V2PullDismissConnection(
+    private val state: V2PullDismissState,
+    private val isEnabled: () -> Boolean,
+    private val onRelease: (velocityPxPerSecond: Float) -> Unit,
+) : NestedScrollConnection {
+    override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+        if (!isEnabled() || source != NestedScrollSource.UserInput) return Offset.Zero
+        if (available.y >= 0f || state.offsetPx <= 0f) return Offset.Zero
+        state.cancelSettle()
+        return Offset(0f, state.pull(available.y))
+    }
+
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        if (!isEnabled() || source != NestedScrollSource.UserInput || available.y <= 0f) return Offset.Zero
+        state.cancelSettle()
+        state.pull(available.y)
+        return Offset(0f, available.y)
+    }
+
+    override suspend fun onPreFling(available: Velocity): Velocity {
+        if (!isEnabled() || state.offsetPx <= 0f) return Velocity.Zero
+        onRelease(available.y)
+        return available
+    }
+}
+
+/**
+ * Lets the user close a surface by pulling it down from anywhere on it. Scrolling children hand
+ * over through nested scroll once they are at their top; areas that do not scroll are dragged
+ * directly. The caller draws the pull from [state] (an offset, a scrim fade) and closes in
+ * [onDismiss]; a pull that does not pass [shouldDismissPull] springs back. [canPull] is asked
+ * outside composition, for conditions that change every frame (a surface still animating in).
+ */
+@Composable
+fun Modifier.v2PullToDismiss(
+    state: V2PullDismissState,
+    onDismiss: () -> Unit,
+    enabled: Boolean = true,
+    canPull: () -> Boolean = { true },
+    onDragStarted: () -> Unit = {},
+): Modifier {
+    val scope = rememberCoroutineScope()
+    val disabled = rememberAnimationsDisabled()
+    val currentEnabled by rememberUpdatedState(enabled)
+    val currentCanPull by rememberUpdatedState(canPull)
+    val currentDisabled by rememberUpdatedState(disabled)
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+    val currentOnDragStarted by rememberUpdatedState(onDragStarted)
+    val flingThresholdPx = with(LocalDensity.current) { V2Motion.sheetDismissVelocityDpPerSecond.dp.toPx() }
+    val release = remember(state, scope, flingThresholdPx) {
+        { velocity: Float ->
+            state.cancelSettle()
+            if (shouldDismissPull(state.offsetPx, state.extentPx, velocity, flingThresholdPx)) {
+                currentOnDismiss()
+            } else {
+                state.settle(scope, currentDisabled)
+            }
+        }
+    }
+    val connection = remember(state, release) {
+        V2PullDismissConnection(
+            state = state,
+            isEnabled = { currentEnabled && (state.offsetPx > 0f || currentCanPull()) },
+            onRelease = release,
+        )
+    }
+    val dragState = rememberDraggableState { delta ->
+        if (currentEnabled && (state.offsetPx > 0f || currentCanPull())) state.pull(delta)
+    }
+    return this
+        .nestedScroll(connection)
+        .draggable(
+            state = dragState,
+            orientation = Orientation.Vertical,
+            enabled = enabled,
+            onDragStarted = {
+                state.cancelSettle()
+                currentOnDragStarted()
+            },
+            onDragStopped = { velocity -> if (state.offsetPx > 0f) release(velocity) },
+        )
+}

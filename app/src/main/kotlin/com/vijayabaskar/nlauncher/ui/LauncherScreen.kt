@@ -36,6 +36,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ImageBitmap
@@ -106,7 +107,11 @@ import kotlinx.coroutines.launch
 private const val AlphabetHintVisibleMs = 600L
 private val SuggestedGap = V2Spacing.suggestedGap
 private val AppIconSize = V2Spacing.appIcon
-private val SuggestionIconSize = V2Spacing.appIcon
+/** Suggested icons fill their circle; at the 24 dp glyph size they read as empty circles. */
+private val SuggestionIconSize = V2Spacing.folderCircle
+
+/** Columns in the Suggested row; the view model suggests no more than this. */
+private const val SuggestedColumns = 5
 
 /** Whether the gesture on a result row passed touch slop before lifting. */
 private class DragSlopGuard {
@@ -171,7 +176,8 @@ fun LauncherScreen(
         window?.let { WindowCompat.getInsetsController(it, view).show(WindowInsetsCompat.Type.ime()) }
     }
 
-    val topResults = sections.firstOrNull()?.results.orEmpty()
+    val listMode = searchListMode(query, sections)
+    val topResults = if (sectionsAnswerQuery(query, sections)) sections.firstOrNull()?.results.orEmpty() else emptyList()
     val launchTarget = launchTarget(topResults)
     val highlighted = highlightedResult(query, topResults)
     val searchLabel = stringResource(R.string.launcher_search_label)
@@ -200,14 +206,14 @@ fun LauncherScreen(
         maxOf(systemBars.getLeft(this, LayoutDirection.Ltr), systemBars.getRight(this, LayoutDirection.Ltr)).toDp()
     }
     val bottomMargin = maxOf(imeBottom, navBottom)
-    val bottomPadding = if (imeBottom > 0.dp) V2Spacing.cardGap else 0.dp
+    val bottomPadding = if (imeBottom > 0.dp) V2Spacing.searchPillGap else 0.dp
     val pillMode = when {
         query.isNotEmpty() -> V2AskPillMode.Typing
         imeBottom > 0.dp -> V2AskPillMode.Idle
         else -> V2AskPillMode.Resting
     }
 
-    val appsSection = if (query.isBlank()) {
+    val appsSection = if (listMode == SearchListMode.Browse) {
         sections.firstOrNull { section -> section.kind == ResultSectionKind.Applications }
     } else {
         null
@@ -287,11 +293,11 @@ fun LauncherScreen(
         horizontalInset = sideInset,
         railWidth = if (railContent != null) V2Spacing.alphabetRailWidth else 0.dp,
         autoScrollKey = query,
-        scrollToBottom = query.isNotBlank(),
+        scrollToBottom = listMode == SearchListMode.Matches,
         scrollState = scrollState,
         rail = railContent,
     ) {
-        if (query.isBlank()) {
+        if (listMode == SearchListMode.Browse) {
             BlankQueryContent(
                 sections = sections,
                 icons = icons,
@@ -379,7 +385,8 @@ private fun ColumnScope.BlankQueryContent(
                 }
             }
             ResultSectionKind.Suggested -> {
-                if (section.results.isNotEmpty()) {
+                val suggestedApps = section.results.filterIsInstance<AppResult>()
+                if (suggestedApps.isNotEmpty()) {
                     V2SectionLabelRow(
                         title = stringResource(R.string.launcher_section_suggested),
                         drawnTitle = stringResource(R.string.launcher_section_suggested_now),
@@ -387,7 +394,7 @@ private fun ColumnScope.BlankQueryContent(
                     )
                     Spacer(Modifier.height(SuggestedGap))
                     ProductionSuggestedRow(
-                        results = section.results,
+                        apps = suggestedApps,
                         icons = icons,
                         iconStyleKey = iconStyleKey,
                         onLaunch = onLaunch,
@@ -472,7 +479,7 @@ private fun ColumnScope.TypedQueryContent(
                     onLaunch = onLaunch,
                     onShowActions = onShowActions,
                     modifier = Modifier
-                        .v2AnimatePlacement(result.id, placement)
+                        .v2AnimatePlacement(result.id, placement, anchorBottom = true)
                         .onGloballyPositioned { coordinates ->
                             rowRects[result.id] = coordinates.boundsInParent()
                         },
@@ -499,7 +506,7 @@ private fun ColumnScope.TypedQueryContent(
                     onLaunch = onLaunch,
                     onShowActions = onShowActions,
                     modifier = Modifier
-                        .v2AnimatePlacement(result.id, placement)
+                        .v2AnimatePlacement(result.id, placement, anchorBottom = true)
                         .onGloballyPositioned { coordinates ->
                             rowRects[result.id] = coordinates.boundsInParent()
                         },
@@ -530,7 +537,7 @@ private fun ColumnScope.TypedQueryContent(
                         onLaunch = onLaunch,
                         onShowActions = onShowActions,
                         modifier = Modifier
-                            .v2AnimatePlacement(result.id, placement)
+                            .v2AnimatePlacement(result.id, placement, anchorBottom = true)
                             .onGloballyPositioned { coordinates ->
                                 rowRects[result.id] = coordinates.boundsInParent()
                             },
@@ -551,9 +558,13 @@ private fun ColumnScope.TypedQueryContent(
     }
 }
 
+/**
+ * The Suggested row: up to [SuggestedColumns] app icons, each filling its circle, laid out as
+ * fixed columns from the start so two suggestions sit together rather than at either edge.
+ */
 @Composable
 private fun ProductionSuggestedRow(
-    results: List<LauncherResult>,
+    apps: List<AppResult>,
     icons: RowIcons,
     iconStyleKey: Any?,
     onLaunch: (LauncherResult) -> Unit,
@@ -566,31 +577,36 @@ private fun ProductionSuggestedRow(
             .fillMaxWidth()
             .height(V2Spacing.quickActionsHeight)
             .padding(horizontal = V2Spacing.quickActionInset),
-        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        results.filterIsInstance<AppResult>().forEach { appResult ->
+        apps.take(SuggestedColumns).forEach { appResult ->
             val enterModifier = if (enter != null) {
                 val enterKey = "$enterNamespace-${appResult.id}"
                 Modifier.v2ListEnter(index = enter.indexFor(enterKey), state = enter.stateFor(enterKey))
             } else {
                 Modifier
             }
-            V2AppCircle(
-                modifier = enterModifier,
-                label = appResult.app.label,
-                surface = V2AppCircleSurface.Glass,
-                icon = {
-                    AsyncIcon(
-                        key = Pair(appResult.id, iconStyleKey),
-                        size = SuggestionIconSize,
-                        load = { sizePx -> icons.load(appResult, sizePx) },
-                        cached = { sizePx -> icons.cached(appResult, sizePx) },
-                        lastShown = { icons.lastShown(appResult) },
-                        placeholder = { V2Icon(V2Glyphs.Grid, V2Spacing.leadingGlyph, colors.text) },
-                    )
-                },
-                onClick = { onLaunch(appResult) },
-            )
+            Box(modifier = Modifier.weight(1f).then(enterModifier), contentAlignment = Alignment.TopCenter) {
+                V2AppCircle(
+                    label = appResult.app.label,
+                    surface = V2AppCircleSurface.Glass,
+                    size = SuggestionIconSize,
+                    iconSize = SuggestionIconSize,
+                    icon = {
+                        AsyncIcon(
+                            key = Pair(appResult.id, iconStyleKey),
+                            size = SuggestionIconSize,
+                            load = { sizePx -> icons.load(appResult, sizePx) },
+                            cached = { sizePx -> icons.cached(appResult, sizePx) },
+                            lastShown = { icons.lastShown(appResult) },
+                            placeholder = { V2Icon(V2Glyphs.Grid, V2Spacing.leadingGlyph, colors.text) },
+                        )
+                    },
+                    onClick = { onLaunch(appResult) },
+                )
+            }
+        }
+        repeat(SuggestedColumns - apps.size.coerceAtMost(SuggestedColumns)) {
+            Spacer(Modifier.weight(1f))
         }
     }
 }
@@ -635,6 +651,8 @@ internal fun ProductionResultRow(
             }
             .v2Lift(liftState, shape)
             .v2PressScale()
+            // The pressed fill follows the row's rounded shape, never a square edge.
+            .clip(shape)
             .combinedClickable(
                 interactionSource = null,
                 indication = selectionIndication(),
@@ -753,6 +771,8 @@ private fun ProductionAnswerCard(
             }
             .v2Lift(liftState, shape)
             .v2PressScale()
+            // The pressed fill follows the row's rounded shape, never a square edge.
+            .clip(shape)
             .combinedClickable(
                 interactionSource = null,
                 indication = selectionIndication(),

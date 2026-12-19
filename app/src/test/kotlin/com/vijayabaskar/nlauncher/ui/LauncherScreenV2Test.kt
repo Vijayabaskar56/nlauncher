@@ -92,6 +92,27 @@ class LauncherScreenV2Test {
     }
 
     @Test
+    fun aKeystrokeBeforeItsMatchesArriveKeepsTheListInsteadOfFlashingNoResults() {
+        rule.setContent {
+            NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+                LauncherScreen(
+                    query = "c",
+                    sections = listOf(ResultSection(ResultSectionKind.Applications, listOf(chromeSetting))),
+                    onQueryChange = {},
+                    onLaunch = {},
+                    icons = emptyIcons,
+                    iconStyleKey = 0,
+                    onOpenSettings = {},
+                    onShowActions = {},
+                    onClose = {},
+                )
+            }
+        }
+        rule.onAllNodesWithText("No apps or commands match “c”").assertCountEquals(0)
+        rule.onNodeWithText("Chrome").assertExists()
+    }
+
+    @Test
     fun theOverflowMenuOffersSettingsAndAllAppsAndTheLeadingMarkIsDecorative() {
         var settingsOpened = false
         var allAppsOpened = false
