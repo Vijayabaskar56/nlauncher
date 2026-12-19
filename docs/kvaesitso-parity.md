@@ -445,6 +445,7 @@ Phase 2 checks on the vijay emulator (`/tmp/nl-verify-p2/`): 13 of 14 checks pas
   Play restricts. Documents outside MediaStore are a known gap.
 - Contacts are indexed once, then refreshed through a ContentObserver, not read on every keystroke.
 - Nothing's widget-suggestion long-press sheet is not copied. Our compact anchored popup stays.
+
 ### Online providers (Batch 3)
 
 - Every online source goes through one `online/http/OnlineHttpClient` on `HttpURLConnection`, with no new dependency. Connect timeout 3 s, read timeout 5 s, and 10 s in total across redirects. It sends `NLauncher/<versionName>` as the User-Agent and nothing about the user, asks for gzip and unpacks it itself, and sends no cookies.
