@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -45,6 +46,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.glass
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
@@ -64,7 +66,7 @@ private val ShortcutRowHeight = 44.dp
 private val PopupMaxWidth = 320.dp
 
 /**
- * The long-press popup for a Home tile or widget: a compact rounded glass card anchored right
+ * The long-press popup for a Home tile or widget: a compact rounded solid card anchored right
  * above the item (below it when there is no room), kept inside the screen. [actions] are a row of
  * icon buttons; [shortcuts] are the app's own shortcuts as rows above them. Home behind it stays
  * as it is, and a tap anywhere else dismisses it. [itemBounds] are in this layer's pixels.
@@ -139,8 +141,9 @@ internal fun HomeItemPopup(
                     )
                 }
                 .widthIn(max = PopupMaxWidth)
+                .shadow(V2Spacing.popupMenuElevation, shape, clip = false)
                 .clip(shape)
-                .glass(shape)
+                .glass(shape, solid = true)
                 .padding(PopupPadding)
                 .focusRequester(focusRequester)
                 .focusable()

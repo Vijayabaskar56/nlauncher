@@ -762,7 +762,7 @@ private fun DropBarPill(
                 scaleY = scale
             }
             .clip(shape)
-            .glass(shape)
+            .glass(shape, solid = true)
             .drawBehind {
                 drawRect(color = lerp(Color.Transparent, colors.inverse, hover.value))
             }

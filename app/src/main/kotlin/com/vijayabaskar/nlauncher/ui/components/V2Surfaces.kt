@@ -64,18 +64,23 @@ import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.theme.glass
 
-/** v2 glass tile or card: v2-glass fill and a 1 px v2-glass-line edge, blurred behind on device. */
+/**
+ * v2 glass tile or card: v2-glass fill and a 1 px v2-glass-line edge, blurred behind on device.
+ * [solid] draws the opaque tile instead, for a card that floats over other content (a folder
+ * over Home), where a see-through fill would let that content show through its text.
+ */
 @Composable
 fun V2GlassCard(
     modifier: Modifier = Modifier,
     shape: Shape = LauncherTheme.shapes.card,
     contentPadding: PaddingValues = PaddingValues(0.dp),
+    solid: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(
         modifier = modifier
             .clip(shape)
-            .glass(shape)
+            .glass(shape, solid = solid)
             .padding(contentPadding),
         content = content,
     )
