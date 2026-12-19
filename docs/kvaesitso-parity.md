@@ -347,3 +347,16 @@ Text greys, dividers and light mode still need full-resolution captures.
 - Every sheet, dialog and popup has an opaque surface. Blur sits over a near-opaque fill, never over raw content.
 - Per batch: run the unit-test gate, then only the e2e files that cover the change. Run the full suite once, at the end.
 - Use Claude models only: Opus for UI, design judgment, debugging and review, Sonnet for device driving.
+
+### Test devices and locks
+
+Each device has one driver at a time. The orchestrator assigns and releases them.
+
+| Device | Host / serial | Use | Holder now |
+|---|---|---|---|
+| Mac emulator (Slim_Pixel) | `local` / `emulator-5554` | e2e suite (pinned), batch e2e files | orchestrator: Phase 2 e2e files |
+| Owner's phone (Nothing A024) | `local` / `<phone serial>` | feel, motion, blur, theme; Nothing references | token-retune worker |
+| vijay emulator (a client AVD) | `b06178b6-…` / `emulator-5554` | manual on-device checks of merged builds | Phase 2 device-check agent |
+
+The vijay emulator belongs to a client. Touch only `com.vijayabaskar.nlauncher.debug` there, and hand the Home role back
+if taken. Don't boot more emulators on vijay. Stop using it if System UI hangs or QEMU crashes.
