@@ -105,6 +105,70 @@ class V2ScreenshotTest {
         ) { ProductionHomeFixture() }
     }
 
+    /**
+     * Home's overlays at API 30, the scrim fallback with no blur, so Home stays sharp behind each
+     * overlay and its own surface can be judged against it. [homeMenuBlurProduction] is the
+     * API 35 blur.
+     */
+    @Test
+    @Config(sdk = [30])
+    fun homeMenuProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "home-menu-production",
+            interact = { openHomeMenu(this) },
+        ) { ProductionHomeFixture() }
+    }
+
+    @Test
+    fun homeMenuBlurProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "home-menu-blur-production",
+            interact = { openHomeMenu(this) },
+        ) { ProductionHomeFixture() }
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun homeMenuCornerProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "home-menu-corner-production",
+            interact = { openHomeMenu(this, androidx.compose.ui.geometry.Offset(380f, 640f)) },
+        ) { ProductionHomeFixture() }
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun folderOpenFallbackProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "folder-open-fallback-production",
+            interact = { openWorkFolder(this) },
+        ) { ProductionFolderOpenFixture() }
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun homeOverflowMenuFallbackProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "home-overflow-menu-fallback-production",
+            interact = { onNodeWithContentDescription("More options").performClick() },
+        ) { ProductionHomeFixture() }
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun homeLongPressFallbackProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "home-long-press-fallback-production",
+            interact = { openTileMenu(this) },
+        ) { ProductionHomeLongPressFixture() }
+    }
+
     @Test
     fun homeWidgetLongPressProduction() {
         V2Screenshot.capture(
@@ -275,9 +339,9 @@ class V2ScreenshotTest {
     }
 
     /**
-     * Robolectric draws a RenderEffect-blurred layer as nothing, so the Search list behind a sheet
-     * vanishes at API 31+. At API 30 the blur is skipped (the scrim fallback), which keeps the
-     * list visible and shows whether anything behind the sheet bleeds through it.
+     * The tag editor over typed Search results, with the keyboard's band reserved. API 30 draws
+     * the scrim fallback instead of the blur, so anything that bled through the sheet would show
+     * sharp rather than smeared.
      */
     @Test
     @Config(sdk = [30])

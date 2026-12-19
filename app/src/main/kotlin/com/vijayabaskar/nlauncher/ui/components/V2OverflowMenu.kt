@@ -49,6 +49,7 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -183,14 +184,9 @@ fun V2OverflowMenuOverlay(
                     transformOrigin = transformOrigin,
                 ),
         ) {
-            val shape = LauncherTheme.shapes.group
             Column(
                 modifier = Modifier
-                    .width(V2Spacing.popupMenuWidth)
-                    .shadow(V2Spacing.popupMenuElevation, shape, clip = false)
-                    .clip(shape)
-                    .glass(shape, solid = true)
-                    .padding(V2Spacing.popupMenuPadding)
+                    .v2PopupMenuCard()
                     .semantics { paneTitle = menuTitle },
             ) {
                 actions.forEach { action ->
@@ -215,6 +211,21 @@ internal fun popupMenuHeight(count: Int): Dp =
     V2Spacing.popupMenuItemHeight * count + V2Spacing.popupMenuPadding * 2
 
 /**
+ * The popup menu's card: one compact solid panel with rounded corners and a soft shadow, the same
+ * for the three-dot menu and Home's menu. It is opaque, so nothing behind it shows through its rows.
+ */
+@Composable
+fun Modifier.v2PopupMenuCard(): Modifier {
+    val shape = LauncherTheme.shapes.group
+    return this
+        .width(V2Spacing.popupMenuWidth)
+        .shadow(V2Spacing.popupMenuElevation, shape, clip = false)
+        .clip(shape)
+        .glass(shape, solid = true)
+        .padding(V2Spacing.popupMenuPadding)
+}
+
+/**
  * One menu row: a single leaf button carrying [label], clickable only while the menu is open.
  * The pressed fill is clipped to the row's rounded shape, so a selection never shows a square
  * edge.
@@ -226,6 +237,39 @@ private fun OverflowMenuItem(
     enabled: Boolean,
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
+) {
+    V2PopupMenuItem(
+        label = label,
+        glyph = glyph,
+        onClick = onAction,
+        modifier = modifier,
+        enabled = enabled,
+        semanticsOverride = {
+            contentDescription = label
+            role = Role.Button
+            if (enabled) {
+                onClick(label = label) {
+                    onAction()
+                    true
+                }
+            }
+        },
+    )
+}
+
+/**
+ * A row of a [v2PopupMenuCard]: a glyph and a one-line label, with a pressed fill clipped to the
+ * row's rounded shape. Its label stays in the merged semantics unless [semanticsOverride]
+ * replaces them.
+ */
+@Composable
+fun V2PopupMenuItem(
+    label: String,
+    glyph: ImageVector,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    semanticsOverride: (SemanticsPropertyReceiver.() -> Unit)? = null,
 ) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
@@ -242,18 +286,9 @@ private fun OverflowMenuItem(
                 indication = null,
                 enabled = enabled,
                 role = Role.Button,
-                onClick = onAction,
+                onClick = onClick,
             )
-            .clearAndSetSemantics {
-                contentDescription = label
-                role = Role.Button
-                if (enabled) {
-                    onClick(label = label) {
-                        onAction()
-                        true
-                    }
-                }
-            }
+            .then(if (semanticsOverride != null) Modifier.clearAndSetSemantics(semanticsOverride) else Modifier)
             .padding(horizontal = V2Spacing.popupMenuItemPaddingHorizontal),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(V2Spacing.popupMenuItemGap),

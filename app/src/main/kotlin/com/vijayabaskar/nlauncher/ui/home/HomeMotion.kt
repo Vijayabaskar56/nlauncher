@@ -11,8 +11,9 @@ import androidx.compose.ui.graphics.TransformOrigin
 import com.vijayabaskar.nlauncher.theme.V2Motion
 
 /**
- * Progress for a popover that scales from 0.95 and fades in from its anchor, then exits faster.
- * Read [fraction] only in a graphicsLayer lambda so animating never recomposes.
+ * Progress for a popover that grows from 0.95 at its anchor on [V2Motion.menuScaleSpring], so it
+ * lands with the same small give as the three-dot menu, then exits faster on a tween. Read
+ * [fraction] only in a graphicsLayer lambda so animating never recomposes.
  */
 @Stable
 internal class PopMotion(initialOpen: Boolean = false) {
@@ -21,10 +22,7 @@ internal class PopMotion(initialOpen: Boolean = false) {
     val fraction: Float get() = progress.value
 
     suspend fun open() {
-        progress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = V2Motion.menuEnterMs, easing = V2Motion.menuEasing),
-        )
+        progress.animateTo(targetValue = 1f, animationSpec = V2Motion.menuScaleSpring)
     }
 
     suspend fun close() {
@@ -47,8 +45,14 @@ internal fun rememberPopMotion(initialOpen: Boolean = false): PopMotion =
 internal fun popScale(fraction: Float): Float =
     V2Motion.menuInitialScale + (1f - V2Motion.menuInitialScale) * fraction
 
-/** Alpha of a popover at [fraction]. */
-internal fun popAlpha(fraction: Float): Float = V2Motion.menuInitialAlpha + (1f - V2Motion.menuInitialAlpha) * fraction
+/**
+ * Alpha of a popover at [fraction]: fully opaque by [PopOpaqueAt] of the way in, so the spring's
+ * slow tail never leaves it half transparent over Home.
+ */
+internal fun popAlpha(fraction: Float): Float =
+    V2Motion.menuInitialAlpha + (1f - V2Motion.menuInitialAlpha) * (fraction / PopOpaqueAt).coerceIn(0f, 1f)
+
+private const val PopOpaqueAt = 0.4f
 
 /**
  * The scale origin for a popover whose anchor sits at [anchor] in the same coordinate space as
