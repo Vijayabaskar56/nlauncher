@@ -14,9 +14,9 @@ private val SEARCH_CACHE_TTL: Duration = Duration.ofMinutes(15)
 private const val MAX_RESPONSE_BYTES = 256 * 1024
 
 /**
- * Searches Wikipedia, or the wiki [baseUrl] names, through the MediaWiki REST API, which needs no
- * key. Debouncing keystrokes is the caller's job. Results stay in memory only: a query never
- * reaches the disk.
+ * Searches Wikipedia, or the wiki [baseUrl] names, through the MediaWiki API, which needs no key.
+ * Debouncing keystrokes is the caller's job. Results stay in memory only: a query never reaches
+ * the disk.
  */
 class WikipediaSource(
     private val http: OnlineHttpClient,

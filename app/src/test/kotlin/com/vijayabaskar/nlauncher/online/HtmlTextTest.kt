@@ -6,11 +6,6 @@ import org.junit.Test
 
 class HtmlTextTest {
     @Test
-    fun stripsTagsAndCollapsesSpace() {
-        assertEquals("Kotlin is a language", htmlToPlainText("<span class=\"searchmatch\">Kotlin</span>  is\n a <b>language</b> "))
-    }
-
-    @Test
     fun decodesNamedDecimalAndHexReferences() {
         assertEquals("Tom & Jerry's “show” — ok", decodeHtmlEntities("Tom &amp; Jerry&#039;s &ldquo;show&#x201D; &mdash; ok"))
     }
@@ -22,7 +17,7 @@ class HtmlTextTest {
 
     @Test
     fun decodesAnEscapedTagAsText() {
-        assertEquals("<b> stays", htmlToPlainText("&lt;b&gt; stays"))
+        assertEquals("<b> stays", decodeHtmlEntities("&lt;b&gt; stays"))
     }
 
     @Test

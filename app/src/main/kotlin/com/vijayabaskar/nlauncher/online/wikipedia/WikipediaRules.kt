@@ -1,6 +1,5 @@
 package com.vijayabaskar.nlauncher.online.wikipedia
 
-import com.vijayabaskar.nlauncher.online.htmlToPlainText
 import com.vijayabaskar.nlauncher.online.resolveWebUrl
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -13,9 +12,9 @@ data class WikipediaArticle(
     val title: String,
     /** The short description, such as `General-purpose programming language`, when the wiki has one. */
     val description: String?,
-    /** A plain-text passage of the article around the match, without markup. */
+    /** The first sentences of the article's intro as plain text; empty when the wiki gives none. */
     val extract: String,
-    /** A small lead image, when the article has one. */
+    /** The lead image, about [THUMBNAIL_WIDTH] px wide, when the article has one. */
     val thumbnailUrl: String?,
     /** The article's page, to open in the browser. */
     val url: String,
@@ -24,8 +23,11 @@ data class WikipediaArticle(
 /** Shorter queries match too much to be worth a request. */
 const val MIN_WIKIPEDIA_QUERY_LENGTH = 3
 
-/** The REST search returns at most this many pages. */
+/** More than a list shows; the search API itself allows far more. */
 const val MAX_WIKIPEDIA_RESULTS = 10
+
+const val THUMBNAIL_WIDTH = 240
+private const val EXTRACT_SENTENCES = 2
 
 private const val MAX_QUERY_LENGTH = 300
 private const val FALLBACK_LANGUAGE = "en"
@@ -60,60 +62,74 @@ private fun validBaseUrl(text: String): String? {
 }
 
 /**
- * The MediaWiki REST full-text search for [query] on the wiki at [baseUrl], or null when the query
- * is too short or too long to send. The REST API lives at `/w/rest.php` on Wikipedia and on most
- * wikis that keep MediaWiki's default layout.
+ * One MediaWiki API request for [query] on the wiki at [baseUrl] that returns each article's
+ * title, description, intro, lead image and address, or null when the query is too short or too
+ * long to send. The API lives at `/w/api.php` on Wikipedia and on wikis that keep MediaWiki's
+ * default layout. Intros and images come from the TextExtracts and PageImages extensions, which
+ * every Wikipedia has; on a wiki without them those fields are empty.
  */
 fun wikipediaSearchUrl(baseUrl: String, query: String, limit: Int): String? {
     val terms = query.trim()
     if (terms.length < MIN_WIKIPEDIA_QUERY_LENGTH || terms.length > MAX_QUERY_LENGTH) return null
     val encoded = URLEncoder.encode(terms, "UTF-8").replace("+", "%20")
     val count = limit.coerceIn(1, MAX_WIKIPEDIA_RESULTS)
-    return "$baseUrl/w/rest.php/v1/search/page?q=$encoded&limit=$count"
+    return "$baseUrl/w/api.php?action=query&format=json&formatversion=2" +
+        "&generator=search&gsrnamespace=0&gsrlimit=$count&gsrsearch=$encoded" +
+        "&prop=extracts%7Cpageimages%7Cdescription%7Cinfo&inprop=url" +
+        "&exintro=1&explaintext=1&exsentences=$EXTRACT_SENTENCES&exlimit=max" +
+        "&piprop=thumbnail&pithumbsize=$THUMBNAIL_WIDTH&pilimit=max"
 }
 
-/** The articles in a REST search response from the wiki at [baseUrl], or none when it does not parse. */
+/** The articles in a search response from the wiki at [baseUrl], best first, or none when it does not parse. */
 fun parseWikipediaSearch(json: String, baseUrl: String): List<WikipediaArticle> {
     val response = try {
-        JSON.decodeFromString<SearchResponse>(json)
+        JSON.decodeFromString<QueryResponse>(json)
     } catch (_: Exception) {
         return emptyList()
     }
-    return response.pages.mapNotNull { page -> page.toArticle(baseUrl) }
+    // The API lists pages in no set order; `index` is the search's rank.
+    return response.query?.pages.orEmpty()
+        .sortedBy { page -> page.index ?: Int.MAX_VALUE }
+        .mapNotNull { page -> page.toArticle(baseUrl) }
 }
 
-private fun SearchPage.toArticle(baseUrl: String): WikipediaArticle? {
+private fun QueryPage.toArticle(baseUrl: String): WikipediaArticle? {
     val title = title?.trim()?.takeIf(String::isNotEmpty) ?: return null
-    val pageKey = key?.takeIf(String::isNotBlank) ?: title.replace(' ', '_')
     return WikipediaArticle(
         title = title,
         description = description?.trim()?.takeIf(String::isNotEmpty),
-        extract = excerpt?.let(::htmlToPlainText).orEmpty(),
-        thumbnailUrl = resolveWebUrl("$baseUrl/", thumbnail?.url)?.let(::httpsOnly),
-        url = "$baseUrl/wiki/${articlePath(pageKey)}",
+        extract = extract?.replace(WHITESPACE, " ")?.trim().orEmpty(),
+        thumbnailUrl = resolveWebUrl("$baseUrl/", thumbnail?.source)?.let(::httpsOnly),
+        url = fullurl?.let(::httpsOnly) ?: "$baseUrl/wiki/${articlePath(title.replace(' ', '_'))}",
     )
 }
 
-/** Wikimedia serves every image over https; an `http` thumbnail would only be refused later. */
+/** Wikimedia serves everything over https; an `http` address would only be refused later. */
 private fun httpsOnly(url: String): String? = url.takeIf { address -> address.startsWith("https://") }
 
 /** [key] encoded for a path, keeping the `_`, `:` and `/` article paths use. */
 private fun articlePath(key: String): String =
     URLEncoder.encode(key, "UTF-8").replace("+", "%20").replace("%3A", ":").replace("%2F", "/")
 
+private val WHITESPACE = Regex("""\s+""")
+
 private val JSON = Json { ignoreUnknownKeys = true }
 
 @Serializable
-private class SearchResponse(val pages: List<SearchPage> = emptyList())
+private class QueryResponse(val query: QueryPages? = null)
 
 @Serializable
-private class SearchPage(
-    val key: String? = null,
+private class QueryPages(val pages: List<QueryPage> = emptyList())
+
+@Serializable
+private class QueryPage(
+    val index: Int? = null,
     val title: String? = null,
-    val excerpt: String? = null,
+    val extract: String? = null,
     val description: String? = null,
     val thumbnail: Thumbnail? = null,
+    val fullurl: String? = null,
 )
 
 @Serializable
-private class Thumbnail(val url: String? = null)
+private class Thumbnail(val source: String? = null)

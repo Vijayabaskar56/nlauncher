@@ -2,13 +2,6 @@ package com.vijayabaskar.nlauncher.online
 
 import java.net.URI
 
-/**
- * [html] as plain text: tags removed, character references decoded and runs of whitespace
- * collapsed to one space. For short snippets such as a search excerpt or a page title, not pages.
- */
-fun htmlToPlainText(html: String): String =
-    decodeHtmlEntities(html.replace(TAG, "")).replace(WHITESPACE, " ").trim()
-
 /** [text] with named (`&amp;`), decimal (`&#39;`) and hex (`&#x27;`) references decoded. Unknown ones stay. */
 fun decodeHtmlEntities(text: String): String {
     if ('&' !in text) return text
@@ -43,8 +36,6 @@ fun resolveWebUrl(base: String, reference: String?): String? {
 }
 
 private const val HEX_RADIX = 16
-private val TAG = Regex("<[^>]*>")
-private val WHITESPACE = Regex("""\s+""")
 private val ENTITY = Regex("""&(#[xX][0-9a-fA-F]{1,6}|#[0-9]{1,7}|[a-zA-Z][a-zA-Z0-9]{1,31});""")
 
 /** The references page titles and descriptions use; HTML has two thousand more. */
