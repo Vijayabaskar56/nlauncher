@@ -45,26 +45,26 @@ class LayoutTokensTest {
     fun defaultCornerRadiusGivesTheExactV2Radii() {
         assertEquals(16, ThemeSettings.DEFAULT_CORNER_RADIUS_DP)
         val shapes = tokensFor(ThemeSettings()).shapes
-        assertEquals(RoundedCornerShape(32.dp), shapes.widget)
-        assertEquals(RoundedCornerShape(28.dp), shapes.card)
-        assertEquals(RoundedCornerShape(24.dp), shapes.group)
-        assertEquals(RoundedCornerShape(24.dp), shapes.panel)
-        assertEquals(RoundedCornerShape(18.dp), shapes.row)
+        assertEquals(RoundedCornerShape(18.dp), shapes.widget)
+        assertEquals(RoundedCornerShape(18.dp), shapes.card)
+        assertEquals(RoundedCornerShape(16.dp), shapes.group)
+        assertEquals(RoundedCornerShape(16.dp), shapes.panel)
+        assertEquals(RoundedCornerShape(12.dp), shapes.row)
         assertEquals(RoundedCornerShape(8.dp), shapes.key)
         assertEquals(RoundedCornerShape(6.dp), shapes.hint)
-        assertEquals(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp), shapes.sheet)
+        assertEquals(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), shapes.sheet)
     }
 
     @Test
     fun cornerRadiusSettingScalesTheV2Shapes() {
         val shapes = tokensFor(ThemeSettings(cornerRadiusDp = 8)).shapes
-        assertEquals(RoundedCornerShape(16.dp), shapes.widget)
-        assertEquals(RoundedCornerShape(14.dp), shapes.card)
-        assertEquals(RoundedCornerShape(12.dp), shapes.group)
-        assertEquals(RoundedCornerShape(9.dp), shapes.row)
+        assertEquals(RoundedCornerShape(9.dp), shapes.widget)
+        assertEquals(RoundedCornerShape(9.dp), shapes.card)
+        assertEquals(RoundedCornerShape(8.dp), shapes.group)
+        assertEquals(RoundedCornerShape(6.dp), shapes.row)
         assertEquals(RoundedCornerShape(4.dp), shapes.key)
         assertEquals(RoundedCornerShape(3.dp), shapes.hint)
-        assertEquals(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp), shapes.sheet)
+        assertEquals(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp), shapes.sheet)
     }
 
     @Test
@@ -93,8 +93,8 @@ class LayoutTokensTest {
     @Test
     fun comfortableHasTheV2Metrics() {
         val expected = LauncherMetrics(
-            screenEdgePadding = 16.dp,
-            searchFieldHeight = 60.dp,
+            screenEdgePadding = 12.dp,
+            searchFieldHeight = 56.dp,
             rowHeight = 56.dp,
             rowIconSize = 40.dp,
             rowHorizontalPadding = 14.dp,

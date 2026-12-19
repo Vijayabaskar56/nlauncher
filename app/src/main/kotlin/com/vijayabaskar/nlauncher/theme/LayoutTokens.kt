@@ -22,10 +22,10 @@ private const val DEFAULT_BASE_RADIUS_DP = 16f
 
 private const val QUERY_TEXT_SP = 18f
 private const val QUERY_LINE_HEIGHT_SP = 23f
-private const val TITLE_TEXT_SP = 16f
-private const val TITLE_LINE_HEIGHT_SP = 20f
-private const val SUBTITLE_TEXT_SP = 13f
-private const val SUBTITLE_LINE_HEIGHT_SP = 17f
+private const val TITLE_TEXT_SP = 18f
+private const val TITLE_LINE_HEIGHT_SP = 23f
+private const val SUBTITLE_TEXT_SP = 14f
+private const val SUBTITLE_LINE_HEIGHT_SP = 19f
 private const val OPTION_TEXT_SP = 14f
 private const val OPTION_LINE_HEIGHT_SP = 18f
 private const val MENU_ITEM_TEXT_SP = 15f
@@ -190,8 +190,8 @@ object LauncherMotion {
 
 /**
  * Every rounded shape scales from the corner radius setting around the v2 defaults. At the
- * default 16 dp the tokens are the exact v2 radii (widget 32, card 28, group 24, row 18, key 8,
- * hint 6). Pills are fully rounded whatever the base, except at 0, where square corners win.
+ * default 16 dp the tokens are the exact v2 radii (widget 18, card 18, group 16, row 12, key 8,
+ * hint 6, sheet 24). Pills are fully rounded whatever the base, except at 0, where square corners win.
  */
 internal fun shapesFor(cornerRadiusDp: Int): LauncherShapes {
     val pill = if (cornerRadiusDp == 0) RoundedCornerShape(0.dp) else RoundedCornerShape(PILL_PERCENT)
@@ -204,6 +204,7 @@ internal fun shapesFor(cornerRadiusDp: Int): LauncherShapes {
     val row = radius(V2Radii.row)
     val key = radius(V2Radii.key)
     val hint = radius(V2Radii.hint)
+    val sheet = radius(V2Radii.sheet)
     return LauncherShapes(
         widget = RoundedCornerShape(widget),
         card = RoundedCornerShape(card),
@@ -215,7 +216,7 @@ internal fun shapesFor(cornerRadiusDp: Int): LauncherShapes {
         hint = RoundedCornerShape(hint),
         field = pill,
         chip = pill,
-        sheet = RoundedCornerShape(topStart = widget, topEnd = widget),
+        sheet = RoundedCornerShape(topStart = sheet, topEnd = sheet),
         pill = pill,
         badge = RoundedCornerShape(key),
     )
@@ -371,10 +372,10 @@ private val CompactMetrics = LauncherMetrics(
     sectionHeaderHeight = 28.dp,
 )
 
-/** The v2 comfortable metrics: list margin 16, pill 60, row 56, leading plate 40, section row 30. */
+/** The comfortable metrics: Nothing OS margin 12 and pill 56, row 56, leading plate 40, section row 30. */
 private val ComfortableMetrics = LauncherMetrics(
-    screenEdgePadding = 16.dp,
-    searchFieldHeight = 60.dp,
+    screenEdgePadding = 12.dp,
+    searchFieldHeight = 56.dp,
     rowHeight = 56.dp,
     rowIconSize = 40.dp,
     rowHorizontalPadding = 14.dp,

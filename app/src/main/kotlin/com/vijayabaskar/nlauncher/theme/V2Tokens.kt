@@ -20,14 +20,18 @@ object V2Blur {
     const val backdrop = 30
 }
 
-/** Container corners that grow with size. Controls are fully round through [LauncherShapes]. */
+/**
+ * Container corners, fitted to Nothing OS captures: settings groups 16, Quick Settings tiles and
+ * Home plates 17 to 19. Controls are fully round through [LauncherShapes].
+ */
 object V2Radii {
-    val widget = 32.dp
-    val card = 28.dp
-    val group = 24.dp
-    val bubble = 20.dp
-    val preview = 16.dp
-    val row = 18.dp
+    val widget = 18.dp
+    val card = 18.dp
+    val group = 16.dp
+    val bubble = 14.dp
+    val preview = 12.dp
+    val row = 12.dp
+    val sheet = 24.dp
     val key = 8.dp
     val hint = 6.dp
 }
@@ -42,17 +46,17 @@ object V2Spacing {
     val gestureHandleHeight = 4.dp
 
     val pageTopPadding = 8.dp
-    val pageMargin = 16.dp
+    val pageMargin = 12.dp
     val pageTitleInset = 8.dp
     val pageTitleGap = 10.dp
     val pageMainTitleGap = 14.dp
-    val pageGroupGap = 12.dp
+    val pageGroupGap = 14.dp
     val pageRowPadding = 18.dp
-    val pageRowGap = 14.dp
+    val pageRowGap = 12.dp
     val settingsDividerInset = 54.dp
     val pageGlyph = 22.dp
     val backButton = 40.dp
-    val backGlyph = 17.dp
+    val backGlyph = 20.dp
     val backTitleGap = 2.dp
     val accentSwatch = 32.dp
     val accentSwatchInner = 22.dp
@@ -80,7 +84,7 @@ object V2Spacing {
     val twoCellTile = HomeMetrics.twoCellTile
     val appCircle = HomeMetrics.baseIcon
 
-    val askPillHeight = 60.dp
+    val askPillHeight = 56.dp
 
     // The Search surfaces' denser chrome: a lower pill, plain icon buttons, tighter margins.
     val askPillCompactHeight = 52.dp
@@ -94,8 +98,8 @@ object V2Spacing {
     val resultRowPaddingEnd = 14.dp
     val resultRowGap = 12.dp
     val resultRowVerticalPadding = 4.dp
-    val settingsRowHeight = 64.dp
-    val pageRowVerticalPadding = 8.dp
+    val settingsRowHeight = 52.dp
+    val pageRowVerticalPadding = 14.dp
     val settingsValueMaxWidth = 140.dp
     val attentionDot = 8.dp
     val chipHeight = 36.dp
@@ -204,8 +208,8 @@ object V2Spacing {
     val enter = 44.dp
     val folderCircle = 48.dp
     val smallIcon = 36.dp
-    val switchWidth = 52.dp
-    val switchHeight = 32.dp
+    val switchWidth = 40.dp
+    val switchHeight = 28.dp
     val switchThumb = 24.dp
     val iconSmall = 16.dp
     val touchTarget = 48.dp
