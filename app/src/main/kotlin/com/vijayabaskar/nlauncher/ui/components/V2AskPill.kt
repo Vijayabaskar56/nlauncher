@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -295,6 +296,9 @@ fun V2AskPill(
                     style = typography.accessory,
                     color = colors.onInverse2,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    // A long title (a site's, a contact's) must leave room for the query and Enter.
+                    modifier = Modifier.widthIn(max = MaxActionLabelWidth),
                 )
             }
             val trailingShape = shapes.pill
@@ -516,3 +520,5 @@ private fun KeyboardPreview() {
         V2Keyboard()
     }
 }
+
+private val MaxActionLabelWidth = 160.dp

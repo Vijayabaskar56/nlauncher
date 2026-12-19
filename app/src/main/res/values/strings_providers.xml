@@ -64,7 +64,7 @@
     <string name="settings_provider_needs_access">Needs access. Tap Allow to grant it</string>
     <string name="settings_provider_needs_online">Turn on online results to use it</string>
     <string name="settings_online_results">Online results</string>
-    <string name="settings_online_results_description">Sends what you type to Wikipedia, and a typed address to that site. Off until you turn it on</string>
+    <string name="settings_online_results_description">Sends your search to Wikipedia, and a site address you type to that site</string>
     <string name="settings_wiki_address">Wiki</string>
     <string name="settings_wiki_address_default">Wikipedia in your language</string>
     <string name="settings_wiki_address_title">Wiki to search</string>
