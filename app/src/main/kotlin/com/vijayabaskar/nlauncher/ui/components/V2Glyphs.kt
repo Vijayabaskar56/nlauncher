@@ -445,6 +445,11 @@ object V2Glyphs {
         curveTo(16.6f, 13.4f, 18f, 12f, 18f, 9.5f); curveTo(18f, 6.2f, 15.6f, 3.5f, 12f, 3.5f); close()
     }
 
+    val Close: ImageVector = v2Glyph("close") {
+        moveTo(6.5f, 6.5f); lineTo(17.5f, 17.5f)
+        moveTo(17.5f, 6.5f); lineTo(6.5f, 17.5f)
+    }
+
     val Plus: ImageVector = v2Glyph("plus") {
         moveTo(12f, 5f); lineTo(12f, 19f)
         moveTo(5f, 12f); lineTo(19f, 12f)
