@@ -54,20 +54,22 @@ private const val CLOCK_TRACKING_SP = -2f
 private const val CLOCK_PAGE_TEXT_SP = 216f
 private const val CLOCK_PAGE_LINE_HEIGHT_SP = 226.8f
 private const val BADGE_TEXT_SP = 10f
-private const val PAGE_TITLE_TEXT_SP = 42f
-private const val PAGE_TITLE_LINE_HEIGHT_SP = 55f
-private const val PAGE_TITLE_COMPACT_SP = 40f
-private const val PAGE_TITLE_COMPACT_LINE_HEIGHT_SP = 52f
-private const val FOLDER_TITLE_SP = 32f
-private const val FOLDER_TITLE_LINE_HEIGHT_SP = 42f
-private const val SHEET_TITLE_SP = 38f
-private const val SHEET_TITLE_LINE_HEIGHT_SP = 49f
-private const val CARD_HEADER_TEXT_SP = 24f
-private const val CARD_HEADER_LINE_HEIGHT_SP = 31f
-private const val WIDGET_TITLE_TEXT_SP = 24f
-private const val WIDGET_TITLE_LINE_HEIGHT_SP = 31f
-private const val SMALL_TITLE_TEXT_SP = 20f
-private const val SMALL_TITLE_LINE_HEIGHT_SP = 26f
+// Nothing OS has no serif: large titles use the round-dot face (25 dp cap = 36 sp in Doto) and
+// smaller headers the sans.
+private const val PAGE_TITLE_TEXT_SP = 36f
+private const val PAGE_TITLE_LINE_HEIGHT_SP = 41f
+private const val PAGE_TITLE_COMPACT_SP = 30f
+private const val PAGE_TITLE_COMPACT_LINE_HEIGHT_SP = 35f
+private const val FOLDER_TITLE_SP = 24f
+private const val FOLDER_TITLE_LINE_HEIGHT_SP = 30f
+private const val SHEET_TITLE_SP = 24f
+private const val SHEET_TITLE_LINE_HEIGHT_SP = 30f
+private const val CARD_HEADER_TEXT_SP = 20f
+private const val CARD_HEADER_LINE_HEIGHT_SP = 26f
+private const val WIDGET_TITLE_TEXT_SP = 20f
+private const val WIDGET_TITLE_LINE_HEIGHT_SP = 26f
+private const val SMALL_TITLE_TEXT_SP = 18f
+private const val SMALL_TITLE_LINE_HEIGHT_SP = 23f
 private const val ANSWER_EQUALS_TEXT_SP = 40f
 private const val ANSWER_EQUALS_LINE_HEIGHT_SP = 51f
 private const val DRAFT_BODY_TEXT_SP = 16f
@@ -101,8 +103,8 @@ private const val CHIP_LABEL_TEXT_SP = 13f
 private const val CHIP_LABEL_LINE_HEIGHT_SP = 17f
 private const val COMPACT_OPTION_TEXT_SP = 12f
 private const val COMPACT_OPTION_LINE_HEIGHT_SP = 15f
-private const val DISPLAY_TITLE_TEXT_SP = 44f
-private const val DISPLAY_TITLE_LINE_HEIGHT_SP = 57f
+private const val DISPLAY_TITLE_TEXT_SP = 40f
+private const val DISPLAY_TITLE_LINE_HEIGHT_SP = 46f
 private const val PARAGRAPH_TEXT_SP = 14f
 private const val PARAGRAPH_LINE_HEIGHT_SP = 19.6f
 private const val FONT_SAMPLE_TEXT_SP = 28f
@@ -257,8 +259,11 @@ internal fun typographyFor(font: FontChoice, textScale: Float): LauncherTypograp
         features: String? = null,
     ) = style(sizeSp, weight, lineHeightSp, LauncherFonts.mono, trackingSp, features)
 
-    fun serif(sizeSp: Float, lineHeightSp: Float? = null) =
-        style(sizeSp, FontWeight.Normal, lineHeightSp, LauncherFonts.serif)
+    fun header(sizeSp: Float, lineHeightSp: Float? = null) =
+        style(sizeSp, FontWeight.Normal, lineHeightSp, LauncherFonts.ui)
+
+    fun dotTitle(sizeSp: Float, lineHeightSp: Float? = null) =
+        style(sizeSp, FontWeight.Black, lineHeightSp, LauncherFonts.dotRound)
 
     fun figure(sizeSp: Float, lineHeightSp: Float? = null, trackingSp: Float? = null) =
         style(sizeSp, FontWeight.ExtraBold, lineHeightSp, LauncherFonts.dot, trackingSp)
@@ -284,13 +289,13 @@ internal fun typographyFor(font: FontChoice, textScale: Float): LauncherTypograp
         clock = figure(CLOCK_TEXT_SP, CLOCK_LINE_HEIGHT_SP, CLOCK_TRACKING_SP),
         clockPage = figure(CLOCK_PAGE_TEXT_SP, CLOCK_PAGE_LINE_HEIGHT_SP, CLOCK_TRACKING_SP),
         badge = style(BADGE_TEXT_SP, FontWeight.Medium, BADGE_TEXT_SP),
-        pageTitle = serif(PAGE_TITLE_TEXT_SP, PAGE_TITLE_LINE_HEIGHT_SP),
-        pageTitleCompact = serif(PAGE_TITLE_COMPACT_SP, PAGE_TITLE_COMPACT_LINE_HEIGHT_SP),
-        folderTitle = serif(FOLDER_TITLE_SP, FOLDER_TITLE_LINE_HEIGHT_SP),
-        sheetTitle = serif(SHEET_TITLE_SP, SHEET_TITLE_LINE_HEIGHT_SP),
-        cardHeader = serif(CARD_HEADER_TEXT_SP, CARD_HEADER_LINE_HEIGHT_SP),
-        widgetTitle = serif(WIDGET_TITLE_TEXT_SP, WIDGET_TITLE_LINE_HEIGHT_SP),
-        smallTitle = serif(SMALL_TITLE_TEXT_SP, SMALL_TITLE_LINE_HEIGHT_SP),
+        pageTitle = dotTitle(PAGE_TITLE_TEXT_SP, PAGE_TITLE_LINE_HEIGHT_SP),
+        pageTitleCompact = dotTitle(PAGE_TITLE_COMPACT_SP, PAGE_TITLE_COMPACT_LINE_HEIGHT_SP),
+        folderTitle = header(FOLDER_TITLE_SP, FOLDER_TITLE_LINE_HEIGHT_SP),
+        sheetTitle = header(SHEET_TITLE_SP, SHEET_TITLE_LINE_HEIGHT_SP),
+        cardHeader = header(CARD_HEADER_TEXT_SP, CARD_HEADER_LINE_HEIGHT_SP),
+        widgetTitle = header(WIDGET_TITLE_TEXT_SP, WIDGET_TITLE_LINE_HEIGHT_SP),
+        smallTitle = header(SMALL_TITLE_TEXT_SP, SMALL_TITLE_LINE_HEIGHT_SP),
         answerEquals = style(ANSWER_EQUALS_TEXT_SP, FontWeight.Normal, ANSWER_EQUALS_LINE_HEIGHT_SP),
         draftBody = style(DRAFT_BODY_TEXT_SP, FontWeight.Normal, DRAFT_BODY_LINE_HEIGHT_SP),
         answerValue = figure(ANSWER_VALUE_TEXT_SP, ANSWER_VALUE_LINE_HEIGHT_SP, ANSWER_VALUE_TRACKING_SP),
@@ -308,7 +313,7 @@ internal fun typographyFor(font: FontChoice, textScale: Float): LauncherTypograp
         chipLabelSelected = style(CHIP_LABEL_TEXT_SP, FontWeight.Medium, CHIP_LABEL_LINE_HEIGHT_SP),
         compactOption = style(COMPACT_OPTION_TEXT_SP, FontWeight.Normal, COMPACT_OPTION_LINE_HEIGHT_SP),
         compactOptionSelected = style(COMPACT_OPTION_TEXT_SP, FontWeight.Medium, COMPACT_OPTION_LINE_HEIGHT_SP),
-        displayTitle = serif(DISPLAY_TITLE_TEXT_SP, DISPLAY_TITLE_LINE_HEIGHT_SP),
+        displayTitle = dotTitle(DISPLAY_TITLE_TEXT_SP, DISPLAY_TITLE_LINE_HEIGHT_SP),
         paragraph = style(PARAGRAPH_TEXT_SP, FontWeight.Normal, PARAGRAPH_LINE_HEIGHT_SP),
         fontSample = style(FONT_SAMPLE_TEXT_SP, FontWeight.Normal, FONT_SAMPLE_LINE_HEIGHT_SP),
         previewFigure = figure(PREVIEW_FIGURE_TEXT_SP, PREVIEW_FIGURE_LINE_HEIGHT_SP),

@@ -33,7 +33,7 @@ class LayoutTokensTest {
         paragraph, fontSample,
     )
 
-    /** The styles whose family is part of the design: serif titles, dot figures, mono labels. */
+    /** The styles whose family is part of the design: dot titles and figures, sans headers, mono labels. */
     private fun LauncherTypography.roleStyles() = listOf(
         section, accessory, caption, railLetter, eventTime, data,
         clock, clockPage, answerValue, answerFigure, statusValue, widgetFigure, compactFigure, miniFigure,
@@ -154,13 +154,13 @@ class LayoutTokensTest {
             assertEquals(LauncherFonts.dot, typography.statusValue.fontFamily)
             assertEquals(LauncherFonts.dot, typography.widgetFigure.fontFamily)
             assertEquals(LauncherFonts.dot, typography.clockPage.fontFamily)
-            assertEquals(LauncherFonts.serif, typography.pageTitle.fontFamily)
-            assertEquals(LauncherFonts.serif, typography.pageTitleCompact.fontFamily)
-            assertEquals(LauncherFonts.serif, typography.folderTitle.fontFamily)
-            assertEquals(LauncherFonts.serif, typography.sheetTitle.fontFamily)
-            assertEquals(LauncherFonts.serif, typography.cardHeader.fontFamily)
-            assertEquals(LauncherFonts.serif, typography.widgetTitle.fontFamily)
-            assertEquals(LauncherFonts.serif, typography.smallTitle.fontFamily)
+            assertEquals(LauncherFonts.dotRound, typography.pageTitle.fontFamily)
+            assertEquals(LauncherFonts.dotRound, typography.pageTitleCompact.fontFamily)
+            assertEquals(LauncherFonts.ui, typography.folderTitle.fontFamily)
+            assertEquals(LauncherFonts.ui, typography.sheetTitle.fontFamily)
+            assertEquals(LauncherFonts.ui, typography.cardHeader.fontFamily)
+            assertEquals(LauncherFonts.ui, typography.widgetTitle.fontFamily)
+            assertEquals(LauncherFonts.ui, typography.smallTitle.fontFamily)
         }
     }
 
@@ -232,7 +232,7 @@ class LayoutTokensTest {
         assertEquals(117.6f, typography.clock.lineHeight.value, 0.01f)
         assertEquals(FontWeight.ExtraBold, typography.clock.fontWeight)
         assertEquals(60f, typography.answerValue.fontSize.value, 0.001f)
-        assertEquals(42f, typography.pageTitle.fontSize.value, 0.001f)
+        assertEquals(36f, typography.pageTitle.fontSize.value, 0.001f)
         assertEquals(10f, typography.badge.fontSize.value, 0.001f)
     }
 

@@ -127,13 +127,17 @@ fun V2PageTitle(
     color: Color = LauncherTheme.colors.text,
 ) {
     val typography = LauncherTheme.typography
+    // Drawn in capitals like Nothing's dot titles; read in its own case.
     Text(
-        text = title,
+        text = title.uppercase(),
         style = if (compact) typography.pageTitleCompact else typography.pageTitle,
         color = color,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = modifier.semantics { heading() },
+        modifier = modifier.clearAndSetSemantics {
+            heading()
+            text = AnnotatedString(title)
+        },
     )
 }
 
