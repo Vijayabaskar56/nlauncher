@@ -379,3 +379,17 @@ if taken. Don't boot more emulators on vijay. Stop using it if System UI hangs o
 - File permissions below Android 13: `READ_EXTERNAL_STORAGE` covers all media, and below Android 10 also other apps' downloads and documents. From Android 10, scoped storage hides those without all-files access, which we do not ask for.
 - A file opens through its media collection's URI (images, video, audio), or the generic files URI for other types.
 - Sizes use decimal units with one decimal below ten ("532 kB", "1.2 MB"), as Android's settings do. File dates read "Today 09:05", "Yesterday 18:00", "3 Feb" or "3 Dec 2024".
+
+### QA queue from device checks
+
+Phase 2 checks on the vijay emulator (`/tmp/nl-verify-p2/`): 13 of 14 checks pass. Open items:
+- Folders: a pull down doesn't close an open folder, and there is no ✕ button (the follow-ups worker has this).
+- Home chrome text on the wallpaper can't be read. Give these an opaque dark backing:
+  - the Undo pill ("Removed X · Undo"), which also overlaps the "EDITING HOME" label
+  - the drag Remove and App info pills, which sit on top of the clock
+  - the resize frame's handles and its Done pill, which also covers the widget's corner
+- The Search header shows "1 MATCHES · BEST …": wrong plural, and it truncates.
+- Home screen settings: the "Grid 4 × 5" row duplicates the Columns and Rows pickers below it, and the group labels are faint.
+- The cleared Search list and All apps have low-contrast subtitles on the light scrim.
+- The folder tile is bigger than the app tiles.
+- Swipe down on the Search field itself needs a long fling, because there is little room below it.
