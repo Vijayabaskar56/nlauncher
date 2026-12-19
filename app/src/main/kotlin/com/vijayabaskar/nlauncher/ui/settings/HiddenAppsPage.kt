@@ -2,7 +2,6 @@ package com.vijayabaskar.nlauncher.ui.settings
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -19,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.Text
@@ -27,13 +27,11 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.vijayabaskar.nlauncher.R
@@ -43,10 +41,7 @@ import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.AsyncIcon
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsDivider
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupCard
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
-import kotlinx.coroutines.launch
 
 /**
  * The apps the user hid, and how settings draws and unhides them. The activity builds it, the way
@@ -103,7 +98,8 @@ internal fun <T> HiddenAppsList(
     val disabled = rememberAnimationsDisabled()
     // Lazy, so a phone with many hidden apps loads only the icons on screen. Each row clips its own
     // part of the card, since a lazy list cannot wrap its rows in one clipped column.
-    LazyColumn(modifier = modifier.fillMaxWidth()) {
+    val listState = rememberLazyListState()
+    LazyColumn(state = listState, modifier = modifier.fillMaxWidth().settingsFadingEdges(listState)) {
         if (items.isEmpty()) {
             item(key = "empty") {
                 val visible = remember { MutableTransitionState(false).apply { targetState = true } }
@@ -120,7 +116,7 @@ internal fun <T> HiddenAppsList(
                     },
                 ) {
                     Box(modifier = Modifier.fillMaxWidth().padding(horizontal = V2Spacing.pageMargin)) {
-                        V2SettingsGroupCard(Modifier.fillMaxWidth()) {
+                        SettingsCard {
                             SettingsNote(stringResource(R.string.hidden_apps_empty))
                         }
                     }
@@ -155,42 +151,26 @@ private fun HiddenAppItem(
     onUnhide: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val disabled = rememberAnimationsDisabled()
-    val scope = rememberCoroutineScope()
-    val exit = remember { Animatable(0f) }
-    var exiting by remember { mutableStateOf(false) }
-    val hide: () -> Unit = {
-        if (!exiting) {
-            if (disabled) {
-                onUnhide()
-            } else {
-                exiting = true
-                scope.launch {
-                    exit.animateTo(1f, tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing))
-                    onUnhide()
-                }
-            }
+    // Saved at once, never after an exit animation: leaving the page mid-animation cancelled the
+    // save. The list's animateItem fade plays the exit instead.
+    var unhiding by remember { mutableStateOf(false) }
+    val unhide: () -> Unit = {
+        if (!unhiding) {
+            unhiding = true
+            onUnhide()
         }
     }
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .graphicsLayer {
-                val p = exit.value
-                alpha = 1f - p
-                scaleX = 1f - 0.03f * p
-                scaleY = 1f - 0.03f * p
-            }
             .padding(horizontal = V2Spacing.pageMargin)
             .clip(LauncherTheme.shapes.group.cardPart(isFirst = isFirst, isLast = isLast))
             .background(LauncherTheme.colors.tile),
     ) {
         if (!isFirst) {
-            V2SettingsDivider(
-                startIndent = V2Spacing.pageRowPadding + V2Spacing.leadingPlate + V2Spacing.pageRowGap,
-            )
+            SettingsRowGap()
         }
-        HiddenAppRow(label = label, icon = icon, onUnhide = hide)
+        HiddenAppRow(label = label, icon = icon, onUnhide = unhide)
     }
 }
 

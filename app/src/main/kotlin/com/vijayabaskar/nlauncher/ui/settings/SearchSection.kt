@@ -1,23 +1,20 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
+import com.vijayabaskar.nlauncher.ui.SettingRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.commands.SearchEngine
 import com.vijayabaskar.nlauncher.commands.defaultSearchEngines
 import com.vijayabaskar.nlauncher.settings.AllAppsLayout
 import com.vijayabaskar.nlauncher.settings.AppListOrder
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
-import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
-import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
-import com.vijayabaskar.nlauncher.ui.components.V2Icon
 
 /** The engine an unprefixed web search uses, how the app list is ordered and how usage is learned. */
 @Composable
@@ -42,7 +39,7 @@ internal fun SearchSection(
             label = stringResource(R.string.settings_search_engine),
             description = searchEngine.displayName,
             onClick = { isChoosing = true },
-            leading = { V2Icon(V2Glyphs.Search, V2Spacing.pageGlyph, colors.text) },
+            leading = { SettingsRowIcon(SettingRow.SearchEngine) },
         )
         SettingsDivider()
         ChoiceRow(
@@ -51,6 +48,7 @@ internal fun SearchSection(
             selected = appListOrder,
             optionLabel = { order -> appListOrderLabel(order) },
             onSelect = onAppListOrderChange,
+            leading = { SettingsRowIcon(SettingRow.AppOrder) },
         )
         SettingsDivider()
         ChoiceRow(
@@ -59,6 +57,7 @@ internal fun SearchSection(
             selected = allAppsLayout,
             optionLabel = { layout -> allAppsLayoutLabel(layout) },
             onSelect = onAllAppsLayoutChange,
+            leading = { SettingsRowIcon(SettingRow.AllAppsLayout) },
         )
         SettingsDivider()
         SwitchRow(
@@ -66,7 +65,7 @@ internal fun SearchSection(
             description = stringResource(R.string.settings_learn_usage_description),
             checked = learnFromUsage,
             onCheckedChange = onLearnFromUsageChange,
-            leading = { V2Icon(V2Glyphs.Star, V2Spacing.pageGlyph, colors.text) },
+            leading = { SettingsRowIcon(SettingRow.LearnFromUsage) },
         )
         SettingsDivider()
         NavigationRow(
@@ -74,7 +73,7 @@ internal fun SearchSection(
             onClick = { isConfirmingClear = true },
             showChevron = false,
             labelColor = colors.accent,
-            leading = { V2Icon(V2Glyphs.Remove, V2Spacing.pageGlyph, colors.accent) },
+            leading = { SettingsRowIcon(SettingRow.ClearUsage, colors.accent) },
         )
     }
 

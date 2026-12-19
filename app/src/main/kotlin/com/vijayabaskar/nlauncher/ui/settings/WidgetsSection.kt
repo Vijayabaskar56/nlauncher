@@ -39,7 +39,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -52,14 +51,12 @@ import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
+import com.vijayabaskar.nlauncher.ui.SettingRow
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
-import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
-import com.vijayabaskar.nlauncher.ui.components.V2SectionTone
 import com.vijayabaskar.nlauncher.ui.components.V2PlacementState
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupCard
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.rememberV2ListEnterIndex
 import com.vijayabaskar.nlauncher.ui.components.rememberV2PlacementState
@@ -90,29 +87,20 @@ internal fun WidgetsSection(home: HomeSettings, onHomeChange: HomeChange, showTi
     val pages = home.widgets.groupBy { widget -> widget.page }.toList().sortedBy { (page, _) -> page }
     val placement = rememberV2PlacementState()
 
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = V2Spacing.pageMargin)) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         if (showTitle) {
-            V2SectionLabelRow(
-                title = stringResource(R.string.settings_section_widgets),
-                tone = V2SectionTone.Page,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            SettingsSectionLabel(title = stringResource(R.string.settings_section_widgets))
         }
         if (home.widgets.isEmpty()) {
-            V2SettingsGroupCard(Modifier.fillMaxWidth()) {
+            SettingsCard {
                 SettingsNote(stringResource(R.string.widgets_none))
                 SettingsDivider()
                 AddWidgetRow(onClick = { isPickerOpen = true })
             }
         } else {
-            pages.forEachIndexed { pageIndex, (page, widgets) ->
-                if (pageIndex > 0) Spacer(Modifier.height(V2Spacing.pageGroupGap))
-                V2SectionLabelRow(
-                    title = stringResource(R.string.widgets_page_heading, page + 1),
-                    tone = V2SectionTone.Page,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                V2SettingsGroupCard(Modifier.fillMaxWidth()) {
+            pages.forEach { (page, widgets) ->
+                SettingsSectionLabel(title = stringResource(R.string.widgets_page_heading, page + 1))
+                SettingsCard {
                     widgets.forEachIndexed { index, widget ->
                         if (index > 0) SettingsDivider()
                         val id = widget.appWidgetId
@@ -138,8 +126,8 @@ internal fun WidgetsSection(home: HomeSettings, onHomeChange: HomeChange, showTi
                     }
                 }
             }
-            Spacer(Modifier.height(V2Spacing.pageGroupGap))
-            V2SettingsGroupCard(Modifier.fillMaxWidth()) {
+            SettingsCardGap()
+            SettingsCard {
                 AddWidgetRow(onClick = { isPickerOpen = true })
             }
         }
@@ -167,7 +155,7 @@ private fun AddWidgetRow(onClick: () -> Unit) {
         description = stringResource(R.string.widgets_add_description),
         onClick = onClick,
         showChevron = false,
-        leading = { V2Icon(V2Glyphs.Widgets, V2Spacing.pageGlyph, colors.text) },
+        leading = { SettingsRowIcon(SettingRow.AddWidget) },
     )
 }
 
@@ -216,8 +204,12 @@ private fun PlacedWidgetRow(
         } else {
             leaving = true
             scope.launch {
-                exit.animateTo(1f, tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing))
-                then()
+                // The write runs even when leaving the page cancels the exit animation.
+                try {
+                    exit.animateTo(1f, tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing))
+                } finally {
+                    then()
+                }
             }
         }
     }

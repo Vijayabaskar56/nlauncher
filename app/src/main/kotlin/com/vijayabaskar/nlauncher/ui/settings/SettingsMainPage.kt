@@ -25,24 +25,16 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.notifications.NotificationState
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
+import com.vijayabaskar.nlauncher.ui.SettingRow
 import com.vijayabaskar.nlauncher.ui.components.V2AskPill
 import com.vijayabaskar.nlauncher.ui.components.V2AskPillMode
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
-import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowAction
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowMenuOverlay
-import com.vijayabaskar.nlauncher.ui.components.V2PageTitle
-import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
-import com.vijayabaskar.nlauncher.ui.components.V2SectionTone
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsDivider
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupCard
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import kotlin.math.roundToInt
@@ -51,7 +43,6 @@ import kotlin.math.roundToInt
 @Immutable
 internal data class SettingsMainSummary(
     val widgetsSubtitle: String,
-    val backupSubtitle: String,
     val versionLabel: String,
 )
 
@@ -111,54 +102,52 @@ internal fun SettingsMainPage(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
+                .settingsFadingEdges(scrollState)
                 .verticalScroll(scrollState)
                 .padding(start = V2Spacing.pageMargin, end = V2Spacing.pageMargin, top = V2Spacing.pageTopPadding),
         ) {
-            V2PageTitle(
-                title = stringResource(R.string.settings_title),
-                modifier = Modifier.padding(horizontal = V2Spacing.pageTitleInset),
-            )
-            Spacer(Modifier.height(V2Spacing.pageMainTitleGap))
-            V2SettingsGroupCard(Modifier.fillMaxWidth()) {
+            SettingsPageHeader(title = stringResource(R.string.settings_title), onBack = null)
+            SettingsTitleGap()
+            SettingsCard {
                 V2SettingsRow(
                     title = stringResource(R.string.settings_section_appearance),
                     subtitle = stringResource(R.string.settings_subtitle_appearance),
-                    leading = { V2Icon(V2Glyphs.Palette, V2Spacing.pageGlyph, colors.text) },
+                    leading = { SettingsRowIcon(SettingRow.Appearance) },
                     onClick = onOpenAppearance,
                 )
-                V2SettingsDivider()
+                SettingsDivider()
                 V2SettingsRow(
                     title = stringResource(R.string.settings_title_home_screen),
                     subtitle = stringResource(R.string.settings_subtitle_home_screen),
-                    leading = { V2Icon(V2Glyphs.Home, V2Spacing.pageGlyph, colors.text) },
+                    leading = { SettingsRowIcon(SettingRow.HomeScreen) },
                     onClick = onOpenHomeScreen,
                 )
             }
-            Spacer(Modifier.height(V2Spacing.pageGroupGap))
-            V2SettingsGroupCard(Modifier.fillMaxWidth()) {
+            SettingsCardGap()
+            SettingsCard {
                 V2SettingsRow(
                     title = stringResource(R.string.settings_section_search),
                     subtitle = stringResource(R.string.settings_subtitle_search),
-                    leading = { V2Icon(V2Glyphs.Search, V2Spacing.pageGlyph, colors.text) },
+                    leading = { SettingsRowIcon(SettingRow.Search) },
                     onClick = onOpenSearch,
                 )
-                V2SettingsDivider()
+                SettingsDivider()
                 V2SettingsRow(
                     title = stringResource(R.string.settings_section_gestures),
                     subtitle = stringResource(R.string.settings_subtitle_gestures),
-                    leading = { V2Icon(V2Glyphs.Gestures, V2Spacing.pageGlyph, colors.text) },
+                    leading = { SettingsRowIcon(SettingRow.Gestures) },
                     onClick = onOpenGestures,
                 )
-                V2SettingsDivider()
+                SettingsDivider()
                 V2SettingsRow(
                     title = stringResource(R.string.settings_section_widgets),
                     subtitle = summary.widgetsSubtitle,
-                    leading = { V2Icon(V2Glyphs.Widgets, V2Spacing.pageGlyph, colors.text) },
+                    leading = { SettingsRowIcon(SettingRow.Widgets) },
                     onClick = onOpenWidgets,
                 )
             }
-            Spacer(Modifier.height(V2Spacing.pageGroupGap))
-            V2SettingsGroupCard(Modifier.fillMaxWidth()) {
+            SettingsCardGap()
+            SettingsCard {
                 V2SettingsRow(
                     title = stringResource(R.string.settings_section_notifications),
                     subtitle = stringResource(R.string.settings_subtitle_notifications),
@@ -168,39 +157,37 @@ internal fun SettingsMainPage(
                     } else {
                         null
                     },
-                    leading = { V2Icon(V2Glyphs.Bell, V2Spacing.pageGlyph, colors.text) },
+                    leading = { SettingsRowIcon(SettingRow.Notifications) },
                     onClick = onOpenNotifications,
                 )
-                V2SettingsDivider()
-                V2SettingsRow(
-                    title = stringResource(R.string.settings_section_backup),
-                    subtitle = summary.backupSubtitle,
-                    leading = { V2Icon(V2Glyphs.Cloud, V2Spacing.pageGlyph, colors.text) },
-                    onClick = onOpenBackup,
-                )
-                V2SettingsDivider()
-                V2SettingsRow(
-                    title = stringResource(R.string.settings_title_about),
-                    subtitle = stringResource(R.string.settings_subtitle_about),
-                    trailing = V2SettingsTrailing.Value,
-                    value = summary.versionLabel,
-                    leading = { V2Icon(V2Glyphs.Info, V2Spacing.pageGlyph, colors.text) },
-                    onClick = onOpenAbout,
-                )
             }
-            V2SectionLabelRow(
+            SettingsSectionLabel(
                 title = stringResource(R.string.hidden_apps_section),
-                tone = V2SectionTone.Page,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .onPlaced { coordinates -> hiddenAnchor = coordinates.positionInParent().y.roundToInt() },
+                modifier = Modifier.onPlaced { coordinates -> hiddenAnchor = coordinates.positionInParent().y.roundToInt() },
             )
-            V2SettingsGroupCard(Modifier.fillMaxWidth()) {
+            SettingsCard {
                 V2SettingsRow(
                     title = stringResource(R.string.hidden_apps_title),
                     subtitle = hiddenAppsSubtitle,
-                    leading = { V2Icon(V2Glyphs.Labels, V2Spacing.pageGlyph, colors.text) },
+                    leading = { SettingsRowIcon(SettingRow.HiddenApps) },
                     onClick = onOpenHiddenApps,
+                )
+            }
+            SettingsCardGap()
+            // The plain group closes the list: one-line rows, as at the foot of the system settings.
+            SettingsCard {
+                V2SettingsRow(
+                    title = stringResource(R.string.settings_section_backup),
+                    leading = { SettingsRowIcon(SettingRow.Backup) },
+                    onClick = onOpenBackup,
+                )
+                SettingsDivider()
+                V2SettingsRow(
+                    title = stringResource(R.string.settings_title_about),
+                    trailing = V2SettingsTrailing.Value,
+                    value = summary.versionLabel,
+                    leading = { SettingsRowIcon(SettingRow.About) },
+                    onClick = onOpenAbout,
                 )
             }
             Spacer(Modifier.height(V2Spacing.pageTailMain))

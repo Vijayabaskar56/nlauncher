@@ -1,16 +1,8 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
 import android.os.Build
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -23,12 +15,9 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.icons.IconPack
-import com.vijayabaskar.nlauncher.settings.CustomPalette
 import com.vijayabaskar.nlauncher.settings.FontChoice
 import com.vijayabaskar.nlauncher.settings.IconSettings
 import com.vijayabaskar.nlauncher.settings.IconShape
@@ -39,21 +28,13 @@ import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.theme.LauncherFonts
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
-import com.vijayabaskar.nlauncher.theme.V2Spacing
-import com.vijayabaskar.nlauncher.ui.components.V2AccentRow
+import com.vijayabaskar.nlauncher.ui.SettingRow
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.V2DotSliderRow
 import com.vijayabaskar.nlauncher.ui.components.V2FontTile
 import com.vijayabaskar.nlauncher.ui.components.V2FontTilesRow
-import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
-import com.vijayabaskar.nlauncher.ui.components.V2Icon
-import com.vijayabaskar.nlauncher.ui.components.V2PageHeader
-import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
-import com.vijayabaskar.nlauncher.ui.components.V2SectionTone
 import com.vijayabaskar.nlauncher.ui.components.V2SegmentedControl
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsDivider
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupCard
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import java.util.Locale
@@ -95,23 +76,13 @@ internal fun SettingsAppearancePage(
         }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(scrollState)
-            .padding(start = V2Spacing.pageMargin, end = V2Spacing.pageMargin, top = V2Spacing.pageTopPadding),
+    SettingsScrollPage(
+        title = stringResource(R.string.settings_section_appearance),
+        onBack = onBack,
+        modifier = modifier,
+        scrollState = scrollState,
     ) {
-        V2PageHeader(
-            title = stringResource(R.string.settings_section_appearance),
-            onBack = onBack,
-            backDescription = stringResource(R.string.settings_back),
-        )
-        Spacer(Modifier.height(V2Spacing.pageTitleGap))
-        V2SectionLabelRow(
-            title = stringResource(R.string.settings_page_theme),
-            tone = V2SectionTone.Page,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        SettingsSectionLabel(title = stringResource(R.string.settings_page_theme))
         val modes = listOf(ThemeMode.Light, ThemeMode.Dark, ThemeMode.System)
         V2SegmentedControl(
             options = modes.map { mode -> themeModeLabel(mode) },
@@ -119,24 +90,20 @@ internal fun SettingsAppearancePage(
             onSelect = { index -> onThemeChange { current -> current.copy(mode = modes[index]) } },
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(V2Spacing.pageTitleGap))
-        V2SettingsGroupCard(Modifier.fillMaxWidth()) {
-            V2AccentRow(title = stringResource(R.string.settings_appearance_accent))
-            V2SettingsDivider()
+        SettingsCardGap()
+        SettingsCard {
+            AccentRow(title = stringResource(R.string.settings_appearance_accent))
+            SettingsDivider()
             SwitchRow(
                 label = stringResource(R.string.settings_themed_icons_v2),
                 description = stringResource(R.string.settings_themed_icons_description_v2),
                 checked = icons.themedIcons,
                 onCheckedChange = { checked -> onIconsChange { current -> current.copy(themedIcons = checked) } },
-                leading = { V2Icon(V2Glyphs.Monochrome, V2Spacing.pageGlyph, colors.text) },
+                leading = { SettingsRowIcon(SettingRow.ThemedIcons) },
             )
         }
-        V2SectionLabelRow(
-            title = stringResource(R.string.settings_page_shape),
-            tone = V2SectionTone.Page,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        V2SettingsGroupCard(Modifier.fillMaxWidth()) {
+        SettingsSectionLabel(title = stringResource(R.string.settings_page_shape))
+        SettingsCard {
             var cornerDrag by remember(theme.cornerRadiusDp) { mutableStateOf<Float?>(null) }
             val shownCorner = cornerDrag ?: theme.cornerRadiusDp.toFloat()
             val maxCorner = ThemeSettings.MAX_CORNER_RADIUS_DP.toFloat()
@@ -149,7 +116,7 @@ internal fun SettingsAppearancePage(
                 title = stringResource(R.string.settings_corner_radius),
                 valueLabel = resources.getString(R.string.settings_value_dp, shownGroupCorner.roundToInt()),
                 value = sqrt((shownCorner / maxCorner).coerceIn(0f, 1f)),
-                leading = { V2Icon(V2Glyphs.CornerRadius, V2Spacing.pageGlyph, colors.text) },
+                leading = { SettingsRowIcon(SettingRow.CornerRadius) },
                 onValueChange = { fraction -> cornerDrag = fraction * fraction * maxCorner },
                 onValueChangeFinished = { fraction ->
                     cornerDrag = null
@@ -160,21 +127,17 @@ internal fun SettingsAppearancePage(
                 sliderStateDescription = resources.getString(R.string.settings_value_dp_spoken, shownGroupCorner.roundToInt()),
                 modifier = Modifier.fillMaxWidth(),
             )
-            V2SettingsDivider()
+            SettingsDivider()
             V2SettingsRow(
                 title = stringResource(R.string.settings_icon_shape),
                 subtitle = stringResource(R.string.settings_subtitle_icon_shape),
                 trailing = V2SettingsTrailing.Value,
                 value = iconShapeLabel(icons.shape),
-                leading = { V2Icon(V2Glyphs.ShapeCircle, V2Spacing.pageGlyph, colors.text) },
+                leading = { SettingsRowIcon(SettingRow.IconShape) },
                 onClick = { chooseShape = true },
             )
         }
-        V2SectionLabelRow(
-            title = stringResource(R.string.settings_page_type),
-            tone = V2SectionTone.Page,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        SettingsSectionLabel(title = stringResource(R.string.settings_page_type))
         V2FontTilesRow(
             tiles = listOf(
                 { tileModifier ->
@@ -200,8 +163,8 @@ internal fun SettingsAppearancePage(
             ),
             modifier = Modifier.fillMaxWidth(),
         )
-        Spacer(Modifier.height(V2Spacing.pageGroupGap))
-        V2SettingsGroupCard(Modifier.fillMaxWidth()) {
+        SettingsCardGap()
+        SettingsCard {
             val range = ThemeSettings.MIN_TEXT_SCALE..ThemeSettings.MAX_TEXT_SCALE
             var scaleDrag by remember(theme.textScale) { mutableStateOf<Float?>(null) }
             val shownScale = scaleDrag ?: theme.textScale
@@ -213,7 +176,7 @@ internal fun SettingsAppearancePage(
                     String.format(Locale.US, "%.1f", shownScale),
                 ),
                 value = ((shownScale - range.start) / scaleSpan).coerceIn(0f, 1f),
-                leading = { V2Icon(V2Glyphs.TypeGlyph, V2Spacing.pageGlyph, colors.text) },
+                leading = { SettingsRowIcon(SettingRow.TextSize) },
                 onValueChange = { fraction -> scaleDrag = range.start + fraction * scaleSpan },
                 onValueChangeFinished = { fraction ->
                     scaleDrag = null
@@ -231,15 +194,11 @@ internal fun SettingsAppearancePage(
             )
         }
         // The rest of appearance stays reachable below the drawn page.
-        V2SectionLabelRow(
-            title = stringResource(R.string.settings_palettes_section),
-            tone = V2SectionTone.Page,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        V2SettingsGroupCard(Modifier.fillMaxWidth()) {
+        SettingsSectionLabel(title = stringResource(R.string.settings_palettes_section))
+        SettingsCard {
             val paletteOrder = if (colors.isDark) listOf(true, false) else listOf(false, true)
             paletteOrder.forEachIndexed { index, isDark ->
-                if (index > 0) V2SettingsDivider()
+                if (index > 0) SettingsDivider()
                 PalettePickerRow(
                     label = stringResource(if (isDark) R.string.settings_palette_dark else R.string.settings_palette_light),
                     choices = paletteChoices(theme = theme, isDark = isDark),
@@ -254,15 +213,11 @@ internal fun SettingsAppearancePage(
                 )
             }
         }
-        V2SectionLabelRow(
-            title = stringResource(R.string.settings_section_custom_palettes),
-            tone = V2SectionTone.Page,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        V2SettingsGroupCard(Modifier.fillMaxWidth()) {
+        SettingsSectionLabel(title = stringResource(R.string.settings_section_custom_palettes))
+        SettingsCard {
             if (theme.customPalettes.isEmpty()) {
                 SettingsNote(stringResource(R.string.settings_custom_palettes_empty))
-                V2SettingsDivider()
+                SettingsDivider()
             } else {
                 theme.customPalettes.forEach { palette ->
                     V2SettingsRow(
@@ -273,27 +228,24 @@ internal fun SettingsAppearancePage(
                         leading = { SwatchDots(colors = listOf(palette.colors.background, palette.colors.text, palette.colors.accent)) },
                         onClick = { onOpenPalette(palette.id) },
                     )
-                    V2SettingsDivider()
+                    SettingsDivider()
                 }
             }
             V2SettingsRow(
                 title = stringResource(R.string.settings_import_palette),
                 subtitle = stringResource(R.string.settings_import_palette_description),
                 trailing = V2SettingsTrailing.None,
-                leading = { V2Icon(V2Glyphs.Cloud, V2Spacing.pageGlyph, colors.text) },
+                leading = { SettingsRowIcon(SettingRow.ImportPalette) },
                 onClick = onImportPalette,
             )
         }
-        V2SectionLabelRow(
+        SettingsSectionLabel(
             title = stringResource(R.string.settings_section_panel),
-            tone = V2SectionTone.Page,
-            modifier = Modifier
-                .fillMaxWidth()
-                .onPlaced { coordinates ->
+            modifier = Modifier.onPlaced { coordinates ->
                     if (initialAnchor == LauncherSettingsSection.Panel) targetY = coordinates.positionInParent().y.roundToInt()
                 },
         )
-        V2SettingsGroupCard(Modifier.fillMaxWidth()) {
+        SettingsCard {
             var opacityDrag by remember(theme.backgroundOpacity) { mutableStateOf<Float?>(null) }
             val shownOpacity = opacityDrag ?: theme.backgroundOpacity
             V2DotSliderRow(
@@ -301,7 +253,7 @@ internal fun SettingsAppearancePage(
                 subtitle = stringResource(R.string.settings_background_opacity_description),
                 valueLabel = resources.getString(R.string.settings_value_percent, (shownOpacity * PERCENT).roundToInt()),
                 value = shownOpacity.coerceIn(0f, 1f),
-                leading = { V2Icon(V2Glyphs.Gallery, V2Spacing.pageGlyph, colors.text) },
+                leading = { SettingsRowIcon(SettingRow.BackgroundOpacity) },
                 onValueChange = { next -> opacityDrag = next },
                 onValueChangeFinished = { next ->
                     opacityDrag = null
@@ -314,7 +266,7 @@ internal fun SettingsAppearancePage(
                 ),
                 modifier = Modifier.fillMaxWidth(),
             )
-            V2SettingsDivider()
+            SettingsDivider()
             val blurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
             var blurDrag by remember(theme.wallpaperBlurDp) { mutableStateOf<Float?>(null) }
             val shownBlur = blurDrag ?: theme.wallpaperBlurDp.toFloat()
@@ -328,7 +280,7 @@ internal fun SettingsAppearancePage(
                     resources.getString(R.string.settings_value_dp, shownBlur.roundToInt())
                 },
                 value = (shownBlur / maxBlur).coerceIn(0f, 1f),
-                leading = { V2Icon(V2Glyphs.Gallery, V2Spacing.pageGlyph, colors.text) },
+                leading = { SettingsRowIcon(SettingRow.WallpaperBlur) },
                 onValueChange = if (blurSupported) {
                     { fraction -> blurDrag = fraction * maxBlur }
                 } else {
@@ -348,51 +300,47 @@ internal fun SettingsAppearancePage(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        V2SectionLabelRow(
+        SettingsSectionLabel(
             title = stringResource(R.string.settings_section_text),
-            tone = V2SectionTone.Page,
-            modifier = Modifier
-                .fillMaxWidth()
-                .onPlaced { coordinates ->
+            modifier = Modifier.onPlaced { coordinates ->
                     if (initialAnchor == LauncherSettingsSection.Text) targetY = coordinates.positionInParent().y.roundToInt()
                 },
         )
-        V2SettingsGroupCard(Modifier.fillMaxWidth()) {
+        SettingsCard {
             ChoiceRow(
                 label = stringResource(R.string.settings_density),
                 options = LayoutDensity.entries,
                 selected = theme.density,
                 optionLabel = { density -> densityLabel(density) },
                 onSelect = { density -> onThemeChange { current -> current.copy(density = density) } },
+                leading = { SettingsRowIcon(SettingRow.Density) },
             )
-            V2SettingsDivider()
+            SettingsDivider()
             ChoiceRow(
                 label = stringResource(R.string.settings_font),
                 options = FontChoice.entries,
                 selected = theme.font,
                 optionLabel = { font -> fontLabel(font) },
                 onSelect = { font -> onThemeChange { current -> current.copy(font = font) } },
+                leading = { SettingsRowIcon(SettingRow.Font) },
             )
         }
-        V2SectionLabelRow(
+        SettingsSectionLabel(
             title = stringResource(R.string.settings_section_icons),
-            tone = V2SectionTone.Page,
-            modifier = Modifier
-                .fillMaxWidth()
-                .onPlaced { coordinates ->
+            modifier = Modifier.onPlaced { coordinates ->
                     if (initialAnchor == LauncherSettingsSection.Icons) targetY = coordinates.positionInParent().y.roundToInt()
                 },
         )
-        V2SettingsGroupCard(Modifier.fillMaxWidth()) {
+        SettingsCard {
             val selectedPack = icons.iconPackPackage
             val selectedPackMissing = selectedPack != null && iconPacks.none { pack -> pack.packageName == selectedPack }
             V2SettingsRow(
                 title = stringResource(R.string.settings_icon_pack),
                 subtitle = if (iconPacks.isEmpty()) stringResource(R.string.settings_icon_pack_empty) else null,
                 trailing = V2SettingsTrailing.None,
-                leading = { V2Icon(V2Glyphs.Widgets, V2Spacing.pageGlyph, colors.text) },
+                leading = { SettingsRowIcon(SettingRow.IconPack) },
             )
-            V2SettingsDivider()
+            SettingsDivider()
             RadioGroup {
                 RadioRow(
                     label = stringResource(R.string.settings_icon_pack_none),
@@ -419,7 +367,6 @@ internal fun SettingsAppearancePage(
                 }
             }
         }
-        Spacer(Modifier.height(V2Spacing.pageTailSection))
     }
 
     if (chooseShape) {

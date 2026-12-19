@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
+import com.vijayabaskar.nlauncher.ui.SettingRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import android.os.Build
@@ -10,7 +11,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.GestureAction
@@ -19,11 +19,8 @@ import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.system.hasLockScreenAccess
 import com.vijayabaskar.nlauncher.system.openLockScreenAccessSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
-import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
-import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
-import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.home.gestureActionLabel
 import com.vijayabaskar.nlauncher.ui.home.gestureActionsOn
 import com.vijayabaskar.nlauncher.ui.home.withGestureAction
@@ -48,7 +45,7 @@ internal fun GesturesSection(home: HomeSettings, onHomeChange: HomeChange, showT
                 description = stringResource(R.string.settings_lock_screen_access_missing),
                 onClick = { openLockScreenAccessSettings(context) },
                 needsAttention = true,
-                leading = { V2Icon(V2Glyphs.Settings, V2Spacing.pageGlyph, LauncherTheme.colors.text) },
+                leading = { SettingsRowIcon(SettingRow.LockScreenAccess) },
             )
             SettingsDivider()
         }
@@ -58,7 +55,7 @@ internal fun GesturesSection(home: HomeSettings, onHomeChange: HomeChange, showT
                 label = stringResource(gestureLabel(gesture)),
                 description = stringResource(gestureActionLabel(home.actionFor(gesture))),
                 onClick = { choosingFor = gesture },
-                leading = { V2Icon(V2Glyphs.Gestures, V2Spacing.pageGlyph, LauncherTheme.colors.text) },
+                leading = { SettingsRowIcon(gestureRow(gesture)) },
             )
         }
     }
@@ -109,6 +106,13 @@ private fun GestureActionDialog(
             }
         },
     )
+}
+
+private fun gestureRow(gesture: HomeGesture): SettingRow = when (gesture) {
+    HomeGesture.PullDown -> SettingRow.PullDown
+    HomeGesture.SwipeUp -> SettingRow.SwipeUp
+    HomeGesture.DoubleTap -> SettingRow.DoubleTap
+    HomeGesture.LongPress -> SettingRow.LongPress
 }
 
 private fun gestureLabel(gesture: HomeGesture): Int = when (gesture) {

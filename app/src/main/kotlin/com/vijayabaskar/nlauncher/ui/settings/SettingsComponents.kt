@@ -13,13 +13,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,12 +51,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.V2Dialog
 import com.vijayabaskar.nlauncher.ui.components.V2DotSliderRow
-import com.vijayabaskar.nlauncher.ui.components.V2PageHeader
-import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
-import com.vijayabaskar.nlauncher.ui.components.V2SectionTone
 import com.vijayabaskar.nlauncher.ui.components.V2SegmentedControl
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsDivider
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupCard
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
@@ -110,17 +108,7 @@ internal fun SettingsNote(text: String, modifier: Modifier = Modifier) {
     }
 }
 
-@Composable
-internal fun SettingsTopBar(title: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
-    V2PageHeader(
-        title = title,
-        onBack = onBack,
-        backDescription = stringResource(R.string.settings_back),
-        modifier = modifier.padding(start = V2Spacing.pageMargin, end = V2Spacing.pageMargin, top = V2Spacing.pageTopPadding),
-    )
-}
-
-/** A titled group of rows on one solid v2-tile card. */
+/** A titled group of rows on one card, the title a small label above it. */
 @Composable
 internal fun SettingsSection(
     title: String,
@@ -128,17 +116,18 @@ internal fun SettingsSection(
     showTitle: Boolean = true,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier = modifier.fillMaxWidth().padding(horizontal = V2Spacing.pageMargin)) {
+    Column(modifier = modifier.fillMaxWidth()) {
         if (showTitle) {
-            V2SectionLabelRow(title = title, tone = V2SectionTone.Page, modifier = Modifier.fillMaxWidth())
+            SettingsSectionLabel(title = title)
         }
-        V2SettingsGroupCard(modifier = Modifier.fillMaxWidth(), content = content)
+        SettingsCard(content = content)
     }
 }
 
+/** The cut between two rows of a card. */
 @Composable
 internal fun SettingsDivider() {
-    V2SettingsDivider()
+    SettingsRowGap()
 }
 
 /** Label and optional one-line description. Everything a row shows on its leading side. */
@@ -310,6 +299,7 @@ internal fun <T> ChoiceRow(
     optionLabel: @Composable (T) -> String,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
+    leading: (@Composable () -> Unit)? = null,
 ) {
     val labels = options.map { option -> optionLabel(option) }
     val selectedIndex = options.indexOf(selected).coerceAtLeast(0)
@@ -321,11 +311,19 @@ internal fun <T> ChoiceRow(
             .padding(horizontal = V2Spacing.pageRowPadding, vertical = V2Spacing.choiceRowPadding),
         verticalArrangement = Arrangement.spacedBy(V2Spacing.stackGap),
     ) {
-        Text(
-            text = label,
-            style = LauncherTheme.typography.title,
-            color = LauncherTheme.colors.text,
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageRowGap),
+        ) {
+            if (leading != null) {
+                Box(Modifier.size(V2Spacing.pageGlyph), contentAlignment = Alignment.Center) { leading() }
+            }
+            Text(
+                text = label,
+                style = LauncherTheme.typography.title,
+                color = LauncherTheme.colors.text,
+            )
+        }
         V2SegmentedControl(
             options = labels,
             selectedIndex = selectedIndex,
@@ -391,6 +389,46 @@ internal fun SettingsDialog(
     modifier: Modifier = Modifier,
     confirmButton: @Composable () -> Unit = {},
     dismissButton: (@Composable () -> Unit)? = null,
+    text: @Composable () -> Unit,
+) {
+    val colors = LauncherTheme.colors
+    // Its own window, so the scrim covers the whole screen: composed inline, the dialog was laid
+    // out at the end of the scrolling page with no scrim over the rows. V2Dialog handles Back and
+    // draws the scrim, but its light-theme scrim is a faint white that barely shows on the light
+    // page ground, so the window dims the page in light theme only.
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false,
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        val window = (LocalView.current.parent as? DialogWindowProvider)?.window
+        val dimAmount = if (colors.isDark) 0f else LIGHT_DIALOG_DIM
+        SideEffect { window?.setDimAmount(dimAmount) }
+        SettingsDialogPanel(
+            onDismissRequest = onDismissRequest,
+            title = title,
+            modifier = modifier,
+            confirmButton = confirmButton,
+            dismissButton = dismissButton,
+            text = text,
+        )
+    }
+}
+
+/** How much the window darkens the page behind a settings dialog in light theme. */
+private const val LIGHT_DIALOG_DIM = 0.32f
+
+@Composable
+private fun SettingsDialogPanel(
+    onDismissRequest: () -> Unit,
+    title: String,
+    modifier: Modifier,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: (@Composable () -> Unit)?,
     text: @Composable () -> Unit,
 ) {
     val colors = LauncherTheme.colors
