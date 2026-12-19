@@ -123,6 +123,23 @@ class ProviderSectionRulesTest {
     }
 
     @Test
+    fun enterSkipsASectionThatOnlyAsksForAccess() {
+        val search = CommandResult(WebSearch("Google", "zq", "https://g/?q=zq"))
+        val sections = listOf(
+            ResultSection(ResultSectionKind.Contacts, listOf(AccessResult(SearchProviderId.Contacts, RequiredAccess.Contacts))),
+            ResultSection(ResultSectionKind.Web, listOf(search)),
+        )
+        assertEquals(listOf(search), enterCandidates(sections))
+    }
+
+    @Test
+    fun enterTakesTheFirstSectionsRowsWhenThereIsSomethingToOpen() {
+        val sections = listOf(ResultSection(ResultSectionKind.Results, listOf(maya)), ResultSection(ResultSectionKind.Contacts, listOf(mark)))
+        assertEquals(listOf(maya), enterCandidates(sections))
+        assertEquals(emptyList<LauncherResult>(), enterCandidates(emptyList()))
+    }
+
+    @Test
     fun everyProviderHasASectionTheTypedListDraws() {
         val drawn = ResultSectionKind.entries.toSet() - BrowseKinds
         assertTrue(SearchProviderId.entries.all { id -> sectionKindFor(id) in drawn })

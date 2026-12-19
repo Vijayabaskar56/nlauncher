@@ -29,7 +29,7 @@ internal fun rememberAccessRequester(): (RequiredAccess) -> Unit {
     val permissions = remember(context) { Permissions.getInstance(context) }
     var asking by rememberSaveable { mutableStateOf<RequiredAccess?>(null) }
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        asking?.let(permissions::onAsked)
+        asking?.let { access -> permissions.onAsked(access, activity) }
         asking = null
     }
     LifecycleResumeEffect(permissions) {

@@ -39,3 +39,14 @@ fun sectionsAnswerQuery(query: String, sections: List<ResultSection>): Boolean =
  * the user scrolled stays where they left it when rows load or icons resize it.
  */
 fun shouldKeepScrollAnchor(position: Int, previousAnchor: Int): Boolean = position == previousAnchor
+
+/**
+ * The rows Enter and the top-hit highlight choose from: those of the first section with something
+ * to open. A row that asks for access is never opened by Enter, so a section holding only that
+ * hands Enter on to the next one, such as the web search.
+ */
+fun enterCandidates(sections: List<ResultSection>): List<LauncherResult> =
+    sections.asSequence()
+        .map { section -> section.results.filterNot { result -> result is AccessResult } }
+        .firstOrNull { results -> results.isNotEmpty() }
+        .orEmpty()

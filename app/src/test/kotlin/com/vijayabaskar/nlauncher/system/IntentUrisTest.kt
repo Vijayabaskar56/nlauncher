@@ -32,6 +32,11 @@ class IntentUrisTest {
 
     @Test
     fun aPointWithoutALabelIsPinnedBare() {
-        assertEquals("geo:1.0,2.0?q=1.0,2.0", geoUri("", latitude = 1.0, longitude = 2.0))
+        assertEquals("geo:1,2?q=1,2", geoUri("", latitude = 1.0, longitude = 2.0))
+    }
+
+    @Test
+    fun aPointNearZeroIsWrittenInPlainDecimals() {
+        assertEquals("geo:51.4779,-0.0005?q=51.4779,-0.0005", geoUri("", latitude = 51.4779, longitude = -0.0005))
     }
 }

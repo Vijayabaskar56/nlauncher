@@ -8,22 +8,28 @@ import org.junit.Test
 class PermissionRulesTest {
     @Test
     fun theFirstTapShowsTheSystemDialog() {
-        assertEquals(AccessAskStep.Request, accessAskStep(granted = false, askedBefore = false, showRationale = false))
+        assertEquals(AccessAskStep.Request, accessAskStep(granted = false, rationaleSeenBefore = false, showRationale = false))
     }
 
     @Test
     fun afterOneRefusalTheDialogIsShownAgain() {
-        assertEquals(AccessAskStep.Request, accessAskStep(granted = false, askedBefore = true, showRationale = true))
+        assertEquals(AccessAskStep.Request, accessAskStep(granted = false, rationaleSeenBefore = true, showRationale = true))
     }
 
     @Test
     fun afterTheLastRefusalTheTapOpensAppSettings() {
-        assertEquals(AccessAskStep.OpenSettings, accessAskStep(granted = false, askedBefore = true, showRationale = false))
+        assertEquals(AccessAskStep.OpenSettings, accessAskStep(granted = false, rationaleSeenBefore = true, showRationale = false))
+    }
+
+    @Test
+    fun aDialogDismissedWithoutAnAnswerIsShownAgain() {
+        // Dismissing never turns the rationale on, so nothing says the dialog is gone.
+        assertEquals(AccessAskStep.Request, accessAskStep(granted = false, rationaleSeenBefore = false, showRationale = false))
     }
 
     @Test
     fun accessGrantedElsewhereIsOnlyRefreshed() {
-        assertEquals(AccessAskStep.Refresh, accessAskStep(granted = true, askedBefore = true, showRationale = false))
+        assertEquals(AccessAskStep.Refresh, accessAskStep(granted = true, rationaleSeenBefore = true, showRationale = false))
     }
 
     @Test

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -182,12 +183,7 @@ fun LauncherScreen(
         { result -> if (result is AccessResult) requestAccess(result.access) else onLaunch(result) }
     }
     val listMode = searchListMode(query, sections)
-    // Enter never asks for a permission: an access row only answers a tap.
-    val topResults = if (sectionsAnswerQuery(query, sections)) {
-        sections.firstOrNull()?.results.orEmpty().filterNot { result -> result is AccessResult }
-    } else {
-        emptyList()
-    }
+    val topResults = if (sectionsAnswerQuery(query, sections)) enterCandidates(sections) else emptyList()
     val launchTarget = launchTarget(topResults)
     val highlighted = highlightedResult(query, topResults)
     val searchLabel = stringResource(R.string.launcher_search_label)
@@ -702,6 +698,8 @@ internal fun ProductionRowIcon(
                     key = Pair(result.id, iconStyleKey),
                     size = AppIconSize,
                     load = { sizePx -> icons.load(result, sizePx) },
+                    // A loader hands back a square picture; the row crops it to its round plate.
+                    modifier = Modifier.clip(CircleShape),
                     cached = { sizePx -> icons.cached(result, sizePx) },
                     placeholder = { Box(Modifier.size(AppIconSize), contentAlignment = Alignment.Center) { V2Icon(glyph, V2Spacing.leadingGlyph, colors.text) } },
                 )

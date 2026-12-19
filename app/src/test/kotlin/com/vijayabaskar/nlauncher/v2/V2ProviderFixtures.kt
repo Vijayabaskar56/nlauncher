@@ -59,8 +59,27 @@ private val maps = AppResult(
 
 private val mapsIcon = appIcon(0xFF34A853.toInt())
 
+/** A square "photo" with a corner mark, so the row's round crop shows. */
+private val photo: ImageBitmap = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888).also { bitmap ->
+    val canvas = Canvas(bitmap)
+    canvas.drawColor(0xFFB07A57.toInt())
+    canvas.drawCircle(24f, 20f, 9f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF2D6C2.toInt() })
+    canvas.drawRect(0f, 34f, 48f, 48f, Paint().apply { color = 0xFF3B4A6B.toInt() })
+}.asImageBitmap()
+
+private val withPhoto = ContactResult(
+    ContactItem(lookupKey = "k2", lookupUri = "content://contacts/k2", name = "Marco Rossi", emails = listOf("marco@example.com"), photoUri = "content://contacts/k2/photo"),
+    titleHighlights = listOf(0..1),
+)
+
 private val icons = RowIcons(
-    cached = { result, _ -> if (result.id == maps.id) mapsIcon else null },
+    cached = { result, _ ->
+        when (result.id) {
+            maps.id -> mapsIcon
+            withPhoto.id -> photo
+            else -> null
+        }
+    },
     lastShown = { null },
     load = { _, _ -> null },
 )
@@ -107,7 +126,7 @@ fun SearchLocalProvidersFixture() = ProviderSearch(
     sections = listOf(
         ResultSection(ResultSectionKind.Results, listOf(maps)),
         ResultSection(ResultSectionKind.QuickActions, listOf(call, alarm)),
-        ResultSection(ResultSectionKind.Contacts, listOf(contact)),
+        ResultSection(ResultSectionKind.Contacts, listOf(contact, withPhoto)),
         ResultSection(ResultSectionKind.Events, listOf(event)),
         ResultSection(ResultSectionKind.Files, listOf(file)),
     ),

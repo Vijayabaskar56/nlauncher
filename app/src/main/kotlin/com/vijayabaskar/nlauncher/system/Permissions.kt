@@ -12,8 +12,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** Holds whether the launcher was ever refused each access; only this device needs it, and backups skip `shared_prefs/`. */
-private const val ASKED_PREFERENCES = "access_asked"
+/** Holds whether Android ever asked the launcher to explain each access; only this device needs it, and backups skip `shared_prefs/`. */
+private const val RATIONALE_PREFERENCES = "access_rationale_seen"
 
 /**
  * Which runtime permissions the user has granted, for search providers and their settings rows.
@@ -24,7 +24,7 @@ private const val ASKED_PREFERENCES = "access_asked"
  */
 class Permissions private constructor(context: Context) {
     private val appContext = context.applicationContext
-    private val asked = appContext.getSharedPreferences(ASKED_PREFERENCES, Context.MODE_PRIVATE)
+    private val rationaleSeen = appContext.getSharedPreferences(RATIONALE_PREFERENCES, Context.MODE_PRIVATE)
     private val grantedState = MutableStateFlow(readGranted())
 
     val granted: StateFlow<Set<RequiredAccess>> = grantedState.asStateFlow()
@@ -36,22 +36,20 @@ class Permissions private constructor(context: Context) {
     }
 
     /** What a tap on "Allow" for [access] should do from [activity]. */
-    fun askStep(access: RequiredAccess, activity: Activity?): AccessAskStep {
-        val permissions = permissionsFor(access)
-        val showRationale = activity != null &&
-            permissions.any { permission -> ActivityCompat.shouldShowRequestPermissionRationale(activity, permission) }
-        return accessAskStep(
-            granted = isGranted(access),
-            askedBefore = asked.getBoolean(access.name, false),
-            showRationale = showRationale,
-        )
-    }
+    fun askStep(access: RequiredAccess, activity: Activity?): AccessAskStep = accessAskStep(
+        granted = isGranted(access),
+        rationaleSeenBefore = rationaleSeen.getBoolean(access.name, false),
+        showRationale = showsRationale(access, activity),
+    )
 
     /** Call when the system dialog for [access] closes, whatever the user chose. */
-    fun onAsked(access: RequiredAccess) {
-        asked.edit { putBoolean(access.name, true) }
+    fun onAsked(access: RequiredAccess, activity: Activity?) {
+        if (showsRationale(access, activity)) rationaleSeen.edit { putBoolean(access.name, true) }
         refresh()
     }
+
+    private fun showsRationale(access: RequiredAccess, activity: Activity?): Boolean = activity != null &&
+        permissionsFor(access).any { permission -> ActivityCompat.shouldShowRequestPermissionRationale(activity, permission) }
 
     private fun isGranted(access: RequiredAccess): Boolean = permissionsFor(access).any { permission ->
         ContextCompat.checkSelfPermission(appContext, permission) == PackageManager.PERMISSION_GRANTED

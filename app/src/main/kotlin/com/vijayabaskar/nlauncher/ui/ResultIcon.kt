@@ -3,6 +3,7 @@ package com.vijayabaskar.nlauncher.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -34,7 +35,8 @@ internal fun ResultIcon(
                 key = Pair(result.id, iconStyleKey),
                 size = size,
                 load = { sizePx -> icons.load(result, sizePx) },
-                modifier = modifier,
+                // A loader hands back a square picture; the row crops it to a circle.
+                modifier = modifier.clip(CircleShape),
                 cached = { sizePx -> icons.cached(result, sizePx) },
                 placeholder = { GlyphIcon(glyph = providerGlyph(result), size = size) },
             )

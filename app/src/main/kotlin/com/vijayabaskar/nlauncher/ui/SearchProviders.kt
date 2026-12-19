@@ -23,7 +23,10 @@ internal class ProviderRegistration(
  */
 internal val providerRegistry: List<ProviderRegistration> = listOf()
 
-/** Draws pictures for one kind of provider row, such as contact photos. */
+/**
+ * Draws pictures for one kind of provider row, such as contact photos. Return the picture square
+ * and uncropped, at [load]'s size; the row crops it to its round plate.
+ */
 internal interface ResultImageLoader {
     suspend fun load(result: ProviderResult, sizePx: Int): ImageBitmap?
 

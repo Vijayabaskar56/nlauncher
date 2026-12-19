@@ -24,10 +24,13 @@ fun mailtoUri(address: String): String = "mailto:" + encode(address.trim()).repl
  */
 fun geoUri(label: String, latitude: Double? = null, longitude: Double? = null): String {
     if (latitude == null || longitude == null) return "geo:0,0?q=" + encode(label.trim())
-    val point = "$latitude,$longitude"
+    val point = "${plainDecimal(latitude)},${plainDecimal(longitude)}"
     val pin = if (label.isBlank()) point else "$point(${encode(label.trim())})"
     return "geo:$point?q=$pin"
 }
+
+/** `0.0005`, never `5.0E-4`, which maps apps do not read. */
+private fun plainDecimal(value: Double): String = value.toBigDecimal().stripTrailingZeros().toPlainString()
 
 // URLEncoder writes a space as `+`, which a URI path reads literally; `%20` reads the same everywhere.
 private fun encode(text: String): String = URLEncoder.encode(text, "UTF-8").replace("+", "%20")

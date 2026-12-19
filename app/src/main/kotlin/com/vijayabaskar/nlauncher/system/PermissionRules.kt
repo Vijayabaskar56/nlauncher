@@ -17,14 +17,15 @@ enum class AccessAskStep {
 }
 
 /**
- * Android stops showing its dialog after the user refuses twice, or once with "don't ask again".
- * It never says so directly: a request then returns refused at once. After one refusal it asks the
- * app to explain ([showRationale] is true), and after the last one it stops asking, so having
- * asked before and no longer being asked to explain means the dialog is gone for good.
+ * Android stops showing its dialog after the user refuses a second time. It never says so
+ * directly: a request then returns refused at once. After the first refusal it asks the app to
+ * explain ([showRationale] turns true), and after the last one it stops, so a rationale seen once
+ * and gone now means the dialog is gone for good. A dialog dismissed without an answer never
+ * turns the rationale on, so the next tap shows the dialog again rather than sending the user away.
  */
-fun accessAskStep(granted: Boolean, askedBefore: Boolean, showRationale: Boolean): AccessAskStep = when {
+fun accessAskStep(granted: Boolean, rationaleSeenBefore: Boolean, showRationale: Boolean): AccessAskStep = when {
     granted -> AccessAskStep.Refresh
-    askedBefore && !showRationale -> AccessAskStep.OpenSettings
+    rationaleSeenBefore && !showRationale -> AccessAskStep.OpenSettings
     else -> AccessAskStep.Request
 }
 
