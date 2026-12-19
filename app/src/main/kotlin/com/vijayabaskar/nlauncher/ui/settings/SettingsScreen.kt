@@ -275,7 +275,6 @@ fun SettingsScreen(
     }
     val mainSummary = SettingsMainSummary(
         widgetsSubtitle = widgetsSubtitle,
-        backupSubtitle = stringResource(R.string.settings_subtitle_backup),
         versionLabel = versionLabel,
     )
 

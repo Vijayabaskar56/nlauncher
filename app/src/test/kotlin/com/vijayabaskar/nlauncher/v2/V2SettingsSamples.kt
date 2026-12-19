@@ -62,7 +62,6 @@ fun V2SettingsMainSample() {
                 SettingsMainPage(
                     summary = SettingsMainSummary(
                         widgetsSubtitle = "12 active on 3 pages",
-                        backupSubtitle = "Last saved yesterday",
                         versionLabel = "1.0",
                     ),
                     hiddenAppCount = 0,
@@ -148,7 +147,6 @@ private fun V2SettingsProductionMain(dark: Boolean) {
         SettingsMainPage(
             summary = SettingsMainSummary(
                 widgetsSubtitle = androidx.compose.ui.res.stringResource(com.vijayabaskar.nlauncher.R.string.settings_widgets_summary_none),
-                backupSubtitle = androidx.compose.ui.res.stringResource(com.vijayabaskar.nlauncher.R.string.settings_subtitle_backup),
                 versionLabel = "1.0",
             ),
             hiddenAppCount = 0,

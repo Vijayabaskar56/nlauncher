@@ -28,15 +28,9 @@ import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
+import com.vijayabaskar.nlauncher.ui.SettingRow
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
-import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2HomePreviewCard
-import com.vijayabaskar.nlauncher.ui.components.V2Icon
-import com.vijayabaskar.nlauncher.ui.components.V2PageHeader
-import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
-import com.vijayabaskar.nlauncher.ui.components.V2SectionTone
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsDivider
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupCard
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import kotlinx.coroutines.launch
@@ -84,38 +78,28 @@ internal fun SettingsHomeScreenPage(
         }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(scrollState)
-            .padding(start = V2Spacing.pageMargin, end = V2Spacing.pageMargin, top = V2Spacing.pageTopPadding),
+    SettingsScrollPage(
+        title = stringResource(R.string.settings_title_home_screen),
+        onBack = onBack,
+        modifier = modifier,
+        scrollState = scrollState,
     ) {
-        V2PageHeader(
-            title = stringResource(R.string.settings_title_home_screen),
-            onBack = onBack,
-            backDescription = stringResource(R.string.settings_back),
-        )
-        Spacer(Modifier.height(V2Spacing.pageMainTitleGap))
         V2HomePreviewCard(
             kicker = stringResource(R.string.settings_home_preview_page, 1, home.pageCount.coerceAtLeast(1)),
             description = stringResource(R.string.settings_home_preview_description),
             modifier = Modifier.fillMaxWidth(),
         )
-        V2SectionLabelRow(
-            title = stringResource(R.string.settings_page_layout),
-            tone = V2SectionTone.Page,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        V2SettingsGroupCard(Modifier.fillMaxWidth()) {
+        SettingsSectionLabel(title = stringResource(R.string.settings_page_layout))
+        SettingsCard {
             V2SettingsRow(
                 title = stringResource(R.string.settings_home_grid),
                 subtitle = stringResource(R.string.settings_subtitle_home_grid),
                 trailing = V2SettingsTrailing.Value,
                 value = stringResource(R.string.settings_home_grid_value, layout.columns, layout.rows),
-                leading = { V2Icon(V2Glyphs.Grid, V2Spacing.pageGlyph, colors.text) },
+                leading = { SettingsRowIcon(SettingRow.HomeGrid) },
                 onClick = { scope.launch { layoutAnchor?.let { scrollState.animateScrollTo(it) } } },
             )
-            V2SettingsDivider()
+            SettingsDivider()
             SwitchRow(
                 label = stringResource(R.string.settings_home_app_labels),
                 description = stringResource(R.string.settings_subtitle_app_labels),
@@ -123,49 +107,45 @@ internal fun SettingsHomeScreenPage(
                 onCheckedChange = { isOn ->
                     onHomeChange { current -> current.copy(layout = current.layout.copy(showLabels = isOn)) }
                 },
-                leading = { V2Icon(V2Glyphs.Labels, V2Spacing.pageGlyph, colors.text) },
+                leading = { SettingsRowIcon(SettingRow.AppLabels) },
             )
         }
-        V2SectionLabelRow(
+        SettingsSectionLabel(
             title = stringResource(R.string.settings_section_home),
-            tone = V2SectionTone.Page,
-            modifier = Modifier
-                .fillMaxWidth()
-                .onPlaced { coordinates -> clockAnchor = coordinates.positionInParent().y.roundToInt() },
+            modifier = Modifier.onPlaced { coordinates -> clockAnchor = coordinates.positionInParent().y.roundToInt() },
         )
-        V2SettingsGroupCard(Modifier.fillMaxWidth()) {
+        SettingsCard {
             SwitchRow(
                 label = stringResource(R.string.settings_home_clock),
                 description = stringResource(R.string.settings_home_clock_description),
                 checked = home.showClock,
                 onCheckedChange = { isOn -> onHomeChange { current -> current.copy(showClock = isOn) } },
-                leading = { V2Icon(V2Glyphs.Timer, V2Spacing.pageGlyph, colors.text) },
+                leading = { SettingsRowIcon(SettingRow.Clock) },
             )
         }
-        V2SectionLabelRow(
+        SettingsSectionLabel(
             title = stringResource(R.string.settings_section_home_layout),
-            tone = V2SectionTone.Page,
-            modifier = Modifier
-                .fillMaxWidth()
-                .onPlaced { coordinates -> layoutAnchor = coordinates.positionInParent().y.roundToInt() },
+            modifier = Modifier.onPlaced { coordinates -> layoutAnchor = coordinates.positionInParent().y.roundToInt() },
         )
-        V2SettingsGroupCard(Modifier.fillMaxWidth()) {
+        SettingsCard {
             ChoiceRow(
                 label = stringResource(R.string.settings_home_columns),
                 options = ColumnChoices,
                 selected = layout.columns,
                 optionLabel = { columns -> columns.toString() },
                 onSelect = { columns -> changeGrid(GridChange.Columns(columns)) },
+                leading = { SettingsRowIcon(SettingRow.Columns) },
             )
-            V2SettingsDivider()
+            SettingsDivider()
             ChoiceRow(
                 label = stringResource(R.string.settings_home_rows),
                 options = RowChoices,
                 selected = layout.rows,
                 optionLabel = { rows -> rows.toString() },
                 onSelect = { rows -> changeGrid(GridChange.Rows(rows)) },
+                leading = { SettingsRowIcon(SettingRow.Rows) },
             )
-            V2SettingsDivider()
+            SettingsDivider()
             SliderRow(
                 label = stringResource(R.string.settings_home_icon_size),
                 value = layout.iconScalePercent.toFloat(),
@@ -182,11 +162,10 @@ internal fun SettingsHomeScreenPage(
                         }
                     }
                 },
-                leading = { V2Icon(V2Glyphs.Grid, V2Spacing.pageGlyph, colors.text) },
+                leading = { SettingsRowIcon(SettingRow.IconSize) },
             )
         }
         Spacer(Modifier.height(V2Spacing.pageTailHome))
-        Spacer(Modifier.height(V2Spacing.pageTailSection))
     }
 
     if (showNoRoom) {

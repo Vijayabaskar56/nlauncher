@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
+import com.vijayabaskar.nlauncher.ui.SettingRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -42,8 +43,6 @@ import com.vijayabaskar.nlauncher.settings.parseHexColor
 import com.vijayabaskar.nlauncher.settings.withColor
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
-import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
-import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.V2TextField
@@ -81,15 +80,15 @@ internal fun PaletteEditorPage(
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val colors = LauncherTheme.colors
 
+    val scrollState = rememberScrollState()
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState()),
+            .settingsFadingEdges(scrollState)
+            .verticalScroll(scrollState)
+            .padding(horizontal = V2Spacing.pageMargin),
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = V2Spacing.pageMargin),
-            verticalArrangement = Arrangement.spacedBy(V2Spacing.pageGroupGap),
-        ) {
+        Column(verticalArrangement = Arrangement.spacedBy(V2Spacing.pageGroupGap)) {
             PalettePreviewPanel(colors = palette.colors)
             PaletteNameField(paletteId = palette.id, name = palette.name, onRename = onRename)
         }
@@ -98,7 +97,7 @@ internal fun PaletteEditorPage(
             val appearance = stringResource(
                 if (palette.isDark) R.string.settings_custom_palette_for_dark else R.string.settings_custom_palette_for_light,
             )
-            val leading: @Composable () -> Unit = { V2Icon(V2Glyphs.Palette, V2Spacing.pageGlyph, colors.text) }
+            val leading: @Composable () -> Unit = { SettingsRowIcon(SettingRow.UsePalette) }
             if (isInUse) {
                 V2SettingsRow(
                     title = appearance,
@@ -133,7 +132,7 @@ internal fun PaletteEditorPage(
                 description = stringResource(R.string.settings_palette_editor_share_description),
                 onClick = onShare,
                 showChevron = false,
-                leading = { V2Icon(V2Glyphs.Copy, V2Spacing.pageGlyph, colors.text) },
+                leading = { SettingsRowIcon(SettingRow.SharePalette) },
             )
             SettingsDivider()
             NavigationRow(
@@ -141,7 +140,7 @@ internal fun PaletteEditorPage(
                 onClick = { confirmDelete = true },
                 showChevron = false,
                 labelColor = colors.accent,
-                leading = { V2Icon(V2Glyphs.Remove, V2Spacing.pageGlyph, colors.accent) },
+                leading = { SettingsRowIcon(SettingRow.DeletePalette, colors.accent) },
             )
         }
         Spacer(modifier = Modifier.height(V2Spacing.pageTailSection))
@@ -228,10 +227,12 @@ internal fun ColorEditorPage(
         palette.colors.withColor(role, workingArgb)
     }
 
+    val scrollState = rememberScrollState()
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
+            .settingsFadingEdges(scrollState)
+            .verticalScroll(scrollState)
             .padding(horizontal = V2Spacing.pageMargin),
         verticalArrangement = Arrangement.spacedBy(V2Spacing.pageGroupGap),
     ) {

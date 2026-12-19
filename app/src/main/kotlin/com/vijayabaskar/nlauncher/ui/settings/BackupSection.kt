@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
+import com.vijayabaskar.nlauncher.ui.SettingRow
 import android.content.res.Resources
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -26,8 +27,6 @@ import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
-import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
-import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -47,7 +46,7 @@ internal fun BackupSection(backup: BackupUi, showTitle: Boolean = true) {
             description = stringResource(R.string.backup_save_description),
             enabled = !backup.isBusy,
             onClick = backup.onSave,
-            leading = { V2Icon(V2Glyphs.Cloud, V2Spacing.pageGlyph, LauncherTheme.colors.text) },
+            leading = { SettingsRowIcon(SettingRow.SaveBackup) },
         )
         SettingsDivider()
         BackupActionRow(
@@ -55,7 +54,7 @@ internal fun BackupSection(backup: BackupUi, showTitle: Boolean = true) {
             description = stringResource(R.string.backup_restore_description),
             enabled = !backup.isBusy,
             onClick = backup.onRestore,
-            leading = { V2Icon(V2Glyphs.Cloud, V2Spacing.pageGlyph, LauncherTheme.colors.text) },
+            leading = { SettingsRowIcon(SettingRow.RestoreBackup) },
         )
         SettingsDivider()
         SettingsNote(stringResource(R.string.backup_not_saved_note))

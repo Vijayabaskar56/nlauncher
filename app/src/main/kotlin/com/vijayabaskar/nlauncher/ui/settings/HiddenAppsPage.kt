@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.Text
@@ -40,8 +41,6 @@ import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.AsyncIcon
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsDivider
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupCard
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 
 /**
@@ -99,7 +98,8 @@ internal fun <T> HiddenAppsList(
     val disabled = rememberAnimationsDisabled()
     // Lazy, so a phone with many hidden apps loads only the icons on screen. Each row clips its own
     // part of the card, since a lazy list cannot wrap its rows in one clipped column.
-    LazyColumn(modifier = modifier.fillMaxWidth()) {
+    val listState = rememberLazyListState()
+    LazyColumn(state = listState, modifier = modifier.fillMaxWidth().settingsFadingEdges(listState)) {
         if (items.isEmpty()) {
             item(key = "empty") {
                 val visible = remember { MutableTransitionState(false).apply { targetState = true } }
@@ -116,7 +116,7 @@ internal fun <T> HiddenAppsList(
                     },
                 ) {
                     Box(modifier = Modifier.fillMaxWidth().padding(horizontal = V2Spacing.pageMargin)) {
-                        V2SettingsGroupCard(Modifier.fillMaxWidth()) {
+                        SettingsCard {
                             SettingsNote(stringResource(R.string.hidden_apps_empty))
                         }
                     }
@@ -168,9 +168,7 @@ private fun HiddenAppItem(
             .background(LauncherTheme.colors.tile),
     ) {
         if (!isFirst) {
-            V2SettingsDivider(
-                startIndent = V2Spacing.pageRowPadding + V2Spacing.leadingPlate + V2Spacing.pageRowGap,
-            )
+            SettingsRowGap()
         }
         HiddenAppRow(label = label, icon = icon, onUnhide = unhide)
     }
