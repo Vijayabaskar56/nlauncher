@@ -44,7 +44,9 @@ sealed interface ProviderOutput<out T> {
 
 /**
  * One source of search results. [search] runs off the main thread and is cancelled when the
- * query changes, so it must stop at the next suspension point and hold no lock across one.
+ * query changes, so it must stop at the next suspension point and hold no lock across one. A
+ * blocking read (a content resolver, a socket) belongs in `withContext(Dispatchers.IO)`.
+ * Register a provider in `ui/SearchProviders.kt`; [providerAnswers] runs every registered one.
  * It is only called with a non-blank query, while the provider is switched on and has its access.
  * A throw counts as no results for that query; it never takes the rest of the list down.
  */

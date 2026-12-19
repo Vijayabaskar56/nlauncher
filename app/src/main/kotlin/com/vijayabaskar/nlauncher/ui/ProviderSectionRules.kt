@@ -1,0 +1,71 @@
+package com.vijayabaskar.nlauncher.ui
+
+import com.vijayabaskar.nlauncher.search.ProviderOutput
+import com.vijayabaskar.nlauncher.search.ProviderState
+import com.vijayabaskar.nlauncher.search.SearchProviderId
+import com.vijayabaskar.nlauncher.search.UsageHistory
+import com.vijayabaskar.nlauncher.search.search
+
+/** The section a provider's results go in. Currency rates feed a conversion, which is an answer. */
+internal fun sectionKindFor(id: SearchProviderId): ResultSectionKind = when (id) {
+    SearchProviderId.Contacts -> ResultSectionKind.Contacts
+    SearchProviderId.Calendar -> ResultSectionKind.Events
+    SearchProviderId.Files -> ResultSectionKind.Files
+    SearchProviderId.QuickActions -> ResultSectionKind.QuickActions
+    SearchProviderId.Wikipedia -> ResultSectionKind.Articles
+    SearchProviderId.Websites -> ResultSectionKind.Websites
+    SearchProviderId.Currency -> ResultSectionKind.Answer
+    SearchProviderId.Places -> ResultSectionKind.Places
+}
+
+/**
+ * The sections the providers add for [query], in list order. A provider waiting for access gets
+ * one row that asks for it, once per access; one that is ready gets what it found, ranked with the
+ * usage history when it handed back candidates. Results the user hid ([hiddenKeys], as
+ * `ResultKey.serialized`) are left out. A blank query gets none.
+ */
+internal fun providerSections(
+    query: String,
+    states: Map<SearchProviderId, ProviderState>,
+    answers: Map<SearchProviderId, ProviderOutput<LauncherResult>>,
+    usage: UsageHistory,
+    hiddenKeys: Set<String>,
+    nowMs: Long,
+): List<ResultSection> {
+    if (query.isBlank()) return emptyList()
+    val byKind = LinkedHashMap<ResultSectionKind, MutableList<LauncherResult>>()
+    val askedAccess = HashSet<Any>()
+    for ((id, state) in states) {
+        val rows = when (state) {
+            is ProviderState.NeedsAccess -> if (askedAccess.add(state.access)) listOf(AccessResult(id, state.access)) else emptyList()
+            ProviderState.Ready -> answers[id]?.let { output -> output.rows(query, usage, nowMs) }.orEmpty()
+            ProviderState.Off, ProviderState.NeedsOnline -> emptyList()
+        }
+        val shown = rows.filterNot { row -> row.resultKey?.serialized in hiddenKeys }
+        if (shown.isNotEmpty()) byKind.getOrPut(sectionKindFor(id)) { ArrayList() }.addAll(shown)
+    }
+    return byKind.entries
+        .sortedBy { (kind, _) -> kind.ordinal }
+        .map { (kind, rows) -> ResultSection(kind, rows.distinctBy(LauncherResult::id)) }
+}
+
+private fun ProviderOutput<LauncherResult>.rows(query: String, usage: UsageHistory, nowMs: Long): List<LauncherResult> = when (this) {
+    is ProviderOutput.Ranked -> items
+    is ProviderOutput.Candidates -> search(candidates, query, usage, nowMs).map { match ->
+        (match.item as? ProviderResult)?.highlighted(match.labelHighlights) ?: match.item
+    }
+}
+
+/**
+ * [base], the apps, shortcuts, settings and commands, with [extra] from the providers slotted in by
+ * section order. A calculator answer in [base] keeps its place over a provider's; while [base] is
+ * still the browse view of a blank field, providers add nothing.
+ */
+internal fun mergeProviderSections(base: List<ResultSection>, extra: List<ResultSection>): List<ResultSection> {
+    if (extra.isEmpty()) return base
+    if (base.any { section -> section.kind in BrowseKinds }) return base
+    val baseKinds = base.mapTo(HashSet()) { section -> section.kind }
+    val added = extra.filterNot { section -> section.kind == ResultSectionKind.Answer && ResultSectionKind.Answer in baseKinds }
+    // Stable, so two sections of one kind keep base first.
+    return (base + added).sortedBy { section -> section.kind.ordinal }
+}

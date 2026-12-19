@@ -3,7 +3,8 @@ package com.vijayabaskar.nlauncher.ui
 /** What the Search list draws: the browse view (favourites, recents, every app) or the matches. */
 enum class SearchListMode { Browse, Matches }
 
-private val BrowseKinds = setOf(
+/** The sections of a blank field's browse view. */
+internal val BrowseKinds = setOf(
     ResultSectionKind.Favorites,
     ResultSectionKind.Recent,
     ResultSectionKind.Suggested,

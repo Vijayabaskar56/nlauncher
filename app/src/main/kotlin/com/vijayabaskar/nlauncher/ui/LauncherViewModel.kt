@@ -30,7 +30,11 @@ import com.vijayabaskar.nlauncher.homegrid.HomeResult
 import com.vijayabaskar.nlauncher.icons.IconPack
 import com.vijayabaskar.nlauncher.icons.IconStyle
 import com.vijayabaskar.nlauncher.icons.LauncherIconSource
+import com.vijayabaskar.nlauncher.search.ProviderRequest
+import com.vijayabaskar.nlauncher.search.ProviderState
 import com.vijayabaskar.nlauncher.search.SearchCandidate
+import com.vijayabaskar.nlauncher.search.providerAnswers
+import com.vijayabaskar.nlauncher.search.providerState
 import com.vijayabaskar.nlauncher.search.UsageHistory
 import com.vijayabaskar.nlauncher.search.mostUsed
 import com.vijayabaskar.nlauncher.search.recent
@@ -47,6 +51,7 @@ import com.vijayabaskar.nlauncher.settings.SettingsRepository
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.settingsearch.SettingTarget
 import com.vijayabaskar.nlauncher.settingsearch.SettingsCatalog
+import com.vijayabaskar.nlauncher.system.Permissions
 import com.vijayabaskar.nlauncher.system.SystemActions
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.theme.metricsFor
@@ -112,6 +117,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val usageRepository: UsageRepository = DataStoreUsageRepository.getInstance(application)
     private val settingsCatalog = SettingsCatalog(application)
     private val systemActions = SystemActions(application)
+    private val permissions = Permissions.getInstance(application)
+
+    /** Every source besides apps, shortcuts and settings; see `ui/SearchProviders.kt`. */
+    private val providers = providerRegistry.map { registration -> registration.create(application) }
+    private val resultImages = resultImageLoaders(application)
 
     // These listen for package changes until closed, so they live exactly as long as this view model.
     private val iconSource = LauncherIconSource(application)
@@ -252,8 +262,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         searchCandidates(visibleApps, shortcuts, marks.tags)
     }
 
-    /** The list, top to bottom: favourites, recents, suggestions and every app while nothing is typed, then the matches. */
-    val sections: StateFlow<List<ResultSection>> =
+    /** Apps, shortcuts, settings and commands: favourites, recents, suggestions and every app while nothing is typed, then the matches. */
+    private val baseSections =
         combine(
             apps,
             appMarks,
@@ -268,6 +278,39 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             } else {
                 matchSections(searchable, historyInUse, currentQuery, preferences.engine)
             }
+        }
+
+    /** Where each registered provider stands, in registry order: off, waiting for online or access, or ready. */
+    private val providerStates = combine(settings, permissions.granted) { currentSettings, granted ->
+        val current = currentSettings ?: LauncherSettings()
+        providers.associate { provider ->
+            provider.id to providerState(provider.id, current.isProviderEnabled(provider.id), current.onlineResults, granted)
+        }
+    }.distinctUntilChanged()
+
+    /** What the ready providers found for the current query; a keystroke cancels searches still running. */
+    private val providerFindings = providerAnswers(
+        combine(snapshotFlow { query }, providerStates) { currentQuery, states ->
+            ProviderRequest(currentQuery, providers.filter { provider -> states[provider.id] == ProviderState.Ready })
+        }.distinctUntilChanged(),
+    )
+
+    private val hiddenResults = settings
+        .map { currentSettings -> currentSettings?.hiddenResults.orEmpty() }
+        .distinctUntilChanged()
+
+    /** The list, top to bottom: [baseSections], with what the providers found slotted in after the matches. */
+    val sections: StateFlow<List<ResultSection>> =
+        combine(
+            baseSections,
+            providerFindings,
+            providerStates,
+            combine(usage.filterNotNull(), searchPreferences) { history, preferences -> effectiveUsage(history, preferences.learnFromUsage) },
+            combine(snapshotFlow { query }, hiddenResults) { currentQuery, hidden -> currentQuery to hidden },
+        ) { base, findings, states, historyInUse, queryAndHidden ->
+            val (currentQuery, hidden) = queryAndHidden
+            val extra = providerSections(currentQuery, states, findings, historyInUse, hidden, nowMs = System.currentTimeMillis())
+            mergeProviderSections(base, extra)
         }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), emptyList())
@@ -461,6 +504,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             is CommandResult -> {
                 run(result.command)
                 return
+            }
+            // The Search screen asks for access itself (rememberAccessRequester); there is nothing to open.
+            is AccessResult -> return
+            is ProviderResult -> {
+                // When nothing opened it, SystemActions has already told the user why.
+                if (!systemActions.open(result) || !result.remembersPick) return
+                true
             }
         }
         if (!launched) {
@@ -662,21 +712,23 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     suspend fun loadRowIcon(result: LauncherResult, sizePx: Int, style: IconStyle): ImageBitmap? = when (result) {
         is AppResult -> loadIcon(result.app, sizePx, style)
         is ShortcutResult -> shortcutRepository.loadIcon(result.shortcut, sizePx)
-        is SettingResult, is CommandResult -> null
+        is ProviderResult -> resultImages[result.key.kind]?.load(result, sizePx)
+        is SettingResult, is CommandResult, is AccessResult -> null
     }
 
     /** [loadRowIcon]'s result if it is in memory; cheap enough to call while composing. */
     fun cachedRowIcon(result: LauncherResult, sizePx: Int, style: IconStyle): ImageBitmap? = when (result) {
         is AppResult -> cachedIcon(result.app, sizePx, style)
         is ShortcutResult -> shortcutRepository.cachedIcon(result.shortcut, sizePx)
-        is SettingResult, is CommandResult -> null
+        is ProviderResult -> resultImages[result.key.kind]?.cached(result, sizePx)
+        is SettingResult, is CommandResult, is AccessResult -> null
     }
 
     /** What a row shows while its own icon loads. A shortcut borrows its app's icon, so its row is never blank. */
     fun lastShownRowIcon(result: LauncherResult): ImageBitmap? = when (result) {
         is AppResult -> lastShownIcon(result.app)
         is ShortcutResult -> result.app?.let(::lastShownIcon)
-        is SettingResult, is CommandResult -> null
+        is SettingResult, is CommandResult, is ProviderResult, is AccessResult -> null
     }
 
     /**
@@ -862,7 +914,8 @@ private fun LauncherResult.withHighlights(highlights: List<IntRange>): LauncherR
     is AppResult -> copy(titleHighlights = highlights)
     is ShortcutResult -> copy(titleHighlights = highlights)
     is SettingResult -> copy(titleHighlights = highlights)
-    is CommandResult -> this
+    is ProviderResult -> highlighted(highlights)
+    is CommandResult, is AccessResult -> this
 }
 
 private fun List<InstalledApp>.withOverriddenLabels(overrides: Map<String, AppOverride>): List<InstalledApp> {

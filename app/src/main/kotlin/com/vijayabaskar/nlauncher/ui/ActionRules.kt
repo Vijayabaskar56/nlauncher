@@ -13,6 +13,9 @@ enum class ActionTargetKind {
 
     /** A web search or a typed address, whose row opens the browser. */
     Web,
+
+    /** Something a search provider found, such as a contact or a file. Tags, favourites and hiding come with the tags batch. */
+    Found,
 }
 
 /** One entry of the action panel, in the order the panel lists them. */
@@ -48,7 +51,7 @@ fun resultActions(
     isSystemApp: Boolean = false,
     isUpdatedSystemApp: Boolean = false,
 ): List<ResultAction> = when (kind) {
-    ActionTargetKind.Setting, ActionTargetKind.Web -> listOf(ResultAction.Open)
+    ActionTargetKind.Setting, ActionTargetKind.Web, ActionTargetKind.Found -> listOf(ResultAction.Open)
     ActionTargetKind.Answer -> listOf(ResultAction.Copy)
     ActionTargetKind.Shortcut -> if (hasOwnerApp) listOf(ResultAction.Open, ResultAction.AppInfo) else listOf(ResultAction.Open)
     ActionTargetKind.App -> listOfNotNull(

@@ -176,8 +176,18 @@ fun LauncherScreen(
         window?.let { WindowCompat.getInsetsController(it, view).show(WindowInsetsCompat.Type.ime()) }
     }
 
+    val requestAccess = rememberAccessRequester()
+    // An access row asks for its permission here; the view model has nothing to open for it.
+    val onLaunchRow: (LauncherResult) -> Unit = remember(onLaunch, requestAccess) {
+        { result -> if (result is AccessResult) requestAccess(result.access) else onLaunch(result) }
+    }
     val listMode = searchListMode(query, sections)
-    val topResults = if (sectionsAnswerQuery(query, sections)) sections.firstOrNull()?.results.orEmpty() else emptyList()
+    // Enter never asks for a permission: an access row only answers a tap.
+    val topResults = if (sectionsAnswerQuery(query, sections)) {
+        sections.firstOrNull()?.results.orEmpty().filterNot { result -> result is AccessResult }
+    } else {
+        emptyList()
+    }
     val launchTarget = launchTarget(topResults)
     val highlighted = highlightedResult(query, topResults)
     val searchLabel = stringResource(R.string.launcher_search_label)
@@ -280,8 +290,8 @@ fun LauncherScreen(
         placeholder = placeholder,
         actionLabel = actionLabel,
         onQueryChange = onQueryChange,
-        onEnter = { launchTarget?.let(onLaunch) },
-        onGo = { launchTarget?.let(onLaunch) },
+        onEnter = { launchTarget?.let(onLaunchRow) },
+        onGo = { launchTarget?.let(onLaunchRow) },
         overflowActions = overflowActions,
         fieldModifier = Modifier
             .focusRequester(focusRequester)
@@ -303,7 +313,7 @@ fun LauncherScreen(
                 icons = icons,
                 iconStyleKey = iconStyleKey,
                 badgeCount = badgeCount,
-                onLaunch = onLaunch,
+                onLaunch = onLaunchRow,
                 onShowActions = onShowActions,
                 enter = enter,
                 appRowModifier = { result ->
@@ -320,7 +330,7 @@ fun LauncherScreen(
                 icons = icons,
                 iconStyleKey = iconStyleKey,
                 badgeCount = badgeCount,
-                onLaunch = onLaunch,
+                onLaunch = onLaunchRow,
                 onShowActions = onShowActions,
                 placement = placement,
             )
@@ -424,7 +434,10 @@ private fun ColumnScope.BlankQueryContent(
                     }
                 }
             }
-            ResultSectionKind.Answer, ResultSectionKind.Results, ResultSectionKind.Web -> Unit
+            ResultSectionKind.Answer, ResultSectionKind.Results, ResultSectionKind.Web,
+            ResultSectionKind.QuickActions, ResultSectionKind.Contacts, ResultSectionKind.Events, ResultSectionKind.Files,
+            ResultSectionKind.Places, ResultSectionKind.Articles, ResultSectionKind.Websites,
+            -> Unit
         }
     }
 }
@@ -441,12 +454,8 @@ private fun ColumnScope.TypedQueryContent(
     onShowActions: (LauncherResult) -> Unit,
     placement: V2PlacementState,
 ) {
-    val web = sections.firstOrNull { section -> section.kind == ResultSectionKind.Web }
-        ?.takeIf { section -> section.results.isNotEmpty() }
-    val results = sections.firstOrNull { section -> section.kind == ResultSectionKind.Results }
-        ?.takeIf { section -> section.results.isNotEmpty() }
-    val answer = sections.firstOrNull { section -> section.kind == ResultSectionKind.Answer }
-        ?.takeIf { section -> section.results.isNotEmpty() }
+    // Bottom up: the list is anchored at the search field, so the first section sits nearest it.
+    val drawn = sections.filter { section -> section.results.isNotEmpty() && section.kind !in BrowseKinds }
 
     val highlightState = rememberV2HighlightState()
     val rowRects = remember { mutableStateMapOf<String, Rect>() }
@@ -462,71 +471,30 @@ private fun ColumnScope.TypedQueryContent(
     }
 
     Column(modifier = Modifier.fillMaxWidth().v2HighlightPlate(highlightState)) {
-        if (web != null) {
-            V2SectionLabelRow(
-                title = stringResource(R.string.launcher_section_web),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            web.results.reversed().forEach { result ->
-                ProductionResultRow(
-                    result = result,
-                    isHighlighted = result == highlighted,
-                    topHit = result == highlighted,
-                    highlight = false,
-                    icons = icons,
-                    iconStyleKey = iconStyleKey,
-                    badgeCount = badgeCount(result),
-                    onLaunch = onLaunch,
-                    onShowActions = onShowActions,
-                    modifier = Modifier
-                        .v2AnimatePlacement(result.id, placement, anchorBottom = true)
-                        .onGloballyPositioned { coordinates ->
-                            rowRects[result.id] = coordinates.boundsInParent()
-                        },
-                )
+        drawn.asReversed().forEach { section ->
+            if (section.kind == ResultSectionKind.Answer) {
+                if (drawn.size > 1) Spacer(Modifier.height(V2Spacing.searchGap))
+            } else {
+                TypedSectionLabel(section)
             }
-        }
-        if (results != null) {
-            V2SectionLabelRow(
-                title = stringResource(R.string.launcher_section_results),
-                meta = stringResource(R.string.launcher_section_results_meta, results.results.size),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-            )
-            results.results.reversed().forEach { result ->
-                ProductionResultRow(
-                    result = result,
-                    isHighlighted = result == highlighted,
-                    topHit = result == highlighted,
-                    highlight = false,
-                    icons = icons,
-                    iconStyleKey = iconStyleKey,
-                    badgeCount = badgeCount(result),
-                    onLaunch = onLaunch,
-                    onShowActions = onShowActions,
-                    modifier = Modifier
-                        .v2AnimatePlacement(result.id, placement, anchorBottom = true)
-                        .onGloballyPositioned { coordinates ->
-                            rowRects[result.id] = coordinates.boundsInParent()
-                        },
-                )
-            }
-        }
-        if (answer != null) {
-            if (web != null || results != null) Spacer(Modifier.height(V2Spacing.searchGap))
-            answer.results.forEach { result ->
+            val rows = if (section.kind == ResultSectionKind.Answer) section.results else section.results.asReversed()
+            rows.forEach { result ->
                 val command = (result as? CommandResult)?.command
-                if (command is Calculation || command is Conversion) {
-                    ProductionAnswerCard(
+                val rowModifier = Modifier
+                    .v2AnimatePlacement(result.id, placement, anchorBottom = true)
+                    .onGloballyPositioned { coordinates ->
+                        rowRects[result.id] = coordinates.boundsInParent()
+                    }
+                when {
+                    section.kind == ResultSectionKind.Answer && (command is Calculation || command is Conversion) -> ProductionAnswerCard(
                         result = result,
                         command = command,
                         isHighlighted = result == highlighted,
                         onLaunch = onLaunch,
                         onShowActions = onShowActions,
                     )
-                } else {
-                    ProductionResultRow(
+                    result is AccessResult -> ProductionAccessRow(result = result, onAllow = { onLaunch(result) }, modifier = rowModifier)
+                    else -> ProductionResultRow(
                         result = result,
                         isHighlighted = result == highlighted,
                         topHit = result == highlighted,
@@ -536,16 +504,12 @@ private fun ColumnScope.TypedQueryContent(
                         badgeCount = badgeCount(result),
                         onLaunch = onLaunch,
                         onShowActions = onShowActions,
-                        modifier = Modifier
-                            .v2AnimatePlacement(result.id, placement, anchorBottom = true)
-                            .onGloballyPositioned { coordinates ->
-                                rowRects[result.id] = coordinates.boundsInParent()
-                            },
+                        modifier = rowModifier,
                     )
                 }
             }
         }
-        if (web == null && results == null && answer == null) {
+        if (drawn.isEmpty()) {
             Text(
                 text = stringResource(R.string.launcher_no_results, query),
                 style = LauncherTheme.typography.body,
@@ -554,6 +518,27 @@ private fun ColumnScope.TypedQueryContent(
                     .fillMaxWidth()
                     .padding(horizontal = V2Spacing.cardGap, vertical = V2Spacing.cardGap),
             )
+        }
+    }
+}
+
+/** The label over one typed-query section: its name, and for the matches how many there are. */
+@Composable
+private fun TypedSectionLabel(section: ResultSection) {
+    when (section.kind) {
+        ResultSectionKind.Results -> V2SectionLabelRow(
+            title = stringResource(R.string.launcher_section_results),
+            meta = stringResource(R.string.launcher_section_results_meta, section.results.size),
+            modifier = Modifier
+                .fillMaxWidth()
+                .semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        ResultSectionKind.Web -> V2SectionLabelRow(
+            title = stringResource(R.string.launcher_section_web),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        else -> providerSectionTitle(section.kind)?.let { title ->
+            V2SectionLabelRow(title = stringResource(title), modifier = Modifier.fillMaxWidth())
         }
     }
 }
@@ -709,6 +694,21 @@ internal fun ProductionRowIcon(
     when (result) {
         is SettingResult -> V2Icon(SettingGlyphs.forCategory(result.setting.category), V2Spacing.leadingGlyph, colors.text)
         is CommandResult -> V2Icon(CommandGlyphs.forCommand(result.command), V2Spacing.leadingGlyph, colors.text)
+        is AccessResult -> V2Icon(V2Glyphs.ShieldCheck, V2Spacing.leadingGlyph, colors.text)
+        is ProviderResult -> {
+            val glyph = providerGlyph(result)
+            if (result.hasImage) {
+                AsyncIcon(
+                    key = Pair(result.id, iconStyleKey),
+                    size = AppIconSize,
+                    load = { sizePx -> icons.load(result, sizePx) },
+                    cached = { sizePx -> icons.cached(result, sizePx) },
+                    placeholder = { Box(Modifier.size(AppIconSize), contentAlignment = Alignment.Center) { V2Icon(glyph, V2Spacing.leadingGlyph, colors.text) } },
+                )
+            } else {
+                V2Icon(glyph, V2Spacing.leadingGlyph, colors.text)
+            }
+        }
         is AppResult, is ShortcutResult -> {
             Box(modifier = Modifier.size(AppIconSize)) {
                 AsyncIcon(
@@ -820,7 +820,17 @@ private fun ProductionAnswerCard(
 }
 
 @Composable
-private fun launchDescription(result: LauncherResult): String = when (val command = (result as? CommandResult)?.command) {
+private fun launchDescription(result: LauncherResult): String = when (result) {
+    is QuickActionResult -> quickActionDescription(result)
+    else -> commandLaunchDescription(result)
+}
+
+@Composable
+private fun quickActionDescription(result: QuickActionResult): String =
+    stringResource(R.string.quick_action_description, stringResource(quickActionLabel(result.action.kind)), result.display)
+
+@Composable
+private fun commandLaunchDescription(result: LauncherResult): String = when (val command = (result as? CommandResult)?.command) {
     is Calculation, is Conversion -> stringResource(R.string.launcher_copy_answer, result.title)
     is WebSearch -> stringResource(R.string.launcher_search_web_for, command.engineName, command.terms)
     is OpenLink, null -> stringResource(R.string.launcher_open_app, result.title)
@@ -829,6 +839,7 @@ private fun launchDescription(result: LauncherResult): String = when (val comman
 @Composable
 private fun enterActionLabel(result: LauncherResult?): String? {
     if (result == null) return null
+    if (result is QuickActionResult) return quickActionDescription(result)
     return when (val command = (result as? CommandResult)?.command) {
         is Calculation, is Conversion -> stringResource(R.string.action_copy)
         is WebSearch -> stringResource(R.string.launcher_search_web)
@@ -840,6 +851,8 @@ private fun kindLabel(result: LauncherResult): Int = when (result) {
     is AppResult -> R.string.launcher_kind_application
     is ShortcutResult -> R.string.launcher_kind_shortcut
     is SettingResult -> R.string.launcher_kind_setting
+    is ProviderResult -> providerKindLabel(result)
+    is AccessResult -> R.string.access_allow
     is CommandResult -> when (result.command) {
         is Calculation -> R.string.launcher_kind_calculator
         is Conversion -> R.string.launcher_kind_conversion
@@ -848,8 +861,12 @@ private fun kindLabel(result: LauncherResult): Int = when (result) {
     }
 }
 
-internal fun launchVerb(result: LauncherResult): Int = when ((result as? CommandResult)?.command) {
-    is Calculation, is Conversion -> R.string.launcher_copy
-    is WebSearch -> R.string.launcher_search_web
-    is OpenLink, null -> R.string.launcher_open
+internal fun launchVerb(result: LauncherResult): Int = when (result) {
+    is QuickActionResult -> quickActionLabel(result.action.kind)
+    is AccessResult -> R.string.access_allow
+    else -> when ((result as? CommandResult)?.command) {
+        is Calculation, is Conversion -> R.string.launcher_copy
+        is WebSearch -> R.string.launcher_search_web
+        is OpenLink, null -> R.string.launcher_open
+    }
 }
