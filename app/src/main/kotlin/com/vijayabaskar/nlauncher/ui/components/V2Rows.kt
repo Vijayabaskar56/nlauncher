@@ -90,6 +90,8 @@ fun V2ResultRow(
     showHint: Boolean = topHit,
     glyph: ImageVector? = null,
     leading: (@Composable () -> Unit)? = null,
+    /** Buttons at the trailing edge, such as a contact's Call and Message; each is its own tap target. */
+    trailing: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val colors = LauncherTheme.colors
@@ -158,6 +160,7 @@ fun V2ResultRow(
             // Decorative: its glyph carries no description and the row's second line speaks kind.
             V2KeycapHint()
         }
+        trailing?.invoke()
     }
 }
 

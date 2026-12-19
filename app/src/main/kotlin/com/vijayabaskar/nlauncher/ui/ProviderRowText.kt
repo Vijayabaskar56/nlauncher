@@ -3,7 +3,9 @@ package com.vijayabaskar.nlauncher.ui
 import androidx.annotation.StringRes
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.commands.QuickAction
 import com.vijayabaskar.nlauncher.commands.QuickActionKind
+import com.vijayabaskar.nlauncher.search.ContactItem
 import com.vijayabaskar.nlauncher.search.RequiredAccess
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 
@@ -31,6 +33,18 @@ internal fun quickActionGlyph(kind: QuickActionKind): ImageVector = when (kind) 
     QuickActionKind.ShowOnMap -> V2Glyphs.Map
     QuickActionKind.Share -> V2Glyphs.Send
 }
+
+/** [action] for [contact] as a row to launch, or null when the contact has nothing to act on. */
+internal fun contactQuickActionResult(contact: ContactItem, action: ResultAction): QuickActionResult? =
+    contactQuickAction(contact, action)?.let { quickAction ->
+        val display = when (quickAction) {
+            is QuickAction.Call -> quickAction.number
+            is QuickAction.Message -> quickAction.number
+            is QuickAction.Email -> quickAction.address
+            else -> contact.name
+        }
+        QuickActionResult(quickAction, display)
+    }
 
 /** The kind a provider row names on its second line; for a quick action, the action itself. */
 @StringRes

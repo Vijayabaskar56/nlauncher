@@ -1,5 +1,7 @@
 package com.vijayabaskar.nlauncher.ui
 
+import com.vijayabaskar.nlauncher.commands.QuickAction
+import com.vijayabaskar.nlauncher.search.ContactItem
 import java.util.Locale
 
 /** What kind of row the action panel was opened on. */
@@ -21,6 +23,15 @@ enum class ActionTargetKind {
 /** One entry of the action panel, in the order the panel lists them. */
 enum class ResultAction {
     Open,
+
+    /** A contact's main number in the dialler. */
+    Call,
+
+    /** A new text to a contact's main number. */
+    Message,
+
+    /** A new email to a contact's first address. */
+    Email,
     AddToHome,
     Copy,
     AddToFavourites,
@@ -64,6 +75,34 @@ fun resultActions(
         ResultAction.AppInfo,
         uninstallAction(isSystemApp, isUpdatedSystemApp),
     )
+}
+
+/** The quick actions a contact row offers after Open, in panel order. */
+val ContactQuickActions = listOf(ResultAction.Call, ResultAction.Message, ResultAction.Email)
+
+/** What a contact's row and long press offer: Open, then each of [ContactQuickActions] the contact has a number or address for. */
+fun contactActions(contact: ContactItem): List<ResultAction> =
+    listOf(ResultAction.Open) + ContactQuickActions.filter { action -> contactQuickAction(contact, action) != null }
+
+/**
+ * The buttons on a contact's row: Call and Message for a contact with a number, else Email for one
+ * with an address. Email beside two others would squeeze the name, so it stays in the long press.
+ */
+fun contactRowButtons(contact: ContactItem): List<ResultAction> = when {
+    contact.phones.isNotEmpty() -> listOf(ResultAction.Call, ResultAction.Message)
+    contact.emails.isNotEmpty() -> listOf(ResultAction.Email)
+    else -> emptyList()
+}
+
+/**
+ * What [action] does for [contact], or null when it has nothing to act on. The first number is
+ * the one the row shows, the contact's default.
+ */
+fun contactQuickAction(contact: ContactItem, action: ResultAction): QuickAction? = when (action) {
+    ResultAction.Call -> contact.phones.firstOrNull()?.let(QuickAction::Call)
+    ResultAction.Message -> contact.phones.firstOrNull()?.let(QuickAction::Message)
+    ResultAction.Email -> contact.emails.firstOrNull()?.let(QuickAction::Email)
+    else -> null
 }
 
 /** What asking for an app to be placed on Home did, for the action panel to report. */

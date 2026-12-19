@@ -37,6 +37,20 @@ class ProviderScreenshotTest {
     }
 
     @Test
+    fun searchLocalProvidersLight() {
+        V2Screenshot.capture(rule = composeRule, screen = "search-providers-local-light", wallpaper = true, blurredWallpaper = true) {
+            SearchLocalProvidersLightFixture()
+        }
+    }
+
+    @Test
+    fun contactActionPanel() {
+        V2Screenshot.capture(rule = composeRule, screen = "search-contact-actions", wallpaper = true, blurredWallpaper = true) {
+            ContactActionPanelFixture()
+        }
+    }
+
+    @Test
     fun searchOnlineProviders() {
         V2Screenshot.capture(rule = composeRule, screen = "search-providers-online", wallpaper = true, blurredWallpaper = true) {
             SearchOnlineProvidersFixture()
@@ -47,6 +61,29 @@ class ProviderScreenshotTest {
     fun searchAccessRow() {
         V2Screenshot.capture(rule = composeRule, screen = "search-access-row", wallpaper = true, blurredWallpaper = true) {
             SearchAccessRowFixture()
+        }
+    }
+
+    @Test
+    fun searchAccessRowLight() {
+        V2Screenshot.capture(rule = composeRule, screen = "search-access-row-light", wallpaper = true, blurredWallpaper = true) {
+            SearchAccessRowLightFixture()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = TALL_SCREEN)
+    fun settingsSearchRegistered() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-search-registered", heightDp = SETTINGS_HEIGHT_DP) {
+            V2SettingsSearchRegisteredLight()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = TALL_SCREEN)
+    fun settingsSearchRegisteredDark() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-search-registered-dark", heightDp = SETTINGS_HEIGHT_DP) {
+            V2SettingsSearchRegisteredDark()
         }
     }
 

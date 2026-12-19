@@ -25,6 +25,7 @@ import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.ui.AccessResult
+import com.vijayabaskar.nlauncher.ui.AddToHomeOutcome
 import com.vijayabaskar.nlauncher.ui.AppResult
 import com.vijayabaskar.nlauncher.ui.ArticleResult
 import com.vijayabaskar.nlauncher.ui.CommandResult
@@ -34,6 +35,7 @@ import com.vijayabaskar.nlauncher.ui.FileResult
 import com.vijayabaskar.nlauncher.ui.LauncherScreen
 import com.vijayabaskar.nlauncher.ui.PlaceResult
 import com.vijayabaskar.nlauncher.ui.QuickActionResult
+import com.vijayabaskar.nlauncher.ui.ResultActionPanel
 import com.vijayabaskar.nlauncher.ui.ResultSection
 import com.vijayabaskar.nlauncher.ui.ResultSectionKind
 import com.vijayabaskar.nlauncher.ui.RowIcons
@@ -72,11 +74,26 @@ private val withPhoto = ContactResult(
     titleHighlights = listOf(0..1),
 )
 
+/** A photo file, whose row shows the system's thumbnail. */
+private val beachPhoto = FileResult(
+    FileItem(contentUri = "content://media/external/images/media/2", name = "Maldives sunset.jpg", mimeType = "image/jpeg", detail = "3.4 MB · Yesterday 18:00"),
+    titleHighlights = listOf(0..1),
+)
+
+/** A landscape "thumbnail", cropped square by the loader before the row crops it round. */
+private val thumbnail: ImageBitmap = Bitmap.createBitmap(48, 48, Bitmap.Config.ARGB_8888).also { bitmap ->
+    val canvas = Canvas(bitmap)
+    canvas.drawColor(0xFF2E6FA8.toInt())
+    canvas.drawRect(0f, 30f, 48f, 48f, Paint().apply { color = 0xFFE3C68E.toInt() })
+    canvas.drawCircle(30f, 22f, 7f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFF5A04A.toInt() })
+}.asImageBitmap()
+
 private val icons = RowIcons(
     cached = { result, _ ->
         when (result.id) {
             maps.id -> mapsIcon
             withPhoto.id -> photo
+            beachPhoto.id -> thumbnail
             else -> null
         }
     },
@@ -88,8 +105,15 @@ private val contact = ContactResult(
     ContactItem(lookupKey = "k1", lookupUri = "content://contacts/k1", name = "Maya Patel", phones = listOf("+44 20 7946 0958")),
     titleHighlights = listOf(0..1),
 )
-private val event = EventResult(EventItem(eventId = 1, title = "Maya's birthday dinner", beginMs = 0, endMs = 0, detail = "Sat 19:30 · Dishoom"))
-private val file = FileResult(FileItem(contentUri = "content://media/1", name = "maya-passport-scan.pdf", detail = "Downloads · 1.2 MB"))
+private val event = EventResult(
+    EventItem(eventId = 1, title = "Maya's birthday dinner", beginMs = 0, endMs = 0, detail = "Sat 21 Dec 19:30 · Dishoom, Covent Garden"),
+    titleHighlights = listOf(0..1),
+)
+private val allDay = EventResult(EventItem(eventId = 2, title = "Market day", beginMs = 1, endMs = 1, allDay = true, detail = "Tomorrow"), titleHighlights = listOf(0..1))
+private val file = FileResult(
+    FileItem(contentUri = "content://media/1", name = "maya-passport-scan.pdf", mimeType = "application/pdf", detail = "1.2 MB · Today 09:05"),
+    titleHighlights = listOf(0..1),
+)
 private val call = QuickActionResult(QuickAction.Call("+44 20 7946 0958"), display = "+44 20 7946 0958")
 private val alarm = QuickActionResult(QuickAction.SetAlarm(hour = 6, minute = 30), display = "06:30")
 private val place = PlaceResult(PlaceItem(placeId = "osm:1", name = "Marylebone Station", latitude = 51.52, longitude = -0.16, detail = "Railway station · 1.4 km"))
@@ -100,8 +124,14 @@ private val website = WebsiteResult(WebsiteItem(url = "https://maya.app", title 
 private val web = CommandResult(WebSearch(engineName = "Google", terms = "ma", url = "https://www.google.com/search?q=ma"))
 
 @Composable
-private fun ProviderSearch(query: String, sections: List<ResultSection>, imeInset: Int) {
-    NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+private fun ProviderSearch(
+    query: String,
+    sections: List<ResultSection>,
+    imeInset: Int,
+    dark: Boolean = true,
+    overlay: @Composable () -> Unit = {},
+) {
+    NLauncherTheme(ThemeSettings(mode = if (dark) ThemeMode.Dark else ThemeMode.Light), surface = V2Surface.Launcher) {
         LauncherScreen(
             query = query,
             sections = sections,
@@ -116,22 +146,24 @@ private fun ProviderSearch(query: String, sections: List<ResultSection>, imeInse
             navigationBarInset = 26.dp,
             imeInset = imeInset.dp,
         )
+        overlay()
     }
 }
 
-/** Apps first, then quick actions, contacts, calendar and files, with the keyboard down. */
-@Composable
-fun SearchLocalProvidersFixture() = ProviderSearch(
-    query = "ma",
-    sections = listOf(
-        ResultSection(ResultSectionKind.Results, listOf(maps)),
-        ResultSection(ResultSectionKind.QuickActions, listOf(call, alarm)),
-        ResultSection(ResultSectionKind.Contacts, listOf(contact, withPhoto)),
-        ResultSection(ResultSectionKind.Events, listOf(event)),
-        ResultSection(ResultSectionKind.Files, listOf(file)),
-    ),
-    imeInset = 0,
+/** The local sources as they ship: contacts with their quick buttons, events and files, with the keyboard down. */
+private val localSections = listOf(
+    ResultSection(ResultSectionKind.Results, listOf(maps)),
+    ResultSection(ResultSectionKind.QuickActions, listOf(call, alarm)),
+    ResultSection(ResultSectionKind.Contacts, listOf(contact, withPhoto)),
+    ResultSection(ResultSectionKind.Events, listOf(event, allDay)),
+    ResultSection(ResultSectionKind.Files, listOf(file, beachPhoto)),
 )
+
+@Composable
+fun SearchLocalProvidersFixture() = ProviderSearch(query = "ma", sections = localSections, imeInset = 0)
+
+@Composable
+fun SearchLocalProvidersLightFixture() = ProviderSearch(query = "ma", sections = localSections, imeInset = 0, dark = false)
 
 /** The online kinds: places, an article and a website preview, under the web search. */
 @Composable
@@ -147,15 +179,40 @@ fun SearchOnlineProvidersFixture() = ProviderSearch(
     imeInset = 0,
 )
 
-/** Contacts search is on but not yet allowed: its section holds the row that asks, with the keyboard up. */
-@Composable
-fun SearchAccessRowFixture() = ProviderSearch(
-    query = "ma",
-    sections = listOf(
-        ResultSection(ResultSectionKind.Results, listOf(maps)),
-        ResultSection(ResultSectionKind.Contacts, listOf(AccessResult(SearchProviderId.Contacts, RequiredAccess.Contacts))),
-        ResultSection(ResultSectionKind.Files, listOf(AccessResult(SearchProviderId.Files, RequiredAccess.Media))),
-        ResultSection(ResultSectionKind.Web, listOf(web)),
-    ),
-    imeInset = 230,
+/** Contacts and files are on but not yet allowed: their sections hold the row that asks, with the keyboard up. */
+private val accessSections = listOf(
+    ResultSection(ResultSectionKind.Results, listOf(maps)),
+    ResultSection(ResultSectionKind.Contacts, listOf(AccessResult(SearchProviderId.Contacts, RequiredAccess.Contacts))),
+    ResultSection(ResultSectionKind.Events, listOf(event)),
+    ResultSection(ResultSectionKind.Files, listOf(AccessResult(SearchProviderId.Files, RequiredAccess.Media))),
+    ResultSection(ResultSectionKind.Web, listOf(web)),
 )
+
+@Composable
+fun SearchAccessRowFixture() = ProviderSearch(query = "ma", sections = accessSections, imeInset = 230)
+
+@Composable
+fun SearchAccessRowLightFixture() = ProviderSearch(query = "ma", sections = accessSections, imeInset = 230, dark = false)
+
+/** A contact's long press: Open, then Call, Message and Email for a contact with a number and an address. */
+@Composable
+fun ContactActionPanelFixture() = ProviderSearch(query = "ma", sections = localSections, imeInset = 0) {
+    ResultActionPanel(
+        result = ContactResult(contact.contact.copy(emails = listOf("maya@example.com"))),
+        isFavorite = false,
+        isOnHome = false,
+        tags = emptyList(),
+        loadSystemFlags = { null },
+        icons = icons,
+        iconStyleKey = 0,
+        onOpen = {},
+        onSetFavorite = { _, _ -> },
+        onAddToHome = { AddToHomeOutcome.Added },
+        onSaveTags = { _, _ -> },
+        onCustomize = {},
+        onHide = {},
+        onAppInfo = { true },
+        onUninstall = { true },
+        onDismiss = {},
+    )
+}
