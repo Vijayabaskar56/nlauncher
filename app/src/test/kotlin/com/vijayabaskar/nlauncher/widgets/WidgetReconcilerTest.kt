@@ -286,4 +286,15 @@ class WidgetReconcilerTest {
         assertEquals(emptyList<PlacedWidget>(), second.toRebind)
         assertEquals(emptySet<Int>(), second.toDrop)
     }
+
+    @Test
+    fun `applying one outcome twice can merge two widgets, so only the reconcile itself writes it`() {
+        val second = PlacedWidget(appWidgetId = 2, provider = "a/.W")
+        val third = PlacedWidget(appWidgetId = 3, provider = "b/.W")
+        val outcome = mapOf(2 to 1, 3 to 2)
+        val once = listOf(second, third).applyingReconciliation(outcome, emptySet())
+        assertEquals(listOf(1, 2), once.map { widget -> widget.appWidgetId })
+        val twice = once.applyingReconciliation(outcome, emptySet())
+        assertEquals(listOf(1, 1), twice.map { widget -> widget.appWidgetId })
+    }
 }

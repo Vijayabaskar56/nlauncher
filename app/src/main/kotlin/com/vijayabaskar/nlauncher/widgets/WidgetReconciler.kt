@@ -37,8 +37,9 @@ data class WidgetReconciliation(
 /**
  * Compares the stored widgets with the system's. A stored widget whose id still shows its
  * provider is kept. One the system cannot describe right now is left alone: unreadable is not
- * gone. A real uninstall frees the id from the host, so an id the host still holds is never
- * judged uninstalled. A lost widget (a restore, or the system reset the host) is bound again by
+ * gone. This assumes an uninstall deletes the provider's ids from the host, as AppWidgetService
+ * does, so an id the host still holds is never judged uninstalled; were that wrong, such a widget
+ * would stay as a placeholder rather than be lost. A lost widget (a restore, or the system reset the host) is bound again by
  * provider while that provider is installed, and dropped once it is known not to be. Host ids
  * the list does not hold are freed, except [pendingIds], which an add or an Undo owns. A stored
  * id is never freed here: [settleRebinds] frees it once its replacement is bound or it is dropped.
