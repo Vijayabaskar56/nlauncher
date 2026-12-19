@@ -263,21 +263,35 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         searchCandidates(visibleApps, shortcuts, marks.tags)
     }
 
-    /** Apps, shortcuts, settings and commands: favourites, recents, suggestions and every app while nothing is typed, then the matches. */
+    /**
+     * Favourites, recents, suggestions and every app: what a blank field shows. Built apart from
+     * the query and kept, so clearing the field shows it at once instead of after a rebuild. Only
+     * the first list waits for its first screen of icons; later ones have them in memory.
+     */
+    private val browseSections =
+        combine(apps, appMarks, usage.filterNotNull(), searchPreferences) { visibleApps, marks, history, preferences ->
+            val historyInUse = effectiveUsage(history, preferences.learnFromUsage)
+            homeSections(visibleApps, marks, historyInUse, preferences.appListOrder).also { home ->
+                if (!firstScreenDrawn) firstScreenDrawn = drawFirstScreen(home)
+            }
+        }
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), null)
+
+    /** The browse list while nothing is typed, else the matching apps, shortcuts, settings and commands, with the query they answer. */
     private val baseSections =
         combine(
-            apps,
-            appMarks,
+            browseSections.filterNotNull(),
             candidates,
             usage.filterNotNull(),
             combine(searchPreferences, snapshotFlow { query }) { preferences, currentQuery -> preferences to currentQuery },
-        ) { visibleApps, marks, searchable, history, preferencesAndQuery ->
+        ) { browse, searchable, history, preferencesAndQuery ->
             val (preferences, currentQuery) = preferencesAndQuery
-            val historyInUse = effectiveUsage(history, preferences.learnFromUsage)
             if (currentQuery.isBlank()) {
-                homeSections(visibleApps, marks, historyInUse, preferences.appListOrder).also { home -> drawFirstScreen(home) }
+                QuerySections(currentQuery, browse)
             } else {
-                matchSections(searchable, historyInUse, currentQuery, preferences.engine)
+                val historyInUse = effectiveUsage(history, preferences.learnFromUsage)
+                QuerySections(currentQuery, matchSections(searchable, historyInUse, currentQuery, preferences.engine))
             }
         }
 
@@ -300,21 +314,24 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         .map { currentSettings -> currentSettings?.hiddenResults.orEmpty() }
         .distinctUntilChanged()
 
-    /** The list, top to bottom: [baseSections], with what the providers found slotted in after the matches. */
-    val sections: StateFlow<List<ResultSection>> =
+    /**
+     * The list, top to bottom: [baseSections], with what the providers found slotted in after the
+     * matches, and the query it was built for. Provider rows are ranked against that same query,
+     * so a list never mixes rows for two queries.
+     */
+    val sections: StateFlow<QuerySections> =
         combine(
             baseSections,
             providerFindings,
             providerStates,
             combine(usage.filterNotNull(), searchPreferences) { history, preferences -> effectiveUsage(history, preferences.learnFromUsage) },
-            combine(snapshotFlow { query }, hiddenResults) { currentQuery, hidden -> currentQuery to hidden },
-        ) { base, findings, states, historyInUse, queryAndHidden ->
-            val (currentQuery, hidden) = queryAndHidden
-            val extra = providerSections(currentQuery, states, findings, historyInUse, hidden, nowMs = System.currentTimeMillis())
-            mergeProviderSections(base, extra)
+            hiddenResults,
+        ) { base, findings, states, historyInUse, hidden ->
+            val extra = providerSections(base.query, states, findings, historyInUse, hidden, nowMs = System.currentTimeMillis())
+            QuerySections(base.query, mergeProviderSections(base.sections, extra))
         }
             .flowOn(Dispatchers.Default)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), emptyList())
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), QuerySections("", emptyList()))
 
     /**
      * The icon each row showed last, in any style. A row whose icon must be drawn again (a new
@@ -327,6 +344,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private var rowIconRequest: RowIconRequest? = null
 
     private var searchOpened = false
+
+    @Volatile
+    private var firstScreenDrawn = false
     private var warmStarted = false
     private var warmSectionsJob: Job? = null
     private var iconWarmJob: Job? = null
@@ -748,7 +768,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val ids = apps.mapTo(HashSet()) { app -> app.id }
         shownIcons.keys.retainAll(ids)
         // Favourites and suggestions sit above the alphabetical list, so their icons are drawn first.
-        val leading = sections.value.firstScreenApps().filter { app -> app.id in ids }
+        val leading = sections.value.sections.firstScreenApps().filter { app -> app.id in ids }
         val inListOrder = (leading + apps).distinctBy { app -> app.id }
         val next = AtomicInteger()
         coroutineScope {
@@ -862,14 +882,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
      * Holds a new list back until its first screen of icons is in memory, for at most
      * [FIRST_SCREEN_WAIT_MS], so rows appear with their icons instead of filling in a moment later.
      * From the disk cache that takes a few frames; with nothing cached it gives up and shows the rows.
+     * Returns false when the list has not asked for icons yet, so there was nothing to wait for.
      */
-    private suspend fun drawFirstScreen(sections: List<ResultSection>) {
-        val request = rowIconRequest ?: return
+    private suspend fun drawFirstScreen(sections: List<ResultSection>): Boolean {
+        val request = rowIconRequest ?: return false
         withTimeoutOrNull(FIRST_SCREEN_WAIT_MS) {
             coroutineScope {
                 sections.firstScreenApps().forEach { app -> launch { loadIcon(app, request.sizePx, request.style) } }
             }
         }
+        return true
     }
 
     private class RowIconRequest(val sizePx: Int, val style: IconStyle)

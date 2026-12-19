@@ -590,7 +590,8 @@ private fun Launcher(
     settings: LauncherSettings,
     searchNav: V2SearchNavState,
 ) {
-    val sections by viewModel.sections.collectAsStateWithLifecycle()
+    val shown by viewModel.sections.collectAsStateWithLifecycle()
+    val sections = shown.sections
     val iconStyle = rememberIconStyle(settings)
     val iconReloadKey = remember(iconStyle, settings.appOverrides, viewModel.appListGeneration, viewModel.iconDay) {
         IconReloadKey(
@@ -693,6 +694,7 @@ private fun Launcher(
                 SearchPanel.Search -> LauncherScreen(
                     query = viewModel.query,
                     sections = sections,
+                    sectionsQuery = shown.query,
                     onQueryChange = viewModel::onQueryChange,
                     onLaunch = launch,
                     icons = rowIcons,

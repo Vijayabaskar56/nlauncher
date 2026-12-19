@@ -154,12 +154,14 @@ internal fun SearchSurfaceV2(
     keyboard: (@Composable () -> Unit)? = null,
     bottomBar: (@Composable BoxScope.() -> Unit)? = null,
     rail: (@Composable () -> Unit)? = null,
+    /** Replaces [content] with a list that scrolls itself, such as a lazy list of matches. */
+    lazyContent: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LauncherTheme.colors
     var overflowOpen by remember { mutableStateOf(false) }
     var overflowAnchor by remember { mutableStateOf<Rect?>(null) }
-    if (autoScrollKey != null) {
+    if (autoScrollKey != null && lazyContent == null) {
         // A new query or view jumps to its anchor once; after that a height change (rows or icons
         // loading) moves the list back only while it still rests there, so it never yanks a list
         // the user has scrolled.
@@ -192,19 +194,29 @@ internal fun SearchSurfaceV2(
                         .fillMaxWidth(),
                 ) {
                     val viewportHeight = maxHeight
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .verticalScroll(scrollState)
-                            .heightIn(min = viewportHeight),
-                        verticalArrangement = Arrangement.Bottom,
-                    ) {
+                    if (lazyContent != null) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(start = ListMargin, end = ListMargin + railWidth),
+                        ) {
+                            lazyContent()
+                        }
+                    } else {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(start = ListMargin, end = ListMargin + railWidth),
+                                .verticalScroll(scrollState)
+                                .heightIn(min = viewportHeight),
+                            verticalArrangement = Arrangement.Bottom,
                         ) {
-                            content()
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = ListMargin, end = ListMargin + railWidth),
+                            ) {
+                                content()
+                            }
                         }
                     }
                     if (rail != null) {

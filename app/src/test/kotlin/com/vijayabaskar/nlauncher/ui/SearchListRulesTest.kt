@@ -64,6 +64,83 @@ class SearchListRulesTest {
     }
 
     @Test
+    fun matchesBuiltForAnEarlierQueryCannotBeLaunched() {
+        assertFalse("ca typed over the list for c must not arm Enter", sectionsAnswerQuery("ca", matches, builtFor = "c"))
+        assertTrue(sectionsAnswerQuery("ca", matches, builtFor = "ca"))
+        assertFalse(sectionsAnswerQuery("", browse, builtFor = "c"))
+    }
+
+    private fun setting(id: String) = SettingResult(
+        SettingDestination(
+            id = id,
+            title = id,
+            keywords = emptyList(),
+            target = SettingTarget.Launcher(LauncherSettingsSection.Search),
+            category = SettingCategory.System,
+        ),
+    )
+
+    @Test
+    fun typedEntriesRunBottomUpWithTheBestRowNearestTheField() {
+        val first = setting("first")
+        val second = setting("second")
+        val web = setting("web")
+        val sections = listOf(
+            ResultSection(ResultSectionKind.Results, listOf(first, second)),
+            ResultSection(ResultSectionKind.Web, listOf(web)),
+        )
+
+        val entries = typedEntries(sections)
+
+        assertEquals(
+            listOf("row:first", "row:second", "label:Results", "row:web", "label:Web"),
+            entries.map { entry -> entry.describe() },
+        )
+    }
+
+    @Test
+    fun anAnswerSitsUnderAGapNotALabel() {
+        val answer = setting("answer")
+        val sections = listOf(
+            ResultSection(ResultSectionKind.Answer, listOf(answer)),
+            ResultSection(ResultSectionKind.Results, listOf(row)),
+        )
+
+        assertEquals(
+            listOf("row:answer", "gap", "row:Chrome", "label:Results"),
+            typedEntries(sections).map { entry -> entry.describe() },
+        )
+        assertEquals(listOf("row:answer"), typedEntries(sections.take(1)).map { entry -> entry.describe() })
+    }
+
+    @Test
+    fun typedEntryKeysAreUniqueEvenWhenARowShowsTwice() {
+        val sections = listOf(
+            ResultSection(ResultSectionKind.Results, listOf(row, row)),
+            ResultSection(ResultSectionKind.Web, listOf(row)),
+            ResultSection(ResultSectionKind.Answer, emptyList()),
+        )
+
+        val keys = typedEntries(sections).map(TypedEntry::key)
+
+        assertEquals(keys.toSet().size, keys.size)
+    }
+
+    @Test
+    fun aRowKeepsItsKeyWhenTheListAroundItChanges() {
+        val before = typedEntries(listOf(ResultSection(ResultSectionKind.Results, listOf(setting("a"), row))))
+        val after = typedEntries(listOf(ResultSection(ResultSectionKind.Results, listOf(row))))
+
+        assertEquals(before.single { entry -> entry.describe() == "row:Chrome" }.key, after.first().key)
+    }
+
+    private fun TypedEntry.describe(): String = when (this) {
+        is TypedEntry.Row -> "row:${(result as SettingResult).setting.title}"
+        is TypedEntry.Label -> "label:${section.kind}"
+        TypedEntry.AnswerGap -> "gap"
+    }
+
+    @Test
     fun theListKeepsItsAnchorOnlyWhileItSitsThere() {
         assertTrue("a list resting at its anchor follows it", shouldKeepScrollAnchor(position = 400, previousAnchor = 400))
         assertFalse("a list the user scrolled away stays put", shouldKeepScrollAnchor(position = 120, previousAnchor = 400))

@@ -29,9 +29,58 @@ fun searchListMode(query: String, sections: List<ResultSection>): SearchListMode
 /**
  * Whether [sections] were built for [query], so Enter may launch their top row. Between a
  * keystroke and its sections, Enter launches nothing rather than a row from the previous list.
+ * When the query the sections were built for is known ([builtFor]), it must be this one: "ca"
+ * typed over the list for "c" does not arm Enter either.
  */
-fun sectionsAnswerQuery(query: String, sections: List<ResultSection>): Boolean =
-    (searchListMode(query, sections) == SearchListMode.Browse) == query.isBlank()
+fun sectionsAnswerQuery(query: String, sections: List<ResultSection>, builtFor: String? = null): Boolean {
+    if (builtFor != null) return builtFor == query
+    return (searchListMode(query, sections) == SearchListMode.Browse) == query.isBlank()
+}
+
+/** What the Search list shows and the query it was built for, emitted together so they never disagree. */
+data class QuerySections(val query: String, val sections: List<ResultSection>)
+
+/** One line of the typed list, bottom up: a row, the label above a section's rows, or the gap above an answer. */
+sealed interface TypedEntry {
+    /** Stable while the line stays in the list, so a re-rank moves rows instead of rebuilding them. */
+    val key: Any
+
+    data class Row(val result: LauncherResult, override val key: Any) : TypedEntry
+
+    data class Label(val section: ResultSection) : TypedEntry {
+        override val key: Any get() = "label:${section.kind}"
+    }
+
+    data object AnswerGap : TypedEntry {
+        override val key: Any get() = "answer-gap"
+    }
+}
+
+/**
+ * The typed list's lines from the field upward: each section's rows, best first, then its label.
+ * An answer has a gap above it instead of a label, and only when something else shows. A row's
+ * key is its result id, with a count added for a result that shows a second time.
+ */
+fun typedEntries(sections: List<ResultSection>): List<TypedEntry> {
+    val drawn = sections.filter { section -> section.results.isNotEmpty() && section.kind !in BrowseKinds }
+    val seen = HashMap<String, Int>()
+    val entries = ArrayList<TypedEntry>()
+    for (section in drawn) {
+        // Answers read top down, like a card; every other section is best first from the field.
+        val bottomUp = if (section.kind == ResultSectionKind.Answer) section.results.asReversed() else section.results
+        for (result in bottomUp) {
+            val repeat = seen.merge(result.id, 1, Int::plus) ?: 1
+            val key = if (repeat == 1) "row:${result.id}" else "row:${result.id}#$repeat"
+            entries.add(TypedEntry.Row(result, key))
+        }
+        if (section.kind != ResultSectionKind.Answer) {
+            entries.add(TypedEntry.Label(section))
+        } else if (drawn.size > 1) {
+            entries.add(TypedEntry.AnswerGap)
+        }
+    }
+    return entries
+}
 
 /**
  * Whether a list whose content height changed should move back to its anchor (the top of the

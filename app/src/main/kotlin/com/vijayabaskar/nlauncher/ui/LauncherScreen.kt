@@ -92,11 +92,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2HighlightState
 import com.vijayabaskar.nlauncher.ui.components.V2PlacementState
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.rememberV2EnterOnce
-import com.vijayabaskar.nlauncher.ui.components.rememberV2HighlightState
 import com.vijayabaskar.nlauncher.ui.components.rememberV2LiftState
-import com.vijayabaskar.nlauncher.ui.components.rememberV2PlacementState
-import com.vijayabaskar.nlauncher.ui.components.v2AnimatePlacement
-import com.vijayabaskar.nlauncher.ui.components.v2HighlightPlate
 import com.vijayabaskar.nlauncher.ui.components.v2Lift
 import com.vijayabaskar.nlauncher.ui.components.v2ListEnter
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
@@ -104,6 +100,9 @@ import com.vijayabaskar.nlauncher.ui.home.IconBadge
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.fillMaxSize
 
 private const val AlphabetHintVisibleMs = 600L
 private val SuggestedGap = V2Spacing.suggestedGap
@@ -166,6 +165,8 @@ fun LauncherScreen(
     focusReady: Boolean = true,
     /** Per-open entrance tracker; share one to keep the first-open stagger from replaying. */
     enter: V2EnterOnce = rememberV2EnterOnce(),
+    /** The query [sections] were built for, when known; Enter waits until it is [query]. */
+    sectionsQuery: String? = null,
 ) {
     val focusRequester = remember { FocusRequester() }
     val view = LocalView.current
@@ -183,7 +184,7 @@ fun LauncherScreen(
         { result -> if (result is AccessResult) requestAccess(result.access) else onLaunch(result) }
     }
     val listMode = searchListMode(query, sections)
-    val topResults = if (sectionsAnswerQuery(query, sections)) enterCandidates(sections) else emptyList()
+    val topResults = if (sectionsAnswerQuery(query, sections, builtFor = sectionsQuery)) enterCandidates(sections) else emptyList()
     val launchTarget = launchTarget(topResults)
     val highlighted = highlightedResult(query, topResults)
     val searchLabel = stringResource(R.string.launcher_search_label)
@@ -244,7 +245,6 @@ fun LauncherScreen(
     val appRowOffsets = remember { mutableStateMapOf<String, Int>() }
     val railScrollJob = remember { mutableStateOf<Job?>(null) }
     val railNearThresholdPx = with(density) { V2Spacing.railNearThreshold.toPx() }
-    val placement = rememberV2PlacementState()
 
     fun selectRail(letter: Char) {
         railHint = letter.toString()
@@ -302,6 +302,23 @@ fun LauncherScreen(
         scrollToBottom = listMode == SearchListMode.Matches,
         scrollState = scrollState,
         rail = railContent,
+        lazyContent = if (listMode == SearchListMode.Matches) {
+            {
+                TypedQueryList(
+                    query = query,
+                    builtFor = sectionsQuery ?: query,
+                    sections = sections,
+                    highlighted = highlighted,
+                    icons = icons,
+                    iconStyleKey = iconStyleKey,
+                    badgeCount = badgeCount,
+                    onLaunch = onLaunchRow,
+                    onShowActions = onShowActions,
+                )
+            }
+        } else {
+            null
+        },
     ) {
         if (listMode == SearchListMode.Browse) {
             BlankQueryContent(
@@ -317,18 +334,6 @@ fun LauncherScreen(
                         appRowOffsets[result.id] = coordinates.positionInParent().y.toInt()
                     }
                 },
-            )
-        } else {
-            TypedQueryContent(
-                query = query,
-                sections = sections,
-                highlighted = highlighted,
-                icons = icons,
-                iconStyleKey = iconStyleKey,
-                badgeCount = badgeCount,
-                onLaunch = onLaunchRow,
-                onShowActions = onShowActions,
-                placement = placement,
             )
         }
     }
@@ -438,9 +443,15 @@ private fun ColumnScope.BlankQueryContent(
     }
 }
 
+/**
+ * The matches, drawn up from the field: lazily, so a one-letter query with a hundred matches
+ * composes only the rows on screen, and keyed by result, so a re-rank moves rows instead of
+ * rebuilding them. A new query starts at the field again rather than following the old top row.
+ */
 @Composable
-private fun ColumnScope.TypedQueryContent(
+private fun TypedQueryList(
     query: String,
+    builtFor: String,
     sections: List<ResultSection>,
     highlighted: LauncherResult?,
     icons: RowIcons,
@@ -448,64 +459,18 @@ private fun ColumnScope.TypedQueryContent(
     badgeCount: (LauncherResult) -> Int,
     onLaunch: (LauncherResult) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
-    placement: V2PlacementState,
 ) {
-    // Bottom up: the list is anchored at the search field, so the first section sits nearest it.
-    val drawn = sections.filter { section -> section.results.isNotEmpty() && section.kind !in BrowseKinds }
-
-    val highlightState = rememberV2HighlightState()
-    val rowRects = remember { mutableStateMapOf<String, Rect>() }
-    val disabled = rememberAnimationsDisabled()
-    val highlightedId = highlighted?.id
-    val targetRect = highlightedId?.let { rowRects[it] }
-    LaunchedEffect(highlightedId, targetRect, disabled) {
-        if (highlightedId == null || targetRect == null) {
-            highlightState.hide(animate = !disabled)
-        } else {
-            highlightState.show(targetRect, animate = !disabled)
-        }
+    val entries = remember(sections) { typedEntries(sections) }
+    val listState = rememberLazyListState()
+    val shownQuery = remember { QueryMark() }
+    if (shownQuery.value != builtFor) {
+        // Before the measure that sees the new rows, so the list does not keep the old top row in view.
+        listState.requestScrollToItem(0)
+        shownQuery.value = builtFor
     }
-
-    Column(modifier = Modifier.fillMaxWidth().v2HighlightPlate(highlightState)) {
-        drawn.asReversed().forEach { section ->
-            if (section.kind == ResultSectionKind.Answer) {
-                if (drawn.size > 1) Spacer(Modifier.height(V2Spacing.searchGap))
-            } else {
-                TypedSectionLabel(section)
-            }
-            val rows = if (section.kind == ResultSectionKind.Answer) section.results else section.results.asReversed()
-            rows.forEach { result ->
-                val command = (result as? CommandResult)?.command
-                val rowModifier = Modifier
-                    .v2AnimatePlacement(result.id, placement, anchorBottom = true)
-                    .onGloballyPositioned { coordinates ->
-                        rowRects[result.id] = coordinates.boundsInParent()
-                    }
-                when {
-                    section.kind == ResultSectionKind.Answer && (command is Calculation || command is Conversion) -> ProductionAnswerCard(
-                        result = result,
-                        command = command,
-                        isHighlighted = result == highlighted,
-                        onLaunch = onLaunch,
-                        onShowActions = onShowActions,
-                    )
-                    result is AccessResult -> ProductionAccessRow(result = result, onAllow = { onLaunch(result) }, modifier = rowModifier)
-                    else -> ProductionResultRow(
-                        result = result,
-                        isHighlighted = result == highlighted,
-                        topHit = result == highlighted,
-                        highlight = false,
-                        icons = icons,
-                        iconStyleKey = iconStyleKey,
-                        badgeCount = badgeCount(result),
-                        onLaunch = onLaunch,
-                        onShowActions = onShowActions,
-                        modifier = rowModifier,
-                    )
-                }
-            }
-        }
-        if (drawn.isEmpty()) {
+    val animationsOff = rememberAnimationsDisabled()
+    if (entries.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
             Text(
                 text = stringResource(R.string.launcher_no_results, query),
                 style = LauncherTheme.typography.body,
@@ -515,7 +480,67 @@ private fun ColumnScope.TypedQueryContent(
                     .padding(horizontal = V2Spacing.cardGap, vertical = V2Spacing.cardGap),
             )
         }
+        return
     }
+    LazyColumn(
+        state = listState,
+        reverseLayout = true,
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        items(
+            count = entries.size,
+            key = { index -> entries[index].key },
+            contentType = { index ->
+                when (val entry = entries[index]) {
+                    is TypedEntry.Row -> if (entry.result is AccessResult) 1 else 0
+                    is TypedEntry.Label -> 2
+                    TypedEntry.AnswerGap -> 3
+                }
+            },
+        ) { index ->
+            val itemModifier = if (animationsOff) {
+                Modifier.animateItem(fadeInSpec = null, placementSpec = null, fadeOutSpec = null)
+            } else {
+                Modifier.animateItem(placementSpec = V2Motion.itemPlacementSpring)
+            }
+            when (val entry = entries[index]) {
+                is TypedEntry.Label -> Box(itemModifier) { TypedSectionLabel(entry.section) }
+                TypedEntry.AnswerGap -> Spacer(itemModifier.height(V2Spacing.searchGap))
+                is TypedEntry.Row -> {
+                    val result = entry.result
+                    val command = (result as? CommandResult)?.command
+                    when {
+                        command is Calculation || command is Conversion -> Box(itemModifier) {
+                            ProductionAnswerCard(
+                                result = result,
+                                command = command,
+                                isHighlighted = result == highlighted,
+                                onLaunch = onLaunch,
+                                onShowActions = onShowActions,
+                            )
+                        }
+                        result is AccessResult -> ProductionAccessRow(result = result, onAllow = { onLaunch(result) }, modifier = itemModifier)
+                        else -> ProductionResultRow(
+                            result = result,
+                            isHighlighted = result == highlighted,
+                            topHit = result == highlighted,
+                            icons = icons,
+                            iconStyleKey = iconStyleKey,
+                            badgeCount = badgeCount(result),
+                            onLaunch = onLaunch,
+                            onShowActions = onShowActions,
+                            modifier = itemModifier,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The query a typed list last started from; a plain holder, since changing it must not recompose. */
+private class QueryMark {
+    var value: String? = null
 }
 
 /** The label over one typed-query section: its name, and for the matches how many there are. */
