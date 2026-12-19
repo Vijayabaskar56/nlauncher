@@ -98,7 +98,7 @@ private class CurrencyLookup(private val rates: ExchangeRates, private val defau
     private fun aliasFor(word: String): String? = when (word) {
         "$", "dollar", "dollars", "buck", "bucks" -> default.takeIf { code -> code in DOLLAR_CURRENCIES } ?: "USD"
         "¥", "￥" -> if (default == "CNY") "CNY" else "JPY"
-        "kr", "kr." -> default.takeIf { code -> code in KRONA_CURRENCIES }
+        "kr" -> default.takeIf { code -> code in KRONA_CURRENCIES }
         "peso", "pesos" -> if (default == "PHP") "PHP" else "MXN"
         "krone", "kroner" -> if (default == "DKK") "DKK" else "NOK"
         else -> ALIASES[word]
@@ -108,6 +108,7 @@ private class CurrencyLookup(private val rates: ExchangeRates, private val defau
 private const val EURO = "EUR"
 private const val FALLBACK_CURRENCY = "USD"
 private const val ISO_CODE_LENGTH = 3
+private const val DEFAULT_DECIMALS = 2
 
 /** Longer text is a search, not a conversion; the bound keeps every keystroke cheap. */
 private const val MAX_QUERY_LENGTH = 80
@@ -159,7 +160,13 @@ private fun plainAmount(amount: BigDecimal): String =
 
 /** [amount] to [code]'s usual decimals, or two significant digits when that would round it to zero. */
 private fun moneyAmount(amount: BigDecimal, code: String): String {
-    val decimals = Currency.getInstance(code).defaultFractionDigits.takeIf { digits -> digits >= 0 } ?: 2
+    // A code from the feed may be newer than the device's currency data.
+    val knownDecimals = try {
+        Currency.getInstance(code).defaultFractionDigits
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+    val decimals = knownDecimals?.takeIf { digits -> digits >= 0 } ?: DEFAULT_DECIMALS
     val rounded = amount.setScale(decimals, RoundingMode.HALF_UP)
     if (rounded.signum() == 0 && amount.signum() != 0) return amount.round(TINY_PRECISION).toPlainString()
     return rounded.toPlainString()

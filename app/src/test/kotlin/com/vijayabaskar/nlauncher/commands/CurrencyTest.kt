@@ -154,6 +154,13 @@ class CurrencyTest {
     }
 
     @Test
+    fun aCodeTheDeviceDoesNotKnowGetsTwoDecimals() {
+        val withNewCode = rates.copyWith("XQQ" to "3")
+
+        assertEquals("30.00 XQQ", convertCurrency("10 eur to xqq", withNewCode, "USD")?.answer)
+    }
+
+    @Test
     fun aTinyResultKeepsSignificantDigitsInsteadOfRoundingToZero() {
         assertEquals("0.000054 USD", convert("1 idr to usd")?.answer)
     }
