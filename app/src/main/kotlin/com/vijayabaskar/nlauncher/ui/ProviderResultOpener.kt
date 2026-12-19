@@ -27,4 +27,6 @@ internal fun SystemActions.run(action: QuickAction): Boolean = when (action) {
     is QuickAction.ScheduleEvent -> insertEvent(action.title, action.beginMs, action.endMs, action.allDay)
     is QuickAction.ShowOnMap -> showOnMap(action.query, action.latitude, action.longitude)
     is QuickAction.Share -> share(action.text)
+    is QuickAction.SearchWeb -> openLink(action.url)
+    is QuickAction.OpenLink -> openLink(action.url)
 }

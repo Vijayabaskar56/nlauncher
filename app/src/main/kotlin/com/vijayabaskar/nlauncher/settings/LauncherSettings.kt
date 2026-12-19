@@ -1,6 +1,7 @@
 package com.vijayabaskar.nlauncher.settings
 
 import com.vijayabaskar.nlauncher.commands.QuickActionKind
+import com.vijayabaskar.nlauncher.commands.defaultQuickActionOrder
 import com.vijayabaskar.nlauncher.commands.SearchEngine
 import com.vijayabaskar.nlauncher.search.SearchProviderId
 import kotlinx.serialization.Serializable
@@ -53,12 +54,12 @@ data class LauncherSettings(
 
     /**
      * Every quick action in the user's order: the stored entries first, then any kind they have
-     * never ordered (a new build's), switched on, in the order this build declares them.
+     * never ordered (a new build's), switched on, in [defaultQuickActionOrder].
      */
     fun effectiveQuickActions(): List<QuickActionEntry> {
         val stored = quickActions.distinctBy { entry -> entry.kind }
         val storedKinds = stored.mapTo(HashSet()) { entry -> entry.kind }
-        return stored + QuickActionKind.entries.filterNot { kind -> kind in storedKinds }.map { kind -> QuickActionEntry(kind) }
+        return stored + defaultQuickActionOrder.filterNot { kind -> kind in storedKinds }.map { kind -> QuickActionEntry(kind) }
     }
 }
 

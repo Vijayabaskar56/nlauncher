@@ -32,6 +32,8 @@ internal fun quickActionGlyph(kind: QuickActionKind): ImageVector = when (kind) 
     QuickActionKind.ScheduleEvent -> V2Glyphs.Calendar
     QuickActionKind.ShowOnMap -> V2Glyphs.Map
     QuickActionKind.Share -> V2Glyphs.Send
+    QuickActionKind.SearchWeb -> CommandGlyphs.Web
+    QuickActionKind.OpenLink -> CommandGlyphs.Link
 }
 
 /** [action] for [contact] as a row to launch, or null when the contact has nothing to act on. */
@@ -69,6 +71,8 @@ internal fun quickActionLabel(kind: QuickActionKind): Int = when (kind) {
     QuickActionKind.ScheduleEvent -> R.string.quick_action_schedule_event
     QuickActionKind.ShowOnMap -> R.string.quick_action_show_on_map
     QuickActionKind.Share -> R.string.quick_action_share
+    QuickActionKind.SearchWeb -> R.string.quick_action_search_web
+    QuickActionKind.OpenLink -> R.string.quick_action_open_link
 }
 
 /** The label above a provider section. */

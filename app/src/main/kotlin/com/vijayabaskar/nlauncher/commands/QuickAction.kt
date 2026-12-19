@@ -17,6 +17,8 @@ enum class QuickActionKind {
     ScheduleEvent,
     ShowOnMap,
     Share,
+    SearchWeb,
+    OpenLink,
 }
 
 /**
@@ -64,5 +66,15 @@ sealed interface QuickAction {
 
     data class Share(val text: String) : QuickAction {
         override val kind: QuickActionKind get() = QuickActionKind.Share
+    }
+
+    /** A web search already worked out, on the engine named [engineName]. */
+    data class SearchWeb(val url: String, val engineName: String) : QuickAction {
+        override val kind: QuickActionKind get() = QuickActionKind.SearchWeb
+    }
+
+    /** A typed web address, with its scheme. */
+    data class OpenLink(val url: String) : QuickAction {
+        override val kind: QuickActionKind get() = QuickActionKind.OpenLink
     }
 }
