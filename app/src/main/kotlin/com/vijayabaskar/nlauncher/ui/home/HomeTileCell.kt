@@ -302,11 +302,23 @@ internal fun HomeTileCell(
         )
         val shapeSize: Dp = if (view is HomeTileView.Folder) V2Spacing.homeCell else iconSize
         if (showOrigin) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.align(Alignment.TopCenter)) {
+            // Same column as the tile below, so the dotted ring sits exactly where the icon was.
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 OriginPlaceholder(
                     shape = if (view is HomeTileView.Folder) shapes.widget else CircleShape,
                     modifier = Modifier.size(shapeSize),
                 )
+                if (showLabels) {
+                    Spacer(modifier = Modifier.height(HomeMetrics.labelGap))
+                    Text(
+                        text = label,
+                        style = typography.iconLabel,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .graphicsLayer { alpha = 0f }
+                            .clearAndSetSemantics {},
+                    )
+                }
             }
         }
         Column(
