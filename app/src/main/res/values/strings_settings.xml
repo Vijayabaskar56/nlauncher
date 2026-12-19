@@ -145,7 +145,6 @@
     <string name="settings_clear_usage_confirm">Clear</string>
 
     <!-- Home layout -->
-    <string name="settings_section_home_layout">Home layout</string>
     <string name="settings_home_columns">Columns</string>
     <string name="settings_home_rows">Rows</string>
     <string name="settings_home_icon_size">Icon size</string>
@@ -175,7 +174,6 @@
     <string name="settings_notifications_new">%1$d NEW</string>
     <string name="settings_subtitle_backup">Save or restore a copy</string>
     <string name="settings_subtitle_about">Version and reset</string>
-    <string name="settings_subtitle_home_grid">Columns and rows on each page</string>
     <string name="settings_subtitle_app_labels">Names under the icons on Home</string>
     <string name="settings_subtitle_icon_shape">The mask every app icon is cut to</string>
     <string name="settings_search_placeholder">Search settings</string>
@@ -196,8 +194,6 @@
     <string name="settings_widgets_summary_none">No widgets yet</string>
     <string name="settings_home_preview_page">Page %1$d of %2$d</string>
     <string name="settings_home_preview_description">Clock on top, your tiles in the middle and search under your thumb.</string>
-    <string name="settings_home_grid">Grid</string>
-    <string name="settings_home_grid_value">%1$d × %2$d</string>
     <string name="settings_home_app_labels">App labels</string>
     <string name="settings_palettes_section">Palettes</string>
 </resources>
