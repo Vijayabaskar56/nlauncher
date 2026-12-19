@@ -408,7 +408,7 @@ if taken. Don't boot more emulators on vijay. Stop using it if System UI hangs o
 - Shared code for the three sources lives in a new `localsearch/` package: field matching, a `PermissionChecker` fun interface, and `queryOrNull`, which cancels the provider query through a `CancellationSignal` when the caller is cancelled. Any provider failure, including a revoked permission, reads as no results and logs only the exception class.
 - Matching reuses `search/FoldedText.kt` folding, with three classes: prefix of the whole field, then every word at a word start, then contained.
 - Calendar and files prefilter in SQL with `LIKE` on the longest typed word, and the Kotlin rules decide. `LIKE` ignores only ASCII case, so a title or file name that differs from the query in accents ("cafe" and "Café") is not found.
-- Contacts: each search reads every name, nickname, number and email row of `ContactsContract.Data` with no SQL filter, and the rules match them. That finds accented names and formatted numbers, and keeps every number on a result. Its cost on a large address book is not yet measured on a device.
+- Contacts: `ContactSource.readAll` reads every name, nickname, number and email row of `ContactsContract.Data` with no SQL filter, and the rules match them. That finds accented names and formatted numbers, and keeps every number on a result. `ContactIndex` keeps the result in memory: the first search reads it, in the provider's own scope so a keystroke or the 1.5 s timeout never cancels the read, and a `ContentObserver` on `ContactsContract.AUTHORITY_URI` reads it again 2 s after changes stop. A failed read is not kept. The observer is registered after the first successful read (registering needs the permission) and released when the view model is cleared. Its cost on a large address book is not yet measured on a device.
 - Contacts ranking: match class first. On equal class, name beats nickname, which beats number, which beats email; then alphabetical. Emails match only on the part before the `@`.
 - Contact numbers: a query of digits and phone formatting matches numbers by their digits once it has 3 or more digits. A number saved twice is deduped by the digits of its normalized form. The primary number is the user's default, then a primary, then a mobile, then the first.
 - Calendar: `CalendarContract.Instances` from 7 days back to 90 days ahead, at most 500 instances, only visible calendars, with excluded calendar ids applied in SQL and again in the rules.
@@ -421,6 +421,15 @@ if taken. Don't boot more emulators on vijay. Stop using it if System UI hangs o
 - File permissions below Android 13: `READ_EXTERNAL_STORAGE` covers all media, and below Android 10 also other apps' downloads and documents. From Android 10, scoped storage hides those without all-files access, which we do not ask for.
 - A file opens through its media collection's URI (images, video, audio), or the generic files URI for other types.
 - Sizes use decimal units with one decimal below ten ("532 kB", "1.2 MB"), as Android's settings do. File dates read "Today 09:05", "Yesterday 18:00", "3 Feb" or "3 Dec 2024".
+
+### Local providers wired (Batch 2 integration)
+
+- The three providers live in `ui/LocalSearchProviders.kt` and hand back `ProviderOutput.Ranked`, in their own rules' order, at most 5 rows each. `Candidates` would re-match on the title only and drop contacts found by number or email. Titles are highlighted where the query matches them.
+- Event rows read "Sat 21 Dec 19:30 · Dishoom", file rows "1.2 MB · Today 09:05". Day words, size units and the separator come from `strings_providers.xml`, read on each search; the units are symbols, so they take no plural.
+- A contact row carries Call and Message buttons for a contact with a number, else Email; its long press offers Open, Call, Message and Email where the contact has them. Both run a `QuickActionResult`, so they are never remembered as picks. The first number is the contact's default.
+- Photo and video rows show the system thumbnail (`ContentResolver.loadThumbnail`, Android 10+); contact rows show the photo thumbnail. Both are cached in memory, 4 MB each.
+- There is no excluded-calendars setting yet, so every visible calendar is searched.
+- An event's key is `<eventId>@<beginMs>`, one per occurrence, so a weekly meeting's pick history starts over each week.
 
 ### QA queue from device checks
 
