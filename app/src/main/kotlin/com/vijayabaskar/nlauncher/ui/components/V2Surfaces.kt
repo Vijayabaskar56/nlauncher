@@ -26,6 +26,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -64,18 +66,23 @@ import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.theme.glass
 
-/** v2 glass tile or card: v2-glass fill and a 1 px v2-glass-line edge, blurred behind on device. */
+/**
+ * v2 glass tile or card: v2-glass fill and a 1 px v2-glass-line edge, blurred behind on device.
+ * [solid] draws the opaque tile instead, for a card that floats over other content (a folder
+ * over Home), where a see-through fill would let that content show through its text.
+ */
 @Composable
 fun V2GlassCard(
     modifier: Modifier = Modifier,
     shape: Shape = LauncherTheme.shapes.card,
     contentPadding: PaddingValues = PaddingValues(0.dp),
+    solid: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     Box(
         modifier = modifier
             .clip(shape)
-            .glass(shape)
+            .glass(shape, solid = solid)
             .padding(contentPadding),
         content = content,
     )
@@ -490,34 +497,59 @@ fun V2EditBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(V2Spacing.editBarActionGap),
         ) {
-            actions.forEachIndexed { index, action ->
-                Column(
-                    modifier = Modifier
-                        .heightIn(min = V2Spacing.touchTarget)
-                        .clip(LauncherTheme.shapes.pill)
-                        .v2PressScale()
-                        .v2NamedButton(label = action.label, onClickAction = { onAction(index) }),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(
-                        V2Spacing.editBarIconGap,
-                        Alignment.CenterVertically,
-                    ),
-                ) {
-                    V2Icon(action.icon, V2Spacing.editBarIcon, colors.text)
-                    Text(
-                        action.label.uppercase(),
-                        style = LauncherTheme.typography.caption,
-                        color = colors.text2,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+            // The actions share what Done leaves, evenly, so a long label never pushes the rest.
+            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                actions.forEachIndexed { index, action ->
+                    EditBarAction(
+                        action = action,
+                        onClick = { onAction(index) },
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
-            Spacer(Modifier.weight(1f))
             V2ActionButton(label = resolvedDone, onClick = onDone)
         }
     }
 }
+
+/** The smallest an edit bar label shrinks to before it would rather ellipsize. */
+private val EditBarLabelMinSize = 8.sp
+
+/**
+ * One edit bar action: its glyph over its capitalised label. The press shape is a rounded row
+ * with padding inside it, so the label never runs into curved ends and gets cut; a label wider
+ * than its share steps down in size, to [EditBarLabelMinSize], instead of clipping.
+ */
+@Composable
+private fun EditBarAction(action: V2EditBarAction, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = LauncherTheme.colors
+    val caption = LauncherTheme.typography.caption
+    Column(
+        modifier = modifier
+            .heightIn(min = V2Spacing.touchTarget)
+            .clip(LauncherTheme.shapes.row)
+            .v2PressScale()
+            .v2NamedButton(label = action.label, onClickAction = onClick)
+            .padding(horizontal = V2Spacing.editBarIconGap),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(V2Spacing.editBarIconGap, Alignment.CenterVertically),
+    ) {
+        V2Icon(action.icon, V2Spacing.editBarIcon, colors.text)
+        BasicText(
+            text = action.label.uppercase(),
+            style = caption.copy(color = colors.text2, textAlign = TextAlign.Center),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(
+                minFontSize = EditBarLabelMinSize,
+                maxFontSize = caption.fontSize,
+                stepSize = EditBarLabelStep,
+            ),
+        )
+    }
+}
+
+private val EditBarLabelStep = 0.5.sp
 
 @Preview(name = "Surfaces / launcher", widthDp = 412, heightDp = 760)
 @Composable

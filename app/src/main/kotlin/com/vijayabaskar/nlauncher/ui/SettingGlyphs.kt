@@ -178,6 +178,8 @@ internal enum class SettingRow(val page: SettingsGlyphPage) {
     Density(SettingsGlyphPage.Appearance),
     Font(SettingsGlyphPage.Appearance),
     IconPack(SettingsGlyphPage.Appearance),
+    PaletteDark(SettingsGlyphPage.Appearance),
+    PaletteLight(SettingsGlyphPage.Appearance),
 
     HomeGrid(SettingsGlyphPage.HomeScreen),
     AppLabels(SettingsGlyphPage.HomeScreen),
@@ -232,6 +234,33 @@ internal object SettingRowGlyphs {
         circle(12f, 12f, 3f)
         moveTo(4.5f, 4.5f)
         lineTo(19.5f, 19.5f)
+    }
+
+    /** A crescent moon: the palette used in dark appearance. */
+    val Moon: ImageVector = v2Glyph("setting_moon") {
+        moveTo(19.5f, 14.5f)
+        curveTo(18.4f, 17.7f, 15.4f, 20f, 11.8f, 20f)
+        curveTo(7.3f, 20f, 3.8f, 16.4f, 3.8f, 12f)
+        curveTo(3.8f, 8.4f, 6.1f, 5.4f, 9.3f, 4.3f)
+        curveTo(8.6f, 5.4f, 8.2f, 6.7f, 8.2f, 8.1f)
+        curveTo(8.2f, 12f, 11.4f, 15.2f, 15.3f, 15.2f)
+        curveTo(16.8f, 15.2f, 18.2f, 14.9f, 19.5f, 14.5f)
+        close()
+    }
+
+    /**
+     * A sun, a disc with short rays: the palette used in light appearance. Rays rather than dots,
+     * so it does not read as [Blur]'s ring of dots on the same page.
+     */
+    val Sun: ImageVector = v2Glyph("setting_sun") {
+        circle(12f, 12f, SUN_DISC_RADIUS)
+        repeat(SUN_RAYS) { index ->
+            val angle = index * 2 * Math.PI / SUN_RAYS
+            val dx = cos(angle).toFloat()
+            val dy = sin(angle).toFloat()
+            moveTo(12f + SUN_RAY_START * dx, 12f + SUN_RAY_START * dy)
+            lineTo(12f + SUN_RAY_END * dx, 12f + SUN_RAY_END * dy)
+        }
     }
 
     /** A drop of colour: the accent. */
@@ -489,6 +518,8 @@ internal object SettingRowGlyphs {
         SettingRow.Density -> Density
         SettingRow.Font -> Font
         SettingRow.IconPack -> IconPack
+        SettingRow.PaletteDark -> Moon
+        SettingRow.PaletteLight -> Sun
         SettingRow.HomeGrid -> V2Glyphs.Grid
         SettingRow.AppLabels -> Caption
         SettingRow.Clock -> V2Glyphs.Clock
@@ -519,6 +550,11 @@ internal object SettingRowGlyphs {
         SettingRow.DeletePalette -> Trash
     }
 }
+
+private const val SUN_RAYS = 8
+private const val SUN_DISC_RADIUS = 4f
+private const val SUN_RAY_START = 6.5f
+private const val SUN_RAY_END = 9f
 
 private const val BLUR_DOTS = 8
 private const val BLUR_RING_RADIUS = 7.5f

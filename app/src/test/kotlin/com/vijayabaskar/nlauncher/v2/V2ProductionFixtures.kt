@@ -5,8 +5,16 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.os.UserHandle
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
@@ -208,6 +216,84 @@ fun SearchActionSheetProductionFixture() {
             },
         )
     }
+}
+
+/** How tall the on-screen keyboard is drawn in the fixtures that reserve room for it. */
+private val FixtureKeyboardHeight = 280.dp
+
+/**
+ * The owner's reported case: "calc" typed, the Calculator row's sheet switched to its tag editor
+ * (the test taps Edit tags), with the keyboard up. Robolectric has no IME inset, so the keyboard
+ * is a drawn band and both the Search pill and the sheet sit on top of it, as on a phone.
+ */
+@Composable
+fun SearchTagEditorProductionFixture() {
+    val apps = productionApps()
+    val calendar = apps.app("calendar", "Calendar", 0xFF1A73E8.toInt())
+    val calculator = apps.app("calculator", "Calculator", 0xFF5F6368.toInt())
+    val sections = listOf(
+        ResultSection(ResultSectionKind.Results, listOf(calculator, calendar)),
+        ResultSection(ResultSectionKind.Web, listOf(webSearch("calc"))),
+    )
+    val icons = apps.icons()
+    LauncherTheme {
+        Box(Modifier.fillMaxSize()) {
+            V2SearchSurfaceStack(
+                state = remember { V2SearchNavState(initialSearch = true) },
+                fromTop = false,
+                home = {},
+                search = {
+                    LauncherScreen(
+                        query = "calc",
+                        sections = sections,
+                        onQueryChange = {},
+                        onLaunch = {},
+                        icons = icons,
+                        iconStyleKey = 0,
+                        onOpenSettings = {},
+                        onShowActions = {},
+                        onClose = {},
+                        statusBarInset = 36.dp,
+                        navigationBarInset = 26.dp,
+                        imeInset = FixtureKeyboardHeight,
+                        focusReady = false,
+                    )
+                    Box(Modifier.fillMaxSize().padding(bottom = FixtureKeyboardHeight)) {
+                        ResultActionPanel(
+                            result = calculator,
+                            isFavorite = false,
+                            isOnHome = false,
+                            tags = emptyList(),
+                            loadSystemFlags = { null },
+                            icons = icons,
+                            iconStyleKey = 0,
+                            onOpen = {},
+                            onSetFavorite = { _, _ -> },
+                            onAddToHome = { AddToHomeOutcome.Added },
+                            onSaveTags = { _, _ -> },
+                            onCustomize = {},
+                            onHide = {},
+                            onAppInfo = { true },
+                            onUninstall = { true },
+                            onDismiss = {},
+                        )
+                    }
+                },
+            )
+            FixtureKeyboard(Modifier.align(Alignment.BottomCenter))
+        }
+    }
+}
+
+/** A flat stand-in for the on-screen keyboard: the keyboard's own colour over its height. */
+@Composable
+private fun FixtureKeyboard(modifier: Modifier = Modifier) {
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(FixtureKeyboardHeight)
+            .background(com.vijayabaskar.nlauncher.theme.LauncherTheme.colors.kbd),
+    )
 }
 
 @Composable

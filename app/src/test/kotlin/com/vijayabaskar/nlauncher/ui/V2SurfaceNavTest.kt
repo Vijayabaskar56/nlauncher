@@ -1,5 +1,8 @@
 package com.vijayabaskar.nlauncher.ui
 
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.click
+import androidx.compose.foundation.clickable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -175,6 +178,102 @@ class V2SurfaceNavTest {
     }
 
     @Test
+    fun openSpringsToSearchWithoutOvershootAndReadiesFocusOnceSettled() {
+        val (state, scope) = setStack()
+        var peak = 0f
+        rule.runOnIdle { scope.launch { state.open(animationsDisabled = false) } }
+        rule.mainClock.advanceTimeBy(48)
+        val mid = state.progress.value
+        assertTrue("open is under way, was $mid", mid > 0f && mid < 1f)
+        assertTrue(state.searchComposed)
+        assertFalse("no focus mid-open", state.focusReady)
+        repeat(60) {
+            rule.mainClock.advanceTimeByFrame()
+            peak = maxOf(peak, state.progress.value)
+        }
+        assertEquals(1f, state.progress.value, 0.001f)
+        assertTrue("open must not overshoot past Search, peaked at $peak", peak <= 1.0001f)
+        assertTrue(state.focusReady)
+    }
+
+    @Test
+    fun openFromARubberBandedSwipeSettlesBackToSearch() {
+        val (state, scope) = setStack()
+        follow(scope, state, 1.2f)
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnIdle { scope.launch { state.open(animationsDisabled = false) } }
+        rule.mainClock.advanceTimeBy(1000)
+        assertEquals(1f, state.progress.value, 0.001f)
+        assertTrue(state.focusReady)
+    }
+
+    @Test
+    fun closeAfterAPullContinuesDownFromWhereTheFingerLeftIt() {
+        val state = setOpenStack {}
+        // The pull hand-off: progress snaps to where the finger let go, then Search closes.
+        rule.runOnIdle {
+            openStackScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                state.snapProgress(0.6f)
+                state.close(animationsDisabled = false)
+            }
+        }
+        var previous = 0.6f
+        repeat(4) {
+            rule.mainClock.advanceTimeByFrame()
+            val now = state.progress.value
+            assertTrue("close must only move toward Home, went $previous -> $now", now <= previous + 0.0001f)
+            previous = now
+        }
+        assertTrue("close is under way, was $previous", previous < 0.6f && previous > 0f)
+        rule.mainClock.advanceTimeBy(1000)
+        assertEquals(0f, state.progress.value, 0.001f)
+        assertFalse(state.searchComposed)
+        assertFalse(state.focusReady)
+    }
+
+    @Test
+    fun withReducedMotionOpenAndCloseSnapInOneStep() {
+        val (state, scope) = setStack()
+        rule.runOnIdle { scope.launch(start = CoroutineStart.UNDISPATCHED) { state.open(animationsDisabled = true) } }
+        assertEquals(1f, state.progress.value, 0.0001f)
+        assertTrue(state.focusReady)
+
+        rule.runOnIdle { scope.launch(start = CoroutineStart.UNDISPATCHED) { state.close(animationsDisabled = true) } }
+        assertEquals(0f, state.progress.value, 0.0001f)
+        assertFalse(state.searchComposed)
+        assertFalse(state.focusReady)
+    }
+
+    @Test
+    fun aTapOnAButtonInsideSearchReachesItAndATapOnEmptySearchSpaceDoesNotReachHome() {
+        var buttonTaps = 0
+        var homeTaps = 0
+        rule.setContent {
+            V2SearchSurfaceStack(
+                state = remember { V2SearchNavState(initialSearch = true) },
+                fromTop = false,
+                onPullDismiss = {},
+                home = {
+                    Box(Modifier.fillMaxSize().testTag("home").clickable { homeTaps++ })
+                },
+                search = {
+                    Box(Modifier.size(120.dp).testTag("button").clickable { buttonTaps++ })
+                },
+            )
+        }
+        rule.waitForIdle()
+
+        // click() injects a move between down and up, as a real finger usually does.
+        rule.onNodeWithTag("button").performTouchInput { click() }
+        // Home's semantics are cleared under Search, so tap through the root, well clear of the button.
+        rule.onRoot().performTouchInput { click(bottomCenter - androidx.compose.ui.geometry.Offset(0f, 40f)) }
+        rule.waitForIdle()
+
+        assertEquals("the tap must reach the button inside Search", 1, buttonTaps)
+        assertEquals("Search must keep taps from the Home below it", 0, homeTaps)
+    }
+
+    @Test
     fun cancelSnapsBackToHomeAndDropsTheSearchLayer() {
         val (state, scope) = setStack()
         follow(scope, state, 0.45f)
@@ -217,11 +316,15 @@ class V2SurfaceNavTest {
         assertTrue(state.progress.value > 0.9f)
     }
 
+    /** The open stack's composition scope, for driving its state from a test. */
+    private lateinit var openStackScope: CoroutineScope
+
     private fun setOpenStack(covered: Boolean = false, onPullDismiss: () -> Unit): V2SearchNavState {
         lateinit var state: V2SearchNavState
         rule.mainClock.autoAdvance = false
         rule.setContent {
             state = remember { V2SearchNavState(initialSearch = true) }
+            openStackScope = rememberCoroutineScope()
             V2SearchSurfaceStack(
                 state = state,
                 fromTop = true,

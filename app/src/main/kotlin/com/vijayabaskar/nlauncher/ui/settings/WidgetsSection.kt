@@ -1,5 +1,16 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.core.graphics.drawable.toBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.runtime.produceState
+import androidx.compose.foundation.Image
 import android.appwidget.AppWidgetProviderInfo
 import android.os.Build
 import androidx.compose.animation.core.Animatable
@@ -237,9 +248,7 @@ private fun PlacedWidgetRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageRowGap),
         ) {
-            Box(Modifier.size(V2Spacing.pageGlyph), contentAlignment = Alignment.Center) {
-                V2Icon(V2Glyphs.Widgets, V2Spacing.pageGlyph, colors.text)
-            }
+            WidgetProviderIcon(providerInfo)
             Text(
                 text = label,
                 style = LauncherTheme.typography.title,
@@ -433,3 +442,42 @@ private fun cellsForDp(px: Int, density: Float): Int {
     val dp = (px / density).roundToInt()
     return cellsFor(dp, 0).columns
 }
+
+/**
+ * A placed widget's own mark: its provider's icon in grey, so each row reads as its widget
+ * rather than all sharing one glyph. The widget glyph shows while it loads, or when the
+ * provider is gone or has no icon.
+ */
+@Composable
+private fun WidgetProviderIcon(providerInfo: AppWidgetProviderInfo?) {
+    val context = LocalContext.current
+    val colors = LauncherTheme.colors
+    val sizePx = with(LocalDensity.current) { V2Spacing.pageGlyph.roundToPx() }
+    val icon by produceState<ImageBitmap?>(initialValue = null, providerInfo, sizePx) {
+        val info = providerInfo ?: return@produceState
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                info.loadIcon(context, context.resources.displayMetrics.densityDpi)
+                    ?.toBitmap(width = sizePx, height = sizePx)
+                    ?.asImageBitmap()
+            }.getOrNull()
+        }
+    }
+    Box(Modifier.size(V2Spacing.pageGlyph), contentAlignment = Alignment.Center) {
+        val loaded = icon
+        if (loaded == null) {
+            V2Icon(V2Glyphs.Widgets, V2Spacing.pageGlyph, colors.text)
+        } else {
+            Image(
+                bitmap = loaded,
+                // The row's label names the widget.
+                contentDescription = null,
+                colorFilter = GreyscaleFilter,
+                modifier = Modifier.size(V2Spacing.pageGlyph),
+            )
+        }
+    }
+}
+
+/** Drops colour from a provider's icon so it sits with the monochrome row glyphs. */
+private val GreyscaleFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })

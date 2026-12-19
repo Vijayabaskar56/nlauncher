@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher
 
+import com.vijayabaskar.nlauncher.ui.SettingRowGlyphs
 import android.content.Intent
 import android.os.Bundle
 import android.os.PowerManager
@@ -167,24 +168,11 @@ class LauncherActivity : ComponentActivity() {
                         previousSettingsOpen = settingsOpen
                     }
                     LaunchedEffect(viewModel.surface) {
+                        // Springs from wherever the surface is: a tap, Back, or a pull that left it part way.
                         if (viewModel.surface == Surface.Search) {
-                            searchNav.reveal()
-                            if (searchNav.progress.value < 0.999f) {
-                                searchNav.animateTo(
-                                    1f,
-                                    tween(if (disabled) 0 else V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing),
-                                )
-                            }
-                            // Focus and the keyboard wait until the surface has settled.
-                            searchNav.focusReady = true
+                            searchNav.open(animationsDisabled = disabled)
                         } else {
-                            searchNav.focusReady = false
-                            if (searchNav.searchComposed) {
-                                searchNav.animateTo(
-                                    0f,
-                                    tween(if (disabled) 0 else V2Motion.surfaceExitMs, easing = V2Motion.surfaceEasing),
-                                )
-                            }
+                            searchNav.close(animationsDisabled = disabled)
                         }
                     }
                     LaunchedEffect(viewModel.isSettingsOpen) {
@@ -635,7 +623,7 @@ private fun Launcher(
     val settingsAction = V2OverflowAction(settingsLabel, V2Glyphs.Settings) { viewModel.openSettings() }
     val allAppsAction = V2OverflowAction(allAppsLabel, V2Glyphs.Grid) { viewModel.openAllApps() }
     val wallpaperAction = V2OverflowAction(wallpaperLabel, V2Glyphs.Gallery) { viewModel.openWallpaper() }
-    val hiddenAppsAction = V2OverflowAction(hiddenAppsLabel, V2Glyphs.Labels) {
+    val hiddenAppsAction = V2OverflowAction(hiddenAppsLabel, SettingRowGlyphs.Hidden) {
         viewModel.openSettings(LauncherSettingsSection.Apps)
     }
     val tagsAction = V2OverflowAction(tagsLabel, V2Glyphs.Tag) { viewModel.openTags() }

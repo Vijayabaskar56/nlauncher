@@ -271,7 +271,8 @@ fun V2AZRail(
                         scaleX = s
                         scaleY = s
                     }
-                    .background(colors.glass2, LauncherTheme.shapes.pill)
+                    // Opaque: it floats over the list's rows, which must not show through the letter.
+                    .background(colors.tile2, LauncherTheme.shapes.pill)
                     .clearAndSetSemantics {},
                 contentAlignment = Alignment.Center,
             ) {

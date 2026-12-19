@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.ui.home
 
+import com.vijayabaskar.nlauncher.ui.SettingRowGlyphs
 import android.content.ComponentName
 import android.os.SystemClock
 import android.os.UserHandle
@@ -34,6 +35,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -80,7 +82,11 @@ import com.vijayabaskar.nlauncher.ui.components.V2Scrim
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.V2HapticType
 import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
+import com.vijayabaskar.nlauncher.theme.LocalV2Backdrop
+import com.vijayabaskar.nlauncher.theme.V2BackdropCover
 import com.vijayabaskar.nlauncher.theme.V2Motion
+import com.vijayabaskar.nlauncher.theme.backdropBlur
+import com.vijayabaskar.nlauncher.theme.rememberV2BackdropState
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -217,6 +223,9 @@ fun HomeScreen(
     var menuAnchor by remember { mutableStateOf<Offset?>(null) }
     var renderedFolderId by remember { mutableStateOf<String?>(null) }
     val folderMotion = rememberFolderMotionState()
+    // Home's one blurred layer: the folder, the Home menu and the three-dot menu each cover it
+    // by how open they are, and the page column blurs by the strongest of them.
+    val homeBackdrop = rememberV2BackdropState()
     val editMotion = rememberEditMotionState()
     val tileBounds = remember { HashMap<HomeItemKey, Rect>() }
     val rootOrigin = remember { mutableStateOf(Offset.Zero) }
@@ -237,7 +246,7 @@ fun HomeScreen(
             tileMenuKey = null
         },
         V2OverflowAction(stringResource(R.string.home_edit_wallpaper), V2Glyphs.Gallery, onOpenWallpaper),
-        V2OverflowAction(stringResource(R.string.hidden_apps_title), V2Glyphs.Labels) {
+        V2OverflowAction(stringResource(R.string.hidden_apps_title), SettingRowGlyphs.Hidden) {
             onOpenSettings(LauncherSettingsSection.Apps)
         },
         V2OverflowAction(stringResource(R.string.launcher_tags), V2Glyphs.Tag, onOpenTags),
@@ -1094,10 +1103,7 @@ fun HomeScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .homeBackdropBlur(
-                            openFolderId != null || renderedFolderId != null ||
-                                menuPage != null || overflowOpen,
-                        )
+                        .backdropBlur { homeBackdrop.fraction }
                         .padding(top = HomeMetrics.topBand),
                 ) {
                     Box(
@@ -1351,228 +1357,232 @@ fun HomeScreen(
                 }
             }
 
-            AnimatedVisibility(
-                visible = openFolderId != null,
-                enter = if (animationsDisabled) {
-                    EnterTransition.None
-                } else {
-                    fadeIn(tween(V2Motion.folderOpenMs, easing = V2Motion.folderEasing))
-                },
-                exit = if (closeFolderInstantly || animationsDisabled) {
-                    ExitTransition.None
-                } else {
-                    fadeOut(tween(V2Motion.folderCloseMs, easing = V2Motion.folderEasing))
-                },
-            ) {
-                V2Scrim(
-                    modifier = Modifier.bleedIntoSystemBars(),
-                    onDismiss = { onOpenFolder(null) },
-                )
-            }
-
-            // Fall back to openFolderId until the open effect records renderedFolderId, so the
-            // first composition that sees an open folder already has its contents and cannot close it.
-            val folderRenderId = renderedFolderId ?: openFolderId
-            val folderFound = folderRenderId?.let { id ->
-                home.tiles.orEmpty().firstNotNullOfOrNull { tile -> tile.folder?.takeIf { it.id == id } }
-            }
-            val folderMembers = if (folderFound == null) emptyList() else visibleFolderMembers(folderFound, apps, hiddenApps)
-            val renderedFolder = when {
-                folderRenderId == null || folderFound == null -> null
-                apps != null && folderMembers.isEmpty() -> null
-                else -> folderFound
-            }
-            LaunchedEffect(renderedFolder, renderedFolderId, openFolderId) {
-                if (openFolderId != null && folderRenderId == openFolderId && renderedFolder == null) {
-                    onOpenFolder(null)
-                }
-            }
-            if (renderedFolder != null) {
-                val hiddenForDrag = openFolderId == null && folderHiddenForDrag
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { alpha = if (hiddenForDrag) 0f else 1f },
+            CompositionLocalProvider(LocalV2Backdrop provides homeBackdrop) {
+                AnimatedVisibility(
+                    visible = openFolderId != null,
+                    enter = if (animationsDisabled) {
+                        EnterTransition.None
+                    } else {
+                        fadeIn(tween(V2Motion.folderOpenMs, easing = V2Motion.folderEasing))
+                    },
+                    exit = if (closeFolderInstantly || animationsDisabled) {
+                        ExitTransition.None
+                    } else {
+                        fadeOut(tween(V2Motion.folderCloseMs, easing = V2Motion.folderEasing))
+                    },
                 ) {
-                    FolderCard(
-                        folder = renderedFolder,
-                        apps = apps,
-                        hiddenApps = hiddenApps,
-                        icons = icons,
-                        iconStyleKey = iconStyleKey,
-                        badgeCount = badgeCount,
-                        metrics = metrics,
-                        showLabels = showLabels,
-                        onLaunch = { app ->
-                            folderCloseInstantly = true
-                            onOpenFolder(null)
-                            onLaunch(app)
-                        },
-                        onRename = { title ->
-                            onHomeChange { current -> HomeGrid.renamingFolder(current, renderedFolder.id, title) }
-                        },
-                        onMemberDragStart = { key, label, bitmap, position ->
-                            startDrag(
-                                key = key,
-                                label = label,
-                                bitmap = bitmap,
-                                windowPosition = position,
-                                page = pagerState.currentPage,
-                                fromFolderId = renderedFolder.id,
-                            )
-                        },
-                        onMemberDragMove = ::handleDragMove,
-                        onMemberDragEnd = finishDrag,
-                        onMemberDragCancel = { cancelDrag() },
-                        onCardBounds = { bounds -> folderBounds.value = bounds },
-                        memberActionsFor = { _, key -> actionsForFolderMember(renderedFolder.id, key) },
-                        motionProgress = { folderMotion.fraction },
-                        originBounds = tileBounds[HomeItemKey.Folder(renderedFolder.id)],
-                        backEnabled = backEnabled,
+                    V2Scrim(
+                        modifier = Modifier.bleedIntoSystemBars(),
+                        onDismiss = { onOpenFolder(null) },
                     )
-                    if (hiddenForDrag) {
-                        // The card stays composed to keep a drag-out pointer alive; this layer
-                        // swallows new touches so the invisible card takes none.
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .pointerInput(Unit) {
-                                    awaitPointerEventScope {
-                                        while (true) {
-                                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                                            event.changes.forEach { change -> change.consume() }
-                                        }
-                                    }
-                                },
-                        )
+                }
+
+                // Fall back to openFolderId until the open effect records renderedFolderId, so the
+                // first composition that sees an open folder already has its contents and cannot close it.
+                val folderRenderId = renderedFolderId ?: openFolderId
+                val folderFound = folderRenderId?.let { id ->
+                    home.tiles.orEmpty().firstNotNullOfOrNull { tile -> tile.folder?.takeIf { it.id == id } }
+                }
+                val folderMembers = if (folderFound == null) emptyList() else visibleFolderMembers(folderFound, apps, hiddenApps)
+                val renderedFolder = when {
+                    folderRenderId == null || folderFound == null -> null
+                    apps != null && folderMembers.isEmpty() -> null
+                    else -> folderFound
+                }
+                LaunchedEffect(renderedFolder, renderedFolderId, openFolderId) {
+                    if (openFolderId != null && folderRenderId == openFolderId && renderedFolder == null) {
+                        onOpenFolder(null)
                     }
                 }
-            }
+                if (renderedFolder != null) {
+                    val hiddenForDrag = openFolderId == null && folderHiddenForDrag
+                    V2BackdropCover { if (hiddenForDrag) 0f else folderMotion.fraction }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { alpha = if (hiddenForDrag) 0f else 1f },
+                    ) {
+                        FolderCard(
+                            folder = renderedFolder,
+                            apps = apps,
+                            hiddenApps = hiddenApps,
+                            icons = icons,
+                            iconStyleKey = iconStyleKey,
+                            badgeCount = badgeCount,
+                            metrics = metrics,
+                            showLabels = showLabels,
+                            onLaunch = { app ->
+                                folderCloseInstantly = true
+                                onOpenFolder(null)
+                                onLaunch(app)
+                            },
+                            onRename = { title ->
+                                onHomeChange { current -> HomeGrid.renamingFolder(current, renderedFolder.id, title) }
+                            },
+                            onMemberDragStart = { key, label, bitmap, position ->
+                                startDrag(
+                                    key = key,
+                                    label = label,
+                                    bitmap = bitmap,
+                                    windowPosition = position,
+                                    page = pagerState.currentPage,
+                                    fromFolderId = renderedFolder.id,
+                                )
+                            },
+                            onMemberDragMove = ::handleDragMove,
+                            onMemberDragEnd = finishDrag,
+                            onMemberDragCancel = { cancelDrag() },
+                            onCardBounds = { bounds -> folderBounds.value = bounds },
+                            memberActionsFor = { _, key -> actionsForFolderMember(renderedFolder.id, key) },
+                            motionProgress = { folderMotion.fraction },
+                            originBounds = tileBounds[HomeItemKey.Folder(renderedFolder.id)],
+                            backEnabled = backEnabled,
+                            onDismiss = { onOpenFolder(null) },
+                        )
+                        if (hiddenForDrag) {
+                            // The card stays composed to keep a drag-out pointer alive; this layer
+                            // swallows new touches so the invisible card takes none.
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .pointerInput(Unit) {
+                                        awaitPointerEventScope {
+                                            while (true) {
+                                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                                event.changes.forEach { change -> change.consume() }
+                                            }
+                                        }
+                                    },
+                            )
+                        }
+                    }
+                }
 
-            fun boundsInRoot(key: HomeItemKey): Rect? = tileBounds[key]?.translate(-rootOrigin.value)
+                fun boundsInRoot(key: HomeItemKey): Rect? = tileBounds[key]?.translate(-rootOrigin.value)
 
-            val menuKey = tileMenuKey
-            if (menuKey != null) {
-                val menuApp = (menuKey as? HomeItemKey.App)?.let { key -> apps?.get(key.appId) }
-                val menuShortcuts = menuApp?.let(shortcutsFor).orEmpty()
-                val appInfoLabel = stringResource(R.string.home_drag_app_info)
-                val removeLabel = stringResource(R.string.home_drag_remove)
-                val editLabel = stringResource(R.string.home_edit_menu)
-                HomeItemPopup(
-                    title = tileMenuLabel,
-                    itemBounds = boundsInRoot(menuKey),
-                    actions = listOfNotNull(
-                        menuApp?.let { app ->
-                            HomePopupAction(appInfoLabel, V2Glyphs.Info) {
+                val menuKey = tileMenuKey
+                if (menuKey != null) {
+                    val menuApp = (menuKey as? HomeItemKey.App)?.let { key -> apps?.get(key.appId) }
+                    val menuShortcuts = menuApp?.let(shortcutsFor).orEmpty()
+                    val appInfoLabel = stringResource(R.string.home_drag_app_info)
+                    val removeLabel = stringResource(R.string.home_drag_remove)
+                    val editLabel = stringResource(R.string.home_edit_menu)
+                    HomeItemPopup(
+                        title = tileMenuLabel,
+                        itemBounds = boundsInRoot(menuKey),
+                        actions = listOfNotNull(
+                            menuApp?.let { app ->
+                                HomePopupAction(appInfoLabel, V2Glyphs.Info) {
+                                    tileMenuVisible = false
+                                    onAppInfo(app)
+                                }
+                            },
+                            HomePopupAction(editLabel, V2Glyphs.Edit) {
                                 tileMenuVisible = false
-                                onAppInfo(app)
+                                editing = true
+                                selectedKey = null
+                            },
+                            HomePopupAction(removeLabel, V2Glyphs.CircleMinus) {
+                                tileMenuVisible = false
+                                removeKey(menuKey)
+                            },
+                        ),
+                        shortcuts = menuShortcuts.take(MaxPopupShortcuts).map { shortcut ->
+                            HomePopupAction(shortcut.label, V2Glyphs.Send) {
+                                tileMenuVisible = false
+                                onLaunchShortcut(shortcut)
                             }
                         },
-                        HomePopupAction(editLabel, V2Glyphs.Edit) {
-                            tileMenuVisible = false
+                        onDismiss = { tileMenuVisible = false },
+                        visible = tileMenuVisible,
+                        onHidden = { if (tileMenuKey == menuKey) tileMenuKey = null },
+                    )
+                }
+
+                HomeDragOverlay(
+                    state = dragState,
+                    metrics = metrics,
+                    showLabels = showLabels,
+                )
+
+                HomeUndoPill(
+                    message = pendingUndo?.takeUnless { dragState.isDragging }?.let { pending ->
+                        stringResource(R.string.home_removed, pending.label)
+                    },
+                    undoLabel = stringResource(R.string.home_undo),
+                    onUndo = ::undoRemoval,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+
+                val currentMenuPage = menuPage
+                if (currentMenuPage != null) {
+                    val canRemovePage = currentMenuPage != 0 &&
+                        home.tiles.orEmpty().none { tile -> tile.page == currentMenuPage } &&
+                        home.widgets.none { widget -> widget.page == currentMenuPage }
+                    HomeMenu(
+                        page = currentMenuPage,
+                        pageCount = pageCount,
+                        canRemovePage = canRemovePage,
+                        onAddWidget = {
+                            menuVisible = false
+                            onAddWidget(currentMenuPage)
+                        },
+                        onAddPage = {
+                            menuVisible = false
+                            onHomeChange { current -> HomeGrid.addingPage(current) }
+                        },
+                        onRemoveEmptyPage = {
+                            menuVisible = false
+                            onHomeChange { current -> HomeGrid.removingEmptyPage(current, currentMenuPage) }
+                        },
+                        onOpenSettings = {
+                            menuVisible = false
+                            onOpenSettings(null)
+                        },
+                        onEditHome = {
+                            menuVisible = false
                             editing = true
                             selectedKey = null
                         },
-                        HomePopupAction(removeLabel, V2Glyphs.CircleMinus) {
-                            tileMenuVisible = false
-                            removeKey(menuKey)
+                        onDismiss = { menuVisible = false },
+                        anchor = menuAnchor,
+                        visible = menuVisible,
+                        onHidden = { if (menuPage == currentMenuPage) menuPage = null },
+                    )
+                }
+                val widgetMenuWidget = widgetMenuId?.let { id ->
+                    home.widgets.firstOrNull { widget -> widget.appWidgetId == id }
+                }
+                if (widgetMenuWidget != null) {
+                    val widgetKey = HomeItemKey.Widget(widgetMenuWidget.appWidgetId)
+                    HomeItemPopup(
+                        title = widgetMenuLabel,
+                        itemBounds = boundsInRoot(widgetKey),
+                        actions = listOf(
+                            HomePopupAction(stringResource(R.string.home_widget_resize), V2Glyphs.Resize) {
+                                widgetMenuVisible = false
+                                resizeWidgetId = widgetMenuWidget.appWidgetId
+                            },
+                            HomePopupAction(stringResource(R.string.home_drag_remove), V2Glyphs.CircleMinus) {
+                                widgetMenuVisible = false
+                                removeKey(widgetKey)
+                            },
+                        ),
+                        onDismiss = { widgetMenuVisible = false },
+                        visible = widgetMenuVisible,
+                        onHidden = {
+                            if (widgetMenuId == widgetMenuWidget.appWidgetId) widgetMenuId = null
                         },
-                    ),
-                    shortcuts = menuShortcuts.take(MaxPopupShortcuts).map { shortcut ->
-                        HomePopupAction(shortcut.label, V2Glyphs.Send) {
-                            tileMenuVisible = false
-                            onLaunchShortcut(shortcut)
-                        }
-                    },
-                    onDismiss = { tileMenuVisible = false },
-                    visible = tileMenuVisible,
-                    onHidden = { if (tileMenuKey == menuKey) tileMenuKey = null },
+                    )
+                }
+                V2OverflowMenuOverlay(
+                    open = overflowOpen,
+                    anchor = overflowAnchor,
+                    actions = overflowActions,
+                    onDismiss = { overflowOpen = false },
+                    modifier = Modifier.bleedIntoSystemBars(),
                 )
             }
-
-            HomeDragOverlay(
-                state = dragState,
-                metrics = metrics,
-                showLabels = showLabels,
-            )
-
-            HomeUndoPill(
-                message = pendingUndo?.takeUnless { dragState.isDragging }?.let { pending ->
-                    stringResource(R.string.home_removed, pending.label)
-                },
-                undoLabel = stringResource(R.string.home_undo),
-                onUndo = ::undoRemoval,
-                modifier = Modifier.align(Alignment.TopCenter),
-            )
-
-            val currentMenuPage = menuPage
-            if (currentMenuPage != null) {
-                val canRemovePage = currentMenuPage != 0 &&
-                    home.tiles.orEmpty().none { tile -> tile.page == currentMenuPage } &&
-                    home.widgets.none { widget -> widget.page == currentMenuPage }
-                HomeMenu(
-                    page = currentMenuPage,
-                    pageCount = pageCount,
-                    canRemovePage = canRemovePage,
-                    onAddWidget = {
-                        menuVisible = false
-                        onAddWidget(currentMenuPage)
-                    },
-                    onAddPage = {
-                        menuVisible = false
-                        onHomeChange { current -> HomeGrid.addingPage(current) }
-                    },
-                    onRemoveEmptyPage = {
-                        menuVisible = false
-                        onHomeChange { current -> HomeGrid.removingEmptyPage(current, currentMenuPage) }
-                    },
-                    onOpenSettings = {
-                        menuVisible = false
-                        onOpenSettings(null)
-                    },
-                    onEditHome = {
-                        menuVisible = false
-                        editing = true
-                        selectedKey = null
-                    },
-                    onDismiss = { menuVisible = false },
-                    anchor = menuAnchor,
-                    visible = menuVisible,
-                    onHidden = { if (menuPage == currentMenuPage) menuPage = null },
-                )
-            }
-            val widgetMenuWidget = widgetMenuId?.let { id ->
-                home.widgets.firstOrNull { widget -> widget.appWidgetId == id }
-            }
-            if (widgetMenuWidget != null) {
-                val widgetKey = HomeItemKey.Widget(widgetMenuWidget.appWidgetId)
-                HomeItemPopup(
-                    title = widgetMenuLabel,
-                    itemBounds = boundsInRoot(widgetKey),
-                    actions = listOf(
-                        HomePopupAction(stringResource(R.string.home_widget_resize), V2Glyphs.Resize) {
-                            widgetMenuVisible = false
-                            resizeWidgetId = widgetMenuWidget.appWidgetId
-                        },
-                        HomePopupAction(stringResource(R.string.home_drag_remove), V2Glyphs.CircleMinus) {
-                            widgetMenuVisible = false
-                            removeKey(widgetKey)
-                        },
-                    ),
-                    onDismiss = { widgetMenuVisible = false },
-                    visible = widgetMenuVisible,
-                    onHidden = {
-                        if (widgetMenuId == widgetMenuWidget.appWidgetId) widgetMenuId = null
-                    },
-                )
-            }
-            V2OverflowMenuOverlay(
-                open = overflowOpen,
-                anchor = overflowAnchor,
-                actions = overflowActions,
-                onDismiss = { overflowOpen = false },
-                modifier = Modifier.bleedIntoSystemBars(),
-            )
         }
     }
 }

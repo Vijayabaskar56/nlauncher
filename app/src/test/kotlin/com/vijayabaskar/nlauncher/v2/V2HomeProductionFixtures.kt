@@ -325,3 +325,9 @@ fun openTileMenu(rule: ComposeContentTestRule) {
     }
     rule.waitForIdle()
 }
+
+/** Long-presses empty Home space at [point] to open the Home menu there. */
+fun openHomeMenu(rule: ComposeContentTestRule, point: Offset = Offset(206f, 600f)) {
+    rule.onRoot().performTouchInput { longClick(point) }
+    rule.waitForIdle()
+}

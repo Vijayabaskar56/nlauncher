@@ -144,7 +144,7 @@ internal fun HomeUndoPill(
                 .padding(horizontal = HomeMetrics.padH, vertical = HomeMetrics.gap)
                 .heightIn(min = V2Spacing.menuItemHeight)
                 .clip(shape)
-                .glass(shape)
+                .glass(shape, solid = true)
                 .padding(start = 18.dp, end = 6.dp)
                 .semantics { liveRegion = LiveRegionMode.Polite }
                 .testTag("home_undo"),

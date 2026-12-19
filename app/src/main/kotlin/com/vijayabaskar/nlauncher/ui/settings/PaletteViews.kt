@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.ui.SettingRow
 import com.vijayabaskar.nlauncher.settings.CustomPalette
 import com.vijayabaskar.nlauncher.settings.PaletteColors
 import com.vijayabaskar.nlauncher.settings.PaletteIds
@@ -121,6 +122,7 @@ internal fun PalettePickerRow(
     onDuplicate: (PaletteChoice) -> Unit,
     onEdit: (String) -> Unit,
     modifier: Modifier = Modifier,
+    glyph: SettingRow? = null,
 ) {
     // An id that no longer exists shows as its appearance's built-in palette, as the theme does.
     val selected = choices.firstOrNull { choice -> choice.id == selectedId } ?: choices.first()
@@ -132,11 +134,14 @@ internal fun PalettePickerRow(
             .fillMaxWidth()
             .padding(top = V2Spacing.pageNotePadding, bottom = V2Spacing.pageNotePadding),
     ) {
-        RowLabel(
-            label = label,
-            description = null,
+        Row(
             modifier = Modifier.padding(horizontal = V2Spacing.pageRowPadding),
-        )
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageRowGap),
+        ) {
+            if (glyph != null) SettingsRowIcon(glyph)
+            RowLabel(label = label, description = null)
+        }
         Spacer(Modifier.height(V2Spacing.paletteCardLabelSpacing))
         LazyRow(
             modifier = Modifier

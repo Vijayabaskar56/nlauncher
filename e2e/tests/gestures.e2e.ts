@@ -2,7 +2,7 @@ import { afterEach, test } from '@e2e-dev/mobile';
 import type { Screen } from 'e2e';
 import { expect } from 'e2e';
 import { APP_ID } from '../e2e.config';
-import { emulatorShell, focusedWindow, searchField, startFresh, startHome } from './helpers';
+import { emulatorShell, focusedWindow, openSearchButton, searchField, startFresh, startHome } from './helpers';
 
 // After a fresh start the defaults apply on Home: a swipe down opens notifications and a long
 // press on empty space opens the Home menu, which holds Settings.
@@ -12,6 +12,9 @@ const SHADE = 'NotificationShade';
 const PULL_DURATION_MS = 400;
 // A gesture that must not fire gets this long to show it did not.
 const SETTLE_MS = 1_500;
+// One pull on Search's results: past the 20% of the height that closes Search, even after
+// touch slop, and quick enough to count as a flick as well.
+const SEARCH_PULL = { from: { x: '50%', y: '25%' }, to: { x: '50%', y: '60%' }, duration: PULL_DURATION_MS } as const;
 
 // Runs even when the test fails, so the shade never stays over the next test.
 afterEach(() => {
@@ -53,16 +56,35 @@ test('a long press on empty Home space opens the Home menu, whose Settings opens
   await expect(screen.getByText('Appearance')).toBeVisible();
 });
 
-test('with a query typed, a pull down only scrolls', async ({ app, screen }) => {
+test('with a query typed, a pull down on results resting at their top closes Search', async ({ app, screen }) => {
   await startFresh(app, screen);
+  // Only the web rows match, so the list is short and already at its top.
   await searchField(screen).fill('zzq');
   await expect(screen.getByText('Web search')).toBeVisible();
 
-  await screen.swipe({ from: { x: '50%', y: '25%' }, to: { x: '50%', y: '50%' }, duration: PULL_DURATION_MS });
+  await screen.swipe(SEARCH_PULL);
+
+  await expect(openSearchButton(screen)).toBeVisible({ timeout: 5_000 });
+  await expect(searchField(screen)).toHaveCount(0, { timeout: 5_000 });
+});
+
+test('with a query typed, a pull down on a list scrolled from its top scrolls it and leaves Search open', async ({
+  app,
+  screen,
+}) => {
+  await startFresh(app, screen);
+  // Most apps and settings pages hold an "e", and matches rest at the bottom with the best
+  // last, so the list starts far from its top.
+  await searchField(screen).fill('e');
+  await pause(SETTLE_MS);
+
+  // The same pull that closes Search over a list at its top: here the list spends it scrolling.
+  await screen.swipe(SEARCH_PULL);
   await pause(SETTLE_MS);
 
   expect(focusedWindow()).toContain(APP_ID);
-  await expect(screen.getByText('Web search')).toBeVisible();
+  await expect(searchField(screen)).toBeVisible();
+  await expect(openSearchButton(screen)).toHaveCount(0);
 });
 
 test('a sideways swipe across a row does not open it', async ({ app, screen }) => {

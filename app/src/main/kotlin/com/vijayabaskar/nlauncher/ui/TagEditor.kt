@@ -58,13 +58,17 @@ import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 import com.vijayabaskar.nlauncher.ui.components.v2RiseIn
 import kotlinx.coroutines.launch
 
-private val EditorPadding = V2Spacing.pageMargin
+// The editor is a small form, so it takes the dialog's insets and rhythm rather than a list's.
+private val EditorPadding = V2Spacing.dialogPadding
+private val TitleGap = V2Spacing.sectionLabelGap
+private val SectionGap = V2Spacing.dialogSpacing
 private val EditorGap = V2Spacing.cardGap
 private val ChipGap = V2Spacing.stackGap
 private val ChipTextPadding = V2Spacing.cardGap
 private val ChipOutlineWidth = V2Spacing.hairline
 private val FieldHeight = V2Spacing.touchTarget
 private val ButtonGap = V2Spacing.stackGap
+private val ButtonHeight = V2Spacing.actionButtonHeight
 private val ChipAreaMaxHeight = V2Spacing.chipAreaMaxHeight
 
 /**
@@ -109,7 +113,7 @@ internal fun TagEditorContent(
             .v2RiseIn()
             .verticalScroll(rememberScrollState())
             .padding(horizontal = EditorPadding)
-            .padding(bottom = EditorPadding),
+            .padding(top = EditorGap, bottom = EditorPadding),
     ) {
         Text(
             text = stringResource(R.string.tags_title, appLabel),
@@ -119,17 +123,18 @@ internal fun TagEditorContent(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.semantics { heading() },
         )
+        Spacer(modifier = Modifier.height(TitleGap))
         Text(
             text = stringResource(R.string.tags_description),
             style = LauncherTheme.typography.subtitle,
-            color = colors.textSecondary,
+            color = colors.text2,
         )
-        Spacer(modifier = Modifier.height(EditorGap))
+        Spacer(modifier = Modifier.height(SectionGap))
         if (tags.isEmpty()) {
             Text(
                 text = stringResource(R.string.tags_empty),
                 style = LauncherTheme.typography.body,
-                color = colors.textTertiary,
+                color = colors.text3,
             )
         } else {
             // Bounded and scrolled, so many tags never push the field and Save under the keyboard.
@@ -156,16 +161,22 @@ internal fun TagEditorContent(
             onDone = ::commitDraft,
             modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
         )
-        Spacer(modifier = Modifier.height(EditorGap))
+        Spacer(modifier = Modifier.height(SectionGap))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(ButtonGap, Alignment.End),
+            horizontalArrangement = Arrangement.spacedBy(ButtonGap),
         ) {
-            EditorButton(text = stringResource(R.string.tags_cancel), isPrimary = false, onClick = onCancel)
+            EditorButton(
+                text = stringResource(R.string.tags_cancel),
+                isPrimary = false,
+                onClick = onCancel,
+                modifier = Modifier.weight(1f),
+            )
             EditorButton(
                 text = stringResource(R.string.tags_save),
                 isPrimary = true,
                 onClick = { onSave(addTypedTags(tags, draft, commitAll = true).tags) },
+                modifier = Modifier.weight(1f),
             )
         }
     }
@@ -259,7 +270,7 @@ private fun TagField(
                 modifier = Modifier
                     .fillMaxSize()
                     .clip(LauncherTheme.shapes.field)
-                    .background(colors.background)
+                    .background(colors.tile2)
                     .padding(start = EditorGap),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -268,7 +279,7 @@ private fun TagField(
                         Text(
                             text = stringResource(R.string.tags_field_placeholder),
                             style = textStyle,
-                            color = colors.textTertiary,
+                            color = colors.text3,
                             maxLines = 1,
                             // The field announces its label as a hint; this visible copy would be read twice.
                             modifier = Modifier.clearAndSetSemantics {},
@@ -287,17 +298,18 @@ private fun TagField(
 }
 
 @Composable
-private fun EditorButton(text: String, isPrimary: Boolean, onClick: () -> Unit) {
+private fun EditorButton(text: String, isPrimary: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = LauncherTheme.colors
+    val shape = LauncherTheme.shapes.pill
     Box(
-        modifier = Modifier
-            .heightIn(min = MinTouchTarget)
-            .clip(LauncherTheme.shapes.field)
+        modifier = modifier
+            .heightIn(min = maxOf(MinTouchTarget, ButtonHeight))
+            .clip(shape)
             .then(
                 if (isPrimary) {
                     Modifier.background(colors.inverse)
                 } else {
-                    Modifier.border(ChipOutlineWidth, colors.separator, LauncherTheme.shapes.field)
+                    Modifier.background(colors.tile2).border(ChipOutlineWidth, colors.line, shape)
                 },
             )
             .v2PressScale()

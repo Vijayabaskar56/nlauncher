@@ -26,6 +26,7 @@ import com.vijayabaskar.nlauncher.theme.rememberV2BackdropState
 import com.vijayabaskar.nlauncher.ui.components.V2PullDismissState
 import com.vijayabaskar.nlauncher.ui.components.v2PullToDismiss
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 /**
  * State for the Home <-> Search transition. [progress] is 0 on Home and 1 on Search, driven
@@ -93,6 +94,36 @@ class V2SearchNavState(initialSearch: Boolean = false) {
     suspend fun snapTo(value: Float) {
         if (value > 0f) searchComposed = true
         progress.snapTo(value)
+    }
+
+    /**
+     * Opens Search from wherever it is on a no-bounce spring ([V2Motion.backdropSpring], which
+     * also ramps Home's blur), or at once when [animationsDisabled]; focus and the keyboard wait
+     * until it has settled.
+     */
+    suspend fun open(animationsDisabled: Boolean) {
+        reveal()
+        // Either side of 1: a swipe released past the end rubber-bands back down to it.
+        if (abs(progress.value - 1f) > OpenSettledDistance) {
+            if (animationsDisabled) snapTo(1f) else animateTo(1f, V2Motion.backdropSpring)
+        }
+        focusReady = true
+    }
+
+    /**
+     * Closes Search on a stiffer no-bounce spring ([V2Motion.sheetExitSpring]) from wherever it is,
+     * so after a pull it continues down from where the finger let go; at once when
+     * [animationsDisabled]. The layer is dropped once it reaches Home.
+     */
+    suspend fun close(animationsDisabled: Boolean) {
+        focusReady = false
+        if (!searchComposed) return
+        if (animationsDisabled) {
+            progress.snapTo(0f)
+            searchComposed = false
+        } else {
+            animateTo(0f, V2Motion.sheetExitSpring)
+        }
     }
 
     /**
@@ -226,18 +257,21 @@ fun V2SearchSurfaceStack(
 /** Progress at or above which Search counts as fully shown, so a pull may start. */
 private const val FullyShownProgress = 0.99f
 
+/** How close to 1 progress must be for an open to have nothing left to animate. */
+private const val OpenSettledDistance = 0.001f
+
 /** The transition progress while Search is pulled down by [pullFraction] of its height. */
 fun v2SearchPulledProgress(progress: Float, pullFraction: Float): Float =
     progress * (1f - pullFraction.coerceIn(0f, 1f))
 
 /**
- * Blocks pointer input from passing through a covering surface to the surface below. It sits
- * behind the covering content, so only touches the content itself does not take reach it.
+ * Blocks pointer input from passing through a covering surface to the surface below. Having a
+ * pointer input that covers the surface is what blocks: a touch that hits it is not offered to
+ * the sibling underneath. It reads events without consuming them, because this node sees each
+ * event after the content inside it, and a consumed move cancels the content's own taps.
  */
 fun Modifier.blockPassThroughPointerInput(): Modifier = pointerInput(Unit) {
     awaitPointerEventScope {
-        while (true) {
-            awaitPointerEvent().changes.forEach { it.consume() }
-        }
+        while (true) awaitPointerEvent()
     }
 }

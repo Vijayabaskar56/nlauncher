@@ -226,6 +226,7 @@ internal fun FolderCard(
                     .width(cardWidth)
                     .heightIn(max = cardMaxHeight),
                 shape = LauncherTheme.shapes.widget,
+                solid = true,
                 contentPadding = PaddingValues(
                     start = HomeMetrics.folderCardPadding,
                     top = HomeMetrics.folderCardPadding,
