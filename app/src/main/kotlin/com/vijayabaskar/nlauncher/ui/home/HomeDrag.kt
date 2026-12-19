@@ -99,6 +99,16 @@ internal class HomeDragState {
     var isDragging by mutableStateOf(false)
         private set
 
+    /** A widget's long press armed and has not moved or lifted yet. */
+    private var widgetHeld by mutableStateOf(false)
+
+    /** True while an item is lifted by a long press or dragged: the finger belongs to it. */
+    val isHeld: Boolean get() = widgetHeld || isDragging
+
+    fun holdWidget(held: Boolean) {
+        widgetHeld = held
+    }
+
     var replica by mutableStateOf<DragReplica?>(null)
         private set
 
@@ -254,6 +264,7 @@ internal class HomeDragState {
 
     /** Drops any drag, settle or vanish at once, for a Home press reset. */
     fun reset() {
+        widgetHeld = false
         lifecycle.onCancel(dragPointer)
         cancelSettle()
         cancelVanish()

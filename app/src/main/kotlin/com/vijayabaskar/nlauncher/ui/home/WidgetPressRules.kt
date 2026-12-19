@@ -38,6 +38,9 @@ internal class WidgetPressTracker(private val touchSlop: Float) {
     /** True from the long press until the drag or menu ends: the page must not take the finger. */
     val isHeld: Boolean get() = phase == Phase.Armed || phase == Phase.Dragging
 
+    /** True while the finger is down and the press may still arm. */
+    val isWaiting: Boolean get() = phase == Phase.Pressed
+
     fun onDown(x: Float, y: Float) {
         phase = Phase.Pressed
         downX = x

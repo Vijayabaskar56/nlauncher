@@ -2,7 +2,7 @@ package com.vijayabaskar.nlauncher.ui.home
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -47,8 +47,11 @@ import kotlin.math.max
  * The vertical detector runs in the Main pass before the enclosing pager. It waits for the first
  * move past touch slop, then either claims the drag for a vertical gesture or returns without
  * consuming anything, leaving a sideways drag for the pager. Before claiming it consumes nothing,
- * so child taps and tile drags are untouched. An empty-space tap only starts on a down no child
- * consumed, so a tap on a tile never triggers the page's double tap or long press.
+ * so child taps and tile drags are untouched. A double tap or long press only starts on a down
+ * no child consumed and that [isEmptySpace] accepts, and it never consumes that down, so a hosted
+ * widget (whose view sees touches after the page) still gets its own taps. While [allowed] is
+ * false (an item is lifted or dragged, edit mode, the resize frame) nothing fires, and a swipe
+ * that is already following lets go as a cancel.
  */
 internal fun Modifier.homePageGestures(
     gestures: Map<HomeGesture, GestureAction>,
@@ -56,6 +59,8 @@ internal fun Modifier.homePageGestures(
     onGesture: (HomeGesture, anchor: Offset?) -> Unit,
     onSwipeUpFollow: ((Float) -> Unit)? = null,
     onSwipeUpRelease: ((Boolean) -> Unit)? = null,
+    isEmptySpace: (Offset) -> Boolean = { true },
+    allowed: () -> Boolean = { true },
 ): Modifier = this
     .then(
         HomePageGesturesElement(
@@ -63,6 +68,8 @@ internal fun Modifier.homePageGestures(
             onGesture = onGesture,
             onSwipeUpFollow = onSwipeUpFollow,
             onSwipeUpRelease = onSwipeUpRelease,
+            isEmptySpace = isEmptySpace,
+            allowed = allowed,
         ),
     )
     .semantics { customActions = accessibilityActions }
@@ -72,11 +79,14 @@ private data class HomePageGesturesElement(
     val onGesture: (HomeGesture, anchor: Offset?) -> Unit,
     val onSwipeUpFollow: ((Float) -> Unit)?,
     val onSwipeUpRelease: ((Boolean) -> Unit)?,
+    val isEmptySpace: (Offset) -> Boolean,
+    val allowed: () -> Boolean,
 ) : ModifierNodeElement<HomePageGesturesNode>() {
-    override fun create() = HomePageGesturesNode(gestures, onGesture, onSwipeUpFollow, onSwipeUpRelease)
+    override fun create() =
+        HomePageGesturesNode(gestures, onGesture, onSwipeUpFollow, onSwipeUpRelease, isEmptySpace, allowed)
 
     override fun update(node: HomePageGesturesNode) =
-        node.update(gestures, onGesture, onSwipeUpFollow, onSwipeUpRelease)
+        node.update(gestures, onGesture, onSwipeUpFollow, onSwipeUpRelease, isEmptySpace, allowed)
 
     override fun InspectorInfo.inspectableProperties() {
         name = "homePageGestures"
@@ -89,6 +99,8 @@ private class HomePageGesturesNode(
     private var onGesture: (HomeGesture, anchor: Offset?) -> Unit,
     private var onSwipeUpFollow: ((Float) -> Unit)?,
     private var onSwipeUpRelease: ((Boolean) -> Unit)?,
+    private var isEmptySpace: (Offset) -> Boolean,
+    private var allowed: () -> Boolean,
 ) : DelegatingNode(), CompositionLocalConsumerModifierNode {
     private var gestures = activeGestureActions(gestures)
     private var dragDetector: DelegatableNode? = null
@@ -103,10 +115,14 @@ private class HomePageGesturesNode(
         onGesture: (HomeGesture, anchor: Offset?) -> Unit,
         onSwipeUpFollow: ((Float) -> Unit)?,
         onSwipeUpRelease: ((Boolean) -> Unit)?,
+        isEmptySpace: (Offset) -> Boolean,
+        allowed: () -> Boolean,
     ) {
         this.onGesture = onGesture
         this.onSwipeUpFollow = onSwipeUpFollow
         this.onSwipeUpRelease = onSwipeUpRelease
+        this.isEmptySpace = isEmptySpace
+        this.allowed = allowed
         val active = activeGestureActions(gestures)
         if (active == this.gestures) return
         uninstall()
@@ -127,6 +143,7 @@ private class HomePageGesturesNode(
                     followSwipeUp = followsSwipeUp,
                     minVelocityPxPerSec = minVelocity,
                     density = this,
+                    allowed = { allowed() },
                     onGesture = { gesture, anchor -> fire(gesture, anchor) },
                     onFollow = { progress -> onSwipeUpFollow?.invoke(progress) },
                     onRelease = { commit -> onSwipeUpRelease?.invoke(commit) },
@@ -137,7 +154,12 @@ private class HomePageGesturesNode(
         val longPress = HomeGesture.LongPress in enabled
         if (doubleTap || longPress) {
             tapDetector = delegate(SuspendingPointerInputModifierNode {
-                detectEmptySpaceTaps(doubleTap, longPress) { gesture, anchor -> fire(gesture, anchor) }
+                detectEmptySpaceTaps(
+                    doubleTap = doubleTap,
+                    longPress = longPress,
+                    startsHere = { position -> allowed() && isEmptySpace(position) },
+                    allowed = { allowed() },
+                ) { gesture, anchor -> fire(gesture, anchor) }
             })
         }
     }
@@ -171,6 +193,7 @@ private suspend fun PointerInputScope.detectVerticalPageSwipe(
     followSwipeUp: Boolean,
     minVelocityPxPerSec: Float,
     density: Density,
+    allowed: () -> Boolean,
     onGesture: (HomeGesture, anchor: Offset?) -> Unit,
     onFollow: (Float) -> Unit,
     onRelease: (Boolean) -> Unit,
@@ -184,6 +207,7 @@ private suspend fun PointerInputScope.detectVerticalPageSwipe(
             enabled = enabled,
             followSwipeUp = followSwipeUp,
             minVelocityPxPerSec = minVelocityPxPerSec,
+            allowed = allowed,
             onGesture = onGesture,
             onFollow = onFollow,
             onRelease = onRelease,
@@ -197,6 +221,7 @@ private suspend fun AwaitPointerEventScope.awaitDetectVerticalSwipe(
     enabled: Set<HomeGesture>,
     followSwipeUp: Boolean,
     minVelocityPxPerSec: Float,
+    allowed: () -> Boolean,
     onGesture: (HomeGesture, anchor: Offset?) -> Unit,
     onFollow: (Float) -> Unit,
     onRelease: (Boolean) -> Unit,
@@ -218,6 +243,8 @@ private suspend fun AwaitPointerEventScope.awaitDetectVerticalSwipe(
             val change = event.changes.firstOrNull { it.id == down.id } ?: break
             velocityTracker.addPosition(change.uptimeMillis, change.position)
             lastY = change.position.y
+            // A long press lifted an item under this finger: the drag owns it from here on.
+            if (!allowed()) break
             if (!change.pressed) {
                 if (following) {
                     released = true
@@ -271,12 +298,41 @@ private suspend fun AwaitPointerEventScope.awaitDetectVerticalSwipe(
 private suspend fun PointerInputScope.detectEmptySpaceTaps(
     doubleTap: Boolean,
     longPress: Boolean,
+    startsHere: (Offset) -> Boolean,
+    allowed: () -> Boolean,
     onGesture: (HomeGesture, anchor: Offset?) -> Unit,
 ) {
-    detectTapGestures(
-        onDoubleTap = if (doubleTap) { offset -> onGesture(HomeGesture.DoubleTap, offset) } else null,
-        onLongPress = if (longPress) { offset -> onGesture(HomeGesture.LongPress, offset) } else null,
-    )
+    val longPressTimeout = viewConfiguration.longPressTimeoutMillis
+    val doubleTapTimeout = viewConfiguration.doubleTapTimeoutMillis
+    awaitEachGesture {
+        // Never consume this down: a hosted widget only sees touches after the page does.
+        val down = awaitFirstDown(requireUnconsumed = true)
+        if (!startsHere(down.position)) return@awaitEachGesture
+        var cancelled = false
+        val up = withTimeoutOrNull(longPressTimeout) {
+            waitForUpOrCancellation().also { lifted -> if (lifted == null) cancelled = true }
+        }
+        if (cancelled) return@awaitEachGesture
+        if (up == null) {
+            if (longPress && allowed()) {
+                onGesture(HomeGesture.LongPress, down.position)
+                // The press is spent; swallow the rest so the release taps nothing below it.
+                do {
+                    val event = awaitPointerEvent()
+                    event.changes.forEach { change -> change.consume() }
+                } while (event.changes.any { change -> change.pressed })
+            }
+            return@awaitEachGesture
+        }
+        if (!doubleTap) return@awaitEachGesture
+        val second = withTimeoutOrNull(doubleTapTimeout) { awaitFirstDown(requireUnconsumed = true) }
+            ?: return@awaitEachGesture
+        if (!startsHere(second.position)) return@awaitEachGesture
+        val secondUp = waitForUpOrCancellation() ?: return@awaitEachGesture
+        if (!allowed()) return@awaitEachGesture
+        secondUp.consume()
+        onGesture(HomeGesture.DoubleTap, second.position)
+    }
 }
 
 /** One custom accessibility action per thing the gestures do, so none is reachable only by a gesture. */

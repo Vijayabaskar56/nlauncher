@@ -13,6 +13,7 @@ class WidgetPressTrackerTest {
     @Test
     fun aTapLeavesEveryEventToTheWidget() {
         val tracker = pressed()
+        assertTrue(tracker.isWaiting)
         assertEquals(WidgetPressStep.Ignore, tracker.onMove(102f, 101f))
         assertEquals(WidgetPressStep.Ignore, tracker.onUp())
     }
@@ -21,6 +22,7 @@ class WidgetPressTrackerTest {
     fun movingPastSlopBeforeTheLongPressHandsTheGestureToThePageOrWidget() {
         val tracker = pressed()
         assertEquals(WidgetPressStep.Ignore, tracker.onMove(100f, 130f))
+        assertFalse(tracker.isWaiting)
         assertFalse("a released press can no longer arm", tracker.onLongPress(canStart = true))
         assertEquals(WidgetPressStep.Ignore, tracker.onMove(100f, 200f))
         assertEquals(WidgetPressStep.Ignore, tracker.onUp())

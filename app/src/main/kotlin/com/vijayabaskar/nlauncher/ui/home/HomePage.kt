@@ -53,6 +53,7 @@ internal class HomeWidgetGestureHandlers(
     val onDragEnd: () -> Unit,
     val onDragCancel: () -> Unit,
     val canStartDrag: () -> Boolean = { true },
+    val onHeld: (Boolean) -> Unit = {},
 )
 
 /**
@@ -192,6 +193,7 @@ internal fun HomePage(
                             onDragCancel = widgetGestureHandlers.onDragCancel,
                             onMenuRequested = { onWidgetMenuRequested(widget.appWidgetId) },
                             canStartDrag = widgetGestureHandlers.canStartDrag,
+                            onHeld = widgetGestureHandlers.onHeld,
                         )
                         val widgetKey = HomeItemKey.Widget(widget.appWidgetId)
                         val enter = if (animationsDisabled) {

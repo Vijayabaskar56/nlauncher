@@ -242,6 +242,10 @@ fun HomeScreen(
         V2OverflowAction(stringResource(R.string.launcher_tags), V2Glyphs.Tag, onOpenTags),
     )
     val dragSlop = LocalViewConfiguration.current.touchSlop
+    // Read from gesture callbacks, so they see the live state without restarting their detectors.
+    val interaction: () -> HomeInteraction = {
+        HomeInteraction(itemHeld = dragState.isHeld, editing = editing, resizing = resizeWidgetId != null)
+    }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -641,7 +645,7 @@ fun HomeScreen(
             val currentTargetTileKey = (target as? DropTarget.Cell)?.let { cell ->
                 tileKeyAt(current, cell.page, cell.x, cell.y)
             }
-            dropFromFolder(current, folderId, appId, target, currentTargetTileKey)
+            HomeGrid.guardedDrop(current, dropFromFolder(current, folderId, appId, target, currentTargetTileKey))
         }
         return true
     }
@@ -663,24 +667,29 @@ fun HomeScreen(
                 if (predicted == home) {
                     false
                 } else {
-                    onHomeChange { current -> HomeGrid.moving(current, key, HomeTile.DOCK_PAGE, target.slot, 0) }
+                    onHomeChange { current ->
+                        HomeGrid.guardedDrop(current, HomeGrid.moving(current, key, HomeTile.DOCK_PAGE, target.slot, 0))
+                    }
                     true
                 }
             }
             is DropTarget.Cell -> {
                 val targetKey = tileKeyAt(home, target.page, target.x, target.y)
                 val droppingOnTile = (key is HomeItemKey.App || key is HomeItemKey.Folder) && targetKey != null
-                val predicted = if (droppingOnTile) {
-                    HomeGrid.droppingOnTile(home, key, targetKey)
-                } else {
-                    HomeGrid.moving(home, key, target.page, target.x, target.y)
-                }
+                val predicted = HomeGrid.guardedDrop(
+                    home,
+                    if (droppingOnTile) {
+                        HomeGrid.droppingOnTile(home, key, targetKey)
+                    } else {
+                        HomeGrid.moving(home, key, target.page, target.x, target.y)
+                    },
+                )
                 if (predicted == home) {
                     false
                 } else {
                     onHomeChange { current ->
                         val currentTargetKey = tileKeyAt(current, target.page, target.x, target.y)
-                        if (
+                        val dropped = if (
                             (key is HomeItemKey.App || key is HomeItemKey.Folder) &&
                             currentTargetKey != null
                         ) {
@@ -688,6 +697,7 @@ fun HomeScreen(
                         } else {
                             HomeGrid.moving(current, key, target.page, target.x, target.y)
                         }
+                        HomeGrid.guardedDrop(current, dropped)
                     }
                     true
                 }
@@ -961,6 +971,25 @@ fun HomeScreen(
                 .filter { tile -> tile.page == HomeTile.DOCK_PAGE && tile.x in 0 until columns }
                 .sortedBy { tile -> tile.x }
 
+            val currentHome by rememberUpdatedState(home)
+            val currentMetrics by rememberUpdatedState(metrics)
+            fun itemRectsOn(page: Int): List<PxRect> = with(density) {
+                val source = currentHome
+                val cells = source.tiles.orEmpty()
+                    .filter { tile -> tile.page == page }
+                    .map { tile -> CellBox(tile.x, tile.y, 1, 1) } +
+                    source.widgets
+                        .filter { widget -> widget.page == page }
+                        .map { widget -> CellBox(widget.x, widget.y, widget.spanX, widget.spanY) }
+                HomeGestureArbiter.itemRects(
+                    cells = cells,
+                    padH = HomeMetrics.padH.toPx(),
+                    cellWidth = currentMetrics.cellWidth.dp.toPx(),
+                    cellHeight = currentMetrics.cellHeight.dp.toPx(),
+                    gap = currentMetrics.gap.dp.toPx(),
+                )
+            }
+
             SideEffect {
                 dragState.updatePageMetrics(
                     cellWidth = with(density) { metrics.cellWidth.dp.toPx() },
@@ -1013,7 +1042,7 @@ fun HomeScreen(
                         // One neighbour stays composed so a swipe's destination is ready before its
                         // animation starts; a drag keeps its source page through a pin instead.
                         beyondViewportPageCount = 1,
-                        userScrollEnabled = !dragState.isDragging,
+                        userScrollEnabled = HomeGestureArbiter.pageSwipeAllowed(interaction()),
                     ) { page ->
                         val tileHandlers = HomeTileGestureHandlers(
                             onDragStart = { key, label, bitmap, position ->
@@ -1039,7 +1068,8 @@ fun HomeScreen(
                             onDragMove = ::handleDragMove,
                             onDragEnd = finishDrag,
                             onDragCancel = { cancelDrag() },
-                            canStartDrag = { !dragState.isDragging },
+                            canStartDrag = { !dragState.isHeld && !editing && resizeWidgetId == null },
+                            onHeld = { held -> dragState.holdWidget(held) },
                         )
                         HomePage(
                             page = page,
@@ -1083,6 +1113,10 @@ fun HomeScreen(
                                     onGesture = handleGesture,
                                     onSwipeUpFollow = gestureFollow,
                                     onSwipeUpRelease = gestureRelease,
+                                    isEmptySpace = { position ->
+                                        HomeGestureArbiter.isEmptySpace(position.x, position.y, itemRectsOn(page))
+                                    },
+                                    allowed = { HomeGestureArbiter.pageGesturesAllowed(interaction()) },
                                 ),
                             editing = editing,
                             editFraction = { editMotion.fraction },
