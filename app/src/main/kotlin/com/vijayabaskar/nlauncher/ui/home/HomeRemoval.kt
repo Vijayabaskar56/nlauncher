@@ -121,7 +121,7 @@ internal fun Modifier.removalLayer(fraction: () -> Float): Modifier = graphicsLa
     }
 }
 
-/** "Removed Chrome · Undo", resting above the page dots; opaque so it reads on any wallpaper. */
+/** "Removed Chrome · Undo", opaque so it reads on any wallpaper; HomeScreen places it. */
 @Composable
 internal fun HomeUndoPill(
     message: String?,
@@ -134,9 +134,9 @@ internal fun HomeUndoPill(
     AnimatedVisibility(
         visible = message != null,
         enter = fadeIn(tween(V2Motion.menuEnterMs, easing = V2Motion.menuEasing)) +
-            slideInVertically(tween(V2Motion.menuEnterMs, easing = V2Motion.menuEasing)) { height -> height / 2 },
+            slideInVertically(tween(V2Motion.menuEnterMs, easing = V2Motion.menuEasing)) { height -> height / 4 },
         exit = fadeOut(tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing)) +
-            slideOutVertically(tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing)) { height -> height / 2 },
+            slideOutVertically(tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing)) { height -> height / 4 },
         modifier = modifier,
     ) {
         Row(

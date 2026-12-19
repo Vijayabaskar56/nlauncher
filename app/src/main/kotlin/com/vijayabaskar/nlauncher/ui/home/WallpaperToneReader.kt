@@ -6,14 +6,19 @@ import android.content.Context
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import androidx.activity.compose.LocalActivity
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.WallpaperTone
 import com.vijayabaskar.nlauncher.theme.wallpaperToneFor
 
@@ -52,4 +57,22 @@ private fun toneOf(colors: WallpaperColors?): WallpaperTone {
     val hints = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) colors.colorHints else null
     val primary = Color(colors.primaryColor.toArgb()).luminance()
     return wallpaperToneFor(hints, primary)
+}
+
+/**
+ * While Home shows, draws the status and navigation bar icons dark on a light wallpaper and light
+ * on a dark one, whatever the app theme. Call it inside [com.vijayabaskar.nlauncher.theme.NLauncherHomeTheme],
+ * after the activity's own bars effect, so it runs last on every Home recomposition.
+ */
+@Composable
+fun HomeSystemBarsEffect() {
+    val lightWallpaper = LauncherTheme.homeInk.isLightWallpaper
+    val window = LocalActivity.current?.window ?: return
+    val view = LocalView.current
+    if (view.isInEditMode) return
+    SideEffect {
+        val controller = WindowCompat.getInsetsController(window, view)
+        controller.isAppearanceLightStatusBars = lightWallpaper
+        controller.isAppearanceLightNavigationBars = lightWallpaper
+    }
 }

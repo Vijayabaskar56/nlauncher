@@ -64,17 +64,24 @@ enum class WallpaperTone { Dark, Light }
 /** `WallpaperColors.HINT_SUPPORTS_DARK_TEXT`: the system's own verdict that dark text reads on it. */
 const val WALLPAPER_HINT_SUPPORTS_DARK_TEXT: Int = 1
 
-/** Above this relative luminance a wallpaper's primary colour counts as light. */
-internal const val LIGHT_WALLPAPER_LUMINANCE = 0.5f
+/** `WallpaperColors.HINT_SUPPORTS_DARK_THEME`: the system's verdict that the wallpaper is dark. */
+const val WALLPAPER_HINT_SUPPORTS_DARK_THEME: Int = 2
 
 /**
- * The wallpaper's tone from what `WallpaperColors` reports. [colorHints] (Android 12 and later)
- * decides when present; otherwise the [primaryLuminance] of its primary colour (Android 8.1 and
- * later); with neither, the wallpaper counts as dark, which is what Home was drawn for.
+ * Above this relative luminance a wallpaper's primary colour counts as light. Near where dark ink
+ * starts to out-contrast white (about 0.2), nudged up because one colour stands for a whole image.
+ */
+internal const val LIGHT_WALLPAPER_LUMINANCE = 0.3f
+
+/**
+ * The wallpaper's tone from what `WallpaperColors` reports. Either of the system's verdicts in
+ * [colorHints] (Android 12 and later) decides. A wallpaper it calls neither, and every wallpaper
+ * before Android 12, goes by the [primaryLuminance] of its primary colour; with no colours at all
+ * the wallpaper counts as dark, which is what Home was drawn for.
  */
 fun wallpaperToneFor(colorHints: Int?, primaryLuminance: Float?): WallpaperTone = when {
-    colorHints != null ->
-        if (colorHints and WALLPAPER_HINT_SUPPORTS_DARK_TEXT != 0) WallpaperTone.Light else WallpaperTone.Dark
+    colorHints != null && colorHints and WALLPAPER_HINT_SUPPORTS_DARK_TEXT != 0 -> WallpaperTone.Light
+    colorHints != null && colorHints and WALLPAPER_HINT_SUPPORTS_DARK_THEME != 0 -> WallpaperTone.Dark
     primaryLuminance != null && !primaryLuminance.isNaN() ->
         if (primaryLuminance > LIGHT_WALLPAPER_LUMINANCE) WallpaperTone.Light else WallpaperTone.Dark
     else -> WallpaperTone.Dark
@@ -82,7 +89,8 @@ fun wallpaperToneFor(colorHints: Int?, primaryLuminance: Float?): WallpaperTone 
 
 /**
  * Home's on-wallpaper roles. [ink] is the clock figure and the active page dot, [ink2] labels and
- * the date line, [dotOff] an unlit clock or page dot, [frame] edit outlines, and [shadow] the halo
+ * the date line, [dotOff] an unlit clock dot behind the lit ones, [pageDotOff] an inactive page
+ * dot, which stands alone and needs more presence, [frame] edit outlines, and [shadow] the halo
  * under small text that keeps it apart from a busy wallpaper.
  */
 @Immutable
@@ -90,6 +98,7 @@ data class HomeInk(
     val ink: Color,
     val ink2: Color,
     val dotOff: Color,
+    val pageDotOff: Color,
     val frame: Color,
     val shadow: LauncherShadow,
     val isLightWallpaper: Boolean,
@@ -99,6 +108,7 @@ private val DarkWallpaperInk = HomeInk(
     ink = Color(0xFFF7F7F7),
     ink2 = Color(0xFFF7F7F7).copy(alpha = 0.86f),
     dotOff = Color.White.copy(alpha = 0.1f),
+    pageDotOff = Color.White.copy(alpha = 0.34f),
     frame = Color.White.copy(alpha = 0.55f),
     shadow = LauncherShadow(color = Color.Black.copy(alpha = 0.5f), offsetY = 0.5.dp, blurRadius = 3.dp),
     isLightWallpaper = false,
@@ -108,6 +118,7 @@ private val LightWallpaperInk = HomeInk(
     ink = Color(0xFF141414),
     ink2 = Color(0xFF141414).copy(alpha = 0.82f),
     dotOff = Color.Black.copy(alpha = 0.07f),
+    pageDotOff = Color.Black.copy(alpha = 0.24f),
     frame = Color.Black.copy(alpha = 0.5f),
     shadow = LauncherShadow(color = Color.White.copy(alpha = 0.55f), offsetY = 0.5.dp, blurRadius = 3.dp),
     isLightWallpaper = true,

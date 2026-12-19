@@ -1524,14 +1524,15 @@ fun HomeScreen(
                     },
                     undoLabel = stringResource(R.string.home_undo),
                     onUndo = ::undoRemoval,
-                    // Above the page dots, clear of the clock and the editing heading at the top.
+                    // At the top, over the clock, outside edit mode. In edit mode the top holds the
+                    // editing heading, so the pill rests above the page dots, below the zoomed card's grid.
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .layout { measurable, constraints ->
                             val placeable = measurable.measure(constraints)
                             layout(placeable.width, placeable.height) {
                                 val top = indicatorTop.floatValue
-                                val y = if (top.isNaN()) 0 else (top - placeable.height).roundToInt().coerceAtLeast(0)
+                                val y = if (!editing || top.isNaN()) 0 else (top - placeable.height).roundToInt().coerceAtLeast(0)
                                 placeable.place(0, y)
                             }
                         },
@@ -1627,7 +1628,7 @@ private fun HomePageIndicator(
             modifier = Modifier.testTag("home_page_dots"),
             contentDescription = stringResource(R.string.home_page_of, current + 1, pageCount),
             activeColor = LauncherTheme.homeInk.ink,
-            inactiveColor = LauncherTheme.homeInk.dotOff,
+            inactiveColor = LauncherTheme.homeInk.pageDotOff,
         )
     }
 }

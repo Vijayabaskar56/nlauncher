@@ -79,6 +79,7 @@ import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.gridIconSizeDp
 import com.vijayabaskar.nlauncher.ui.home.HomeIcons
 import com.vijayabaskar.nlauncher.ui.home.HomeScreen
+import com.vijayabaskar.nlauncher.ui.home.HomeSystemBarsEffect
 import com.vijayabaskar.nlauncher.ui.home.rememberWallpaperTone
 import com.vijayabaskar.nlauncher.ui.home.activeGestureActions
 import com.vijayabaskar.nlauncher.ui.settings.HiddenApps
@@ -251,6 +252,10 @@ class LauncherActivity : ComponentActivity() {
                                 onPullDismiss = viewModel::closeSearch,
                                 home = {
                                     NLauncherHomeTheme(settings.theme, rememberWallpaperTone()) {
+                                        // Search and Settings set the bars for themselves while they show.
+                                        if (viewModel.surface == Surface.Home && !viewModel.isSettingsOpen) {
+                                            HomeSystemBarsEffect()
+                                        }
                                         HomeSurface(
                                             viewModel = viewModel,
                                             settings = settings,

@@ -8,17 +8,23 @@ import org.junit.Test
 
 class HomeInkTest {
     @Test
-    fun `the dark text hint decides the tone whenever the system reports hints`() {
+    fun `the system's verdicts decide the tone when it gives one`() {
         assertEquals(WallpaperTone.Light, wallpaperToneFor(WALLPAPER_HINT_SUPPORTS_DARK_TEXT, primaryLuminance = 0.05f))
         assertEquals(WallpaperTone.Light, wallpaperToneFor(WALLPAPER_HINT_SUPPORTS_DARK_TEXT or 4, primaryLuminance = null))
-        assertEquals(WallpaperTone.Dark, wallpaperToneFor(0, primaryLuminance = 0.95f))
-        assertEquals(WallpaperTone.Dark, wallpaperToneFor(4, primaryLuminance = 0.95f))
+        assertEquals(WallpaperTone.Dark, wallpaperToneFor(WALLPAPER_HINT_SUPPORTS_DARK_THEME, primaryLuminance = 0.95f))
+    }
+
+    @Test
+    fun `hints without a verdict fall back to the primary colour`() {
+        assertEquals(WallpaperTone.Light, wallpaperToneFor(0, primaryLuminance = 0.6f))
+        assertEquals(WallpaperTone.Light, wallpaperToneFor(4, primaryLuminance = 0.6f))
+        assertEquals(WallpaperTone.Dark, wallpaperToneFor(4, primaryLuminance = 0.1f))
     }
 
     @Test
     fun `without hints the primary colour's luminance decides`() {
         assertEquals(WallpaperTone.Light, wallpaperToneFor(null, primaryLuminance = 0.8f))
-        assertEquals(WallpaperTone.Dark, wallpaperToneFor(null, primaryLuminance = 0.3f))
+        assertEquals(WallpaperTone.Dark, wallpaperToneFor(null, primaryLuminance = 0.2f))
         assertEquals(WallpaperTone.Dark, wallpaperToneFor(null, primaryLuminance = LIGHT_WALLPAPER_LUMINANCE))
     }
 
@@ -46,7 +52,7 @@ class HomeInkTest {
     fun `ink never carries the accent red`() {
         for (tone in WallpaperTone.entries) {
             val ink = homeInkFor(tone)
-            for (color in listOf(ink.ink, ink.ink2, ink.dotOff, ink.frame)) {
+            for (color in listOf(ink.ink, ink.ink2, ink.dotOff, ink.pageDotOff, ink.frame)) {
                 assertEquals("grey ink for $tone", color.red, color.green, 0.001f)
                 assertEquals("grey ink for $tone", color.green, color.blue, 0.001f)
             }
