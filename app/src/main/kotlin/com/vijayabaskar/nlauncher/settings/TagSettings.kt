@@ -33,4 +33,6 @@ data class SavedResult(
     /** A contact's photo or a site's icon, as a URI. */
     val imageUri: String? = null,
     val colorArgb: Int? = null,
+    /** Where an article came from, such as `Wikipedia`. */
+    val source: String? = null,
 )

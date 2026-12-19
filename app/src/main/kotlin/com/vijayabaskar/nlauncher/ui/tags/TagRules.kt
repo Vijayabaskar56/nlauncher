@@ -112,6 +112,12 @@ fun LauncherSettings.withItemTags(key: String, tags: List<String>, saved: SavedR
 
 fun LauncherSettings.tagsOf(key: String): List<String> = resultTags[key].orEmpty()
 
+/** The apps' tags, keyed by `InstalledApp.id`, for screens that list apps only. */
+fun LauncherSettings.appTagsById(): Map<String, List<String>> =
+    resultTags.mapNotNull { (serialized, tags) ->
+        ResultKey.parse(serialized)?.takeIf { key -> key.kind == ResultKind.App }?.let { key -> key.value to tags }
+    }.toMap()
+
 fun LauncherSettings.isFavorite(key: String): Boolean = key in favoriteResults
 
 /** [key] starred at the end of the favourites, or unstarred. A starred key keeps its place. */

@@ -31,6 +31,8 @@ import com.vijayabaskar.nlauncher.icons.IconPack
 import com.vijayabaskar.nlauncher.icons.IconStyle
 import com.vijayabaskar.nlauncher.icons.LauncherIconSource
 import com.vijayabaskar.nlauncher.search.ProviderRequest
+import com.vijayabaskar.nlauncher.search.ResultKey
+import com.vijayabaskar.nlauncher.search.ResultKind
 import com.vijayabaskar.nlauncher.search.ProviderState
 import com.vijayabaskar.nlauncher.search.SearchCandidate
 import com.vijayabaskar.nlauncher.search.providerAnswers
@@ -47,6 +49,8 @@ import com.vijayabaskar.nlauncher.settings.AppOverride
 import com.vijayabaskar.nlauncher.settings.DataStoreSettingsRepository
 import com.vijayabaskar.nlauncher.settings.IconRef
 import com.vijayabaskar.nlauncher.settings.LauncherSettings
+import com.vijayabaskar.nlauncher.settings.SavedResult
+import com.vijayabaskar.nlauncher.settings.TagEntry
 import com.vijayabaskar.nlauncher.settings.SettingsRepository
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.settingsearch.SettingTarget
@@ -54,6 +58,14 @@ import com.vijayabaskar.nlauncher.settingsearch.SettingsCatalog
 import com.vijayabaskar.nlauncher.system.Permissions
 import com.vijayabaskar.nlauncher.system.SystemActions
 import com.vijayabaskar.nlauncher.theme.V2Surface
+import com.vijayabaskar.nlauncher.ui.tags.MarkedResults
+import com.vijayabaskar.nlauncher.ui.tags.effectiveTags
+import com.vijayabaskar.nlauncher.ui.tags.isMarkable
+import com.vijayabaskar.nlauncher.ui.tags.savedProviderResult
+import com.vijayabaskar.nlauncher.ui.tags.toSavedResult
+import com.vijayabaskar.nlauncher.ui.tags.withFavorite
+import com.vijayabaskar.nlauncher.ui.tags.withHidden
+import com.vijayabaskar.nlauncher.ui.tags.withItemTags
 import com.vijayabaskar.nlauncher.theme.metricsFor
 import com.vijayabaskar.nlauncher.theme.paletteIdFor
 import com.vijayabaskar.nlauncher.theme.resolvePalette
@@ -104,6 +116,9 @@ private const val RECENT_SCAN = 64
 private const val APP_KIND_ORDER = 0
 private const val SHORTCUT_KIND_ORDER = 1
 private const val SETTING_KIND_ORDER = 2
+
+/** Contacts, events and files found through their tags come after the launcher's own kinds. */
+private const val SAVED_KIND_ORDER = 3
 
 /** The two top-level launcher surfaces. Settings opens over whichever one is showing. */
 enum class Surface { Home, Search }
@@ -236,9 +251,38 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), null)
 
-    private val appMarks = settings
-        .map { currentSettings -> AppMarks(currentSettings?.favoriteApps.orEmpty(), currentSettings?.appTags.orEmpty()) }
+    private val marks = settings
+        .map { currentSettings ->
+            val current = currentSettings ?: LauncherSettings()
+            Marks(
+                favorites = current.favoriteResults,
+                tags = current.resultTags,
+                hiddenResults = current.hiddenResults,
+                saved = current.savedResults,
+                tagList = current.effectiveTags(),
+            )
+        }
         .distinctUntilChanged()
+
+    /** Turns tagged, starred and hidden keys back into rows, hidden apps included; see [MarkedResults]. */
+    val markedResults: StateFlow<MarkedResults> = combine(allApps, shortcutRepository.shortcuts, marks) { all, shortcuts, currentMarks ->
+        MarkedResults(all, shortcuts, settingsCatalog.destinations, currentMarks.saved)
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), MarkedResults(emptyList(), emptyList(), emptyList(), emptyMap()))
+
+    /** The pinned tags the empty Search screen shows as chips, each with the rows it filters to. */
+    val tagShelf: StateFlow<TagShelf> = combine(markedResults, marks, hiddenApps) { lookup, currentMarks, hidden ->
+        val pinned = currentMarks.tagList.filter(TagEntry::pinned).map(TagEntry::name)
+        TagShelf(
+            tags = pinned,
+            items = pinned.associateWith { tag ->
+                lookup.resolveAll(currentMarks.taggedKeys(tag)).filterNot { row -> row.isHiddenBy(hidden, currentMarks.hiddenResults) }
+            },
+        )
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), TagShelf())
 
     private val searchPreferences = settings
         .map { currentSettings ->
@@ -259,23 +303,24 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
      * Everything a query can find. Built when the apps, shortcuts or tags change and kept between
      * keystrokes, so what a candidate works out about its label is worked out once.
      */
-    private val candidates = combine(apps, shortcutRepository.shortcuts, appMarks) { visibleApps, shortcuts, marks ->
-        searchCandidates(visibleApps, shortcuts, marks.tags)
+    private val candidates = combine(apps, shortcutRepository.shortcuts, marks) { visibleApps, shortcuts, currentMarks ->
+        searchCandidates(visibleApps, shortcuts, currentMarks)
     }
 
     /** Apps, shortcuts, settings and commands: favourites, recents, suggestions and every app while nothing is typed, then the matches. */
     private val baseSections =
         combine(
-            apps,
-            appMarks,
+            combine(apps, hiddenApps) { visibleApps, hidden -> visibleApps to hidden },
+            combine(marks, markedResults) { currentMarks, lookup -> currentMarks to lookup },
             candidates,
             usage.filterNotNull(),
             combine(searchPreferences, snapshotFlow { query }) { preferences, currentQuery -> preferences to currentQuery },
-        ) { visibleApps, marks, searchable, history, preferencesAndQuery ->
+        ) { (visibleApps, hidden), (currentMarks, lookup), searchable, history, preferencesAndQuery ->
             val (preferences, currentQuery) = preferencesAndQuery
             val historyInUse = effectiveUsage(history, preferences.learnFromUsage)
             if (currentQuery.isBlank()) {
-                homeSections(visibleApps, marks, historyInUse, preferences.appListOrder).also { home -> drawFirstScreen(home) }
+                val favorites = lookup.resolveAll(currentMarks.favorites).filterNot { row -> row.isHiddenBy(hidden, currentMarks.hiddenResults) }
+                homeSections(visibleApps, favorites, historyInUse, preferences.appListOrder).also { home -> drawFirstScreen(home) }
             } else {
                 matchSections(searchable, historyInUse, currentQuery, preferences.engine)
             }
@@ -646,22 +691,25 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         shortcutRepository.refresh()
     }
 
-    fun setFavorite(app: InstalledApp, isFavorite: Boolean) {
-        updateSettings { current ->
-            val favorites = if (isFavorite) current.favoriteApps - app.id + app.id else current.favoriteApps - app.id
-            current.copy(favoriteApps = favorites)
-        }
+    /** Stars or unstars [result]; one search only finds while something is typed is saved so it can be drawn without. */
+    fun setFavorite(result: LauncherResult, isFavorite: Boolean) {
+        val key = result.resultKey?.takeIf { result.isMarkable } ?: return
+        updateSettings { current -> current.withFavorite(key.serialized, isFavorite, result.toSavedResult()) }
     }
 
-    fun setHidden(app: InstalledApp, isHidden: Boolean) {
-        updateSettings { current ->
-            current.copy(hiddenApps = if (isHidden) current.hiddenApps + app.id else current.hiddenApps - app.id)
-        }
+    fun setHidden(result: LauncherResult, isHidden: Boolean) {
+        val key = result.resultKey?.takeIf { result.isMarkable } ?: return
+        setHidden(key, isHidden, result.toSavedResult())
     }
 
-    /** Stores the user's tags for [app]; an empty list removes them. */
-    fun setTags(app: InstalledApp, tags: List<String>) {
-        updateSettings { current -> current.copy(appTags = current.appTags.withTags(app.id, tags)) }
+    fun setHidden(key: ResultKey, isHidden: Boolean, saved: SavedResult? = null) {
+        updateSettings { current -> current.withHidden(key, isHidden, saved) }
+    }
+
+    /** Stores the user's tags for [result]; an empty list removes them. */
+    fun setTags(result: LauncherResult, tags: List<String>) {
+        val key = result.resultKey?.takeIf { result.isMarkable } ?: return
+        updateSettings { current -> current.withItemTags(key.serialized, tags, result.toSavedResult()) }
     }
 
     /** Opens the system's details page for [app]; false when the system refused. */
@@ -781,16 +829,17 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     private fun homeSections(
         apps: List<InstalledApp>,
-        marks: AppMarks,
+        favorites: List<LauncherResult>,
         history: UsageHistory,
         appListOrder: AppListOrder,
     ): List<ResultSection> {
         val nowMs = System.currentTimeMillis()
         val mostUsedIds = history.mostUsed(nowMs, maxOf(MOST_USED_SCAN, apps.size))
+        // Favourites of every kind lead; homeGroups keeps starred apps out of Recent and Suggested.
         val groups = homeGroups(
             items = apps,
             idOf = InstalledApp::id,
-            favoriteIds = marks.favorites,
+            favoriteIds = favorites.filterIsInstance<AppResult>().map { result -> result.app.id },
             mostUsedIds = mostUsedIds,
             suggestedLimit = SUGGESTED_APPS,
             recentIds = history.recent(nowMs, RECENT_SCAN),
@@ -804,7 +853,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             order = appListOrder,
         )
         return listOf(
-            ResultSection(ResultSectionKind.Favorites, groups.favorites.map(::AppResult)),
+            ResultSection(ResultSectionKind.Favorites, favorites),
             ResultSection(ResultSectionKind.Recent, groups.recent.map(::AppResult)),
             ResultSection(ResultSectionKind.Suggested, groups.suggested.map(::AppResult)),
             ResultSection(ResultSectionKind.Applications, applications.map(::AppResult)),
@@ -814,12 +863,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private fun searchCandidates(
         apps: List<InstalledApp>,
         shortcuts: List<AppShortcut>,
-        tags: Map<String, List<String>>,
+        marks: Marks,
     ): List<SearchCandidate<LauncherResult>> {
+        val tags = marks.tags
+        val hidden = marks.hiddenResults
         val appsByPackage = apps.groupBy { app -> app.component.packageName to app.userSerial }
         val appCandidates = apps.map { app -> appSearchCandidate(app, tags) }
         // A shortcut whose app is hidden or gone has no owner in the visible list, so it is left out too.
         val shortcutCandidates = shortcuts.mapNotNull { shortcut ->
+            val key = ResultKey(ResultKind.Shortcut, shortcut.id).serialized
+            if (key in hidden) return@mapNotNull null
             val owners = appsByPackage[shortcut.packageName to shortcut.userSerial] ?: return@mapNotNull null
             val owner = owners.firstOrNull { app -> app.component == shortcut.activity } ?: owners.first()
             SearchCandidate<LauncherResult>(
@@ -827,9 +880,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 id = shortcut.id,
                 label = shortcut.label,
                 kindOrder = SHORTCUT_KIND_ORDER,
+                tags = tags[key].orEmpty(),
             )
         }
-        val settingCandidates = settingsCatalog.destinations.map { setting ->
+        val settingCandidates = settingsCatalog.destinations.mapNotNull { setting ->
+            val key = ResultKey(ResultKind.Setting, setting.id).serialized
+            if (key in hidden) return@mapNotNull null
             SearchCandidate<LauncherResult>(
                 item = SettingResult(setting),
                 id = setting.id,
@@ -837,9 +893,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 aliases = setting.keywords,
                 kindOrder = SETTING_KIND_ORDER,
                 aliasesAreHints = true,
+                tags = tags[key].orEmpty(),
             )
         }
-        return appCandidates + shortcutCandidates + settingCandidates
+        return appCandidates + shortcutCandidates + settingCandidates + taggedSavedCandidates(marks)
     }
 
     private fun matchSections(
@@ -881,8 +938,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val appIds: Set<String>,
     )
 
-    /** What the user marked apps with, read from settings as one value so the list rebuilds once per change. */
-    private data class AppMarks(val favorites: List<String>, val tags: Map<String, List<String>>)
 
     /** The settings that shape Search: which engine, how the app list is ordered and whether usage counts. */
     private data class SearchPreferences(
@@ -920,16 +975,53 @@ private fun List<InstalledApp>.withOverriddenLabels(overrides: Map<String, AppOv
         .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { app -> app.label })
 }
 
-/** The stored tags with [appId]'s replaced by [tags]; an empty list removes the app's entry. */
-internal fun Map<String, List<String>>.withTags(appId: String, tags: List<String>): Map<String, List<String>> =
-    if (tags.isEmpty()) this - appId else this + (appId to tags)
-
-/** What search matches an app by: its label, and its tags as aliases, so typing a tag finds it. */
+/**
+ * What search matches an app by: its label, and its tags, so typing a tag finds it. [tags] is
+ * keyed by `ResultKey.serialized`, as settings store it.
+ */
 internal fun appSearchCandidate(app: InstalledApp, tags: Map<String, List<String>>): SearchCandidate<LauncherResult> =
     SearchCandidate(
         item = AppResult(app),
         id = app.id,
         label = app.label,
-        aliases = tags[app.id].orEmpty(),
+        tags = tags[ResultKey(ResultKind.App, app.id).serialized].orEmpty(),
         kindOrder = APP_KIND_ORDER,
     )
+
+/**
+ * Tagged contacts, events, files and the like, from what was saved when they were tagged, so
+ * typing a tag finds them although their provider only searches their own fields. Their id is the
+ * key, the id their provider's rows carry, so the usage history and the merge see one item.
+ */
+private fun taggedSavedCandidates(marks: Marks): List<SearchCandidate<LauncherResult>> =
+    marks.tags.mapNotNull { (serialized, itemTags) ->
+        if (serialized in marks.hiddenResults) return@mapNotNull null
+        val key = ResultKey.parse(serialized) ?: return@mapNotNull null
+        val saved = marks.saved[serialized] ?: return@mapNotNull null
+        val row = savedProviderResult(key, saved) ?: return@mapNotNull null
+        SearchCandidate<LauncherResult>(item = row, id = serialized, label = row.title, tags = itemTags, kindOrder = SAVED_KIND_ORDER)
+    }
+
+/** What the user marked results with, read from settings as one value so the list rebuilds once per change. */
+private data class Marks(
+    val favorites: List<String>,
+    val tags: Map<String, List<String>>,
+    val hiddenResults: Set<String>,
+    val saved: Map<String, SavedResult>,
+    val tagList: List<TagEntry>,
+) {
+    fun taggedKeys(tag: String): List<String> =
+        tags.filterValues { values -> values.any { value -> value.equals(tag, ignoreCase = true) } }.keys.toList()
+}
+
+/** True when the user hid this row: an app by its id, anything else by its key. */
+private fun LauncherResult.isHiddenBy(hiddenApps: Set<String>, hiddenResults: Set<String>): Boolean = when (this) {
+    is AppResult -> app.id in hiddenApps
+    else -> resultKey?.serialized in hiddenResults
+}
+
+/** The pinned tags, in the user's order, and the rows each one filters the empty Search screen to. */
+data class TagShelf(
+    val tags: List<String> = emptyList(),
+    val items: Map<String, List<LauncherResult>> = emptyMap(),
+)

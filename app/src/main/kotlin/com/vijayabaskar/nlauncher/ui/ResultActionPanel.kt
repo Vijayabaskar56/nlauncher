@@ -91,11 +91,11 @@ fun ResultActionPanel(
     icons: RowIcons,
     iconStyleKey: Any?,
     onOpen: (LauncherResult) -> Unit,
-    onSetFavorite: (InstalledApp, Boolean) -> Unit,
+    onSetFavorite: (LauncherResult, Boolean) -> Unit,
     onAddToHome: suspend (InstalledApp) -> AddToHomeOutcome,
-    onSaveTags: (InstalledApp, List<String>) -> Unit,
+    onSaveTags: (LauncherResult, List<String>) -> Unit,
     onCustomize: (InstalledApp) -> Unit,
-    onHide: (InstalledApp) -> Unit,
+    onHide: (LauncherResult) -> Unit,
     onAppInfo: (InstalledApp) -> Boolean,
     onUninstall: (InstalledApp) -> Boolean,
     onDismiss: () -> Unit,
@@ -116,13 +116,14 @@ fun ResultActionPanel(
                 isSystemApp = flags?.isSystemApp ?: true,
                 isUpdatedSystemApp = flags?.isUpdatedSystemApp ?: false,
             )
-            is ShortcutResult -> resultActions(ActionTargetKind.Shortcut, hasOwnerApp = result.app != null)
-            is SettingResult -> resultActions(ActionTargetKind.Setting)
+            is ShortcutResult -> resultActions(ActionTargetKind.Shortcut, isFavorite = isFavorite, hasOwnerApp = result.app != null)
+            is SettingResult -> resultActions(ActionTargetKind.Setting, isFavorite = isFavorite)
             is CommandResult -> when (result.command) {
                 is Calculation, is Conversion -> resultActions(ActionTargetKind.Answer)
                 is WebSearch, is OpenLink -> resultActions(ActionTargetKind.Web)
             }
-            is ProviderResult, is AccessResult -> resultActions(ActionTargetKind.Found)
+            is QuickActionResult, is AccessResult -> resultActions(ActionTargetKind.QuickAction)
+            is ProviderResult -> resultActions(ActionTargetKind.Found, isFavorite = isFavorite)
         }
     }
     ActionSheet(
@@ -158,11 +159,11 @@ private fun ActionSheet(
     icons: RowIcons,
     iconStyleKey: Any?,
     onOpen: (LauncherResult) -> Unit,
-    onSetFavorite: (InstalledApp, Boolean) -> Unit,
+    onSetFavorite: (LauncherResult, Boolean) -> Unit,
     onAddToHome: suspend (InstalledApp) -> AddToHomeOutcome,
-    onSaveTags: (InstalledApp, List<String>) -> Unit,
+    onSaveTags: (LauncherResult, List<String>) -> Unit,
     onCustomize: (InstalledApp) -> Unit,
-    onHide: (InstalledApp) -> Unit,
+    onHide: (LauncherResult) -> Unit,
     onAppInfo: (InstalledApp) -> Boolean,
     onUninstall: (InstalledApp) -> Boolean,
     onDismiss: () -> Unit,
@@ -202,7 +203,7 @@ private fun ActionSheet(
                 }
             }
             ResultAction.AddToFavourites, ResultAction.RemoveFromFavourites -> {
-                app?.let { onSetFavorite(it, action == ResultAction.AddToFavourites) }
+                onSetFavorite(result, action == ResultAction.AddToFavourites)
                 slideAway()
             }
             ResultAction.EditTags -> isEditingTags = true
@@ -211,7 +212,7 @@ private fun ActionSheet(
                 sheetState.requestClose()
             }
             ResultAction.Hide -> {
-                app?.let(onHide)
+                onHide(result)
                 slideAway()
             }
             ResultAction.AppInfo -> {
@@ -227,9 +228,8 @@ private fun ActionSheet(
 
     val animationsDisabled = rememberAnimationsDisabled()
     ActionPanelSheet(sheetState = sheetState, title = panelLabel, onDismiss = onDismiss) {
-        val app = (result as? AppResult)?.app
         AnimatedContent(
-            targetState = isEditingTags && app != null,
+            targetState = isEditingTags,
             transitionSpec = {
                 if (animationsDisabled) {
                     fadeIn(tween(0)) togetherWith fadeOut(tween(0))
@@ -243,12 +243,12 @@ private fun ActionSheet(
             },
             label = "actionPanelBody",
         ) { editingTags ->
-            if (editingTags && app != null) {
+            if (editingTags) {
                 TagEditorContent(
-                    appLabel = app.label,
+                    itemLabel = result.title,
                     initialTags = tags,
                     onSave = { newTags ->
-                        onSaveTags(app, newTags)
+                        onSaveTags(result, newTags)
                         slideAway()
                     },
                     onCancel = { isEditingTags = false },

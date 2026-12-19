@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -166,6 +167,10 @@ fun LauncherScreen(
     focusReady: Boolean = true,
     /** Per-open entrance tracker; share one to keep the first-open stagger from replaying. */
     enter: V2EnterOnce = rememberV2EnterOnce(),
+    /** Pinned tags, shown as chips above the favourites while nothing is typed. */
+    tagShelf: TagShelf = TagShelf(),
+    /** Opens the tag manager from the chips row's edit button; null leaves the button out. */
+    onManageTags: (() -> Unit)? = null,
 ) {
     val focusRequester = remember { FocusRequester() }
     val view = LocalView.current
@@ -306,6 +311,8 @@ fun LauncherScreen(
         if (listMode == SearchListMode.Browse) {
             BlankQueryContent(
                 sections = sections,
+                tagShelf = tagShelf,
+                onManageTags = onManageTags,
                 icons = icons,
                 iconStyleKey = iconStyleKey,
                 badgeCount = badgeCount,
@@ -337,6 +344,8 @@ fun LauncherScreen(
 @Composable
 private fun ColumnScope.BlankQueryContent(
     sections: List<ResultSection>,
+    tagShelf: TagShelf,
+    onManageTags: (() -> Unit)?,
     icons: RowIcons,
     iconStyleKey: Any?,
     badgeCount: (LauncherResult) -> Int,
@@ -345,10 +354,46 @@ private fun ColumnScope.BlankQueryContent(
     enter: V2EnterOnce,
     appRowModifier: (LauncherResult) -> Modifier,
 ) {
+    // Kvaesitso-style: Favourites and the pinned tags as chips; a tag's chip shows its items where the favourites were.
+    var selectedTag by rememberSaveable { mutableStateOf<String?>(null) }
+    val shownTag = selectedTag?.takeIf { tag -> tag in tagShelf.tags }
+    if (tagShelf.tags.isNotEmpty()) {
+        TagChipsRow(
+            tags = tagShelf.tags,
+            selected = shownTag,
+            onSelect = { tag -> selectedTag = tag },
+            onManageTags = onManageTags,
+        )
+    }
+    if (shownTag != null) {
+        val tagged = tagShelf.items[shownTag].orEmpty()
+        V2SectionLabelRow(title = shownTag, modifier = Modifier.fillMaxWidth())
+        if (tagged.isEmpty()) {
+            Text(
+                text = stringResource(R.string.launcher_tag_empty),
+                style = LauncherTheme.typography.subtitle,
+                color = LauncherTheme.colors.text2,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = V2Spacing.sectionPadding, vertical = V2Spacing.stackGap),
+            )
+        }
+        tagged.forEach { result ->
+            ProductionResultRow(
+                result = result,
+                isHighlighted = false,
+                topHit = false,
+                icons = icons,
+                iconStyleKey = iconStyleKey,
+                badgeCount = badgeCount(result),
+                onLaunch = onLaunch,
+                onShowActions = onShowActions,
+                modifier = Modifier.v2ListEnter(index = enter.indexFor("Tag-" + result.id), state = enter.stateFor("Tag-" + result.id)),
+            )
+        }
+    }
     sections.forEach { section ->
         when (section.kind) {
             ResultSectionKind.Favorites -> {
-                if (section.results.isNotEmpty()) {
+                if (section.results.isNotEmpty() && shownTag == null) {
                     V2SectionLabelRow(
                         title = stringResource(R.string.launcher_section_favorites),
                         modifier = Modifier.fillMaxWidth(),
@@ -867,4 +912,24 @@ internal fun launchVerb(result: LauncherResult): Int = when (result) {
         is WebSearch -> R.string.launcher_search_web
         is OpenLink, null -> R.string.launcher_open
     }
+}
+
+/** Favourites, then each pinned tag, as filter chips; the end button opens the tag manager. */
+@Composable
+private fun TagChipsRow(
+    tags: List<String>,
+    selected: String?,
+    onSelect: (String?) -> Unit,
+    onManageTags: (() -> Unit)?,
+) {
+    val labels = listOf(stringResource(R.string.launcher_section_favorites)) + tags
+    V2FilterChipsRow(
+        labels = labels,
+        selectedIndex = if (selected == null) 0 else tags.indexOf(selected) + 1,
+        onSelect = { index -> onSelect(tags.getOrNull(index - 1)) },
+        onEdit = { onManageTags?.invoke() },
+        editDescription = stringResource(R.string.tags_chips_manage),
+        showEdit = onManageTags != null,
+        modifier = Modifier.padding(horizontal = V2Spacing.sectionPadding),
+    )
 }

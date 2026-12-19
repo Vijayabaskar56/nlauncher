@@ -170,6 +170,7 @@
     <string name="settings_subtitle_appearance">Theme, type, icon shape</string>
     <string name="settings_subtitle_home_screen">Grid, labels, folders</string>
     <string name="settings_subtitle_search">Sources, ranking, web</string>
+    <string name="settings_subtitle_tags">Search chips, favourites, tagged items</string>
     <string name="settings_subtitle_gestures">Swipe and double tap</string>
     <string name="settings_subtitle_notifications">Badges and media</string>
     <string name="settings_notifications_new">%1$d NEW</string>

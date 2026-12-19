@@ -329,7 +329,7 @@ fun SettingsScreen(
         when (page) {
             SettingsPage.Main -> SettingsMainPage(
                 summary = mainSummary,
-                hiddenAppCount = hiddenApps.apps.size,
+                hiddenAppCount = hiddenApps.count,
                 onOpenAppearance = { selectedPage = SettingsPage.Appearance },
                 onOpenHomeScreen = { selectedPage = SettingsPage.HomeScreen },
                 onOpenSearch = { selectedPage = SettingsPage.Search },

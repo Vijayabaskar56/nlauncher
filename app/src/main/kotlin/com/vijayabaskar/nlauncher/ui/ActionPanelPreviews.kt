@@ -93,7 +93,7 @@ private fun ShortcutPanelPreview() {
 private fun TagEditorPreview(mode: ThemeMode, tags: List<String>) {
     PreviewSheet(mode) {
         TagEditorContent(
-            appLabel = "Maps",
+            itemLabel = "Maps",
             initialTags = tags,
             onSave = {},
             onCancel = {},

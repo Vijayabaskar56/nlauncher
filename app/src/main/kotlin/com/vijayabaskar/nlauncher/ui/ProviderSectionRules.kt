@@ -65,7 +65,12 @@ internal fun mergeProviderSections(base: List<ResultSection>, extra: List<Result
     if (extra.isEmpty()) return base
     if (base.any { section -> section.kind in BrowseKinds }) return base
     val baseKinds = base.mapTo(HashSet()) { section -> section.kind }
-    val added = extra.filterNot { section -> section.kind == ResultSectionKind.Answer && ResultSectionKind.Answer in baseKinds }
+    // A tagged contact or file is found among the matches by its tag; its provider's row would repeat it.
+    val baseIds = base.flatMapTo(HashSet()) { section -> section.results.map(LauncherResult::id) }
+    val added = extra
+        .filterNot { section -> section.kind == ResultSectionKind.Answer && ResultSectionKind.Answer in baseKinds }
+        .map { section -> section.copy(results = section.results.filterNot { row -> row.id in baseIds }) }
+        .filter { section -> section.results.isNotEmpty() }
     // Stable, so two sections of one kind keep base first.
     return (base + added).sortedBy { section -> section.kind.ordinal }
 }
