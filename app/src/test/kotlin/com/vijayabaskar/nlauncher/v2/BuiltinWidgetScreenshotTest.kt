@@ -60,7 +60,12 @@ import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -225,6 +230,27 @@ class BuiltinWidgetScreenshotTest(private val theme: ThemeMode, private val ligh
     @Test
     @Config(qualifiers = PhoneQualifiers)
     fun picker() = shot("picker") {
+        val glyph = plateInk(theme)
+        val environment = remember(glyph) { fixtureEnvironment(glyph) }
+        CompositionLocalProvider(LocalBuiltinWidgets provides environment) {
+            ProductionHome()
+            NLauncherTheme(ThemeSettings(mode = theme), surface = V2Surface.Page) {
+                WidgetPickerSheet(host = null, pageCount = 3, initialPage = 1, onPick = { _, _ -> }, onPickBuiltin = { _, _ -> }, onDismiss = {})
+            }
+        }
+    }
+
+    /** The picker scrolled to its last built-in card and the apps below. */
+    @Test
+    @Config(qualifiers = PhoneQualifiers)
+    fun pickerScrolled() = shot(
+        "picker-scrolled",
+        interact = {
+            // The sheet's list, not the pager or the page chips, which scroll sideways.
+            onNode(hasScrollAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange))
+                .performScrollToNode(hasContentDescription("Weather", substring = true))
+        },
+    ) {
         val glyph = plateInk(theme)
         val environment = remember(glyph) { fixtureEnvironment(glyph) }
         CompositionLocalProvider(LocalBuiltinWidgets provides environment) {
