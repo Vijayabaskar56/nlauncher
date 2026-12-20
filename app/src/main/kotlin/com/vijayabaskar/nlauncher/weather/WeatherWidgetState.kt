@@ -54,6 +54,8 @@ sealed interface WeatherWidgetState {
 
     data class Ready(
         val report: WeatherReport,
+        /** Where the forecast is for, for the tap that opens a fuller one. */
+        val cell: WeatherCell,
         /** The chosen place's name; null when following the phone. */
         val placeName: String?,
         /** How old the forecast is, shown when it is old or a refresh failed; null while it is current. */
@@ -81,7 +83,7 @@ fun weatherWidgetState(inputs: WeatherInputs, now: Instant, zone: ZoneId): Weath
         val age = Duration.between(stored.fetchedAt, now).coerceAtLeast(Duration.ZERO)
         val showAge = age >= SHOW_AGE_AFTER || (inputs.lastRefreshFailed && age >= MIN_REFRESH_INTERVAL)
         val placeName = inputs.place?.name?.takeIf { inputs.mode == WeatherLocationMode.Manual }
-        return WeatherWidgetState.Ready(report, placeName, if (showAge) age else null)
+        return WeatherWidgetState.Ready(report, stored.cell, placeName, if (showAge) age else null)
     }
     return when {
         target == null && inputs.locating -> WeatherWidgetState.Locating

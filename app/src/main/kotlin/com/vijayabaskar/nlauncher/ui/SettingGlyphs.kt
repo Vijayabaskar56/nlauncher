@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.vector.PathBuilder
 import com.vijayabaskar.nlauncher.settingsearch.SettingCategory
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.v2Glyph
+import com.vijayabaskar.nlauncher.ui.settings.ThermometerGlyph
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -189,6 +190,10 @@ internal enum class SettingRow(val page: SettingsGlyphPage) {
     Columns(SettingsGlyphPage.HomeScreen),
     Rows(SettingsGlyphPage.HomeScreen),
     IconSize(SettingsGlyphPage.HomeScreen),
+    Weather(SettingsGlyphPage.HomeScreen),
+    WeatherLocation(SettingsGlyphPage.HomeScreen),
+    WeatherCity(SettingsGlyphPage.HomeScreen),
+    WeatherUnits(SettingsGlyphPage.HomeScreen),
 
     SearchEngine(SettingsGlyphPage.Search),
     AppOrder(SettingsGlyphPage.Search),
@@ -636,6 +641,10 @@ internal object SettingRowGlyphs {
         SettingRow.Columns -> Columns
         SettingRow.Rows -> Rows
         SettingRow.IconSize -> V2Glyphs.Resize
+        SettingRow.Weather -> V2Glyphs.Weather
+        SettingRow.WeatherLocation -> V2Glyphs.Navigation
+        SettingRow.WeatherCity -> V2Glyphs.Map
+        SettingRow.WeatherUnits -> ThermometerGlyph
         SettingRow.SearchEngine -> V2Glyphs.Globe
         SettingRow.AppOrder -> Sort
         SettingRow.AllAppsLayout -> AppsLayout

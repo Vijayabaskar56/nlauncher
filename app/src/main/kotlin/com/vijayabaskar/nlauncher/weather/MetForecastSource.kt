@@ -8,6 +8,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.time.Duration
@@ -41,7 +42,11 @@ data class StoredForecast(
     /** Sent back as `If-Modified-Since`, so an unchanged forecast costs MET no body. */
     val lastModified: String?,
 ) {
-    fun forecast(): Forecast? = parseMetForecast(body)
+    /** Parsed once per copy: the widget reads it every minute, and the body is about 40 KB. */
+    @Transient
+    private val parsed: Lazy<Forecast?> = lazy { parseMetForecast(body) }
+
+    fun forecast(): Forecast? = parsed.value
 }
 
 /**
