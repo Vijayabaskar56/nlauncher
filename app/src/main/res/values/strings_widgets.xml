@@ -4,7 +4,7 @@
     <string name="settings_section_widgets">Widgets</string>
     <string name="widgets_none">No widgets on the home pages yet</string>
     <string name="widgets_add">Add widget</string>
-    <string name="widgets_add_description">Choose from the widgets your apps offer</string>
+    <string name="widgets_add_description">Built-in widgets and the ones your apps offer</string>
     <string name="widgets_missing">Widget no longer available</string>
     <string name="widgets_width">Width</string>
     <string name="widgets_height">Height</string>
@@ -41,8 +41,6 @@
     <string name="widgets_picker_loading">Loading widgets…</string>
     <string name="widgets_picker_empty">No app on this phone offers a widget</string>
     <string name="widgets_picker_error">Could not load widgets</string>
-    <string name="widgets_picker_page">Add to page</string>
-    <string name="widgets_picker_page_title">Which page?</string>
     <!-- A widget's size on a home-screen grid: %1$d columns by %2$d rows. -->
     <string name="widgets_picker_cells">%1$d × %2$d</string>
     <string name="widgets_picker_cells_spoken">%1$d by %2$d cells</string>

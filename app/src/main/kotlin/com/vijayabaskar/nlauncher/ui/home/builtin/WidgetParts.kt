@@ -169,16 +169,19 @@ internal fun DotDisc(modifier: Modifier = Modifier) {
 private val ProgressPitch = 6.dp
 private val ProgressDot = 1.6.dp
 
-/** A row of dots lit from the start up to [fraction], the way Nothing's widgets draw a level. */
+/**
+ * A row of dots lit from the start up to [fraction], the way Nothing's widgets draw a level.
+ * [fraction] is read while drawing, so a moving line never recomposes the widget.
+ */
 @Composable
-internal fun DotProgress(fraction: Float, modifier: Modifier = Modifier) {
+internal fun DotProgress(fraction: () -> Float, modifier: Modifier = Modifier) {
     val lit = LauncherTheme.colors.text
     val off = LauncherTheme.colors.text3.copy(alpha = 0.45f)
     Box(modifier = modifier.height(ProgressPitch)) {
         Canvas(modifier = Modifier.fillMaxWidth().height(ProgressPitch)) {
             val pitch = ProgressPitch.toPx()
             val count = floor(size.width / pitch).toInt().coerceAtLeast(1)
-            val litCount = (fraction.coerceIn(0f, 1f) * count).toInt()
+            val litCount = (fraction().coerceIn(0f, 1f) * count).toInt()
             val radius = ProgressDot.toPx()
             val start = (size.width - pitch * count) / 2 + pitch / 2
             for (index in 0 until count) {

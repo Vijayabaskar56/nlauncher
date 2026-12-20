@@ -343,10 +343,11 @@ fun ProductionEditableHomeFixture(
     withWidget: Boolean = false,
     layout: HomeLayout = ProductionLayout,
     widgetSpan: Int = 2,
+    extraWidgets: List<PlacedWidget> = emptyList(),
     onHomeChanged: (HomeSettings) -> Unit,
 ) {
     ProductionHome(
-        widgets = if (withWidget) listOf(ProductionWidget.copy(spanX = widgetSpan, spanY = widgetSpan)) else emptyList(),
+        widgets = (if (withWidget) listOf(ProductionWidget.copy(spanX = widgetSpan, spanY = widgetSpan)) else emptyList()) + extraWidgets,
         layout = layout,
         onHomeChanged = onHomeChanged,
     )

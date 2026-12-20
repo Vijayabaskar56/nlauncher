@@ -71,7 +71,9 @@ test('the Favourites widget added from the picker shows the favourites on Home',
   await openWidgetSettings(screen);
   await screen.getByText('Add widget').tap();
   // Built-in widgets lead the picker; a card adds in one tap.
-  await screen.getByRole('button', /^Favourites, /).tap();
+  const card = screen.getByRole('button', /^Favourites, /);
+  await screen.scrollUntilVisible(card, { direction: 'down', timeout: 10_000 });
+  await card.tap();
   await expect(screen.getByLabel('Remove Favourites')).toBeVisible();
   // The launcher draws it, so the system holds no widget id for it.
   expect(launcherWidgetIds()).toBe(0);

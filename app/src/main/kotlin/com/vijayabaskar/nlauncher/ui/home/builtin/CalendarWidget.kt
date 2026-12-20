@@ -20,7 +20,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -39,7 +38,9 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.calendar.AgendaDay
@@ -98,24 +99,27 @@ internal fun CalendarWidget(modifier: Modifier = Modifier) {
     val granted by permissions.granted.collectAsStateWithLifecycle()
     val hasAccess = RequiredAccess.Calendar in granted
     val requestAccess = rememberAccessRequester()
-    var resumes by remember { mutableIntStateOf(0) }
-    LifecycleResumeEffect(Unit) {
-        resumes++
-        onPauseOrDispose {}
-    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
     var events by remember { mutableStateOf<List<CalendarEvent>?>(null) }
-    LaunchedEffect(source, hasAccess, resumes) {
+    // Held in state and moved with each read, so an event that ended or a new day shows even
+    // when the calendar itself did not change.
+    var now by remember { mutableStateOf(Instant.now()) }
+    // Read when Home comes to the front and every few minutes while it stays there; never behind another app.
+    LaunchedEffect(source, hasAccess, lifecycle) {
         if (source == null || !hasAccess) return@LaunchedEffect
-        while (true) {
-            events = source.upcoming().orEmpty()
-            delay(REFRESH_MS)
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                events = source.upcoming().orEmpty()
+                now = Instant.now()
+                delay(REFRESH_MS)
+            }
         }
     }
     val format = AgendaFormat(
         zone = ZoneId.systemDefault(),
         locale = LocalConfiguration.current.locales[0],
         is24Hour = DateFormat.is24HourFormat(context),
-        now = Instant.now(),
+        now = now,
     )
     val loaded = events
     val state = when {

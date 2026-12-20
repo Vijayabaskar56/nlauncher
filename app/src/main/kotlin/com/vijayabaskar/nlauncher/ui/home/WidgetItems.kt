@@ -221,7 +221,8 @@ internal fun WidgetCell(
             canStart = canStartDrag,
             onHeld = { held ->
                 if (held) haptics.performV2Haptic(V2HapticType.Lift)
-                if (held && widget.isBuiltin && snapshots != null) {
+                // A layer not drawn yet has no size and cannot be read; the lift then shows the name.
+                if (held && widget.isBuiltin && snapshots != null && drawing.size.width > 0 && drawing.size.height > 0) {
                     scope.launch { snapshots.put(widget.appWidgetId, drawing.toImageBitmap()) }
                 }
                 onHeld(held)

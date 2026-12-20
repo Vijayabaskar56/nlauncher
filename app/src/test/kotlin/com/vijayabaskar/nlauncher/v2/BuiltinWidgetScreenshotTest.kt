@@ -60,7 +60,13 @@ import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 
 /**
  * The built-in widgets at their minimum and default spans, on the usual 4-column grid and the
@@ -85,12 +91,18 @@ class BuiltinWidgetScreenshotTest(private val theme: ThemeMode, private val ligh
         )
     }
 
-    private fun shot(name: String, heightDp: Int = V2Screenshot.SCREEN_HEIGHT_DP, content: @Composable () -> Unit) {
+    private fun shot(
+        name: String,
+        heightDp: Int = V2Screenshot.SCREEN_HEIGHT_DP,
+        interact: ComposeContentTestRule.() -> Unit = {},
+        content: @Composable () -> Unit,
+    ) {
         V2Screenshot.capture(
             rule = composeRule,
             screen = "builtin-$name-${theme.name.lowercase()}",
             heightDp = heightDp,
             lightWallpaper = lightWallpaper,
+            interact = interact,
         ) {
             CompositionLocalProvider(LocalFixtureThemeMode provides theme) { content() }
         }
@@ -173,6 +185,7 @@ class BuiltinWidgetScreenshotTest(private val theme: ThemeMode, private val ligh
     }
 
     @Test
+    @Config(qualifiers = PhoneQualifiers)
     fun home() = shot("home") {
         val glyph = plateInk(theme)
         val environment = remember(glyph) { fixtureEnvironment(glyph) }
@@ -182,6 +195,7 @@ class BuiltinWidgetScreenshotTest(private val theme: ThemeMode, private val ligh
     }
 
     @Test
+    @Config(qualifiers = PhoneQualifiers)
     fun homeDense() = shot("home-dense") {
         val glyph = plateInk(theme)
         val environment = remember(glyph) { fixtureEnvironment(glyph) }
@@ -190,7 +204,26 @@ class BuiltinWidgetScreenshotTest(private val theme: ThemeMode, private val ligh
         }
     }
 
+    /** The resize frame on a built-in: handles only on the axes its kind can grow or shrink. */
     @Test
+    @Config(qualifiers = PhoneQualifiers)
+    fun resize() = shot(
+        "resize",
+        interact = {
+            onNodeWithContentDescription("Music").performTouchInput { longClick() }
+            waitForIdle()
+            onNodeWithText("Resize").performClick()
+        },
+    ) {
+        val glyph = plateInk(theme)
+        val environment = remember(glyph) { fixtureEnvironment(glyph) }
+        CompositionLocalProvider(LocalBuiltinWidgets provides environment) {
+            ProductionHome(widgets = listOf(HomeBuiltins[1].copy(x = 0, spanX = 4, spanY = 2)))
+        }
+    }
+
+    @Test
+    @Config(qualifiers = PhoneQualifiers)
     fun picker() = shot("picker") {
         val glyph = plateInk(theme)
         val environment = remember(glyph) { fixtureEnvironment(glyph) }
@@ -213,6 +246,9 @@ class BuiltinWidgetScreenshotTest(private val theme: ThemeMode, private val ligh
         )
     }
 }
+
+/** A phone's window, for shots whose layout reads the window: Home and the sheet's height cap. */
+private const val PhoneQualifiers = "w412dp-h915dp-mdpi"
 
 /** Tall enough for every row of a widget sheet. */
 private const val SheetHeight = 1240
@@ -296,7 +332,7 @@ private fun track(artwork: ImageBitmap?, long: Boolean = false) = MusicTrack(
     artwork = artwork,
     isPlaying = true,
     controls = MediaControls(previous = true, playPause = true, next = true),
-    progress = 0.38f,
+    progress = { 0.38f },
 )
 
 /** Invented artwork: a plain two-tone gradient, nothing anyone owns. */

@@ -24,6 +24,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -72,8 +75,8 @@ internal data class MusicTrack(
     val artwork: ImageBitmap?,
     val isPlaying: Boolean,
     val controls: MediaControls,
-    /** 0 to 1; null when the session reports no length. */
-    val progress: Float?,
+    /** 0 to 1, read only where the line is drawn, so its tick redraws and never recomposes; null without a length. */
+    val progress: (() -> Float)?,
 )
 
 /** The three things the Music widget can show. */
@@ -98,13 +101,17 @@ internal fun MusicWidget(modifier: Modifier = Modifier) {
     }
     val nowPlaying by NotificationState.nowPlaying.collectAsStateWithLifecycle()
     val playing = nowPlaying
-    var nowMs by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    // The session reports only on a change, so the line moves on a clock while the track plays.
-    LaunchedEffect(playing?.isPlaying, playing?.progress) {
-        nowMs = SystemClock.elapsedRealtime()
-        while (playing?.isPlaying == true && playing.progress != null) {
-            delay(PROGRESS_TICK_MS)
-            nowMs = SystemClock.elapsedRealtime()
+    val nowMs = remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // The session reports only on a change, so the line moves on a clock while the track plays
+    // and Home is in front; behind another app the clock stops.
+    LaunchedEffect(playing?.isPlaying, playing?.progress, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            nowMs.longValue = SystemClock.elapsedRealtime()
+            while (playing?.isPlaying == true && playing.progress != null) {
+                delay(PROGRESS_TICK_MS)
+                nowMs.longValue = SystemClock.elapsedRealtime()
+            }
         }
     }
     val state = when {
@@ -121,7 +128,9 @@ internal fun MusicWidget(modifier: Modifier = Modifier) {
                     artwork = artwork,
                     isPlaying = playing.isPlaying,
                     controls = playing.controls,
-                    progress = playing.progress?.fractionAt(nowMs, playing.isPlaying),
+                    progress = remember(playing) {
+                        playing.progress?.let { progress -> { progress.fractionAt(nowMs.longValue, playing.isPlaying) ?: 0f } }
+                    },
                 ),
             )
         }

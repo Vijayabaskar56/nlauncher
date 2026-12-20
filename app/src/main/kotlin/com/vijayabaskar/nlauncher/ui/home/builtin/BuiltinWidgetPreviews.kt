@@ -67,7 +67,7 @@ private fun previewTrack() = MusicTrack(
     artwork = null,
     isPlaying = true,
     controls = MediaControls(previous = true, playPause = true, next = true),
-    progress = PREVIEW_PROGRESS,
+    progress = { PREVIEW_PROGRESS },
 )
 
 @Composable
