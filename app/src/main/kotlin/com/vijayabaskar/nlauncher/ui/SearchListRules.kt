@@ -1,5 +1,9 @@
 package com.vijayabaskar.nlauncher.ui
 
+import com.vijayabaskar.nlauncher.apps.LauncherProfile
+import com.vijayabaskar.nlauncher.apps.ProfileKind
+import com.vijayabaskar.nlauncher.apps.ProfileRules
+
 /** What the Search list draws: the browse view (favourites, recents, every app) or the matches. */
 enum class SearchListMode { Browse, Matches }
 
@@ -9,6 +13,7 @@ internal val BrowseKinds = setOf(
     ResultSectionKind.Recent,
     ResultSectionKind.Suggested,
     ResultSectionKind.Applications,
+    ResultSectionKind.Hidden,
 )
 
 private fun List<ResultSection>.holdsBrowse(): Boolean = any { section -> section.kind in BrowseKinds }
@@ -72,7 +77,41 @@ sealed interface BrowseEntry {
     }
 
     data class TagRow(val result: LauncherResult, override val key: Any = "Tag-${result.id}") : BrowseEntry
+
+    /** One line of icon tiles in the grid layout: up to the column count of [kind]'s rows. */
+    data class GridRow(val kind: ResultSectionKind, val results: List<LauncherResult>, override val key: Any) : BrowseEntry
+
+    /** Personal / Work / Private over the app list, in place of its label. */
+    data class ProfileTabs(val tabs: List<ProfileTab>, val selected: ProfileKind) : BrowseEntry {
+        override val key: Any get() = "profile-tabs"
+    }
+
+    /** The chosen profile is locked (a private space) or paused (work), with a button to open it. */
+    data class ProfileLocked(val kind: ProfileKind) : BrowseEntry {
+        override val key: Any get() = "profile-locked:$kind"
+    }
 }
+
+/** One profile tab: its kind, and whether that profile is locked or paused now. */
+data class ProfileTab(val kind: ProfileKind, val locked: Boolean)
+
+/**
+ * The tabs over the app list: one per kind of profile Search lists, in profile order, and none
+ * while there is only one. A kind left out of Search, and a locked private space that hides
+ * itself while locked, get no tab. Null [profiles] (not read yet) shows none.
+ */
+fun profileTabs(profiles: List<LauncherProfile>?, hiddenFromSearch: Set<String>): List<ProfileTab> {
+    if (profiles == null) return emptyList()
+    val tabs = ProfileRules.settingsRows(profiles)
+        .filter { profile -> ProfileRules.isSearchable(profile.kind, hiddenFromSearch) }
+        .groupBy(LauncherProfile::kind)
+        .map { (kind, ofKind) -> ProfileTab(kind, locked = ofKind.all(LauncherProfile::isLocked)) }
+    return if (tabs.size < 2) emptyList() else tabs
+}
+
+/** The tab to show: [chosen] while it has a tab, else the first; null without tabs. */
+fun selectedProfileTab(tabs: List<ProfileTab>, chosen: ProfileKind?): ProfileKind? =
+    tabs.firstOrNull { tab -> tab.kind == chosen }?.kind ?: tabs.firstOrNull()?.kind
 
 /**
  * The browse view's lines, top down, in the order the sections come: each non-empty section's
@@ -85,15 +124,37 @@ fun browseEntries(
     tags: List<String> = emptyList(),
     shownTag: String? = null,
     tagged: List<LauncherResult> = emptyList(),
+    /** Draws rows as icon tiles, this many to a line; null draws the list. */
+    gridColumns: Int? = null,
+    /** Tabs over the app list; see [profileTabs]. Empty draws every profile's apps under one label. */
+    profileTabs: List<ProfileTab> = emptyList(),
+    /** The chosen tab, as [selectedProfileTab] picks it. */
+    profileTab: ProfileKind? = null,
 ): List<BrowseEntry> {
     val entries = ArrayList<BrowseEntry>()
     val keys = UniqueKeys()
     val chosenTag = shownTag?.takeIf { tag -> tag in tags }
+    val chosenProfile = selectedProfileTab(profileTabs, profileTab)
+
+    fun addRows(kind: ResultSectionKind, results: List<LauncherResult>) {
+        if (gridColumns == null) {
+            for (result in results) entries.add(BrowseEntry.Row(kind, result, keys.of("$kind-${result.id}")))
+            return
+        }
+        for (line in results.chunked(gridColumns.coerceAtLeast(1))) {
+            entries.add(BrowseEntry.GridRow(kind, line, keys.of("grid:$kind-${line.first().id}")))
+        }
+    }
+
     if (tags.isNotEmpty()) entries.add(BrowseEntry.TagChips)
     if (chosenTag != null) {
         entries.add(BrowseEntry.TagLabel(chosenTag))
         if (tagged.isEmpty()) entries.add(BrowseEntry.TagEmpty(chosenTag))
-        for (result in tagged) entries.add(BrowseEntry.TagRow(result, keys.of("Tag-${result.id}")))
+        if (gridColumns == null) {
+            for (result in tagged) entries.add(BrowseEntry.TagRow(result, keys.of("Tag-${result.id}")))
+        } else {
+            addRows(ResultSectionKind.Favorites, tagged)
+        }
     }
     for (section in sections) {
         if (section.kind !in BrowseKinds) continue
@@ -102,16 +163,30 @@ fun browseEntries(
             val apps = section.results.filterIsInstance<AppResult>()
             if (apps.isEmpty()) continue
             entries.add(BrowseEntry.Label(section.kind, keys.of("label:${section.kind}")))
-            entries.add(BrowseEntry.Suggested(apps))
+            // In the grid the suggestions are tiles on its columns, so they line up with the lines below.
+            if (gridColumns == null) entries.add(BrowseEntry.Suggested(apps)) else addRows(section.kind, apps)
+            continue
+        }
+        if (section.kind == ResultSectionKind.Applications && chosenProfile != null) {
+            entries.add(BrowseEntry.ProfileTabs(profileTabs, chosenProfile))
+            if (profileTabs.first { tab -> tab.kind == chosenProfile }.locked) entries.add(BrowseEntry.ProfileLocked(chosenProfile))
+            addRows(section.kind, section.results.filter { result -> (result as? AppResult)?.app?.profile == chosenProfile })
             continue
         }
         if (section.results.isEmpty()) continue
         entries.add(BrowseEntry.Label(section.kind, keys.of("label:${section.kind}")))
-        for (result in section.results) {
-            entries.add(BrowseEntry.Row(section.kind, result, keys.of("${section.kind}-${result.id}")))
-        }
+        addRows(section.kind, section.results)
     }
     return entries
+}
+
+/** The Applications rows [entries] draw, in order, single or in grid lines; the rail is built from them. */
+fun shownApplications(entries: List<BrowseEntry>): List<LauncherResult> = entries.flatMap { entry ->
+    when {
+        entry is BrowseEntry.Row && entry.kind == ResultSectionKind.Applications -> listOf(entry.result)
+        entry is BrowseEntry.GridRow && entry.kind == ResultSectionKind.Applications -> entry.results
+        else -> emptyList()
+    }
 }
 
 /**
@@ -127,14 +202,20 @@ private class UniqueKeys {
     }
 }
 
-/** Where the Applications row at [rowIndex] sits in [entries], or -1 when there is none. */
+/**
+ * Where the [rowIndex]th app of [shownApplications] sits in [entries]: its row, or the grid line
+ * holding it. -1 when there is none.
+ */
 fun applicationsEntryIndex(entries: List<BrowseEntry>, rowIndex: Int): Int {
     var seen = 0
     entries.forEachIndexed { index, entry ->
-        if (entry is BrowseEntry.Row && entry.kind == ResultSectionKind.Applications) {
-            if (seen == rowIndex) return index
-            seen++
+        val count = when {
+            entry is BrowseEntry.Row && entry.kind == ResultSectionKind.Applications -> 1
+            entry is BrowseEntry.GridRow && entry.kind == ResultSectionKind.Applications -> entry.results.size
+            else -> 0
         }
+        if (rowIndex < seen + count) return index
+        seen += count
     }
     return -1
 }
@@ -192,13 +273,22 @@ fun shouldKeepScrollAnchor(position: Int, previousAnchor: Int): Boolean = positi
  * to open. A row that asks for access is never opened by Enter, nor a quick action that does not
  * take it, so a section holding only those hands Enter on to the next one, such as the web search.
  * Nor is a row held over from an earlier query ([ResultSection.heldOver]).
+ *
+ * An online card (an article, a site's preview) never takes Enter while the list holds a web row:
+ * a typed address opens the link, and other text searches the web, so "github.com" opens the site
+ * and "http/3" is searched for rather than opening an article about it.
  */
-fun enterCandidates(sections: List<ResultSection>): List<LauncherResult> =
-    sections.asSequence()
+fun enterCandidates(sections: List<ResultSection>): List<LauncherResult> {
+    val hasWebRow = sections.any { section -> section.kind == ResultSectionKind.Web && !section.heldOver && section.results.isNotEmpty() }
+    return sections.asSequence()
         .filterNot(ResultSection::heldOver)
+        .filterNot { section -> hasWebRow && section.kind in OnlineCardKinds }
         .map { section -> section.results.filter(::canTakeEnter) }
         .firstOrNull { results -> results.isNotEmpty() }
         .orEmpty()
+}
+
+private val OnlineCardKinds = setOf(ResultSectionKind.Articles, ResultSectionKind.Websites)
 
 private fun canTakeEnter(result: LauncherResult): Boolean = when (result) {
     is AccessResult -> false

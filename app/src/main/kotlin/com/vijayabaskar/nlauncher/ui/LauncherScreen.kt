@@ -27,6 +27,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
@@ -67,6 +70,10 @@ import com.vijayabaskar.nlauncher.commands.Command
 import com.vijayabaskar.nlauncher.commands.Conversion
 import com.vijayabaskar.nlauncher.commands.CurrencyConversion
 import com.vijayabaskar.nlauncher.commands.OpenLink
+import com.vijayabaskar.nlauncher.search.ResultFilter
+import com.vijayabaskar.nlauncher.search.SearchFilters
+import com.vijayabaskar.nlauncher.settings.AllAppsLayout
+import com.vijayabaskar.nlauncher.settings.LauncherSettings
 import com.vijayabaskar.nlauncher.commands.WebSearch
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
@@ -173,6 +180,24 @@ fun LauncherScreen(
     onDismissAccessRow: () -> Unit = {},
     /** The query [sections] were built for, when known; Enter waits until it is [query]. */
     sectionsQuery: String? = null,
+    /** This session's filters; [sections] already follow them. */
+    filters: SearchFilters = SearchFilters.fromDefaults(emptySet()),
+    /** Null leaves out the eye, the filter button, the chip line and the sheet. */
+    filterActions: SearchFilterActions? = null,
+    /** Whether online results are on, so the Online chip has something to turn off. */
+    onlineAvailable: Boolean = false,
+    /** Rows or icon tiles for the browse view, and how many tiles to a line. */
+    appsLayout: AllAppsLayout = AllAppsLayout.List,
+    gridColumns: Int = LauncherSettings.DEFAULT_APP_GRID_COLUMNS,
+    /** Flips [appsLayout] from the ⋯ menu; null leaves the item out. */
+    onToggleAppsLayout: (() -> Unit)? = null,
+    /** Tabs over the app list; see [profileTabs]. */
+    profileTabs: List<ProfileTab> = emptyList(),
+    /** Unlocks a private space or resumes work apps from the tab's note. */
+    onUnlockProfile: (ProfileKind) -> Unit = {},
+    /** Screenshot fixtures open the sheet, or start on a tab, from the first frame. */
+    initialFilterSheetOpen: Boolean = false,
+    initialProfileTab: ProfileKind? = null,
 ) {
     val focusRequester = remember { FocusRequester() }
     val view = LocalView.current
@@ -205,8 +230,12 @@ fun LauncherScreen(
     val placeholder = stringResource(R.string.launcher_search_placeholder)
     val actionLabel = enterActionLabel(highlighted)
     val enterDescription = highlighted?.let { result -> launchDescription(result) }
+    val layoutLabel = stringResource(if (appsLayout == AllAppsLayout.Grid) R.string.launcher_show_as_list else R.string.launcher_show_as_grid)
     val overflowActions = listOfNotNull(
         V2OverflowAction(settingsLabel, V2Glyphs.Settings) { onOpenSettings() },
+        onToggleAppsLayout?.let { toggle ->
+            V2OverflowAction(layoutLabel, if (appsLayout == AllAppsLayout.Grid) FilterGlyphs.List else FilterGlyphs.Grid, toggle)
+        },
         V2OverflowAction(allAppsLabel, V2Glyphs.Grid, onOpenAllApps),
         onOpenWallpaper?.let { V2OverflowAction(wallpaperLabel, V2Glyphs.Gallery, it) },
         onOpenHiddenApps?.let { V2OverflowAction(hiddenAppsLabel, SettingRowGlyphs.Hidden, it) },
@@ -235,14 +264,30 @@ fun LauncherScreen(
         emptyList()
     }
 
-    val appsSection = if (listMode == SearchListMode.Browse) {
-        sections.firstOrNull { section -> section.kind == ResultSectionKind.Applications }
-    } else {
-        null
+    // Kvaesitso-style: Favourites and the pinned tags as chips; a tag's chip shows its items where the favourites were.
+    var selectedTag by rememberSaveable { mutableStateOf<String?>(null) }
+    val shownTag = selectedTag?.takeIf { tag -> tag in tagShelf.tags }
+    var chosenProfile by rememberSaveable { mutableStateOf(initialProfileTab) }
+    val columns = if (appsLayout == AllAppsLayout.Grid) gridColumns else null
+    val browse = remember(sections, listMode, tagShelf, shownTag, columns, profileTabs, chosenProfile, filters) {
+        if (listMode == SearchListMode.Browse) {
+            browseEntries(
+                sections,
+                tagShelf.tags,
+                shownTag,
+                // A tag's items follow the filters like every other row.
+                shownTag?.let { tag -> tagShelf.items[tag] }.orEmpty()
+                    .filter { result -> resultFilterOf(result)?.let(filters::allows) ?: true },
+                gridColumns = columns,
+                profileTabs = profileTabs,
+                profileTab = chosenProfile,
+            )
+        } else {
+            emptyList()
+        }
     }
-    val railJumps = remember(appsSection?.results) {
-        appsSection?.results?.let { results -> alphabetJumps(results.map(LauncherResult::title)) }.orEmpty()
-    }
+    val shownApps = remember(browse) { shownApplications(browse) }
+    val railJumps = remember(shownApps) { alphabetJumps(shownApps.map(LauncherResult::title)) }
     val railDescriptions = railJumps.map { jump ->
         jump.letter.first() to stringResource(R.string.launcher_alphabet_rail_description, jump.letter)
     }.toMap()
@@ -257,16 +302,6 @@ fun LauncherScreen(
     val scope = rememberCoroutineScope()
     val animationsOff = rememberAnimationsDisabled()
     val browseState = rememberLazyListState()
-    // Kvaesitso-style: Favourites and the pinned tags as chips; a tag's chip shows its items where the favourites were.
-    var selectedTag by rememberSaveable { mutableStateOf<String?>(null) }
-    val shownTag = selectedTag?.takeIf { tag -> tag in tagShelf.tags }
-    val browse = remember(sections, listMode, tagShelf, shownTag) {
-        if (listMode == SearchListMode.Browse) {
-            browseEntries(sections, tagShelf.tags, shownTag, shownTag?.let { tag -> tagShelf.items[tag] }.orEmpty())
-        } else {
-            emptyList()
-        }
-    }
     val railScrollJob = remember { mutableStateOf<Job?>(null) }
 
     fun selectRail(letter: Char) {
@@ -302,6 +337,17 @@ fun LauncherScreen(
         null
     }
 
+    var filterSheetOpen by rememberSaveable { mutableStateOf(initialFilterSheetOpen) }
+    // The sheet takes focus and lowers the keyboard; it comes back on close only if it was up.
+    var keyboardBeforeSheet by remember { mutableStateOf(false) }
+    var keyboardRestores by remember { mutableIntStateOf(0) }
+    var fieldFocused by remember { mutableStateOf(false) }
+    val openFilterSheet = {
+        keyboardBeforeSheet = fieldFocused || imeBottom > 0.dp
+        filterSheetOpen = true
+    }
+    val showFilterChips = filterActions != null && query.isNotBlank()
+
     SearchSurfaceV2(
         modifier = modifier,
         query = query,
@@ -314,6 +360,7 @@ fun LauncherScreen(
         overflowActions = overflowActions,
         fieldModifier = Modifier
             .focusRequester(focusRequester)
+            .onFocusChanged { state -> fieldFocused = state.hasFocus }
             .semantics { hintText = searchLabel },
         enterContentDescription = enterDescription,
         topInset = statusTop,
@@ -322,10 +369,33 @@ fun LauncherScreen(
         horizontalInset = sideInset,
         railWidth = if (railContent != null) V2Spacing.alphabetRailWidth else 0.dp,
         rail = railContent,
-        aboveField = if (quickActions.isNotEmpty()) {
-            { QuickActionPills(actions = quickActions, enterTarget = highlighted, onLaunch = onLaunchRow) }
+        aboveField = if (quickActions.isNotEmpty() || showFilterChips) {
+            {
+                Column {
+                    if (quickActions.isNotEmpty()) QuickActionPills(actions = quickActions, enterTarget = highlighted, onLaunch = onLaunchRow)
+                    if (showFilterChips && filterActions != null) {
+                        FilterChipsLine(
+                            filters = filters,
+                            onlineAvailable = onlineAvailable,
+                            onToggle = filterActions.onToggle,
+                            onToggleOnline = filterActions.onToggleOnline,
+                            onOpenSheet = openFilterSheet,
+                        )
+                    }
+                }
+            }
         } else {
             null
+        },
+        pillActions = filterActions?.let { actions ->
+            { tint ->
+                SearchPillFilterButtons(
+                    filters = filters,
+                    tint = tint,
+                    onShowHidden = actions.onShowHidden,
+                    onOpenFilters = openFilterSheet,
+                )
+            }
         },
         lazyContent = if (listMode == SearchListMode.Browse) {
             {
@@ -343,6 +413,12 @@ fun LauncherScreen(
                     onLaunch = onLaunchRow,
                     onShowActions = onShowActions,
                     enter = enter,
+                    gridColumns = columns,
+                    // With tabs the list starts at the top, so a short tab (a locked space) keeps the tabs where the finger was.
+                    anchorTop = profileTabs.isNotEmpty(),
+                    onSelectProfile = { kind -> chosenProfile = kind },
+                    onUnlockProfile = onUnlockProfile,
+                    emptyText = if (filters.isNarrowed) stringResource(R.string.launcher_nothing_filtered) else null,
                 )
             }
         } else {
@@ -358,11 +434,43 @@ fun LauncherScreen(
                     onLaunch = onLaunchRow,
                     onShowActions = onShowActions,
                     onDismissAccessRow = onDismissAccessRow,
+                    filtered = filters.isNarrowed,
                 )
             }
         },
     ) {}
+    if (filterSheetOpen && filterActions != null) {
+        FilterSheet(
+            filters = filters,
+            onlineAvailable = onlineAvailable,
+            onToggle = filterActions.onToggle,
+            onToggleOnline = filterActions.onToggleOnline,
+            onShowHidden = filterActions.onShowHidden,
+            onReset = filterActions.onReset,
+            onDismiss = {
+                filterSheetOpen = false
+                if (keyboardBeforeSheet) keyboardRestores++
+            },
+        )
+    }
+    // After the sheet has left the composition, which takes its focus with it.
+    // A count, not a flag: an effect that reset its own key would cancel itself.
+    LaunchedEffect(keyboardRestores) {
+        if (keyboardRestores == 0 || !focusReady || view.isInEditMode) return@LaunchedEffect
+        withFrameNanos { }
+        runCatching { focusRequester.requestFocus() }
+        window?.let { WindowCompat.getInsetsController(it, view).show(WindowInsetsCompat.Type.ime()) }
+    }
 }
+
+/** What the filter controls do; one value so [LauncherScreen] takes them together or not at all. */
+@Immutable
+class SearchFilterActions(
+    val onToggle: (ResultFilter) -> Unit,
+    val onToggleOnline: () -> Unit,
+    val onShowHidden: (Boolean) -> Unit,
+    val onReset: () -> Unit,
+)
 
 /** How many rows away a rail jump may be and still scroll there smoothly instead of at once. */
 private const val RailNearbyItems = 12
@@ -386,16 +494,26 @@ private fun BrowseList(
     onLaunch: (LauncherResult) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
     enter: V2EnterOnce,
+    gridColumns: Int? = null,
+    anchorTop: Boolean = false,
+    onSelectProfile: (ProfileKind) -> Unit = {},
+    onUnlockProfile: (ProfileKind) -> Unit = {},
+    /** Shown in place of an empty list, such as when the filters leave nothing. */
+    emptyText: String? = null,
 ) {
     val shownQuery = remember { QueryMark() }
     if (shownQuery.value != query) {
         listState.requestScrollToItem(0)
         shownQuery.value = query
     }
+    if (entries.isEmpty() && emptyText != null) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) { FilteredEmptyLine(emptyText) }
+        return
+    }
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Bottom,
+        verticalArrangement = if (anchorTop) Arrangement.Top else Arrangement.Bottom,
     ) {
         items(
             count = entries.size,
@@ -407,6 +525,9 @@ private fun BrowseList(
                     is BrowseEntry.Suggested -> 2
                     BrowseEntry.TagChips -> 3
                     is BrowseEntry.TagEmpty -> 4
+                    is BrowseEntry.GridRow -> 5
+                    is BrowseEntry.ProfileTabs -> 6
+                    is BrowseEntry.ProfileLocked -> 7
                 }
             },
         ) { index ->
@@ -433,6 +554,18 @@ private fun BrowseList(
                 }
                 is BrowseEntry.Row -> BrowseRow(entry.result, entry.key.toString(), icons, iconStyleKey, badgeCount, onLaunch, onShowActions, enter)
                 is BrowseEntry.TagRow -> BrowseRow(entry.result, entry.key.toString(), icons, iconStyleKey, badgeCount, onLaunch, onShowActions, enter)
+                is BrowseEntry.GridRow -> SearchGridLine(
+                    results = entry.results,
+                    columns = gridColumns ?: entry.results.size,
+                    icons = icons,
+                    iconStyleKey = iconStyleKey,
+                    badgeCount = badgeCount,
+                    onLaunch = onLaunch,
+                    onShowActions = onShowActions,
+                    modifier = Modifier.v2ListEnter(index = enter.indexFor(entry.key.toString()), state = enter.stateFor(entry.key.toString())),
+                )
+                is BrowseEntry.ProfileTabs -> ProfileTabsRow(tabs = entry.tabs, selected = entry.selected, onSelect = onSelectProfile)
+                is BrowseEntry.ProfileLocked -> ProfileLockedNote(kind = entry.kind, onUnlock = { onUnlockProfile(entry.kind) })
             }
         }
     }
@@ -478,6 +611,7 @@ private fun BrowseSectionLabel(kind: ResultSectionKind) {
             modifier = modifier,
         )
         ResultSectionKind.Applications -> V2SectionLabelRow(title = stringResource(R.string.launcher_section_applications), modifier = modifier)
+        ResultSectionKind.Hidden -> V2SectionLabelRow(title = stringResource(R.string.launcher_section_hidden), modifier = modifier)
         else -> Unit
     }
 }
@@ -499,6 +633,7 @@ private fun TypedQueryList(
     onLaunch: (LauncherResult) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
     onDismissAccessRow: () -> Unit,
+    filtered: Boolean = false,
 ) {
     val entries = remember(sections) { typedEntries(sections) }
     val listState = rememberLazyListState()
@@ -512,7 +647,7 @@ private fun TypedQueryList(
     if (entries.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
             Text(
-                text = stringResource(R.string.launcher_no_results, query),
+                text = stringResource(if (filtered) R.string.launcher_no_results_filtered else R.string.launcher_no_results, query),
                 style = LauncherTheme.typography.body,
                 color = LauncherTheme.colors.text2,
                 modifier = Modifier

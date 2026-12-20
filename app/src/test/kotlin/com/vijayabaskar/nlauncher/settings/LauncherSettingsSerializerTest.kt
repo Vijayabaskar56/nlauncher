@@ -490,6 +490,35 @@ class LauncherSettingsSerializerTest {
     }
 
     @Test
+    fun defaultFiltersAndGridColumnsRoundTripAndDefault() = runTest {
+        assertEquals(emptySet<String>(), read("{}").searchFiltersOff)
+        assertEquals(LauncherSettings.DEFAULT_APP_GRID_COLUMNS, read("{}").appGridColumns)
+
+        val stored = LauncherSettings(searchFiltersOff = setOf("files", "articles"), appGridColumns = 6)
+        val output = ByteArrayOutputStream()
+        LauncherSettingsSerializer.writeTo(stored, output)
+        val readBack = LauncherSettingsSerializer.readFrom(ByteArrayInputStream(output.toByteArray()))
+        assertEquals(setOf("files", "articles"), readBack.searchFiltersOff)
+        assertEquals(6, readBack.appGridColumns)
+    }
+
+    @Test
+    fun aBrokenFilterEntryOrColumnCountCostsOnlyItself() {
+        val settings = read("""{"searchFiltersOff":["files",3],"appGridColumns":"many","onlineResults":true}""")
+
+        assertEquals(setOf("files"), settings.searchFiltersOff)
+        assertEquals(LauncherSettings.DEFAULT_APP_GRID_COLUMNS, settings.appGridColumns)
+        assertEquals(true, settings.onlineResults)
+    }
+
+    @Test
+    fun gridColumnsAreKeptBetweenFourAndSix() {
+        assertEquals(4, LauncherSettings(appGridColumns = 2).sanitized().appGridColumns)
+        assertEquals(6, LauncherSettings(appGridColumns = 9).sanitized().appGridColumns)
+        assertEquals(5, LauncherSettings(appGridColumns = 5).sanitized().appGridColumns)
+    }
+
+    @Test
     fun allAppsLayoutSurvivesABrokenFieldElsewhere() {
         val settings = read(
             """{"allAppsLayout":"Grid","theme":{"backgroundOpacity":"lots"},"favoriteApps":["a"]}""",

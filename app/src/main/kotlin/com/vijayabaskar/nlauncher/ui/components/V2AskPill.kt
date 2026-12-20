@@ -106,6 +106,11 @@ fun V2AskPill(
      * glyph button in every mode rather than a filled circle while resting.
      */
     compact: Boolean = false,
+    /**
+     * Glyph buttons drawn before ⋯ while nothing is typed, such as Search's eye and filter button;
+     * they get the tint the pill's own glyphs use in this mode.
+     */
+    trailingActions: (@Composable (tint: Color) -> Unit)? = null,
 ) {
     val colors = LauncherTheme.colors
     val shapes = LauncherTheme.shapes
@@ -273,6 +278,9 @@ fun V2AskPill(
                     // A long title (a site's, a contact's) must leave room for the query and Enter.
                     modifier = Modifier.widthIn(max = MaxActionLabelWidth),
                 )
+            }
+            if (trailingActions != null && mode != V2AskPillMode.Typing) {
+                trailingActions(if (resting) colors.text else colors.onInverse)
             }
             val trailingShape = shapes.pill
             val showEnterButton = mode == V2AskPillMode.Typing && showEnter

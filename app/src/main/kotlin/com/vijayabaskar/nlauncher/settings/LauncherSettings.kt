@@ -27,8 +27,10 @@ data class LauncherSettings(
     val searchEngine: SearchEngine = SearchEngine.Google,
     /** The order of the blank-query Applications list. Typed results always rank by match. */
     val appListOrder: AppListOrder = AppListOrder.Alphabetical,
-    /** Whether the All apps screen draws its rows as a list or as a grid of app circles. */
+    /** Whether Search's app list and the All apps screen draw apps as rows or as a grid of icon tiles. */
     val allAppsLayout: AllAppsLayout = AllAppsLayout.List,
+    /** Columns in the app grid, [MIN_APP_GRID_COLUMNS] to [MAX_APP_GRID_COLUMNS]. */
+    val appGridColumns: Int = DEFAULT_APP_GRID_COLUMNS,
     /** When false, launches and picks are not recorded, and stored history does not affect the list. */
     val learnFromUsage: Boolean = true,
     val home: HomeSettings = HomeSettings(),
@@ -66,7 +68,18 @@ data class LauncherSettings(
     val holdsOldSnapshots: Boolean = false,
     /** `ProfileKind.token`s whose apps Search leaves out; only the kinds the user turned off are stored. */
     val profilesHiddenFromSearch: Set<String> = emptySet(),
+    /**
+     * `ResultFilter.token`s the default filters leave out of Search. Only the kinds turned off are
+     * stored, so a kind added later shows for users who never changed the defaults.
+     */
+    val searchFiltersOff: Set<String> = emptySet(),
 ) {
+    companion object {
+        const val DEFAULT_APP_GRID_COLUMNS = 5
+        const val MIN_APP_GRID_COLUMNS = 4
+        const val MAX_APP_GRID_COLUMNS = 6
+    }
+
     fun isProviderEnabled(id: SearchProviderId): Boolean = searchProviders[id] ?: id.defaultEnabled
 
     /** [id] switched to [enabled]. A provider back on its default is dropped from the stored map, so a new default reaches it. */

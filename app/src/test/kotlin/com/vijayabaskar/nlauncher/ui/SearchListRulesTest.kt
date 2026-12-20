@@ -275,6 +275,9 @@ class SearchListRulesTest {
         is BrowseEntry.TagLabel -> "tag:$tag"
         is BrowseEntry.TagEmpty -> "empty:$tag"
         is BrowseEntry.TagRow -> "Tag:${result.title}"
+        is BrowseEntry.GridRow -> "grid:$kind:${results.joinToString { result -> result.title }}"
+        is BrowseEntry.ProfileTabs -> "tabs:$selected"
+        is BrowseEntry.ProfileLocked -> "locked:$kind"
     }
 
     private fun TypedEntry.describe(): String = when (this) {

@@ -157,6 +157,8 @@ internal fun SearchSurfaceV2(
     aboveField: (@Composable () -> Unit)? = null,
     /** Replaces [content] with a list that scrolls itself, such as a lazy list of matches. */
     lazyContent: (@Composable BoxScope.() -> Unit)? = null,
+    /** Glyph buttons on the pill before ⋯ while nothing is typed; see [V2AskPill]. */
+    pillActions: (@Composable (Color) -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LauncherTheme.colors
@@ -248,6 +250,7 @@ internal fun SearchSurfaceV2(
                     fieldModifier = fieldModifier,
                     enterContentDescription = enterContentDescription,
                     compact = true,
+                    trailingActions = pillActions,
                 )
                 Spacer(Modifier.height(bottomPadding))
             }

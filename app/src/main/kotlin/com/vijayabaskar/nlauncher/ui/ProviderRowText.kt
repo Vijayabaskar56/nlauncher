@@ -85,7 +85,7 @@ internal fun providerSectionTitle(kind: ResultSectionKind): Int? = when (kind) {
     ResultSectionKind.Places -> R.string.launcher_section_places
     ResultSectionKind.Articles -> R.string.launcher_section_articles
     ResultSectionKind.Websites -> R.string.launcher_section_websites
-    ResultSectionKind.Favorites, ResultSectionKind.Recent, ResultSectionKind.Suggested, ResultSectionKind.Applications,
+    ResultSectionKind.Favorites, ResultSectionKind.Recent, ResultSectionKind.Suggested, ResultSectionKind.Applications, ResultSectionKind.Hidden,
     ResultSectionKind.Answer, ResultSectionKind.Results, ResultSectionKind.Web,
     -> null
 }
