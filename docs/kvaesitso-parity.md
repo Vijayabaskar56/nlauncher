@@ -691,3 +691,6 @@ Open:
   re-matched, so they always fit.
 - A section holding a ranked answer to an earlier query (`ResultSection.heldOver`) is never the
   Enter target or the top hit; Enter passes to the next section, such as the web search.
+- A typed address takes Enter as "open the link". A Wikipedia article or a website card never wins Enter
+  over a link the query names, so "http/3" or "github.com" opens the site, not an article about it
+  (orchestrator call; queued for the next Search worker).
