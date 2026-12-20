@@ -127,24 +127,25 @@ test('the Recent section shows a just-launched app', async ({ app, device, scree
 test('turning Learn from my usage off stops reordering search results', async ({ app, device, screen }) => {
   removeTasksOf('com.android.settings');
   await startFresh(app, screen);
-  await searchField(screen).fill('se');
-  await expect(screen.getByRole('button', 'Open Settings')).toBeVisible();
+  // Settings only: a setting never passes an app named with the query, however often it is picked.
+  await searchField(screen).fill('bat');
+  await expect(screen.getByRole('button', 'Open Battery')).toBeVisible();
   await removeTasksOf('com.android.settings');
-  await rowTitle(screen, 'Security').tap();
+  await rowTitle(screen, 'Battery Saver').tap();
   await expect
     .poll(async () => (await device.foregroundApp()).bundleId, { timeout: 15_000 })
     .not.toBe('com.vijayabaskar.nlauncher.debug');
 
   await app.open();
   await openSearch(screen);
-  await searchField(screen).fill('se');
-  await expect(screen.getByRole('button', 'Open Security')).toBeVisible();
+  await searchField(screen).fill('bat');
+  await expect(screen.getByRole('button', 'Open Battery Saver')).toBeVisible();
 
   await openSearchSettings(screen);
   await screen.getByText('Learn from my usage').tap();
   await app.back();
-  await searchField(screen).fill('se');
-  await expect(screen.getByRole('button', 'Open Settings')).toBeVisible();
+  await searchField(screen).fill('bat');
+  await expect(screen.getByRole('button', 'Open Battery')).toBeVisible();
 });
 
 test('Clear learned history empties the Recent section', async ({ app, device, screen }) => {
