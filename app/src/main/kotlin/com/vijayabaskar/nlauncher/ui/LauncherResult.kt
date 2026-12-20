@@ -271,4 +271,9 @@ enum class ResultSectionKind {
 data class ResultSection(
     val kind: ResultSectionKind,
     val results: List<LauncherResult>,
+    /**
+     * The rows answer an earlier query: a provider's ranked answer kept until it answers this one,
+     * so its section does not blink. Shown, but never the Enter target.
+     */
+    val heldOver: Boolean = false,
 )

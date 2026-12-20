@@ -439,8 +439,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /**
      * The list, top to bottom: [baseSections], with what the providers found slotted in after the
      * matches, and the query it was built for. A provider's candidates are matched against that
-     * same query; a ranked answer (an online one) to an earlier query stays until the provider
-     * answers this one, as `providerAnswers` decides.
+     * same query; a ranked answer to an earlier query is held over or dropped as
+     * `providerSections` decides, against this query rather than the runner's.
      */
     val sections: StateFlow<QuerySections> =
         combine(
@@ -455,11 +455,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             val extra = providerSections(
                 base.query,
                 states,
-                findings,
+                findings.outputs,
                 historyInUse,
                 hidden,
                 nowMs = System.currentTimeMillis(),
                 showAccessRow = showAccessRow,
+                answeredFor = findings.answeredFor,
             )
             QuerySections(base.query, mergeProviderSections(base.sections, extra))
         }
@@ -488,7 +489,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         ) { (visibleApps, searchable), findings, states, historyInUse, queryAndHidden ->
             val (currentQuery, hidden) = queryAndHidden
             val nowMs = System.currentTimeMillis()
-            val found = providerSections(currentQuery, states, findings, historyInUse, hidden, nowMs).flatMap { section -> section.results }
+            val found = providerSections(currentQuery, states, findings.outputs, historyInUse, hidden, nowMs, answeredFor = findings.answeredFor)
+                .flatMap { section -> section.results }
             pickerRows(currentQuery, visibleApps.map(::AppResult), searchable, found, historyInUse, nowMs)
         }
             .flowOn(Dispatchers.Default)

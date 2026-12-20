@@ -5,6 +5,7 @@ import com.vijayabaskar.nlauncher.search.ProviderState
 import com.vijayabaskar.nlauncher.search.RequiredAccess
 import com.vijayabaskar.nlauncher.search.SearchProviderId
 import com.vijayabaskar.nlauncher.search.UsageHistory
+import com.vijayabaskar.nlauncher.search.extendsQuery
 import com.vijayabaskar.nlauncher.search.search
 
 /** The section a provider's results go in. Currency rates feed a conversion, which is an answer. */
@@ -25,6 +26,11 @@ internal fun sectionKindFor(id: SearchProviderId): ResultSectionKind = when (id)
  * [showAccessRow]; one that is ready gets what it found, ranked with the usage history when it
  * handed back candidates. Results the user hid ([hiddenKeys], as `ResultKey.serialized`) are left
  * out. A blank query gets none.
+ *
+ * [answeredFor] is the query each answer was found for, when known. Candidates are matched against
+ * [query] whatever they were found for. A ranked answer to another query is not: an online one
+ * shows only while [query] extends the query it was fetched for, and any held-over ranked answer
+ * is marked [ResultSection.heldOver], so it never takes Enter.
  */
 internal fun providerSections(
     query: String,
@@ -34,9 +40,11 @@ internal fun providerSections(
     hiddenKeys: Set<String>,
     nowMs: Long,
     showAccessRow: Boolean = true,
+    answeredFor: Map<SearchProviderId, String>? = null,
 ): List<ResultSection> {
     if (query.isBlank()) return emptyList()
     val byKind = LinkedHashMap<ResultSectionKind, MutableList<LauncherResult>>()
+    val heldOverKinds = HashSet<ResultSectionKind>()
     val missingAccess = LinkedHashSet<RequiredAccess>()
     var accessRowKind: ResultSectionKind? = null
     for ((id, state) in states) {
@@ -46,7 +54,19 @@ internal fun providerSections(
                 if (accessRowKind == null) accessRowKind = sectionKindFor(id)
                 emptyList()
             }
-            ProviderState.Ready -> answers[id]?.let { output -> output.rows(query, usage, nowMs) }.orEmpty()
+            ProviderState.Ready -> {
+                val output = answers[id]
+                val answered = answeredFor?.get(id)
+                val heldOver = output is ProviderOutput.Ranked && answered != null && answered.trim() != query.trim()
+                when {
+                    output == null -> emptyList()
+                    heldOver && id.online && !extendsQuery(query, answered.orEmpty()) -> emptyList()
+                    else -> {
+                        if (heldOver) heldOverKinds += sectionKindFor(id)
+                        output.rows(query, usage, nowMs)
+                    }
+                }
+            }
             ProviderState.Off, ProviderState.NeedsOnline -> emptyList()
         }
         val shown = rows.filterNot { row -> row.resultKey?.serialized in hiddenKeys }
@@ -56,7 +76,7 @@ internal fun providerSections(
     if (showAccessRow && rowKind != null) byKind.getOrPut(rowKind) { ArrayList() }.add(AccessResult(missingAccess.toList()))
     return byKind.entries
         .sortedBy { (kind, _) -> kind.ordinal }
-        .map { (kind, rows) -> ResultSection(kind, rows.distinctBy(LauncherResult::id)) }
+        .map { (kind, rows) -> ResultSection(kind, rows.distinctBy(LauncherResult::id), heldOver = kind in heldOverKinds) }
 }
 
 private fun ProviderOutput<LauncherResult>.rows(query: String, usage: UsageHistory, nowMs: Long): List<LauncherResult> = when (this) {

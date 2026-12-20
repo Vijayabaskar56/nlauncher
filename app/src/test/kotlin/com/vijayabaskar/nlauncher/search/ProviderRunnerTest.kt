@@ -48,7 +48,7 @@ class ProviderRunnerTest {
         val requests = MutableStateFlow(ProviderRequest("ma", listOf(fast, slow)))
         val seen = mutableListOf<Map<SearchProviderId, ProviderOutput<String>>>()
 
-        val job = launch { providerAnswers(requests).collect { answers -> seen += answers } }
+        val job = launch { providerAnswers(requests).collect { answers -> seen += answers.outputs } }
         advanceUntilIdle()
         job.cancel()
 
@@ -68,7 +68,7 @@ class ProviderRunnerTest {
         val requests = MutableStateFlow(ProviderRequest("m", listOf(slow)))
         val seen = mutableListOf<Map<SearchProviderId, ProviderOutput<String>>>()
 
-        val job = launch { providerAnswers(requests).collect { answers -> seen += answers } }
+        val job = launch { providerAnswers(requests).collect { answers -> seen += answers.outputs } }
         advanceTimeBy(50)
         requests.value = ProviderRequest("ma", listOf(slow))
         advanceUntilIdle()
@@ -85,7 +85,7 @@ class ProviderRunnerTest {
         val requests = MutableStateFlow(ProviderRequest("ma", listOf(provider)))
         val seen = mutableListOf<Map<SearchProviderId, ProviderOutput<String>>>()
 
-        val job = launch { providerAnswers(requests).collect { answers -> seen += answers } }
+        val job = launch { providerAnswers(requests).collect { answers -> seen += answers.outputs } }
         advanceUntilIdle()
         requests.value = ProviderRequest("mar", listOf(provider))
         runCurrent()
@@ -98,13 +98,69 @@ class ProviderRunnerTest {
     }
 
     @Test
+    fun anOnlineAnswerStaysOnlyWhileTheQueryExtendsTheOneItWasFetchedFor() = runTest {
+        val online = FakeProvider(SearchProviderId.Wikipedia, latencyMs = 20, debounceMs = 300)
+        val requests = MutableStateFlow(ProviderRequest("10 usd", listOf(online)))
+        val seen = mutableListOf<Map<SearchProviderId, ProviderOutput<String>>>()
+
+        val job = launch { providerAnswers(requests).collect { answers -> seen += answers.outputs } }
+        advanceUntilIdle()
+        requests.value = ProviderRequest("10 usd to", listOf(online))
+        runCurrent()
+        val stillTyping = seen.last()
+        requests.value = ProviderRequest("clock", listOf(online))
+        runCurrent()
+        val diverged = seen.last()
+        advanceUntilIdle()
+        job.cancel()
+
+        assertEquals(mapOf(SearchProviderId.Wikipedia to ranked("Wikipedia:10 usd")), stillTyping)
+        assertEquals(emptyMap<SearchProviderId, ProviderOutput<String>>(), diverged)
+        assertEquals(mapOf(SearchProviderId.Wikipedia to ranked("Wikipedia:clock")), seen.last())
+    }
+
+    @Test
+    fun anOnlineAnswerGoesWhenTheQueryIsCutBack() = runTest {
+        val online = FakeProvider(SearchProviderId.Websites, debounceMs = 300)
+        val requests = MutableStateFlow(ProviderRequest("example.com", listOf(online)))
+        val seen = mutableListOf<Map<SearchProviderId, ProviderOutput<String>>>()
+
+        val job = launch { providerAnswers(requests).collect { answers -> seen += answers.outputs } }
+        advanceUntilIdle()
+        requests.value = ProviderRequest("example.co", listOf(online))
+        runCurrent()
+        val cutBack = seen.last()
+        advanceUntilIdle()
+        job.cancel()
+
+        assertEquals(emptyMap<SearchProviderId, ProviderOutput<String>>(), cutBack)
+    }
+
+    @Test
+    fun aLocalAnswerStaysUntilItsProviderAnswersTheNewQuery() = runTest {
+        val local = FakeProvider(SearchProviderId.Contacts, latencyMs = 20)
+        val requests = MutableStateFlow(ProviderRequest("ann", listOf(local)))
+        val seen = mutableListOf<Map<SearchProviderId, ProviderOutput<String>>>()
+
+        val job = launch { providerAnswers(requests).collect { answers -> seen += answers.outputs } }
+        advanceUntilIdle()
+        requests.value = ProviderRequest("bob", listOf(local))
+        runCurrent()
+        val beforeAnswer = seen.last()
+        advanceUntilIdle()
+        job.cancel()
+
+        assertEquals(mapOf(SearchProviderId.Contacts to ranked("Contacts:ann")), beforeAnswer)
+    }
+
+    @Test
     fun aBlankQueryOrAProviderSwitchedOffClearsItsSection() = runTest {
         val contacts = FakeProvider(SearchProviderId.Contacts)
         val files = FakeProvider(SearchProviderId.Files)
         val requests = MutableStateFlow(ProviderRequest("ma", listOf(contacts, files)))
         val seen = mutableListOf<Map<SearchProviderId, ProviderOutput<String>>>()
 
-        val job = launch { providerAnswers(requests).collect { answers -> seen += answers } }
+        val job = launch { providerAnswers(requests).collect { answers -> seen += answers.outputs } }
         advanceUntilIdle()
         requests.value = ProviderRequest("ma", listOf(contacts))
         advanceUntilIdle()
@@ -142,7 +198,7 @@ class ProviderRunnerTest {
         val requests = MutableStateFlow(ProviderRequest("ma", listOf(broken, stuck, fine)))
 
         val answers = CompletableDeferred<Map<SearchProviderId, ProviderOutput<String>>>()
-        val job = launch { providerAnswers(requests).collect { latest -> if (latest.isNotEmpty()) answers.complete(latest) } }
+        val job = launch { providerAnswers(requests).collect { latest -> if (latest.outputs.isNotEmpty()) answers.complete(latest.outputs) } }
         advanceUntilIdle()
         job.cancel()
 
@@ -156,6 +212,7 @@ class ProviderRunnerTest {
 
         val all = providerAnswers(requests).toList()
 
-        assertEquals(mapOf(SearchProviderId.Contacts to ranked("Contacts:ma")), all.last())
+        assertEquals(mapOf(SearchProviderId.Contacts to ranked("Contacts:ma")), all.last().outputs)
+        assertEquals(mapOf(SearchProviderId.Contacts to "ma"), all.last().answeredFor)
     }
 }
