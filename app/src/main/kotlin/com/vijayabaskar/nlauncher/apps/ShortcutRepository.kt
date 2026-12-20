@@ -7,7 +7,6 @@ import android.content.pm.LauncherApps.ShortcutQuery
 import android.content.pm.ShortcutInfo
 import android.os.Handler
 import android.os.Looper
-import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
 import android.util.Log
@@ -16,6 +15,8 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.vijayabaskar.nlauncher.icons.ByteBoundedLruCache
 import com.vijayabaskar.nlauncher.icons.IconPainter
+import com.vijayabaskar.nlauncher.icons.IconStyle
+import com.vijayabaskar.nlauncher.icons.ProfileBadge
 import com.vijayabaskar.nlauncher.icons.toArt
 import com.vijayabaskar.nlauncher.settings.IconShape
 import com.vijayabaskar.nlauncher.system.attemptSystemCall
@@ -294,12 +295,14 @@ class ShortcutRepository(context: Context) {
         // style, and the shaped path sets legacy icons on a white plate, while a legacy shortcut
         // icon usually brings its own coloured circle.
         val drawn = IconPainter.render(drawable.toArt(), sizePx, IconShape.System)
-        val bitmap = if (shortcut.user == Process.myUserHandle()) {
-            drawn
-        } else {
-            // A work profile's shortcuts carry the briefcase badge, as its apps' icons do.
-            IconPainter.badged(drawn, shortcut.user, appContext.packageManager, appContext.resources)
-        }
+        // A work or private profile's shortcuts carry its badge, as its apps' icons do. The
+        // repository is not told the theme, so the badge takes the themed icon defaults.
+        val bitmap = ProfileBadge.draw(
+            drawn,
+            shortcut.profile,
+            plateArgb = IconStyle.DEFAULT_THEMED_FOREGROUND_ARGB,
+            glyphArgb = IconStyle.DEFAULT_THEMED_BACKGROUND_ARGB,
+        )
         // Starts the upload to the GPU now, so the first frame that shows the icon does not pay for it.
         bitmap.prepareToDraw()
         return bitmap.asImageBitmap()

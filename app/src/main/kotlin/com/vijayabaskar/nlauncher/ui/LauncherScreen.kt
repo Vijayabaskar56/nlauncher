@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.apps.ProfileKind
 import com.vijayabaskar.nlauncher.commands.Calculation
 import com.vijayabaskar.nlauncher.commands.Command
 import com.vijayabaskar.nlauncher.commands.Conversion
@@ -906,8 +907,17 @@ private fun enterActionLabel(result: LauncherResult?): String? {
 }
 
 private fun kindLabel(result: LauncherResult): Int = when (result) {
-    is AppResult -> R.string.launcher_kind_application
-    is ShortcutResult -> R.string.launcher_kind_shortcut
+    // A work or private app names its profile, so the same app in two profiles reads as two rows.
+    is AppResult -> when (result.app.profile) {
+        ProfileKind.Personal -> R.string.launcher_kind_application
+        ProfileKind.Work -> R.string.launcher_kind_work_application
+        ProfileKind.Private -> R.string.launcher_kind_private_application
+    }
+    is ShortcutResult -> when (result.shortcut.profile) {
+        ProfileKind.Personal -> R.string.launcher_kind_shortcut
+        ProfileKind.Work -> R.string.launcher_kind_work_shortcut
+        ProfileKind.Private -> R.string.launcher_kind_private_shortcut
+    }
     is SettingResult -> R.string.launcher_kind_setting
     is ProviderResult -> providerKindLabel(result)
     is AccessResult -> R.string.access_allow

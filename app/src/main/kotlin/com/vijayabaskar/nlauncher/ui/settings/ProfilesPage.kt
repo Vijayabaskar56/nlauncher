@@ -30,6 +30,7 @@ import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.ProfileGlyphs
 import com.vijayabaskar.nlauncher.ui.SettingRow
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
+import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
@@ -74,6 +75,8 @@ internal fun ColumnScope.ProfilesSection(
                     description = stringResource(showInSearchDescription(profile.kind)),
                     checked = ProfileRules.isSearchable(profile.kind, hiddenFromSearch),
                     onCheckedChange = { shown -> onShowInSearchChange(profile.kind, shown) },
+                    // A glyph keeps the switch's text in line with the profile's name above it.
+                    leading = { V2Icon(V2Glyphs.Search, V2Spacing.pageGlyph, LauncherTheme.colors.text) },
                 )
             }
         }
@@ -144,7 +147,7 @@ internal fun SearchTileSection() {
     val canAsk = canAskToAddSearchTile
     val added = stringResource(R.string.search_tile_added)
     val alreadyAdded = stringResource(R.string.search_tile_already_added)
-    SettingsSectionLabel(title = stringResource(R.string.search_tile_row_title))
+    SettingsSectionLabel(title = stringResource(R.string.search_tile_section))
     SettingsCard {
         V2SettingsRow(
             title = stringResource(R.string.search_tile_row_title),

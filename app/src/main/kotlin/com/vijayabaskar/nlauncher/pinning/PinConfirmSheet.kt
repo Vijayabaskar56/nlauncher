@@ -44,7 +44,8 @@ class PinOffer(
     val preview: ImageBitmap? = null,
 )
 
-private val SheetPadding = V2Spacing.pageMargin
+/** The settings rows' inset: the page margin alone crowds the title against the sheet's corner. */
+private val SheetPadding = V2Spacing.pageRowPadding
 private val SectionGap = V2Spacing.cardGap
 private val IconPlate = 56.dp
 private val IconGlyph = 40.dp

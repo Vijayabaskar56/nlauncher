@@ -2,6 +2,7 @@
 <resources>
     <!-- Quick settings tile -->
     <string name="search_tile_label">Search</string>
+    <string name="search_tile_section">Quick settings</string>
     <string name="search_tile_row_title">Search tile</string>
     <string name="search_tile_row_subtitle">Open Search from quick settings, with the keyboard up</string>
     <string name="search_tile_row_subtitle_manual">Edit quick settings and drag the Search tile in</string>
@@ -32,6 +33,12 @@
     <string name="profiles_refused">Android refused. Make NLauncher the Home app first.</string>
     <!-- TalkBack names for the lock and pause pills, which show one word. -->
     <string name="profiles_action_description">%1$s %2$s</string>
+
+    <!-- Result kinds for apps and shortcuts outside the personal profile -->
+    <string name="launcher_kind_work_application">Work app</string>
+    <string name="launcher_kind_private_application">Private app</string>
+    <string name="launcher_kind_work_shortcut">Work shortcut</string>
+    <string name="launcher_kind_private_shortcut">Private shortcut</string>
 
     <!-- Pin requests -->
     <string name="pin_sheet_title_shortcut">Add shortcut to Home</string>
