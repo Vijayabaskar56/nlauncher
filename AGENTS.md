@@ -75,8 +75,8 @@ agent-device). They drive the installed debug app on the emulator and need no lo
 ./gradlew :app:assembleDebug
 adb -s <emulator serial> install -r app/build/outputs/apk/debug/app-debug.apk
 cd e2e && npm ci
-npx e2e run                          # the whole suite
 npx e2e run tests/search.e2e.ts      # one file
+E2E_FULL=1 npx e2e run               # the whole suite, once, at the end
 ```
 
 - The engine installs nothing, so build and install the APK by serial first; a run tests
@@ -84,8 +84,14 @@ npx e2e run tests/search.e2e.ts      # one file
 - The whole suite takes about 6 minutes. While working, run only the file you are changing, or
   one test with `npx e2e run tests/<file> --grep "<test name>"`. Run the whole suite once, when
   the work is otherwise done, to catch what the change broke elsewhere.
-  A project hook (`scripts/guard-e2e-full.sh`, wired in `.claude/settings.json`) blocks a
-  whole-suite run in Claude Code unless the command carries `E2E_FULL=1`.
+- After each merge into an integration branch: the gate, then `tests/smoke.e2e.ts` and
+  `tests/home.e2e.ts`, then at most three files for the flow that merge changed. Merge several
+  small branches before one such run. Never the whole suite per merge: "changed" runs grew to 10–12
+  of the 19 files, 20–30 minutes each. The whole suite runs once, at the end, before the final report.
+- A project hook (`scripts/guard-e2e-full.sh`, wired in `.claude/settings.json`) enforces this in
+  Claude Code. It judges only segments that start a run (`npx e2e run`, `e2e run`, or `npm test` in
+  `e2e/`), and blocks one that names no test file or more than three, unless that segment carries
+  `E2E_FULL=1`. Its cases are in `scripts/guard-e2e-full.test.sh`.
 - `e2e.config.ts` pins the engine to `emulator-5554`. Without a `device`, it pools every booted
   Android device, including a phone attached over adb. Keep the pin, and check `npx e2e doctor`
   lists only the emulator before a run. Raw `adb` calls in tests go through `emulatorShell()` in
