@@ -2,6 +2,12 @@ package com.vijayabaskar.nlauncher
 
 import com.vijayabaskar.nlauncher.ui.SettingRowGlyphs
 import android.content.Intent
+import com.vijayabaskar.nlauncher.pinning.PinRequests
+import com.vijayabaskar.nlauncher.system.LaunchPurpose
+import com.vijayabaskar.nlauncher.system.launchPurpose
+import com.vijayabaskar.nlauncher.ui.home.HomeShortcuts
+import com.vijayabaskar.nlauncher.ui.home.LocalHomeShortcuts
+import com.vijayabaskar.nlauncher.ui.settings.ProfilesUi
 import android.os.Bundle
 import android.os.PowerManager
 import android.widget.Toast
@@ -113,6 +119,7 @@ class LauncherActivity : ComponentActivity() {
     private lateinit var widgetHost: WidgetHost
     private lateinit var widgetAdder: WidgetAdder
     private lateinit var backupController: BackupController
+    private lateinit var pinRequests: PinRequests
 
     /** Guards the swipe coroutine against a Home press or close landing mid-gesture. */
     private var swipeGeneration = 0
@@ -132,8 +139,18 @@ class LauncherActivity : ComponentActivity() {
         )
         widgetAdder = WidgetAdder(this, widgetHost, widgetPlacement)
         backupController = BackupController(this, viewModel, widgetHost, widgetAdder)
+        pinRequests = PinRequests(
+            activity = this,
+            widgetAdder = widgetAdder,
+            currentHome = widgetPlacement.currentHome,
+            updateHome = widgetPlacement.updateHome,
+            currentPage = { viewModel.homePage },
+            onShortcutPinned = viewModel::refreshShortcuts,
+        )
         reconcileWidgets()
         widgetHost.onProvidersChanged = { reconcileWidgets() }
+        // A recreated activity has already acted on its intent; only a fresh start reads it.
+        if (savedInstanceState == null) handleStartIntent(intent)
         enableEdgeToEdge()
         setContent {
             // Until the stored settings are read only the wallpaper shows, never the wrong theme.
@@ -333,9 +350,13 @@ class LauncherActivity : ComponentActivity() {
                                         onOpenWallpaper = viewModel::openWallpaper,
                                         onOpenTags = viewModel::openTagsFromSettings,
                                         onAtRootChanged = { atRoot -> settingsAtRoot = atRoot },
+                                        profiles = rememberProfilesUi(viewModel),
                                     )
                                 }
                             }
+                        }
+                        NLauncherTheme(settings.theme, surface = V2Surface.Page) {
+                            pinRequests.Sheet()
                         }
                     }
                 }
@@ -388,10 +409,35 @@ class LauncherActivity : ComponentActivity() {
         viewModel.refreshShortcuts()
     }
 
-    // Home pressed while the launcher is already in front arrives here, not in onCreate.
+    /** The tile and pin requests can start the launcher; a plain start opens on Home as before. */
+    private fun handleStartIntent(intent: Intent?) {
+        when (launchPurpose(intent?.action)) {
+            LaunchPurpose.Home -> Unit
+            LaunchPurpose.OpenSearch -> viewModel.openSearch()
+            LaunchPurpose.ConfirmPin -> intent?.let(pinRequests::offer)
+        }
+    }
+
+    // Home pressed while the launcher is already in front arrives here, not in onCreate, and so
+    // do the Search tile and pin requests while the launcher runs.
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        when (launchPurpose(intent.action)) {
+            LaunchPurpose.Home -> onHomeIntent(intent)
+            LaunchPurpose.OpenSearch -> {
+                cancelSwipe()
+                pinRequests.dismiss()
+                viewModel.dismissActions()
+                viewModel.closeSettings()
+                viewModel.openSearch()
+            }
+            LaunchPurpose.ConfirmPin -> pinRequests.offer(intent)
+        }
+    }
+
+    private fun onHomeIntent(intent: Intent) {
         cancelSwipe()
+        pinRequests.dismiss()
         val wasShowingHome = hasWindowFocus() && (intent.flags and Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT) == 0
         viewModel.clearQuery()
         viewModel.dismissActions()
@@ -454,6 +500,13 @@ private fun rememberIconStyle(settings: LauncherSettings): IconStyle {
             themedForegroundArgb = colors.text.toArgb(),
         )
     }
+}
+
+/** The profiles and their lock and pause action, for Settings → Profiles. */
+@Composable
+private fun rememberProfilesUi(viewModel: LauncherViewModel): ProfilesUi {
+    val profiles by viewModel.profiles.collectAsStateWithLifecycle()
+    return remember(profiles, viewModel) { ProfilesUi(profiles = profiles, onSetLocked = viewModel::setProfileLocked) }
 }
 
 /** What the user hid that is still there, with what the settings page needs to draw and unhide it. */
@@ -530,10 +583,20 @@ private fun HomeSurface(
     val adder = LocalWidgetAdder.current
     val context = LocalContext.current
     val shortcuts by viewModel.shortcuts.collectAsStateWithLifecycle()
+    val pinnedShortcuts by viewModel.homeShortcuts.collectAsStateWithLifecycle()
+    val homeShortcuts = remember(pinnedShortcuts) {
+        HomeShortcuts(
+            byId = pinnedShortcuts,
+            launch = viewModel::launchShortcut,
+            load = viewModel::loadShortcutIcon,
+            cached = viewModel::cachedShortcutIcon,
+        )
+    }
     var pickerPage by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(viewModel.homeResets) { pickerPage = null }
     val homeBackdrop = rememberV2BackdropState()
 
+    CompositionLocalProvider(LocalHomeShortcuts provides homeShortcuts) {
     HomeScreen(
         home = settings.home,
         apps = apps,
@@ -588,6 +651,7 @@ private fun HomeSurface(
         backEnabled = !viewModel.isSettingsOpen && viewModel.surface == Surface.Home,
         modifier = Modifier.fillMaxSize().backdropBlur { homeBackdrop.fraction },
     )
+    }
 
     val addWidgetPage = pickerPage
     if (addWidgetPage != null && host != null && adder != null) {

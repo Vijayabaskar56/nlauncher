@@ -80,6 +80,11 @@
                 <category android:name="android.intent.category.HOME" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+            <!-- An app asks to pin a shortcut or a widget to Home; the launcher asks the user first. -->
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
+                <action android:name="android.content.pm.action.CONFIRM_PIN_APPWIDGET" />
+            </intent-filter>
         </activity>
 
         <!-- The "Search" quick settings tile, which opens Search with the keyboard up. -->

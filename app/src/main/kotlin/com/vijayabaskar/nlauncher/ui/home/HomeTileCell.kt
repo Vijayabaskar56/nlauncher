@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.apps.AppShortcut
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
 import com.vijayabaskar.nlauncher.settings.HomeFolder
@@ -81,7 +82,8 @@ internal sealed interface HomeTileView {
     val tile: HomeTile
     val key: HomeItemKey
 
-    class App(override val tile: HomeTile, val app: InstalledApp?) : HomeTileView {
+    /** An app tile; a pinned shortcut is one too, with [shortcut] set and no [app]. */
+    class App(override val tile: HomeTile, val app: InstalledApp?, val shortcut: AppShortcut? = null) : HomeTileView {
         override val key: HomeItemKey = HomeItemKey.App(tile.appId.orEmpty())
     }
 
@@ -104,10 +106,17 @@ internal fun homeTileView(
     tile: HomeTile,
     apps: Map<String, InstalledApp>?,
     hiddenApps: Set<String>,
+    shortcuts: Map<String, AppShortcut>? = null,
 ): HomeTileView? = when (tile.kind) {
     TileKind.App -> {
         val appId = tile.appId?.takeIf { it.isNotBlank() } ?: return null
         if (appId in hiddenApps) return null
+        if (isShortcutTileId(appId)) {
+            // Kept while unread or gone (a locked profile, a lost Home role), like an uninstalled app.
+            val shortcut = shortcuts?.get(appId)
+            if (shortcuts != null && shortcut == null) return null
+            return HomeTileView.App(tile, app = null, shortcut = shortcut)
+        }
         val app = apps?.get(appId)
         if (apps != null && app == null) return null
         HomeTileView.App(tile, app)
@@ -185,14 +194,16 @@ internal fun HomeTileCell(
     val density = LocalDensity.current
     val folderDefault = stringResource(R.string.home_folder_default)
     val app = (view as? HomeTileView.App)?.app
+    val pinnedShortcut = (view as? HomeTileView.App)?.shortcut
+    val homeShortcuts = LocalHomeShortcuts.current
     val folder = (view as? HomeTileView.Folder)?.folder
     val label = when (view) {
-        is HomeTileView.App -> app?.label.orEmpty()
+        is HomeTileView.App -> app?.label ?: pinnedShortcut?.label.orEmpty()
         is HomeTileView.Folder -> view.folder.title?.takeIf { it.isNotBlank() } ?: folderDefault
     }
-    val enabled = view !is HomeTileView.App || app != null
+    val enabled = view !is HomeTileView.App || app != null || pinnedShortcut != null
     val launchClick: () -> Unit = when (view) {
-        is HomeTileView.App -> { { app?.let(onLaunch) } }
+        is HomeTileView.App -> { { app?.let(onLaunch) ?: pinnedShortcut?.let(homeShortcuts.launch) } }
         is HomeTileView.Folder -> { { onOpenFolder(view.folder) } }
     }
     val clickAction: () -> Unit = if (editing) ({ onSelect?.invoke() }) else launchClick
@@ -245,6 +256,7 @@ internal fun HomeTileCell(
         onClick = clickAction,
         onDragStart = { windowPosition ->
             val bitmap = app?.let { icons.cached(it, iconSizePx) ?: icons.lastShown(it) }
+                ?: pinnedShortcut?.let { shortcut -> homeShortcuts.cached(shortcut, iconSizePx) }
             gestureHandlers.onDragStart(view.key, currentLabel, bitmap, windowPosition)
         },
         onDrag = gestureHandlers.onDragMove,
@@ -331,13 +343,23 @@ internal fun HomeTileCell(
                         size = iconSize,
                         iconSize = HomeMetrics.appGlyph,
                         icon = { _ ->
-                            AppIcon(
-                                app = view.app,
-                                icons = icons,
-                                iconStyleKey = iconStyleKey,
-                                size = HomeMetrics.appGlyph,
-                                placeholderModifier = Modifier.align(Alignment.Center),
-                            )
+                            val shortcut = view.shortcut
+                            if (shortcut != null) {
+                                ShortcutTileIcon(
+                                    shortcut = shortcut,
+                                    shortcuts = homeShortcuts,
+                                    size = HomeMetrics.appGlyph,
+                                    placeholder = { IconPlate(size = HomeMetrics.appGlyph) },
+                                )
+                            } else {
+                                AppIcon(
+                                    app = view.app,
+                                    icons = icons,
+                                    iconStyleKey = iconStyleKey,
+                                    size = HomeMetrics.appGlyph,
+                                    placeholderModifier = Modifier.align(Alignment.Center),
+                                )
+                            }
                         },
                     )
                     is HomeTileView.Folder -> V2FolderTile(

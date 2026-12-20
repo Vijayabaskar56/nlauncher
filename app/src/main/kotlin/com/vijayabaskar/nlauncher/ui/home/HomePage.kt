@@ -96,6 +96,7 @@ internal fun HomePage(
     val showLabels = home.layout.showLabels
     val iconSize = metrics.iconSize.dp
     val animationsDisabled = rememberAnimationsDisabled()
+    val pinnedShortcuts = LocalHomeShortcuts.current.byId
 
     val entries = buildList {
         if (page == 0) {
@@ -136,7 +137,7 @@ internal fun HomePage(
             .sortedWith(compareBy<HomeTile>({ tile -> tile.y }, { tile -> tile.x }, { tile -> tile.appId ?: tile.folder?.id ?: "" }))
         for (tile in pageTiles) {
             if (tile.x !in 0 until columns || tile.y !in 0 until rows) continue
-            val view = homeTileView(tile, apps, hiddenApps) ?: continue
+            val view = homeTileView(tile, apps, hiddenApps, pinnedShortcuts) ?: continue
             val key = when (view) {
                 is HomeTileView.App -> "tile:app:${view.tile.appId}"
                 is HomeTileView.Folder -> "tile:folder:${view.folder.id}"

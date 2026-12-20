@@ -224,6 +224,13 @@ class WidgetHost(private val activity: Activity) {
             }
         }
 
+    /** [info] as the picker would list it, for a widget an app asked to pin; null when it cannot be read. */
+    fun availableWidgetFor(info: AppWidgetProviderInfo): AvailableWidget? {
+        val user = info.profile
+        val userSerial = systemCallOr<Long?>(fallback = null) { userManager.getSerialNumberForUser(user) } ?: return null
+        return availableWidget(info, user, userSerial, activity.packageManager, activity.resources.displayMetrics)
+    }
+
     /** One provider as the picker lists it; null when its details cannot be read. */
     private fun availableWidget(
         info: AppWidgetProviderInfo,
