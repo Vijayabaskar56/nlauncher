@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
@@ -407,6 +408,8 @@ fun LauncherScreen(
     }
     val showFilterChips = filterActions != null && query.isNotBlank()
 
+    val rowTextMeasurer = rememberRowTextMeasurer()
+    CompositionLocalProvider(LocalRowTextMeasurer provides rowTextMeasurer) {
     SearchSurfaceV2(
         modifier = modifier,
         query = query,
@@ -498,6 +501,7 @@ fun LauncherScreen(
             }
         },
     ) {}
+    }
     if (filterSheetOpen && filterActions != null) {
         FilterSheet(
             filters = filters,
@@ -924,7 +928,7 @@ internal fun ProductionResultRow(
         when (result) {
             is ArticleResult -> ArticleRowBody(result = result, icons = icons, iconStyleKey = iconStyleKey)
             is WebsiteResult -> WebsiteCardBody(result = result, icons = icons, iconStyleKey = iconStyleKey)
-            else -> V2ResultRow(
+            else -> SearchResultRowBody(
                 title = result.title,
                 subtitle = result.subtitle,
                 kind = kind,
