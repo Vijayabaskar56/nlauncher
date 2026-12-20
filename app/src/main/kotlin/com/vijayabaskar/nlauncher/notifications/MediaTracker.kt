@@ -128,6 +128,14 @@ private class SessionSnapshot(
             isPlaying = isPlaying,
             controls = controlsFor(playbackState.sessionActions(), isPlaying),
             sessionActivity = controller.sessionActivity,
+            progress = playbackState?.let { state ->
+                mediaProgressOf(
+                    positionMs = state.position,
+                    durationMs = metadata?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L,
+                    updatedAtMs = state.lastPositionUpdateTime,
+                    speed = state.playbackSpeed,
+                )
+            },
         )
     }
 
