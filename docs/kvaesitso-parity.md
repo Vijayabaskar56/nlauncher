@@ -599,3 +599,19 @@ Phase 2 checks on the vijay emulator (`/tmp/nl-verify-p2/`): 13 of 14 checks pas
 - A pinned shortcut is a `TileKind.App` tile whose `appId` is its shortcut id. The grid, move and remove rules work on it unchanged, and an older build keeps the tile without drawing it. It never joins or forms a folder (`HomeGrid.droppingOnTile`), because folders draw their members from the app list, and its drag bar and TalkBack actions offer no App info or Uninstall. Home draws and opens it through `LocalHomeShortcuts`, from the shortcuts pinned to NLauncher (`FLAG_MATCH_PINNED`).
 - Pin requests are confirmed inside `LauncherActivity`, because the widget host belongs to it. The sheet offers Add to Home and Cancel; leaving it any other way refuses the request. Room is checked before a request is accepted, so an app is never told yes for something that has nowhere to go. A pinned widget binds through `WidgetAdder`'s usual path, then the request is accepted with the bound id; no configure screen opens, since the requesting app configures its own widget.
 - The Search tile opens Search with the keyboard up, after unlocking when the phone is locked. On Android 13+ Settings → Search offers a one-tap prompt to add it; older phones are told to drag it in.
+
+### QA queue, round 2 (phone checks on 4dcbec3 and dc8f5bb)
+
+Passed on the phone:
+- Home redesign on a dark red wallpaper, with all three clock faces readable and unclipped.
+- A shortcut pinned from Chrome: the sheet is opaque and rounded, the tile lands on Home, and Remove works.
+- Profiles page: it showed the private space as locked, and no private apps appeared in the app list.
+- Currency answer, website card, and a tag found by its chip.
+
+Open:
+- Online rows from an older query stay on screen ("clock" still showed the "Currency pair" article). The Search integration worker has this.
+- Edit mode dims the clock to about 40% and hides the date and alarm line. Keep the clock at full readability, slightly dimmed at most, and keep the date line.
+- "Added to Home" is a system toast that covers the dock's search pill. Use our own pill, placed like the Undo pill.
+- The pin sheet's scrim turns the clock a muddy grey, and its title is much larger than the item name. Tone both down.
+- The Dot face's date line is low-contrast grey at about 14 sp. Raise its contrast.
+- The "Private app" badge hasn't been checked with the private space unlocked; that needs the owner.
