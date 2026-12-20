@@ -36,7 +36,8 @@ echo "== install on $serial"
 adb_ install -r "$apk"
 
 echo "== start the launcher"
-adb_ logcat -b all -c
+# Clearing every buffer is refused now and then; the main and crash buffers are what we read.
+adb_ logcat -b all -c 2>/dev/null || adb_ logcat -b main -b crash -c || true
 adb_ shell am force-stop "$package"
 adb_ shell am start -W -n "$component" >/dev/null
 sleep 5
@@ -48,10 +49,30 @@ if [ -n "$crash" ]; then
   echo "$crash" | head -40 >&2
   failed=1
 fi
+# The debug build runs HotSwan, which turns on Compose live edit: a composition error is then
+# logged under ComposeInternal and the app stays up on a blank screen instead of crashing.
+pid="$(adb_ shell pidof "$package" | tr -d '\r' || true)"
+if [ -n "$pid" ]; then
+  captured="$(adb_ logcat -d --pid="$pid" -s ComposeInternal:E | grep -v '^-' | head -20 || true)"
+  if [ -n "$captured" ]; then
+    echo "FAIL: composition failed on start (logged by Compose live edit, not thrown):" >&2
+    echo "$captured" >&2
+    failed=1
+  fi
+fi
 resumed="$(adb_ shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity|ResumedActivity:" || true)"
 if ! grep -qF "$component" <<<"$resumed"; then
   echo "FAIL: LauncherActivity is not resumed. Resumed now:" >&2
   echo "${resumed:-  (none)}" >&2
+  failed=1
+fi
+# Home composed: its search pill is on screen. A dump can fail while another tool holds
+# UiAutomation; that is a warning, not a failure.
+tree="$(adb_ exec-out uiautomator dump /dev/tty 2>/dev/null || true)"
+if [ -z "$tree" ] || ! grep -q "<node" <<<"$tree"; then
+  echo "warning: could not read the screen's node tree (uiautomator dump); Home node not checked" >&2
+elif ! grep -qF 'content-desc="Open search"' <<<"$tree"; then
+  echo "FAIL: Home did not compose: no \"Open search\" node on screen" >&2
   failed=1
 fi
 
