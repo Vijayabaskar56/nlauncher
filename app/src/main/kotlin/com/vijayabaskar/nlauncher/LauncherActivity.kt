@@ -929,7 +929,7 @@ private fun Launcher(
                     val filterActions = remember(viewModel) {
                         SearchFilterActions(
                             onToggle = viewModel::toggleFilter,
-                            onSetOnline = viewModel::setOnlineFilter,
+                            onToggleOnline = viewModel::toggleOnlineFilter,
                             onShowHidden = viewModel::setHiddenShown,
                             onReset = viewModel::resetFilters,
                         )

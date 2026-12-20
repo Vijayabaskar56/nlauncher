@@ -3,6 +3,8 @@ package com.vijayabaskar.nlauncher.ui.settings
 import com.vijayabaskar.nlauncher.ui.SettingRow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.LocalContentColor
@@ -131,6 +133,8 @@ internal fun SearchSection(
                 selected = gridColumns,
                 optionLabel = { columns -> columns.toString() },
                 onSelect = onGridColumnsChange,
+                // No glyph of its own: it belongs to the layout row above, and lines up under its label.
+                leading = { Spacer(Modifier.size(V2Spacing.pageGlyph)) },
             )
         }
         SettingsDivider()

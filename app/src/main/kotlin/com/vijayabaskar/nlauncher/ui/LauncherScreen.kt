@@ -366,7 +366,7 @@ fun LauncherScreen(
                             filters = filters,
                             onlineAvailable = onlineAvailable,
                             onToggle = filterActions.onToggle,
-                            onSetOnline = filterActions.onSetOnline,
+                            onToggleOnline = filterActions.onToggleOnline,
                             onOpenSheet = openFilterSheet,
                         )
                     }
@@ -430,7 +430,7 @@ fun LauncherScreen(
             filters = filters,
             onlineAvailable = onlineAvailable,
             onToggle = filterActions.onToggle,
-            onSetOnline = filterActions.onSetOnline,
+            onToggleOnline = filterActions.onToggleOnline,
             onShowHidden = filterActions.onShowHidden,
             onReset = filterActions.onReset,
             onDismiss = {
@@ -448,7 +448,7 @@ fun LauncherScreen(
 @Immutable
 class SearchFilterActions(
     val onToggle: (ResultFilter) -> Unit,
-    val onSetOnline: (Boolean) -> Unit,
+    val onToggleOnline: () -> Unit,
     val onShowHidden: (Boolean) -> Unit,
     val onReset: () -> Unit,
 )

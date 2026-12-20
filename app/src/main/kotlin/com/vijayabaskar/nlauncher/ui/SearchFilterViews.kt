@@ -104,9 +104,6 @@ internal fun filterLabel(filter: ResultFilter): Int = when (filter) {
     ResultFilter.Actions -> R.string.filter_actions
 }
 
-/** A chip reads as chosen only once the session is narrowed: at the defaults nothing is picked out. */
-private fun SearchFilters.picks(filter: ResultFilter): Boolean = isNarrowed && allows(filter)
-
 /**
  * One glyph button on the search pill, such as the eye or the filter button: a 44 dp target with
  * the glyph in [tint], and a dot when [active] says it changes what Search shows.
@@ -184,7 +181,7 @@ internal fun FilterChipsLine(
     filters: SearchFilters,
     onlineAvailable: Boolean,
     onToggle: (ResultFilter) -> Unit,
-    onSetOnline: (Boolean) -> Unit,
+    onToggleOnline: () -> Unit,
     onOpenSheet: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -208,9 +205,9 @@ internal fun FilterChipsLine(
             if (onlineAvailable) {
                 V2Chip(
                     label = stringResource(R.string.filter_online),
-                    selected = filters.showsOnline,
+                    selected = filters.picksOnline,
                     leading = { V2Icon(V2Glyphs.Globe, V2Spacing.iconSmall, androidx.compose.material3.LocalContentColor.current) },
-                    onClick = { onSetOnline(!filters.showsOnline) },
+                    onClick = onToggleOnline,
                 )
                 Box(Modifier.width(V2Spacing.hairline).height(20.dp).background(colors.line))
             }
@@ -244,14 +241,14 @@ internal fun FilterSheet(
     filters: SearchFilters,
     onlineAvailable: Boolean,
     onToggle: (ResultFilter) -> Unit,
-    onSetOnline: (Boolean) -> Unit,
+    onToggleOnline: () -> Unit,
     onShowHidden: (Boolean) -> Unit,
     onReset: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val title = stringResource(R.string.filter_sheet_title)
     V2BottomSheet(onDismiss = onDismiss, title = title) {
-        FilterSheetContent(filters, onlineAvailable, onToggle, onSetOnline, onShowHidden, onReset)
+        FilterSheetContent(filters, onlineAvailable, onToggle, onToggleOnline, onShowHidden, onReset)
     }
 }
 
@@ -262,7 +259,7 @@ internal fun FilterSheetContent(
     filters: SearchFilters,
     onlineAvailable: Boolean,
     onToggle: (ResultFilter) -> Unit,
-    onSetOnline: (Boolean) -> Unit,
+    onToggleOnline: () -> Unit,
     onShowHidden: (Boolean) -> Unit,
     onReset: () -> Unit,
 ) {
@@ -298,8 +295,8 @@ internal fun FilterSheetContent(
                 FilterChip(
                     label = stringResource(R.string.filter_online_results),
                     glyph = V2Glyphs.Globe,
-                    selected = filters.showsOnline,
-                    onClick = { onSetOnline(!filters.showsOnline) },
+                    selected = filters.picksOnline,
+                    onClick = onToggleOnline,
                 )
             } else {
                 Text(

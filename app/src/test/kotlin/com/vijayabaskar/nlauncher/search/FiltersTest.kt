@@ -63,20 +63,36 @@ class FiltersTest {
     }
 
     @Test
-    fun theOnlineSwitchTurnsEveryOnlineKindOffAndBackOn() {
-        val offline = SearchFilters.fromDefaults(emptySet()).withOnline(false)
+    fun theOnlineChipFromTheDefaultsShowsOnlyOnlineKinds() {
+        val onlineOnly = SearchFilters.fromDefaults(emptySet()).toggledOnline()
 
-        assertFalse(offline.showsOnline)
-        assertEquals(all.filterNot(ResultFilter::online).toSet(), offline.shown)
-        assertTrue(offline.withOnline(true).showsOnline)
-        assertEquals(all, offline.withOnline(true).shown)
+        assertEquals(all.filter(ResultFilter::online).toSet(), onlineOnly.shown)
+        assertTrue(onlineOnly.picksOnline)
     }
 
     @Test
-    fun turningOnlineOffWhenOnlyOnlineKindsShowGoesBackToTheDefaults() {
-        val onlyArticles = SearchFilters.fromDefaults(emptySet()).toggled(ResultFilter.Articles)
+    fun theOnlineChipAfterThatAddsAndRemovesTheOnlineKinds() {
+        val appsOnly = SearchFilters.fromDefaults(emptySet()).toggled(ResultFilter.Apps)
+        val appsAndOnline = appsOnly.toggledOnline()
 
-        assertEquals(all, onlyArticles.withOnline(false).shown)
+        assertEquals(setOf(ResultFilter.Apps) + all.filter(ResultFilter::online), appsAndOnline.shown)
+        assertEquals(appsOnly.shown, appsAndOnline.toggledOnline().shown)
+    }
+
+    @Test
+    fun theOnlineChipIsNotPickedAtTheDefaults() {
+        val defaults = SearchFilters.fromDefaults(emptySet())
+
+        assertFalse(defaults.picksOnline)
+        assertFalse(defaults.picks(ResultFilter.Apps))
+        assertTrue(defaults.toggled(ResultFilter.Apps).picks(ResultFilter.Apps))
+    }
+
+    @Test
+    fun onlineKindsTheDefaultsLeaveOutStayOut() {
+        val noWikipedia = SearchFilters.fromDefaults(setOf("articles")).toggledOnline()
+
+        assertEquals(setOf(ResultFilter.Websites, ResultFilter.Places), noWikipedia.shown)
     }
 
     @Test

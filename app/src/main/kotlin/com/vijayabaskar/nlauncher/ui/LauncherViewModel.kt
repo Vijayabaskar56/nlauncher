@@ -638,9 +638,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         searchFilters = searchFilters.toggled(filter)
     }
 
-    /** The Online chip: every online kind on or off for this session. It cannot turn online results on. */
-    fun setOnlineFilter(on: Boolean) {
-        searchFilters = searchFilters.withOnline(on)
+    /** The Online chip; see [SearchFilters.toggledOnline]. It narrows only: it cannot turn online results on. */
+    fun toggleOnlineFilter() {
+        searchFilters = searchFilters.toggledOnline()
     }
 
     /** The eye: shows hidden apps and results until Search closes. */

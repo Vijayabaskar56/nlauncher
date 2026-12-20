@@ -95,9 +95,13 @@ class FilterRulesTest {
     }
 
     @Test
-    fun theOnlineSwitchDropsOnlineRows() {
-        val offline = filteredSections(sections, everything.withOnline(false))
-
-        assertEquals(sections.filterNot { section -> section.kind == ResultSectionKind.Articles }, offline)
+    fun theOnlineChipKeepsOnlyOnlineRows() {
+        assertEquals(
+            listOf(
+                ResultSection(ResultSectionKind.Contacts, listOf(access)),
+                ResultSection(ResultSectionKind.Articles, listOf(article)),
+            ),
+            filteredSections(sections, everything.toggledOnline()),
+        )
     }
 }

@@ -65,6 +65,12 @@ data class SearchFilters(
 
     fun allows(filter: ResultFilter): Boolean = filter in shown
 
+    /** Whether [filter]'s chip reads as chosen: only once the session is narrowed, so at the defaults no chip is filled. */
+    fun picks(filter: ResultFilter): Boolean = isNarrowed && allows(filter)
+
+    /** Whether the Online chip reads as chosen; see [picks]. */
+    val picksOnline: Boolean get() = isNarrowed && showsOnline
+
     /** Whether [id] is asked to search at all: a provider whose kind is filtered out sends nothing. */
     fun runs(id: SearchProviderId): Boolean = allows(id.filter)
 
@@ -81,10 +87,17 @@ data class SearchFilters(
         return copy(shown = next.ifEmpty { defaults })
     }
 
-    /** The Online chip: every online kind on or off together. Off with nothing else left returns to the defaults. */
-    fun withOnline(on: Boolean): SearchFilters {
-        val onlineKinds = ResultFilter.entries.filter(ResultFilter::online).toSet()
-        val next = if (on) shown + onlineKinds else shown - onlineKinds
+    /**
+     * A tap on the Online chip, which acts like a kind's chip for every online kind the defaults
+     * show: from the defaults it shows them alone, after that it adds or removes them together.
+     */
+    fun toggledOnline(): SearchFilters {
+        val onlineDefaults = defaults.filterTo(HashSet(), ResultFilter::online)
+        val next = when {
+            !isNarrowed -> onlineDefaults
+            showsOnline -> shown.filterNotTo(HashSet(), ResultFilter::online)
+            else -> shown + onlineDefaults
+        }
         return copy(shown = next.ifEmpty { defaults })
     }
 
