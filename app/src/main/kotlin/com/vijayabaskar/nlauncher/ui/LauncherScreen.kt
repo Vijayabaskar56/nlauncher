@@ -1,7 +1,6 @@
 package com.vijayabaskar.nlauncher.ui
 
 import androidx.activity.compose.LocalActivity
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -9,7 +8,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -23,14 +21,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -42,10 +38,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.layout.boundsInParent
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
@@ -89,7 +81,6 @@ import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
 import com.vijayabaskar.nlauncher.ui.components.V2EnterOnce
 import com.vijayabaskar.nlauncher.ui.components.V2LiftState
 import com.vijayabaskar.nlauncher.ui.components.V2HighlightState
-import com.vijayabaskar.nlauncher.ui.components.V2PlacementState
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.rememberV2EnterOnce
 import com.vijayabaskar.nlauncher.ui.components.rememberV2LiftState
@@ -103,6 +94,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.LazyListState
 
 private const val AlphabetHintVisibleMs = 600L
 private val SuggestedGap = V2Spacing.suggestedGap
@@ -239,27 +231,28 @@ fun LauncherScreen(
             railHint = null
         }
     }
-    val scrollState = rememberScrollState()
     val scope = rememberCoroutineScope()
     val animationsOff = rememberAnimationsDisabled()
-    val appRowOffsets = remember { mutableStateMapOf<String, Int>() }
+    val browseState = rememberLazyListState()
+    val browse = remember(sections, listMode) {
+        if (listMode == SearchListMode.Browse) browseEntries(sections) else emptyList()
+    }
     val railScrollJob = remember { mutableStateOf<Job?>(null) }
-    val railNearThresholdPx = with(density) { V2Spacing.railNearThreshold.toPx() }
 
     fun selectRail(letter: Char) {
         railHint = letter.toString()
         val jump = railJumps.firstOrNull { jump ->
             jump.letter.firstOrNull()?.uppercaseChar() == letter.uppercaseChar()
         } ?: return
-        val result = appsSection?.results?.getOrNull(jump.rowIndex) ?: return
-        val offset = appRowOffsets[result.id] ?: return
+        val index = applicationsEntryIndex(browse, jump.rowIndex)
+        if (index < 0) return
         railScrollJob.value?.cancel()
         railScrollJob.value = scope.launch {
-            val nearby = kotlin.math.abs(offset - scrollState.value) <= railNearThresholdPx
+            val nearby = kotlin.math.abs(index - browseState.firstVisibleItemIndex) <= RailNearbyItems
             if (nearby && !animationsOff) {
-                scrollState.animateScrollTo(offset, tween(V2Motion.pageChangeMs, easing = V2Motion.pageChangeEasing))
+                browseState.animateScrollToItem(index)
             } else {
-                scrollState.scrollTo(offset)
+                browseState.scrollToItem(index)
             }
         }
     }
@@ -298,11 +291,22 @@ fun LauncherScreen(
         bottomPadding = bottomPadding,
         horizontalInset = sideInset,
         railWidth = if (railContent != null) V2Spacing.alphabetRailWidth else 0.dp,
-        autoScrollKey = query,
-        scrollToBottom = listMode == SearchListMode.Matches,
-        scrollState = scrollState,
         rail = railContent,
-        lazyContent = if (listMode == SearchListMode.Matches) {
+        lazyContent = if (listMode == SearchListMode.Browse) {
+            {
+                BrowseList(
+                    query = query,
+                    entries = browse,
+                    listState = browseState,
+                    icons = icons,
+                    iconStyleKey = iconStyleKey,
+                    badgeCount = badgeCount,
+                    onLaunch = onLaunchRow,
+                    onShowActions = onShowActions,
+                    enter = enter,
+                )
+            }
+        } else {
             {
                 TypedQueryList(
                     query = query,
@@ -316,96 +320,56 @@ fun LauncherScreen(
                     onShowActions = onShowActions,
                 )
             }
-        } else {
-            null
         },
-    ) {
-        if (listMode == SearchListMode.Browse) {
-            BlankQueryContent(
-                sections = sections,
-                icons = icons,
-                iconStyleKey = iconStyleKey,
-                badgeCount = badgeCount,
-                onLaunch = onLaunchRow,
-                onShowActions = onShowActions,
-                enter = enter,
-                appRowModifier = { result ->
-                    Modifier.onGloballyPositioned { coordinates ->
-                        appRowOffsets[result.id] = coordinates.positionInParent().y.toInt()
-                    }
-                },
-            )
-        }
-    }
+    ) {}
 }
 
+/** How many rows away a rail jump may be and still scroll there smoothly instead of at once. */
+private const val RailNearbyItems = 12
+
+/**
+ * The browse view: favourites, recents, suggestions and every app, top down and lazily, so
+ * opening Search composes only the rows on screen. A new query starts it at the top again.
+ */
 @Composable
-private fun ColumnScope.BlankQueryContent(
-    sections: List<ResultSection>,
+private fun BrowseList(
+    query: String,
+    entries: List<BrowseEntry>,
+    listState: LazyListState,
     icons: RowIcons,
     iconStyleKey: Any?,
     badgeCount: (LauncherResult) -> Int,
     onLaunch: (LauncherResult) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
     enter: V2EnterOnce,
-    appRowModifier: (LauncherResult) -> Modifier,
 ) {
-    sections.forEach { section ->
-        when (section.kind) {
-            ResultSectionKind.Favorites -> {
-                if (section.results.isNotEmpty()) {
-                    V2SectionLabelRow(
-                        title = stringResource(R.string.launcher_section_favorites),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    section.results.forEach { result ->
-                        ProductionResultRow(
-                            result = result,
-                            isHighlighted = false,
-                            topHit = false,
-                            icons = icons,
-                            iconStyleKey = iconStyleKey,
-                            badgeCount = badgeCount(result),
-                            onLaunch = onLaunch,
-                            onShowActions = onShowActions,
-                            modifier = Modifier.v2ListEnter(index = enter.indexFor("Favorites-" + result.id), state = enter.stateFor("Favorites-" + result.id)),
-                        )
-                    }
+    val shownQuery = remember { QueryMark() }
+    if (shownQuery.value != query) {
+        listState.requestScrollToItem(0)
+        shownQuery.value = query
+    }
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.Bottom,
+    ) {
+        items(
+            count = entries.size,
+            key = { index -> entries[index].key },
+            contentType = { index ->
+                when (entries[index]) {
+                    is BrowseEntry.Label -> 0
+                    is BrowseEntry.Row -> 1
+                    is BrowseEntry.Suggested -> 2
                 }
-            }
-            ResultSectionKind.Recent -> {
-                if (section.results.isNotEmpty()) {
-                    V2SectionLabelRow(
-                        title = stringResource(R.string.launcher_section_recent),
-                        drawnTitle = stringResource(R.string.launcher_section_continue),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    section.results.forEach { result ->
-                        ProductionResultRow(
-                            result = result,
-                            isHighlighted = false,
-                            topHit = false,
-                            icons = icons,
-                            iconStyleKey = iconStyleKey,
-                            badgeCount = badgeCount(result),
-                            onLaunch = onLaunch,
-                            onShowActions = onShowActions,
-                            modifier = Modifier.v2ListEnter(index = enter.indexFor("Recent-" + result.id), state = enter.stateFor("Recent-" + result.id)),
-                        )
-                    }
-                }
-            }
-            ResultSectionKind.Suggested -> {
-                val suggestedApps = section.results.filterIsInstance<AppResult>()
-                if (suggestedApps.isNotEmpty()) {
-                    V2SectionLabelRow(
-                        title = stringResource(R.string.launcher_section_suggested),
-                        drawnTitle = stringResource(R.string.launcher_section_suggested_now),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+            },
+        ) { index ->
+            when (val entry = entries[index]) {
+                is BrowseEntry.Label -> BrowseSectionLabel(entry.kind)
+                is BrowseEntry.Suggested -> Column {
                     Spacer(Modifier.height(SuggestedGap))
                     ProductionSuggestedRow(
-                        apps = suggestedApps,
+                        apps = entry.apps,
                         icons = icons,
                         iconStyleKey = iconStyleKey,
                         onLaunch = onLaunch,
@@ -413,33 +377,42 @@ private fun ColumnScope.BlankQueryContent(
                         enterNamespace = "Suggested",
                     )
                 }
-            }
-            ResultSectionKind.Applications -> {
-                if (section.results.isNotEmpty()) {
-                    V2SectionLabelRow(
-                        title = stringResource(R.string.launcher_section_applications),
-                        modifier = Modifier.fillMaxWidth(),
+                is BrowseEntry.Row -> {
+                    val enterKey = entry.key.toString()
+                    ProductionResultRow(
+                        result = entry.result,
+                        isHighlighted = false,
+                        topHit = false,
+                        icons = icons,
+                        iconStyleKey = iconStyleKey,
+                        badgeCount = badgeCount(entry.result),
+                        onLaunch = onLaunch,
+                        onShowActions = onShowActions,
+                        modifier = Modifier.v2ListEnter(index = enter.indexFor(enterKey), state = enter.stateFor(enterKey)),
                     )
-                    section.results.forEach { result ->
-                        ProductionResultRow(
-                            result = result,
-                            isHighlighted = false,
-                            topHit = false,
-                            icons = icons,
-                            iconStyleKey = iconStyleKey,
-                            badgeCount = badgeCount(result),
-                            onLaunch = onLaunch,
-                            onShowActions = onShowActions,
-                            modifier = Modifier.v2ListEnter(index = enter.indexFor("Applications-" + result.id), state = enter.stateFor("Applications-" + result.id)).then(appRowModifier(result)),
-                        )
-                    }
                 }
             }
-            ResultSectionKind.Answer, ResultSectionKind.Results, ResultSectionKind.Web,
-            ResultSectionKind.QuickActions, ResultSectionKind.Contacts, ResultSectionKind.Events, ResultSectionKind.Files,
-            ResultSectionKind.Places, ResultSectionKind.Articles, ResultSectionKind.Websites,
-            -> Unit
         }
+    }
+}
+
+@Composable
+private fun BrowseSectionLabel(kind: ResultSectionKind) {
+    val modifier = Modifier.fillMaxWidth()
+    when (kind) {
+        ResultSectionKind.Favorites -> V2SectionLabelRow(title = stringResource(R.string.launcher_section_favorites), modifier = modifier)
+        ResultSectionKind.Recent -> V2SectionLabelRow(
+            title = stringResource(R.string.launcher_section_recent),
+            drawnTitle = stringResource(R.string.launcher_section_continue),
+            modifier = modifier,
+        )
+        ResultSectionKind.Suggested -> V2SectionLabelRow(
+            title = stringResource(R.string.launcher_section_suggested),
+            drawnTitle = stringResource(R.string.launcher_section_suggested_now),
+            modifier = modifier,
+        )
+        ResultSectionKind.Applications -> V2SectionLabelRow(title = stringResource(R.string.launcher_section_applications), modifier = modifier)
+        else -> Unit
     }
 }
 

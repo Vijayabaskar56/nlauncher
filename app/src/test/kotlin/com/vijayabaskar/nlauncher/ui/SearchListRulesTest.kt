@@ -134,6 +134,54 @@ class SearchListRulesTest {
         assertEquals(before.single { entry -> entry.describe() == "row:Chrome" }.key, after.first().key)
     }
 
+    @Test
+    fun browseEntriesRunTopDownWithALabelOverEachSection() {
+        val favourite = setting("fav")
+        val app = setting("app")
+        val sections = listOf(
+            ResultSection(ResultSectionKind.Favorites, listOf(favourite)),
+            ResultSection(ResultSectionKind.Suggested, listOf(app)),
+            ResultSection(ResultSectionKind.Applications, listOf(favourite, app)),
+            ResultSection(ResultSectionKind.Recent, emptyList()),
+        )
+
+        val entries = browseEntries(sections)
+
+        assertEquals(
+            listOf("label:Favorites", "Favorites:fav", "label:Applications", "Applications:fav", "Applications:app"),
+            entries.map { entry ->
+                when (entry) {
+                    is BrowseEntry.Label -> "label:${entry.kind}"
+                    is BrowseEntry.Row -> "${entry.kind}:${(entry.result as SettingResult).setting.title}"
+                    is BrowseEntry.Suggested -> "Suggested"
+                }
+            },
+        )
+        val keys = entries.map(BrowseEntry::key)
+        assertEquals(keys.toSet().size, keys.size)
+    }
+
+    @Test
+    fun theRailJumpsToTheApplicationsRowAtItsIndex() {
+        val app = setting("app")
+        val sections = listOf(
+            ResultSection(ResultSectionKind.Favorites, listOf(app)),
+            ResultSection(ResultSectionKind.Applications, listOf(row, app)),
+        )
+
+        val entries = browseEntries(sections)
+
+        assertEquals(4, applicationsEntryIndex(entries, rowIndex = 1))
+        assertEquals(-1, applicationsEntryIndex(entries, rowIndex = 5))
+    }
+
+    @Test
+    fun suggestionsWithNoAppsDrawNothing() {
+        val sections = listOf(ResultSection(ResultSectionKind.Suggested, listOf(row)))
+
+        assertEquals(emptyList<BrowseEntry>(), browseEntries(sections))
+    }
+
     private fun TypedEntry.describe(): String = when (this) {
         is TypedEntry.Row -> "row:${(result as SettingResult).setting.title}"
         is TypedEntry.Label -> "label:${section.kind}"

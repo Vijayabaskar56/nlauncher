@@ -40,6 +40,61 @@ fun sectionsAnswerQuery(query: String, sections: List<ResultSection>, builtFor: 
 /** What the Search list shows and the query it was built for, emitted together so they never disagree. */
 data class QuerySections(val query: String, val sections: List<ResultSection>)
 
+/** One line of the browse view, top down: a section's label, one of its rows, or the row of suggested app icons. */
+sealed interface BrowseEntry {
+    /** Stable while the line stays in the list; a row's matches its entrance key, so the first-open stagger plays once. */
+    val key: Any
+
+    data class Label(val kind: ResultSectionKind) : BrowseEntry {
+        override val key: Any get() = "label:$kind"
+    }
+
+    data class Row(val kind: ResultSectionKind, val result: LauncherResult) : BrowseEntry {
+        override val key: Any get() = "$kind-${result.id}"
+    }
+
+    data class Suggested(val apps: List<AppResult>) : BrowseEntry {
+        override val key: Any get() = "suggested"
+    }
+}
+
+/**
+ * The browse view's lines, top down, in the order the sections come: each non-empty section's
+ * label, then its rows. Suggestions are one row of app icons, drawn only when it holds an app.
+ */
+fun browseEntries(sections: List<ResultSection>): List<BrowseEntry> {
+    val entries = ArrayList<BrowseEntry>()
+    for (section in sections) {
+        if (section.kind !in BrowseKinds) continue
+        if (section.kind == ResultSectionKind.Suggested) {
+            val apps = section.results.filterIsInstance<AppResult>()
+            if (apps.isEmpty()) continue
+            entries.add(BrowseEntry.Label(section.kind))
+            entries.add(BrowseEntry.Suggested(apps))
+            continue
+        }
+        if (section.results.isEmpty()) continue
+        entries.add(BrowseEntry.Label(section.kind))
+        val seen = HashSet<String>()
+        for (result in section.results) {
+            if (seen.add(result.id)) entries.add(BrowseEntry.Row(section.kind, result))
+        }
+    }
+    return entries
+}
+
+/** Where the Applications row at [rowIndex] sits in [entries], or -1 when there is none. */
+fun applicationsEntryIndex(entries: List<BrowseEntry>, rowIndex: Int): Int {
+    var seen = 0
+    entries.forEachIndexed { index, entry ->
+        if (entry is BrowseEntry.Row && entry.kind == ResultSectionKind.Applications) {
+            if (seen == rowIndex) return index
+            seen++
+        }
+    }
+    return -1
+}
+
 /** One line of the typed list, bottom up: a row, the label above a section's rows, or the gap above an answer. */
 sealed interface TypedEntry {
     /** Stable while the line stays in the list, so a re-rank moves rows instead of rebuilding them. */
