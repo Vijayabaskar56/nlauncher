@@ -18,11 +18,18 @@ const val OVERPASS_INTERPRETER_URL = "https://overpass-api.de/api/interpreter"
 /** How far around the user's cell a name is looked for. */
 const val SEARCH_RADIUS_METERS = 5_000
 
+/**
+ * The inner ring, asked for on its own: Overpass cuts its answer at a count before any order by
+ * distance (none exists), so in a city a single 5 km ask could return 30 far places and miss the
+ * one round the corner.
+ */
+const val NEAR_RADIUS_METERS = 1_000
+
 /** Under Search's own timeout, so the server stops work nobody will read. */
 private const val SERVER_TIMEOUT_SECONDS = 5
 
-/** Elements read from one answer; the nearest few are shown. A name in a city can match hundreds. */
-private const val MAX_ELEMENTS = 60
+/** Elements each ring may return, nodes and areas apart; the nearest few are shown. A name in a city can match hundreds. */
+private const val MAX_ELEMENTS_PER_PART = 25
 
 /** Fewer letters than this name too many places to be worth a request. */
 private const val MIN_TERM_LENGTH = 3
@@ -72,16 +79,40 @@ fun placeSearchTerms(query: String): String? {
 private val WHITESPACE = Regex("""\s+""")
 
 /**
- * An Overpass QL query for named things around [origin] whose name holds [terms], ignoring case.
+ * An Overpass QL query for named things around [origin] whose name holds [terms], ignoring case,
+ * in two rings ([NEAR_RADIUS_METERS], then [SEARCH_RADIUS_METERS]), each capped on its own.
+ * Nodes are printed with `out body`, since `out tags` drops their coordinates; ways and relations
+ * with `out tags center`, which adds a centre without their member lists.
  * Roads, routes and boundaries are left out: a street name matches every one of its segments.
  * A `!~` filter also passes elements without the key, and keeps a bus stop (`highway=bus_stop`).
  */
 fun overpassQuery(terms: String, origin: PlaceOrigin): String {
-    val around = "(around:$SEARCH_RADIUS_METERS,${plain(origin.latitude)},${plain(origin.longitude)})"
+    val point = "${plain(origin.latitude)},${plain(origin.longitude)}"
+    val filters = "[\"name\"~\"$terms\",i][\"highway\"!~\"$ROAD_VALUES\"][!\"boundary\"][!\"route\"]"
     return "[out:json][timeout:$SERVER_TIMEOUT_SECONDS];" +
-        "nwr[\"name\"~\"$terms\",i][\"highway\"!~\"$ROAD_VALUES\"][!\"boundary\"][!\"route\"]$around;" +
-        "out tags center qt $MAX_ELEMENTS;"
+        "nwr$filters(around:$NEAR_RADIUS_METERS,$point)->.near;" +
+        "nwr$filters(around:$SEARCH_RADIUS_METERS,$point)->.far;" +
+        "node.near;out body qt $MAX_ELEMENTS_PER_PART;" +
+        "wr.near;out tags center qt $MAX_ELEMENTS_PER_PART;" +
+        "node.far;out body qt $MAX_ELEMENTS_PER_PART;" +
+        "wr.far;out tags center qt $MAX_ELEMENTS_PER_PART;"
 }
+
+/** Where a place is, as its key holds it, so a starred or tagged place opens without asking again. */
+data class PlaceKey(val elementId: String, val latitude: Double, val longitude: Double)
+
+/** `osm:node/123@51.5101,-0.1302`: the element and the place's own position (never the user's). */
+fun placeKeyValue(place: NearbyPlace): String = "osm:${place.id}@${plain(place.latitude)},${plain(place.longitude)}"
+
+/** A key written by [placeKeyValue], or null for any other text. */
+fun parsePlaceKey(value: String): PlaceKey? {
+    val match = PLACE_KEY.matchEntire(value) ?: return null
+    val latitude = match.groupValues[2].toDoubleOrNull()?.takeIf { it in -90.0..90.0 } ?: return null
+    val longitude = match.groupValues[3].toDoubleOrNull()?.takeIf { it in -180.0..180.0 } ?: return null
+    return PlaceKey(match.groupValues[1], latitude, longitude)
+}
+
+private val PLACE_KEY = Regex("""osm:((?:node|way|relation)/\d+)@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)""")
 
 fun overpassUrl(terms: String, origin: PlaceOrigin): String =
     "$OVERPASS_INTERPRETER_URL?data=" + URLEncoder.encode(overpassQuery(terms, origin), Charsets.UTF_8.name())
@@ -106,7 +137,8 @@ fun parseOverpassPlaces(json: String, origin: PlaceOrigin, language: String): Li
     } as? JsonObject ?: return null
     if (root["remark"] != null) return null
     val elements = root["elements"] as? JsonArray ?: return null
-    val places = elements.mapNotNull { element -> (element as? JsonObject)?.toPlace(origin, language) }
+    // The two rings overlap, so the same element can come twice.
+    val places = elements.mapNotNull { element -> (element as? JsonObject)?.toPlace(origin, language) }.distinctBy { place -> place.id }
     return places.sortedWith(compareBy<NearbyPlace> { place -> place.distanceMeters }.thenBy { place -> place.name })
         .fold(mutableListOf<NearbyPlace>()) { kept, place ->
             if (kept.none { other -> other.isSamePlaceAs(place) }) kept += place

@@ -46,7 +46,36 @@ class OverpassPlacesTest {
         assertTrue(query, query.contains("""["name"~"cafe",i]"""))
         assertTrue(query, query.contains("(around:$SEARCH_RADIUS_METERS,51.51,-0.13)"))
         assertTrue(query, query.startsWith("[out:json][timeout:"))
-        assertTrue(query, query.contains("out tags center"))
+    }
+
+    @Test
+    fun nodesKeepTheirCoordinatesAndAreasGetACentre() {
+        // `out tags` prints no coordinates, so nodes need `out body`; `center` gives ways and relations a point.
+        val query = overpassQuery("cafe", origin)
+
+        assertTrue(query, query.contains("node.near;out body"))
+        assertTrue(query, query.contains("node.far;out body"))
+        assertTrue(query, query.contains("wr.near;out tags center"))
+        assertTrue(query, query.contains("wr.far;out tags center"))
+    }
+
+    @Test
+    fun theNearRingIsAskedForOnItsOwn() {
+        // A count limit cuts before any order by distance, so the nearby ring gets its own share.
+        val query = overpassQuery("cafe", origin)
+
+        assertTrue(query, query.contains("(around:$NEAR_RADIUS_METERS,51.51,-0.13)->.near"))
+        assertTrue(query, query.contains("(around:$SEARCH_RADIUS_METERS,51.51,-0.13)->.far"))
+    }
+
+    @Test
+    fun anElementInBothRingsShowsOnce() {
+        val twice = """{"elements":[
+            {"type":"node","id":7,"lat":51.5101,"lon":-0.1302,"tags":{"name":"Kiosk","amenity":"cafe"}},
+            {"type":"node","id":7,"lat":51.5101,"lon":-0.1302,"tags":{"name":"Kiosk","amenity":"cafe"}}
+        ]}"""
+
+        assertEquals(1, parseOverpassPlaces(twice, origin, language = "en")!!.size)
     }
 
     @Test
@@ -174,5 +203,22 @@ class OverpassPlacesTest {
     @Test
     fun aPlaceOfNoKnownKindHasNone() {
         assertNull(placeKind(mapOf("name" to "Somewhere", "source" to "survey")))
+    }
+
+    // A place's key
+
+    @Test
+    fun aPlaceKeyHoldsItsOwnPosition() {
+        val place = NearbyPlace("node/1001", "Caffè Nero", "Cafe", 51.5101, -0.1302, 17.0)
+
+        assertEquals("osm:node/1001@51.5101,-0.1302", placeKeyValue(place))
+        assertEquals(PlaceKey("node/1001", 51.5101, -0.1302), parsePlaceKey(placeKeyValue(place)))
+    }
+
+    @Test
+    fun aKeyThatIsNotAPlaceReadsAsNothing() {
+        assertNull(parsePlaceKey("osm:node/1"))
+        assertNull(parsePlaceKey("osm:node/1@91,0"))
+        assertNull(parsePlaceKey("https://example.com@1,2"))
     }
 }

@@ -66,7 +66,7 @@ internal class PlacesProvider(context: Context, services: OnlineServices) : Sear
         val detail = place.kind?.let { kind -> appContext.getString(R.string.provider_detail_pair, kind, distance) } ?: distance
         return PlaceResult(
             PlaceItem(
-                placeId = "osm:${place.id}",
+                placeId = placeKeyValue(place),
                 name = place.name,
                 latitude = place.latitude,
                 longitude = place.longitude,
