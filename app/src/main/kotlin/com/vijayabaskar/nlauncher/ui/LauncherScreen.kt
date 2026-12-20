@@ -96,6 +96,8 @@ import com.vijayabaskar.nlauncher.ui.components.V2ResultRow
 import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
 import com.vijayabaskar.nlauncher.ui.components.V2EnterOnce
 import com.vijayabaskar.nlauncher.ui.components.V2LiftState
+import com.vijayabaskar.nlauncher.ui.components.LocalV2TextLayouts
+import com.vijayabaskar.nlauncher.ui.components.rememberV2TextLayouts
 import com.vijayabaskar.nlauncher.ui.components.V2HighlightState
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.rememberV2EnterOnce
@@ -408,8 +410,8 @@ fun LauncherScreen(
     }
     val showFilterChips = filterActions != null && query.isNotBlank()
 
-    val rowTextMeasurer = rememberRowTextMeasurer()
-    CompositionLocalProvider(LocalRowTextMeasurer provides rowTextMeasurer) {
+    val textLayouts = rememberV2TextLayouts()
+    CompositionLocalProvider(LocalV2TextLayouts provides textLayouts) {
     SearchSurfaceV2(
         modifier = modifier,
         query = query,

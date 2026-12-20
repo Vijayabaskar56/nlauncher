@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -23,33 +22,23 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2KeycapHint
-
-/**
- * Text layouts shared by Search's result rows. Every row repeats its kind ("Application") and the
- * separator, and typing back over a query shows titles laid out a keystroke ago, so one cache
- * spares most of a new row's text measuring. Null outside Search; a row then keeps its own.
- */
-internal val LocalRowTextMeasurer = staticCompositionLocalOf<TextMeasurer?> { null }
-
-/** Enough for a screen of rows in both lists plus the kinds and the rows of the last few queries. */
-private const val RowTextCacheSize = 128
+import com.vijayabaskar.nlauncher.ui.components.currentV2TextLayouts
 
 private const val KindSeparator = "·"
 
-@Composable
-internal fun rememberRowTextMeasurer(): TextMeasurer = rememberTextMeasurer(cacheSize = RowTextCacheSize)
+/** Rows a screen shows, with their kinds, for a row drawn outside Search. */
+private const val OwnRowTextLayouts = 24
 
 /**
  * A Search result row's body: the same 56 dp row [com.vijayabaskar.nlauncher.ui.components.V2ResultRow]
  * draws (leading plate, title, a second line with the kind and any subtitle, the top hit's keycap
  * hint or [trailing] buttons), laid out by one node instead of nested rows and columns, with its
- * texts laid out through [LocalRowTextMeasurer]. Each text keeps its own semantics node, so
+ * texts laid out through the shared text layouts. Each text keeps its own semantics node, so
  * TalkBack and UI tests read the same texts as before.
  */
 @Composable
@@ -67,7 +56,7 @@ internal fun SearchResultRowBody(
     val typography = LauncherTheme.typography
     val shape = LauncherTheme.shapes.row
     val glass = LauncherTheme.isLauncher
-    val measurer = LocalRowTextMeasurer.current ?: rememberRowTextMeasurer()
+    val measurer = currentV2TextLayouts(OwnRowTextLayouts)
     // Grow with the user's font scale; at the default scale the row keeps its 56 dp design height.
     val growsWithFont = LocalDensity.current.fontScale > 1.01f
     val plateColor = when {

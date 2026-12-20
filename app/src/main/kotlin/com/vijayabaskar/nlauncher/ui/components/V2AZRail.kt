@@ -48,6 +48,16 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
@@ -119,6 +129,8 @@ fun V2AZRail(
     val active = activeLetter?.uppercaseChar()
     val activeIndex = letters.indexOfFirst { letter -> letter.uppercaseChar() == active }
     val bubbleSizePx = with(density) { bubbleSize.toPx() }
+    val letterStyle = remember(typography.railLetter) { typography.railLetter.merge(TextStyle(textAlign = TextAlign.Center)) }
+    val textLayouts = currentV2TextLayouts(cacheSize = letters.size)
 
     BoxWithConstraints(modifier = modifier.width(90.dp)) {
     val preferredGap = 1.dp
@@ -375,6 +387,7 @@ fun V2AZRail(
                         onClick = { currentOnSelect(letter) },
                     )
                 }
+                val letterText = letter.uppercase()
                 Box(
                     modifier = itemModifier,
                     contentAlignment = Alignment.CenterEnd,
@@ -387,30 +400,43 @@ fun V2AZRail(
                                 val scale = 1f + (RailActiveScale - 1f) * p
                                 scaleX = scale
                                 scaleY = scale
-                            },
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = letter.uppercase(),
-                            style = typography.railLetter,
-                            color = colors.text2,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                        )
-                        Text(
-                            text = letter.uppercase(),
-                            style = typography.railLetter,
-                            color = colors.text,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            modifier = Modifier
-                                .graphicsLayer { alpha = progress.value }
-                                .clearAndSetSemantics {},
-                        )
-                    }
+                            }
+                            .then(if (description == null) Modifier.semantics { text = AnnotatedString(letterText) } else Modifier)
+                            .railLetter(letterText, letterStyle, colors.text2, colors.text, { progress.value }, textLayouts),
+                    )
                 }
             }
         }
     }
+    }
+}
+
+/**
+ * One rail letter: [dim] always, and [full] over it at [progress], centred like a one-line Text in
+ * the box. Drawn from one cached layout rather than two Text nodes and a fade layer, so the rail's
+ * twenty-odd letters cost a lookup each time the browse view returns; [progress] is read only
+ * while drawing.
+ */
+private fun Modifier.railLetter(
+    letter: String,
+    style: TextStyle,
+    dim: Color,
+    full: Color,
+    progress: () -> Float,
+    layouts: TextMeasurer,
+): Modifier = drawWithCache {
+    val box = IntSize(size.width.roundToInt(), size.height.roundToInt())
+    val laidOut = layouts.measure(
+        text = letter,
+        style = style,
+        maxLines = 1,
+        constraints = Constraints(maxWidth = box.width, maxHeight = box.height),
+    )
+    val topLeft = Alignment.Center.align(laidOut.size, box, layoutDirection)
+    val at = Offset(topLeft.x.toFloat(), topLeft.y.toFloat())
+    onDrawBehind {
+        drawText(laidOut, dim, at)
+        val shown = progress()
+        if (shown > 0f) drawText(laidOut, full, at, alpha = shown)
     }
 }
