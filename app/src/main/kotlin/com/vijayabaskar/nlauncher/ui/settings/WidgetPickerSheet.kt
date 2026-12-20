@@ -395,7 +395,15 @@ private fun AppGroup(
                 .fillMaxWidth()
                 .heightIn(min = 56.dp)
                 .clickable(role = Role.Button, onClick = onToggle)
-                .semantics(mergeDescendants = true) { stateDescription = stateText }
+                .clearAndSetSemantics {
+                    contentDescription = "$title, $count"
+                    stateDescription = stateText
+                    role = Role.Button
+                    onClick {
+                        onToggle()
+                        true
+                    }
+                }
                 .padding(horizontal = V2Spacing.pageMargin * 2),
             verticalAlignment = Alignment.CenterVertically,
         ) {

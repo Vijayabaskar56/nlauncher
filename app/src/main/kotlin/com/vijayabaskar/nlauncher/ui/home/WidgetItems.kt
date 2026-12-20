@@ -255,6 +255,8 @@ internal fun WidgetCell(
             modifier = modifier
                 .fillMaxSize()
                 .then(pressGestures)
+                // Named like a hosted widget's view, which carries its provider's label.
+                .semantics { contentDescription = label }
                 .drawWithContent {
                     drawing.record { this@drawWithContent.drawContent() }
                     drawLayer(drawing)

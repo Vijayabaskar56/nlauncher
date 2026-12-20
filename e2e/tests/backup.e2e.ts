@@ -17,6 +17,7 @@ import {
   searchField,
   startFresh,
   startHome,
+  pickAppWidget,
 } from './helpers';
 
 const DOWNLOAD_DIR = '/sdcard/Download';
@@ -128,7 +129,7 @@ async function addSearchWidget(app: App, screen: Screen): Promise<void> {
   await screen.getByText('Widgets').tap();
   await expect(screen.getByText('Add widget')).toBeVisible();
   await screen.getByText('Add widget').tap();
-  await screen.getByRole('button', /^Chrome search/).tap();
+  await pickAppWidget(screen, 'Chrome', /^Chrome search/);
   await expect(screen.getByLabel(`Remove ${SEARCH_WIDGET}`)).toBeVisible();
   await app.back();
 }
