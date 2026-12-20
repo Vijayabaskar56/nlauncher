@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Quick settings tile -->
+    <string name="search_tile_label">Search</string>
+    <string name="search_tile_section">Quick settings</string>
+    <string name="search_tile_row_title">Search tile</string>
+    <string name="search_tile_row_subtitle">Open Search from quick settings, with the keyboard up</string>
+    <string name="search_tile_row_subtitle_manual">Edit quick settings and drag the Search tile in</string>
+    <string name="search_tile_add">Add</string>
+    <string name="search_tile_added">Search tile added</string>
+    <string name="search_tile_already_added">The Search tile is already in quick settings</string>
+
+    <!-- Profiles page -->
+    <string name="profiles_title">Profiles</string>
+    <string name="profiles_main_subtitle">Work apps and private space</string>
+    <string name="profiles_personal">Personal</string>
+    <string name="profiles_work">Work</string>
+    <string name="profiles_private">Private space</string>
+    <string name="profiles_state_on">On</string>
+    <string name="profiles_state_paused">Paused</string>
+    <string name="profiles_state_locked">Locked</string>
+    <string name="profiles_state_unlocked">Unlocked</string>
+    <string name="profiles_personal_subtitle">Always on</string>
+    <string name="profiles_pause">Pause</string>
+    <string name="profiles_resume">Resume</string>
+    <string name="profiles_lock">Lock</string>
+    <string name="profiles_unlock">Unlock</string>
+    <string name="profiles_show_in_search">Show in search</string>
+    <string name="profiles_show_in_search_work">Work apps and shortcuts in results and the app list</string>
+    <string name="profiles_show_in_search_private">Private apps while the space is unlocked</string>
+    <string name="profiles_none">No work profile or private space on this phone</string>
+    <string name="profiles_private_note">Private apps are hidden from Home, Search, recents and suggestions while the space is locked.</string>
+    <string name="profiles_refused">Android refused. Make NLauncher the Home app first.</string>
+    <!-- TalkBack names for the lock and pause pills, which show one word. -->
+    <string name="profiles_action_description">%1$s %2$s</string>
+
+    <!-- Result kinds for apps and shortcuts outside the personal profile -->
+    <string name="launcher_kind_work_application">Work app</string>
+    <string name="launcher_kind_private_application">Private app</string>
+    <string name="launcher_kind_work_shortcut">Work shortcut</string>
+    <string name="launcher_kind_private_shortcut">Private shortcut</string>
+
+    <!-- Pin requests -->
+    <string name="pin_sheet_title_shortcut">Add shortcut to Home</string>
+    <string name="pin_sheet_title_widget">Add widget to Home</string>
+    <string name="pin_sheet_from">From %1$s</string>
+    <string name="pin_sheet_add">Add to Home</string>
+    <string name="pin_sheet_cancel">Cancel</string>
+    <string name="pin_added">Added to Home</string>
+    <string name="pin_failed">The app withdrew its request</string>
+</resources>

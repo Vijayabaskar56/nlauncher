@@ -67,6 +67,7 @@ internal fun SettingsMainPage(
     onOpenAllApps: () -> Unit = {},
     onOpenWallpaper: () -> Unit = {},
     onOpenTags: () -> Unit = {},
+    onOpenProfiles: () -> Unit = {},
 ) {
     val colors = LauncherTheme.colors
     val scrollState = rememberScrollState()
@@ -178,6 +179,13 @@ internal fun SettingsMainPage(
                     subtitle = hiddenAppsSubtitle,
                     leading = { SettingsRowIcon(SettingRow.HiddenApps) },
                     onClick = onOpenHiddenApps,
+                )
+                SettingsDivider()
+                V2SettingsRow(
+                    title = stringResource(R.string.profiles_title),
+                    subtitle = stringResource(R.string.profiles_main_subtitle),
+                    leading = { SettingsRowIcon(SettingRow.Profiles) },
+                    onClick = onOpenProfiles,
                 )
             }
             SettingsCardGap()

@@ -45,6 +45,7 @@ private const val SAVED_RESULTS_KEY = "savedResults"
 private const val WIKIPEDIA_URL_KEY = "wikipediaUrl"
 private const val SEARCH_ACCESS_ROW_KEY = "searchAccessRow"
 private const val SAVED_TITLE_KEY = "title"
+private const val PROFILES_HIDDEN_FROM_SEARCH_KEY = "profilesHiddenFromSearch"
 
 private val appIdList = ListSerializer(String.serializer())
 
@@ -177,6 +178,7 @@ object SettingsJson {
             savedResults = savedResults,
             wikipediaUrl = root[WIKIPEDIA_URL_KEY]?.let { element -> decodeOrNull(String.serializer(), element) }.orEmpty(),
             searchAccessRow = searchAccessRow,
+            profilesHiddenFromSearch = salvageStrings(root[PROFILES_HIDDEN_FROM_SEARCH_KEY]).toSet(),
         )
     }
 

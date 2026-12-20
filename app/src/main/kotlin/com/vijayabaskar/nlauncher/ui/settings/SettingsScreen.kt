@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.apps.withProfileInSearch
 import com.vijayabaskar.nlauncher.backup.BackupUi
 import com.vijayabaskar.nlauncher.icons.IconPack
 import com.vijayabaskar.nlauncher.settings.CustomPalette
@@ -80,6 +81,7 @@ private enum class SettingsPage {
     ColorEditor,
     HiddenApps,
     QuickActions,
+    Profiles,
 }
 
 private fun rootPageFor(section: LauncherSettingsSection?): SettingsPage = when (section) {
@@ -109,6 +111,7 @@ private val SettingsPage.depth: Int
         SettingsPage.Backup,
         SettingsPage.About,
         SettingsPage.HiddenApps,
+        SettingsPage.Profiles,
         -> 1
         SettingsPage.PaletteEditor, SettingsPage.QuickActions -> 2
         SettingsPage.ColorEditor -> 3
@@ -142,6 +145,7 @@ fun SettingsScreen(
     onOpenWallpaper: () -> Unit = {},
     onOpenTags: () -> Unit = {},
     onAtRootChanged: (Boolean) -> Unit = {},
+    profiles: ProfilesUi = ProfilesUi(),
 ) {
     SystemBarsEffect()
     val rootPage = rememberSaveable { mutableStateOf(rootPageFor(initialSection)) }
@@ -350,6 +354,7 @@ fun SettingsScreen(
                 onOpenAllApps = onOpenAllApps,
                 onOpenWallpaper = onOpenWallpaper,
                 onOpenTags = onOpenTags,
+                onOpenProfiles = { selectedPage = SettingsPage.Profiles },
             )
             SettingsPage.Appearance -> SettingsAppearancePage(
                 settings = settings,
@@ -391,6 +396,7 @@ fun SettingsScreen(
                     onClearUsageHistory = onClearUsageHistory,
                     onOpenQuickActions = { isQuickActionsOpen = true },
                 )
+                SearchTileSection()
             }
             SettingsPage.QuickActions -> SettingsSectionPage(
                 title = stringResource(R.string.settings_quick_actions_title),
@@ -470,6 +476,17 @@ fun SettingsScreen(
                         modifier = Modifier.weight(1f),
                     )
                 }
+            }
+            SettingsPage.Profiles -> SettingsSectionPage(
+                title = stringResource(R.string.profiles_title),
+                onBack = ::goUp,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                ProfilesSection(
+                    profiles = profiles,
+                    hiddenFromSearch = settings.profilesHiddenFromSearch,
+                    onShowInSearchChange = { kind, shown -> onSettingsChange { current -> current.withProfileInSearch(kind, shown) } },
+                )
             }
             SettingsPage.HiddenApps -> SettingsDetailPage(
                 title = stringResource(R.string.hidden_apps_title),

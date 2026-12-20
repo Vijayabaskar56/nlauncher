@@ -32,7 +32,8 @@ internal object IconDiskKeys {
      * Bump when the painter's output changes in a way a reinstall does not cover, such as a hot
      * reload, which edits the painter without moving the APK.
      */
-    const val RENDER_VERSION = 1
+    // 2: work and private apps carry NLauncher's own profile badge instead of the system's.
+    const val RENDER_VERSION = 2
     private const val BUILD_FOLDER_LENGTH = 16
 
     /** A file name for [key]'s rendered icon. Any change to an input gives a different name. */

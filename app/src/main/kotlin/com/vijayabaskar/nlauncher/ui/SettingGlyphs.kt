@@ -167,6 +167,7 @@ internal enum class SettingRow(val page: SettingsGlyphPage) {
     About(SettingsGlyphPage.Main),
     HiddenApps(SettingsGlyphPage.Main),
     Tags(SettingsGlyphPage.Main),
+    Profiles(SettingsGlyphPage.Main),
 
     Accent(SettingsGlyphPage.Appearance),
     ThemedIcons(SettingsGlyphPage.Appearance),
@@ -206,6 +207,7 @@ internal enum class SettingRow(val page: SettingsGlyphPage) {
     CurrencyRates(SettingsGlyphPage.Search),
     PlacesSearch(SettingsGlyphPage.Search),
     SearchAccessRow(SettingsGlyphPage.Search),
+    SearchTile(SettingsGlyphPage.Search),
 
     LockScreenAccess(SettingsGlyphPage.Gestures),
     PullDown(SettingsGlyphPage.Gestures),
@@ -681,6 +683,8 @@ internal object SettingRowGlyphs {
         SettingRow.MoveTagDown -> MoveDown
         SettingRow.AddTagItems -> V2Glyphs.Plus
         SettingRow.DeleteTag -> Trash
+        SettingRow.Profiles -> ProfileGlyphs.Profiles
+        SettingRow.SearchTile -> ProfileGlyphs.SearchTile
     }
 }
 

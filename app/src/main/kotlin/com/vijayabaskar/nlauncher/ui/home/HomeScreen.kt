@@ -651,7 +651,8 @@ fun HomeScreen(
     fun actionsForTile(tile: HomeTile, key: HomeItemKey): HomeTileActions {
         val canDock = tile.page != HomeTile.DOCK_PAGE && HomeTileMoves.firstFreeDockSlot(home, key) != null
         val canMoveToPage = tile.page == HomeTile.DOCK_PAGE && HomeTileMoves.firstFreePageSpot(home, key) != null
-        val appKey = key as? HomeItemKey.App
+        // A pinned shortcut is an app tile with no app behind it: no info page, nothing to uninstall.
+        val appKey = (key as? HomeItemKey.App)?.takeUnless { appTile -> isShortcutTileId(appTile.appId) }
         return HomeTileActions(
             onRemove = { removeKey(key) },
             onAppInfo = if (appKey != null) ({ performBarAction(key, DragBarAction.AppInfo) }) else null,

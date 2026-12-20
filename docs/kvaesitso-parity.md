@@ -585,3 +585,17 @@ Phase 2 checks on the vijay emulator (`/tmp/nl-verify-p2/`): 13 of 14 checks pas
 - Home carries no red: the folder's cursor and Done follow the text ink, and the search pill's
   mark has a grey centre on Home (`V2AskPill.markCentre`). Red stays for destructive and error
   states.
+
+### Profiles, pinning and the Search tile (Batch 9, tile from Batch 7)
+
+- Identity needed no migration. App ids are `<component>@<userSerial>` and shortcut ids `shortcut:<package>/<id>@<userSerial>` (`shortcutTileId`), so the same package in two profiles already has its own key, tags, favourite, hidden flag, history and Home tile. Tests pin this.
+- `InstalledApp.profile` and `AppShortcut.profile` say which kind of profile (`ProfileKind`: personal, work, private). `LauncherViewModel.profiles` is the flow of profiles with their state for the filters batch.
+- A locked private space's apps and shortcuts are dropped from the view model's app and shortcut lists, so Home, Search, recents and suggestions lose them. Nothing about them is pruned: their tags, favourites, history and tiles come back on unlock. Until the profiles are first read, private apps stay hidden. A paused work profile's apps stay listed; opening one asks Android to resume work apps.
+- Profile state is re-read on the managed-profile, profile-accessible and (Android 15+) profile-available broadcasts, and the app list re-reads with it, because no `LauncherApps` callback reports a private space unlocking. Locked means quiet mode on or the user not unlocked.
+- On Android 16 a private space that hides its entry point while locked has no row on the Profiles page while locked.
+- Show in search is stored as the kinds turned off (`profilesHiddenFromSearch`). It leaves a kind's apps and shortcuts out of results, recents, suggestions and the All apps list; favourites, Home and tags still show them. Personal is always searchable.
+- A locked private space's widgets stay out of the widget picker. Locking and unlocking run off the main thread.
+- Work and private apps carry NLauncher's own monochrome badge (`icons/ProfileBadge`), a disc in the theme's themed-icon colours with a briefcase or a padlock, instead of the system's coloured briefcase. Their result rows read "Work app" and "Private app". The icon disk cache's `RENDER_VERSION` went to 2 so no icon keeps the old badge.
+- A pinned shortcut is a `TileKind.App` tile whose `appId` is its shortcut id. The grid, move and remove rules work on it unchanged, and an older build keeps the tile without drawing it. It never joins or forms a folder (`HomeGrid.droppingOnTile`), because folders draw their members from the app list, and its drag bar and TalkBack actions offer no App info or Uninstall. Home draws and opens it through `LocalHomeShortcuts`, from the shortcuts pinned to NLauncher (`FLAG_MATCH_PINNED`).
+- Pin requests are confirmed inside `LauncherActivity`, because the widget host belongs to it. The sheet offers Add to Home and Cancel; leaving it any other way refuses the request. Room is checked before a request is accepted, so an app is never told yes for something that has nowhere to go. A pinned widget binds through `WidgetAdder`'s usual path, then the request is accepted with the bound id; no configure screen opens, since the requesting app configures its own widget.
+- The Search tile opens Search with the keyboard up, after unlocking when the phone is locked. On Android 13+ Settings → Search offers a one-tap prompt to add it; older phones are told to drag it in.

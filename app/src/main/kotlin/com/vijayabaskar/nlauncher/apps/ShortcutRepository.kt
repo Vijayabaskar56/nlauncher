@@ -7,7 +7,6 @@ import android.content.pm.LauncherApps.ShortcutQuery
 import android.content.pm.ShortcutInfo
 import android.os.Handler
 import android.os.Looper
-import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
 import android.util.Log
@@ -16,6 +15,8 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.vijayabaskar.nlauncher.icons.ByteBoundedLruCache
 import com.vijayabaskar.nlauncher.icons.IconPainter
+import com.vijayabaskar.nlauncher.icons.IconStyle
+import com.vijayabaskar.nlauncher.icons.ProfileBadge
 import com.vijayabaskar.nlauncher.icons.toArt
 import com.vijayabaskar.nlauncher.settings.IconShape
 import com.vijayabaskar.nlauncher.system.attemptSystemCall
@@ -27,6 +28,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
@@ -36,7 +39,7 @@ import java.util.concurrent.atomic.AtomicLong
 
 private const val TAG = "ShortcutRepository"
 
-/** The shortcuts search offers. Pinned-only shortcuts are left out: they belong on a home grid, which this launcher does not have. */
+/** The shortcuts search offers. Pinned-only shortcuts are left out: they show as Home tiles, through [ShortcutRepository.pinnedShortcuts]. */
 private const val LISTED_SHORTCUTS = ShortcutQuery.FLAG_MATCH_DYNAMIC or ShortcutQuery.FLAG_MATCH_MANIFEST
 
 /** Finds one shortcut again for its icon, whichever kind it has become since the list was read. */
@@ -58,9 +61,10 @@ data class AppShortcut(
     val label: String,
     /** The activity the shortcut belongs to, when the app names one. It matches `InstalledApp.component`. */
     val activity: ComponentName?,
+    val profile: ProfileKind = ProfileKind.Personal,
 ) {
     /** Stable across restarts, so the usage history can refer to a shortcut by it. */
-    val id: String = "shortcut:$packageName/$shortcutId@$userSerial"
+    val id: String = shortcutTileId(packageName, shortcutId, userSerial)
 }
 
 /**
@@ -113,8 +117,14 @@ class ShortcutRepository(context: Context) {
         }
     }
 
+    /**
+     * When to read again: a change or a refresh, and every profile change, since a private space's
+     * shortcuts can be read only once it is unlocked and no shortcut callback says when.
+     */
+    private val readSignals: Flow<Unit> = merge(readRequests, profileChanges(appContext).drop(1))
+
     /** Every shortcut of every app; empty while this app is not the Home app. */
-    val shortcuts: Flow<List<AppShortcut>> = readRequests
+    val shortcuts: Flow<List<AppShortcut>> = readSignals
         // The callback is registered on first collection rather than in the constructor, which runs
         // on the main thread while the view model is built.
         .onStart {
@@ -124,6 +134,20 @@ class ShortcutRepository(context: Context) {
         .conflate()
         .map { readShortcuts() }
         // refresh() runs every time Home comes to the front; an unchanged list must not re-rank results.
+        .distinctUntilChanged()
+        .flowOn(Dispatchers.IO)
+
+    /**
+     * The shortcuts other apps pinned to this launcher, which Home draws as tiles. Empty while this
+     * app is not the Home app, and without a locked profile's shortcuts, which cannot be read.
+     */
+    val pinnedShortcuts: Flow<List<AppShortcut>> = readSignals
+        .onStart {
+            startListening()
+            emit(Unit)
+        }
+        .conflate()
+        .map { readPinnedShortcuts() }
         .distinctUntilChanged()
         .flowOn(Dispatchers.IO)
 
@@ -203,7 +227,44 @@ class ShortcutRepository(context: Context) {
             val profiles = systemCallOr(fallback = emptyList(), onFailure = { failure ->
                 Log.w(TAG, "Cannot read the profiles list", failure)
             }) { launcherApps.profiles }
-            keptShortcuts(profiles.flatMap(::readProfile)).map { row -> row.toAppShortcut() }
+            val kinds = profiles.associate { user ->
+                userManager.getSerialNumberForUser(user) to profileKindOf(launcherApps, user)
+            }
+            keptShortcuts(profiles.flatMap(::readProfile)).map { row ->
+                row.toAppShortcut(kinds[row.record.userSerial] ?: ProfileKind.Personal)
+            }
+        }
+
+    private fun readPinnedShortcuts(): List<AppShortcut> =
+        systemCallOr(fallback = emptyList(), onFailure = { failure ->
+            Log.w(TAG, "Cannot read pinned shortcuts", failure)
+        }) {
+            if (isClosed.get() || !hasHostPermission()) return@systemCallOr emptyList()
+            val profiles = systemCallOr(fallback = emptyList(), onFailure = { failure ->
+                Log.w(TAG, "Cannot read the profiles list", failure)
+            }) { launcherApps.profiles }
+            profiles.flatMap { user ->
+                systemCallOr(fallback = emptyList(), onFailure = { failure ->
+                    Log.w(TAG, "Cannot read pinned shortcuts of a profile", failure)
+                }) {
+                    val query = ShortcutQuery().setQueryFlags(ShortcutQuery.FLAG_MATCH_PINNED)
+                    val infos = queryShortcuts(query, user) ?: return@systemCallOr emptyList()
+                    val userSerial = userManager.getSerialNumberForUser(user)
+                    val profile = profileKindOf(launcherApps, user)
+                    infos.filter(ShortcutInfo::isEnabled).mapNotNull { info ->
+                        val label = shortcutLabel(info.shortLabel, info.longLabel) ?: return@mapNotNull null
+                        AppShortcut(
+                            packageName = info.`package`,
+                            shortcutId = info.id,
+                            user = user,
+                            userSerial = userSerial,
+                            label = label,
+                            activity = info.activity,
+                            profile = profile,
+                        )
+                    }
+                }
+            }
         }
 
     /**
@@ -242,12 +303,14 @@ class ShortcutRepository(context: Context) {
         // style, and the shaped path sets legacy icons on a white plate, while a legacy shortcut
         // icon usually brings its own coloured circle.
         val drawn = IconPainter.render(drawable.toArt(), sizePx, IconShape.System)
-        val bitmap = if (shortcut.user == Process.myUserHandle()) {
-            drawn
-        } else {
-            // A work profile's shortcuts carry the briefcase badge, as its apps' icons do.
-            IconPainter.badged(drawn, shortcut.user, appContext.packageManager, appContext.resources)
-        }
+        // A work or private profile's shortcuts carry its badge, as its apps' icons do. The
+        // repository is not told the theme, so the badge takes the themed icon defaults.
+        val bitmap = ProfileBadge.draw(
+            drawn,
+            shortcut.profile,
+            plateArgb = IconStyle.DEFAULT_THEMED_FOREGROUND_ARGB,
+            glyphArgb = IconStyle.DEFAULT_THEMED_BACKGROUND_ARGB,
+        )
         // Starts the upload to the GPU now, so the first frame that shows the icon does not pay for it.
         bitmap.prepareToDraw()
         return bitmap.asImageBitmap()
@@ -280,11 +343,12 @@ private fun ShortcutInfo.toRecord(userSerial: Long) = ShortcutRecord(
     source = this,
 )
 
-private fun KeptShortcut<ShortcutInfo>.toAppShortcut() = AppShortcut(
+private fun KeptShortcut<ShortcutInfo>.toAppShortcut(profile: ProfileKind) = AppShortcut(
     packageName = record.packageName,
     shortcutId = record.shortcutId,
     user = record.source.userHandle,
     userSerial = record.userSerial,
     label = label,
     activity = record.source.activity,
+    profile = profile,
 )

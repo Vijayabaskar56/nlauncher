@@ -64,6 +64,8 @@ data class LauncherSettings(
      */
     @Transient
     val holdsOldSnapshots: Boolean = false,
+    /** `ProfileKind.token`s whose apps Search leaves out; only the kinds the user turned off are stored. */
+    val profilesHiddenFromSearch: Set<String> = emptySet(),
 ) {
     fun isProviderEnabled(id: SearchProviderId): Boolean = searchProviders[id] ?: id.defaultEnabled
 

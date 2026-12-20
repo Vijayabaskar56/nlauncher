@@ -10,6 +10,8 @@ data class InstalledApp(
     /** The user's serial number, which stays the same across reboots, unlike the handle. */
     val userSerial: Long,
     val label: String,
+    /** The kind of profile [user] is; the id already tells two profiles apart, this says which is which. */
+    val profile: ProfileKind = ProfileKind.Personal,
 ) {
     /** Stable across restarts, so stored settings can refer to an app by it. */
     val id: String = "${component.flattenToShortString()}@$userSerial"

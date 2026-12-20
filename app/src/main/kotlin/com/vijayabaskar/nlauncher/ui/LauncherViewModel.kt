@@ -28,6 +28,9 @@ import com.vijayabaskar.nlauncher.commands.WebSearch
 import com.vijayabaskar.nlauncher.commands.ExchangeRates
 import com.vijayabaskar.nlauncher.commands.commandsFor
 import com.vijayabaskar.nlauncher.commands.defaultCurrencyFor
+import com.vijayabaskar.nlauncher.apps.LauncherProfile
+import com.vijayabaskar.nlauncher.apps.ProfileRepository
+import com.vijayabaskar.nlauncher.apps.ProfileRules
 import com.vijayabaskar.nlauncher.homegrid.HomeGrid
 import com.vijayabaskar.nlauncher.homegrid.HomeResult
 import com.vijayabaskar.nlauncher.icons.IconPack
@@ -102,6 +105,7 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import com.vijayabaskar.nlauncher.commands.CustomEngine
 import com.vijayabaskar.nlauncher.commands.QuickActionKind
@@ -160,6 +164,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     // These listen for package changes until closed, so they live exactly as long as this view model.
     private val iconSource = LauncherIconSource(application)
     private val shortcutRepository = ShortcutRepository(application)
+    private val profileRepository = ProfileRepository(application)
 
     /** Counts app list reloads. An updated app can ship a new icon, so screens reload icons when it moves. */
     var appListGeneration by mutableIntStateOf(0)
@@ -169,9 +174,23 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     var iconDay by mutableLongStateOf(LocalDate.now().toEpochDay())
         private set
 
-    /** Null until the repository delivers its first app list, even an empty one. */
-    private val installedApps: StateFlow<List<InstalledApp>?> = appRepository.installedApps
-        .onEach { appListGeneration++ }
+    /**
+     * Every profile with its state; null until first read. For the profile filters and the
+     * Profiles page: an app's own profile is `InstalledApp.profile`.
+     */
+    val profiles: StateFlow<List<LauncherProfile>?> = profileRepository.profiles
+        .map<List<LauncherProfile>, List<LauncherProfile>?> { profiles -> profiles }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), null)
+
+    /**
+     * Null until the repository delivers its first app list, even an empty one. A locked private
+     * space's apps are left out here, so Home, Search, history and suggestions all lose them; what
+     * the user stored about them stays.
+     */
+    private val installedApps: StateFlow<List<InstalledApp>?> = combine(
+        appRepository.installedApps.onEach { appListGeneration++ },
+        profiles,
+    ) { apps, knownProfiles -> apps.filter { app -> ProfileRules.isShown(app.profile, app.userSerial, knownProfiles) } }
         .map<List<InstalledApp>, List<InstalledApp>?> { apps -> apps }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), null)
 
@@ -182,8 +201,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     val iconPacks: StateFlow<List<IconPack>> = iconSource.iconPacks
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), emptyList())
 
-    /** Every app's published shortcuts, read while the launcher has the Home role. */
-    val shortcuts: StateFlow<List<AppShortcut>> = shortcutRepository.shortcuts
+    /** Every app's published shortcuts, read while the launcher has the Home role; none from a locked private space. */
+    val shortcuts: StateFlow<List<AppShortcut>> = combine(shortcutRepository.shortcuts, profiles) { all, knownProfiles ->
+        all.filter { shortcut -> ProfileRules.isShown(shortcut.profile, shortcut.userSerial, knownProfiles) }
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), emptyList())
 
     var query by mutableStateOf("")
@@ -255,9 +276,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         .map { currentSettings -> currentSettings?.hiddenApps.orEmpty() }
         .distinctUntilChanged()
 
-    /** The apps the list and search show: every app the user has not hidden. */
-    val apps: StateFlow<List<InstalledApp>> = combine(allApps, hiddenApps) { all, hidden ->
-        if (hidden.isEmpty()) all else all.filterNot { app -> app.id in hidden }
+    /** The profile kinds the user left out of Search. */
+    private val profilesHiddenFromSearch = settings
+        .map { currentSettings -> currentSettings?.profilesHiddenFromSearch.orEmpty() }
+        .distinctUntilChanged()
+
+    /** The apps the list and search show: every app the user has not hidden, outside profiles left out of Search. */
+    val apps: StateFlow<List<InstalledApp>> = combine(allApps, hiddenApps, profilesHiddenFromSearch) { all, hidden, hiddenKinds ->
+        all.filter { app -> app.id !in hidden && ProfileRules.isSearchable(app.profile, hiddenKinds) }
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), emptyList())
@@ -313,7 +339,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), emptyMap())
 
     /** Turns tagged, starred and hidden keys back into rows, hidden apps included; see [MarkedResults]. */
-    val markedResults: StateFlow<MarkedResults> = combine(allApps, shortcutRepository.shortcuts, marks, liveMarked) { all, shortcuts, currentMarks, live ->
+    val markedResults: StateFlow<MarkedResults> = combine(allApps, shortcuts, marks, liveMarked) { all, shortcuts, currentMarks, live ->
         MarkedResults(all, shortcuts, settingsCatalog.destinations, currentMarks.saved, live)
     }
         .flowOn(Dispatchers.Default)
@@ -353,9 +379,22 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
      * Everything a query can find. Built when the apps, shortcuts or tags change and kept between
      * keystrokes, so what a candidate works out about its label is worked out once.
      */
-    private val candidates = combine(apps, shortcutRepository.shortcuts, marks, liveMarked) { visibleApps, shortcuts, currentMarks, live ->
-        searchCandidates(visibleApps, shortcuts, currentMarks, live)
+    private val candidates = combine(apps, shortcuts, marks, liveMarked, profilesHiddenFromSearch) { visibleApps, available, currentMarks, live, hiddenKinds ->
+        searchCandidates(visibleApps, available.filter { shortcut -> ProfileRules.isSearchable(shortcut.profile, hiddenKinds) }, currentMarks, live)
     }
+
+    /**
+     * The shortcuts pinned to Home, by the tile id that names them; null until first read, so
+     * their tiles wait rather than vanish at launch. None from a locked private space.
+     */
+    val homeShortcuts: StateFlow<Map<String, AppShortcut>?> = combine(shortcutRepository.pinnedShortcuts, profiles) { pinned, knownProfiles ->
+        pinned
+            .filter { shortcut -> ProfileRules.isShown(shortcut.profile, shortcut.userSerial, knownProfiles) }
+            .associateBy(AppShortcut::id)
+    }
+        .map<Map<String, AppShortcut>, Map<String, AppShortcut>?> { byId -> byId }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), null)
 
     /** Whether currency conversions may use the ECB's rates: the currency switch, behind online results. */
     private val currencyReady = settings
@@ -710,6 +749,22 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** Launches one of an app's shortcuts from its long-press menu. */
     fun launchShortcut(shortcut: AppShortcut) {
         shortcutRepository.launch(shortcut)
+    }
+
+    /** A pinned shortcut's tile icon, badged for its profile like an app's. */
+    suspend fun loadShortcutIcon(shortcut: AppShortcut, sizePx: Int): ImageBitmap? = shortcutRepository.loadIcon(shortcut, sizePx)
+
+    fun cachedShortcutIcon(shortcut: AppShortcut, sizePx: Int): ImageBitmap? = shortcutRepository.cachedIcon(shortcut, sizePx)
+
+    /**
+     * Pauses or resumes a work profile, or locks or unlocks a private space. Off the main thread:
+     * locking stops a whole user, which can take a while. [onRefused] runs when the system said no.
+     */
+    fun setProfileLocked(profile: LauncherProfile, locked: Boolean, onRefused: () -> Unit) {
+        viewModelScope.launch {
+            val accepted = withContext(Dispatchers.IO) { profileRepository.setLocked(profile, locked) }
+            if (!accepted) onRefused()
+        }
     }
 
     /** Opens the system's wallpaper picker from Home's edit bar. */
