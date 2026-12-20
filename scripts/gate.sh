@@ -3,8 +3,8 @@
 #   scripts/gate.sh                                                   # unit tests + debug build
 #   scripts/gate.sh :app:testDebugUnitTest --tests '*LauncherLaunchTest*'
 #   scripts/gate.sh :app:assembleStaging
-# Waits for the shared lock, runs Gradle with two workers and a capped heap, stops the daemon on
-# exit and frees the lock. Parallel workers each starting a full-size Gradle overloaded the machine.
+# Waits for the shared lock, runs Gradle with two workers and a capped heap, stops the daemons on
+# exit unless another Gradle build is running, and frees the lock. Parallel workers each starting a full-size Gradle overloaded the machine.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -27,7 +27,13 @@ until mkdir "$lock" 2>/dev/null; do
 done
 echo $$ > "$lock/pid"
 release() {
-  ./gradlew --stop >/dev/null 2>&1 || true
+  # `--stop` stops every daemon of this Gradle version on the machine, so skip it while another
+  # Gradle client (a build that bypassed the lock) is still running; that build keeps its daemon.
+  if pgrep -f 'org.gradle.wrapper.GradleWrapperMain' >/dev/null 2>&1; then
+    echo "gate: another Gradle build is running; leaving the daemons up" >&2
+  else
+    ./gradlew --stop >/dev/null 2>&1 || true
+  fi
   rm -f /tmp/nlauncher-gradle.lock/pid
   rmdir /tmp/nlauncher-gradle.lock 2>/dev/null || true
 }
