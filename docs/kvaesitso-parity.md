@@ -213,10 +213,10 @@ move. Write our own code and draw our own assets.
 | Feature | Kvaesitso | NLauncher today | Android API / permission needed | Priority | Notes |
 |---|---|---|---|---|---|
 | Swipe down, swipe up, double tap, long press | Yes | Have: `settings/HomeSettings.kt` `HomeGesture`, `ui/home/HomeGestures.kt` | none | - | |
-| Swipe left and right, Home button press | Yes | Missing | none | P1 | Left and right clash with the pager; use them at the first and last page. |
+| Swipe left and right, Home button press | Yes | Have: `HomeGesture.EdgeSwipeLeft`/`Right` (last and first page), `HomeButton`, `ui/home/HomeGestureRules.kt` | none | - | Also swipes from a screen edge, two-finger swipes and pinch in (Batch 7). |
 | Actions: notifications, quick settings, lock screen, search, settings | Yes | Have: `GestureAction`, `system/LockScreenService.kt` | Accessibility `GLOBAL_ACTION_*` for lock | - | |
-| Actions: power menu, recents | Yes | Missing | `GLOBAL_ACTION_POWER_DIALOG`, `GLOBAL_ACTION_RECENTS` | P1 | The service must keep asking for no events or window content. |
-| Action: launch an app or result | Yes | Missing | none | P1 | |
+| Actions: power menu, recents | Yes | Have: `system/LockScreenService.kt` | `GLOBAL_ACTION_POWER_DIALOG`, `GLOBAL_ACTION_RECENTS` | - | The service still asks for no events or window content. |
+| Action: launch an app or result | Yes | Have: `GestureAction.LaunchResult`, apps and shortcuts | none | - | Other result kinds are not offered. |
 | Action: open a widget screen | Yes | Missing | none | P1 | Comes with the widget panel. |
 | Quick settings | Kvaesitso has no tile (`TileService` not found); it only has a gesture that opens the quick settings panel | Have the gesture: `GestureAction.QuickSettings` | `TileService`, `BIND_QUICK_SETTINGS_TILE` | P0 | The owner asked for "quick settings"; which feature that means is unconfirmed. Proposal, not parity: a tile that opens NLauncher search from anywhere. |
 
@@ -673,3 +673,50 @@ Open:
 - A tap opens an app that declares `android.intent.category.APP_WEATHER`. Without one, it opens MET's
   own page for the cell on yr.no (`https://www.yr.no/en/forecast/daily-table/<lat>,<lon>`). No
   `<queries>` entry is needed.
+
+### Gestures (Batch 7)
+
+- Slots: `EdgeSwipeLeft` and `EdgeSwipeRight` stay the swipes on the last and first page, as Batch 1 named them.
+  Swipes that start at a screen edge are new slots, `SwipeFromLeftEdge` and `SwipeFromRightEdge`, beside
+  `TwoFingerSwipeUp`, `TwoFingerSwipeDown` and `PinchIn`. New actions: `OpenSearchKeyboardHidden`, `TagManager`
+  and `WidgetPicker`. `WidgetPanel` stays stored and hidden until the widget panel exists.
+- One plain-Kotlin `HomeGestureRecognizer` in `ui/home/HomeGestureRules.kt` reads every Home touch from raw
+  samples. Every slop, lean, distance and velocity is in `HomeGestureTuning`. `HomeGestures.kt` only feeds it
+  pointer events and consumes once it owns a touch. Until then it consumes nothing, so tiles, widgets and the
+  pager keep their touches.
+- A sideways swipe is taken only where the pager has no page that way and a page-end slot is set. Otherwise
+  it is left to the pager. A swipe from an edge (within 32 dp, inward, under 40° from horizontal) beats the
+  pager while that slot is set.
+- Under gesture navigation the side edges belong to Back. While an edge slot is set, Home excludes a band
+  32 dp wide and at most 200 dp tall (Android's per-edge limit), centred on the page. Outside that band the
+  system's Back still wins, so the row's hint says "mid-height". Swipes from an edge are not taken on the dock.
+- Two fingers: the second finger down takes over any undecided or unfired swipe. A swipe-up already following
+  Search ends as a cancel. The spread closing to 70% fires a pinch. The midpoint moving 56 dp, with the spread
+  within 30%, fires a two-finger swipe.
+- Decision (Home button): the Home button opens Search by default, as some launchers do, so a second press
+  always does something. It fires only for a `CATEGORY_HOME` intent, with Home already in front and no Search,
+  Settings or folder over it. Home must also rest on page 0, with no menu, edit mode, resize frame or drag. A
+  press that only brings Home back, resets the page or closes something never fires it.
+- Reliability (owner reports A and E): direction used to be decided at the first sample past slop with a
+  strict 45°, so a thumb's slanted start went to the pager and was lost. A vertical swipe may now lean 50°
+  while something wants the touch sideways, and 68° when nothing does, such as on the only page. Swipes fire
+  at 56 dp, down from 72. A short flick of 24 dp or more at 400 dp/s fires on release. The swipe-up follow
+  commits at 15% of the height (a third before) or 500 dp/s (900 before). Swipes that start on the dock count
+  too. Tests in `HomeGestureRecognizerTest` replay slow, slanted, curved, wobbly, short and stop-before-lift
+  paths.
+- Recents and the power menu run through the existing accessibility service (`GLOBAL_ACTION_RECENTS`,
+  `GLOBAL_ACTION_POWER_DIALOG`). Neither needs a capability flag, so the service config is unchanged: no
+  events, no window content. It is now labelled "NLauncher gesture actions", and its description names all
+  three. Without access, each of the three opens Settings → Gestures, whose access row says how to turn it on.
+- The picker greys out what the phone cannot run, with the reason. Today that is only Lock the screen below
+  Android 9. Actions that need the service stay selectable and say so.
+- "Open an app or shortcut" offers the apps Search shows and their shortcuts. The pick is stored in
+  `gestureTargets` by `ResultKey`. Choosing another action drops it. A target since uninstalled shows a toast
+  when the gesture runs.
+- "Open search, keyboard hidden" holds the field's focus request until the next ordinary open. The field
+  still takes focus on a tap.
+- Settings → Gestures groups the slots as Swipes, Taps and buttons, and Two fingers. Each row reads
+  "action · where to make it". That is the cheap "Try it" hint; there is no practice pad. The picker and the
+  app chooser are `V2BottomSheet`s in their own dialog window, so they cover the page and close with a pull
+  down.
+

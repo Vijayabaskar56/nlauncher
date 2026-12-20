@@ -56,6 +56,29 @@ test('a long press on empty Home space opens the Home menu, whose Settings opens
   await expect(screen.getByText('Appearance')).toBeVisible();
 });
 
+test('double tap set to Open launcher settings opens Settings from Home', async ({ app, device, screen }) => {
+  await startHome(app, device, screen);
+  const point = { x: '50%', y: '50%' };
+  // The Home menu's Settings, then Settings → Gestures → Double tap.
+  await screen.swipe({ from: point, to: point, duration: 900 });
+  await screen.getByText('Settings').tap();
+  await screen.getByText('Gestures').tap();
+  await screen.getByText('Double tap').tap();
+  await screen.getByText('Open launcher settings').tap();
+  await expect(screen.getByText('Open launcher settings · on empty space')).toBeVisible({ timeout: 5_000 });
+
+  // Back from the Gestures page, then out of Settings onto Home.
+  await app.back();
+  await expect(screen.getByText('Appearance')).toBeVisible();
+  await app.back();
+  await expect(openSearchButton(screen)).toBeVisible({ timeout: 10_000 });
+  await expect(screen.getByText('Appearance')).toHaveCount(0, { timeout: 5_000 });
+
+  await screen.doubleTapAt(point);
+
+  await expect(screen.getByText('Appearance')).toBeVisible({ timeout: 5_000 });
+});
+
 test('with a query typed, a pull down on results resting at their top closes Search', async ({ app, screen }) => {
   await startFresh(app, screen);
   // Only the web rows match, so the list is short and already at its top.
