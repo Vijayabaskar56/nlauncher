@@ -12,6 +12,11 @@ data class InstalledApp(
     val label: String,
     /** The kind of profile [user] is; the id already tells two profiles apart, this says which is which. */
     val profile: ProfileKind = ProfileKind.Personal,
+    /**
+     * Paused by the user (Digital Wellbeing, focus mode) or by an admin: it stays listed but will
+     * not open until unpaused, so its icon is drawn greyed.
+     */
+    val suspended: Boolean = false,
 ) {
     /** Stable across restarts, so stored settings can refer to an app by it. */
     val id: String = "${component.flattenToShortString()}@$userSerial"

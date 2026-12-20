@@ -59,6 +59,8 @@ data class LauncherSettings(
      * access is missing. The row's dismiss button turns it off; Settings → Search turns it back on.
      */
     val searchAccessRow: Boolean = true,
+    /** Whether the keyboard comes up as Search opens; off, the field waits for a tap. */
+    val searchOpensKeyboard: Boolean = true,
     /**
      * True for a document read with snapshot fields older builds stored, such as a contact's number.
      * The reader drops them; [TagMigration] clears this, which makes the store write the file again
@@ -208,7 +210,17 @@ data class IconSettings(
     /** Draw an icon's monochrome layer in theme colours when the app ships one. */
     val themedIcons: Boolean = false,
     val shape: IconShape = IconShape.Circle,
-)
+    /** With [themedIcons], give an app without a monochrome layer one made from its icon. */
+    val forceThemedIcons: Boolean = false,
+    /** The clock app's icon shows the time and the calendar app's today's date. */
+    val liveIcons: Boolean = true,
+    /** Extra room around a legacy (non-adaptive) icon on its plate, in percent, 0 to [MAX_LEGACY_ICON_INSET]. */
+    val legacyIconInset: Int = 0,
+) {
+    companion object {
+        const val MAX_LEGACY_ICON_INSET = 30
+    }
+}
 
 /** [System] keeps the mask the device already uses. */
 enum class IconShape { System, Circle, Squircle, RoundedSquare, Square }
