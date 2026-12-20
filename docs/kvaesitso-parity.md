@@ -860,8 +860,11 @@ Open:
   a 256 KB cap, and a 500 ms typing pause (other online sources wait 300 ms). Queries under 3 letters send
   nothing. Nothing goes to disk, so a typed name stays off it.
 - What leaves the phone: the typed name and the user's cell, rounded to two decimals (about 1 km) before
-  it reaches an address (`PlaceOrigin.rounded`). The query looks 5 km around the cell for elements whose
-  `name` holds the text, ignoring case. Roads, routes and boundaries are left out, but bus stops stay.
+  it reaches an address (`PlaceOrigin.rounded`). The query looks for elements whose `name` holds the
+  text, ignoring case, in two rings: 1 km and 5 km around the cell, each capped at 25 nodes and 25 areas.
+  Overpass cuts an answer at a count before any order by distance, so one 5 km ask in a city could miss
+  the nearest place. Nodes are printed with `out body` (`out tags` drops their coordinates), and ways and
+  relations with `out tags center`. Roads, routes and boundaries are left out, but bus stops stay.
   Any character but a letter, a digit or a space becomes `.` in the pattern, so a quote or bracket can
   never reach the query.
 - An answer with a `remark` (a server timeout or memory limit) is a failure and is not cached, since it
@@ -872,6 +875,12 @@ Open:
   hundreds. Miles are used in the US, UK, Liberia and Myanmar.
 - Location: coarse only, through the existing access row and `DeviceLocator`. A search waits at most
   1.5 s for a fix, and a slower fix serves the next search. A cell is reused for 5 minutes, in memory.
+- A place's key is `osm:<type>/<id>@<lat>,<lon>`, the place's own position, so a starred or tagged place
+  is rebuilt from its key and name (`rowFromKey`) without asking Overpass again.
+- Not yet run against the live server: on 20 Dec `overpass-api.de` answered 502 "at capacity" or timed
+  out on every try for several minutes, and a second public instance answered a server error. The query
+  shape follows the Overpass QL reference. Check a real search on a device before relying on it, and
+  expect the public server to fail at busy times; a failure shows no Places section.
 - Tap shows the place in the maps app (`geo:`). Long press adds Directions and Share. Directions sends
   `google.navigation:q=`, which Google Maps and several other apps read; with none installed it shows the
   point instead. Share sends the name and an openstreetmap.org link.
@@ -890,7 +899,8 @@ Open:
   (`icons/GlyphExtraction.kt`, plain Kotlin with JVM tests). Ink is what stands out from what lies behind
   it: each foreground pixel against the background layer under it, then against the drawing's own edge
   colour (a foreground or legacy icon that paints its own plate), then the silhouette (a bare logo). The
-  first that covers between 1.2% and 50% of the icon wins. Pixels under 30% alpha (shadows, glows) are
+  first that covers between 1.2% and 50% of the icon wins. The mark is found at the icon's own size (144
+  to 288 px), so it is never scaled up and soft on a phone's Home. Pixels under 30% alpha (shadows, glows) are
   never ink, the mask is sharpened so it reads as one tone, and where two clearly different colours meet
   inside the mark a thin seam keeps them apart, so a multicolour logo does not merge into a blob. The
   glyph is drawn at 54% of the icon (44% for a solid shape) on our plate, in the theme's themed-icon
