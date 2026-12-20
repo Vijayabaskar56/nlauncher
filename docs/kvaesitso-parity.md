@@ -853,3 +853,5 @@ Open:
   gestures, motion or feel: injected input is too clean. Gesture e2e is a single smoke check (swipe up opens Search).
   Feel is judged on the owner's phone with gfxinfo, recordings and screenshots. Rules are covered by JVM tests.
 - The currency test depends on the live ECB feed, so a failure there means "network", not a regression.
+- Owner: skip Batch 10's remaining widget work, the Notes widget and widgets on the Search page (Kvaesitso frame 16).
+  It moves to the known gaps.
