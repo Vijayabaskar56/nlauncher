@@ -50,7 +50,8 @@ test('the Apps chip shows only apps, so a contact drops out until it is tapped a
   await searchField(screen).fill(NAME.slice(0, -2));
   await expect(screen.getByText(NAME)).toBeVisible({ timeout: 10_000 });
 
-  const appsChip = screen.getByRole('button', 'Apps');
+  // A chip is an unnamed button holding its label, like a result row.
+  const appsChip = screen.getByText('Apps', { exact: true });
   await expect(appsChip).toBeVisible();
   await appsChip.tap();
   await expect(screen.getByText(NAME)).toHaveCount(0, { timeout: 10_000 });
@@ -82,8 +83,8 @@ test('the filter button opens the sheet, which closes on Back', async ({ app, de
 
   await screen.getByLabel('Filters').tap();
   await expect(screen.getByText('Tap a kind to show only that; tap more to add them.')).toBeVisible({ timeout: 10_000 });
-  await screen.getByRole('button', 'People').tap();
-  await expect(screen.getByRole('button', 'Reset')).toBeVisible();
+  await screen.getByText('People', { exact: true }).tap();
+  await expect(screen.getByText('Reset', { exact: true })).toBeVisible();
 
   await app.back();
   await expect(screen.getByText('Tap a kind to show only that; tap more to add them.')).toHaveCount(0, { timeout: 10_000 });
