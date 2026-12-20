@@ -60,9 +60,15 @@ for tokens in segments(command):
     if args is None or env.get("E2E_FULL") == "1":
         continue
     files = [a for a in args if a.endswith(".e2e.ts")]
-    if 1 <= len(files) <= MAX_FILES:
+    globbed = [a for a in files if any(c in a for c in "*?[{")]
+    if files and not globbed and len(files) <= MAX_FILES:
         continue
-    why = "names no test file, so it runs the whole suite" if not files else f"names {len(files)} test files (at most {MAX_FILES})"
+    if globbed:
+        why = f"names files by a pattern ({globbed[0]}), which can match any number of them"
+    elif not files:
+        why = "names no test file, so it runs the whole suite"
+    else:
+        why = f"names {len(files)} test files (at most {MAX_FILES})"
     sys.stderr.write(
         f"Blocked: this e2e run {why}.\n"
         "While working, run only the files for what changed:\n"

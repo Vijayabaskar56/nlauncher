@@ -13,8 +13,26 @@ _ASSIGNMENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
 _WRAPPERS = {"time", "env", "command", "exec", "nohup", "sudo"}
 
 
+_HEREDOC = re.compile(r"(?<!<)<<(-?)[ \t]*(['\"]?)([A-Za-z0-9_.-]+)\2")
+
+
+def strip_heredocs(command):
+    """The command without heredoc bodies: `cat > f <<EOF` ... `EOF` is text, not commands."""
+    out, pending = [], []
+    for line in command.split("\n"):
+        if pending:
+            strip_tabs, delimiter = pending[0]
+            if (line.lstrip("\t") if strip_tabs else line) == delimiter:
+                pending.pop(0)
+            continue
+        out.append(line)
+        pending = [(dash == "-", word) for dash, _, word in _HEREDOC.findall(line)]
+    return "\n".join(out)
+
+
 def segments(command):
     """Token lists, one per simple command, split on ; & && || | ( ) and newlines."""
+    command = strip_heredocs(command)
     lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|()\n")
     lexer.whitespace = " \t\r"
     lexer.whitespace_split = True

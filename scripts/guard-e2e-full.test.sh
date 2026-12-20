@@ -44,5 +44,13 @@ t 'cd e2e && E2E_FULL=1 npm test' 0
 t 'E2E_FULL=1 npx e2e run tests/a.e2e.ts tests/b.e2e.ts tests/c.e2e.ts tests/d.e2e.ts' 0 "$ROOT/e2e"
 # E2E_FULL=1 counts only on the segment that runs
 t 'echo E2E_FULL=1 && cd e2e && npx e2e run' 2
+# A glob can name any number of files
+t 'cd e2e && npx e2e run tests/*.e2e.ts' 2
+t 'cd e2e && npx e2e run tests/{a,b,c,d}.e2e.ts' 2
+t 'cd e2e && npx e2e run tests/s?arch.e2e.ts' 2
+# A heredoc body is text, not a command; the command after it is still judged
+t $'cat > notes.md <<\'EOF\'\nThe owner\'s rule:\ncd e2e && npx e2e run\nEOF' 0
+t $'cat > notes.md <<EOF\nnpx e2e run\nEOF\ncd e2e && npx e2e run' 2
+t $'git commit -F - <<\'EOF\'\nnpx e2e run tests/a.e2e.ts\nEOF' 0
 echo "$((total - fails))/$total passed"
 [ "$fails" -eq 0 ]

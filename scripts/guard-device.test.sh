@@ -54,6 +54,9 @@ check emulator-5556 B
 # A keeps using its own device
 t A 'adb -s emulator-5554 shell input tap 1 1' 0
 t A 'cd e2e && npx e2e run tests/home.e2e.ts' 0
+# A heredoc body is text, not a command
+t B $'cat > notes.md <<\'EOF\'\nDon\'t run this:\nadb -s emulator-5554 install -r app.apk\nEOF' 0
+t B $'cat > notes.md <<EOF\nhi\nEOF\nadb -s emulator-5554 install -r app.apk' 2
 # A changing adb call that names no device is refused
 t A 'adb install -r app.apk' 2
 t A 'adb shell input tap 1 1' 2
