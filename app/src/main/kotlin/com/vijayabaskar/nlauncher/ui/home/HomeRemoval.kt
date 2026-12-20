@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -121,16 +122,27 @@ internal fun Modifier.removalLayer(fraction: () -> Float): Modifier = graphicsLa
     }
 }
 
-/** "Removed Chrome · Undo", opaque so it reads on any wallpaper; HomeScreen places it. */
+/**
+ * Home's message pill, opaque so it reads on any wallpaper: "Removed Chrome · Undo" with its
+ * [actionLabel], or a notice such as "Added to Home" with none. HomeScreen places it. While it
+ * leaves it keeps showing the last message, so the text does not vanish before the pill.
+ */
 @Composable
-internal fun HomeUndoPill(
+internal fun HomeMessagePill(
     message: String?,
-    undoLabel: String,
-    onUndo: () -> Unit,
     modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onAction: () -> Unit = {},
 ) {
     val colors = LauncherTheme.colors
     val shape = LauncherTheme.shapes.pill
+    // A plain holder, not state: it only follows [message], whose change recomposes this anyway.
+    val last = remember { LastMessage() }
+    if (message != null) {
+        last.text = message
+        last.action = actionLabel
+    }
+    val action = last.action
     AnimatedVisibility(
         visible = message != null,
         enter = fadeIn(tween(V2Motion.menuEnterMs, easing = V2Motion.menuEasing)) +
@@ -145,40 +157,50 @@ internal fun HomeUndoPill(
                 .heightIn(min = V2Spacing.menuItemHeight)
                 .clip(shape)
                 .glass(shape, solid = true)
-                .padding(start = 18.dp, end = 6.dp)
+                .padding(start = PillTextInset, end = if (action != null) PillActionInset else PillTextInset)
                 .semantics { liveRegion = LiveRegionMode.Polite }
-                .testTag("home_undo"),
+                .testTag(if (action != null) "home_undo" else "home_notice"),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
-                text = message.orEmpty(),
+                text = last.text.orEmpty(),
                 style = LauncherTheme.typography.menuItem,
                 color = colors.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = 220.dp),
             )
-            Box(
-                modifier = Modifier
-                    .heightIn(min = V2Spacing.touchTarget)
-                    .clip(shape)
-                    .clickable(
-                        interactionSource = null,
-                        indication = selectionIndication(),
-                        role = Role.Button,
-                        onClick = onUndo,
+            if (action != null) {
+                Box(
+                    modifier = Modifier
+                        .heightIn(min = V2Spacing.touchTarget)
+                        .clip(shape)
+                        .clickable(
+                            interactionSource = null,
+                            indication = selectionIndication(),
+                            role = Role.Button,
+                            onClick = onAction,
+                        )
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = action,
+                        style = LauncherTheme.typography.menuItem,
+                        color = colors.text,
+                        maxLines = 1,
                     )
-                    .padding(horizontal = 14.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = undoLabel,
-                    style = LauncherTheme.typography.menuItem,
-                    color = colors.text,
-                    maxLines = 1,
-                )
+                }
             }
         }
     }
 }
+
+private class LastMessage(var text: String? = null, var action: String? = null)
+
+/** The pill's text inset from its rounded ends. */
+private val PillTextInset = 18.dp
+
+/** The end inset beside the action, which carries its own padding. */
+private val PillActionInset = 6.dp

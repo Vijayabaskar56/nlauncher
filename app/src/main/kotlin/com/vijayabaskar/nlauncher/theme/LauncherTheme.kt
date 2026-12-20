@@ -90,8 +90,12 @@ fun wallpaperToneFor(colorHints: Int?, primaryLuminance: Float?): WallpaperTone 
 /**
  * Home's on-wallpaper roles. [ink] is the clock figure and the active page dot, [ink2] labels and
  * the date line, [dotOff] an unlit clock dot behind the lit ones, [pageDotOff] an inactive page
- * dot, which stands alone and needs more presence, [frame] edit outlines, and [shadow] the halo
- * under small text that keeps it apart from a busy wallpaper.
+ * dot, which stands alone and needs more presence, [frame] edit outlines, and [halo] the soft
+ * glow of the opposite tone under every loose glyph, text and clock dot.
+ *
+ * Home picks one ink for the whole wallpaper from `WallpaperColors`, so on a mixed wallpaper the
+ * ink can land on a patch of its own tone. The halo is what keeps it readable there: it is
+ * invisible on the tone the ink was picked for and outlines the ink on the other.
  */
 @Immutable
 data class HomeInk(
@@ -100,7 +104,7 @@ data class HomeInk(
     val dotOff: Color,
     val pageDotOff: Color,
     val frame: Color,
-    val shadow: LauncherShadow,
+    val halo: LauncherShadow,
     val isLightWallpaper: Boolean,
 )
 
@@ -110,7 +114,7 @@ private val DarkWallpaperInk = HomeInk(
     dotOff = Color.White.copy(alpha = 0.1f),
     pageDotOff = Color.White.copy(alpha = 0.34f),
     frame = Color.White.copy(alpha = 0.55f),
-    shadow = LauncherShadow(color = Color.Black.copy(alpha = 0.5f), offsetY = 0.5.dp, blurRadius = 3.dp),
+    halo = LauncherShadow(color = Color.Black.copy(alpha = 0.6f), offsetY = 0.dp, blurRadius = 2.dp),
     isLightWallpaper = false,
 )
 
@@ -120,7 +124,7 @@ private val LightWallpaperInk = HomeInk(
     dotOff = Color.Black.copy(alpha = 0.07f),
     pageDotOff = Color.Black.copy(alpha = 0.24f),
     frame = Color.Black.copy(alpha = 0.5f),
-    shadow = LauncherShadow(color = Color.White.copy(alpha = 0.55f), offsetY = 0.5.dp, blurRadius = 3.dp),
+    halo = LauncherShadow(color = Color.White.copy(alpha = 0.65f), offsetY = 0.dp, blurRadius = 2.dp),
     isLightWallpaper = true,
 )
 

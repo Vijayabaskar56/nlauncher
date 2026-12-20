@@ -54,6 +54,9 @@ private val PreviewMaxHeight = 180.dp
 /**
  * Asks whether to put [offer] on Home. Add runs [onAdd] and closes; Cancel, Back, a scrim tap or a
  * pull down close without it, and [onDismiss] runs once the sheet has gone either way.
+ *
+ * The activity provides the backdrop it covers, so what is behind blurs and dims evenly like the
+ * surface under any other sheet; alone, the glass scrim left the white clock a half-dimmed grey.
  */
 @Composable
 fun PinConfirmSheet(offer: PinOffer, onAdd: () -> Unit, onDismiss: () -> Unit) {
@@ -70,16 +73,19 @@ fun PinConfirmSheet(offer: PinOffer, onAdd: () -> Unit, onDismiss: () -> Unit) {
     }
 }
 
-/** The sheet's body, without the sheet, so it renders on its own in screenshots. */
+/**
+ * The sheet's body, without the sheet, so it renders on its own in screenshots. The item leads:
+ * the question is a small mono label above it, so the name the user is deciding on reads first.
+ */
 @Composable
 fun PinConfirmContent(offer: PinOffer, onAdd: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
     Column(modifier = modifier.fillMaxWidth().padding(horizontal = SheetPadding)) {
         Text(
-            text = stringResource(titleFor(offer.kind)),
-            style = typography.cardHeader,
-            color = colors.text,
+            text = stringResource(titleFor(offer.kind)).uppercase(),
+            style = typography.section,
+            color = colors.text2,
             modifier = Modifier.semantics { heading() },
         )
         Spacer(Modifier.height(SectionGap))
@@ -120,7 +126,7 @@ fun PinConfirmContent(offer: PinOffer, onAdd: () -> Unit, onCancel: () -> Unit, 
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(V2Spacing.hairline)) {
                 Text(
                     text = offer.label,
-                    style = typography.title,
+                    style = typography.titleStrong,
                     color = colors.text,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,

@@ -71,7 +71,8 @@ import com.vijayabaskar.nlauncher.ui.home.V2SelectedTileFrame
 @Composable
 internal fun FixtureWallpaper() {
     val light = LocalLightWallpaper.current
-    val bitmap: ImageBitmap? = remember(light) { fixtureWallpaper(light)?.asImageBitmap() }
+    val mixed = LocalMixedWallpaper.current
+    val bitmap: ImageBitmap? = remember(light, mixed) { fixtureWallpaper(light, mixed)?.asImageBitmap() }
     if (bitmap != null) {
         Image(
             bitmap = bitmap,
@@ -275,7 +276,6 @@ fun V2HomeEditFixture() {
                 face = ClockFace.DotDigital,
                 model = FixtureClock,
                 rowHeight = 120.dp,
-                editingHeading = "EDITING HOME  ·  DRAG TO MOVE",
                 editFraction = { 1f },
             )
         }

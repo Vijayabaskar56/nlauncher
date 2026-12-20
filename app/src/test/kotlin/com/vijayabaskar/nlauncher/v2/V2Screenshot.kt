@@ -52,10 +52,16 @@ object V2Screenshot {
         wallpaper: Boolean,
         blurredWallpaper: Boolean = false,
         lightWallpaper: Boolean = false,
+        mixedWallpaper: MixedWallpaper? = null,
+        density: Float = 1f,
         content: @Composable () -> Unit,
     ) {
-        val wallpaperBitmap = if (wallpaper) rememberWallpaper(widthDp, heightDp, blurredWallpaper, lightWallpaper) else null
-        CompositionLocalProvider(LocalDensity provides Density(1f, 1f), LocalLightWallpaper provides lightWallpaper) {
+        val wallpaperBitmap = if (wallpaper) rememberWallpaper(widthDp, heightDp, blurredWallpaper, lightWallpaper, mixedWallpaper) else null
+        CompositionLocalProvider(
+            LocalDensity provides Density(density, 1f),
+            LocalLightWallpaper provides lightWallpaper,
+            LocalMixedWallpaper provides mixedWallpaper,
+        ) {
             Box(
                 modifier = Modifier
                     .testTag(ROOT_TAG)
@@ -86,6 +92,8 @@ object V2Screenshot {
         wallpaper: Boolean = false,
         blurredWallpaper: Boolean = false,
         lightWallpaper: Boolean = false,
+        mixedWallpaper: MixedWallpaper? = null,
+        density: Float = 1f,
         interact: ComposeContentTestRule.() -> Unit = {},
         settleAfterInteract: Boolean = true,
         content: @Composable () -> Unit,
@@ -97,19 +105,28 @@ object V2Screenshot {
                 wallpaper = wallpaper,
                 blurredWallpaper = blurredWallpaper,
                 lightWallpaper = lightWallpaper,
+                mixedWallpaper = mixedWallpaper,
+                density = density,
                 content = content,
             )
         }
         rule.waitForIdle()
         rule.interact()
         if (settleAfterInteract) rule.waitForIdle()
-        rule.onNodeWithTag(ROOT_TAG).captureRoboImage(filePath = outputFile(if (lightWallpaper) "$screen-light-wallpaper" else screen).path)
+        rule.onNodeWithTag(ROOT_TAG).captureRoboImage(filePath = outputFile(screen + wallpaperSuffix(lightWallpaper, mixedWallpaper)).path)
+    }
+
+    private fun wallpaperSuffix(light: Boolean, mixed: MixedWallpaper?): String = when {
+        mixed == MixedWallpaper.LightTop -> "-mixed-wallpaper"
+        mixed == MixedWallpaper.DarkTop -> "-mixed-dark-top-wallpaper"
+        light -> "-light-wallpaper"
+        else -> ""
     }
 
     @Composable
-    private fun rememberWallpaper(widthDp: Int, heightDp: Int, blurred: Boolean, light: Boolean): ImageBitmap? =
-        remember(widthDp, heightDp, blurred, light) {
-            val source = fixtureWallpaper(light) ?: return@remember null
+    private fun rememberWallpaper(widthDp: Int, heightDp: Int, blurred: Boolean, light: Boolean, mixed: MixedWallpaper?): ImageBitmap? =
+        remember(widthDp, heightDp, blurred, light, mixed) {
+            val source = fixtureWallpaper(light, mixed) ?: return@remember null
             if (!blurred) {
                 source.asImageBitmap()
             } else {

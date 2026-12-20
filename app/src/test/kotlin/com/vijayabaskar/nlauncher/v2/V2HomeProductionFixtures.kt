@@ -41,13 +41,22 @@ import com.vijayabaskar.nlauncher.settings.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.settings.TileKind
 import com.vijayabaskar.nlauncher.settings.ClockFace
+import com.vijayabaskar.nlauncher.pinning.PinConfirmSheet
+import com.vijayabaskar.nlauncher.pinning.PinKind
+import com.vijayabaskar.nlauncher.pinning.PinOffer
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.LocalV2Backdrop
+import com.vijayabaskar.nlauncher.theme.NLauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Surface
+import com.vijayabaskar.nlauncher.theme.V2BackdropLayer
+import com.vijayabaskar.nlauncher.theme.rememberV2BackdropState
 import com.vijayabaskar.nlauncher.theme.NLauncherHomeTheme
 import com.vijayabaskar.nlauncher.theme.WallpaperTone
 import com.vijayabaskar.nlauncher.ui.Surface
 import com.vijayabaskar.nlauncher.ui.components.V2GestureBar
 import com.vijayabaskar.nlauncher.ui.components.V2StatusBar
 import com.vijayabaskar.nlauncher.ui.home.HomeIcons
+import com.vijayabaskar.nlauncher.ui.home.HomeNotices
 import com.vijayabaskar.nlauncher.ui.home.HomeScreen
 import com.vijayabaskar.nlauncher.ui.home.LocalPinnedClock
 import com.vijayabaskar.nlauncher.ui.home.clock.ClockModel
@@ -188,6 +197,7 @@ private val ProductionLayout = HomeLayout(columns = 4, rows = 5, iconScalePercen
 private fun productionHome(
     widgets: List<PlacedWidget> = emptyList(),
     layout: HomeLayout = ProductionLayout,
+    extraTiles: List<HomeTile> = emptyList(),
 ): HomeSettings = HomeSettings(
     showClock = true,
     showMedia = true,
@@ -203,7 +213,7 @@ private fun productionHome(
         appTile("Calendar", page = HomeTile.DOCK_PAGE, x = 1, y = 0),
         appTile("Notes", page = HomeTile.DOCK_PAGE, x = 2, y = 0),
         appTile("Camera", page = HomeTile.DOCK_PAGE, x = 3, y = 0),
-    ),
+    ) + extraTiles,
 )
 
 /** The app theme the production fixtures draw Home in; screenshot tests set it per run. */
@@ -226,7 +236,7 @@ private val AnalogClock = WidestClock.copy(time = "10:10", hour = 10, minute = 1
 
 @Composable
 private fun ProductionLauncherFrame(clock: ClockModel, content: @Composable () -> Unit) {
-    val tone = if (LocalLightWallpaper.current) WallpaperTone.Light else WallpaperTone.Dark
+    val tone = fixtureTone(LocalLightWallpaper.current, LocalMixedWallpaper.current)
     CompositionLocalProvider(LocalPinnedClock provides clock) { HomeFrame(tone, content) }
 }
 
@@ -252,8 +262,12 @@ internal fun ProductionHome(
     layout: HomeLayout = ProductionLayout,
     clockFace: ClockFace = ClockFace.DotDigital,
     onHomeChanged: ((HomeSettings) -> Unit)? = null,
+    notices: HomeNotices? = null,
+    extraTiles: List<HomeTile> = emptyList(),
 ) {
-    var home by remember(widgets, layout, clockFace) { mutableStateOf(productionHome(widgets, layout).copy(clockFace = clockFace)) }
+    var home by remember(widgets, layout, clockFace) {
+        mutableStateOf(productionHome(widgets, layout, extraTiles).copy(clockFace = clockFace))
+    }
     val pinnedClock = if (clockFace == ClockFace.DotAnalog) AnalogClock else WidestClock
     ProductionLauncherFrame(pinnedClock) {
         val glyph = LauncherTheme.colors.text.toArgb()
@@ -287,8 +301,52 @@ internal fun ProductionHome(
             onAddWidget = {},
             onOpenSettings = {},
             onDeleteWidget = {},
+            notices = notices,
             modifier = Modifier.fillMaxSize(),
         )
+    }
+}
+
+/** The shipped Home just after a shortcut was pinned: "Added to Home" in the Undo pill's place. */
+@Composable
+fun ProductionHomeNoticeFixture(fullLastRow: Boolean = false) {
+    val notices = remember { HomeNotices().apply { show("Added to Home") } }
+    val lastRow = ProductionLayout.rows - 1
+    val tiles = if (fullLastRow) {
+        listOf("Drive", "Docs", "Slack", "Phone").mapIndexed { x, label -> appTile(label, page = 0, x = x, y = lastRow) }
+    } else {
+        emptyList()
+    }
+    ProductionHome(notices = notices, extraTiles = tiles, layout = ProductionLayout.copy(showLabels = fullLastRow))
+}
+
+/**
+ * The pin request's confirm sheet over the shipped Home, put together as the activity does: Home
+ * in a layer that blurs while the sheet covers it, the sheet in the page theme beside it.
+ */
+@Composable
+fun ProductionPinSheetFixture() {
+    val backdrop = rememberV2BackdropState()
+    val theme = ThemeSettings(mode = LocalFixtureThemeMode.current)
+    // The activity's own theme, whose page scrim the backdrop dims with.
+    NLauncherTheme(theme) {
+    Box(Modifier.fillMaxSize()) {
+        V2BackdropLayer(state = backdrop, modifier = Modifier.fillMaxSize()) { ProductionHome() }
+        CompositionLocalProvider(LocalV2Backdrop provides backdrop) {
+            NLauncherTheme(theme, surface = V2Surface.Page) {
+                PinConfirmSheet(
+                    offer = PinOffer(
+                        kind = PinKind.Shortcut,
+                        label = "phos - Google Search",
+                        appLabel = "Chrome Beta",
+                        icon = null,
+                    ),
+                    onAdd = {},
+                    onDismiss = {},
+                )
+            }
+        }
+    }
     }
 }
 

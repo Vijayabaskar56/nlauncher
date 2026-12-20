@@ -17,15 +17,20 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Home's chrome in each app theme over a dark and a light wallpaper: every clock face, the dock,
- * an open folder, edit mode with the Undo pill and the widget resize frame. Opt-in like
+ * Home's chrome in each app theme over a dark, a light and a mixed wallpaper: every clock face, the
+ * dock, an open folder, edit mode with the Undo pill, a notice in its place, the pin request's
+ * sheet and the widget resize frame. Opt-in like
  * [V2ScreenshotTest]: `./gradlew :app:recordRoborazziDebug --tests '*HomeChromeScreenshotTest*'`
- * writes `build/outputs/roborazzi/v2/home-chrome-<shot>-<theme>[-light-wallpaper].png`.
+ * writes `build/outputs/roborazzi/v2/home-chrome-<shot>-<theme>[-light-wallpaper|-mixed-wallpaper].png`.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp-mdpi")
-class HomeChromeScreenshotTest(private val theme: ThemeMode, private val lightWallpaper: Boolean) {
+class HomeChromeScreenshotTest(
+    private val theme: ThemeMode,
+    private val lightWallpaper: Boolean,
+    private val mixedWallpaper: MixedWallpaper?,
+) {
     @get:Rule
     val composeRule = createComposeRule()
 
@@ -42,6 +47,7 @@ class HomeChromeScreenshotTest(private val theme: ThemeMode, private val lightWa
             rule = composeRule,
             screen = "home-chrome-$name-${theme.name.lowercase()}",
             lightWallpaper = lightWallpaper,
+            mixedWallpaper = mixedWallpaper,
             interact = interact,
         ) {
             CompositionLocalProvider(LocalFixtureThemeMode provides theme) { content() }
@@ -67,6 +73,18 @@ class HomeChromeScreenshotTest(private val theme: ThemeMode, private val lightWa
     fun editAnalog() = shot("edit-analog", interact = { enterEditMode(this) }) { ProductionHomeEditFixture(ClockFace.DotAnalog) }
 
     @Test
+    fun editDot() = shot("edit-dot", interact = { enterEditMode(this) }) { ProductionHomeEditFixture(ClockFace.DotDigital) }
+
+    @Test
+    fun notice() = shot("notice") { ProductionHomeNoticeFixture() }
+
+    @Test
+    fun noticeOverFullGrid() = shot("notice-full-row") { ProductionHomeNoticeFixture(fullLastRow = true) }
+
+    @Test
+    fun pinSheet() = shot("pin-sheet") { ProductionPinSheetFixture() }
+
+    @Test
     fun editMinimal() = shot("edit-minimal", interact = { enterEditMode(this) }) { ProductionHomeEditFixture(ClockFace.Minimal) }
 
     @Test
@@ -79,12 +97,14 @@ class HomeChromeScreenshotTest(private val theme: ThemeMode, private val lightWa
 
     companion object {
         @JvmStatic
-        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-lightWallpaper={1}")
-        fun parameters(): List<Array<Any>> = listOf(
-            arrayOf(ThemeMode.Dark, false),
-            arrayOf(ThemeMode.Dark, true),
-            arrayOf(ThemeMode.Light, false),
-            arrayOf(ThemeMode.Light, true),
+        @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-lightWallpaper={1}-mixed={2}")
+        fun parameters(): List<Array<Any?>> = listOf(
+            arrayOf(ThemeMode.Dark, false, null),
+            arrayOf(ThemeMode.Dark, true, null),
+            arrayOf(ThemeMode.Light, false, null),
+            arrayOf(ThemeMode.Light, true, null),
+            arrayOf(ThemeMode.Dark, false, MixedWallpaper.LightTop),
+            arrayOf(ThemeMode.Light, false, MixedWallpaper.LightTop),
         )
     }
 }

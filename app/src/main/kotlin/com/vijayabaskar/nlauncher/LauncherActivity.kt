@@ -18,6 +18,7 @@ import com.vijayabaskar.nlauncher.ui.settings.ProfilesUi
 import android.os.Bundle
 import android.os.PowerManager
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
@@ -75,8 +76,10 @@ import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.theme.WallpaperBlurEffect
 import com.vijayabaskar.nlauncher.ui.LocalV2SearchPresence
+import com.vijayabaskar.nlauncher.theme.V2BackdropLayer
 import com.vijayabaskar.nlauncher.theme.backdropBlur
 import com.vijayabaskar.nlauncher.theme.rememberV2BackdropState
+import com.vijayabaskar.nlauncher.theme.LocalV2Backdrop
 import com.vijayabaskar.nlauncher.theme.searchBackdropBlurDp
 import com.vijayabaskar.nlauncher.ui.AllAppsScreenV2
 import com.vijayabaskar.nlauncher.ui.AppCustomizeSheet
@@ -109,6 +112,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2SurfaceSpecs
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.gridIconSizeDp
 import com.vijayabaskar.nlauncher.ui.home.HomeIcons
+import com.vijayabaskar.nlauncher.ui.home.HomeNotices
 import com.vijayabaskar.nlauncher.ui.home.HomeScreen
 import com.vijayabaskar.nlauncher.ui.home.HomeSystemBarsEffect
 import com.vijayabaskar.nlauncher.ui.home.rememberWallpaperTone
@@ -139,6 +143,7 @@ class LauncherActivity : ComponentActivity() {
     private lateinit var widgetAdder: WidgetAdder
     private lateinit var backupController: BackupController
     private lateinit var pinRequests: PinRequests
+    private val homeNotices = HomeNotices()
 
     /** Guards the swipe coroutine against a Home press or close landing mid-gesture. */
     private var swipeGeneration = 0
@@ -154,7 +159,7 @@ class LauncherActivity : ComponentActivity() {
         val widgetPlacement = WidgetPlacement(
             currentHome = { viewModel.settings.value?.home },
             updateHome = { transform -> viewModel.updateSettings { current -> current.copy(home = transform(current.home)) } },
-            onNoRoom = { Toast.makeText(this, R.string.action_add_to_home_no_room, Toast.LENGTH_SHORT).show() },
+            onNoRoom = { notifyOnHome(R.string.action_add_to_home_no_room) },
         )
         widgetAdder = WidgetAdder(this, widgetHost, widgetPlacement)
         backupController = BackupController(this, viewModel, widgetHost, widgetAdder)
@@ -165,6 +170,7 @@ class LauncherActivity : ComponentActivity() {
             updateHome = widgetPlacement.updateHome,
             currentPage = { viewModel.homePage },
             onShortcutPinned = viewModel::refreshShortcuts,
+            notify = ::notifyOnHome,
         )
         reconcileWidgets()
         widgetHost.onProvidersChanged = { reconcileWidgets() }
@@ -283,7 +289,11 @@ class LauncherActivity : ComponentActivity() {
                         }
                     }
 
+                    // Everything a pin request's sheet opens over: Home, Search or Settings. It blurs
+                    // and dims while the sheet is up, as a surface does under Search's sheets.
+                    val pinBackdrop = rememberV2BackdropState()
                     Box(modifier = Modifier.fillMaxSize()) {
+                        V2BackdropLayer(state = pinBackdrop, modifier = Modifier.fillMaxSize()) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -309,6 +319,7 @@ class LauncherActivity : ComponentActivity() {
                                         HomeSurface(
                                             viewModel = viewModel,
                                             settings = settings,
+                                            notices = homeNotices,
                                             onSwipeUpFollow = { progress ->
                                                 if (!swipeCancelled && viewModel.surface == Surface.Home) {
                                                     val generation = swipeGeneration
@@ -392,8 +403,11 @@ class LauncherActivity : ComponentActivity() {
                                 }
                             }
                         }
-                        NLauncherTheme(settings.theme, surface = V2Surface.Page) {
-                            pinRequests.Sheet()
+                        }
+                        CompositionLocalProvider(LocalV2Backdrop provides pinBackdrop) {
+                            NLauncherTheme(settings.theme, surface = V2Surface.Page) {
+                                pinRequests.Sheet()
+                            }
                         }
                     }
                 }
@@ -445,6 +459,18 @@ class LauncherActivity : ComponentActivity() {
         widgetHost.startListening()
         viewModel.refreshIconDay()
         viewModel.refreshShortcuts()
+    }
+
+    /**
+     * Says [message] in Home's own pill while Home shows; over Search or Settings, where that pill
+     * is out of sight, in a system toast.
+     */
+    private fun notifyOnHome(@StringRes message: Int) {
+        if (viewModel.surface == Surface.Home && !viewModel.isSettingsOpen) {
+            homeNotices.show(getString(message))
+        } else {
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        }
     }
 
     /** The tile and pin requests can start the launcher; a plain start opens on Home as before. */
@@ -656,6 +682,7 @@ private fun Map<NotifyingApp, Int>.countFor(result: LauncherResult): Int {
 private fun HomeSurface(
     viewModel: LauncherViewModel,
     settings: LauncherSettings,
+    notices: HomeNotices,
     onSwipeUpFollow: (Float) -> Unit = {},
     onSwipeUpRelease: (Boolean) -> Unit = {},
 ) {
@@ -723,12 +750,12 @@ private fun HomeSurface(
         onHomeChange = { transform -> viewModel.updateSettings { current -> current.copy(home = transform(current.home)) } },
         onAppInfo = { app ->
             if (!viewModel.openAppInfo(app)) {
-                Toast.makeText(context, R.string.action_app_info_failed, Toast.LENGTH_SHORT).show()
+                notices.show(context.getString(R.string.action_app_info_failed))
             }
         },
         onUninstall = { app ->
             if (!viewModel.uninstall(app)) {
-                Toast.makeText(context, R.string.action_uninstall_failed, Toast.LENGTH_SHORT).show()
+                notices.show(context.getString(R.string.action_uninstall_failed))
             }
         },
         loadSystemFlags = viewModel::systemFlags,
@@ -755,6 +782,7 @@ private fun HomeSurface(
         homeButtonPresses = viewModel.homeButtonPresses,
         overlayOpen = pickerPage != null,
         backEnabled = !viewModel.isSettingsOpen && viewModel.surface == Surface.Home,
+        notices = notices,
         modifier = Modifier.fillMaxSize().backdropBlur { homeBackdrop.fraction },
     )
     }
@@ -776,7 +804,7 @@ private fun HomeSurface(
                         kind = kind,
                         page = page,
                         updateHome = { transform -> viewModel.updateSettings { current -> current.copy(home = transform(current.home)) } },
-                        onNoRoom = { Toast.makeText(context, R.string.action_add_to_home_no_room, Toast.LENGTH_SHORT).show() },
+                        onNoRoom = { notices.show(context.getString(R.string.action_add_to_home_no_room)) },
                     )
                 },
                 onDismiss = { pickerPage = null },

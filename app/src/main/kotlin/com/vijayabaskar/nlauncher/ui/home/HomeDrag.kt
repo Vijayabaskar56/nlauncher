@@ -516,7 +516,7 @@ private fun DragReplicaLayer(
     val typography = LauncherTheme.typography
     val ink = LauncherTheme.homeInk
     val labelStyle = typography.iconLabel.copy(
-        shadow = ink.shadow.toShadow(density),
+        shadow = ink.halo.toShadow(density),
     )
     val spanX = replica.spanX.coerceAtLeast(1)
     val spanY = replica.spanY.coerceAtLeast(1)

@@ -32,7 +32,6 @@ import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherHomeTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Surface
-import com.vijayabaskar.nlauncher.theme.WallpaperTone
 import com.vijayabaskar.nlauncher.ui.AppResult
 import com.vijayabaskar.nlauncher.ui.LauncherResult
 import com.vijayabaskar.nlauncher.ui.RowIcons
@@ -306,7 +305,7 @@ private fun Labelled(label: String, content: @Composable () -> Unit) {
 /** Home's theme and the fixture wallpaper, with widgets stacked down the page. */
 @Composable
 private fun WidgetSheet(content: @Composable () -> Unit) {
-    val tone = if (LocalLightWallpaper.current) WallpaperTone.Light else WallpaperTone.Dark
+    val tone = fixtureTone(LocalLightWallpaper.current, LocalMixedWallpaper.current)
     NLauncherHomeTheme(ThemeSettings(mode = LocalFixtureThemeMode.current), tone) {
         Box(Modifier.fillMaxSize()) {
             FixtureWallpaper()
