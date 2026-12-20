@@ -41,6 +41,7 @@ private const val QUICK_ACTIONS_KEY = "quickActions"
 private const val TAG_LIST_KEY = "tagList"
 private const val SAVED_RESULTS_KEY = "savedResults"
 private const val WIKIPEDIA_URL_KEY = "wikipediaUrl"
+private const val PROFILES_HIDDEN_FROM_SEARCH_KEY = "profilesHiddenFromSearch"
 
 private val appIdList = ListSerializer(String.serializer())
 
@@ -165,6 +166,7 @@ object SettingsJson {
             tagList = tagList,
             savedResults = savedResults,
             wikipediaUrl = root[WIKIPEDIA_URL_KEY]?.let { element -> decodeOrNull(String.serializer(), element) }.orEmpty(),
+            profilesHiddenFromSearch = salvageStrings(root[PROFILES_HIDDEN_FROM_SEARCH_KEY]).toSet(),
         )
     }
 

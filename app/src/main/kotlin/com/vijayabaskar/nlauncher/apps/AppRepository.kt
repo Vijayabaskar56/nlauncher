@@ -16,8 +16,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import com.vijayabaskar.nlauncher.system.attemptSystemCall
 import com.vijayabaskar.nlauncher.system.systemCallOr
@@ -64,7 +66,10 @@ class AppRepository(context: Context) {
             launcherApps.registerCallback(callback, Handler(Looper.getMainLooper()))
         }
         send(Unit)
+        // A private space's apps can be read only once it is unlocked, which no LauncherApps callback reports.
+        val profileWatch = launch { profileChanges(context).drop(1).collect { trySend(Unit) } }
         awaitClose {
+            profileWatch.cancel()
             if (registered) {
                 attemptSystemCall(onFailure = { error -> Log.w(TAG, "Cannot stop listening for app changes", error) }) {
                     launcherApps.unregisterCallback(callback)
@@ -140,12 +145,14 @@ class AppRepository(context: Context) {
                     Log.w(TAG, "Cannot read apps of a profile", error)
                 }) {
                     val userSerial = userManager.getSerialNumberForUser(user)
+                    val profile = profileKindOf(launcherApps, user)
                     launcherApps.getActivityList(null, user).map { activity ->
                         InstalledApp(
                             component = activity.componentName,
                             user = user,
                             userSerial = userSerial,
                             label = activity.label.toString(),
+                            profile = profile,
                         )
                     }
                 }

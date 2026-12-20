@@ -50,6 +50,8 @@ data class LauncherSettings(
     val savedResults: Map<String, SavedResult> = emptyMap(),
     /** The user's own MediaWiki to search instead of their language's Wikipedia; blank for Wikipedia. */
     val wikipediaUrl: String = "",
+    /** `ProfileKind.token`s whose apps Search leaves out; only the kinds the user turned off are stored. */
+    val profilesHiddenFromSearch: Set<String> = emptySet(),
 ) {
     fun isProviderEnabled(id: SearchProviderId): Boolean = searchProviders[id] ?: id.defaultEnabled
 
