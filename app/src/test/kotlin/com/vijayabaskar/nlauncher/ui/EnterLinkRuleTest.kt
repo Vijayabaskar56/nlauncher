@@ -5,6 +5,7 @@ import com.vijayabaskar.nlauncher.commands.OpenLink
 import com.vijayabaskar.nlauncher.commands.WebSearch
 import com.vijayabaskar.nlauncher.commands.linkIn
 import com.vijayabaskar.nlauncher.search.ArticleItem
+import com.vijayabaskar.nlauncher.search.PlaceItem
 import com.vijayabaskar.nlauncher.search.WebsiteItem
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.settingsearch.SettingCategory
@@ -82,5 +83,18 @@ class EnterLinkRuleTest {
         val sections = listOf(ResultSection(ResultSectionKind.Articles, listOf(http3Article)))
 
         assertEquals(listOf(http3Article), enterCandidates(sections))
+    }
+
+    @Test
+    fun aPlaceNeverTakesEnterFromTheWebSearch() {
+        // A place answers after a network round trip; Enter must not jump to it from the web search.
+        val pharmacy = PlaceResult(PlaceItem(placeId = "osm:node/1", name = "Boots", latitude = 51.51, longitude = -0.13))
+        val search = CommandResult(WebSearch("Google", "boots", "https://www.google.com/search?q=boots"))
+        val sections = listOf(
+            ResultSection(ResultSectionKind.Places, listOf(pharmacy)),
+            ResultSection(ResultSectionKind.Web, listOf(search)),
+        )
+
+        assertEquals(listOf(search), enterCandidates(sections))
     }
 }

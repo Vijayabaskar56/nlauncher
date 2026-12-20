@@ -9,6 +9,22 @@ import org.junit.Test
 
 class ActionRulesTest {
     @Test
+    fun placeActions_offerDirectionsAndShareAfterOpen() {
+        assertEquals(
+            listOf(
+                ResultAction.Open,
+                ResultAction.Directions,
+                ResultAction.Share,
+                ResultAction.AddToFavourites,
+                ResultAction.EditTags,
+                ResultAction.Hide,
+            ),
+            placeActions(),
+        )
+        assertEquals(ResultAction.RemoveFromFavourites, placeActions(isFavorite = true)[3])
+    }
+
+    @Test
     fun resultActions_offerAnAppEverything() {
         assertEquals(
             listOf(

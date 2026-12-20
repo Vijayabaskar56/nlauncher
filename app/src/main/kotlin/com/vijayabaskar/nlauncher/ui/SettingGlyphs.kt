@@ -183,6 +183,9 @@ internal enum class SettingRow(val page: SettingsGlyphPage) {
     IconPack(SettingsGlyphPage.Appearance),
     PaletteDark(SettingsGlyphPage.Appearance),
     PaletteLight(SettingsGlyphPage.Appearance),
+    ForceThemedIcons(SettingsGlyphPage.Appearance),
+    LiveIcons(SettingsGlyphPage.Appearance),
+    LegacyIconInset(SettingsGlyphPage.Appearance),
 
     AppLabels(SettingsGlyphPage.HomeScreen),
     Clock(SettingsGlyphPage.HomeScreen),
@@ -213,6 +216,7 @@ internal enum class SettingRow(val page: SettingsGlyphPage) {
     PlacesSearch(SettingsGlyphPage.Search),
     SearchAccessRow(SettingsGlyphPage.Search),
     SearchTile(SettingsGlyphPage.Search),
+    SearchKeyboard(SettingsGlyphPage.Search),
 
     LockScreenAccess(SettingsGlyphPage.Gestures),
     PullDown(SettingsGlyphPage.Gestures),
@@ -402,6 +406,26 @@ internal object SettingRowGlyphs {
     }
 
     /** Shortening lines beside a down arrow: the order of the app list. */
+    /** A keyboard: its outline, two rows of keys and the space bar. */
+    val Keyboard: ImageVector = v2Glyph("setting_keyboard") {
+        moveTo(5f, 6f)
+        lineTo(19f, 6f)
+        arcToRelative(2f, 2f, 0f, false, true, 2f, 2f)
+        lineTo(21f, 16f)
+        arcToRelative(2f, 2f, 0f, false, true, -2f, 2f)
+        lineTo(5f, 18f)
+        arcToRelative(2f, 2f, 0f, false, true, -2f, -2f)
+        lineTo(3f, 8f)
+        arcToRelative(2f, 2f, 0f, false, true, 2f, -2f)
+        close()
+        for (x in listOf(7f, 10f, 13f, 16f)) {
+            moveTo(x, 10f)
+            lineTo(x + 1f, 10f)
+        }
+        moveTo(8f, 14.5f)
+        lineTo(16f, 14.5f)
+    }
+
     val Sort: ImageVector = v2Glyph("setting_sort") {
         moveTo(4f, 6f)
         lineTo(14f, 6f)
@@ -694,6 +718,10 @@ internal object SettingRowGlyphs {
         SettingRow.DeleteTag -> Trash
         SettingRow.Profiles -> ProfileGlyphs.Profiles
         SettingRow.SearchTile -> ProfileGlyphs.SearchTile
+        SettingRow.ForceThemedIcons -> V2Glyphs.DotMatrix
+        SettingRow.LiveIcons -> V2Glyphs.Clock
+        SettingRow.LegacyIconInset -> V2Glyphs.Resize
+        SettingRow.SearchKeyboard -> Keyboard
     }
 }
 

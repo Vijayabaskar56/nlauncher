@@ -61,6 +61,15 @@ class AppRepository(context: Context) {
             override fun onPackagesUnavailable(packageNames: Array<String>, user: UserHandle, replacing: Boolean) {
                 trySend(Unit)
             }
+
+            // Pausing an app (Digital Wellbeing, an admin) changes nothing else the list would see.
+            override fun onPackagesSuspended(packageNames: Array<String>, user: UserHandle) {
+                trySend(Unit)
+            }
+
+            override fun onPackagesUnsuspended(packageNames: Array<String>, user: UserHandle) {
+                trySend(Unit)
+            }
         }
         val registered = attemptSystemCall(onFailure = { error -> Log.w(TAG, "Cannot listen for app changes", error) }) {
             launcherApps.registerCallback(callback, Handler(Looper.getMainLooper()))
@@ -153,6 +162,7 @@ class AppRepository(context: Context) {
                             userSerial = userSerial,
                             label = activity.label.toString(),
                             profile = profile,
+                            suspended = activity.applicationInfo.flags and ApplicationInfo.FLAG_SUSPENDED != 0,
                         )
                     }
                 }

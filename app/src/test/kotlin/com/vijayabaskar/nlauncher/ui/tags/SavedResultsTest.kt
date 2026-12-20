@@ -71,8 +71,20 @@ class SavedResultsTest {
 
         assertEquals("https://en.wikipedia.org/wiki/Kotlin", (rowFromKey(article, "Kotlin") as ArticleResult).article.url)
         assertEquals(site, rowFromKey(site, "Example")?.key)
-        // The rest need their provider: a contact's number, a file's type, a place's position.
+        // The rest need their provider: a contact's number, a file's type, a place without its position.
         listOf(ada, standUp, payslip, cafe).forEach { row -> assertNull(rowFromKey(row.key, row.title)) }
+    }
+
+    @Test
+    fun aPlaceComesBackFromTheKeyThatHoldsItsPosition() {
+        val key = ResultKey(ResultKind.Place, "osm:node/1001@51.5101,-0.1302")
+
+        val place = (rowFromKey(key, "Caffè Nero") as PlaceResult).place
+
+        assertEquals("Caffè Nero", place.name)
+        assertEquals(51.5101, place.latitude, 0.0)
+        assertEquals(-0.1302, place.longitude, 0.0)
+        assertEquals(key, rowFromKey(key, "Caffè Nero")?.key)
     }
 
     @Test

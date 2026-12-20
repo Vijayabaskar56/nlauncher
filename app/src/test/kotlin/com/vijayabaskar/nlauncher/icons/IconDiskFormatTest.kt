@@ -56,6 +56,10 @@ class IconDiskFormatTest {
             IconDiskKeys.appIcon(key, versions, environment.copy(systemBuild = "google/device/1:17/ABD/2:user/release-keys")),
             IconDiskKeys.appIcon(key, versions, environment.copy(densityDpi = 420)),
             IconDiskKeys.appIcon(key, versions, environment.copy(isNight = false)),
+            IconDiskKeys.appIcon(key.copy(style = key.style.copy(settings = settings.copy(forceThemedIcons = true))), versions, environment),
+            IconDiskKeys.appIcon(key.copy(style = key.style.copy(settings = settings.copy(liveIcons = false))), versions, environment),
+            IconDiskKeys.appIcon(key.copy(style = key.style.copy(settings = settings.copy(legacyIconInset = 10))), versions, environment),
+            IconDiskKeys.appIcon(key.copy(suspended = true), versions, environment),
         )
 
         for (variant in variants) assertNotEquals(name, variant)

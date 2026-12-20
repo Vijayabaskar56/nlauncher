@@ -81,6 +81,7 @@ hotSwanCompiler {
         "com.vijayabaskar.nlauncher.online.rates.*",
         "com.vijayabaskar.nlauncher.online.website.*",
         "com.vijayabaskar.nlauncher.online.wikipedia.*",
+        "com.vijayabaskar.nlauncher.online.places.*",
         "com.vijayabaskar.nlauncher.localsearch.*",
         "com.vijayabaskar.nlauncher.contacts.*",
         "com.vijayabaskar.nlauncher.calendar.*",

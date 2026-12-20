@@ -1,0 +1,47 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API (fixture written for NLauncher tests)",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-20T09:00:00Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+    {
+      "type": "way",
+      "id": 5005,
+      "center": { "lat": 51.5121, "lon": -0.1223 },
+      "tags": { "name": "Covent Garden Cafe Market", "amenity": "marketplace" }
+    },
+    {
+      "type": "node",
+      "id": 1001,
+      "lat": 51.5101,
+      "lon": -0.1302,
+      "tags": { "name": "Caffè Nero", "amenity": "cafe", "cuisine": "coffee_shop" }
+    },
+    {
+      "type": "way",
+      "id": 1002,
+      "center": { "lat": 51.51012, "lon": -0.13018 },
+      "tags": { "name": "Caffè Nero", "amenity": "cafe", "building": "yes" }
+    },
+    {
+      "type": "way",
+      "id": 2002,
+      "center": { "lat": 51.5087, "lon": -0.1268 },
+      "tags": { "name": "Café in the Crypt", "name:fr": "Café de la Crypte", "amenity": "cafe" }
+    },
+    {
+      "type": "node",
+      "id": 3003,
+      "lat": 51.5110,
+      "lon": -0.1290,
+      "tags": { "amenity": "cafe" }
+    },
+    {
+      "type": "relation",
+      "id": 4004,
+      "tags": { "name": "Cafe Quarter", "type": "multipolygon" }
+    }
+  ]
+}

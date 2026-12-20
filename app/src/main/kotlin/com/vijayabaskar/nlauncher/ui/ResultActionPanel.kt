@@ -56,6 +56,8 @@ import com.vijayabaskar.nlauncher.commands.Conversion
 import com.vijayabaskar.nlauncher.commands.CurrencyConversion
 import com.vijayabaskar.nlauncher.commands.OpenLink
 import com.vijayabaskar.nlauncher.commands.WebSearch
+import com.vijayabaskar.nlauncher.system.SystemActions
+import com.vijayabaskar.nlauncher.system.placeShareText
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
@@ -125,6 +127,7 @@ fun ResultActionPanel(
                 is WebSearch, is OpenLink -> resultActions(ActionTargetKind.Web)
             }
             is ContactResult -> contactActions(result.contact, isFavorite = isFavorite)
+            is PlaceResult -> placeActions(isFavorite = isFavorite)
             is QuickActionResult, is AccessResult -> resultActions(ActionTargetKind.QuickAction)
             is ProviderResult -> resultActions(ActionTargetKind.Found, isFavorite = isFavorite)
         }
@@ -198,6 +201,17 @@ private fun ActionSheet(
             ResultAction.Call, ResultAction.Message, ResultAction.Email -> {
                 // Run like the row's own buttons: as a quick action, which is never remembered as a pick.
                 (result as? ContactResult)?.let { contact -> contactQuickActionResult(contact.contact, action) }?.let(onOpen)
+                sheetState.requestClose()
+            }
+            ResultAction.Directions, ResultAction.Share -> {
+                (result as? PlaceResult)?.place?.let { place ->
+                    val actions = SystemActions(context)
+                    if (action == ResultAction.Directions) {
+                        actions.directions(place.name, place.latitude, place.longitude)
+                    } else {
+                        actions.share(placeShareText(place.name, place.latitude, place.longitude))
+                    }
+                }
                 sheetState.requestClose()
             }
             ResultAction.AddToHome -> {
@@ -413,6 +427,8 @@ private fun ResultAction.label(): Int = when (this) {
     ResultAction.Call -> R.string.quick_action_call
     ResultAction.Message -> R.string.quick_action_message
     ResultAction.Email -> R.string.quick_action_email
+    ResultAction.Directions -> R.string.action_directions
+    ResultAction.Share -> R.string.quick_action_share
     ResultAction.AddToHome -> R.string.home_add_to_home
     ResultAction.Copy -> R.string.action_copy
     ResultAction.AddToFavourites -> R.string.action_add_favourite
@@ -430,6 +446,8 @@ private fun ResultAction.glyph(): ImageVector = when (this) {
     ResultAction.Call -> V2Glyphs.Phone
     ResultAction.Message -> V2Glyphs.Message
     ResultAction.Email -> V2Glyphs.Mail
+    ResultAction.Directions -> V2Glyphs.Navigation
+    ResultAction.Share -> V2Glyphs.Send
     ResultAction.AddToHome -> ActionGlyphs.Add
     ResultAction.Copy -> ActionGlyphs.Copy
     ResultAction.AddToFavourites -> ActionGlyphs.Favourite

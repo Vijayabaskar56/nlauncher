@@ -3,6 +3,7 @@
     <!-- Action panel -->
     <string name="action_panel_label">Actions for %1$s</string>
     <string name="action_open">Open</string>
+    <string name="action_directions">Directions</string>
     <string name="action_add_favourite">Add to favourites</string>
     <string name="action_remove_favourite">Remove from favourites</string>
     <string name="action_edit_tags">Edit tags</string>

@@ -14,6 +14,10 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.UserHandle
+import android.provider.AlarmClock
+import android.graphics.Typeface
+import androidx.core.content.res.ResourcesCompat
+import com.vijayabaskar.nlauncher.R
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.ContextCompat
@@ -42,6 +46,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.Clock
 import java.time.LocalDate
+import java.time.ZonedDateTime
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -77,11 +83,19 @@ private class CachedIcon(
     val bitmap: Bitmap,
     /** The day of the month a calendar icon shows; null for every other icon. */
     val calendarDay: Int?,
+    /** When a live icon (the clock's, a calendar's) stops being right, in epoch milliseconds; null for others. */
+    val expiresAtMillis: Long? = null,
 ) {
-    val image: ImageBitmap = bitmap.asImageBitmap()
+    val image: ImageBitmap = bitmap.asImageBitmap().also { image ->
+        expiresAtMillis?.let { expiry -> LiveIconExpiry.mark(image, expiry) }
+    }
 
-    fun isCurrentOn(dayOfMonth: Int): Boolean = calendarDay == null || calendarDay == dayOfMonth
+    fun isCurrent(dayOfMonth: Int, nowMillis: Long): Boolean =
+        (calendarDay == null || calendarDay == dayOfMonth) && (expiresAtMillis == null || nowMillis < expiresAtMillis)
 }
+
+/** A freshly drawn app icon, and whether it may be kept on disk: a live clock is right for a minute only. */
+private class RenderedIcon(val bitmap: Bitmap, val calendarDay: Int?, val expiresAtMillis: Long?, val storable: Boolean)
 
 /**
  * The launcher's [IconSource]. Create one per process: it listens for package changes from
@@ -125,6 +139,13 @@ class LauncherIconSource(
             pickerListDirectory = File(appContext.cacheDir, PICKER_LIST_DIRECTORY),
         )
     }
+
+    /** Which packages draw a live clock or calendar; read again after any package change. */
+    @Volatile
+    private var liveApps: LiveIconApps? = null
+
+    /** The calendar icon's day in the launcher's dot font; the system's bold when it cannot load. */
+    private val dayTypeface: Typeface? by lazy { orNullOnFailure { ResourcesCompat.getFont(appContext, R.font.doto) } }
 
     /** APK paths by "package@user serial", read once per package until it changes. */
     private val appVersions = ConcurrentHashMap<String, String>()
@@ -191,12 +212,12 @@ class LauncherIconSource(
         .flowOn(Dispatchers.IO)
 
     override fun cachedIcon(app: InstalledApp, sizePx: Int, style: IconStyle, override: IconRef?): ImageBitmap? =
-        appIcons.get(appIconKey(app, sizePx, style, override))?.takeIf { it.isCurrentOn(today().dayOfMonth) }?.image
+        appIcons.get(appIconKey(app, sizePx, style, override))?.takeIf(::isCurrent)?.image
 
     override suspend fun loadIcon(app: InstalledApp, sizePx: Int, style: IconStyle, override: IconRef?): ImageBitmap? {
         if (sizePx <= 0) return null
         val key = appIconKey(app, sizePx, style, override)
-        appIcons.get(key)?.takeIf { it.isCurrentOn(today().dayOfMonth) }?.let { return it.image }
+        appIcons.get(key)?.takeIf(::isCurrent)?.let { return it.image }
         return sharedLoad(key) { orNullOnFailure { produceAppIcon(app, key) } }?.image
     }
 
@@ -239,6 +260,7 @@ class LauncherIconSource(
         // Order matters: a load that read the old pack either sees the new generation before it
         // caches, or caches first and is swept by removeIf, which runs after the bump.
         packs.invalidate(packageName)
+        liveApps = null
         packVersions.remove(packageName)
         appVersions.keys.removeIf { key -> key.startsWith("$packageName@") }
         packageGeneration.incrementAndGet()
@@ -250,8 +272,10 @@ class LauncherIconSource(
 
     private fun today(): LocalDate = LocalDate.now(clock)
 
+    private fun isCurrent(icon: CachedIcon): Boolean = icon.isCurrent(today().dayOfMonth, clock.millis())
+
     private fun appIconKey(app: InstalledApp, sizePx: Int, style: IconStyle, override: IconRef?) =
-        AppIconKey(app.id, app.component.packageName, sizePx, style, override)
+        AppIconKey(app.id, app.component.packageName, sizePx, style, override, app.suspended)
 
     /**
      * Runs [produce] once for every caller asking for [key] at the same time. The load runs in
@@ -278,17 +302,20 @@ class LauncherIconSource(
 
     private suspend fun produceAppIcon(app: InstalledApp, key: AppIconKey): CachedIcon? {
         val generation = packageGeneration.get()
-        val today = today()
-        val diskName = diskName(app, key)
+        val now = ZonedDateTime.now(clock)
+        val today = now.toLocalDate()
+        val liveKind = liveKindFor(app, key, today)
+        // A live icon changes with the clock, so it is drawn each time rather than read back.
+        val diskName = if (liveKind == null) diskName(app, key) else null
         val stored = diskName?.let(disk::readIcon)?.takeIf { it.calendarDay == null || it.calendarDay == today.dayOfMonth }
         val icon = if (stored != null) {
-            CachedIcon(stored.toBitmap(), stored.calendarDay)
+            CachedIcon(stored.toBitmap(), stored.calendarDay, stored.calendarDay?.let { liveIconExpiry(LiveIconKind.Calendar, now) })
         } else {
-            val (bitmap, calendarDay) = renderAppIcon(app, key, today) ?: return null
-            if (diskName != null && packageGeneration.get() == generation) {
-                bitmap.toStoredIcon(calendarDay)?.let { disk.writeIcon(diskName, it) }
+            val rendered = renderAppIcon(app, key, liveKind, now) ?: return null
+            if (rendered.storable && diskName != null && packageGeneration.get() == generation) {
+                rendered.bitmap.toStoredIcon(rendered.calendarDay)?.let { disk.writeIcon(diskName, it) }
             }
-            CachedIcon(bitmap, calendarDay)
+            CachedIcon(rendered.bitmap, rendered.calendarDay, rendered.expiresAtMillis)
         }
         // Starts the upload to the GPU now, so the first frame that shows the icon does not pay for it.
         icon.bitmap.prepareToDraw()
@@ -331,23 +358,70 @@ class LauncherIconSource(
         return version
     }
 
-    /** The drawn icon and, for a pack's calendar icon, the day it shows. */
-    private suspend fun renderAppIcon(app: InstalledApp, key: AppIconKey, today: LocalDate): Pair<Bitmap, Int?>? {
+    /**
+     * The clock or calendar face [app] gets, or null. Only the app's own icon turns live: the
+     * user's chosen icon and a pack's entry (with its own calendar icons) win.
+     */
+    private suspend fun liveKindFor(app: InstalledApp, key: AppIconKey, today: LocalDate): LiveIconKind? {
+        if (!key.style.settings.liveIcons || key.override != null) return null
+        val apps = liveApps ?: orNullOnFailure { readLiveIconApps() }?.also { read -> liveApps = read } ?: return null
+        val kind = apps.kindOf(app.component.packageName) ?: return null
+        // Only a clock or calendar app pays for loading the pack here; every other icon reads the disk first.
+        val pack = key.style.settings.iconPackPackage?.let { packs.get(it) }
+        val hasPackEntry = pack?.index?.entryFor(app.component.packageName, app.component.className, today) != null
+        return kind.takeUnless { hasPackEntry }
+    }
+
+    private fun readLiveIconApps(): LiveIconApps = liveIconApps(
+        defaultClockPackage = defaultHandler(Intent(AlarmClock.ACTION_SHOW_ALARMS)),
+        defaultCalendarPackage = defaultHandler(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_CALENDAR)),
+    )
+
+    private fun defaultHandler(intent: Intent): String? = orNullOnFailure {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            packageManager.resolveActivity(intent, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()))
+        } else {
+            @Suppress("DEPRECATION") // The flags overload only exists from Android 13.
+            packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+        }?.activityInfo?.packageName
+    }
+
+    /** The drawn icon, the day a calendar icon shows, and when a live one goes stale. */
+    private suspend fun renderAppIcon(app: InstalledApp, key: AppIconKey, liveKind: LiveIconKind?, now: ZonedDateTime): RenderedIcon? {
         val style = key.style
         val sizePx = key.sizePx
         val pack = style.settings.iconPackPackage?.let { packs.get(it) }
-        val entry = pack?.index?.entryFor(app.component.packageName, app.component.className, today)
+        val entry = pack?.index?.entryFor(app.component.packageName, app.component.className, now.toLocalDate())
 
         // A pack drawable can also fail while drawing, so each step is drawn before the next is tried.
-        val drawn = overrideArt(key.override, sizePx, style)?.let { renderOrNull(it, sizePx, style) }
+        val drawn = liveKind?.let { kind -> liveArt(kind, now, style)?.let { renderOrNull(it, sizePx, style) } }
+            ?: overrideArt(key.override, sizePx, style, app.label)?.let { renderOrNull(it, sizePx, style) }
             ?: packArt(app, pack, entry, sizePx, style)?.let { renderOrNull(it, sizePx, style) }
             ?: ownArt(app, pack, sizePx, style)?.let { renderOrNull(it, sizePx, style) }
             ?: return null
         // Badged in the theme's own colours, so the badge follows light and dark like a themed icon.
-        val bitmap = orNullOnFailure {
+        val badged = orNullOnFailure {
             ProfileBadge.draw(drawn, app.profile, plateArgb = style.themedForegroundArgb, glyphArgb = style.themedBackgroundArgb)
         } ?: drawn
-        return bitmap to (entry as? PackEntry.Calendar)?.dayOfMonth
+        val bitmap = if (key.suspended) {
+            orNullOnFailure { SuspendedBadge.draw(badged, plateArgb = style.themedForegroundArgb, glyphArgb = style.themedBackgroundArgb) } ?: badged
+        } else {
+            badged
+        }
+        val calendarDay = (entry as? PackEntry.Calendar)?.dayOfMonth ?: now.dayOfMonth.takeIf { liveKind == LiveIconKind.Calendar }
+        val expiry = when {
+            liveKind != null -> liveIconExpiry(liveKind, now)
+            calendarDay != null -> liveIconExpiry(LiveIconKind.Calendar, now)
+            else -> null
+        }
+        return RenderedIcon(bitmap, calendarDay, expiry, storable = liveKind == null)
+    }
+
+    private fun liveArt(kind: LiveIconKind, now: ZonedDateTime, style: IconStyle): IconArt? = orNullOnFailure {
+        when (kind) {
+            LiveIconKind.Clock -> LiveIconArt.clock(now.toLocalTime(), style)
+            LiveIconKind.Calendar -> LiveIconArt.calendar(calendarFace(now.toLocalDate(), Locale.getDefault()), style, dayTypeface)
+        }
     }
 
     private suspend fun renderOrNull(art: IconArt, sizePx: Int, style: IconStyle): Bitmap? {
@@ -393,17 +467,17 @@ class LauncherIconSource(
         return names
     }
 
-    private suspend fun overrideArt(override: IconRef?, sizePx: Int, style: IconStyle): IconArt? {
+    private suspend fun overrideArt(override: IconRef?, sizePx: Int, style: IconStyle, label: String): IconArt? {
         if (override == null) return null
         val pack = packs.get(override.packPackage) ?: return null
         val drawable = pack.drawable(override.drawableName, sizePx) ?: return null
-        return orNullOnFailure { packDrawableArt(pack, drawable, style) }
+        return orNullOnFailure { packDrawableArt(pack, drawable, style, label, sizePx) }
     }
 
     private fun packArt(app: InstalledApp, pack: LoadedPack?, entry: PackEntry?, sizePx: Int, style: IconStyle): IconArt? {
         if (pack == null) return null
         val entryDrawable = entry?.let { pack.drawable(it.drawableName, sizePx) }
-        if (entryDrawable != null) return orNullOnFailure { packDrawableArt(pack, entryDrawable, style) }
+        if (entryDrawable != null) return orNullOnFailure { packDrawableArt(pack, entryDrawable, style, app.label, sizePx) }
         // A themed pack also maps whole packages to a glyph, which catches activities its appfilter
         // does not name. Those glyphs only make sense tinted, so they apply only to themed icons.
         if (!style.settings.themedIcons) return null
@@ -415,18 +489,23 @@ class LauncherIconSource(
         val icon = orNullOnFailure { ownIcon(app) } ?: return null
         if (style.settings.themedIcons) {
             orNullOnFailure { IconPainter.monochromeArt(icon, style) }?.let { return it }
+            if (style.settings.forceThemedIcons) orNullOnFailure { GeneratedThemedIcon.art(icon, style, app.label, sizePx) }?.let { return it }
         }
         val treatment = pack?.index?.treatment
         if (pack != null && treatment != null && !treatment.isEmpty) {
             orNullOnFailure { treatedArt(app, icon, pack, treatment, sizePx) }?.let { return it }
         }
-        return icon.toArt()
+        return when (val art = icon.toArt()) {
+            is IconArt.Adaptive -> art
+            is IconArt.Legacy -> IconPainter.legacyOnPlate(art.drawable, style.settings.shape, style.settings.legacyIconInset)
+        }
     }
 
-    private fun packDrawableArt(pack: LoadedPack, drawable: Drawable, style: IconStyle): IconArt = when {
+    private fun packDrawableArt(pack: LoadedPack, drawable: Drawable, style: IconStyle, label: String, sizePx: Int): IconArt = when {
         !style.settings.themedIcons -> drawable.toArt()
         pack.index.isThemedPack -> IconPainter.themedPackArt(drawable, style)
-        else -> IconPainter.monochromeArt(drawable, style) ?: drawable.toArt()
+        else -> IconPainter.monochromeArt(drawable, style)
+            ?: if (style.settings.forceThemedIcons) GeneratedThemedIcon.art(drawable, style, label, sizePx) else drawable.toArt()
     }
 
     private fun treatedArt(app: InstalledApp, icon: Drawable, pack: LoadedPack, treatment: IconTreatment, sizePx: Int): IconArt {
