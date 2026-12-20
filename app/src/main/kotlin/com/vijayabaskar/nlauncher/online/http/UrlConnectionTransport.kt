@@ -46,7 +46,14 @@ class UrlConnectionTransport(
             val status = connection.responseCode
             if (status !in 200..299) {
                 val hop = Hop(
-                    response = TransportResponse(status, connection.contentType, ByteArray(0), url, truncated = false),
+                    response = TransportResponse(
+                        status,
+                        connection.contentType,
+                        ByteArray(0),
+                        url,
+                        truncated = false,
+                        headers = connection.lowercaseHeaders(),
+                    ),
                     location = connection.getHeaderField("Location"),
                 )
                 // Its body is never read, so free the connection instead of leaving it open.
@@ -54,10 +61,17 @@ class UrlConnectionTransport(
                 return@disconnectOnCancel hop
             }
             val body = connection.inputStream.use { input -> readCappedBody(input, connection.contentEncoding, request.maxBytes) }
-            Hop(TransportResponse(status, connection.contentType, body.bytes, url, body.truncated), location = null)
+            val response = TransportResponse(status, connection.contentType, body.bytes, url, body.truncated, connection.lowercaseHeaders())
+            Hop(response, location = null)
         }
     }
 }
+
+/** The status line has a null name; it is not a header. */
+private fun HttpURLConnection.lowercaseHeaders(): Map<String, String> = headerFields
+    .filterKeys { name -> name != null }
+    .map { (name, values) -> name.lowercase() to values.joinToString(", ") }
+    .toMap()
 
 /**
  * Runs the blocking [block] and, if the caller is cancelled meanwhile, disconnects so the blocked

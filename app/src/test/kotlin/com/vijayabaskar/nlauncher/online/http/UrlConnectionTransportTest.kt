@@ -40,6 +40,15 @@ class UrlConnectionTransportTest {
             exchange.responseHeaders.add("Location", "/loop")
             exchange.reply(302, ByteArray(0))
         }
+        server.createContext("/dated") { exchange ->
+            exchange.responseHeaders.add("Expires", "Sun, 20 Dec 2026 10:30:00 GMT")
+            exchange.responseHeaders.add("Last-Modified", "Sun, 20 Dec 2026 09:58:00 GMT")
+            exchange.reply(200, "fresh".toByteArray())
+        }
+        server.createContext("/unchanged") { exchange ->
+            exchange.responseHeaders.add("Expires", "Sun, 20 Dec 2026 11:00:00 GMT")
+            exchange.reply(304, ByteArray(0))
+        }
         server.createContext("/missing") { exchange -> exchange.reply(404, "not here".toByteArray()) }
         server.createContext("/slow") { exchange ->
             Thread.sleep(2_000)
@@ -116,5 +125,22 @@ class UrlConnectionTransportTest {
     @Test(expected = SocketTimeoutException::class)
     fun aSlowServerTimesOut() {
         get("/slow", readTimeout = 200)
+    }
+
+    @Test
+    fun reportsResponseHeadersByLowercaseName() {
+        val response = get("/dated")
+
+        assertEquals("Sun, 20 Dec 2026 10:30:00 GMT", response.headers["expires"])
+        assertEquals("Sun, 20 Dec 2026 09:58:00 GMT", response.headers["last-modified"])
+    }
+
+    @Test
+    fun notModifiedComesBackWithItsHeadersAndNoBody() {
+        val response = get("/unchanged")
+
+        assertEquals(304, response.statusCode)
+        assertEquals(0, response.body.size)
+        assertEquals("Sun, 20 Dec 2026 11:00:00 GMT", response.headers["expires"])
     }
 }
