@@ -55,7 +55,6 @@ import com.vijayabaskar.nlauncher.search.RequiredAccess
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
-import com.vijayabaskar.nlauncher.ui.home.clock.DOT_FILL
 import com.vijayabaskar.nlauncher.ui.rememberAccessRequester
 import com.vijayabaskar.nlauncher.ui.settings.WeatherCityDialog
 import com.vijayabaskar.nlauncher.weather.DayForecast
@@ -253,7 +252,6 @@ private fun BlobContent(ready: WeatherWidgetState.Ready, unit: TemperatureUnit, 
         DotMatrix(
             art = WeatherDots.text(temperatureText(displayDegrees(now.temperatureC, unit))),
             lit = colors.text,
-            unlit = colors.dotOff,
             modifier = Modifier.height(diameter * BlobDigitShare),
         )
         if (roomy) {
@@ -285,7 +283,6 @@ private fun StripContent(ready: WeatherWidgetState.Ready, unit: TemperatureUnit)
         DotMatrix(
             art = WeatherDots.text(temperatureText(displayDegrees(report.now.temperatureC, unit))),
             lit = colors.text,
-            unlit = colors.dotOff,
             modifier = Modifier.height(StripDigitHeight),
         )
         Column(modifier = Modifier.weight(1f)) {
@@ -317,15 +314,15 @@ private fun FullContent(
 ) {
     val colors = LauncherTheme.colors
     val report = ready.report
+    val glyphHeight = if (showDays) DaysGlyphHeight else HoursGlyphHeight
     Column(modifier = Modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            DotMatrix(art = WeatherDots.glyph(report.now.symbol.glyph), lit = colors.text, modifier = Modifier.height(HeaderGlyphHeight))
+            DotMatrix(art = WeatherDots.glyph(report.now.symbol.glyph), lit = colors.text, modifier = Modifier.height(glyphHeight))
             Spacer(Modifier.width(HeaderGap))
             DotMatrix(
                 art = WeatherDots.text(temperatureText(displayDegrees(report.now.temperatureC, unit))),
                 lit = colors.text,
-                unlit = colors.dotOff,
-                modifier = Modifier.height(HeaderDigitHeight),
+                modifier = Modifier.height(glyphHeight * DigitToGlyph),
             )
             Spacer(Modifier.width(HeaderGap))
             Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
@@ -333,7 +330,7 @@ private fun FullContent(
                     text = conditionWord(report.now.symbol.condition),
                     style = LauncherTheme.typography.titleStrong,
                     color = colors.text,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.End,
                 )
@@ -438,7 +435,7 @@ private fun MessageContent(state: WeatherWidgetState, layout: WeatherLayout, pla
         if (layout != WeatherLayout.Strip) {
             DotMatrix(
                 art = WeatherDots.glyph(WeatherGlyph.Cloud),
-                lit = colors.dotOff,
+                lit = colors.text3.copy(alpha = MutedGlyphAlpha),
                 modifier = if (blob) Modifier.width(plateSize * BlobMessageGlyphShare) else Modifier.height(HeaderGlyphHeight),
             )
         }
@@ -536,7 +533,7 @@ private fun DotMatrix(art: DotArt, lit: Color, modifier: Modifier = Modifier, un
             .aspectRatio(art.columns.toFloat() / art.rows)
             .drawBehind {
                 val pitch = minOf(size.width / art.columns, size.height / art.rows)
-                val radius = pitch * DOT_FILL / 2f
+                val radius = pitch * WeatherDotFill / 2f
                 val left = (size.width - pitch * art.columns) / 2f
                 val top = (size.height - pitch * art.rows) / 2f
                 for (row in 0 until art.rows) {
@@ -589,24 +586,37 @@ private fun spokenWeather(ready: WeatherWidgetState.Ready, unit: TemperatureUnit
 
 private const val CLOCK_TICK_MS = 60_000L
 
+/**
+ * The share of a cell a dot fills: fuller than the clock's, so a weather glyph reads as one solid
+ * dotted shape, like a display panel's big pictograms, while neighbouring dots still never touch.
+ */
+private const val WeatherDotFill = 0.86f
+
 private val PlatePadding = 16.dp
 private val SmallGap = 4.dp
 private val HeaderGap = 12.dp
 private val HeaderGlyphHeight = 44.dp
-private val HeaderDigitHeight = 34.dp
+private val HoursGlyphHeight = 64.dp
+private val DaysGlyphHeight = 56.dp
+
+/** The temperature's 7 dot rows against the glyph's 11, so both share one dot pitch. */
+private const val DigitToGlyph = 7f / 11f
+private const val MutedGlyphAlpha = 0.6f
 private val SmallGlyphHeight = 16.dp
 private val DayRowGap = 6.dp
 private val DayNameWidth = 44.dp
 private val StripGap = 12.dp
-private val StripGlyphHeight = 32.dp
-private val StripDigitHeight = 24.dp
+private val StripGlyphHeight = 40.dp
+private val StripDigitHeight = StripGlyphHeight * DigitToGlyph
 
 /** Below this the blob drops its condition word and shows the glyph and temperature only. */
 private val BlobWordMinDiameter = 120.dp
 
 /** The part of the circle content may use: the square inside it, with a margin. */
 private const val BlobInnerShare = 0.72f
-private const val BlobGlyphShare = 0.42f
-private const val BlobDigitShare = 0.13f
+private const val BlobGlyphShare = 0.4f
+
+/** The temperature's height at the glyph's dot pitch: 7 rows where the glyph is 15 columns wide. */
+private const val BlobDigitShare = BlobGlyphShare * 7f / 15f
 private const val BlobGapShare = 0.04f
 private const val BlobMessageGlyphShare = 0.26f
