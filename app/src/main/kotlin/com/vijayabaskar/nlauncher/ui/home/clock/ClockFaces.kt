@@ -21,9 +21,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -77,11 +79,23 @@ private val MaxDial = 128.dp
 /** Space between the date line and the figure. */
 private val HeaderGap = 8.dp
 
+/** The alarm bell beside the date. */
+private val AlarmGlyphSize = 12.dp
+
 /** Space between the analog dial and its date. */
 private val DialGap = 18.dp
 
-/** How bright the face stays while Home is being arranged. */
-private const val EditDimAlpha = 0.4f
+/** How bright the face stays while Home is being arranged: a touch back, still easy to read. */
+private const val EditDimAlpha = 0.9f
+
+/** How far a lit dot's halo reaches past the dot, as a share of the dot pitch. */
+private const val DotHaloSpread = 0.24f
+
+/** The bell's halo, past the glyph's own box on each side. */
+private val GlyphHaloSpread = 4.dp
+
+/** The bell's halo at its centre, as a share of the halo colour: a glow, not a plate. */
+private const val GlyphHaloStrength = 0.45f
 
 /** The minimal face's largest time size, in dp. */
 private const val MaxMinimalTime = 88f
@@ -92,7 +106,7 @@ private const val MinorDotAlpha = 0.3f
 /**
  * The Home clock in the chosen [face], fitted into [rowHeight], the height of the header row it
  * sits in, so it never reaches the tiles below and never clips. While Home is arranged
- * ([editFraction] towards 1) the face dims and the date gives way to [editingHeading]; both read
+ * ([editFraction] towards 1) the face dims slightly and keeps its date and alarm; it reads
  * [editFraction] only while drawing, so entering edit mode never recomposes the face.
  */
 @Composable
@@ -101,7 +115,6 @@ fun HomeClockFace(
     model: ClockModel,
     rowHeight: Dp,
     modifier: Modifier = Modifier,
-    editingHeading: String? = null,
     editFraction: () -> Float = { 0f },
 ) {
     val faceModifier = modifier
@@ -115,57 +128,60 @@ fun HomeClockFace(
             compositingStrategy = CompositingStrategy.ModulateAlpha
         }
     when (face) {
-        ClockFace.DotDigital -> DotDigitalFace(model, editingHeading, editFraction, faceModifier)
-        ClockFace.DotAnalog -> DotAnalogFace(model, rowHeight, editingHeading, editFraction, faceModifier)
-        ClockFace.Minimal -> MinimalFace(model, rowHeight, editingHeading, editFraction, faceModifier)
+        ClockFace.DotDigital -> DotDigitalFace(model, faceModifier)
+        ClockFace.DotAnalog -> DotAnalogFace(model, rowHeight, faceModifier)
+        ClockFace.Minimal -> MinimalFace(model, rowHeight, faceModifier)
     }
 }
 
-/** The mono date line with the next alarm, giving way to the editing heading. */
+/** The mono date line's style: medium weight, so its thin strokes keep the ink's contrast. */
+@Composable
+private fun monoDateStyle(): TextStyle = LauncherTheme.typography.section.copy(fontWeight = FontWeight.Medium)
+
+/** The date line with the next alarm, in the wallpaper's secondary ink, haloed like the figure. */
 @Composable
 private fun DateLine(
     model: ClockModel,
-    editingHeading: String?,
-    editFraction: () -> Float,
-    style: TextStyle = LauncherTheme.typography.section,
+    style: TextStyle = monoDateStyle(),
     text: String = model.shortDate,
 ) {
     val ink = LauncherTheme.homeInk
     val density = LocalDensity.current
-    val shadowed = style.copy(shadow = ink.shadow.toShadow(density))
-    Box {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.graphicsLayer {
-                val f = editFraction().coerceIn(0f, 1f)
-                alpha = 1f - f
-                translationY = -f * 4.dp.toPx()
-            },
-        ) {
-            Text(text = text, style = shadowed, color = ink.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            val alarm = model.alarm
-            if (alarm != null) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    V2Icon(V2Glyphs.Bell, 12.dp, ink.ink2)
-                    Text(text = alarm.uppercase(), style = shadowed, color = ink.ink2, maxLines = 1)
-                }
+    val haloed = style.copy(shadow = ink.halo.toShadow(density))
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(text = text, style = haloed, color = ink.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val alarm = model.alarm
+        if (alarm != null) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                HaloedGlyph(V2Glyphs.Bell, AlarmGlyphSize, ink.ink2)
+                Text(text = alarm.uppercase(), style = haloed, color = ink.ink2, maxLines = 1)
             }
         }
-        if (editingHeading != null) {
-            Text(
-                text = editingHeading,
-                style = LauncherTheme.typography.section.copy(shadow = ink.shadow.toShadow(density)),
-                color = ink.ink2,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.graphicsLayer {
-                    val f = editFraction().coerceIn(0f, 1f)
-                    alpha = f
-                    translationY = (1f - f) * 4.dp.toPx()
-                },
+    }
+}
+
+/** A line glyph over a soft disc of the halo colour, so it reads on a patch of its own tone. */
+@Composable
+private fun HaloedGlyph(glyph: ImageVector, size: Dp, tint: Color) {
+    val halo = LauncherTheme.homeInk.halo.color
+    Box(
+        modifier = Modifier.drawBehind {
+            val radius = size.toPx() / 2f + GlyphHaloSpread.toPx()
+            drawCircle(
+                brush = Brush.radialGradient(
+                    0f to halo.copy(alpha = halo.alpha * GlyphHaloStrength),
+                    1f to Color.Transparent,
+                    center = center,
+                    radius = radius,
+                ),
+                radius = radius,
             )
-        }
+        },
+    ) {
+        V2Icon(glyph, size, tint)
     }
 }
 
@@ -174,15 +190,10 @@ private fun DateLine(
  * date line leaves, at a pitch that fits the width too, so it never clips at any time of day.
  */
 @Composable
-private fun DotDigitalFace(
-    model: ClockModel,
-    editingHeading: String?,
-    editFraction: () -> Float,
-    modifier: Modifier,
-) {
+private fun DotDigitalFace(model: ClockModel, modifier: Modifier) {
     StackedFace(
         modifier = modifier,
-        header = { DateLine(model, editingHeading, editFraction) },
+        header = { DateLine(model) },
         figure = { DotFigure(model.time) },
     )
 }
@@ -215,8 +226,9 @@ private fun StackedFace(
 
 /**
  * [time] as round dots: lit dots in the wallpaper ink and, inside each glyph's cells, unlit dots
- * faintly behind them, like a display panel. It sizes itself to the largest pitch its constraints
- * allow (at most [MaxDotPitch]) and draws only inside that size.
+ * faintly behind them, like a display panel. Each lit dot sits on a soft disc of the halo colour,
+ * drawn first so it never covers a neighbouring dot. It sizes itself to the largest pitch its
+ * constraints allow (at most [MaxDotPitch]) and draws only inside that size.
  */
 @Composable
 private fun DotFigure(time: String, modifier: Modifier = Modifier) {
@@ -237,6 +249,21 @@ private fun DotFigure(time: String, modifier: Modifier = Modifier) {
                 if (grid.columns == 0) return@drawBehind
                 val pitch = size.width / grid.columns
                 val radius = pitch * DOT_FILL / 2f
+                val haloRadius = radius + pitch * DotHaloSpread
+                val haloStops = arrayOf(
+                    0f to ink.halo.color,
+                    radius / haloRadius to ink.halo.color.copy(alpha = ink.halo.color.alpha * 0.6f),
+                    1f to Color.Transparent,
+                )
+                for (cell in grid.cells) {
+                    if (!cell.lit) continue
+                    val center = Offset((cell.column + 0.5f) * pitch, (cell.row + 0.5f) * pitch)
+                    drawCircle(
+                        brush = Brush.radialGradient(*haloStops, center = center, radius = haloRadius),
+                        radius = haloRadius,
+                        center = center,
+                    )
+                }
                 for (cell in grid.cells) {
                     if (!cell.lit && !cell.inGlyph) continue
                     drawCircle(
@@ -254,13 +281,7 @@ private fun DotFigure(time: String, modifier: Modifier = Modifier) {
  * theme like the icon circles; the date beside it sits on the wallpaper and takes its ink.
  */
 @Composable
-private fun DotAnalogFace(
-    model: ClockModel,
-    rowHeight: Dp,
-    editingHeading: String?,
-    editFraction: () -> Float,
-    modifier: Modifier,
-) {
+private fun DotAnalogFace(model: ClockModel, rowHeight: Dp, modifier: Modifier) {
     val ink = LauncherTheme.homeInk
     val density = LocalDensity.current
     val typography = LauncherTheme.typography
@@ -274,7 +295,7 @@ private fun DotAnalogFace(
                 style = typography.cardHeader.copy(
                     fontFamily = LauncherFonts.ui,
                     fontWeight = FontWeight.Medium,
-                    shadow = ink.shadow.toShadow(density),
+                    shadow = ink.halo.toShadow(density),
                 ),
                 color = ink.ink,
                 maxLines = 1,
@@ -282,13 +303,13 @@ private fun DotAnalogFace(
             )
             Text(
                 text = model.dayMonth,
-                style = typography.body.copy(fontFamily = LauncherFonts.ui, shadow = ink.shadow.toShadow(density)),
+                style = typography.body.copy(fontFamily = LauncherFonts.ui, shadow = ink.halo.toShadow(density)),
                 color = ink.ink2,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(4.dp))
-            DateLine(model, editingHeading, editFraction, text = model.time)
+            DateLine(model, text = model.time)
         }
     }
 }
@@ -322,13 +343,7 @@ private fun DotDial(hour: Int, minute: Int, modifier: Modifier = Modifier) {
  * the tiles below.
  */
 @Composable
-private fun MinimalFace(
-    model: ClockModel,
-    rowHeight: Dp,
-    editingHeading: String?,
-    editFraction: () -> Float,
-    modifier: Modifier,
-) {
+private fun MinimalFace(model: ClockModel, rowHeight: Dp, modifier: Modifier) {
     val ink = LauncherTheme.homeInk
     val density = LocalDensity.current
     val dateStyle = LauncherTheme.typography.body.copy(fontFamily = LauncherFonts.ui)
@@ -338,13 +353,7 @@ private fun MinimalFace(
     StackedFace(
         modifier = modifier,
         header = {
-            DateLine(
-                model = model,
-                editingHeading = editingHeading,
-                editFraction = editFraction,
-                style = dateStyle,
-                text = "${model.weekday}, ${model.dayMonth}",
-            )
+            DateLine(model = model, style = dateStyle, text = "${model.weekday}, ${model.dayMonth}")
         },
         figure = {
             Text(
@@ -358,7 +367,7 @@ private fun MinimalFace(
                     fontSize = timeSize,
                     lineHeight = timeSize,
                     letterSpacing = (-0.02).em,
-                    shadow = ink.shadow.toShadow(density),
+                    shadow = ink.halo.toShadow(density),
                 ),
             )
         },

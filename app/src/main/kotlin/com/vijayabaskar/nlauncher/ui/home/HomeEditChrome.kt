@@ -2,6 +2,7 @@ package com.vijayabaskar.nlauncher.ui.home
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,10 +18,14 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
@@ -28,6 +33,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2EditBarAction
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2GlassCard
 import com.vijayabaskar.nlauncher.ui.selectionIndication
+import kotlin.math.roundToInt
 
 /** How far edit mode zooms the page out into its card. */
 internal const val EditCardScale = 0.88f
@@ -36,6 +42,9 @@ private val EditCardRadius = 28.dp
 private const val EditCardStrokeAlpha = 0.3f
 private const val EditCardFillAlpha = 0.05f
 private val DockPadding = 6.dp
+
+/** How far the editing heading rises as it fades in. */
+private val HeadingRise = 4.dp
 
 /** The page scale at edit-mode progress [fraction]. */
 internal fun editCardScale(fraction: Float): Float = 1f - (1f - EditCardScale) * fraction.coerceIn(0f, 1f)
@@ -55,6 +64,39 @@ internal fun Modifier.editPageCard(ink: Color, fraction: () -> Float): Modifier 
         cornerRadius = radius,
         style = Stroke(width = V2Spacing.hairline.toPx() / EditCardScale),
     )
+}
+
+/**
+ * "Editing Home · drag to move", in the margin the zoomed-out card leaves above itself, lined up
+ * with the card's grid and faded in by [fraction]. It sits outside the card so the clock inside
+ * keeps its date line, and it shows on every page. [modifier] should fill the page's unscaled box.
+ */
+@Composable
+internal fun HomeEditHeading(text: String, fraction: () -> Float, modifier: Modifier = Modifier) {
+    val ink = LauncherTheme.homeInk
+    val density = LocalDensity.current
+    Box(modifier = modifier) {
+        Text(
+            text = text,
+            style = LauncherTheme.typography.section.copy(shadow = ink.halo.toShadow(density)),
+            color = ink.ink2,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .layout { measurable, constraints ->
+                    val inset = (constraints.maxWidth * (1f - EditCardScale) / 2f + HomeMetrics.padH.toPx() * EditCardScale).roundToInt()
+                    val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0, maxWidth = (constraints.maxWidth - inset * 2).coerceAtLeast(0)))
+                    val margin = constraints.maxHeight * (1f - EditCardScale) / 2f
+                    val top = ((margin - placeable.height) / 2f).roundToInt().coerceAtLeast(0)
+                    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(inset, top) }
+                }
+                .graphicsLayer {
+                    val f = fraction().coerceIn(0f, 1f)
+                    alpha = f
+                    translationY = (1f - f) * HeadingRise.toPx()
+                },
+        )
+    }
 }
 
 /**

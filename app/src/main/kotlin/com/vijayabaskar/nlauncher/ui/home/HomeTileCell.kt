@@ -424,7 +424,7 @@ internal fun HomeTileCell(
                 val onCard = circleSurface == V2AppCircleSurface.OnGlass
                 Text(
                     text = label,
-                    style = if (onCard) typography.iconLabel else typography.iconLabel.copy(shadow = ink.shadow.toShadow(density)),
+                    style = if (onCard) typography.iconLabel else typography.iconLabel.copy(shadow = ink.halo.toShadow(density)),
                     color = if (onCard) LauncherTheme.colors.text2 else ink.ink2,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

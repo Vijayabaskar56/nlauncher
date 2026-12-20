@@ -14,10 +14,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.core.os.ConfigurationCompat
-import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.ClockFace
 import com.vijayabaskar.nlauncher.ui.home.clock.ClockModel
 import com.vijayabaskar.nlauncher.ui.home.clock.HomeClockFace
@@ -91,7 +89,7 @@ fun HomeClock(
 ) {
     val pinned = LocalPinnedClock.current
     if (pinned != null) {
-        HomeClockFace(face, pinned, rowHeight, modifier, stringResource(R.string.home_edit_heading), editFraction)
+        HomeClockFace(face, pinned, rowHeight, modifier, editFraction)
         return
     }
     val context = LocalContext.current
@@ -105,7 +103,6 @@ fun HomeClock(
         model = model,
         rowHeight = rowHeight,
         modifier = modifier,
-        editingHeading = stringResource(R.string.home_edit_heading),
         editFraction = editFraction,
     )
 }

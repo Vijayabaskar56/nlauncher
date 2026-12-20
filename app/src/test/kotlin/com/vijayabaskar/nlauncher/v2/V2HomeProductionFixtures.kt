@@ -226,7 +226,7 @@ private val AnalogClock = WidestClock.copy(time = "10:10", hour = 10, minute = 1
 
 @Composable
 private fun ProductionLauncherFrame(clock: ClockModel, content: @Composable () -> Unit) {
-    val tone = if (LocalLightWallpaper.current) WallpaperTone.Light else WallpaperTone.Dark
+    val tone = fixtureTone(LocalLightWallpaper.current, LocalMixedWallpaper.current)
     CompositionLocalProvider(LocalPinnedClock provides clock) { HomeFrame(tone, content) }
 }
 

@@ -49,6 +49,17 @@ class HomeInkTest {
     }
 
     @Test
+    fun `on a patch of its own tone the halo still sets the ink apart`() {
+        // A mixed wallpaper: the ink was picked for the rest, and the clock lands on this patch.
+        val paleSky = Color(0xFFF0F0F6)
+        val nightBand = Color(0xFF15161C)
+        val dark = homeInkFor(WallpaperTone.Dark)
+        val light = homeInkFor(WallpaperTone.Light)
+        assertTrue(contrastRatio(dark.ink, dark.halo.color.compositeOver(paleSky)) >= MIN_TEXT_CONTRAST)
+        assertTrue(contrastRatio(light.ink, light.halo.color.compositeOver(nightBand)) >= MIN_TEXT_CONTRAST)
+    }
+
+    @Test
     fun `ink never carries the accent red`() {
         for (tone in WallpaperTone.entries) {
             val ink = homeInkFor(tone)

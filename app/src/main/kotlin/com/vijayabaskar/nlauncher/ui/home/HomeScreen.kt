@@ -1148,10 +1148,10 @@ fun HomeScreen(
                         .backdropBlur { homeBackdrop.fraction }
                         .padding(top = HomeMetrics.topBand),
                 ) {
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     Box(
                         modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
+                            .fillMaxSize()
                             .onGloballyPositioned { coordinates ->
                                 // Unscaled bounds: the drag maps them through the edit zoom itself.
                                 val position = coordinates.positionInWindow()
@@ -1273,6 +1273,14 @@ fun HomeScreen(
                                 removalProgress = removals::fraction,
                             )
                         }
+                    }
+                    }
+                    if (editBarShown) {
+                        HomeEditHeading(
+                            text = stringResource(R.string.home_edit_heading),
+                            fraction = { editMotion.fraction },
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     }
                     }
                     Box(
