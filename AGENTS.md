@@ -42,6 +42,15 @@ on a phone; install by serial with
 `adb -s <serial> install -r app/build/outputs/apk/staging/app-staging.apk` (never `installStaging`
 or `installDebug` on a machine with the owner's phone attached).
 
+## Merge check
+
+An orchestrator runs `scripts/merge-check.sh <emulator serial>` after every merge into an
+integration branch, before any worker branches from that head. It runs the gate, installs the debug
+APK by serial, starts the launcher, fails if the crash buffer names our package or the activity is
+not resumed, and prints the path of a Home screenshot; look at it. Merge 552abd9 passed the gate
+and still crashed every launch, and workers had to cherry-pick the fix. The script refuses any
+serial without an `emulator-` prefix.
+
 ## End-to-end tests
 
 `e2e/` holds UI tests written with the `e2e` framework (`@e2e-dev/mobile`, built on
