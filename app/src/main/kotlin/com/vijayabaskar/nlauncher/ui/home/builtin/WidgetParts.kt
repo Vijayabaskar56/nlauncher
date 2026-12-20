@@ -11,7 +11,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,21 +42,43 @@ internal fun WidgetMessage(
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    /** What a short, narrow widget says beside its action, where [title] cannot fit: its own name. */
+    narrowTitle: String = title,
 ) {
     BoxWithConstraints(modifier = modifier) {
         val width = maxWidth
-        val compact = maxHeight < CompactHeight
+        val hasAction = actionLabel != null && onAction != null
+        // Too narrow for any words beside or above an action, at any height.
+        val actionOnly = width < TinyWidth && hasAction
+        val compact = maxHeight < MessageStackHeight || actionOnly
         val padding = if (compact) CompactPlatePadding else PlatePadding
         BuiltinPlate(padding = PaddingValues(padding)) {
             if (compact) {
+                if (actionOnly) {
+                    // Too narrow for any words beside it: the glyph rides on the button.
+                    V2ActionButton(
+                        label = actionLabel.orEmpty(),
+                        onClick = { onAction?.invoke() },
+                        compact = true,
+                        leading = { Icon(glyph, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        modifier = Modifier.align(Alignment.Center).semantics { contentDescription = "$narrowTitle, ${actionLabel.orEmpty()}" },
+                    )
+                    return@BuiltinPlate
+                }
                 Row(modifier = Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
-                    // Narrow and short: the action alone carries it, the glyph steps aside.
-                    val showGlyph = width >= 220.dp || actionLabel == null
-                    if (showGlyph) {
+                    // Narrow and short: the glyph and hint step aside, and the title may wrap,
+                    // or gives way to the widget's name beside an action.
+                    val narrow = width < NarrowWidth
+                    if (!narrow) {
                         WidgetGlyph(glyph)
                         Spacer(Modifier.width(12.dp))
                     }
-                    MessageText(title, hint.takeIf { width >= 200.dp }, Modifier.weight(1f))
+                    MessageText(
+                        title = if (narrow && hasAction) narrowTitle else title,
+                        hint = hint.takeIf { !narrow },
+                        titleLines = if (narrow && !hasAction) 2 else 1,
+                        modifier = Modifier.weight(1f),
+                    )
                     if (actionLabel != null && onAction != null) {
                         Spacer(Modifier.width(8.dp))
                         V2ActionButton(label = actionLabel, onClick = onAction, compact = true)
@@ -62,7 +88,7 @@ internal fun WidgetMessage(
                 Column(modifier = Modifier.fillMaxWidth().align(Alignment.TopStart)) {
                     WidgetGlyph(glyph)
                     Spacer(Modifier.weight(1f))
-                    MessageText(title, hint, Modifier.fillMaxWidth())
+                    MessageText(title, hint, titleLines = 2, modifier = Modifier.fillMaxWidth())
                     if (actionLabel != null && onAction != null) {
                         Spacer(Modifier.height(12.dp))
                         V2ActionButton(label = actionLabel, onClick = onAction, compact = true)
@@ -74,14 +100,14 @@ internal fun WidgetMessage(
 }
 
 @Composable
-private fun MessageText(title: String, hint: String?, modifier: Modifier) {
+private fun MessageText(title: String, hint: String?, titleLines: Int, modifier: Modifier) {
     val colors = LauncherTheme.colors
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
             text = title,
             style = LauncherTheme.typography.titleStrong,
             color = colors.text,
-            maxLines = 1,
+            maxLines = titleLines,
             overflow = TextOverflow.Ellipsis,
         )
         if (hint != null) {
@@ -95,6 +121,12 @@ private fun MessageText(title: String, hint: String?, modifier: Modifier) {
         }
     }
 }
+
+/** A message stacks glyph, text and action only with room for all three. */
+private val MessageStackHeight = 168.dp
+
+/** Narrower than this, a one-row message drops its glyph and hint. */
+private val NarrowWidth = 220.dp
 
 /** Dots across a disc: eleven to a side, the rim and the label lit, the groove and spindle dark. */
 private const val DiscDots = 11

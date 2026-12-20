@@ -37,7 +37,10 @@ import com.vijayabaskar.nlauncher.ui.RowIcons
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 
 /** Below this height a widget lays out as one row: a 1-row span at any grid size. */
-internal val CompactHeight = 120.dp
+internal val CompactHeight = 140.dp
+
+/** Below this width a one-row widget keeps only what reads: no artwork, no side controls. */
+internal val TinyWidth = 150.dp
 
 /** Inside the plate, so text never meets its rounded edge. */
 internal val PlatePadding = 16.dp

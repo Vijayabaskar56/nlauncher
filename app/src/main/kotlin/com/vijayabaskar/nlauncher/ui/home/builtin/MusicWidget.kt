@@ -150,6 +150,7 @@ internal fun MusicWidgetContent(
             hint = stringResource(R.string.builtin_music_access_hint),
             actionLabel = stringResource(R.string.builtin_widget_allow),
             onAction = onAllow,
+            narrowTitle = stringResource(R.string.builtin_widget_music),
             modifier = modifier,
         )
         MusicWidgetState.Idle -> WidgetMessage(
@@ -176,7 +177,13 @@ private fun NowPlayingWidget(track: MusicTrack, onOpen: () -> Unit, onCommand: (
             padding = PaddingValues(padding),
         ) {
             if (compact) {
-                CompactPlayer(track, showArtwork = width >= 220.dp, allControls = width >= 300.dp, onCommand = onCommand)
+                CompactPlayer(
+                    track,
+                    showArtwork = width >= 220.dp,
+                    allControls = width >= 300.dp,
+                    showControls = width >= TinyWidth,
+                    onCommand = onCommand,
+                )
             } else {
                 TallPlayer(track, artworkMax = (height - padding * 2 - ControlRowHeight - 12.dp).coerceIn(48.dp, 120.dp), onCommand = onCommand)
             }
@@ -188,15 +195,24 @@ private val ControlRowHeight = MinTouchTarget
 private val PlayButtonSize = 44.dp
 
 @Composable
-private fun CompactPlayer(track: MusicTrack, showArtwork: Boolean, allControls: Boolean, onCommand: (MediaCommand) -> Unit) {
+private fun CompactPlayer(
+    track: MusicTrack,
+    showArtwork: Boolean,
+    allControls: Boolean,
+    showControls: Boolean,
+    onCommand: (MediaCommand) -> Unit,
+) {
     Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
         if (showArtwork) {
             Artwork(track.artwork, size = 48.dp)
             Spacer(Modifier.width(12.dp))
         }
         TrackText(track, titleLines = 1, modifier = Modifier.weight(1f))
-        Spacer(Modifier.width(4.dp))
-        Controls(track, onCommand, showSkips = allControls)
+        // The tiniest span keeps the words; a tap still opens the player.
+        if (showControls) {
+            Spacer(Modifier.width(4.dp))
+            Controls(track, onCommand, showSkips = allControls)
+        }
     }
 }
 

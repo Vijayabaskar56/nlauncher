@@ -2,7 +2,7 @@ package com.vijayabaskar.nlauncher.ui.home.builtin
 
 import android.text.format.DateFormat
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -67,6 +68,10 @@ private const val MAX_EVENTS = 24
 private val RowHeight = 26.dp
 private val DayHeaderHeight = 26.dp
 private val DateHeaderHeight = 52.dp
+
+/** The plate's top and bottom padding around the list. */
+private val ListChrome = 24.dp
+private const val MIN_LIST_LINES = 3
 
 /** Tall enough for the big date over the list: two rows at any grid size. */
 private val DateHeaderMinHeight = 150.dp
@@ -143,6 +148,7 @@ internal fun CalendarWidgetContent(
             hint = stringResource(R.string.builtin_calendar_access_hint),
             actionLabel = stringResource(R.string.builtin_widget_allow),
             onAction = onAllow,
+            narrowTitle = stringResource(R.string.builtin_widget_calendar),
             modifier = modifier,
         )
         return
@@ -150,7 +156,11 @@ internal fun CalendarWidgetContent(
     val today = format.now.atZone(format.zone).toLocalDate()
     BoxWithConstraints(modifier = modifier) {
         val height = maxHeight
-        val showDate = height >= DateHeaderMinHeight
+        // Too narrow for a time column beside the title: each event takes two lines instead.
+        val stacked = maxWidth < StackedBelowWidth
+        val rowHeight = if (stacked) StackedRowHeight else RowHeight
+        // The big date only while the list below it still holds a day and two events.
+        val showDate = height >= DateHeaderMinHeight && (height - ListChrome - DateHeaderHeight) / rowHeight >= MIN_LIST_LINES
         BuiltinPlate(padding = PaddingValues(start = PlatePadding, end = 8.dp, top = 14.dp, bottom = 10.dp)) {
             Column(modifier = Modifier.fillMaxSize()) {
                 if (showDate) DateHeader(today, format.locale)
@@ -164,9 +174,9 @@ internal fun CalendarWidgetContent(
                         modifier = Modifier.padding(top = 4.dp),
                     )
                     else -> {
-                        val listHeight = height - 24.dp - if (showDate) DateHeaderHeight else 0.dp
-                        val lines = (listHeight / RowHeight).toInt()
-                        Agenda(fitAgenda(days, lines), today, format, onOpen)
+                        val listHeight = height - ListChrome - if (showDate) DateHeaderHeight else 0.dp
+                        val lines = (listHeight / rowHeight).toInt()
+                        Agenda(fitAgenda(days, lines), today, format, stacked, onOpen)
                     }
                 }
             }
@@ -208,7 +218,7 @@ private fun DateHeader(today: LocalDate, locale: Locale) {
 }
 
 @Composable
-private fun Agenda(days: List<AgendaDay>, today: LocalDate, format: AgendaFormat, onOpen: (CalendarEvent) -> Unit) {
+private fun Agenda(days: List<AgendaDay>, today: LocalDate, format: AgendaFormat, stacked: Boolean, onOpen: (CalendarEvent) -> Unit) {
     Column(modifier = Modifier.fillMaxWidth()) {
         days.forEach { day ->
             key(day.date) {
@@ -227,7 +237,7 @@ private fun Agenda(days: List<AgendaDay>, today: LocalDate, format: AgendaFormat
                 )
                 day.events.forEach { event ->
                     key(event.eventId, event.begin) {
-                        EventRow(event, dayLabel, format, onOpen)
+                        EventRow(event, dayLabel, format, stacked, onOpen)
                     }
                 }
             }
@@ -243,7 +253,7 @@ private fun dayLabel(date: LocalDate, today: LocalDate, locale: Locale): String 
 }
 
 @Composable
-private fun EventRow(event: CalendarEvent, dayLabel: String, format: AgendaFormat, onOpen: (CalendarEvent) -> Unit) {
+private fun EventRow(event: CalendarEvent, dayLabel: String, format: AgendaFormat, stacked: Boolean, onOpen: (CalendarEvent) -> Unit) {
     val colors = LauncherTheme.colors
     val time = if (event.isAllDay) {
         stringResource(R.string.builtin_calendar_all_day)
@@ -252,31 +262,35 @@ private fun EventRow(event: CalendarEvent, dayLabel: String, format: AgendaForma
     }
     val title = event.title.ifBlank { stringResource(R.string.builtin_calendar_untitled) }
     val spoken = stringResource(R.string.builtin_calendar_event_spoken, title, "$dayLabel $time")
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(RowHeight)
-            .clip(LauncherTheme.shapes.hint)
-            .clickable(role = Role.Button) { onOpen(event) }
-            .clearAndSetSemantics {
-                contentDescription = spoken
-                role = Role.Button
-                onClick {
-                    onOpen(event)
-                    true
-                }
-            },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(modifier = Modifier.width(TimeColumnWidth)) {
-            Text(
-                text = time,
-                style = LauncherTheme.typography.data,
-                color = colors.text2,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+    val rowModifier = Modifier
+        .fillMaxWidth()
+        .height(if (stacked) StackedRowHeight else RowHeight)
+        .clip(LauncherTheme.shapes.hint)
+        .clickable(role = Role.Button) { onOpen(event) }
+        .clearAndSetSemantics {
+            contentDescription = spoken
+            role = Role.Button
+            onClick {
+                onOpen(event)
+                true
+            }
         }
+    if (stacked) {
+        Column(modifier = rowModifier, verticalArrangement = Arrangement.Center) {
+            Text(text = title, style = LauncherTheme.typography.body, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(text = time, style = LauncherTheme.typography.data, color = colors.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        return
+    }
+    Row(modifier = rowModifier, verticalAlignment = Alignment.CenterVertically) {
+        // A minimum, not a width: "10:00 AM" and "All day" grow it rather than run into the title.
+        Text(
+            text = time,
+            style = LauncherTheme.typography.data,
+            color = colors.text2,
+            maxLines = 1,
+            modifier = Modifier.widthIn(min = if (format.is24Hour) TimeColumn24Hour else TimeColumn12Hour).padding(end = 8.dp),
+        )
         Text(
             text = title,
             style = LauncherTheme.typography.body,
@@ -288,5 +302,10 @@ private fun EventRow(event: CalendarEvent, dayLabel: String, format: AgendaForma
     }
 }
 
-/** Fits "12:45 PM" and "All day" in the mono face. */
-private val TimeColumnWidth = 64.dp
+/** Below this a 64 dp time column would leave the title a few letters. */
+private val StackedBelowWidth = 180.dp
+private val StackedRowHeight = 42.dp
+
+/** Lines the titles up under a day: "23:45" or "12:45 PM" in the mono face, with its gap. */
+private val TimeColumn24Hour = 56.dp
+private val TimeColumn12Hour = 80.dp

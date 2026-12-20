@@ -36,8 +36,9 @@ import com.vijayabaskar.nlauncher.ui.RowIcons
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 
-/** The narrowest a favourite may be: its icon and a short label. */
-private val MinItemWidth = 68.dp
+/** The narrowest a favourite may be: its icon and a short label, or its icon alone. */
+private val MinLabelledWidth = 68.dp
+private val MinBareWidth = 48.dp
 
 /** A favourite with its label under the icon; shorter rows drop the labels. */
 private val LabelledItemHeight = 74.dp
@@ -87,9 +88,9 @@ internal fun FavoritesWidgetContent(
         val padding = if (maxHeight < CompactHeight) 6.dp else 10.dp
         val innerWidth = maxWidth - padding * 2
         val innerHeight = maxHeight - padding * 2
-        val columns = (innerWidth / MinItemWidth).toInt().coerceAtLeast(1)
         val labelledRows = (innerHeight / LabelledItemHeight).toInt()
         val showLabels = labelledRows >= 1
+        val columns = (innerWidth / if (showLabels) MinLabelledWidth else MinBareWidth).toInt().coerceAtLeast(1)
         val gridRows = if (showLabels) labelledRows else (innerHeight / BareItemHeight).toInt().coerceAtLeast(1)
         val itemHeight = innerHeight / gridRows
         val iconSize = minOf(MaxIconSize, itemHeight - if (showLabels) 26.dp else 8.dp, innerWidth / columns - 12.dp)
