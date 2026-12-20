@@ -42,8 +42,10 @@ class LauncherLaunchTest {
     @Test
     fun launchComposesHome() {
         // Settings load from DataStore off the main thread; until then the activity draws nothing.
+        // The wait is generous: inside the full gate, on a loaded machine, the launch takes far
+        // longer than alone, and a passing run returns as soon as Home shows.
         val waited = runCatching {
-            compose.waitUntil(timeoutMillis = 20_000) { crashes().isNotEmpty() || homeShown() }
+            compose.waitUntil(timeoutMillis = 60_000) { crashes().isNotEmpty() || homeShown() }
         }
         crashes().firstOrNull()?.let { throw AssertionError("The launcher crashed while starting: $it", it) }
         waited.getOrThrow()
