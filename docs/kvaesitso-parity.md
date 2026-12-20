@@ -983,3 +983,22 @@ Open:
   keyboard is not brought back after the filter sheet.
 - Skipped: Hide status bar on Home. It changes Home's insets (the clock and page 0's top rows move up),
   which needs a device to check, and this batch had none. It stays P2 in the table.
+
+## Status for the owner's review (paused)
+
+Paused at the owner's request after the last four workers finished. Branch `t3/kvaesitso-parity`, head after this
+commit; nothing pushed or merged to `main`.
+
+- Done: Phase 2 bug fixes; Batches 1–9, 11 and 12; theme retune; Home redesign and two polish rounds; Search lazy lists,
+  ranking, blur and two performance rounds.
+- Last checks: the gate passes. In the final smoke run, 4 Home tests failed on e2e engine errors ("Invalid daemon response",
+  "helper could not launch"); the app itself launched and drew Home correctly on the same emulator. The full suite has
+  not run yet.
+- Open:
+  - Typing is still over budget at 120 Hz (compiled: 19–29% janky frames).
+  - The currency answer can sit half below the fold when the rates arrive late.
+  - Places is untested against a live server, and the public Overpass server discourages app use.
+  - Search is always drawn dark.
+  - The "Private app" badge is unchecked and needs the private space unlocked.
+- Skipped by the owner: further widget work (Notes widget, widgets on the Search page). Out of scope (P3): see Batch 13.
+- For the owner to decide: ContentCapture (about 2 ms per frame) and the Overpass fair-use risk.
