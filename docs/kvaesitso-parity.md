@@ -192,13 +192,13 @@ move. Write our own code and draw our own assets.
 | Feature | Kvaesitso | NLauncher today | Android API / permission needed | Priority | Notes |
 |---|---|---|---|---|---|
 | Third-party app widgets | Yes | Have: `widgets/WidgetHost.kt`, `widgets/WidgetAdder.kt` | `AppWidgetHost`, `BIND_APPWIDGET` | - | |
-| Widget resize | Yes | Partial: app widgets resize, `ui/home/DragRules.kt` `ResizeRules`, `ui/home/HomeChrome.kt` resize handle; built-in widgets do not exist yet | `AppWidgetHostView.updateAppWidgetSize` | P0 | Built-in widgets must share it. Check against user bug reports. |
+| Widget resize | Yes | Have: app and built-in widgets share `ui/home/WidgetItems.kt` `WidgetResizeOverlay`; built-ins keep their kind's spans (`homegrid/BuiltinWidgetSpecs.kt`) | `AppWidgetHostView.updateAppWidgetSize` | P0 | Built-in widgets must share it. Check against user bug reports. |
 | Widget panel | Yes: up to four scrolling widget screens, each opened by a gesture, with an edit button | Missing; widgets live on the Home grid pages | none | P1 | Could be a page outside the grid holding a column of widgets. |
 | Widget configure and reconfigure | Yes | Partial: configure on add, `widgets/WidgetAdder.kt` | `AppWidgetHost.startAppWidgetConfigureActivityForResult` | P1 | Reconfigure from the widget menu. |
 | Weather widget | Yes, compact mode, several providers | Missing | `INTERNET`, location; MET Norway API (no key, needs User-Agent) | P0 | Manual location or coarse location. |
-| Music widget | Yes, player chooser, app allow list | Partial: media card on page 0, `ui/home/MediaCard.kt`, `notifications/MediaTracker.kt` | `MediaSessionManager`, notification access | P0 | Make it a placeable, resizable widget; add allow list. |
-| Calendar widget | Yes, next 7 days, hide all-day | Missing | `CalendarContract.Instances`, `READ_CALENDAR` | P0 | Shares the calendar reader with search. |
-| Favourites widget | Yes | Missing | none | P0 | Uses the favourites list. |
+| Music widget | Yes, player chooser, app allow list | Have: `ui/home/builtin/MusicWidget.kt`, beside the page-0 media card; no allow list yet | `MediaSessionManager`, notification access | P0 | Make it a placeable, resizable widget; add allow list. |
+| Calendar widget | Yes, next 7 days, hide all-day | Have: `ui/home/builtin/CalendarWidget.kt`, next 7 days; no all-day switch yet | `CalendarContract.Instances`, `READ_CALENDAR` | P0 | Shares the calendar reader with search. |
+| Favourites widget | Yes | Have: `ui/home/builtin/FavoritesWidget.kt` | none | P0 | Uses the favourites list. |
 | Notes widget | Yes, Markdown, file linking, export | Missing | Storage Access Framework for linking | P1 | Start with plain notes; linking later. |
 | Clock styles | Yes, several faces and a compact layout | Partial: one clock, `ui/home/HomeClock.kt` | none | P1 | Dot-matrix faces fit the style. |
 | Clock parts: date, alarm, battery, media, favourites | Yes | Partial: date only | `AlarmManager.getNextAlarmClock`, battery broadcast | P1 | |
@@ -585,3 +585,49 @@ Phase 2 checks on the vijay emulator (`/tmp/nl-verify-p2/`): 13 of 14 checks pas
 - Home carries no red: the folder's cursor and Done follow the text ink, and the search pill's
   mark has a grey centre on Home (`V2AskPill.markCentre`). Red stays for destructive and error
   states.
+
+### Built-in widgets (Batch 6)
+
+- A built-in kind declares its minimum, default and largest span in `homegrid/BuiltinWidgetSpecs.kt`
+  (plain Kotlin, JVM tests). Every minimum fits the smallest page: 3 columns, and page 0 of a 4-row
+  grid below the clock and media rows. Music 2×1 / 4×2 / 6×3, Calendar 2×2 / 4×2 / 6×5,
+  Favourites 2×1 / 4×1 / 6×4, Weather 2×1 / 2×2 / 4×3. Notes is stored but not offered; a placed
+  Notes widget, or a kind from a newer build, draws "Needs a newer NLauncher" and can be moved,
+  resized within the grid and removed.
+- Built-ins go through the same grid rules and gestures as app widgets. `HomeGrid.addingBuiltin`
+  takes the default span where it fits, shrinks toward the minimum on each page before trying the
+  next, and opens a new page at the default when none has room. `resizingWidget` clamps a built-in
+  to its kind's spans. A built-in's id means nothing outside the launcher, so Undo brings one back
+  under a new id when another built-in took its id meanwhile (`restoringWidget`).
+- `WidgetHost` ignores negative ids at every entry point, so a built-in never reaches
+  `AppWidgetHost` or `AppWidgetManager`. The drag, menu and removal code is unchanged apart from a
+  label lookup and the lifted copy's bitmap, which a built-in records itself when a long press arms it.
+- Each widget picks its layout from its measured size, never its span count, so it reads on the 3-
+  and the 6-column grid alike. Under 140 dp tall it is one row; under 150 dp wide it keeps only the
+  words, or only an icon-and-Allow button. Nothing inside a widget scrolls, so no swipe meant for
+  Home or the pager is taken.
+- The page-0 media card stays. The Music widget is a placeable, resizable alternative. Superseding
+  the card would change `headerRows` and re-lay page 0 under every user's items; anyone who prefers
+  the widget turns the card off in Settings → Home screen.
+- Music without notification access opens the system's access page: that access is a special
+  setting, not a runtime permission, so `rememberAccessRequester` cannot ask for it. Calendar
+  without access uses the same Allow flow as Search. The progress line is worked out from the
+  session's last position and speed (`notifications/MediaProgress.kt`) and moves once a second only
+  while a track plays.
+- The calendar widget lists the next 7 days, read again every 5 minutes and when Home resumes.
+  Event colours are not drawn: monochrome, and no red outside errors.
+- The Favourites widget shows any kind of result in the tag manager's order, hidden ones left out,
+  as many as fit at a readable size. The marked items are looked up only while a Favourites
+  widget is composed.
+- Backup: a built-in stores only its kind and cells in `PlacedWidget`, inside the DataStore document
+  under `files/datastore/`. That is no personal data, so it stays in the cloud backup and the backup
+  rules are unchanged; a restore never counts a built-in as lost.
+- Picker redesign (owner: the add flow "feels weird"): one opaque sheet that closes with a pull
+  down. Page chips under the title replace the page dialog; the page Home showed is chosen, page 1
+  from Settings. Built-in widgets come first as cards with a live preview, a line on what each shows,
+  its size and a plus; one tap adds it. App widgets follow, folded under each app (one open at a
+  time) so the list stays short, each as the same card with the provider's preview. A preview draws
+  but never takes a touch: the card is one button. Music and Calendar previews show invented
+  content; Favourites shows the user's own; Weather draws its own widget.
+- Built-in widget and picker strings live in `res/values/strings_builtin_widgets.xml`, not the
+  shared `strings.xml`.
