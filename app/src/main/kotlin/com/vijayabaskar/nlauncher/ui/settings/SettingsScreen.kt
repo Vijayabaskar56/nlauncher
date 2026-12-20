@@ -118,6 +118,16 @@ private val SettingsPage.depth: Int
     }
 
 /**
+ * The page an AnimatedContent slot draws, with the editor's palette and role carried on it.
+ * An outgoing editor keeps rendering its last content while the ids that opened it are cleared.
+ */
+private data class SettingsPageTarget(
+    val page: SettingsPage,
+    val palette: CustomPalette? = null,
+    val role: PaletteRole? = null,
+)
+
+/**
  * Every launcher setting. It shows [settings] and reports each change through [onSettingsChange];
  * hosted inside `NLauncherTheme(settings.theme)`, each change restyles this screen at once. Each
  * settings section has its own v2 page; Back goes up a level, and from the top calls [onBack].
@@ -187,6 +197,7 @@ fun SettingsScreen(
         editedPalette != null -> SettingsPage.PaletteEditor
         else -> selectedPage ?: rootPage.value
     }
+    val pageTarget = SettingsPageTarget(page = page, palette = editedPalette, role = editedRole)
 
     fun goUp() {
         when {
@@ -311,13 +322,14 @@ fun SettingsScreen(
         val animationsDisabled = rememberAnimationsDisabled()
         val slideOffsetPx = with(LocalDensity.current) { 28.dp.roundToPx() }
         AnimatedContent(
-            targetState = page,
+            targetState = pageTarget,
             modifier = pageModifier.fillMaxSize(),
+            contentKey = { target -> target.page },
             transitionSpec = {
                 if (animationsDisabled) {
                     (EnterTransition.None togetherWith ExitTransition.None).using(null)
                 } else {
-                    val forward = targetState.depth >= initialState.depth
+                    val forward = targetState.page.depth >= initialState.page.depth
                     val enter = fadeIn(V2SurfaceSpecs.enter(animationsDisabled = false)) +
                         slideInVertically(V2SurfaceSpecs.slide(animationsDisabled = false)) {
                             if (forward) slideOffsetPx else -slideOffsetPx
@@ -330,12 +342,12 @@ fun SettingsScreen(
                 }
             },
             label = "settingsPage",
-        ) { page ->
-        val enterGroup = remember(page) { V2ListEnterGroup() }
+        ) { target ->
+        val enterGroup = remember(target.page) { V2ListEnterGroup() }
         androidx.compose.runtime.CompositionLocalProvider(
             LocalV2ListEnterGroup provides enterGroup,
         ) {
-        when (page) {
+        when (target.page) {
             SettingsPage.Main -> SettingsMainPage(
                 summary = mainSummary,
                 hiddenAppCount = hiddenApps.count,
@@ -442,7 +454,7 @@ fun SettingsScreen(
                 onBack = ::goUp,
                 modifier = Modifier.fillMaxSize(),
             )
-            SettingsPage.PaletteEditor -> editedPalette?.let { palette ->
+            SettingsPage.PaletteEditor -> target.palette?.let { palette ->
                 SettingsDetailPage(
                     title = palette.name,
                     onBack = ::goUp,
@@ -463,9 +475,9 @@ fun SettingsScreen(
                     )
                 }
             }
-            SettingsPage.ColorEditor -> if (editedPalette != null && editedRole != null) {
-                val palette = editedPalette
-                val role = editedRole
+            SettingsPage.ColorEditor -> if (target.palette != null && target.role != null) {
+                val palette = target.palette
+                val role = target.role
                 SettingsDetailPage(
                     title = paletteRoleName(role),
                     onBack = ::goUp,
