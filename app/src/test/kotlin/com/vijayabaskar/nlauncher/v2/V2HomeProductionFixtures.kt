@@ -41,13 +41,22 @@ import com.vijayabaskar.nlauncher.settings.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.settings.TileKind
 import com.vijayabaskar.nlauncher.settings.ClockFace
+import com.vijayabaskar.nlauncher.pinning.PinConfirmSheet
+import com.vijayabaskar.nlauncher.pinning.PinKind
+import com.vijayabaskar.nlauncher.pinning.PinOffer
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.LocalV2Backdrop
+import com.vijayabaskar.nlauncher.theme.NLauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Surface
+import com.vijayabaskar.nlauncher.theme.backdropBlur
+import com.vijayabaskar.nlauncher.theme.rememberV2BackdropState
 import com.vijayabaskar.nlauncher.theme.NLauncherHomeTheme
 import com.vijayabaskar.nlauncher.theme.WallpaperTone
 import com.vijayabaskar.nlauncher.ui.Surface
 import com.vijayabaskar.nlauncher.ui.components.V2GestureBar
 import com.vijayabaskar.nlauncher.ui.components.V2StatusBar
 import com.vijayabaskar.nlauncher.ui.home.HomeIcons
+import com.vijayabaskar.nlauncher.ui.home.HomeNotices
 import com.vijayabaskar.nlauncher.ui.home.HomeScreen
 import com.vijayabaskar.nlauncher.ui.home.LocalPinnedClock
 import com.vijayabaskar.nlauncher.ui.home.clock.ClockModel
@@ -252,6 +261,7 @@ internal fun ProductionHome(
     layout: HomeLayout = ProductionLayout,
     clockFace: ClockFace = ClockFace.DotDigital,
     onHomeChanged: ((HomeSettings) -> Unit)? = null,
+    notices: HomeNotices? = null,
 ) {
     var home by remember(widgets, layout, clockFace) { mutableStateOf(productionHome(widgets, layout).copy(clockFace = clockFace)) }
     val pinnedClock = if (clockFace == ClockFace.DotAnalog) AnalogClock else WidestClock
@@ -287,8 +297,42 @@ internal fun ProductionHome(
             onAddWidget = {},
             onOpenSettings = {},
             onDeleteWidget = {},
+            notices = notices,
             modifier = Modifier.fillMaxSize(),
         )
+    }
+}
+
+/** The shipped Home just after a shortcut was pinned: "Added to Home" in the Undo pill's place. */
+@Composable
+fun ProductionHomeNoticeFixture() {
+    val notices = remember { HomeNotices().apply { show("Added to Home") } }
+    ProductionHome(notices = notices)
+}
+
+/**
+ * The pin request's confirm sheet over the shipped Home, put together as the activity does: Home
+ * in a layer that blurs while the sheet covers it, the sheet in the page theme beside it.
+ */
+@Composable
+fun ProductionPinSheetFixture() {
+    val backdrop = rememberV2BackdropState()
+    Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().backdropBlur { backdrop.fraction }) { ProductionHome() }
+        CompositionLocalProvider(LocalV2Backdrop provides backdrop) {
+            NLauncherTheme(ThemeSettings(mode = LocalFixtureThemeMode.current), surface = V2Surface.Page) {
+                PinConfirmSheet(
+                    offer = PinOffer(
+                        kind = PinKind.Shortcut,
+                        label = "phos - Google Search",
+                        appLabel = "Chrome Beta",
+                        icon = null,
+                    ),
+                    onAdd = {},
+                    onDismiss = {},
+                )
+            }
+        }
     }
 }
 

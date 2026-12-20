@@ -610,10 +610,37 @@ Passed on the phone:
 
 Open:
 - Online rows from an older query stay on screen ("clock" still showed the "Currency pair" article). The Search integration worker has this.
-- Edit mode dims the clock to about 40% and hides the date and alarm line. Keep the clock at full readability, slightly dimmed at most, and keep the date line.
-- "Added to Home" is a system toast that covers the dock's search pill. Use our own pill, placed like the Undo pill.
-- The pin sheet's scrim turns the clock a muddy grey, and its title is much larger than the item name. Tone both down.
-- The Dot face's date line is low-contrast grey at about 14 sp. Raise its contrast.
+- The "Private app" badge hasn't been checked with the private space unlocked; that needs the owner.
+
+### Home QA polish (round 2)
+
+- Edit mode dims the clock to 90%, not 40%, and keeps its date and alarm line on every face. The
+  "Editing Home · drag to move" heading moved out of the clock into the margin the 0.88 zoom
+  leaves above the card (`HomeEditHeading`), so it shows on every page.
+- Home's notices use our own pill, not a system toast: `HomeNotices`, owned by the activity, feeds
+  the pill the Undo message uses (`HomeMessagePill`), and Undo wins the slot while it is open. It
+  carries the pin results ("Added to Home", "No room on Home", "The app withdrew its request") and
+  Home's own failures (app info, uninstall, no room for a widget). Over Search or Settings, where
+  Home's pill is out of sight, the same messages stay toasts. Toasts from `SystemActions` and
+  `LauncherViewModel` (shade unavailable, app unavailable) are unchanged: both are shared with
+  Search.
+- The message pill, Undo included, sits over the page dots in and out of edit mode, so it never
+  covers the clock, its date or the dock's search pill. It may cover the grid's lowest edge for its
+  few seconds.
+- The pin sheet blurs whatever it opens over (the activity wraps Home, Search and Settings in one
+  backdrop) and dims with `colors.scrim`, an even dark tint in both themes; the glass scrim left the
+  clock a half-dimmed grey and washed it white in the light theme. `V2BottomSheet` takes a `scrim`
+  for this. Its question is a small mono label and the item name leads in `titleStrong`.
+- The Dot face's date line already used the secondary ink (`ink2`); its thin 11 sp mono strokes
+  read grey. It is medium weight now, and the bell beside it has a halo.
+- Mixed wallpapers: Home still picks one ink from `WallpaperColors`. Per-region colours
+  (`addOnColorsChangedListener` with regions, `getWallpaperColors` for a rect) are hidden API, not
+  in the public `android.jar` (checked against 37.1), so a third-party launcher cannot use them;
+  the wallpaper bitmap needs storage permission. Instead `HomeInk.halo` (it replaced `shadow`) is a
+  tight glow of the opposite tone, 2 dp, 60% black or 65% white, under every loose text, each lit
+  clock dot (a radial disc 0.24 pitch past the dot) and the bell. It is invisible on the tone the
+  ink was picked for and outlines the ink on the other. Screenshot fixtures have two mixed
+  wallpapers (`MixedWallpaper`) and a 3x clock sheet (`HomeClockScreenshotTest`).
 - The "Private app" badge hasn't been checked with the private space unlocked; that needs the owner.
 ### Weather (Batch 6)
 

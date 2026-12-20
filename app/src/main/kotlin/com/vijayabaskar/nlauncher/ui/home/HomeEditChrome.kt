@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -78,7 +79,8 @@ internal fun HomeEditHeading(text: String, fraction: () -> Float, modifier: Modi
     Box(modifier = modifier) {
         Text(
             text = text,
-            style = LauncherTheme.typography.section.copy(shadow = ink.halo.toShadow(density)),
+            // Medium like the clock's date line, so the thin mono strokes keep the ink's contrast.
+            style = LauncherTheme.typography.section.copy(fontWeight = FontWeight.Medium, shadow = ink.halo.toShadow(density)),
             color = ink.ink2,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
