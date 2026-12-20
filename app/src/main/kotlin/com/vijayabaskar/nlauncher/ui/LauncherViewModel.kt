@@ -37,6 +37,8 @@ import com.vijayabaskar.nlauncher.icons.IconPack
 import com.vijayabaskar.nlauncher.icons.IconStyle
 import com.vijayabaskar.nlauncher.icons.LauncherIconSource
 import com.vijayabaskar.nlauncher.search.ProviderRequest
+import com.vijayabaskar.nlauncher.search.ResultFilter
+import com.vijayabaskar.nlauncher.search.SearchFilters
 import com.vijayabaskar.nlauncher.search.ResultKey
 import com.vijayabaskar.nlauncher.search.ResultKind
 import com.vijayabaskar.nlauncher.search.ProviderState
@@ -209,6 +211,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     var query by mutableStateOf("")
         private set
+
+    /** What this Search session shows; back to the default filters each time Search opens or closes. */
+    var searchFilters by mutableStateOf(SearchFilters.fromDefaults(emptySet()))
+        private set
+
+    private val filters = snapshotFlow { searchFilters }
+
+    private val showHidden = snapshotFlow { searchFilters.showHidden }.distinctUntilChanged()
 
     /** The surface showing under Settings. Starts on Home, with no search field or keyboard. */
     var surface by mutableStateOf(Surface.Home)
@@ -384,6 +394,33 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     /**
+     * What the Search field can find: [candidates], plus hidden apps and results while the eye shows
+     * them. Apart from [candidates], so the eye never reaches the tag picker. A locked private
+     * space's apps are not in [allApps], so the eye cannot show them.
+     */
+    private val searchFieldCandidates =
+        combine(
+            combine(allApps, hiddenApps, showHidden) { all, hidden, show -> Triple(all, hidden, show) },
+            shortcuts,
+            marks,
+            liveMarked,
+            profilesHiddenFromSearch,
+        ) { (all, hidden, show), available, currentMarks, live, hiddenKinds ->
+            val searchable = all.filter { app -> (show || app.id !in hidden) && ProfileRules.isSearchable(app.profile, hiddenKinds) }
+            val shownMarks = if (show) currentMarks.copy(hiddenResults = emptySet()) else currentMarks
+            searchCandidates(searchable, available.filter { shortcut -> ProfileRules.isSearchable(shortcut.profile, hiddenKinds) }, shownMarks, live)
+        }
+
+    /** Every hidden app and result the eye shows on the browse view, hidden apps first. */
+    private val hiddenRows =
+        combine(allApps, hiddenApps, profilesHiddenFromSearch, marks, markedResults) { all, hidden, hiddenKinds, currentMarks, lookup ->
+            val hiddenAppRows = all
+                .filter { app -> app.id in hidden && ProfileRules.isSearchable(app.profile, hiddenKinds) }
+                .map(::AppResult)
+            (hiddenAppRows + lookup.resolveAll(currentMarks.hiddenResults)).distinctBy(LauncherResult::id)
+        }
+
+    /**
      * The shortcuts pinned to Home, by the tile id that names them; null until first read, so
      * their tiles wait rather than vanish at launch. None from a locked private space.
      */
@@ -445,15 +482,18 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val baseSections =
         combine(
             browseSections.filterNotNull(),
-            candidates,
+            searchFieldCandidates,
             usage.filterNotNull(),
             combine(searchPreferences, snapshotFlow { query }, ratesInUse) { preferences, currentQuery, rates ->
                 Triple(preferences, currentQuery, rates)
             },
-        ) { browse, searchable, history, preferencesQueryAndRates ->
+            combine(showHidden, hiddenRows) { show, rows -> if (show) rows else emptyList() },
+        ) { browse, searchable, history, preferencesQueryAndRates, shownHidden ->
             val (preferences, currentQuery, rates) = preferencesQueryAndRates
             if (currentQuery.isBlank()) {
-                QuerySections(currentQuery, browse)
+                // The eye's hidden items lead the browse view, where the user looks after turning it on.
+                val hiddenSection = listOf(ResultSection(ResultSectionKind.Hidden, shownHidden)).filter { section -> section.results.isNotEmpty() }
+                QuerySections(currentQuery, hiddenSection + browse)
             } else {
                 val historyInUse = effectiveUsage(history, preferences.learnFromUsage)
                 QuerySections(currentQuery, matchSections(searchable, historyInUse, currentQuery, preferences, rates))
@@ -462,8 +502,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** What the ready providers found for the current query; a keystroke cancels searches still running. */
     private val providerFindings = providerAnswers(
-        combine(snapshotFlow { query }, providerStates) { currentQuery, states ->
-            ProviderRequest(currentQuery, providers.filter { provider -> states[provider.id] == ProviderState.Ready })
+        combine(snapshotFlow { query }, providerStates, filters) { currentQuery, states, currentFilters ->
+            // A source filtered out is never asked, so "Apps only" sends nothing to the web.
+            ProviderRequest(currentQuery, providers.filter { provider -> states[provider.id] == ProviderState.Ready && currentFilters.runs(provider.id) })
         }.distinctUntilChanged(),
     )
 
@@ -487,21 +528,23 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             providerFindings,
             providerStates,
             combine(usage.filterNotNull(), searchPreferences) { history, preferences -> effectiveUsage(history, preferences.learnFromUsage) },
-            combine(hiddenResults, accessRowAllowed) { hidden, accessRowOn -> hidden to accessRowOn },
-        ) { base, findings, states, historyInUse, (hidden, accessRowOn) ->
+            combine(hiddenResults, accessRowAllowed, filters) { hidden, accessRowOn, currentFilters -> Triple(hidden, accessRowOn, currentFilters) },
+        ) { base, findings, states, historyInUse, (hidden, accessRowOn, currentFilters) ->
             // An app the user is plainly typing the name of keeps the access row out of the way.
             val showAccessRow = accessRowOn && !hasStrongAppMatch(base.sections, base.query)
+            // A source filtered out reads as off, so the access row never asks for it either.
+            val askedStates = states.mapValues { (id, state) -> if (currentFilters.runs(id)) state else ProviderState.Off }
             val extra = providerSections(
                 base.query,
-                states,
+                askedStates,
                 findings.outputs,
                 historyInUse,
-                hidden,
+                if (currentFilters.showHidden) emptySet() else hidden,
                 nowMs = System.currentTimeMillis(),
                 showAccessRow = showAccessRow,
                 answeredFor = findings.answeredFor,
             )
-            QuerySections(base.query, mergeProviderSections(base.sections, extra))
+            QuerySections(base.query, filteredSections(mergeProviderSections(base.sections, extra), currentFilters))
         }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), QuerySections("", emptyList()))
@@ -573,6 +616,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     private fun openSearch(fromTop: Boolean) {
         markedRefresh.value++
+        resetFilters()
         searchFromTop = fromTop
         searchPanel = SearchPanel.Search
         searchOpened = true
@@ -586,6 +630,27 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         surface = Surface.Home
         searchPanel = SearchPanel.Search
         query = ""
+        resetFilters()
+    }
+
+    /** A tap on [filter]'s chip; see [SearchFilters.toggled]. */
+    fun toggleFilter(filter: ResultFilter) {
+        searchFilters = searchFilters.toggled(filter)
+    }
+
+    /** The Online chip: every online kind on or off for this session. It cannot turn online results on. */
+    fun setOnlineFilter(on: Boolean) {
+        searchFilters = searchFilters.withOnline(on)
+    }
+
+    /** The eye: shows hidden apps and results until Search closes. */
+    fun setHiddenShown(show: Boolean) {
+        searchFilters = searchFilters.withHiddenShown(show)
+    }
+
+    /** Back to the default filters, as at the start of a session. */
+    fun resetFilters() {
+        searchFilters = SearchFilters.fromDefaults(settings.value?.searchFiltersOff.orEmpty())
     }
 
     /** Opens the A-Z all-apps browser over the Search surface. */

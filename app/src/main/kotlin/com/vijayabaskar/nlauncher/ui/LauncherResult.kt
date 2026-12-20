@@ -254,6 +254,9 @@ enum class ResultSectionKind {
     Recent,
     Suggested,
     Applications,
+
+    /** Hidden apps and results, shown on the browse view only while the eye is on. */
+    Hidden,
     Answer,
     Results,
     QuickActions,

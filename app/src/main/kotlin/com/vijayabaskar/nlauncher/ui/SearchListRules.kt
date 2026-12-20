@@ -9,6 +9,7 @@ internal val BrowseKinds = setOf(
     ResultSectionKind.Recent,
     ResultSectionKind.Suggested,
     ResultSectionKind.Applications,
+    ResultSectionKind.Hidden,
 )
 
 private fun List<ResultSection>.holdsBrowse(): Boolean = any { section -> section.kind in BrowseKinds }

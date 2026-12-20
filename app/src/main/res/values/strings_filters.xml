@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Type filters: chips above the keyboard, the filter sheet and the default filters page -->
+    <string name="filter_apps">Apps</string>
+    <string name="filter_shortcuts">Shortcuts</string>
+    <string name="filter_contacts">People</string>
+    <string name="filter_events">Events</string>
+    <string name="filter_files">Files</string>
+    <string name="filter_settings">Settings</string>
+    <string name="filter_articles">Wikipedia</string>
+    <string name="filter_websites">Websites</string>
+    <string name="filter_places">Places</string>
+    <string name="filter_actions">Actions</string>
+    <string name="filter_online">Online</string>
+    <string name="filter_online_results">Online results</string>
+    <string name="filter_hidden">Hidden items</string>
+
+    <string name="filter_button">Filters</string>
+    <string name="filter_button_narrowed">Filters, some kinds off</string>
+    <string name="filter_sheet_title">Filters</string>
+    <string name="filter_sheet_kinds">Show</string>
+    <string name="filter_sheet_hint">Tap a kind to show only that; tap more to add them.</string>
+    <string name="filter_sheet_reset">Reset</string>
+    <string name="filter_sheet_online_off">Turn on online results in Settings → Search</string>
+    <string name="filter_more">More filters</string>
+
+    <string name="filter_show_hidden">Show hidden items</string>
+    <string name="filter_hide_hidden">Hide hidden items</string>
+    <string name="launcher_section_hidden">Hidden</string>
+    <string name="launcher_no_results_filtered">Nothing matches “%1$s” with these filters</string>
+    <string name="launcher_nothing_filtered">Nothing to show with these filters</string>
+
+    <!-- Grid or list -->
+    <string name="launcher_show_as_grid">Show apps as grid</string>
+    <string name="launcher_show_as_list">Show apps as list</string>
+    <string name="settings_app_grid_columns">Grid columns</string>
+
+    <!-- Profile tabs above the app list -->
+    <string name="profile_tab_personal">Personal</string>
+    <string name="profile_tab_work">Work</string>
+    <string name="profile_tab_private">Private</string>
+    <string name="profile_tab_locked_title">Private space is locked</string>
+    <string name="profile_tab_locked_hint">Unlock it to see its apps. Android may ask for your screen lock.</string>
+    <string name="profile_tab_paused_title">Work apps are paused</string>
+    <string name="profile_tab_unlock">Unlock</string>
+    <string name="profile_tab_resume">Resume</string>
+
+    <!-- Settings → Search → Default filters -->
+    <string name="settings_default_filters">Default filters</string>
+    <string name="settings_default_filters_all">Every kind</string>
+    <string name="settings_default_filters_some">%1$d of %2$d kinds</string>
+    <string name="settings_default_filters_note">What Search shows each time it opens. The filter button narrows a single search; online kinds also need online results on.</string>
+</resources>

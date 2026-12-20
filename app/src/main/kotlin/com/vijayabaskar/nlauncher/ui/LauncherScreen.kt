@@ -474,6 +474,7 @@ private fun BrowseSectionLabel(kind: ResultSectionKind) {
             modifier = modifier,
         )
         ResultSectionKind.Applications -> V2SectionLabelRow(title = stringResource(R.string.launcher_section_applications), modifier = modifier)
+        ResultSectionKind.Hidden -> V2SectionLabelRow(title = stringResource(R.string.launcher_section_hidden), modifier = modifier)
         else -> Unit
     }
 }
