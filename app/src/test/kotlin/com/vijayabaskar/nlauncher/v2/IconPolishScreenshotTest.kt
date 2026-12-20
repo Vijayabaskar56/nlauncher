@@ -93,9 +93,27 @@ class IconPolishScreenshotTest(private val theme: ThemeMode) {
                 fixtures.forEach { (name, make) ->
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                         IconCell(render(make().toArtForOriginal(), IconShape.Circle))
-                        IconCell(render(GeneratedThemedIcon.art(make(), style, name), IconShape.Circle))
-                        IconCell(render(GeneratedThemedIcon.art(make(), style, name), IconShape.Squircle))
+                        IconCell(render(GeneratedThemedIcon.art(make(), style, name, ICON_PX), IconShape.Circle))
+                        IconCell(render(GeneratedThemedIcon.art(make(), style, name, ICON_PX), IconShape.Squircle))
                         Text(name, color = LauncherTheme.colors.textSecondary, fontSize = 12.sp, modifier = Modifier.width(110.dp))
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun forcedThemedIconsAtPhoneSize() {
+        // A Home icon on a phone is drawn at about 190 px; the mask must stay crisp there.
+        V2Screenshot.capture(rule = composeRule, screen = "icons-forced-themed-192-$suffix", heightDp = 915) {
+            Sheet(theme) { style ->
+                Caption("At 192 px, as on a phone's Home")
+                fixtures.take(4).chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { (name, make) ->
+                            val bitmap = IconPainter.render(GeneratedThemedIcon.art(make(), style, name, LARGE_PX), LARGE_PX, IconShape.Circle)
+                            Image(bitmap = remember(bitmap) { bitmap.asImageBitmap() }, contentDescription = null, modifier = Modifier.size(LARGE_PX.dp))
+                        }
                     }
                 }
             }
@@ -125,7 +143,7 @@ class IconPolishScreenshotTest(private val theme: ThemeMode) {
                 Caption("Suspended: plain, themed, work app")
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     val plain = render(video().toArtForOriginal(), IconShape.Circle)
-                    val themed = render(GeneratedThemedIcon.art(chat(), style, "Chat"), IconShape.Circle)
+                    val themed = render(GeneratedThemedIcon.art(chat(), style, "Chat", ICON_PX), IconShape.Circle)
                     IconCell(plain)
                     IconCell(SuspendedBadge.draw(plain, style.themedForegroundArgb, style.themedBackgroundArgb))
                     IconCell(SuspendedBadge.draw(themed, style.themedForegroundArgb, style.themedBackgroundArgb))
@@ -157,6 +175,7 @@ class IconPolishScreenshotTest(private val theme: ThemeMode) {
 }
 
 private const val ICON_PX = 64
+private const val LARGE_PX = 180
 
 private fun render(art: IconArt, shape: IconShape): Bitmap = IconPainter.render(art, ICON_PX, shape)
 
@@ -197,7 +216,7 @@ private fun IconCell(bitmap: Bitmap) {
 
 // Icons drawn in the 108-unit adaptive layer grid, shaped like common real ones.
 
-private const val LAYER_PX = 216
+private const val LAYER_PX = 432
 private const val UNIT = LAYER_PX / 108f
 
 private fun layer(draw: Canvas.(Paint) -> Unit): BitmapDrawable {
@@ -308,9 +327,9 @@ private fun faint() = adaptive(
 )
 
 private fun legacy(draw: Canvas.(Paint) -> Unit): BitmapDrawable {
-    val bitmap = Bitmap.createBitmap(144, 144, Bitmap.Config.ARGB_8888)
+    val bitmap = Bitmap.createBitmap(288, 288, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
-    canvas.scale(144 / 48f, 144 / 48f)
+    canvas.scale(288 / 48f, 288 / 48f)
     canvas.draw(Paint(Paint.ANTI_ALIAS_FLAG))
     return BitmapDrawable(null, bitmap)
 }

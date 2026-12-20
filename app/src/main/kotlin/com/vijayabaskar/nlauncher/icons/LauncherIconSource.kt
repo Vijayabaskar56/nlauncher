@@ -304,16 +304,14 @@ class LauncherIconSource(
         val generation = packageGeneration.get()
         val now = ZonedDateTime.now(clock)
         val today = now.toLocalDate()
-        val pack = key.style.settings.iconPackPackage?.let { packs.get(it) }
-        val entry = pack?.index?.entryFor(app.component.packageName, app.component.className, today)
-        val liveKind = liveKindFor(app, key, entry)
+        val liveKind = liveKindFor(app, key, today)
         // A live icon changes with the clock, so it is drawn each time rather than read back.
         val diskName = if (liveKind == null) diskName(app, key) else null
         val stored = diskName?.let(disk::readIcon)?.takeIf { it.calendarDay == null || it.calendarDay == today.dayOfMonth }
         val icon = if (stored != null) {
             CachedIcon(stored.toBitmap(), stored.calendarDay, stored.calendarDay?.let { liveIconExpiry(LiveIconKind.Calendar, now) })
         } else {
-            val rendered = renderAppIcon(app, key, pack, entry, liveKind, now) ?: return null
+            val rendered = renderAppIcon(app, key, liveKind, now) ?: return null
             if (rendered.storable && diskName != null && packageGeneration.get() == generation) {
                 rendered.bitmap.toStoredIcon(rendered.calendarDay)?.let { disk.writeIcon(diskName, it) }
             }
@@ -364,10 +362,14 @@ class LauncherIconSource(
      * The clock or calendar face [app] gets, or null. Only the app's own icon turns live: the
      * user's chosen icon and a pack's entry (with its own calendar icons) win.
      */
-    private fun liveKindFor(app: InstalledApp, key: AppIconKey, entry: PackEntry?): LiveIconKind? {
-        if (!key.style.settings.liveIcons || key.override != null || entry != null) return null
+    private suspend fun liveKindFor(app: InstalledApp, key: AppIconKey, today: LocalDate): LiveIconKind? {
+        if (!key.style.settings.liveIcons || key.override != null) return null
         val apps = liveApps ?: orNullOnFailure { readLiveIconApps() }?.also { read -> liveApps = read } ?: return null
-        return apps.kindOf(app.component.packageName)
+        val kind = apps.kindOf(app.component.packageName) ?: return null
+        // Only a clock or calendar app pays for loading the pack here; every other icon reads the disk first.
+        val pack = key.style.settings.iconPackPackage?.let { packs.get(it) }
+        val hasPackEntry = pack?.index?.entryFor(app.component.packageName, app.component.className, today) != null
+        return kind.takeUnless { hasPackEntry }
     }
 
     private fun readLiveIconApps(): LiveIconApps = liveIconApps(
@@ -385,16 +387,11 @@ class LauncherIconSource(
     }
 
     /** The drawn icon, the day a calendar icon shows, and when a live one goes stale. */
-    private suspend fun renderAppIcon(
-        app: InstalledApp,
-        key: AppIconKey,
-        pack: LoadedPack?,
-        entry: PackEntry?,
-        liveKind: LiveIconKind?,
-        now: ZonedDateTime,
-    ): RenderedIcon? {
+    private suspend fun renderAppIcon(app: InstalledApp, key: AppIconKey, liveKind: LiveIconKind?, now: ZonedDateTime): RenderedIcon? {
         val style = key.style
         val sizePx = key.sizePx
+        val pack = style.settings.iconPackPackage?.let { packs.get(it) }
+        val entry = pack?.index?.entryFor(app.component.packageName, app.component.className, now.toLocalDate())
 
         // A pack drawable can also fail while drawing, so each step is drawn before the next is tried.
         val drawn = liveKind?.let { kind -> liveArt(kind, now, style)?.let { renderOrNull(it, sizePx, style) } }
@@ -474,13 +471,13 @@ class LauncherIconSource(
         if (override == null) return null
         val pack = packs.get(override.packPackage) ?: return null
         val drawable = pack.drawable(override.drawableName, sizePx) ?: return null
-        return orNullOnFailure { packDrawableArt(pack, drawable, style, label) }
+        return orNullOnFailure { packDrawableArt(pack, drawable, style, label, sizePx) }
     }
 
     private fun packArt(app: InstalledApp, pack: LoadedPack?, entry: PackEntry?, sizePx: Int, style: IconStyle): IconArt? {
         if (pack == null) return null
         val entryDrawable = entry?.let { pack.drawable(it.drawableName, sizePx) }
-        if (entryDrawable != null) return orNullOnFailure { packDrawableArt(pack, entryDrawable, style, app.label) }
+        if (entryDrawable != null) return orNullOnFailure { packDrawableArt(pack, entryDrawable, style, app.label, sizePx) }
         // A themed pack also maps whole packages to a glyph, which catches activities its appfilter
         // does not name. Those glyphs only make sense tinted, so they apply only to themed icons.
         if (!style.settings.themedIcons) return null
@@ -492,7 +489,7 @@ class LauncherIconSource(
         val icon = orNullOnFailure { ownIcon(app) } ?: return null
         if (style.settings.themedIcons) {
             orNullOnFailure { IconPainter.monochromeArt(icon, style) }?.let { return it }
-            if (style.settings.forceThemedIcons) orNullOnFailure { GeneratedThemedIcon.art(icon, style, app.label) }?.let { return it }
+            if (style.settings.forceThemedIcons) orNullOnFailure { GeneratedThemedIcon.art(icon, style, app.label, sizePx) }?.let { return it }
         }
         val treatment = pack?.index?.treatment
         if (pack != null && treatment != null && !treatment.isEmpty) {
@@ -504,11 +501,11 @@ class LauncherIconSource(
         }
     }
 
-    private fun packDrawableArt(pack: LoadedPack, drawable: Drawable, style: IconStyle, label: String): IconArt = when {
+    private fun packDrawableArt(pack: LoadedPack, drawable: Drawable, style: IconStyle, label: String, sizePx: Int): IconArt = when {
         !style.settings.themedIcons -> drawable.toArt()
         pack.index.isThemedPack -> IconPainter.themedPackArt(drawable, style)
         else -> IconPainter.monochromeArt(drawable, style)
-            ?: if (style.settings.forceThemedIcons) GeneratedThemedIcon.art(drawable, style, label) else drawable.toArt()
+            ?: if (style.settings.forceThemedIcons) GeneratedThemedIcon.art(drawable, style, label, sizePx) else drawable.toArt()
     }
 
     private fun treatedArt(app: InstalledApp, icon: Drawable, pack: LoadedPack, treatment: IconTreatment, sizePx: Int): IconArt {

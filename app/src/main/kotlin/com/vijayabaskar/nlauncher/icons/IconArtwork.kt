@@ -17,8 +17,12 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-/** Side, in pixels, of the visible icon the glyph is found in: detail enough, and quick to scan. */
-private const val GLYPH_WORK_SIDE = 144
+/**
+ * Side, in pixels, of the visible icon the glyph is found in: the icon's own size, so the mask is
+ * never scaled up and soft, within bounds that keep a small icon's marks and a scan quick.
+ */
+private const val MIN_GLYPH_WORK_SIDE = 144
+private const val MAX_GLYPH_WORK_SIDE = 288
 
 /** A live icon's plate and ink when themed icons are off: the white face of a stock clock. */
 private const val LIVE_PLATE_ARGB = 0xFFFFFFFF.toInt()
@@ -70,8 +74,8 @@ private class BitmapLayer(private val bitmap: Bitmap) : Drawable() {
 
 /** Themed art an app's icon does not ship: made from its pixels, or its initial when no mark can be found. */
 internal object GeneratedThemedIcon {
-    fun art(drawable: Drawable, style: IconStyle, label: String): IconArt.Adaptive {
-        val side = GLYPH_WORK_SIDE
+    fun art(drawable: Drawable, style: IconStyle, label: String, sizePx: Int): IconArt.Adaptive {
+        val side = sizePx.coerceIn(MIN_GLYPH_WORK_SIDE, MAX_GLYPH_WORK_SIDE)
         val (foreground, background) = layerPixels(drawable, side)
         val glyph = extractGlyph(foreground, background, side, side) ?: return initialArt(label, style)
         return IconPainter.plate(BitmapLayer(glyphLayer(glyph, style.themedForegroundArgb)), style)

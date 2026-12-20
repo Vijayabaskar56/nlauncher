@@ -41,6 +41,9 @@ private val MAX_RGB_DISTANCE = sqrt(3f)
 /** Two parts of a mark this different in colour get a seam between them, so one tone does not merge them. */
 private const val SEAM_CONTRAST = 0.28f
 
+/** Colours closer than this count as one flat part of a mark. */
+private const val SEAM_FLAT = 0.06f
+
 /** How far apart, as a share of the side, two pixels are compared for a seam; also the seam's width. */
 private const val SEAM_REACH = 0.014f
 
@@ -147,24 +150,26 @@ private fun boundsOf(ink: FloatArray, width: Int, height: Int): GlyphBounds? {
 }
 
 /**
- * [ink] with a gap wherever two inked pixels [SEAM_REACH] apart differ clearly in colour, and the
- * ink goes on past both: two filled parts meeting, not a mark's anti-aliased rim against the plate.
+ * [ink] with a gap wherever two filled parts of the mark meet in clearly different colours: each
+ * side flat in colour for [SEAM_REACH], so a mark's anti-aliased rim, or the tip of a hole, never
+ * reads as a meeting of parts.
  */
 private fun withSeams(ink: FloatArray, colours: IntArray, width: Int, height: Int): FloatArray {
     val reach = max(1, (width * SEAM_REACH + 0.5f).toInt())
     val seams = BooleanArray(ink.size)
     fun inked(x: Int, y: Int) = x in 0 until width && y in 0 until height && ink[y * width + x] > 0.5f
-    fun differs(x: Int, y: Int, dx: Int, dy: Int): Boolean {
-        val far = (y + dy * reach) * width + x + dx * reach
-        return inked(x - dx * reach, y - dy * reach) &&
-            inked(x + dx * reach, y + dy * reach) &&
-            inked(x + 2 * dx * reach, y + 2 * dy * reach) &&
-            colourDistance(colours[y * width + x], colours[far]) > SEAM_CONTRAST
+    fun colour(x: Int, y: Int) = colours[y * width + x]
+    fun meets(x: Int, y: Int, dx: Int, dy: Int): Boolean {
+        val steps = (-1..2).map { step -> x + dx * step * reach to y + dy * step * reach }
+        if (!steps.all { (px, py) -> inked(px, py) }) return false
+        val (before, here, there, beyond) = steps.map { (px, py) -> colour(px, py) }
+        val bothFlat = colourDistance(before, here) < SEAM_FLAT && colourDistance(there, beyond) < SEAM_FLAT
+        return bothFlat && colourDistance(here, there) > SEAM_CONTRAST
     }
     for (y in 0 until height) for (x in 0 until width) {
         if (!inked(x, y)) continue
-        if (differs(x, y, dx = 1, dy = 0)) for (step in 0..reach) seams[y * width + x + step] = true
-        if (differs(x, y, dx = 0, dy = 1)) for (step in 0..reach) seams[(y + step) * width + x] = true
+        if (meets(x, y, dx = 1, dy = 0)) for (step in 0..reach) seams[y * width + x + step] = true
+        if (meets(x, y, dx = 0, dy = 1)) for (step in 0..reach) seams[(y + step) * width + x] = true
     }
     return FloatArray(ink.size) { i -> if (seams[i]) 0f else ink[i] }
 }
