@@ -14,7 +14,7 @@ outside the lock has its daemon stopped by the next gate run.
 Run before calling a change done:
 
 ```sh
-./gradlew :app:testDebugUnitTest :app:assembleDebug
+scripts/gate.sh   # ./gradlew :app:testDebugUnitTest :app:assembleDebug, under the lock
 ```
 
 ## Running on a device
@@ -49,7 +49,7 @@ Run before calling a change done:
 
 ## Staging build
 
-`./gradlew :app:assembleStaging --max-workers=2` builds `app/build/outputs/apk/staging/app-staging.apk`:
+`scripts/gate.sh :app:assembleStaging` builds `app/build/outputs/apk/staging/app-staging.apk`:
 release R8 minification and resource shrinking, not debuggable, no HotSwan interpreter, signed with
 the debug key under the debug application id `com.vijayabaskar.nlauncher.debug`, so it installs
 over an existing debug build and keeps its data. Use it for daily use and performance/feel checks
@@ -75,7 +75,7 @@ serial without an `emulator-` prefix.
 agent-device). They drive the installed debug app on the emulator and need no login or model.
 
 ```sh
-./gradlew :app:assembleDebug
+scripts/gate.sh :app:assembleDebug
 adb -s <emulator serial> install -r app/build/outputs/apk/debug/app-debug.apk
 cd e2e && npm ci
 npx e2e run tests/search.e2e.ts      # one file
