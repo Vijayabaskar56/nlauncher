@@ -844,3 +844,12 @@ Open:
 - Accepted (orchestrator): Wikipedia and website cards never take Enter while a link or web-search row is listed. "github.com"
   opens the site through its link row. "http/3" names no host, so it runs a web search. Online cards take Enter only when
   filters hide the web rows.
+
+### Test policy (owner, overnight)
+
+- After each merge: run the gate, then the smoke files (`smoke`, `home`), then only the one to three e2e files for the flow that merge changed.
+  Merge several small branches before one such run. The whole suite runs once, at the end, before the final report.
+- e2e checks flows and data safety (launch, search, tags, hide, backup, widget persistence, settings). It doesn't judge
+  gestures, motion or feel: injected input is too clean. Gesture e2e is a single smoke check (swipe up opens Search).
+  Feel is judged on the owner's phone with gfxinfo, recordings and screenshots. Rules are covered by JVM tests.
+- The currency test depends on the live ECB feed, so a failure there means "network", not a regression.
