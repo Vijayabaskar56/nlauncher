@@ -35,6 +35,12 @@ enum class ResultAction {
 
     /** A new email to a contact's first address. */
     Email,
+
+    /** Directions to a place in the maps app. */
+    Directions,
+
+    /** The share sheet, with a place's name and a map link. */
+    Share,
     AddToHome,
     Copy,
     AddToFavourites,
@@ -81,6 +87,10 @@ fun resultActions(
         uninstallAction(isSystemApp, isUpdatedSystemApp),
     )
 }
+
+/** What a place's long press offers: Open (show it on the map), Directions and Share, then star, tag and hide. */
+fun placeActions(isFavorite: Boolean = false): List<ResultAction> =
+    listOf(ResultAction.Open, ResultAction.Directions, ResultAction.Share) + markActions(isFavorite)
 
 /** The quick actions a contact row offers after Open, in panel order. */
 val ContactQuickActions = listOf(ResultAction.Call, ResultAction.Message, ResultAction.Email)

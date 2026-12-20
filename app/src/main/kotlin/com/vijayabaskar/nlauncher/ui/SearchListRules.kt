@@ -274,7 +274,7 @@ fun shouldKeepScrollAnchor(position: Int, previousAnchor: Int): Boolean = positi
  * take it, so a section holding only those hands Enter on to the next one, such as the web search.
  * Nor is a row held over from an earlier query ([ResultSection.heldOver]).
  *
- * An online card (an article, a site's preview) never takes Enter while the list holds a web row:
+ * An online card (an article, a site's preview, a place) never takes Enter while the list holds a web row:
  * a typed address opens the link, and other text searches the web, so "github.com" opens the site
  * and "http/3" is searched for rather than opening an article about it.
  */
@@ -288,7 +288,7 @@ fun enterCandidates(sections: List<ResultSection>): List<LauncherResult> {
         .orEmpty()
 }
 
-private val OnlineCardKinds = setOf(ResultSectionKind.Articles, ResultSectionKind.Websites)
+private val OnlineCardKinds = setOf(ResultSectionKind.Places, ResultSectionKind.Articles, ResultSectionKind.Websites)
 
 private fun canTakeEnter(result: LauncherResult): Boolean = when (result) {
     is AccessResult -> false

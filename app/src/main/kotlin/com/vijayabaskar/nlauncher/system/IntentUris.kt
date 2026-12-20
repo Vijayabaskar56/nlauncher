@@ -29,6 +29,21 @@ fun geoUri(label: String, latitude: Double? = null, longitude: Double? = null): 
     return "geo:$point?q=$pin"
 }
 
+/**
+ * Turn-by-turn directions to a point. Google Maps reads this scheme and so do several other maps
+ * apps; `geo:` has no way to ask for directions, so a phone with none of them shows the point instead.
+ */
+fun navigationUri(latitude: Double, longitude: Double): String = "google.navigation:q=${plainDecimal(latitude)},${plainDecimal(longitude)}"
+
+/** What sharing a place sends: its name, then an OpenStreetMap link to it that any browser opens. */
+fun placeShareText(name: String, latitude: Double, longitude: Double): String {
+    val lat = plainDecimal(latitude)
+    val lon = plainDecimal(longitude)
+    return "${name.trim()}\nhttps://www.openstreetmap.org/?mlat=$lat&mlon=$lon#map=$SHARED_MAP_ZOOM/$lat/$lon"
+}
+
+private const val SHARED_MAP_ZOOM = 18
+
 /** `0.0005`, never `5.0E-4`, which maps apps do not read. */
 private fun plainDecimal(value: Double): String = value.toBigDecimal().stripTrailingZeros().toPlainString()
 

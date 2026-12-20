@@ -159,6 +159,24 @@ class SystemActions(context: Context) {
     fun showOnMap(label: String, latitude: Double? = null, longitude: Double? = null): Boolean =
         start(Intent(Intent.ACTION_VIEW, Uri.parse(geoUri(label, latitude, longitude))))
 
+    /**
+     * Directions to a point in the maps app. A phone with no app for [navigationUri] shows the point
+     * instead, where the maps app offers its own directions.
+     */
+    fun directions(label: String, latitude: Double, longitude: Double): Boolean {
+        val navigation = Intent(Intent.ACTION_VIEW, Uri.parse(navigationUri(latitude, longitude)))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val started = try {
+            appContext.startActivity(navigation)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+        return started || showOnMap(label, latitude, longitude)
+    }
+
     /** The system share sheet for [text]. */
     fun share(text: String): Boolean {
         val send = Intent(Intent.ACTION_SEND).setType(PLAIN_TEXT).putExtra(Intent.EXTRA_TEXT, text)
