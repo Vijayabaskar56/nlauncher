@@ -1,5 +1,12 @@
 package com.vijayabaskar.nlauncher
 
+import com.vijayabaskar.nlauncher.calendar.CalendarSource
+import com.vijayabaskar.nlauncher.localsearch.ContextPermissionChecker
+import com.vijayabaskar.nlauncher.ui.home.builtin.BuiltinWidgetEnvironment
+import com.vijayabaskar.nlauncher.ui.home.builtin.CalendarAgendaSource
+import com.vijayabaskar.nlauncher.ui.home.builtin.FavoritesSource
+import com.vijayabaskar.nlauncher.ui.home.builtin.LocalBuiltinWidgets
+import com.vijayabaskar.nlauncher.ui.home.builtin.addBuiltinWidget
 import com.vijayabaskar.nlauncher.ui.SettingRowGlyphs
 import android.content.Intent
 import android.os.Bundle
@@ -24,6 +31,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,6 +75,7 @@ import com.vijayabaskar.nlauncher.ui.LauncherScreen
 import com.vijayabaskar.nlauncher.ui.LauncherViewModel
 import com.vijayabaskar.nlauncher.ui.ResultActionPanel
 import com.vijayabaskar.nlauncher.ui.RowIcons
+import com.vijayabaskar.nlauncher.system.SystemActions
 import com.vijayabaskar.nlauncher.ui.SearchPanel
 import com.vijayabaskar.nlauncher.ui.Surface
 import com.vijayabaskar.nlauncher.ui.V2SearchNavState
@@ -142,7 +151,11 @@ class LauncherActivity : ComponentActivity() {
         setContent {
             // Until the stored settings are read only the wallpaper shows, never the wrong theme.
             val settings = viewModel.settings.collectAsStateWithLifecycle().value ?: return@setContent
-            CompositionLocalProvider(LocalWidgetHost provides widgetHost, LocalWidgetAdder provides widgetAdder) {
+            CompositionLocalProvider(
+                LocalWidgetHost provides widgetHost,
+                LocalWidgetAdder provides widgetAdder,
+                LocalBuiltinWidgets provides rememberBuiltinWidgets(viewModel, settings),
+            ) {
                 NLauncherTheme(settings.theme) {
                     SystemBarsEffect()
                     val density = LocalDensity.current
@@ -504,6 +517,49 @@ private fun rememberHiddenApps(viewModel: LauncherViewModel, settings: LauncherS
     }
 }
 
+/**
+ * What the built-in widgets read: the favourites as rows with their icons, and the calendar. The
+ * favourites are looked up only while a Favourites widget is composed and reads [FavoritesSource.rows].
+ */
+@Composable
+private fun rememberBuiltinWidgets(viewModel: LauncherViewModel, settings: LauncherSettings): BuiltinWidgetEnvironment {
+    val context = LocalContext.current
+    val iconStyle = rememberIconStyle(settings)
+    val currentSettings by rememberUpdatedState(settings)
+    return remember(viewModel, iconStyle, context) {
+        val calendarSource = CalendarSource(context.contentResolver, ContextPermissionChecker(context))
+        val systemActions = SystemActions(context)
+        BuiltinWidgetEnvironment(
+            favorites = FavoritesSource(
+                rows = {
+                    val lookup by viewModel.markedResults.collectAsStateWithLifecycle()
+                    val marks = currentSettings
+                    remember(lookup, marks.favoriteResults, marks.hiddenApps, marks.hiddenResults) {
+                        lookup.resolveAll(marks.favoriteResults).filterNot { row ->
+                            if (row is AppResult) row.app.id in marks.hiddenApps else row.resultKey?.serialized in marks.hiddenResults
+                        }
+                    }
+                },
+                icons = RowIcons(
+                    cached = { result, sizePx -> viewModel.cachedRowIcon(result, sizePx, iconStyle) },
+                    lastShown = viewModel::lastShownRowIcon,
+                    load = { result, sizePx -> viewModel.loadRowIcon(result, sizePx, iconStyle) },
+                ),
+                iconStyleKey = iconStyle,
+                onLaunch = viewModel::launch,
+            ),
+            calendar = CalendarAgendaSource(
+                upcoming = { calendarSource.upcoming(days = CALENDAR_WIDGET_DAYS, limit = CALENDAR_WIDGET_READ_LIMIT) },
+                onOpen = { event -> systemActions.openEvent(event.eventId, event.begin.toEpochMilli(), event.end.toEpochMilli()) },
+            ),
+        )
+    }
+}
+
+/** The calendar widget's week, and enough instances to fill its tallest span after past ones drop. */
+private const val CALENDAR_WIDGET_DAYS = 7L
+private const val CALENDAR_WIDGET_READ_LIMIT = 200
+
 /** The badge for a row: its app's notifications. Shortcuts, settings and commands carry none. */
 private fun Map<NotifyingApp, Int>.countFor(result: LauncherResult): Int {
     val app = (result as? AppResult)?.app ?: return 0
@@ -605,7 +661,7 @@ private fun HomeSurface(
     )
 
     val addWidgetPage = pickerPage
-    if (addWidgetPage != null && host != null && adder != null) {
+    if (addWidgetPage != null) {
         NLauncherTheme(settings.theme, surface = V2Surface.Page) {
             WidgetPickerSheet(
                 host = host,
@@ -613,7 +669,16 @@ private fun HomeSurface(
                 initialPage = addWidgetPage,
                 onPick = { widget, page ->
                     pickerPage = null
-                    adder.add(widget, page)
+                    adder?.add(widget, page)
+                },
+                onPickBuiltin = { kind, page ->
+                    pickerPage = null
+                    addBuiltinWidget(
+                        kind = kind,
+                        page = page,
+                        updateHome = { transform -> viewModel.updateSettings { current -> current.copy(home = transform(current.home)) } },
+                        onNoRoom = { Toast.makeText(context, R.string.action_add_to_home_no_room, Toast.LENGTH_SHORT).show() },
+                    )
                 },
                 onDismiss = { pickerPage = null },
                 backdrop = homeBackdrop,

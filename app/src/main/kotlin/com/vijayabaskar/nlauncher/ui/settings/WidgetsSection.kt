@@ -1,5 +1,10 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
+import android.widget.Toast
+import com.vijayabaskar.nlauncher.ui.home.builtin.addBuiltinWidget
+import com.vijayabaskar.nlauncher.ui.home.builtin.builtinSpanRanges
+import com.vijayabaskar.nlauncher.ui.home.builtin.builtinWidgetGlyph
+import com.vijayabaskar.nlauncher.ui.home.builtin.builtinWidgetLabel
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import androidx.core.graphics.drawable.toBitmap
@@ -87,10 +92,14 @@ internal fun WidgetsSection(home: HomeSettings, onHomeChange: HomeChange, showTi
     val adder = LocalWidgetAdder.current
     var isPickerOpen by rememberSaveable { mutableStateOf(false) }
     val missingLabel = stringResource(R.string.widgets_missing)
+    val resources = LocalResources.current
     // Keyed on the ids, not the spans, so stepping a span reads no labels.
     val widgetIds = home.widgets.map { widget -> widget.appWidgetId }
-    val labels = remember(host, widgetIds, missingLabel) {
-        widgetIds.associateWith { id -> host?.labelFor(id) ?: missingLabel }
+    val builtinKinds = home.widgets.filter(PlacedWidget::isBuiltin).associate { widget -> widget.appWidgetId to widget.builtinKind }
+    val labels = remember(host, widgetIds, missingLabel, resources) {
+        widgetIds.associateWith { id ->
+            if (id in builtinKinds) resources.getString(builtinWidgetLabel(builtinKinds[id])) else host?.labelFor(id) ?: missingLabel
+        }
     }
     val providerInfos = remember(host, widgetIds) {
         widgetIds.associateWith { id -> host?.infoFor(id) }
@@ -144,14 +153,24 @@ internal fun WidgetsSection(home: HomeSettings, onHomeChange: HomeChange, showTi
         }
     }
 
-    if (isPickerOpen && host != null && adder != null) {
+    if (isPickerOpen) {
+        val context = LocalContext.current
         WidgetPickerSheet(
             host = host,
             pageCount = home.pageCount,
             initialPage = 0,
             onPick = { widget, page ->
                 isPickerOpen = false
-                adder.add(widget, page)
+                adder?.add(widget, page)
+            },
+            onPickBuiltin = { kind, page ->
+                isPickerOpen = false
+                addBuiltinWidget(
+                    kind = kind,
+                    page = page,
+                    updateHome = onHomeChange,
+                    onNoRoom = { Toast.makeText(context, R.string.action_add_to_home_no_room, Toast.LENGTH_SHORT).show() },
+                )
             },
             onDismiss = { isPickerOpen = false },
         )
@@ -197,11 +216,12 @@ private fun PlacedWidgetRow(
     val resources = LocalResources.current
     val density = resources.displayMetrics.density
     val colors = LauncherTheme.colors
-    val widthRange = remember(providerInfo, maxColumns, density) {
-        spanRange(maxColumns, providerInfo?.minResizeWidth ?: 0, providerInfo?.maxResizeWidth ?: 0, density)
+    val builtinRanges = builtinSpanRanges(widget, maxColumns, maxRows)
+    val widthRange = remember(providerInfo, maxColumns, density, builtinRanges) {
+        builtinRanges?.first ?: spanRange(maxColumns, providerInfo?.minResizeWidth ?: 0, providerInfo?.maxResizeWidth ?: 0, density)
     }
-    val heightRange = remember(providerInfo, maxRows, density) {
-        spanRange(maxRows, providerInfo?.minResizeHeight ?: 0, providerInfo?.maxResizeHeight ?: 0, density)
+    val heightRange = remember(providerInfo, maxRows, density, builtinRanges) {
+        builtinRanges?.second ?: spanRange(maxRows, providerInfo?.minResizeHeight ?: 0, providerInfo?.maxResizeHeight ?: 0, density)
     }
     val enterIndex = rememberV2ListEnterIndex()
     val disabled = rememberAnimationsDisabled()
@@ -248,7 +268,11 @@ private fun PlacedWidgetRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageRowGap),
         ) {
-            WidgetProviderIcon(providerInfo)
+            if (widget.isBuiltin) {
+                V2Icon(builtinWidgetGlyph(widget.builtinKind), V2Spacing.pageGlyph, colors.text)
+            } else {
+                WidgetProviderIcon(providerInfo)
+            }
             // Two widgets from one app share a glyph and often a label; size and spot tell them apart.
             val detail = stringResource(R.string.widgets_placed_detail, widget.spanX, widget.spanY, widget.y + 1, widget.x + 1)
             val spokenDetail = stringResource(R.string.widgets_placed_detail_spoken, widget.spanX, widget.spanY, widget.y + 1, widget.x + 1)

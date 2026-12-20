@@ -62,6 +62,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
@@ -118,6 +119,9 @@ import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.ui.selectionIndication
 import com.vijayabaskar.nlauncher.ui.uninstallAction
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
+import com.vijayabaskar.nlauncher.ui.home.builtin.BuiltinWidgetSnapshots
+import com.vijayabaskar.nlauncher.ui.home.builtin.LocalBuiltinWidgetSnapshots
+import com.vijayabaskar.nlauncher.ui.home.builtin.builtinWidgetLabel
 import com.vijayabaskar.nlauncher.widgets.WidgetLog
 import com.vijayabaskar.nlauncher.widgets.describeCells
 import androidx.lifecycle.Lifecycle
@@ -197,6 +201,8 @@ fun HomeScreen(
     val dragState = remember { HomeDragState() }
     val widgetHost = LocalWidgetHost.current
     val widgetPlaceholderLabel = stringResource(R.string.home_widget_placeholder)
+    val resources = LocalResources.current
+    val builtinSnapshots = remember { BuiltinWidgetSnapshots() }
     val pageCount = home.pageCount.coerceIn(1, HomeSettings.MAX_PAGES)
     var pendingPageIndex by remember { mutableStateOf<Int?>(null) }
     var pendingPageCommitted by remember { mutableStateOf(false) }
@@ -261,6 +267,13 @@ fun HomeScreen(
     var pendingUndo by remember { mutableStateOf<PendingUndo?>(null) }
     val undoSequence = remember { intArrayOf(0) }
     val latestHome by rememberUpdatedState(home)
+
+    /** A widget's name: a built-in one's own, else what its provider calls it. */
+    fun widgetLabel(appWidgetId: Int): String {
+        val placed = latestHome.widgets.firstOrNull { widget -> widget.appWidgetId == appWidgetId }
+        if (placed != null && placed.isBuiltin) return resources.getString(builtinWidgetLabel(placed.builtinKind))
+        return widgetHost?.labelFor(appWidgetId) ?: widgetPlaceholderLabel
+    }
     val currentOnHomeChange by rememberUpdatedState(onHomeChange)
     val currentOnDeleteWidget by rememberUpdatedState(onDeleteWidget)
     val folderDefaultLabel = stringResource(R.string.home_folder_default)
@@ -563,7 +576,7 @@ fun HomeScreen(
         is HomeItemKey.Folder -> home.tiles.orEmpty().firstNotNullOfOrNull { tile ->
             tile.folder?.takeIf { folder -> folder.id == key.folderId }?.title
         } ?: folderDefaultLabel
-        is HomeItemKey.Widget -> widgetHost?.labelFor(key.appWidgetId) ?: widgetPlaceholderLabel
+        is HomeItemKey.Widget -> widgetLabel(key.appWidgetId)
     }
 
     /** Frees the widget id a closed Undo window was holding back. */
@@ -1156,7 +1169,7 @@ fun HomeScreen(
                                 startDrag(
                                     key = HomeItemKey.Widget(widget.appWidgetId),
                                     label = label,
-                                    bitmap = widgetHost?.snapshot(widget.appWidgetId),
+                                    bitmap = widgetHost?.snapshot(widget.appWidgetId) ?: builtinSnapshots[widget.appWidgetId],
                                     windowPosition = position,
                                     page = page,
                                     spanX = widget.spanX,
@@ -1169,64 +1182,66 @@ fun HomeScreen(
                             canStartDrag = { !dragState.isHeld && resizeWidgetId == null },
                             onHeld = { held -> dragState.holdWidget(held) },
                         )
-                        HomePage(
-                            page = page,
-                            home = home,
-                            metrics = metrics,
-                            apps = apps,
-                            hiddenApps = hiddenApps,
-                            icons = icons,
-                            iconStyleKey = iconStyleKey,
-                            badgeCount = badgeCount,
-                            onLaunch = onLaunch,
-                            onOpenFolder = { folder -> onOpenFolder(folder.id) },
-                            tileGestureHandlers = tileHandlers,
-                            widgetGestureHandlers = widgetHandlers,
-                            resizeWidgetId = resizeWidgetId,
-                            onWidgetMenuRequested = { appWidgetId ->
-                                if (!dragState.isDragging) {
-                                    resizeWidgetId = null
-                                    widgetMenuId = appWidgetId
-                                    widgetMenuLabel = widgetHost?.labelFor(appWidgetId) ?: widgetPlaceholderLabel
-                                    widgetMenuVisible = true
-                                }
-                            },
-                            onResizeCommit = { appWidgetId, spanX, spanY ->
-                                onHomeChange { current ->
-                                    val widget = current.widgets.firstOrNull { it.appWidgetId == appWidgetId }
-                                    if (widget != null && (widget.spanX != spanX || widget.spanY != spanY)) {
-                                        HomeGrid.resizingWidget(current, appWidgetId, spanX, spanY)
-                                    } else {
-                                        current
+                        CompositionLocalProvider(LocalBuiltinWidgetSnapshots provides builtinSnapshots) {
+                            HomePage(
+                                page = page,
+                                home = home,
+                                metrics = metrics,
+                                apps = apps,
+                                hiddenApps = hiddenApps,
+                                icons = icons,
+                                iconStyleKey = iconStyleKey,
+                                badgeCount = badgeCount,
+                                onLaunch = onLaunch,
+                                onOpenFolder = { folder -> onOpenFolder(folder.id) },
+                                tileGestureHandlers = tileHandlers,
+                                widgetGestureHandlers = widgetHandlers,
+                                resizeWidgetId = resizeWidgetId,
+                                onWidgetMenuRequested = { appWidgetId ->
+                                    if (!dragState.isDragging) {
+                                        resizeWidgetId = null
+                                        widgetMenuId = appWidgetId
+                                        widgetMenuLabel = widgetLabel(appWidgetId)
+                                        widgetMenuVisible = true
                                     }
-                                }
-                                resizeWidgetId = null
-                            },
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .homePageGestures(
-                                    gestures = if (resizeWidgetId != null || editing) emptyMap() else gestureActions,
-                                    accessibilityActions = if (resizeWidgetId != null || editing) emptyList() else accessibilityActions,
-                                    onGesture = handleGesture,
-                                    onSwipeUpFollow = gestureFollow,
-                                    onSwipeUpRelease = gestureRelease,
-                                    isEmptySpace = { position ->
-                                        HomeGestureArbiter.isEmptySpace(position.x, position.y, itemRectsOn(page))
-                                    },
-                                    allowed = { HomeGestureArbiter.pageGesturesAllowed(interaction()) },
-                                ),
-                            editing = editing,
-                            editFraction = { editMotion.fraction },
-                            selectedKey = selectedKey,
-                            onSelectTile = { key -> selectedKey = key },
-                            onRemoveTile = { key ->
-                                if (selectedKey == key) selectedKey = null
-                                removeKey(key)
-                            },
-                            dragState = dragState,
-                            onTileBounds = { key, rect -> tileBounds[key] = rect },
-                            removalProgress = removals::fraction,
-                        )
+                                },
+                                onResizeCommit = { appWidgetId, spanX, spanY ->
+                                    onHomeChange { current ->
+                                        val widget = current.widgets.firstOrNull { it.appWidgetId == appWidgetId }
+                                        if (widget != null && (widget.spanX != spanX || widget.spanY != spanY)) {
+                                            HomeGrid.resizingWidget(current, appWidgetId, spanX, spanY)
+                                        } else {
+                                            current
+                                        }
+                                    }
+                                    resizeWidgetId = null
+                                },
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .homePageGestures(
+                                        gestures = if (resizeWidgetId != null || editing) emptyMap() else gestureActions,
+                                        accessibilityActions = if (resizeWidgetId != null || editing) emptyList() else accessibilityActions,
+                                        onGesture = handleGesture,
+                                        onSwipeUpFollow = gestureFollow,
+                                        onSwipeUpRelease = gestureRelease,
+                                        isEmptySpace = { position ->
+                                            HomeGestureArbiter.isEmptySpace(position.x, position.y, itemRectsOn(page))
+                                        },
+                                        allowed = { HomeGestureArbiter.pageGesturesAllowed(interaction()) },
+                                    ),
+                                editing = editing,
+                                editFraction = { editMotion.fraction },
+                                selectedKey = selectedKey,
+                                onSelectTile = { key -> selectedKey = key },
+                                onRemoveTile = { key ->
+                                    if (selectedKey == key) selectedKey = null
+                                    removeKey(key)
+                                },
+                                dragState = dragState,
+                                onTileBounds = { key, rect -> tileBounds[key] = rect },
+                                removalProgress = removals::fraction,
+                            )
+                        }
                     }
                     }
                     Box(

@@ -1,0 +1,212 @@
+package com.vijayabaskar.nlauncher.ui.home.builtin
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.calendar.CalendarEvent
+import com.vijayabaskar.nlauncher.homegrid.BuiltinWidgetSpecs
+import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
+import com.vijayabaskar.nlauncher.settings.PlacedWidget
+import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.glass
+import com.vijayabaskar.nlauncher.ui.LauncherResult
+import com.vijayabaskar.nlauncher.ui.RowIcons
+import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
+
+/** Below this height a widget lays out as one row: a 1-row span at any grid size. */
+internal val CompactHeight = 120.dp
+
+/** Inside the plate, so text never meets its rounded edge. */
+internal val PlatePadding = 16.dp
+internal val CompactPlatePadding = 12.dp
+
+/**
+ * The launcher's rows and actions the Favourites widget needs. [rows] is read only inside a
+ * placed Favourites widget, so with none on Home nothing looks marked items up.
+ */
+@Stable
+class FavoritesSource(
+    val rows: @Composable () -> List<LauncherResult>,
+    val icons: RowIcons,
+    val iconStyleKey: Any?,
+    val onLaunch: (LauncherResult) -> Unit,
+)
+
+/** Reads and opens calendar events for the Calendar widget. */
+@Stable
+class CalendarAgendaSource(
+    /** Events from the start of yesterday on; null while calendar access is not granted. */
+    val upcoming: suspend () -> List<CalendarEvent>?,
+    val onOpen: (CalendarEvent) -> Unit,
+)
+
+/** What built-in widgets read from the activity. Null in previews, where they draw their empty states. */
+@Stable
+class BuiltinWidgetEnvironment(
+    val favorites: FavoritesSource?,
+    val calendar: CalendarAgendaSource?,
+)
+
+val LocalBuiltinWidgets = staticCompositionLocalOf<BuiltinWidgetEnvironment?> { null }
+
+/**
+ * Bitmaps of built-in widgets, taken when a long press arms one, so its lifted copy under the
+ * finger shows what it showed. Hosted widgets are captured by the widget host instead.
+ */
+class BuiltinWidgetSnapshots {
+    private val bitmaps = HashMap<Int, ImageBitmap>()
+
+    fun put(appWidgetId: Int, bitmap: ImageBitmap) {
+        bitmaps[appWidgetId] = bitmap
+    }
+
+    operator fun get(appWidgetId: Int): ImageBitmap? = bitmaps[appWidgetId]
+}
+
+val LocalBuiltinWidgetSnapshots = staticCompositionLocalOf<BuiltinWidgetSnapshots?> { null }
+
+/** The widget's name, which TalkBack reads and the menus and Settings show. */
+@StringRes
+fun builtinWidgetLabel(kind: BuiltinWidgetKind?): Int = when (kind) {
+    BuiltinWidgetKind.Music -> R.string.builtin_widget_music
+    BuiltinWidgetKind.Calendar -> R.string.builtin_widget_calendar
+    BuiltinWidgetKind.Favorites -> R.string.builtin_widget_favorites
+    BuiltinWidgetKind.Weather -> R.string.builtin_widget_weather
+    BuiltinWidgetKind.Notes -> R.string.builtin_widget_notes
+    null -> R.string.home_widget_placeholder
+}
+
+/** A line under the name in the picker. */
+@StringRes
+internal fun builtinWidgetSummary(kind: BuiltinWidgetKind): Int? = when (kind) {
+    BuiltinWidgetKind.Music -> R.string.builtin_widget_music_summary
+    BuiltinWidgetKind.Calendar -> R.string.builtin_widget_calendar_summary
+    BuiltinWidgetKind.Favorites -> R.string.builtin_widget_favorites_summary
+    BuiltinWidgetKind.Weather -> R.string.builtin_widget_weather_summary
+    BuiltinWidgetKind.Notes -> null
+}
+
+fun builtinWidgetGlyph(kind: BuiltinWidgetKind?): ImageVector = when (kind) {
+    BuiltinWidgetKind.Music -> V2Glyphs.Music
+    BuiltinWidgetKind.Calendar -> V2Glyphs.Calendar
+    BuiltinWidgetKind.Favorites -> V2Glyphs.Star
+    BuiltinWidgetKind.Weather -> V2Glyphs.Weather
+    BuiltinWidgetKind.Notes -> V2Glyphs.Note
+    null -> V2Glyphs.Widgets
+}
+
+/**
+ * The columns and rows a built-in widget may span on a [columns] x [rows] grid, for the resize
+ * frame and Settings; null for an app widget, whose provider sets its own. A kind from a newer
+ * build may take any span the grid has.
+ */
+fun builtinSpanRanges(widget: PlacedWidget, columns: Int, rows: Int): Pair<IntRange, IntRange>? {
+    if (!widget.isBuiltin) return null
+    val spec = widget.builtinKind?.let(BuiltinWidgetSpecs::of) ?: return (1..columns) to (1..rows)
+    return spec.columnRange(columns) to spec.rowRange(rows)
+}
+
+/** One placed built-in widget, filling the cells it spans. */
+@Composable
+internal fun BuiltinWidget(widget: PlacedWidget, modifier: Modifier = Modifier) {
+    when (val kind = widget.builtinKind) {
+        BuiltinWidgetKind.Music -> MusicWidget(modifier)
+        BuiltinWidgetKind.Calendar -> CalendarWidget(modifier)
+        BuiltinWidgetKind.Favorites -> FavoritesWidget(modifier)
+        BuiltinWidgetKind.Weather -> WeatherWidget(modifier, widget.spanX, widget.spanY)
+        // Notes is stored by the foundation but not drawn yet, like a kind from a newer build.
+        BuiltinWidgetKind.Notes, null -> UnknownBuiltinWidget(kind, modifier)
+    }
+}
+
+/**
+ * The widget plate: the same theme plate as folders and the dock, so it is white in light mode
+ * and dark glass in dark mode on any wallpaper, with its text in the plate's ink.
+ */
+@Composable
+internal fun BuiltinPlate(
+    modifier: Modifier = Modifier,
+    padding: PaddingValues = PaddingValues(PlatePadding),
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val shape = LauncherTheme.shapes.widget
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .clip(shape)
+            .glass(shape)
+            .padding(padding),
+        content = content,
+    )
+}
+
+/** Dot type for small headers on a widget: the page title's round-dot face at label size. */
+@Composable
+internal fun dotLabelStyle(size: Int = DotLabelSize): TextStyle =
+    LauncherTheme.typography.pageTitleCompact.copy(fontSize = size.sp, lineHeight = (size + 2).sp, letterSpacing = 0.6.sp)
+
+private const val DotLabelSize = 15
+
+/** A line glyph on a round plate, the size of a small icon. */
+@Composable
+internal fun WidgetGlyph(glyph: ImageVector, size: Dp = 40.dp, modifier: Modifier = Modifier) {
+    val colors = LauncherTheme.colors
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(LauncherTheme.shapes.pill)
+            .glass(LauncherTheme.shapes.pill, solid = true),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(imageVector = glyph, contentDescription = null, tint = colors.text, modifier = Modifier.size(size * 0.5f))
+    }
+}
+
+@Composable
+private fun UnknownBuiltinWidget(kind: BuiltinWidgetKind?, modifier: Modifier) {
+    val colors = LauncherTheme.colors
+    BuiltinPlate(modifier = modifier, padding = PaddingValues(CompactPlatePadding)) {
+        Column(
+            modifier = Modifier.align(Alignment.CenterStart),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = stringResource(builtinWidgetLabel(kind)),
+                style = LauncherTheme.typography.titleStrong,
+                color = colors.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = stringResource(R.string.builtin_widget_unknown),
+                style = LauncherTheme.typography.subtitle,
+                color = colors.text2,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
