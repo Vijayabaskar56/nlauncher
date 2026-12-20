@@ -1,31 +1,51 @@
 package com.vijayabaskar.nlauncher.ui.tags
 
+import android.content.ComponentName
+import android.os.UserHandle
+import com.vijayabaskar.nlauncher.apps.AppShortcut
+import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.backup.BackupFile
+import com.vijayabaskar.nlauncher.commands.Calculation
 import com.vijayabaskar.nlauncher.commands.QuickAction
 import com.vijayabaskar.nlauncher.search.ArticleItem
 import com.vijayabaskar.nlauncher.search.ContactItem
 import com.vijayabaskar.nlauncher.search.EventItem
 import com.vijayabaskar.nlauncher.search.FileItem
 import com.vijayabaskar.nlauncher.search.PlaceItem
+import com.vijayabaskar.nlauncher.search.RequiredAccess
 import com.vijayabaskar.nlauncher.search.ResultKey
 import com.vijayabaskar.nlauncher.search.ResultKind
 import com.vijayabaskar.nlauncher.search.WebsiteItem
+import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
+import com.vijayabaskar.nlauncher.settingsearch.SettingDestination
+import com.vijayabaskar.nlauncher.settingsearch.SettingTarget
 import com.vijayabaskar.nlauncher.settings.LauncherSettings
 import com.vijayabaskar.nlauncher.settings.SavedResult
 import com.vijayabaskar.nlauncher.settings.SettingsJson
+import com.vijayabaskar.nlauncher.ui.AccessResult
+import com.vijayabaskar.nlauncher.ui.AppResult
 import com.vijayabaskar.nlauncher.ui.ArticleResult
+import com.vijayabaskar.nlauncher.ui.CommandResult
 import com.vijayabaskar.nlauncher.ui.ContactResult
 import com.vijayabaskar.nlauncher.ui.EventResult
 import com.vijayabaskar.nlauncher.ui.FileResult
 import com.vijayabaskar.nlauncher.ui.PlaceResult
 import com.vijayabaskar.nlauncher.ui.ProviderResult
 import com.vijayabaskar.nlauncher.ui.QuickActionResult
+import com.vijayabaskar.nlauncher.ui.SettingResult
+import com.vijayabaskar.nlauncher.ui.ShortcutResult
 import com.vijayabaskar.nlauncher.ui.WebsiteResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+// Robolectric builds the ComponentName and UserHandle that app and shortcut rows hold.
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class SavedResultsTest {
     private val ada = ContactResult(
         ContactItem(
@@ -112,4 +132,51 @@ class SavedResultsTest {
         assertFalse(action.isMarkable)
         assertNull(action.toSavedResult())
     }
+
+    @Test
+    fun everyResultKindPinsItsSavedDecision() {
+        val setting = SettingDestination(
+            id = "setting:wifi",
+            title = "Wi-Fi",
+            keywords = emptyList(),
+            target = SettingTarget.Launcher(LauncherSettingsSection.Search),
+        )
+        val article = ArticleResult(ArticleItem("Kotlin", "A language", "https://en.wikipedia.org/wiki/Kotlin", source = "Wikipedia"))
+        val site = WebsiteResult(WebsiteItem("https://example.com", "Example", "A site", "https://example.com/icon.png"))
+
+        // Read live or worked out from the query: nothing lasting to save.
+        assertNull(AppResult(calculator).toSavedResult())
+        assertNull(CommandResult(Calculation("2 + 2", "4")).toSavedResult())
+        assertNull(AccessResult(listOf(RequiredAccess.Contacts)).toSavedResult())
+        assertNull(QuickActionResult(QuickAction.Call("123"), "123").toSavedResult())
+        // A contact saves a name, never a number or address.
+        assertEquals(SavedResult("Ada Lovelace"), ada.toSavedResult())
+        assertNull(ContactResult(ContactItem("k2", "content://c/k2", name = "+44 20 7946 0999", phones = listOf("+442079460999"))).toSavedResult())
+        // Re-openable rows and provider rows keep their name for the placeholder.
+        val shortcut = AppShortcut("com.example.calculator", "new-sum", user, userSerial = 0L, label = "New sum", activity = calculator.component)
+        assertEquals(SavedResult("New sum"), ShortcutResult(shortcut, calculator).toSavedResult())
+        assertEquals(SavedResult("Wi-Fi"), SettingResult(setting).toSavedResult())
+        assertEquals(SavedResult("Stand-up"), standUp.toSavedResult())
+        assertEquals(SavedResult("Payslip.pdf"), payslip.toSavedResult())
+        assertEquals(SavedResult("Kotlin"), article.toSavedResult())
+        assertEquals(SavedResult("Example"), site.toSavedResult())
+        assertEquals(SavedResult("Cafe"), cafe.toSavedResult())
+    }
+
+    @Test
+    fun onlyArticleWebsiteAndPlaceRebuildARowFromTheKey() {
+        val rebuildable = setOf(ResultKind.Article, ResultKind.Website, ResultKind.Place)
+
+        ResultKind.entries.filterNot { kind -> kind in rebuildable }.forEach { kind ->
+            assertNull("$kind must not rebuild a row from its key", rowFromKey(ResultKey(kind, "value"), "Title"))
+        }
+    }
+
+    private val user: UserHandle = UserHandle.getUserHandleForUid(0)
+    private val calculator = InstalledApp(
+        component = ComponentName("com.example.calculator", ".MainActivity"),
+        user = user,
+        userSerial = 0L,
+        label = "Calculator",
+    )
 }

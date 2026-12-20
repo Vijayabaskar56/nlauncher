@@ -13,10 +13,14 @@ import com.vijayabaskar.nlauncher.ui.AppResult
 import com.vijayabaskar.nlauncher.ui.ArticleResult
 import com.vijayabaskar.nlauncher.ui.CommandResult
 import com.vijayabaskar.nlauncher.ui.ContactResult
+import com.vijayabaskar.nlauncher.ui.EventResult
+import com.vijayabaskar.nlauncher.ui.FileResult
 import com.vijayabaskar.nlauncher.ui.LauncherResult
 import com.vijayabaskar.nlauncher.ui.PlaceResult
 import com.vijayabaskar.nlauncher.ui.ProviderResult
 import com.vijayabaskar.nlauncher.ui.QuickActionResult
+import com.vijayabaskar.nlauncher.ui.SettingResult
+import com.vijayabaskar.nlauncher.ui.ShortcutResult
 import com.vijayabaskar.nlauncher.ui.WebsiteResult
 import com.vijayabaskar.nlauncher.ui.resultKey
 
@@ -35,7 +39,10 @@ val LauncherResult.isMarkable: Boolean
 fun LauncherResult.toSavedResult(): SavedResult? = when (this) {
     is AppResult, is QuickActionResult, is CommandResult, is AccessResult -> null
     is ContactResult -> if (isNumberOrAddress(contact.name)) null else SavedResult(title)
-    else -> SavedResult(title)
+    // The key holds only an event's id and start or a file's URI, so the saved name is what draws
+    // the placeholder while the provider is off or lacks access.
+    is EventResult, is FileResult -> SavedResult(title)
+    is ShortcutResult, is SettingResult, is ArticleResult, is WebsiteResult, is PlaceResult -> SavedResult(title)
 }
 
 /**
@@ -48,5 +55,6 @@ fun rowFromKey(key: ResultKey, title: String): ProviderResult? = when (key.kind)
     ResultKind.Place -> parsePlaceKey(key.value)?.let { place ->
         PlaceResult(PlaceItem(placeId = key.value, name = title, latitude = place.latitude, longitude = place.longitude))
     }
-    else -> null
+    ResultKind.App, ResultKind.Shortcut, ResultKind.Setting, ResultKind.Contact,
+    ResultKind.Event, ResultKind.File, ResultKind.QuickAction -> null
 }
