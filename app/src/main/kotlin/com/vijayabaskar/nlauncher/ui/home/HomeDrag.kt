@@ -514,8 +514,9 @@ private fun DragReplicaLayer(
     val density = LocalDensity.current
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
+    val ink = LauncherTheme.homeInk
     val labelStyle = typography.iconLabel.copy(
-        shadow = colors.iconLabelShadow.toShadow(density),
+        shadow = ink.shadow.toShadow(density),
     )
     val spanX = replica.spanX.coerceAtLeast(1)
     val spanY = replica.spanY.coerceAtLeast(1)
@@ -625,7 +626,7 @@ private fun DragReplicaLayer(
                     Text(
                         text = replica.label,
                         style = labelStyle,
-                        color = colors.text,
+                        color = ink.ink2,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,

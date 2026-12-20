@@ -133,6 +133,9 @@ hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` r
 - Home is a fixed grid on a `HorizontalPager` (up to 8 pages): app tiles, 1×1 folders and widgets
   with spans, plus a dock. `ui/home/` draws it and handles drag, edge flips, folders and the resize
   frame. Page 0 keeps its top rows for the clock and, while it is on, the media card.
+- Home's plates follow the app theme and its loose text follows the wallpaper: `NLauncherHomeTheme`
+  provides both, and on-wallpaper ink is `LauncherTheme.homeInk`, never `colors.text`. The clock
+  faces live in `ui/home/clock/`; their time layout and dot geometry are plain Kotlin with JVM tests.
 - `homegrid/` holds the grid's rules as plain Kotlin with JVM tests: placement, moves, spill to a
   later page, dock seeding from favourites and the migration from the old widget list. Nothing the
   user placed is dropped; an item with no room stays unplaced so the next read retries it. The

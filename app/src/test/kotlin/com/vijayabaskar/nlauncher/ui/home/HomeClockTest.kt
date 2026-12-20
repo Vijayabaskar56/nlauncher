@@ -31,6 +31,16 @@ class HomeClockTest {
     }
 
     @Test
+    fun `the dot face draws every locale's time with its own digits`() {
+        val tags = listOf("fi-FI", "da-DK", "ar-EG", "fa-IR", "hi-IN", "fr-CA", "nb-NO", "ja-JP")
+        for (tag in tags) {
+            val locale = Locale.forLanguageTag(tag)
+            val shown = formatClockTime(afternoon, locale, is24Hour = true)
+            assertEquals("dot time for $tag ($shown)", "15:30", com.vijayabaskar.nlauncher.ui.home.clock.dotTimeText(shown))
+        }
+    }
+
+    @Test
     fun `the clock figure never carries a day period marker`() {
         val locales = listOf(Locale.US, Locale.UK, Locale.GERMANY, Locale.forLanguageTag("nb-NO"), Locale.JAPAN)
         for (locale in locales) {

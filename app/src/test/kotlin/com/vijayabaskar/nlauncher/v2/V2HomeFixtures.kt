@@ -58,7 +58,9 @@ import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2MenuItemPill
 import com.vijayabaskar.nlauncher.ui.components.V2PageDots
 import com.vijayabaskar.nlauncher.ui.components.V2StatusBar
-import com.vijayabaskar.nlauncher.ui.home.HomeClockHeader
+import com.vijayabaskar.nlauncher.settings.ClockFace
+import com.vijayabaskar.nlauncher.ui.home.clock.ClockModel
+import com.vijayabaskar.nlauncher.ui.home.clock.HomeClockFace
 import com.vijayabaskar.nlauncher.ui.home.HomeLiftedTile
 import com.vijayabaskar.nlauncher.ui.home.V2RemoveBadge
 import com.vijayabaskar.nlauncher.ui.home.sampleRemoveBadgeOffset
@@ -181,16 +183,24 @@ private fun FolderTileGlass() {
     V2FolderTile(apps = apps, size = V2FolderSize.TwoByTwo, showMore = true)
 }
 
+/** The design frame's clock: Thursday 17 December at 12:45. */
+internal val FixtureClock = ClockModel(
+    time = "12:45",
+    hour = 12,
+    minute = 45,
+    shortDate = "THU 17 DEC",
+    weekday = "Thursday",
+    dayMonth = "17 December",
+    alarm = "7:00",
+    description = "12:45, Thursday 17 December",
+)
+
 /** The home surface as the design's reference frame lays it out. */
 @Composable
 private fun HomeSurfaceContent() {
     FixtureStatusBar()
     At(24.dp, 46.dp, Modifier.width(364.dp)) {
-        HomeClockHeader(
-            time = "12:45",
-            dateLine = "THU 17 DEC  ·  OSLO 14°",
-            semanticsLabel = "12:45, Thursday 17 December",
-        )
+        HomeClockFace(face = ClockFace.DotDigital, model = FixtureClock, rowHeight = 120.dp)
     }
     At(24.dp, 178.dp, Modifier.width(364.dp)) {
         V2BriefCard(
@@ -261,11 +271,12 @@ fun V2HomeEditFixture() {
         FixtureWallpaper()
         FixtureStatusBar()
         At(24.dp, 46.dp, Modifier.width(364.dp)) {
-            HomeClockHeader(
-                time = "12:45",
-                dateLine = "EDITING HOME  ·  DRAG TO MOVE",
-                dimmed = true,
-                semanticsLabel = "12:45, editing home",
+            HomeClockFace(
+                face = ClockFace.DotDigital,
+                model = FixtureClock,
+                rowHeight = 120.dp,
+                editingHeading = "EDITING HOME  ·  DRAG TO MOVE",
+                editFraction = { 1f },
             )
         }
         At(24.dp, 178.dp, Modifier.width(364.dp).graphicsLayer { alpha = 0.35f }) {

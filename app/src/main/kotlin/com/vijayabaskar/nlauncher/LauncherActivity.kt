@@ -49,6 +49,7 @@ import com.vijayabaskar.nlauncher.settings.AppOverride
 import com.vijayabaskar.nlauncher.settings.LauncherSettings
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.NLauncherHomeTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.SystemBarsEffect
@@ -89,6 +90,8 @@ import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.gridIconSizeDp
 import com.vijayabaskar.nlauncher.ui.home.HomeIcons
 import com.vijayabaskar.nlauncher.ui.home.HomeScreen
+import com.vijayabaskar.nlauncher.ui.home.HomeSystemBarsEffect
+import com.vijayabaskar.nlauncher.ui.home.rememberWallpaperTone
 import com.vijayabaskar.nlauncher.ui.home.activeGestureActions
 import com.vijayabaskar.nlauncher.ui.settings.HiddenApps
 import com.vijayabaskar.nlauncher.ui.settings.HiddenResult
@@ -261,7 +264,11 @@ class LauncherActivity : ComponentActivity() {
                                 modifier = Modifier.fillMaxSize(),
                                 onPullDismiss = viewModel::closeSearch,
                                 home = {
-                                    NLauncherTheme(settings.theme, surface = V2Surface.Launcher) {
+                                    NLauncherHomeTheme(settings.theme, rememberWallpaperTone()) {
+                                        // Search and Settings set the bars for themselves while they show.
+                                        if (viewModel.surface == Surface.Home && !viewModel.isSettingsOpen) {
+                                            HomeSystemBarsEffect()
+                                        }
                                         HomeSurface(
                                             viewModel = viewModel,
                                             settings = settings,

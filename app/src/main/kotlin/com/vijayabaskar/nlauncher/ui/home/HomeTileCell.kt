@@ -180,7 +180,7 @@ internal fun HomeTileCell(
     onBounds: (Rect) -> Unit = {},
     dragState: HomeDragState? = null,
 ) {
-    val colors = LauncherTheme.colors
+    val ink = LauncherTheme.homeInk
     val typography = LauncherTheme.typography
     val density = LocalDensity.current
     val folderDefault = stringResource(R.string.home_folder_default)
@@ -397,10 +397,13 @@ internal fun HomeTileCell(
             }
             if (showLabels) {
                 Spacer(modifier = Modifier.height(HomeMetrics.labelGap))
+                // Over the wallpaper a label takes the wallpaper's ink and halo; inside an open
+                // folder it sits on the card and takes the card's ink.
+                val onCard = circleSurface == V2AppCircleSurface.OnGlass
                 Text(
                     text = label,
-                    style = typography.iconLabel,
-                    color = colors.text2,
+                    style = if (onCard) typography.iconLabel else typography.iconLabel.copy(shadow = ink.shadow.toShadow(density)),
+                    color = if (onCard) LauncherTheme.colors.text2 else ink.ink2,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,

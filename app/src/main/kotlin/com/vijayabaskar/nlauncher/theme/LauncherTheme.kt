@@ -9,12 +9,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.settings.CustomPalette
 import com.vijayabaskar.nlauncher.settings.PaletteColors
 import com.vijayabaskar.nlauncher.settings.PaletteIds
@@ -45,6 +48,107 @@ object LauncherTheme {
 
     val isLauncher: Boolean
         @Composable @ReadOnlyComposable get() = LocalLauncherTokens.current.surface == V2Surface.Launcher
+
+    /**
+     * Ink drawn straight on the wallpaper on Home: the clock, labels, page dots and edit frames.
+     * It follows the wallpaper, while [colors] (plates and the ink on them) follow the app theme.
+     * Outside [NLauncherHomeTheme] it is the dark-wallpaper ink.
+     */
+    val homeInk: HomeInk
+        @Composable @ReadOnlyComposable get() = LocalHomeInk.current
+}
+
+/** Whether the wallpaper behind Home is light or dark, which decides [HomeInk]. */
+enum class WallpaperTone { Dark, Light }
+
+/** `WallpaperColors.HINT_SUPPORTS_DARK_TEXT`: the system's own verdict that dark text reads on it. */
+const val WALLPAPER_HINT_SUPPORTS_DARK_TEXT: Int = 1
+
+/** `WallpaperColors.HINT_SUPPORTS_DARK_THEME`: the system's verdict that the wallpaper is dark. */
+const val WALLPAPER_HINT_SUPPORTS_DARK_THEME: Int = 2
+
+/**
+ * Above this relative luminance a wallpaper's primary colour counts as light. Near where dark ink
+ * starts to out-contrast white (about 0.2), nudged up because one colour stands for a whole image.
+ */
+internal const val LIGHT_WALLPAPER_LUMINANCE = 0.3f
+
+/**
+ * The wallpaper's tone from what `WallpaperColors` reports. Either of the system's verdicts in
+ * [colorHints] (Android 12 and later) decides. A wallpaper it calls neither, and every wallpaper
+ * before Android 12, goes by the [primaryLuminance] of its primary colour; with no colours at all
+ * the wallpaper counts as dark, which is what Home was drawn for.
+ */
+fun wallpaperToneFor(colorHints: Int?, primaryLuminance: Float?): WallpaperTone = when {
+    colorHints != null && colorHints and WALLPAPER_HINT_SUPPORTS_DARK_TEXT != 0 -> WallpaperTone.Light
+    colorHints != null && colorHints and WALLPAPER_HINT_SUPPORTS_DARK_THEME != 0 -> WallpaperTone.Dark
+    primaryLuminance != null && !primaryLuminance.isNaN() ->
+        if (primaryLuminance > LIGHT_WALLPAPER_LUMINANCE) WallpaperTone.Light else WallpaperTone.Dark
+    else -> WallpaperTone.Dark
+}
+
+/**
+ * Home's on-wallpaper roles. [ink] is the clock figure and the active page dot, [ink2] labels and
+ * the date line, [dotOff] an unlit clock dot behind the lit ones, [pageDotOff] an inactive page
+ * dot, which stands alone and needs more presence, [frame] edit outlines, and [shadow] the halo
+ * under small text that keeps it apart from a busy wallpaper.
+ */
+@Immutable
+data class HomeInk(
+    val ink: Color,
+    val ink2: Color,
+    val dotOff: Color,
+    val pageDotOff: Color,
+    val frame: Color,
+    val shadow: LauncherShadow,
+    val isLightWallpaper: Boolean,
+)
+
+private val DarkWallpaperInk = HomeInk(
+    ink = Color(0xFFF7F7F7),
+    ink2 = Color(0xFFF7F7F7).copy(alpha = 0.86f),
+    dotOff = Color.White.copy(alpha = 0.1f),
+    pageDotOff = Color.White.copy(alpha = 0.34f),
+    frame = Color.White.copy(alpha = 0.55f),
+    shadow = LauncherShadow(color = Color.Black.copy(alpha = 0.5f), offsetY = 0.5.dp, blurRadius = 3.dp),
+    isLightWallpaper = false,
+)
+
+private val LightWallpaperInk = HomeInk(
+    ink = Color(0xFF141414),
+    ink2 = Color(0xFF141414).copy(alpha = 0.82f),
+    dotOff = Color.Black.copy(alpha = 0.07f),
+    pageDotOff = Color.Black.copy(alpha = 0.24f),
+    frame = Color.Black.copy(alpha = 0.5f),
+    shadow = LauncherShadow(color = Color.White.copy(alpha = 0.55f), offsetY = 0.5.dp, blurRadius = 3.dp),
+    isLightWallpaper = true,
+)
+
+/** The on-wallpaper ink for [tone]: light ink on a dark wallpaper, dark ink on a light one. */
+fun homeInkFor(tone: WallpaperTone): HomeInk = when (tone) {
+    WallpaperTone.Dark -> DarkWallpaperInk
+    WallpaperTone.Light -> LightWallpaperInk
+}
+
+private val LocalHomeInk = staticCompositionLocalOf { DarkWallpaperInk }
+
+/**
+ * Home's theme. Its plates (icon circles, folders, widget plates, the dock, the search pill, menus
+ * and the edit bar) follow the app theme like Nothing's Home: white with dark glyphs in light
+ * mode, dark glass in dark mode. It keeps the [V2Surface.Launcher] surface, so components still
+ * draw their wallpaper variants. Ink drawn straight on the wallpaper follows [wallpaperTone]
+ * through [LauncherTheme.homeInk].
+ */
+@Composable
+fun NLauncherHomeTheme(
+    settings: ThemeSettings,
+    wallpaperTone: WallpaperTone,
+    content: @Composable () -> Unit,
+) {
+    val isDark = isDarkAppearance(settings.mode, isSystemInDarkTheme())
+    ProvideLauncherTheme(settings, V2Surface.Launcher, isDark) {
+        CompositionLocalProvider(LocalHomeInk provides homeInkFor(wallpaperTone), content = content)
+    }
 }
 
 /**
@@ -61,8 +165,17 @@ fun NLauncherTheme(
     surface: V2Surface = V2Surface.Page,
     content: @Composable () -> Unit,
 ) {
-    val systemIsDark = isSystemInDarkTheme()
-    val isDark = isDarkForSurface(surface, settings.mode, systemIsDark)
+    val isDark = isDarkForSurface(surface, settings.mode, isSystemInDarkTheme())
+    ProvideLauncherTheme(settings, surface, isDark, content)
+}
+
+@Composable
+private fun ProvideLauncherTheme(
+    settings: ThemeSettings,
+    surface: V2Surface,
+    isDark: Boolean,
+    content: @Composable () -> Unit,
+) {
     val context = LocalContext.current
     val paletteId = paletteIdFor(settings, isDark)
     val palette = remember(context, paletteId, settings.customPalettes, isDark) {

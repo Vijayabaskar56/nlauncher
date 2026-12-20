@@ -94,7 +94,7 @@ internal fun EditWidgetFrame(modifier: Modifier = Modifier) {
     Box(
         modifier = modifier.border(
             V2Spacing.hairline,
-            LauncherTheme.colors.text.copy(alpha = EditFrameAlpha),
+            LauncherTheme.homeInk.ink.copy(alpha = EditFrameAlpha),
             LauncherTheme.shapes.widget,
         ),
     )
@@ -147,7 +147,7 @@ internal fun V2RemoveBadge(
 @Composable
 internal fun V2SelectedTileFrame(modifier: Modifier = Modifier, shape: Shape = LauncherTheme.shapes.widget) {
     Box(
-        modifier = modifier.border(HomeMetrics.selectedStroke, LauncherTheme.colors.text, shape),
+        modifier = modifier.border(HomeMetrics.selectedStroke, LauncherTheme.homeInk.ink, shape),
     )
 }
 
@@ -250,7 +250,7 @@ internal fun HomeLiftedTile(
         Text(
             text = label,
             style = typography.iconLabel,
-            color = colors.text,
+            color = LauncherTheme.homeInk.ink,
             maxLines = 1,
             modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center,

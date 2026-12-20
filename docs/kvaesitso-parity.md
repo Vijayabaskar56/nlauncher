@@ -560,3 +560,28 @@ Phase 2 checks on the vijay emulator (`/tmp/nl-verify-p2/`): 13 of 14 checks pas
 - The search pill's Enter label is capped at 160 dp with an ellipsis, so a long site title no longer pushes the query and the Enter button out of the pill.
 - The Search overlay draws the same in light and dark for now (the light Home taste call above), so the online rows' light screenshots match the dark ones.
 - The currency e2e test turns online results on through Settings and fetches the real ECB feed; it skips itself when the emulator has no validated internet. Seeding rates through a debug-only path would mean writing the disk cache's binary format from adb, which is not worth it for one test.
+### Home chrome and clock (Nothing family)
+
+- Home has two ink axes. Plates (icon circles, folders, widget plates, the dock, the search pill,
+  menus, the edit bar and the Undo pill) and the ink on them follow the app theme through
+  `NLauncherHomeTheme`: white with dark glyphs in light mode, today's dark glass in dark mode.
+  Ink drawn straight on the wallpaper (the clock, labels, page dots, edit frames, drop previews)
+  follows the wallpaper through `LauncherTheme.homeInk`. Search keeps the always-dark Launcher
+  surface.
+- The wallpaper's tone comes from `WallpaperColors`: the system's `HINT_SUPPORTS_DARK_TEXT` or
+  `HINT_SUPPORTS_DARK_THEME` verdict on Android 12 and later; with neither, the primary colour's
+  luminance above 0.3; with no colours, dark. While Home shows, the status and navigation bar
+  icons follow the same tone. It reads only the colours the
+  system publishes, so it needs no permission; the wallpaper bitmap behind the clock and dock is
+  not sampled, because reading it needs storage access.
+- The edit bar and the Undo pill are opaque tiles. The Undo pill sits at the top over the clock,
+  and in edit mode above the page dots, clear of the editing heading.
+- The clock has three faces, chosen in Settings → Home screen (`HomeSettings.clockFace`, default
+  Dot): Dot draws its own 5 × 7 round-dot digits on a Canvas (no Doto text, so nothing overhangs
+  and clips), Analog a plate with a sixty-dot ring and dot-row hands beside the day and date, and
+  Minimal a large Space Grotesk Light time. Each fits the header row's height (`cellHeight`), so
+  it never reaches the tiles below. A next-alarm line (`showNextAlarm`, default on) sits beside
+  the date: the time within a day, the weekday and time later.
+- Home carries no red: the folder's cursor and Done follow the text ink, and the search pill's
+  mark has a grey centre on Home (`V2AskPill.markCentre`). Red stays for destructive and error
+  states.

@@ -39,14 +39,14 @@ private const val PlaceholderAlpha = 0.32f
  */
 @Composable
 internal fun DropCellPreview(shape: Shape, modifier: Modifier = Modifier) {
-    val ink = LauncherTheme.colors.text
+    val ink = LauncherTheme.homeInk.ink
     Box(modifier = modifier.dotMatrix(shape, ink.copy(alpha = DropFillAlpha), ink.copy(alpha = DropDotAlpha)))
 }
 
 /** The faint dotted outline a held item leaves at the cell it came from. */
 @Composable
 internal fun OriginPlaceholder(shape: Shape, modifier: Modifier = Modifier) {
-    val ink = LauncherTheme.colors.text.copy(alpha = PlaceholderAlpha)
+    val ink = LauncherTheme.homeInk.ink.copy(alpha = PlaceholderAlpha)
     Box(modifier = modifier.dottedOutline(shape, ink))
 }
 

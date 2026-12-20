@@ -1,0 +1,61 @@
+package com.vijayabaskar.nlauncher.theme
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class HomeInkTest {
+    @Test
+    fun `the system's verdicts decide the tone when it gives one`() {
+        assertEquals(WallpaperTone.Light, wallpaperToneFor(WALLPAPER_HINT_SUPPORTS_DARK_TEXT, primaryLuminance = 0.05f))
+        assertEquals(WallpaperTone.Light, wallpaperToneFor(WALLPAPER_HINT_SUPPORTS_DARK_TEXT or 4, primaryLuminance = null))
+        assertEquals(WallpaperTone.Dark, wallpaperToneFor(WALLPAPER_HINT_SUPPORTS_DARK_THEME, primaryLuminance = 0.95f))
+    }
+
+    @Test
+    fun `hints without a verdict fall back to the primary colour`() {
+        assertEquals(WallpaperTone.Light, wallpaperToneFor(0, primaryLuminance = 0.6f))
+        assertEquals(WallpaperTone.Light, wallpaperToneFor(4, primaryLuminance = 0.6f))
+        assertEquals(WallpaperTone.Dark, wallpaperToneFor(4, primaryLuminance = 0.1f))
+    }
+
+    @Test
+    fun `without hints the primary colour's luminance decides`() {
+        assertEquals(WallpaperTone.Light, wallpaperToneFor(null, primaryLuminance = 0.8f))
+        assertEquals(WallpaperTone.Dark, wallpaperToneFor(null, primaryLuminance = 0.2f))
+        assertEquals(WallpaperTone.Dark, wallpaperToneFor(null, primaryLuminance = LIGHT_WALLPAPER_LUMINANCE))
+    }
+
+    @Test
+    fun `an unknown wallpaper counts as dark`() {
+        assertEquals(WallpaperTone.Dark, wallpaperToneFor(null, primaryLuminance = null))
+        assertEquals(WallpaperTone.Dark, wallpaperToneFor(null, primaryLuminance = Float.NaN))
+    }
+
+    @Test
+    fun `ink is light on a dark wallpaper and dark on a light one`() {
+        val dark = homeInkFor(WallpaperTone.Dark)
+        val light = homeInkFor(WallpaperTone.Light)
+        assertTrue(!dark.isLightWallpaper && light.isLightWallpaper)
+        // Against the ends of each tone, the clock and labels clear AA body contrast.
+        val darkWallpaper = Color(0xFF3A3A3A)
+        val lightWallpaper = Color(0xFFD9E7EF)
+        assertTrue(contrastRatio(dark.ink, darkWallpaper) >= MIN_TEXT_CONTRAST)
+        assertTrue(contrastRatio(dark.ink2.compositeOver(darkWallpaper), darkWallpaper) >= MIN_TEXT_CONTRAST)
+        assertTrue(contrastRatio(light.ink, lightWallpaper) >= MIN_TEXT_CONTRAST)
+        assertTrue(contrastRatio(light.ink2.compositeOver(lightWallpaper), lightWallpaper) >= MIN_TEXT_CONTRAST)
+    }
+
+    @Test
+    fun `ink never carries the accent red`() {
+        for (tone in WallpaperTone.entries) {
+            val ink = homeInkFor(tone)
+            for (color in listOf(ink.ink, ink.ink2, ink.dotOff, ink.pageDotOff, ink.frame)) {
+                assertEquals("grey ink for $tone", color.red, color.green, 0.001f)
+                assertEquals("grey ink for $tone", color.green, color.blue, 0.001f)
+            }
+        }
+    }
+}

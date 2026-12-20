@@ -3,7 +3,13 @@
     <!-- Home: what the list shows above its sections while nothing is typed -->
     <string name="settings_section_home">Home</string>
     <string name="settings_home_clock">Clock</string>
-    <string name="settings_home_clock_description">Show the time and date above the list while nothing is typed</string>
+    <string name="settings_home_clock_description">The time and date at the top of the first page</string>
+    <string name="settings_home_clock_face">Clock face</string>
+    <string name="settings_home_clock_face_dot">Dot</string>
+    <string name="settings_home_clock_face_analog">Analog</string>
+    <string name="settings_home_clock_face_minimal">Minimal</string>
+    <string name="settings_home_next_alarm">Next alarm</string>
+    <string name="settings_home_next_alarm_description">Show the next alarm beside the date</string>
     <string name="settings_section_notifications">Notifications</string>
     <string name="settings_home_badges">Notification badges</string>
     <string name="settings_home_badges_description">Show a count on an app with notifications</string>
