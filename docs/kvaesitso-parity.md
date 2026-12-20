@@ -828,6 +828,20 @@ Open:
 - Typing on a fresh install, after the per-keystroke fixes: 41–47% janky frames, p90 32–46 ms (was 44–48%, p90 44–65 ms).
   Compiled with `speed-profile`: 18–32% janky, p50 10–12 ms. At 120 Hz the frame deadline is about 8 ms.
 - What is left is the results frame: composing 4–5 new rows and about 13 text measures. Next lever: lighter result rows.
+- Lighter rows (later round): a result row is one layer and one pointer handler (was four layers and two
+  handlers), keeps its result when only the highlights change so it skips recomposing, and lays out in one
+  node (`SearchResultRowBody`). Rows and the A–Z rail share one cached `TextMeasurer`
+  (`LocalV2TextLayouts`), so repeated kinds, the separator, rail letters and titles seen a keystroke ago
+  cost a lookup. Each text keeps its own semantics node for TalkBack and UI tests. Roborazzi shots are
+  pixel-identical. Text-node measures fell from 172–193 per typing run to 47–58 per open, type and clear
+  run (the cache's own misses are not traced).
+- Measuring on the phone: `cmd package compile` does not stop a running app, so force-stop it before
+  measuring a compiled build, or the old process keeps running JIT code.
+- The hand-written baseline profile had class rules only, which compile no method. It now marks the Search
+  and Home packages' methods hot. In the profile-only state (install, one launch, compile) that showed no
+  clear change in typing.
+- Still over budget: the first-letter frame (browse list swapped for matches) and the clear frame (browse
+  list composed again, 25–38 ms), plus results frames of 7–13 ms.
 - ContentCapture (Compose semantics sync) costs about 2 ms per frame. It stays on, because opting out hides launcher
   content from system features. This is the owner's call.
 ### Filters and search layout (Batch 8)

@@ -280,3 +280,18 @@ data class ResultSection(
      */
     val heldOver: Boolean = false,
 )
+
+internal fun LauncherResult.withHighlights(highlights: List<IntRange>): LauncherResult = when (this) {
+    is AppResult -> copy(titleHighlights = highlights)
+    is ShortcutResult -> copy(titleHighlights = highlights)
+    is SettingResult -> copy(titleHighlights = highlights)
+    is ProviderResult -> highlighted(highlights)
+    is CommandResult, is AccessResult -> this
+}
+
+/**
+ * Whether a row showing this result looks and acts the same for [other]. Rows draw no highlights,
+ * and typing further changes them on every keystroke, so a row may keep the instance it has.
+ */
+internal fun LauncherResult.drawsSameAs(other: LauncherResult): Boolean =
+    this === other || this == other || withHighlights(emptyList()) == other.withHighlights(emptyList())
