@@ -793,3 +793,11 @@ Open:
   app chooser are `V2BottomSheet`s in their own dialog window, so they cover the page and close with a pull
   down.
 
+
+### Search typing performance (phone, 120 Hz)
+
+- Typing on a fresh install, after the per-keystroke fixes: 41–47% janky frames, p90 32–46 ms (was 44–48%, p90 44–65 ms).
+  Compiled with `speed-profile`: 18–32% janky, p50 10–12 ms. At 120 Hz the frame deadline is about 8 ms.
+- What is left is the results frame: composing 4–5 new rows and about 13 text measures. Next lever: lighter result rows.
+- ContentCapture (Compose semantics sync) costs about 2 ms per frame. It stays on, because opting out hides launcher
+  content from system features. This is the owner's call.
