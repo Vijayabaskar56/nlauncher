@@ -192,13 +192,22 @@ fun shouldKeepScrollAnchor(position: Int, previousAnchor: Int): Boolean = positi
  * to open. A row that asks for access is never opened by Enter, nor a quick action that does not
  * take it, so a section holding only those hands Enter on to the next one, such as the web search.
  * Nor is a row held over from an earlier query ([ResultSection.heldOver]).
+ *
+ * An online card (an article, a site's preview) never takes Enter while the list holds a web row:
+ * a typed address opens the link, and other text searches the web, so "github.com" opens the site
+ * and "http/3" is searched for rather than opening an article about it.
  */
-fun enterCandidates(sections: List<ResultSection>): List<LauncherResult> =
-    sections.asSequence()
+fun enterCandidates(sections: List<ResultSection>): List<LauncherResult> {
+    val hasWebRow = sections.any { section -> section.kind == ResultSectionKind.Web && !section.heldOver && section.results.isNotEmpty() }
+    return sections.asSequence()
         .filterNot(ResultSection::heldOver)
+        .filterNot { section -> hasWebRow && section.kind in OnlineCardKinds }
         .map { section -> section.results.filter(::canTakeEnter) }
         .firstOrNull { results -> results.isNotEmpty() }
         .orEmpty()
+}
+
+private val OnlineCardKinds = setOf(ResultSectionKind.Articles, ResultSectionKind.Websites)
 
 private fun canTakeEnter(result: LauncherResult): Boolean = when (result) {
     is AccessResult -> false
