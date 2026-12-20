@@ -455,7 +455,8 @@ class LauncherActivity : ComponentActivity() {
         pinRequests.dismiss()
         val wasShowingHome = hasWindowFocus() && (intent.flags and Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT) == 0
         // Only the Home button itself, never an icon launch, and only over bare Home.
-        val homeButtonOnHome = wasShowingHome && intent.hasCategory(Intent.CATEGORY_HOME) && !viewModel.isSettingsOpen
+        val homeButtonOnHome = wasShowingHome && intent.hasCategory(Intent.CATEGORY_HOME) && !viewModel.isSettingsOpen &&
+            !pinRequests.isOpen && viewModel.actionTarget == null
         viewModel.clearQuery()
         viewModel.dismissActions()
         viewModel.stopCustomizing()
@@ -686,6 +687,7 @@ private fun HomeSurface(
         onSwipeUpFollow = onSwipeUpFollow,
         onSwipeUpRelease = onSwipeUpRelease,
         homeButtonPresses = viewModel.homeButtonPresses,
+        overlayOpen = pickerPage != null,
         backEnabled = !viewModel.isSettingsOpen && viewModel.surface == Surface.Home,
         modifier = Modifier.fillMaxSize().backdropBlur { homeBackdrop.fraction },
     )

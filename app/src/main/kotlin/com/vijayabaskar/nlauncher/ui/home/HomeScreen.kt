@@ -189,6 +189,8 @@ fun HomeScreen(
     onSwipeUpRelease: ((Boolean) -> Unit)? = null,
     /** Bumped by each Home button press that found Home already showing; see [HomeGesture.HomeButton]. */
     homeButtonPresses: Int = 0,
+    /** A sheet the activity draws over Home is open, such as the widget picker. */
+    overlayOpen: Boolean = false,
 ) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
@@ -1012,9 +1014,12 @@ fun HomeScreen(
         }
     }
     val accessibilityActions = gestureAccessibilityActions(gestureActions, handleGesture)
+    // Search, Settings, a folder or a menu over Home: Back must work at the screen edges again.
+    val homeCovered = !backEnabled || overlayOpen || shownFolderId != null || menuVisible || tileMenuVisible ||
+        widgetMenuVisible || overflowOpen
     // The Home button runs its gesture only when Home rests on page 0 with nothing open. Read here,
     // in the composition the press arrives in, before the reset that came with it clears menus.
-    val homeAtRest = !editing && !menuVisible && !tileMenuVisible && !widgetMenuVisible && !overflowOpen &&
+    val homeAtRest = !editing && !menuVisible && !tileMenuVisible && !widgetMenuVisible && !overflowOpen && !overlayOpen &&
         resizeWidgetId == null && !dragState.isHeld && pagerState.currentPage == 0 && !pagerState.isScrollInProgress
     val atRestWhenPressed = remember(homeButtonPresses) { homeAtRest }
     val handledHomeButton = remember { intArrayOf(homeButtonPresses) }
@@ -1224,7 +1229,12 @@ fun HomeScreen(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .homePageGestures(
-                                    gestures = if (resizeWidgetId != null || editing) emptyMap() else gestureActions,
+                                    gestures = when {
+                                        resizeWidgetId != null || editing -> emptyMap()
+                                        // Bands kept from Back only while Home itself shows.
+                                        homeCovered -> gestureActions - EdgeStartGestures
+                                        else -> gestureActions
+                                    },
                                     accessibilityActions = if (resizeWidgetId != null || editing) emptyList() else accessibilityActions,
                                     onGesture = handleGesture,
                                     onSwipeUpFollow = gestureFollow,

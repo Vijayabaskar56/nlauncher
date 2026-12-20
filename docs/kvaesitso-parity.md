@@ -689,14 +689,20 @@ Open:
   pager while that slot is set.
 - Under gesture navigation the side edges belong to Back. While an edge slot is set, Home excludes a band
   32 dp wide and at most 200 dp tall (Android's per-edge limit), centred on the page. Outside that band the
-  system's Back still wins, so the row's hint says "mid-height". Swipes from an edge are not taken on the dock.
+  system's Back still wins, so the row's hint says "mid-height". The bands are dropped while anything covers
+  Home (Search, Settings, a folder, a menu, a sheet), so Back works at the edges there. Swipes from an edge
+  are not taken on the dock.
+- A second finger landing on a tile still reaches a pinch or two-finger swipe: only a consumed move, not a
+  consumed down, hands the touch to a child. `HomeGesturesPagerTest` checks this and the pager arbitration
+  in a real three-page pager.
 - Two fingers: the second finger down takes over any undecided or unfired swipe. A swipe-up already following
   Search ends as a cancel. The spread closing to 70% fires a pinch. The midpoint moving 56 dp, with the spread
   within 30%, fires a two-finger swipe.
 - Decision (Home button): the Home button opens Search by default, as some launchers do, so a second press
   always does something. It fires only for a `CATEGORY_HOME` intent, with Home already in front and no Search,
-  Settings or folder over it. Home must also rest on page 0, with no menu, edit mode, resize frame or drag. A
-  press that only brings Home back, resets the page or closes something never fires it.
+  Settings, folder, widget picker, pin sheet or action panel over it. Home must also rest on page 0, with no
+  menu, edit mode, resize frame or drag. A press that only brings Home back, resets the page or closes
+  something never fires it.
 - Reliability (owner reports A and E): direction used to be decided at the first sample past slop with a
   strict 45°, so a thumb's slanted start went to the pager and was lost. A vertical swipe may now lean 50°
   while something wants the touch sideways, and 68° when nothing does, such as on the only page. Swipes fire

@@ -63,8 +63,13 @@ test('double tap set to Open launcher settings opens Settings from Home', async 
   await screen.swipe({ from: point, to: point, duration: 900 });
   await screen.getByText('Settings').tap();
   await screen.getByText('Gestures').tap();
-  await screen.getByText('Double tap').tap();
-  await screen.getByText('Open launcher settings').tap();
+  // Both sit low: the row near the Settings pill, the action last in its sheet.
+  const doubleTap = screen.getByText('Double tap');
+  await screen.scrollUntilVisible(doubleTap, { direction: 'down', timeout: 10_000 });
+  await doubleTap.tap();
+  const openSettings = screen.getByText('Open launcher settings');
+  await screen.scrollUntilVisible(openSettings, { direction: 'down', timeout: 10_000 });
+  await openSettings.tap();
   await expect(screen.getByText('Open launcher settings · on empty space')).toBeVisible({ timeout: 5_000 });
 
   // Back from the Gestures page, then out of Settings onto Home.

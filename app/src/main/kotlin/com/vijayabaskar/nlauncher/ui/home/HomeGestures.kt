@@ -267,9 +267,11 @@ private suspend fun AwaitPointerEventScope.awaitPageSwipe(
             val event = awaitPointerEvent(PointerEventPass.Main)
             // A long press lifted an item under this finger: the drag owns it from here on.
             if (!allowed()) break
-            // Until a Home gesture owns the touch, a child that consumed it (a scrolling widget,
-            // a tile drag) keeps it.
-            if (recognizer.isWatching && event.changes.any { change -> change.isConsumed }) break
+            // Until a Home gesture owns the touch, a child that consumed a move (a scrolling
+            // widget, a tile drag) keeps it. A consumed down is only a tile noting a press: a
+            // second finger landing on one must still reach a pinch or two-finger swipe.
+            val childTookIt = event.changes.any { change -> change.isConsumed && !change.changedToDownIgnoreConsumed() }
+            if (recognizer.isWatching && childTookIt) break
             var owned = false
             var letGo = false
             for (change in event.changes) {
