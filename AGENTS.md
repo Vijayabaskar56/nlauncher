@@ -8,8 +8,8 @@ reach anything. Kotlin and Jetpack Compose, one `app` module.
 Agents run the gate, and every other Gradle build, through `scripts/gate.sh` (it takes the same
 tasks and flags as `./gradlew`; with no task it runs the two below). Parallel workers each starting
 a full Gradle overloaded the machine, so it takes the shared lock `/tmp/nlauncher-gradle.lock`, runs
-with `--max-workers=2` and a 2.5 GB heap, and stops the daemon on exit. A plain `./gradlew` build
-outside the lock has its daemon stopped by the next gate run.
+with `--max-workers=2` and a 2.5 GB heap, and stops the Gradle daemons on exit unless another
+Gradle build is still running.
 
 Run before calling a change done:
 
@@ -19,7 +19,7 @@ scripts/gate.sh   # ./gradlew :app:testDebugUnitTest :app:assembleDebug, under t
 
 `:app:testDebugUnitTest` also verifies the Roborazzi screenshot baselines committed under
 `app/src/test/screenshots/v2/` and fails on any changed pixel. After an intended UI change,
-re-record them with `./gradlew :app:recordRoborazziDebug --max-workers=2` and commit the updated
+re-record them with `scripts/gate.sh :app:recordRoborazziDebug` and commit the updated
 PNGs with the code. `scripts/v2-diff.sh <screen>` compares a v2 screen to the design reference.
 
 - Unit tests run compiled code, not HotSwan's interpreter: `app/src/test/AndroidManifest.xml`
