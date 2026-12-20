@@ -841,3 +841,6 @@ Open:
   Unlock or Resume, which calls `setProfileLocked`; Android may ask for the screen lock.
 - Default filters are a card of chips on Settings → Search, not a page of their own. The last kind still on
   cannot be turned off there.
+- Accepted (orchestrator): Wikipedia and website cards never take Enter while a link or web-search row is listed. "github.com"
+  opens the site through its link row. "http/3" names no host, so it runs a web search. Online cards take Enter only when
+  filters hide the web rows.
