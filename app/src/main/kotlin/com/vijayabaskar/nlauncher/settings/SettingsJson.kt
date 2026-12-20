@@ -47,6 +47,8 @@ private const val WIKIPEDIA_URL_KEY = "wikipediaUrl"
 private const val SEARCH_ACCESS_ROW_KEY = "searchAccessRow"
 private const val SAVED_TITLE_KEY = "title"
 private const val PROFILES_HIDDEN_FROM_SEARCH_KEY = "profilesHiddenFromSearch"
+private const val SEARCH_FILTERS_OFF_KEY = "searchFiltersOff"
+private const val APP_GRID_COLUMNS_KEY = "appGridColumns"
 
 private val appIdList = ListSerializer(String.serializer())
 
@@ -180,6 +182,10 @@ object SettingsJson {
             wikipediaUrl = root[WIKIPEDIA_URL_KEY]?.let { element -> decodeOrNull(String.serializer(), element) }.orEmpty(),
             searchAccessRow = searchAccessRow,
             profilesHiddenFromSearch = salvageStrings(root[PROFILES_HIDDEN_FROM_SEARCH_KEY]).toSet(),
+            searchFiltersOff = salvageStrings(root[SEARCH_FILTERS_OFF_KEY]).toSet(),
+            appGridColumns = root[APP_GRID_COLUMNS_KEY]
+                ?.let { element -> decodeOrNull(Int.serializer(), element) }
+                ?: LauncherSettings.DEFAULT_APP_GRID_COLUMNS,
         )
     }
 
@@ -259,6 +265,7 @@ fun LauncherSettings.sanitized(): LauncherSettings {
     return copy(
         theme = theme.sanitized(),
         favoriteApps = favorites,
+        appGridColumns = appGridColumns.coerceIn(LauncherSettings.MIN_APP_GRID_COLUMNS, LauncherSettings.MAX_APP_GRID_COLUMNS),
         appTags = appTags.sanitizedTags(),
         home = home.sanitized(favorites),
         resultTags = resultTags.filterKeys(String::isNotBlank).sanitizedTags(),
