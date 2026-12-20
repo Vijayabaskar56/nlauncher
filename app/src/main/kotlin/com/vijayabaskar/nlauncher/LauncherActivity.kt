@@ -51,6 +51,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import com.vijayabaskar.nlauncher.apps.ProfileKind
+import com.vijayabaskar.nlauncher.settings.AllAppsLayout
+import com.vijayabaskar.nlauncher.ui.SearchFilterActions
+import com.vijayabaskar.nlauncher.ui.profileTabs
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineStart
 import androidx.lifecycle.lifecycleScope
@@ -907,6 +911,29 @@ private fun Launcher(
             when (panel) {
                 SearchPanel.Search -> {
                     val tagShelf by viewModel.tagShelf.collectAsStateWithLifecycle()
+                    val profiles by viewModel.profiles.collectAsStateWithLifecycle()
+                    val searchProfileTabs = remember(profiles, settings.profilesHiddenFromSearch) {
+                        profileTabs(profiles, settings.profilesHiddenFromSearch)
+                    }
+                    val refused = stringResource(R.string.profiles_refused)
+                    val context = LocalContext.current
+                    val unlockProfile: (ProfileKind) -> Unit = remember(profiles, viewModel, refused) {
+                        { kind ->
+                            profiles.orEmpty().firstOrNull { profile -> profile.kind == kind && profile.isLocked }?.let { profile ->
+                                viewModel.setProfileLocked(profile, locked = false) {
+                                    Toast.makeText(context, refused, Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
+                    }
+                    val filterActions = remember(viewModel) {
+                        SearchFilterActions(
+                            onToggle = viewModel::toggleFilter,
+                            onSetOnline = viewModel::setOnlineFilter,
+                            onShowHidden = viewModel::setHiddenShown,
+                            onReset = viewModel::resetFilters,
+                        )
+                    }
                     LauncherScreen(
                     query = viewModel.query,
                     sections = sections,
@@ -927,6 +954,18 @@ private fun Launcher(
                     tagShelf = tagShelf,
                     onManageTags = viewModel::openTags,
                     onDismissAccessRow = { viewModel.updateSettings { current -> current.copy(searchAccessRow = false) } },
+                    filters = viewModel.searchFilters,
+                    filterActions = filterActions,
+                    onlineAvailable = settings.onlineResults,
+                    appsLayout = settings.allAppsLayout,
+                    gridColumns = settings.appGridColumns,
+                    onToggleAppsLayout = {
+                        viewModel.updateSettings { current ->
+                            current.copy(allAppsLayout = if (current.allAppsLayout == AllAppsLayout.Grid) AllAppsLayout.List else AllAppsLayout.Grid)
+                        }
+                    },
+                    profileTabs = searchProfileTabs,
+                    onUnlockProfile = unlockProfile,
                 )
                 }
                 SearchPanel.AllApps -> {

@@ -73,7 +73,7 @@ internal fun TagChipsLine(
 }
 
 /** Fades content to transparent at a side with more to scroll to. Put it before the scroll modifier. */
-private fun Modifier.horizontalFadingEdges(state: ScrollState, edge: Dp): Modifier =
+internal fun Modifier.horizontalFadingEdges(state: ScrollState, edge: Dp): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithContent {
             drawContent()
