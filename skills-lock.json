@@ -161,6 +161,13 @@
       "source": "chrisbanes/skills",
       "sourceType": "github"
     },
+    "edge-to-edge": {
+      "commit": "8e780adf75c24cefcd8d0f239c4b9cd0a4227724",
+      "computedHash": "954c391ab845f97ce160c04c3944d6c6da3c7ad0385970353b314ee2a3aabea2",
+      "skillPath": "system/edge-to-edge/SKILL.md",
+      "source": "android/skills",
+      "sourceType": "github"
+    },
     "emil-design-eng": {
       "commit": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
       "computedHash": "04a0079d8c7ffa2223872da7ec4422608ceefa5e07b714355ed9b7000c028b3d",
