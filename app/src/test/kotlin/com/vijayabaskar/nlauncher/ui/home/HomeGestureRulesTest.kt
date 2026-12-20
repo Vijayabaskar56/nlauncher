@@ -11,57 +11,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HomeGestureRulesTest {
-    private val bothVertical = setOf(HomeGesture.SwipeUp, HomeGesture.PullDown)
-
-    @Test
-    fun aVerticalDragFiresSwipeUpOncePastTheThreshold() {
-        val tracker = VerticalSwipeTracker(threshold = 72f, enabled = bothVertical)
-        tracker.onDown()
-        assertNull(tracker.onMove(-40f))
-        assertEquals(HomeGesture.SwipeUp, tracker.onMove(-32f))
-        assertNull(tracker.onMove(-200f))
-    }
-
-    @Test
-    fun aDownwardDragFiresPullDown() {
-        val tracker = VerticalSwipeTracker(threshold = 72f, enabled = bothVertical)
-        tracker.onDown()
-        assertNull(tracker.onMove(40f))
-        assertEquals(HomeGesture.PullDown, tracker.onMove(32f))
-        assertNull(tracker.onMove(200f))
-    }
-
-    @Test
-    fun travelAgainstTheDirectionSubtractsFromTheThreshold() {
-        val tracker = VerticalSwipeTracker(threshold = 72f, enabled = bothVertical)
-        tracker.onDown()
-        assertNull(tracker.onMove(40f))
-        assertNull(tracker.onMove(-80f))
-        assertEquals(HomeGesture.SwipeUp, tracker.onMove(-32f))
-    }
-
-    @Test
-    fun aGestureThatDoesNothingIsNeverFired() {
-        val upOnly = VerticalSwipeTracker(threshold = 72f, enabled = setOf(HomeGesture.SwipeUp))
-        upOnly.onDown()
-        assertNull(upOnly.onMove(100f))
-
-        val noneEnabled = VerticalSwipeTracker(threshold = 72f, enabled = emptySet())
-        noneEnabled.onDown()
-        assertNull(noneEnabled.onMove(-100f))
-        assertNull(noneEnabled.onMove(100f))
-    }
-
-    @Test
-    fun aNewDragCanFireAgainAfterTheFingerWentDown() {
-        val tracker = VerticalSwipeTracker(threshold = 72f, enabled = bothVertical)
-        tracker.onDown()
-        assertEquals(HomeGesture.SwipeUp, tracker.onMove(-100f))
-        assertNull(tracker.onMove(200f))
-        tracker.onDown()
-        assertEquals(HomeGesture.PullDown, tracker.onMove(100f))
-    }
-
     @Test
     fun onlyGesturesWithAnActionAreActiveOnHome() {
         val home = HomeSettings(
@@ -69,6 +18,7 @@ class HomeGestureRulesTest {
                 HomeGesture.PullDown to GestureAction.QuickSettings,
                 HomeGesture.SwipeUp to GestureAction.QuickSettings,
                 HomeGesture.LongPress to GestureAction.None,
+                HomeGesture.HomeButton to GestureAction.None,
             ),
         )
         assertEquals(
@@ -81,12 +31,13 @@ class HomeGestureRulesTest {
     }
 
     @Test
-    fun theHomeDefaultsHaveSearchOnSwipeUpAndTheMenuOnLongPress() {
+    fun theHomeDefaultsHaveSearchOnSwipeUpAndHomeButtonAndTheMenuOnLongPress() {
         assertEquals(
             mapOf(
-                HomeGesture.PullDown to GestureAction.Notifications,
                 HomeGesture.SwipeUp to GestureAction.OpenSearch,
+                HomeGesture.PullDown to GestureAction.Notifications,
                 HomeGesture.LongPress to GestureAction.HomeMenu,
+                HomeGesture.HomeButton to GestureAction.OpenSearch,
             ),
             HomeSettings().activeGestureActions(surface = Surface.Home),
         )
@@ -99,28 +50,73 @@ class HomeGestureRulesTest {
     }
 
     @Test
-    fun lockingTheScreenIsOfferedFromAndroid9() {
-        assertFalse(GestureAction.LockScreen in gestureActionsOn(sdkInt = 27))
-        assertEquals(readyGestureActions, gestureActionsOn(sdkInt = 28))
+    fun everyGestureIsListed() {
+        assertEquals(HomeGesture.entries.toSet(), readyGestures.toSet())
+        assertEquals(readyGestures.size, readyGestures.distinct().size)
     }
 
     @Test
-    fun everyOtherActionIsOfferedOnTheOldestAndroid() {
-        assertEquals(readyGestureActions - GestureAction.LockScreen, gestureActionsOn(sdkInt = 26))
+    fun lockingTheScreenIsGreyedOutBeforeAndroid9() {
+        val old = gestureActionChoices(sdkInt = 27).single { choice -> choice.action == GestureAction.LockScreen }
+        assertEquals(GestureActionBlock.NeedsAndroid9, old.block)
+        val new = gestureActionChoices(sdkInt = 28).single { choice -> choice.action == GestureAction.LockScreen }
+        assertNull(new.block)
     }
 
     @Test
-    fun actionsThatDoNotRunYetAreNeverOffered() {
-        val waiting = listOf(GestureAction.PowerMenu, GestureAction.Recents, GestureAction.LaunchResult, GestureAction.WidgetPanel)
-        assertTrue(waiting.none { action -> action in gestureActionsOn(sdkInt = 36) })
+    fun everyOtherActionCanBeChosenOnTheOldestAndroid() {
+        val blocked = gestureActionChoices(sdkInt = 26).filter { choice -> choice.block != null }.map { it.action }
+        assertEquals(listOf(GestureAction.LockScreen), blocked)
     }
 
     @Test
-    fun gesturesWithNoDetectorYetDoNothingEvenWhenSet() {
-        val home = HomeSettings(gestures = mapOf(HomeGesture.EdgeSwipeLeft to GestureAction.OpenSearch, HomeGesture.HomeButton to GestureAction.QuickSettings))
+    fun theWidgetPanelIsNotOfferedUntilItExists() {
+        assertTrue(gestureActionChoices(sdkInt = 36).none { choice -> choice.action == GestureAction.WidgetPanel })
+        val home = HomeSettings(gestures = mapOf(HomeGesture.DoubleTap to GestureAction.WidgetPanel))
+        assertFalse(HomeGesture.DoubleTap in home.activeGestureActions(surface = Surface.Home))
+    }
+
+    @Test
+    fun theAccessServiceRunsLockRecentsAndThePowerMenu() {
+        val needing = GestureAction.entries.filter { action -> action.needsAccessService }
+        assertEquals(listOf(GestureAction.LockScreen, GestureAction.PowerMenu, GestureAction.Recents), needing)
+    }
+
+    @Test
+    fun newSlotsRunOnceSet() {
+        val home = HomeSettings(
+            gestures = mapOf(
+                HomeGesture.EdgeSwipeLeft to GestureAction.OpenSearch,
+                HomeGesture.PinchIn to GestureAction.WidgetPicker,
+                HomeGesture.TwoFingerSwipeDown to GestureAction.QuickSettings,
+            ),
+        )
         val active = home.activeGestureActions(surface = Surface.Home)
-        assertFalse(HomeGesture.EdgeSwipeLeft in active)
-        assertFalse(HomeGesture.HomeButton in active)
+        assertEquals(GestureAction.OpenSearch, active[HomeGesture.EdgeSwipeLeft])
+        assertEquals(GestureAction.WidgetPicker, active[HomeGesture.PinchIn])
+        assertEquals(GestureAction.QuickSettings, active[HomeGesture.TwoFingerSwipeDown])
+    }
+
+    @Test
+    fun openAnAppWithNoTargetDoesNothing() {
+        val home = HomeSettings(gestures = mapOf(HomeGesture.DoubleTap to GestureAction.LaunchResult))
+        assertFalse(HomeGesture.DoubleTap in home.activeGestureActions(surface = Surface.Home))
+    }
+
+    @Test
+    fun choosingAnAppStoresTheActionAndItsTarget() {
+        val home = HomeSettings().withGestureTarget(HomeGesture.DoubleTap, "1:app:com.example/.Main@0")
+        assertEquals(GestureAction.LaunchResult, home.actionFor(HomeGesture.DoubleTap))
+        assertEquals("1:app:com.example/.Main@0", home.gestureTargets[HomeGesture.DoubleTap])
+        assertEquals(GestureAction.LaunchResult, home.activeGestureActions(surface = Surface.Home)[HomeGesture.DoubleTap])
+    }
+
+    @Test
+    fun choosingAnotherActionDropsTheAppTarget() {
+        val home = HomeSettings()
+            .withGestureTarget(HomeGesture.DoubleTap, "1:app:com.example/.Main@0")
+            .withGestureAction(HomeGesture.DoubleTap, GestureAction.LockScreen)
+        assertEquals(emptyMap<HomeGesture, String>(), home.gestureTargets)
     }
 
     @Test

@@ -6,13 +6,17 @@ import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.SuspendingPointerInputModifierNode
-import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
+import androidx.compose.ui.input.pointer.positionChangedIgnoreConsumed
 import androidx.compose.ui.node.CompositionLocalConsumerModifierNode
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DelegatingNode
@@ -21,58 +25,83 @@ import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Density
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.GestureAction
 import com.vijayabaskar.nlauncher.settings.HomeGesture
-import com.vijayabaskar.nlauncher.theme.HomeMetrics
-import kotlin.math.abs
-import kotlin.math.max
 
 /**
- * Reports the home page gestures: a vertical drag past the threshold anywhere on the page, and a
- * double tap or long press on empty space. [gestures] are the actions that do something; a
- * gesture missing from it gets no detector. [accessibilityActions] are put on the page for
- * screen readers.
+ * Reports the home page gestures: swipes, two-finger swipes and pinches anywhere on the page
+ * (read by [HomeGestureRecognizer]), and a double tap or long press on empty space. [gestures] are
+ * the actions that do something; a gesture missing from it gets no detector. [accessibilityActions]
+ * are put on the page for screen readers. [pagerRoom] says which way the pager could still turn,
+ * so a sideways swipe is taken only where paging cannot.
  *
  * When Swipe up opens Search and [onSwipeUpFollow] is given, an upward drag is reported
  * continuously as a 0..1 progress (with rubber-band overshoot past 1) and its release as a
- * commit/cancel decision, instead of firing once at the threshold. Every other gesture keeps its
- * configured threshold action.
+ * commit/cancel decision, instead of firing once at the threshold.
  *
- * The vertical detector runs in the Main pass before the enclosing pager. It waits for the first
- * move past touch slop, then either claims the drag for a vertical gesture or returns without
- * consuming anything, leaving a sideways drag for the pager. Before claiming it consumes nothing,
- * so child taps and tile drags are untouched. A double tap or long press only starts on a down
- * no child consumed and that [isEmptySpace] accepts, and it never consumes that down, so a hosted
+ * The swipe detector runs in the Main pass before the enclosing pager. Until the recognizer claims
+ * a touch it consumes nothing, so child taps, tile drags and the pager's own swipe are untouched;
+ * a child that consumes first keeps the touch. A double tap or long press only starts on a down no
+ * child consumed and that [isEmptySpace] accepts, and it never consumes that down, so a hosted
  * widget (whose view sees touches after the page) still gets its own taps. While [allowed] is
  * false (an item is lifted or dragged, edit mode, the resize frame) nothing fires, and a swipe
- * that is already following lets go as a cancel.
+ * that is already following lets go as a cancel. A swipe from a screen edge, while one is set,
+ * keeps a band of each such edge from Android's back gesture ([edgeSwipeBands]); [pxPerDp] sizes it.
  */
 internal fun Modifier.homePageGestures(
     gestures: Map<HomeGesture, GestureAction>,
+    pxPerDp: Float,
     accessibilityActions: List<CustomAccessibilityAction>,
     onGesture: (HomeGesture, anchor: Offset?) -> Unit,
     onSwipeUpFollow: ((Float) -> Unit)? = null,
     onSwipeUpRelease: ((Boolean) -> Unit)? = null,
     isEmptySpace: (Offset) -> Boolean = { true },
     allowed: () -> Boolean = { true },
-): Modifier = this
-    .then(
-        HomePageGesturesElement(
-            gestures = gestures,
-            onGesture = onGesture,
-            onSwipeUpFollow = onSwipeUpFollow,
-            onSwipeUpRelease = onSwipeUpRelease,
-            isEmptySpace = isEmptySpace,
-            allowed = allowed,
-        ),
-    )
-    .semantics { customActions = accessibilityActions }
+    pagerRoom: () -> PagerRoom = { PagerRoom.None },
+): Modifier {
+    // One exclusion per edge: the modifier takes a single rectangle.
+    val withBands = EDGE_GESTURES.filter { edge -> edge in gestures }.fold(this) { modifier, edge ->
+        modifier.systemGestureExclusion { coordinates ->
+            val band = edgeSwipeBands(setOf(edge), coordinates.size.width.toFloat(), coordinates.size.height.toFloat(), pxPerDp)
+                .firstOrNull() ?: return@systemGestureExclusion Rect.Zero
+            Rect(band.left, band.top, band.right, band.bottom)
+        }
+    }
+    return withBands
+        .then(
+            HomePageGesturesElement(
+                gestures = gestures,
+                onGesture = onGesture,
+                onSwipeUpFollow = onSwipeUpFollow,
+                onSwipeUpRelease = onSwipeUpRelease,
+                isEmptySpace = isEmptySpace,
+                allowed = allowed,
+                pagerRoom = pagerRoom,
+            ),
+        )
+        .semantics { customActions = accessibilityActions }
+}
+
+private val EDGE_GESTURES = listOf(HomeGesture.SwipeFromLeftEdge, HomeGesture.SwipeFromRightEdge)
+
+/** The gestures a touch on the page can make; the others (the Home button) arrive elsewhere. */
+private val SWIPE_GESTURES = setOf(
+    HomeGesture.SwipeUp,
+    HomeGesture.PullDown,
+    HomeGesture.EdgeSwipeLeft,
+    HomeGesture.EdgeSwipeRight,
+    HomeGesture.SwipeFromLeftEdge,
+    HomeGesture.SwipeFromRightEdge,
+    HomeGesture.TwoFingerSwipeDown,
+    HomeGesture.TwoFingerSwipeUp,
+    HomeGesture.PinchIn,
+)
 
 private data class HomePageGesturesElement(
     val gestures: Map<HomeGesture, GestureAction>,
@@ -81,12 +110,13 @@ private data class HomePageGesturesElement(
     val onSwipeUpRelease: ((Boolean) -> Unit)?,
     val isEmptySpace: (Offset) -> Boolean,
     val allowed: () -> Boolean,
+    val pagerRoom: () -> PagerRoom,
 ) : ModifierNodeElement<HomePageGesturesNode>() {
     override fun create() =
-        HomePageGesturesNode(gestures, onGesture, onSwipeUpFollow, onSwipeUpRelease, isEmptySpace, allowed)
+        HomePageGesturesNode(gestures, onGesture, onSwipeUpFollow, onSwipeUpRelease, isEmptySpace, allowed, pagerRoom)
 
     override fun update(node: HomePageGesturesNode) =
-        node.update(gestures, onGesture, onSwipeUpFollow, onSwipeUpRelease, isEmptySpace, allowed)
+        node.update(gestures, onGesture, onSwipeUpFollow, onSwipeUpRelease, isEmptySpace, allowed, pagerRoom)
 
     override fun InspectorInfo.inspectableProperties() {
         name = "homePageGestures"
@@ -101,6 +131,7 @@ private class HomePageGesturesNode(
     private var onSwipeUpRelease: ((Boolean) -> Unit)?,
     private var isEmptySpace: (Offset) -> Boolean,
     private var allowed: () -> Boolean,
+    private var pagerRoom: () -> PagerRoom,
 ) : DelegatingNode(), CompositionLocalConsumerModifierNode {
     private var gestures = activeGestureActions(gestures)
     private var dragDetector: DelegatableNode? = null
@@ -117,8 +148,10 @@ private class HomePageGesturesNode(
         onSwipeUpRelease: ((Boolean) -> Unit)?,
         isEmptySpace: (Offset) -> Boolean,
         allowed: () -> Boolean,
+        pagerRoom: () -> PagerRoom,
     ) {
         this.onGesture = onGesture
+        this.pagerRoom = pagerRoom
         this.onSwipeUpFollow = onSwipeUpFollow
         this.onSwipeUpRelease = onSwipeUpRelease
         this.isEmptySpace = isEmptySpace
@@ -135,14 +168,16 @@ private class HomePageGesturesNode(
         val enabled = actions.keys
         val followsSwipeUp = onSwipeUpFollow != null && onSwipeUpRelease != null &&
             actions[HomeGesture.SwipeUp] == GestureAction.OpenSearch
-        if (HomeGesture.SwipeUp in enabled || HomeGesture.PullDown in enabled) {
+        val swipes = enabled.filterTo(mutableSetOf()) { gesture -> gesture in SWIPE_GESTURES }
+        if (swipes.isNotEmpty()) {
             dragDetector = delegate(SuspendingPointerInputModifierNode {
-                val minVelocity = SwipeUpRule.CommitVelocityDpPerSec * density
-                detectVerticalPageSwipe(
-                    enabled = enabled,
+                detectPageSwipes(
+                    enabled = swipes,
                     followSwipeUp = followsSwipeUp,
-                    minVelocityPxPerSec = minVelocity,
-                    density = this,
+                    // Search rises over the whole window, so the follow is measured against it,
+                    // not against this node: the dock is far shorter than the transition.
+                    followHeightPx = { currentValueOf(LocalWindowInfo).containerSize.height.toFloat() },
+                    pagerRoom = { pagerRoom() },
                     allowed = { allowed() },
                     onGesture = { gesture, anchor -> fire(gesture, anchor) },
                     onFollow = { progress -> onSwipeUpFollow?.invoke(progress) },
@@ -173,11 +208,11 @@ private class HomePageGesturesNode(
 
     private fun fire(gesture: HomeGesture, anchor: Offset?) {
         when (gesture) {
-            HomeGesture.SwipeUp, HomeGesture.PullDown ->
-                currentValueOf(LocalHapticFeedback).performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
             HomeGesture.LongPress ->
                 currentValueOf(LocalHapticFeedback).performHapticFeedback(HapticFeedbackType.LongPress)
-            else -> Unit
+            HomeGesture.DoubleTap, HomeGesture.HomeButton -> Unit
+            else ->
+                currentValueOf(LocalHapticFeedback).performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
         }
         onGesture(gesture, anchor)
     }
@@ -188,110 +223,92 @@ private class HomePageGesturesNode(
     }
 }
 
-private suspend fun PointerInputScope.detectVerticalPageSwipe(
+private suspend fun PointerInputScope.detectPageSwipes(
     enabled: Set<HomeGesture>,
     followSwipeUp: Boolean,
-    minVelocityPxPerSec: Float,
-    density: Density,
+    followHeightPx: () -> Float,
+    pagerRoom: () -> PagerRoom,
     allowed: () -> Boolean,
     onGesture: (HomeGesture, anchor: Offset?) -> Unit,
     onFollow: (Float) -> Unit,
     onRelease: (Boolean) -> Unit,
 ) {
-    val threshold = with(density) { HomeMetrics.verticalSwipeThreshold.toPx() }
-    val touchSlop = viewConfiguration.touchSlop
     awaitEachGesture {
-        awaitDetectVerticalSwipe(
-            threshold = threshold,
-            touchSlop = touchSlop,
+        val heightPx = followHeightPx().takeIf { height -> height > 0f } ?: size.height.toFloat()
+        val recognizer = HomeGestureRecognizer(
             enabled = enabled,
-            followSwipeUp = followSwipeUp,
-            minVelocityPxPerSec = minVelocityPxPerSec,
-            allowed = allowed,
-            onGesture = onGesture,
-            onFollow = onFollow,
-            onRelease = onRelease,
+            followsSwipeUp = followSwipeUp,
+            pxPerDp = density,
+            touchSlopPx = viewConfiguration.touchSlop,
+            widthPx = size.width.toFloat(),
+            heightPx = heightPx,
+            pagerRoom = pagerRoom,
         )
+        awaitPageSwipe(recognizer, heightPx, allowed, onGesture, onFollow, onRelease)
     }
 }
 
-private suspend fun AwaitPointerEventScope.awaitDetectVerticalSwipe(
-    threshold: Float,
-    touchSlop: Float,
-    enabled: Set<HomeGesture>,
-    followSwipeUp: Boolean,
-    minVelocityPxPerSec: Float,
+/**
+ * Feeds one touch to [recognizer] and does what each step asks. The anchor of a fired gesture is
+ * where the first finger went down.
+ */
+private suspend fun AwaitPointerEventScope.awaitPageSwipe(
+    recognizer: HomeGestureRecognizer,
+    heightPx: Float,
     allowed: () -> Boolean,
     onGesture: (HomeGesture, anchor: Offset?) -> Unit,
     onFollow: (Float) -> Unit,
     onRelease: (Boolean) -> Unit,
 ) {
     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
-    val tracker = VerticalSwipeTracker(threshold, enabled)
-    tracker.onDown()
-    val velocityTracker = VelocityTracker()
-    velocityTracker.addPosition(down.uptimeMillis, down.position)
-    var isClaimed = false
-    var following = false
-    var released = false
-    var fedY = 0f
-    var lastY = down.position.y
-    val heightPx = size.height.toFloat()
+    recognizer.down(down.id.value, down.position.x, down.position.y, down.uptimeMillis)
     try {
         while (true) {
             val event = awaitPointerEvent(PointerEventPass.Main)
-            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-            velocityTracker.addPosition(change.uptimeMillis, change.position)
-            lastY = change.position.y
             // A long press lifted an item under this finger: the drag owns it from here on.
             if (!allowed()) break
-            if (!change.pressed) {
-                if (following) {
-                    released = true
-                    val velocity = velocityTracker.calculateVelocity()
-                    val upward = down.position.y - lastY
-                    onRelease(
-                        SwipeUpRule.shouldCommit(
-                            upwardPx = upward,
-                            heightPx = heightPx,
-                            upwardVelocityPxPerSec = max(0f, -velocity.y),
-                            minVelocityPxPerSec = minVelocityPxPerSec,
-                        ),
-                    )
+            // Until a Home gesture owns the touch, a child that consumed a move (a scrolling
+            // widget, a tile drag) keeps it. A consumed down is only a tile noting a press: a
+            // second finger landing on one must still reach a pinch or two-finger swipe.
+            val childTookIt = event.changes.any { change -> change.isConsumed && !change.changedToDownIgnoreConsumed() }
+            if (recognizer.isWatching && childTookIt) break
+            var owned = false
+            var letGo = false
+            for (change in event.changes) {
+                val id = change.id.value
+                val x = change.position.x
+                val y = change.position.y
+                val step = when {
+                    change.changedToDownIgnoreConsumed() -> recognizer.down(id, x, y, change.uptimeMillis)
+                    change.changedToUpIgnoreConsumed() -> recognizer.up(id, x, y, change.uptimeMillis)
+                    change.positionChangedIgnoreConsumed() -> recognizer.move(id, x, y, change.uptimeMillis)
+                    else -> continue
                 }
-                break
+                when (step) {
+                    GestureStep.Watch -> Unit
+                    GestureStep.LetGo -> letGo = true
+                    GestureStep.Own -> owned = true
+                    is GestureStep.Fire -> {
+                        owned = true
+                        onGesture(step.gesture, down.position)
+                    }
+                    is GestureStep.Follow -> {
+                        owned = true
+                        onFollow(SwipeUpRule.progress(step.upwardPx, heightPx))
+                    }
+                    is GestureStep.EndFollow -> {
+                        owned = true
+                        onRelease(step.commit)
+                    }
+                }
             }
-            if (!isClaimed) {
-                if (change.isConsumed) break
-                val travel = change.position - down.position
-                if (travel.getDistance() <= touchSlop) continue
-                // A mostly sideways drag belongs to the pager; leave it with no consumption.
-                if (abs(travel.y) <= abs(travel.x)) break
-                isClaimed = true
-                change.consume()
-                fedY = travel.y
-                if (followSwipeUp && travel.y < 0f) {
-                    following = true
-                    onFollow(SwipeUpRule.progress(-travel.y, heightPx))
-                } else {
-                    tracker.onMove(fedY)?.let { gesture -> onGesture(gesture, down.position) }
-                }
-            } else {
-                if (change.isConsumed) break
-                change.consume()
-                val totalY = change.position.y - down.position.y
-                if (following) {
-                    onFollow(SwipeUpRule.progress(max(0f, -totalY), heightPx))
-                } else {
-                    tracker.onMove(totalY - fedY)?.let { gesture -> onGesture(gesture, down.position) }
-                }
-                fedY = totalY
-            }
+            if (owned) event.changes.forEach { change -> change.consume() }
+            if (letGo || event.changes.none { change -> change.pressed }) break
         }
     } finally {
         // A consumed stream, lost pointer, Home press or node uninstall must never leave the
         // Search layer stuck half-open: a cancelled follow releases as a cancel.
-        if (following && !released) onRelease(false)
+        if (recognizer.isFollowing) onRelease(false)
     }
 }
 
@@ -366,4 +383,7 @@ internal fun gestureActionLabel(action: GestureAction): Int = when (action) {
     GestureAction.Recents -> R.string.gesture_action_recents
     GestureAction.LaunchResult -> R.string.gesture_action_launch_result
     GestureAction.WidgetPanel -> R.string.gesture_action_widget_panel
+    GestureAction.OpenSearchKeyboardHidden -> R.string.gesture_action_open_search_keyboard_hidden
+    GestureAction.TagManager -> R.string.gesture_action_tag_manager
+    GestureAction.WidgetPicker -> R.string.gesture_action_widget_picker
 }

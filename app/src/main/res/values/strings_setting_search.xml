@@ -171,7 +171,7 @@
     <string name="setting_search_launcher_notifications">Notification badges and media</string>
     <string name="setting_search_launcher_notifications_keywords">badge, notification dots, unread count, media controls, now playing, music</string>
     <string name="setting_search_launcher_gestures">Gestures</string>
-    <string name="setting_search_launcher_gestures_keywords">gesture, swipe, pull down, double tap, long press, lock screen</string>
+    <string name="setting_search_launcher_gestures_keywords">gesture, swipe, pull down, double tap, long press, pinch, two finger, edge, home button, lock screen, recents, power menu</string>
     <string name="setting_search_launcher_search">Launcher search</string>
     <string name="setting_search_launcher_search_keywords">search, web search, search engine, default search engine, google, duckduckgo, engine, browser</string>
     <string name="setting_search_launcher_app_order">All apps order</string>

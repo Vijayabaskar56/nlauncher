@@ -191,6 +191,10 @@ fun HomeScreen(
     onLaunchShortcut: (AppShortcut) -> Unit = {},
     onSwipeUpFollow: ((Float) -> Unit)? = null,
     onSwipeUpRelease: ((Boolean) -> Unit)? = null,
+    /** Bumped by each Home button press that found Home already showing; see [HomeGesture.HomeButton]. */
+    homeButtonPresses: Int = 0,
+    /** A sheet the activity draws over Home is open, such as the widget picker. */
+    overlayOpen: Boolean = false,
 ) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
@@ -1004,8 +1008,13 @@ fun HomeScreen(
 
     dragState.tileAt = { targetPage, x, y -> tileKeyAt(home, targetPage, x, y) }
 
+    val pagerRoom: () -> PagerRoom = {
+        PagerRoom(back = pagerState.canScrollBackward, forward = pagerState.canScrollForward)
+    }
     val handleGesture: (HomeGesture, Offset?) -> Unit = { gesture, anchor ->
-        if (gestureActions[gesture] == GestureAction.HomeMenu) {
+        if (gestureActions[gesture] == GestureAction.WidgetPicker) {
+            onAddWidget(pagerState.currentPage)
+        } else if (gestureActions[gesture] == GestureAction.HomeMenu) {
             menuPage = pagerState.currentPage
             menuVisible = true
             val pageOrigin = Offset(
@@ -1018,6 +1027,20 @@ fun HomeScreen(
         }
     }
     val accessibilityActions = gestureAccessibilityActions(gestureActions, handleGesture)
+    // Search, Settings, a folder or a menu over Home: Back must work at the screen edges again.
+    val homeCovered = !backEnabled || overlayOpen || shownFolderId != null || menuVisible || tileMenuVisible ||
+        widgetMenuVisible || overflowOpen
+    // The Home button runs its gesture only when Home rests on page 0 with nothing open. Read here,
+    // in the composition the press arrives in, before the reset that came with it clears menus.
+    val homeAtRest = !editing && !menuVisible && !tileMenuVisible && !widgetMenuVisible && !overflowOpen && !overlayOpen &&
+        resizeWidgetId == null && !dragState.isHeld && pagerState.currentPage == 0 && !pagerState.isScrollInProgress
+    val atRestWhenPressed = remember(homeButtonPresses) { homeAtRest }
+    val handledHomeButton = remember { intArrayOf(homeButtonPresses) }
+    LaunchedEffect(homeButtonPresses) {
+        if (handledHomeButton[0] == homeButtonPresses) return@LaunchedEffect
+        handledHomeButton[0] = homeButtonPresses
+        if (atRestWhenPressed && HomeGesture.HomeButton in gestureActions) handleGesture(HomeGesture.HomeButton, null)
+    }
 
     // Home's own back handlers step aside while Settings is above, so Back never clears an
     // invisible Home overlay behind Settings.
@@ -1220,7 +1243,12 @@ fun HomeScreen(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .homePageGestures(
-                                        gestures = if (resizeWidgetId != null || editing) emptyMap() else gestureActions,
+                                        gestures = when {
+                                            resizeWidgetId != null || editing -> emptyMap()
+                                            // Bands kept from Back only while Home itself shows.
+                                            homeCovered -> gestureActions - EdgeStartGestures
+                                            else -> gestureActions
+                                        },
                                         accessibilityActions = if (resizeWidgetId != null || editing) emptyList() else accessibilityActions,
                                         onGesture = handleGesture,
                                         onSwipeUpFollow = gestureFollow,
@@ -1229,6 +1257,8 @@ fun HomeScreen(
                                             HomeGestureArbiter.isEmptySpace(position.x, position.y, itemRectsOn(page))
                                         },
                                         allowed = { HomeGestureArbiter.pageGesturesAllowed(interaction()) },
+                                        pagerRoom = pagerRoom,
+                                        pxPerDp = density.density,
                                     ),
                                 editing = editing,
                                 editFraction = { editMotion.fraction },
@@ -1270,7 +1300,21 @@ fun HomeScreen(
                         showLabels = showLabels,
                         columns = columns,
                         dockHeightDp = dockHeightDp,
-                        modifier = Modifier.graphicsLayer { alpha = editDockAlpha(editMotion.fraction) },
+                        modifier = Modifier
+                            .graphicsLayer { alpha = editDockAlpha(editMotion.fraction) }
+                            // Swipes that start on the dock count too; its taps stay the tiles'.
+                            .homePageGestures(
+                                // Edge swipes keep to the page, so the dock adds no back-gesture band.
+                                gestures = if (resizeWidgetId != null || editing) emptyMap() else gestureActions - EdgeStartGestures,
+                                accessibilityActions = emptyList(),
+                                onGesture = handleGesture,
+                                onSwipeUpFollow = gestureFollow,
+                                onSwipeUpRelease = gestureRelease,
+                                isEmptySpace = { false },
+                                allowed = { HomeGestureArbiter.pageGesturesAllowed(interaction()) },
+                                pagerRoom = pagerRoom,
+                                pxPerDp = density.density,
+                            ),
                         gestureHandlers = HomeTileGestureHandlers(
                             onDragStart = { key, label, bitmap, position ->
                                 startDrag(
@@ -1769,6 +1813,8 @@ private fun HomePreview(mode: ThemeMode, openFolderId: String? = null) {
         }
     }
 }
+
+private val EdgeStartGestures = setOf(HomeGesture.SwipeFromLeftEdge, HomeGesture.SwipeFromRightEdge)
 
 private fun HomeSettings.gestureActionsForPreview(): Map<HomeGesture, GestureAction> =
     HomeGesture.entries

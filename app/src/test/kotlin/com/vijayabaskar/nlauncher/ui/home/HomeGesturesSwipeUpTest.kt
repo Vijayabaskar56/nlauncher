@@ -40,6 +40,7 @@ class HomeGesturesSwipeUpTest {
                     .testTag("page")
                     .homePageGestures(
                         gestures = mapOf(HomeGesture.SwipeUp to GestureAction.OpenSearch),
+                        pxPerDp = 1f,
                         accessibilityActions = emptyList(),
                         onGesture = { _, _ -> gestures++ },
                         onSwipeUpFollow = { progress -> follows += progress },

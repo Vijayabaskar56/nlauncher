@@ -146,6 +146,7 @@ fun SettingsScreen(
     onOpenTags: () -> Unit = {},
     onAtRootChanged: (Boolean) -> Unit = {},
     profiles: ProfilesUi = ProfilesUi(),
+    gestureApps: GestureAppChoices = GestureAppChoices.None,
 ) {
     SystemBarsEffect()
     val rootPage = rememberSaveable { mutableStateOf(rootPageFor(initialSection)) }
@@ -411,7 +412,7 @@ fun SettingsScreen(
                 onBack = ::goUp,
                 modifier = Modifier.fillMaxSize(),
             ) {
-                GesturesSection(home = settings.home, onHomeChange = ::changeHome, showTitle = false)
+                GesturesSection(home = settings.home, onHomeChange = ::changeHome, showTitle = false, appChoices = gestureApps)
             }
             SettingsPage.Widgets -> SettingsSectionPage(
                 title = stringResource(R.string.settings_section_widgets),

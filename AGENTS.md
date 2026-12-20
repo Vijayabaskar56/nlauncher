@@ -158,9 +158,12 @@ hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` r
 - `notifications/` holds the listener service behind badges and the media card. It works only
   after the user grants notification access. It keeps the package, the profile and a count:
   never log, store or send a notification's title or text.
-- A gesture can lock the screen through `system/LockScreenService`, an accessibility service the
-  user turns on. It exists for that one action: keep it asking for no events and no window
-  content.
+- A gesture can lock the screen, show recent apps or open the power menu through
+  `system/LockScreenService`, an accessibility service the user turns on. It exists for those global
+  actions only: keep it asking for no events and no window content.
+- `HomeGestureRecognizer` in `ui/home/HomeGestureRules.kt` decides every Home swipe, two-finger swipe
+  and pinch from raw samples; its numbers are in `HomeGestureTuning`. Test a change with recorded-style
+  paths in `HomeGestureRecognizerTest` (slow, slanted, short), not only clean injected swipes.
 - The rules are plain Kotlin with JVM tests: `WidgetRules`, `WidgetCatalog`, `WidgetReconciler`,
   `BadgeRules`, `MediaRules` and `HomeGestureRules`. Change a rule test-first.
 - On the emulator, a test grants what a user would be asked for, and takes it back after:

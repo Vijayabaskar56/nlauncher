@@ -78,6 +78,9 @@ class PinRequests(
         }
     }
 
+    /** Whether the confirm sheet is showing. */
+    val isOpen: Boolean get() = state.pending != null
+
     /** Closes the sheet without an answer, as a Home press does; the request is refused. */
     fun dismiss() {
         state.pending = null
