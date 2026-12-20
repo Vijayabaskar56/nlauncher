@@ -1,8 +1,10 @@
 import { test } from '@e2e-dev/mobile';
 import { expect } from 'e2e';
-import { dismissClipboardPreview, emulatorShell, nothingMatches, searchField, startFresh } from './helpers';
+import { dismissClipboardPreview, emulatorShell, goHome, nothingMatches, openSearch, searchField, startFresh } from './helpers';
 
 const CHROME = 'com.android.chrome';
+// Searches shown before the currency test gives up on the ECB feed.
+const RATE_ATTEMPTS = 3;
 
 // The launch button names what the top result does: "Copy <answer>" for an answer row.
 test('a sum shows its answer first and copies it', async ({ app, screen }) => {
@@ -53,7 +55,20 @@ test('a currency conversion answers with the ECB rate date once online results a
 
   await app.back();
   await searchField(screen).fill('10 usd to eur');
-  await expect(screen.getByText('10 USD')).toBeVisible({ timeout: 15_000 });
+  // On a slow link the feed can outlast the launcher's 10 s request cap, and a failed refresh is
+  // retried only when Search shows again, so show it again a few times before failing.
+  const answer = screen.getByText('10 USD');
+  for (let attempt = 1; attempt < RATE_ATTEMPTS; attempt++) {
+    const answered = await answer.waitFor({ timeout: 15_000 }).then(
+      () => true,
+      () => false,
+    );
+    if (answered) break;
+    await goHome(app, screen);
+    await openSearch(screen);
+    await searchField(screen).fill('10 usd to eur');
+  }
+  await expect(answer).toBeVisible({ timeout: 15_000 });
   await expect(screen.getByText(/ECB rate, /)).toBeVisible();
   await expect(screen.getByText(/^1 USD = [0-9.]+ EUR/)).toBeVisible();
 });
