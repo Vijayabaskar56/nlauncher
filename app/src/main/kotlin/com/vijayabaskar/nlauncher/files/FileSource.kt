@@ -51,6 +51,34 @@ class FileSource(
         }
     }
 
+    /**
+     * The files among [ids] (MediaStore ids) that still exist in a collection the user allowed, in
+     * no set order. For the files the user tagged or starred, so they show as they are now.
+     */
+    suspend fun byIds(ids: Collection<Long>): List<LocalFile> {
+        if (ids.isEmpty()) return emptyList()
+        val collections = permittedCollections(sdkInt, permissions::isGranted)
+        if (collections.isEmpty()) return emptyList()
+        // Ids are longs and media types are this file's own constants, so inlining them is safe.
+        val mediaTypes = collections.map(::mediaTypeOf).joinToString()
+        return withContext(ioDispatcher) {
+            contentResolver.queryOrNull(
+                uri = MediaStore.Files.getContentUri(EXTERNAL_VOLUME),
+                projection = PROJECTION,
+                selection = "${FileColumns._ID} IN (${ids.distinct().joinToString()}) AND ${FileColumns.MEDIA_TYPE} IN ($mediaTypes)",
+                selectionArgs = null,
+                sortOrder = null,
+            ) { cursor ->
+                val files = ArrayList<LocalFile>()
+                while (cursor.moveToNext()) {
+                    currentCoroutineContext().ensureActive()
+                    cursor.toFile()?.let(files::add)
+                }
+                files
+            }.orEmpty()
+        }
+    }
+
     private suspend fun readFiles(localQuery: LocalQuery, collections: Set<MediaCollection>): List<LocalFile> {
         val mediaTypes = collections.map(::mediaTypeOf).joinToString()
         return contentResolver.queryOrNull(

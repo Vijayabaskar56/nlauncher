@@ -36,11 +36,13 @@ test('a tag made in the tag manager filters the empty Search screen to its app',
   await screen.getByRole('textbox').fill(TAG);
   await screen.getByText('Create').tap();
 
-  // The new tag opens on its own page; Add items lists the apps to tag.
+  // The new tag opens on its own page, unpinned; one tap puts its chip on Search.
+  await screen.getByText('Show on Search').tap();
+  // Add items searches everything Search finds; the apps show before anything is typed.
   await screen.getByText('Add items').tap();
   await screen.getByRole('textbox').fill('files');
-  // A picker row is a checkbox holding the app's name and its kind; the field also holds the typed text.
-  await screen.getByRole('checkbox').filter({ hasText: /^Files$/ }).tap();
+  // A picker row is a checkbox holding the name and its kind; a settings page or a file may be named Files too.
+  await screen.getByRole('checkbox').filter({ hasText: /^Files$/ }).filter({ hasText: /^App$/ }).tap();
 
   // Back steps out of the picker, the tag and the manager; the first press may only close the keyboard.
   // Each press waits for its page to settle, so a press never lands mid-transition and carries on to Home.
@@ -50,7 +52,7 @@ test('a tag made in the tag manager filters the empty Search screen to its app',
   }
   await expect(searchField(screen)).toBeVisible();
 
-  // A new tag is pinned, so its chip sits above the favourites.
+  // The pinned tag's chip sits above the favourites.
   await screen.getByText(TAG).tap();
   // Files is listed under the tag and again under Applications.
   await expect(rowTitle(screen, 'Files')).toHaveCount(2);

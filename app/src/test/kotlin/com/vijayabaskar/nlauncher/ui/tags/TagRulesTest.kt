@@ -37,11 +37,31 @@ class TagRulesTest {
     }
 
     @Test
-    fun aNewTagIsStoredPinnedAndEmpty() {
+    fun aNewTagIsStoredUnpinnedAndEmpty() {
         val settings = LauncherSettings().withNewTag("  Trips ")
 
-        assertEquals(listOf(TagEntry("Trips")), settings.tagList)
+        assertEquals(listOf(TagEntry("Trips", pinned = false)), settings.tagList)
         assertEquals(emptyList<String>(), settings.taggedKeys("trips"))
+    }
+
+    @Test
+    fun aTagFirstTypedOnAnItemStartsUnpinned() {
+        val settings = LauncherSettings(tagList = listOf(TagEntry("Work")))
+            .withItemTags(app, listOf("work", "Trips"), saved = null)
+            .withItemsTagged("Errands", mapOf(contact to null))
+
+        assertEquals(
+            listOf(TagEntry("Work"), TagEntry("Trips", pinned = false), TagEntry("Errands", pinned = false)),
+            settings.effectiveTags(),
+        )
+    }
+
+    @Test
+    fun aTagOnlyOnItemsFromBeforeTheTagListStaysPinned() {
+        // Tags migrated from an older build sit on items with no list entry; they keep their chip.
+        val settings = LauncherSettings(resultTags = mapOf(app to listOf("Travel")))
+
+        assertEquals(listOf(TagEntry("Travel")), settings.effectiveTags())
     }
 
     @Test

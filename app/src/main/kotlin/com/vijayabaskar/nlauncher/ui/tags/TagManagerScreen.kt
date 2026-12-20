@@ -3,6 +3,7 @@ package com.vijayabaskar.nlauncher.ui.tags
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
@@ -38,6 +40,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -75,14 +78,16 @@ import com.vijayabaskar.nlauncher.ui.settings.SwitchRow
 
 /**
  * Everything the tag manager lists, resolved by the caller from settings, so the screen takes
- * plain inputs and previews can draw it. Rows in [itemsByTag] and [favorites] carry their own
- * keys; [pickable] is what Add items offers, usually every app.
+ * plain inputs and previews can draw it. Entries in [itemsByTag] and [favorites] carry their own
+ * keys, with a placeholder where the row cannot be drawn now. [pickable] is what Add items offers
+ * for [pickQuery]: the apps while it is blank, else whatever Search finds of any kind.
  */
 class TagManagerContent(
     val tags: List<TagEntry>,
-    val itemsByTag: Map<String, List<LauncherResult>>,
-    val favorites: List<LauncherResult>,
+    val itemsByTag: Map<String, List<MarkedEntry>>,
+    val favorites: List<MarkedEntry>,
     val pickable: List<LauncherResult>,
+    val pickQuery: String = "",
 )
 
 /** Which part of the manager shows; saved, so a rotation keeps the open tag. */
@@ -110,6 +115,7 @@ fun TagManagerScreen(
     onEdit: ((LauncherSettings) -> LauncherSettings) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onPickQueryChange: (String) -> Unit = {},
     initialTag: String? = null,
     initialPick: Boolean = false,
 ) {
@@ -127,7 +133,10 @@ fun TagManagerScreen(
         when (shownPage) {
             TagPage.List -> onBack()
             TagPage.Favourites, is TagPage.Tag -> open(TagPage.List)
-            is TagPage.Pick -> open(TagPage.Tag(shownPage.tag))
+            is TagPage.Pick -> {
+                onPickQueryChange("")
+                open(TagPage.Tag(shownPage.tag))
+            }
         }
     }
     BackHandler(enabled = shownPage != TagPage.List) { goUp() }
@@ -158,8 +167,8 @@ fun TagManagerScreen(
                 onBack = ::goUp,
             )
             is TagPage.Tag -> TagPageContent(
-                // A tag just made or renamed opens before the store reports it back.
-                tag = content.tags.firstOrNull { entry -> entry.name == shownPage.name } ?: TagEntry(shownPage.name),
+                // A tag just made or renamed opens before the store reports it back; a new one is unpinned.
+                tag = content.tags.firstOrNull { entry -> entry.name == shownPage.name } ?: TagEntry(shownPage.name, pinned = false),
                 index = content.tags.indexOfFirst { entry -> entry.name == shownPage.name },
                 tagCount = content.tags.size,
                 items = content.itemsByTag[shownPage.name].orEmpty(),
@@ -172,8 +181,10 @@ fun TagManagerScreen(
             )
             is TagPage.Pick -> PickPage(
                 tag = shownPage.tag,
+                query = content.pickQuery,
+                onQueryChange = onPickQueryChange,
                 pickable = content.pickable,
-                tagged = content.itemsByTag[shownPage.tag].orEmpty().mapNotNullTo(HashSet()) { row -> row.resultKey?.serialized },
+                tagged = content.itemsByTag[shownPage.tag].orEmpty().mapTo(HashSet()) { entry -> entry.key.serialized },
                 icons = icons,
                 iconStyleKey = iconStyleKey,
                 onEdit = onEdit,
@@ -292,7 +303,7 @@ private fun TagPageContent(
     tag: TagEntry,
     index: Int,
     tagCount: Int,
-    items: List<LauncherResult>,
+    items: List<MarkedEntry>,
     icons: RowIcons,
     iconStyleKey: Any?,
     onEdit: ((LauncherSettings) -> LauncherSettings) -> Unit,
@@ -342,16 +353,13 @@ private fun TagPageContent(
             if (items.isEmpty()) {
                 SettingsNote(stringResource(R.string.tags_manager_tag_empty))
             }
-            items.forEachIndexed { itemIndex, row ->
+            items.forEachIndexed { itemIndex, entry ->
                 if (itemIndex > 0) SettingsDivider()
-                ItemRow(result = row, icons = icons, iconStyleKey = iconStyleKey) {
+                ItemRow(entry = entry, icons = icons, iconStyleKey = iconStyleKey) {
                     GlyphButton(
                         glyph = V2Glyphs.Close,
-                        contentDescription = stringResource(R.string.tags_manager_remove_item, row.title),
-                        onClick = {
-                            val key = row.resultKey?.serialized ?: return@GlyphButton
-                            onEdit { current -> current.withoutItemInTag(tag.name, key) }
-                        },
+                        contentDescription = stringResource(R.string.tags_manager_remove_item, entryName(entry)),
+                        onClick = { onEdit { current -> current.withoutItemInTag(tag.name, entry.key.serialized) } },
                     )
                 }
             }
@@ -408,7 +416,7 @@ private fun TagPageContent(
 
 @Composable
 private fun FavouritesPage(
-    favorites: List<LauncherResult>,
+    favorites: List<MarkedEntry>,
     icons: RowIcons,
     iconStyleKey: Any?,
     onEdit: ((LauncherSettings) -> LauncherSettings) -> Unit,
@@ -419,36 +427,35 @@ private fun FavouritesPage(
             if (favorites.isEmpty()) {
                 SettingsNote(stringResource(R.string.tags_manager_favourites_empty))
             }
-            favorites.forEachIndexed { index, row ->
+            favorites.forEachIndexed { index, entry ->
                 if (index > 0) SettingsDivider()
-                val key = row.resultKey?.serialized
-                ItemRow(result = row, icons = icons, iconStyleKey = iconStyleKey) {
+                val key = entry.key.serialized
+                val name = entryName(entry)
+                ItemRow(entry = entry, icons = icons, iconStyleKey = iconStyleKey) {
                     // Each button keeps its column, so the arrows line up down the card.
-                    if (key != null && index > 0) {
+                    if (index > 0) {
                         GlyphButton(
                             glyph = SettingRowGlyphs.MoveUp,
-                            contentDescription = stringResource(R.string.tags_manager_move_item_up, row.title),
+                            contentDescription = stringResource(R.string.tags_manager_move_item_up, name),
                             onClick = { onEdit { current -> current.withFavoriteMoved(key, -1) } },
                         )
                     } else {
                         Spacer(Modifier.width(V2Spacing.touchTarget))
                     }
-                    if (key != null && index < favorites.lastIndex) {
+                    if (index < favorites.lastIndex) {
                         GlyphButton(
                             glyph = SettingRowGlyphs.MoveDown,
-                            contentDescription = stringResource(R.string.tags_manager_move_item_down, row.title),
+                            contentDescription = stringResource(R.string.tags_manager_move_item_down, name),
                             onClick = { onEdit { current -> current.withFavoriteMoved(key, 1) } },
                         )
                     } else {
                         Spacer(Modifier.width(V2Spacing.touchTarget))
                     }
-                    if (key != null) {
-                        GlyphButton(
-                            glyph = V2Glyphs.Close,
-                            contentDescription = stringResource(R.string.tags_manager_remove_item, row.title),
-                            onClick = { onEdit { current -> current.withFavorite(key, isFavorite = false, saved = null) } },
-                        )
-                    }
+                    GlyphButton(
+                        glyph = V2Glyphs.Close,
+                        contentDescription = stringResource(R.string.tags_manager_remove_item, name),
+                        onClick = { onEdit { current -> current.withFavorite(key, isFavorite = false, saved = null) } },
+                    )
                 }
             }
         }
@@ -458,6 +465,8 @@ private fun FavouritesPage(
 @Composable
 private fun PickPage(
     tag: String,
+    query: String,
+    onQueryChange: (String) -> Unit,
     pickable: List<LauncherResult>,
     tagged: Set<String>,
     icons: RowIcons,
@@ -465,19 +474,14 @@ private fun PickPage(
     onEdit: ((LauncherSettings) -> LauncherSettings) -> Unit,
     onBack: () -> Unit,
 ) {
-    var filter by rememberSaveable { mutableStateOf("") }
-    val shown = remember(pickable, filter) {
-        val typed = filter.trim()
-        if (typed.isEmpty()) pickable else pickable.filter { row -> row.title.contains(typed, ignoreCase = true) }
-    }
     SettingsScrollPage(
         title = stringResource(R.string.tags_manager_pick_title, tag),
         onBack = onBack,
         scrollState = rememberScrollState(),
     ) {
         V2TextField(
-            value = filter,
-            onValueChange = { typed -> filter = typed },
+            value = query,
+            onValueChange = onQueryChange,
             label = stringResource(R.string.tags_manager_pick_filter),
             placeholder = stringResource(R.string.tags_manager_pick_placeholder),
             modifier = Modifier.fillMaxWidth(),
@@ -485,15 +489,16 @@ private fun PickPage(
         )
         SettingsCardGap()
         SettingsCard {
-            if (shown.isEmpty()) {
+            if (pickable.isEmpty()) {
                 SettingsNote(stringResource(R.string.tags_manager_pick_none))
             }
-            shown.forEachIndexed { index, row ->
-                val key = row.resultKey?.serialized ?: return@forEachIndexed
+            pickable.forEachIndexed { index, row ->
+                val resultKey = row.resultKey ?: return@forEachIndexed
+                val key = resultKey.serialized
                 if (index > 0) SettingsDivider()
                 val isTagged = key in tagged
                 ItemRow(
-                    result = row,
+                    entry = MarkedEntry(resultKey, row.title, row),
                     icons = icons,
                     iconStyleKey = iconStyleKey,
                     modifier = Modifier.toggleable(
@@ -515,16 +520,26 @@ private fun PickPage(
     }
 }
 
-/** One marked result in a card: its icon, its name, what kind it is, and [actions] at the end. */
+/** The name a row is read out by: its own, else what was saved, else its kind. */
+@Composable
+private fun entryName(entry: MarkedEntry): String = entry.title ?: stringResource(kindLabelOf(entry.key.kind))
+
+/**
+ * One marked result in a card: its icon, its name, what kind it is, and [actions] at the end. One
+ * that cannot be drawn now (its provider is off or lacks access, or it is gone) is muted, with its
+ * kind's glyph and saved name, and keeps its actions so it can still be removed.
+ */
 @Composable
 private fun ItemRow(
-    result: LauncherResult,
+    entry: MarkedEntry,
     icons: RowIcons,
     iconStyleKey: Any?,
     modifier: Modifier = Modifier,
     actions: @Composable () -> Unit,
 ) {
     val colors = LauncherTheme.colors
+    val result = entry.result
+    val kindLabel = stringResource(kindLabelOf(entry.key.kind))
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -532,24 +547,48 @@ private fun ItemRow(
             .padding(start = V2Spacing.pageRowPadding, end = V2Spacing.pageRowGap, top = V2Spacing.fieldLabelGap, bottom = V2Spacing.fieldLabelGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        ResultIcon(result = result, size = V2Spacing.leadingPlate, icons = icons, iconStyleKey = iconStyleKey)
+        if (result != null) {
+            ResultIcon(result = result, size = V2Spacing.leadingPlate, icons = icons, iconStyleKey = iconStyleKey)
+        } else {
+            PlaceholderPlate(kindGlyph(entry.key.kind))
+        }
         Spacer(modifier = Modifier.width(V2Spacing.pageRowGap))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = result.title,
+                text = entry.title ?: kindLabel,
                 style = LauncherTheme.typography.title,
-                color = colors.text,
+                color = if (result != null) colors.text else colors.text2,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = stringResource(kindLabelOf(result)),
+                text = when {
+                    result != null -> kindLabel
+                    // The title already names the kind; saying it twice would push "Unavailable" out of a narrow row.
+                    entry.title == null -> stringResource(R.string.tags_manager_unavailable_unnamed)
+                    else -> stringResource(R.string.tags_manager_unavailable, kindLabel)
+                },
                 style = LauncherTheme.typography.subtitle,
-                color = colors.text2,
+                color = if (result != null) colors.text2 else colors.text3,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
         actions()
+    }
+}
+
+/** An outlined plate for a row that cannot be drawn now: its kind's glyph, faint, on no fill. */
+@Composable
+private fun PlaceholderPlate(glyph: ImageVector) {
+    val colors = LauncherTheme.colors
+    Box(
+        modifier = Modifier
+            .size(V2Spacing.leadingPlate)
+            .border(V2Spacing.hairline, colors.text3, LauncherTheme.shapes.pill),
+        contentAlignment = Alignment.Center,
+    ) {
+        V2Icon(glyph, V2Spacing.leadingGlyph, colors.text3)
     }
 }
 

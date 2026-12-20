@@ -3,6 +3,7 @@ package com.vijayabaskar.nlauncher.settings
 import android.content.Context
 import android.util.Log
 import androidx.datastore.core.CorruptionException
+import androidx.datastore.core.DataMigration
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.DataStoreFactory
 import androidx.datastore.core.Serializer
@@ -96,9 +97,23 @@ internal fun createSettingsDataStore(
     DataStoreFactory.create(
         serializer = WidgetCountingSerializer(onWidgetsRead),
         corruptionHandler = ReplaceFileCorruptionHandler { FreshSettings },
+        migrations = listOf(RewriteOldSnapshots),
         scope = scope,
         produceFile = produceFile,
     )
+
+/**
+ * Writes a file holding old snapshot fields again at once, without them. The settings flow already
+ * hides them; this keeps them from sitting on disk, where the cloud backup copies them, until the
+ * next edit.
+ */
+private object RewriteOldSnapshots : DataMigration<LauncherSettings> {
+    override suspend fun shouldMigrate(currentData: LauncherSettings): Boolean = currentData.holdsOldSnapshots
+
+    override suspend fun migrate(currentData: LauncherSettings): LauncherSettings = TagMigration.migrate(currentData)
+
+    override suspend fun cleanUp() = Unit
+}
 
 internal object LauncherSettingsSerializer : Serializer<LauncherSettings> {
     override val defaultValue: LauncherSettings = FreshSettings

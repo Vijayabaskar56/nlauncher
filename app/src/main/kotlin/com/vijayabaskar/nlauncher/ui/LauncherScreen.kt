@@ -104,6 +104,7 @@ import com.vijayabaskar.nlauncher.ui.components.v2Lift
 import com.vijayabaskar.nlauncher.ui.components.v2ListEnter
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 import com.vijayabaskar.nlauncher.ui.home.IconBadge
+import com.vijayabaskar.nlauncher.ui.tags.TagChipsLine
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -956,7 +957,7 @@ internal fun launchVerb(result: LauncherResult): Int = when (result) {
     }
 }
 
-/** Favourites, then each pinned tag, as filter chips; the end button opens the tag manager. */
+/** Favourites, then each pinned tag, as filter chips on one scrolling line; the end button opens the tag manager. */
 @Composable
 private fun TagChipsRow(
     tags: List<String>,
@@ -965,7 +966,7 @@ private fun TagChipsRow(
     onManageTags: (() -> Unit)?,
 ) {
     val labels = listOf(stringResource(R.string.launcher_section_favorites)) + tags
-    V2FilterChipsRow(
+    TagChipsLine(
         labels = labels,
         selectedIndex = if (selected == null) 0 else tags.indexOf(selected) + 1,
         onSelect = { index -> onSelect(tags.getOrNull(index - 1)) },

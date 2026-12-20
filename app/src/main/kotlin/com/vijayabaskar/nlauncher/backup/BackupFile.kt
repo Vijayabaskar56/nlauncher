@@ -5,11 +5,15 @@ import com.vijayabaskar.nlauncher.search.ResultKind
 import com.vijayabaskar.nlauncher.settings.LauncherSettings
 import com.vijayabaskar.nlauncher.settings.PaletteColors
 import com.vijayabaskar.nlauncher.settings.SettingsJson
+import com.vijayabaskar.nlauncher.settings.TagMigration
 import com.vijayabaskar.nlauncher.settings.UnreadableSettingsException
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -30,6 +34,13 @@ private const val FORMAT_VERSION_KEY = "formatVersion"
 private const val CREATED_AT_KEY = "createdAtMs"
 private const val APP_VERSION_KEY = "appVersion"
 private const val SETTINGS_KEY = "settings"
+private const val APP_TAGS_KEY = "appTags"
+private const val FAVORITE_APPS_KEY = "favoriteApps"
+private const val RESULT_TAGS_KEY = "resultTags"
+private const val FAVORITE_RESULTS_KEY = "favoriteResults"
+
+private val appIdsSerializer = ListSerializer(String.serializer())
+private val appTagsSerializer = MapSerializer(String.serializer(), appIdsSerializer)
 
 /** The settings keys that make a settings object something the user meant to save. */
 private val SETTINGS_KEYS = setOf(
@@ -94,7 +105,7 @@ object BackupFile {
             put(FORMAT_VERSION_KEY, BACKUP_FORMAT_VERSION)
             put(CREATED_AT_KEY, createdAtMs)
             put(APP_VERSION_KEY, appVersion)
-            put(SETTINGS_KEY, SettingsJson.json.parseToJsonElement(SettingsJson.encode(settings)))
+            put(SETTINGS_KEY, withOldFieldsMirrored(settings))
         }
         return backupJson.encodeToString(JsonObject.serializer(), document).encodeToByteArray()
     }
@@ -139,9 +150,10 @@ object BackupFile {
             return BackupRead.Refused(BackupRefusal.NotABackup)
         }
 
-        val rawEntries = rawEntryCounts(settingsObject)
+        val ownFields = withoutMirroredOldFields(settingsObject)
+        val rawEntries = rawEntryCounts(ownFields)
         val decoded = try {
-            SettingsJson.decode(settingsObject.toString())
+            SettingsJson.decode(ownFields.toString())
         } catch (_: UnreadableSettingsException) {
             return BackupRead.Refused(BackupRefusal.NotABackup)
         } catch (_: SerializationException) {
@@ -171,6 +183,54 @@ object BackupFile {
         )
     }
 }
+
+/**
+ * The settings document, with the apps' tags and favourites copied back into [APP_TAGS_KEY] and
+ * [FAVORITE_APPS_KEY], the fields builds from before tags moved to result keys read. Such a build
+ * restores the app tags and favourites from them; other kinds it cannot show anyway. This build
+ * ignores the copy on import (see [withoutMirroredOldFields]).
+ */
+private fun withOldFieldsMirrored(settings: LauncherSettings): JsonObject {
+    val document = SettingsJson.json.parseToJsonElement(SettingsJson.encode(settings)) as JsonObject
+    val moved = TagMigration.migrate(settings)
+    val appTags = moved.resultTags.mapNotNull { (key, tags) -> appIdOf(key)?.let { appId -> appId to tags } }.toMap()
+    val favoriteApps = moved.favoriteResults.mapNotNull(::appIdOf)
+    return JsonObject(
+        document + mapOf(
+            APP_TAGS_KEY to SettingsJson.json.encodeToJsonElement(appTagsSerializer, appTags),
+            FAVORITE_APPS_KEY to SettingsJson.json.encodeToJsonElement(appIdsSerializer, favoriteApps),
+        ),
+    )
+}
+
+/**
+ * [settings] without the entries of the old app fields that only copy a result-keyed entry, so
+ * an export of this build reads back as it was written and nothing is counted twice. An entry
+ * the result-keyed fields lack is kept and moved on restore, as in a backup from an older build.
+ */
+private fun withoutMirroredOldFields(settings: JsonObject): JsonObject {
+    val favoriteKeys = (settings[FAVORITE_RESULTS_KEY] as? JsonArray)
+        ?.mapNotNullTo(HashSet()) { element -> (element as? JsonPrimitive)?.takeIf { it.isString }?.content }
+        .orEmpty()
+    val taggedKeys = (settings[RESULT_TAGS_KEY] as? JsonObject)?.keys.orEmpty()
+    if (favoriteKeys.isEmpty() && taggedKeys.isEmpty()) return settings
+    val stripped = HashMap(settings)
+    (settings[FAVORITE_APPS_KEY] as? JsonArray)?.let { favoriteApps ->
+        stripped[FAVORITE_APPS_KEY] = JsonArray(
+            favoriteApps.filterNot { element ->
+                val appId = (element as? JsonPrimitive)?.takeIf { it.isString }?.content
+                appId?.let(::appKey) in favoriteKeys
+            },
+        )
+    }
+    (settings[APP_TAGS_KEY] as? JsonObject)?.let { appTags ->
+        stripped[APP_TAGS_KEY] = JsonObject(appTags.filterKeys { appId -> appKey(appId) !in taggedKeys })
+    }
+    return JsonObject(stripped)
+}
+
+private fun appIdOf(serializedKey: String): String? =
+    ResultKey.parse(serializedKey)?.takeIf { key -> key.kind == ResultKind.App }?.value
 
 fun backupFileName(at: LocalDateTime): String =
     "nlauncher-backup-${at.format(BACKUP_FILE_NAME_FORMAT)}.json"

@@ -5,6 +5,7 @@ import com.vijayabaskar.nlauncher.commands.defaultQuickActionOrder
 import com.vijayabaskar.nlauncher.commands.SearchEngine
 import com.vijayabaskar.nlauncher.search.SearchProviderId
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 /**
  * Everything the user can change, stored as one document. Every field has a default, so a file
@@ -56,6 +57,13 @@ data class LauncherSettings(
      * access is missing. The row's dismiss button turns it off; Settings → Search turns it back on.
      */
     val searchAccessRow: Boolean = true,
+    /**
+     * True for a document read with snapshot fields older builds stored, such as a contact's number.
+     * The reader drops them; [TagMigration] clears this, which makes the store write the file again
+     * without them. Never written.
+     */
+    @Transient
+    val holdsOldSnapshots: Boolean = false,
 ) {
     fun isProviderEnabled(id: SearchProviderId): Boolean = searchProviders[id] ?: id.defaultEnabled
 

@@ -53,6 +53,35 @@ class CalendarSource(
         }
     }
 
+    /**
+     * The occurrence that starts at [beginMs] of each event in [occurrences] (event id to begin),
+     * where it still exists. For the events the user tagged or starred, so they show as they are now.
+     */
+    suspend fun occurrences(occurrences: List<Pair<Long, Long>>): List<CalendarEvent> {
+        if (occurrences.isEmpty()) return emptyList()
+        if (!permissions.isGranted(Manifest.permission.READ_CALENDAR)) return emptyList()
+        return withContext(ioDispatcher) {
+            occurrences.distinct().mapNotNull { (eventId, beginMs) ->
+                currentCoroutineContext().ensureActive()
+                readOccurrence(eventId, beginMs)
+            }
+        }
+    }
+
+    private suspend fun readOccurrence(eventId: Long, beginMs: Long): CalendarEvent? {
+        val uri = Instances.CONTENT_URI.buildUpon().also { builder ->
+            ContentUris.appendId(builder, beginMs)
+            ContentUris.appendId(builder, beginMs + 1)
+        }.build()
+        return contentResolver.queryOrNull(
+            uri = uri,
+            projection = INSTANCE_PROJECTION,
+            selection = "${Instances.EVENT_ID} = ? AND ${Instances.BEGIN} = ?",
+            selectionArgs = arrayOf(eventId.toString(), beginMs.toString()),
+            sortOrder = null,
+        ) { cursor -> if (cursor.moveToFirst()) cursor.toEvent() else null }
+    }
+
     /** Every calendar on the device, for a settings page that excludes some from search. */
     suspend fun calendars(): List<CalendarInfo> {
         if (!permissions.isGranted(Manifest.permission.READ_CALENDAR)) return emptyList()

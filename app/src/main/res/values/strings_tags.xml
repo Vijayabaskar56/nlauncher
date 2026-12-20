@@ -31,9 +31,11 @@
     <string name="tags_manager_move_item_up">Move %1$s up</string>
     <string name="tags_manager_move_item_down">Move %1$s down</string>
     <string name="tags_manager_pick_title">Add to %1$s</string>
-    <string name="tags_manager_pick_filter">Find an app</string>
-    <string name="tags_manager_pick_placeholder">Type part of its name</string>
-    <string name="tags_manager_pick_none">No app matches</string>
+    <string name="tags_manager_pick_filter">Find anything to add</string>
+    <string name="tags_manager_pick_placeholder">An app, contact, file or setting</string>
+    <string name="tags_manager_pick_none">Nothing matches</string>
+    <string name="tags_manager_unavailable">%1$s · Unavailable</string>
+    <string name="tags_manager_unavailable_unnamed">Unavailable</string>
     <string name="tags_manager_favourites_empty">No favourites yet. Long-press anything in search and choose Add to favourites.</string>
     <string name="tags_chips_manage">Manage tags</string>
 

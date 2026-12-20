@@ -52,6 +52,8 @@ import com.vijayabaskar.nlauncher.ui.settings.HiddenApps
 import com.vijayabaskar.nlauncher.ui.settings.HiddenAppsPage
 import com.vijayabaskar.nlauncher.ui.settings.HiddenResult
 import com.vijayabaskar.nlauncher.ui.settings.SettingsDetailPage
+import com.vijayabaskar.nlauncher.ui.resultKey
+import com.vijayabaskar.nlauncher.ui.tags.MarkedEntry
 import com.vijayabaskar.nlauncher.ui.tags.TagManagerContent
 import com.vijayabaskar.nlauncher.ui.tags.TagManagerScreen
 
@@ -110,6 +112,17 @@ private class TagsWorld {
             category = SettingCategory.Network,
         ),
     )
+    val mapsSetting = SettingResult(
+        SettingDestination(
+            id = "setting:maps",
+            title = "Map previews",
+            keywords = emptyList(),
+            target = SettingTarget.Launcher(LauncherSettingsSection.Search),
+            category = SettingCategory.Network,
+        ),
+    )
+    val marathon = FileResult(FileItem("content://media/external/file/12", "Marathon training plan.pdf", "application/pdf", "Documents · 240 KB"))
+    val marketDay = EventResult(EventItem(77, "Market day", beginMs = 0, endMs = 1, detail = "Sat 08:00 · Town square"))
     val icons = apps.icons()
     val tags = listOf(TagEntry("Work"), TagEntry("People"), TagEntry("Travel"), TagEntry("Someday", pinned = false))
     val itemsByTag: Map<String, List<LauncherResult>> = mapOf(
@@ -126,9 +139,12 @@ private fun LauncherSurface(mode: ThemeMode, content: @Composable () -> Unit) {
     NLauncherTheme(ThemeSettings(mode = mode), surface = V2Surface.Launcher, content = content)
 }
 
+/** Tags migrated from an older build start pinned, so a long-time user can have this many chips. */
+private val ManyTags = listOf("Work", "People", "Travel", "Groceries", "Reading", "Fitness", "Finance", "Photos", "Kids", "Side project", "Music", "Someday")
+
 /** The empty Search screen: the chips row, favourites of four kinds, then recents and apps. */
 @Composable
-fun SearchTagChipsFixture(mode: ThemeMode) {
+fun SearchTagChipsFixture(mode: ThemeMode, manyTags: Boolean = false) {
     val world = TagsWorld()
     val sections = listOf(
         ResultSection(ResultSectionKind.Favorites, world.favorites),
@@ -153,7 +169,7 @@ fun SearchTagChipsFixture(mode: ThemeMode) {
             navigationBarInset = 26.dp,
             imeInset = 0.dp,
             focusReady = false,
-            tagShelf = TagShelf(tags = listOf("Work", "People", "Travel"), items = world.itemsByTag),
+            tagShelf = TagShelf(tags = if (manyTags) ManyTags else listOf("Work", "People", "Travel"), items = world.itemsByTag),
             onManageTags = {},
         )
     }
@@ -170,17 +186,32 @@ private fun PageSurface(mode: ThemeMode, content: @Composable () -> Unit) {
     }
 }
 
+private fun entryOf(row: LauncherResult): MarkedEntry = MarkedEntry(requireNotNull(row.resultKey), row.title, row)
+
+private val offFile = MarkedEntry(ResultKey(ResultKind.File, "content://media/external/file/9"), "Boarding pass.pdf", result = null)
+
+/** A contact named only by a number saves no name, so its placeholder names its kind. */
+private val offContact = MarkedEntry(ResultKey(ResultKind.Contact, "k9"), title = null, result = null)
+
 /** The tag manager at its list, or opened at one tag, or at that tag's item picker. */
 @Composable
-fun TagManagerFixture(mode: ThemeMode, openTag: String? = null, picking: Boolean = false) {
+fun TagManagerFixture(mode: ThemeMode, openTag: String? = null, picking: Boolean = false, pickQuery: String = "") {
     val world = TagsWorld()
     PageSurface(mode) {
         TagManagerScreen(
             content = TagManagerContent(
                 tags = world.tags,
-                itemsByTag = world.itemsByTag,
-                favorites = world.favorites,
-                pickable = listOf(world.camera, world.clock, world.files, world.mail, world.maps, world.trains, world.slack),
+                // Two marked items whose provider is off: a placeholder each, still removable.
+                itemsByTag = world.itemsByTag.mapValues { (_, rows) -> rows.map(::entryOf) } +
+                    ("Travel" to world.itemsByTag.getValue("Travel").map(::entryOf) + offFile),
+                favorites = world.favorites.map(::entryOf) + offContact,
+                pickable = if (pickQuery.isEmpty()) {
+                    listOf(world.camera, world.clock, world.files, world.mail, world.maps, world.trains, world.slack)
+                } else {
+                    // What Search finds for "ma": apps and a setting, then contacts, events and files.
+                    listOf(world.maps, world.mail, world.mapsSetting, world.maya, world.marketDay, world.marathon)
+                },
+                pickQuery = pickQuery,
             ),
             icons = world.icons,
             iconStyleKey = 0,

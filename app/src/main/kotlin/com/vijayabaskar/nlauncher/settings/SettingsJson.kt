@@ -2,6 +2,8 @@ package com.vijayabaskar.nlauncher.settings
 
 import com.vijayabaskar.nlauncher.commands.SearchEngine
 import com.vijayabaskar.nlauncher.homegrid.normalized
+import com.vijayabaskar.nlauncher.search.ResultKey
+import com.vijayabaskar.nlauncher.search.ResultKind
 import com.vijayabaskar.nlauncher.search.SearchProviderId
 import java.util.Locale
 import kotlinx.serialization.KSerializer
@@ -42,6 +44,7 @@ private const val TAG_LIST_KEY = "tagList"
 private const val SAVED_RESULTS_KEY = "savedResults"
 private const val WIKIPEDIA_URL_KEY = "wikipediaUrl"
 private const val SEARCH_ACCESS_ROW_KEY = "searchAccessRow"
+private const val SAVED_TITLE_KEY = "title"
 
 private val appIdList = ListSerializer(String.serializer())
 
@@ -75,8 +78,12 @@ object SettingsJson {
         if (root !is JsonObject) throw UnreadableSettingsException("Settings are not a JSON object")
 
         val settings = decodeOrNull(LauncherSettings.serializer(), root) ?: salvageSettings(root)
-        return settings.sanitized()
+        return settings.sanitized().copy(holdsOldSnapshots = root.holdsOldSnapshots())
     }
+
+    /** Whether a saved result holds more than its name, as builds before the slim snapshot wrote. */
+    private fun JsonObject.holdsOldSnapshots(): Boolean =
+        (get(SAVED_RESULTS_KEY) as? JsonObject)?.values?.any { saved -> saved is JsonObject && saved.keys.any { key -> key != SAVED_TITLE_KEY } } == true
 
     /** How many entries the stored home widget list holds, or null when the text has none to count. */
     fun storedWidgetEntries(text: String): Int? {
@@ -260,7 +267,10 @@ fun LauncherSettings.sanitized(): LauncherSettings {
             .map { entry -> entry.copy(name = entry.name.trim()) }
             .filter { entry -> entry.name.isNotEmpty() }
             .distinctBy { entry -> entry.name.lowercase(Locale.ROOT) },
-        savedResults = savedResults.filterKeys { key -> key in favoriteResults || key in resultTags || key in hiddenResults },
+        savedResults = savedResults
+            .filterKeys { key -> key in favoriteResults || key in resultTags || key in hiddenResults }
+            // Older builds saved a nameless contact under its number or address.
+            .filterNot { (key, saved) -> ResultKey.parse(key)?.kind == ResultKind.Contact && isNumberOrAddress(saved.title) },
     )
 }
 

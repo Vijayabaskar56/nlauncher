@@ -13,26 +13,18 @@ data class TagEntry(
 )
 
 /**
- * What a marked result looked like when the user tagged, starred or hid it. Search can only find a
- * contact, event or file while something is typed, so favourites, a tag's items and the hidden
- * list draw and open such a result from this. Apps, shortcuts and settings are read live instead;
- * for those only [title] is kept, to name one that is gone.
+ * The name a marked result had when the user tagged, starred or hid it, shown on a placeholder row
+ * when its provider is off, lacks access or no longer has it. Nothing else is kept: this document
+ * goes to the user's cloud backup and to exported backups, so a contact's numbers and addresses, a
+ * file's folder and any URI beyond the key stay with their provider, which shows them live.
  */
 @Serializable
 data class SavedResult(
     val title: String,
-    val subtitle: String? = null,
-    /** What opens it: a contact's lookup URI, a file's content URI, an article's or a site's address. */
-    val uri: String? = null,
-    val mimeType: String? = null,
-    /** An event's end; its id and start are in the key. */
-    val endMs: Long? = null,
-    val allDay: Boolean = false,
-    val latitude: Double? = null,
-    val longitude: Double? = null,
-    /** A contact's photo or a site's icon, as a URI. */
-    val imageUri: String? = null,
-    val colorArgb: Int? = null,
-    /** Where an article came from, such as `Wikipedia`. */
-    val source: String? = null,
 )
+
+/**
+ * Whether a contact's [name] is its number or address rather than a name, as Android names a
+ * contact that has none. Such a name is never stored.
+ */
+fun isNumberOrAddress(name: String): Boolean = '@' in name || (name.any(Char::isDigit) && name.none(Char::isLetter))

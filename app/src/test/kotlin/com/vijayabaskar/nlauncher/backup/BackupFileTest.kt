@@ -19,7 +19,10 @@ import com.vijayabaskar.nlauncher.settings.LayoutDensity
 import com.vijayabaskar.nlauncher.settings.PaletteColors
 import com.vijayabaskar.nlauncher.settings.PaletteSharing
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
+import com.vijayabaskar.nlauncher.settings.SavedResult
 import com.vijayabaskar.nlauncher.settings.SettingsJson
+import com.vijayabaskar.nlauncher.settings.TagEntry
+import com.vijayabaskar.nlauncher.settings.TagMigration
 import com.vijayabaskar.nlauncher.settings.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.settings.TileKind
@@ -30,6 +33,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.long
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -116,6 +120,81 @@ class BackupFileTest {
 
         assertEquals(1, backup.counts.favorites)
         assertEquals(1, backup.counts.taggedItems)
+    }
+
+    private val migrated = LauncherSettings(
+        home = HomeSettings(tiles = emptyList()),
+        resultTags = mapOf(
+            "1:app:app/one" to listOf("work", "chat"),
+            "1:contact:k1" to listOf("people"),
+            "1:app:app/two" to listOf("travel"),
+        ),
+        favoriteResults = listOf("1:contact:k1", "1:app:app/two", "1:app:app/one"),
+        tagList = listOf(TagEntry("work")),
+    )
+
+    private fun exportedSettings(settings: LauncherSettings): JsonObject =
+        (SettingsJson.json.parseToJsonElement(BackupFile.encode(settings, 0L, "0.1.0").decodeToString()) as JsonObject)
+            .getValue("settings") as JsonObject
+
+    @Test
+    fun anExportMirrorsAppTagsAndFavouritesIntoTheFieldsOlderBuildsRead() {
+        val exported = exportedSettings(migrated)
+
+        assertEquals(
+            SettingsJson.json.parseToJsonElement("""{"app/one":["work","chat"],"app/two":["travel"]}"""),
+            exported["appTags"],
+        )
+        // Apps only, in the favourites' order.
+        assertEquals(SettingsJson.json.parseToJsonElement("""["app/two","app/one"]"""), exported["favoriteApps"])
+    }
+
+    @Test
+    fun anOlderBuildReadingAnExportGetsTheAppTagsAndFavourites() {
+        // An older build knows none of the result-keyed fields, so it reads only the old ones.
+        val olderView = JsonObject(exportedSettings(migrated) - setOf("resultTags", "favoriteResults", "tagList", "savedResults"))
+
+        val read = SettingsJson.decode(olderView.toString())
+
+        assertEquals(mapOf("app/one" to listOf("work", "chat"), "app/two" to listOf("travel")), read.appTags)
+        assertEquals(listOf("app/two", "app/one"), read.favoriteApps)
+    }
+
+    @Test
+    fun reimportingAnExportGivesBackTheSameSettingsWithNothingCountedTwice() {
+        val backup = readOrFail(BackupFile.encode(migrated, 0L, "0.1.0"))
+
+        assertEquals(migrated, backup.settings)
+        assertEquals(3, backup.counts.favorites)
+        assertEquals(3, backup.counts.taggedItems)
+        assertEquals(0, backup.leftOutEntries)
+    }
+
+    @Test
+    fun aBackupFromBeforeTheMoveKeepsItsAppTagsBesideEmptyResultFields() {
+        val backup = readOrFail(envelope("""{"favoriteApps":["app/one"],"appTags":{"app/one":["work"]},"resultTags":{},"favoriteResults":[]}"""))
+
+        assertEquals(mapOf("app/one" to listOf("work")), backup.settings.appTags)
+        assertEquals(listOf("app/one"), backup.settings.favoriteApps)
+        assertEquals(0, backup.leftOutEntries)
+    }
+
+    @Test
+    fun anOldFatSnapshotInABackupIsReadAsItsNameOnly() {
+        val backup = readOrFail(
+            envelope(
+                """{"favoriteResults":["1:contact:k1","1:contact:k2"],"savedResults":{""" +
+                    """"1:contact:k1":{"title":"Ada","subtitle":"+44 20 7946 0102","uri":"content://contacts/k1"},""" +
+                    """"1:contact:k2":{"title":"ben@example.com","subtitle":"ben@example.com"}}}""",
+            ),
+        )
+
+        val restored = SettingsJson.encode(TagMigration.migrate(backup.settings))
+
+        assertEquals(mapOf("1:contact:k1" to SavedResult("Ada")), backup.settings.savedResults)
+        assertFalse("7946" in restored)
+        assertFalse("content://contacts" in restored)
+        assertFalse("ben@" in restored)
     }
 
     private fun envelope(settings: String): String =
