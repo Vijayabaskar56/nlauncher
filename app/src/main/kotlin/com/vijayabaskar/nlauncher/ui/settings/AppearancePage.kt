@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalResources
@@ -42,6 +43,9 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 private val TextScaleStep = 0.05f
+
+/** Legacy icon padding moves in steps of this many percent. */
+private const val LEGACY_INSET_STEP = 5
 private const val PERCENT = 100
 
 private fun Float.toWholePercent(): Float = (this * PERCENT).roundToInt() / PERCENT.toFloat()
@@ -100,6 +104,18 @@ internal fun SettingsAppearancePage(
                 checked = icons.themedIcons,
                 onCheckedChange = { checked -> onIconsChange { current -> current.copy(themedIcons = checked) } },
                 leading = { SettingsRowIcon(SettingRow.ThemedIcons) },
+            )
+            SettingsDivider()
+            // Made icons only stand in for missing monochrome ones, so the row waits for that switch.
+            SwitchRow(
+                label = stringResource(R.string.settings_force_themed_icons),
+                description = stringResource(
+                    if (icons.themedIcons) R.string.settings_force_themed_icons_description else R.string.settings_force_themed_icons_needs_monochrome,
+                ),
+                checked = icons.forceThemedIcons,
+                onCheckedChange = { checked -> onIconsChange { current -> current.copy(forceThemedIcons = checked) } },
+                leading = { SettingsRowIcon(SettingRow.ForceThemedIcons) },
+                modifier = Modifier.alpha(if (icons.themedIcons) 1f else WAITING_ALPHA),
             )
         }
         SettingsSectionLabel(title = stringResource(R.string.settings_page_shape))
@@ -332,6 +348,36 @@ internal fun SettingsAppearancePage(
                     if (initialAnchor == LauncherSettingsSection.Icons) targetY = coordinates.positionInParent().y.roundToInt()
                 },
         )
+        SettingsCard {
+            SwitchRow(
+                label = stringResource(R.string.settings_live_icons),
+                description = stringResource(R.string.settings_live_icons_description),
+                checked = icons.liveIcons,
+                onCheckedChange = { checked -> onIconsChange { current -> current.copy(liveIcons = checked) } },
+                leading = { SettingsRowIcon(SettingRow.LiveIcons) },
+            )
+            SettingsDivider()
+            val maxInset = IconSettings.MAX_LEGACY_ICON_INSET
+            var insetDrag by remember(icons.legacyIconInset) { mutableStateOf<Float?>(null) }
+            val shownInset = insetDrag ?: icons.legacyIconInset.toFloat()
+            V2DotSliderRow(
+                title = stringResource(R.string.settings_legacy_icon_inset),
+                subtitle = stringResource(R.string.settings_legacy_icon_inset_description),
+                valueLabel = resources.getString(R.string.settings_value_percent, shownInset.roundToInt()),
+                value = (shownInset / maxInset).coerceIn(0f, 1f),
+                leading = { SettingsRowIcon(SettingRow.LegacyIconInset) },
+                onValueChange = { fraction -> insetDrag = fraction * maxInset },
+                onValueChangeFinished = { fraction ->
+                    insetDrag = null
+                    val next = ((fraction * maxInset / LEGACY_INSET_STEP).roundToInt() * LEGACY_INSET_STEP).coerceIn(0, maxInset)
+                    onIconsChange { current -> current.copy(legacyIconInset = next) }
+                },
+                sliderDescription = stringResource(R.string.settings_legacy_icon_inset),
+                sliderStateDescription = resources.getString(R.string.settings_value_percent_spoken, shownInset.roundToInt()),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        SettingsCardGap()
         SettingsCard {
             val selectedPack = icons.iconPackPackage
             val selectedPackMissing = selectedPack != null && iconPacks.none { pack -> pack.packageName == selectedPack }

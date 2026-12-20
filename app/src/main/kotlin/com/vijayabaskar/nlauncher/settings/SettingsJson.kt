@@ -45,6 +45,7 @@ private const val TAG_LIST_KEY = "tagList"
 private const val SAVED_RESULTS_KEY = "savedResults"
 private const val WIKIPEDIA_URL_KEY = "wikipediaUrl"
 private const val SEARCH_ACCESS_ROW_KEY = "searchAccessRow"
+private const val SEARCH_OPENS_KEYBOARD_KEY = "searchOpensKeyboard"
 private const val SAVED_TITLE_KEY = "title"
 private const val PROFILES_HIDDEN_FROM_SEARCH_KEY = "profilesHiddenFromSearch"
 private const val SEARCH_FILTERS_OFF_KEY = "searchFiltersOff"
@@ -181,6 +182,9 @@ object SettingsJson {
             savedResults = savedResults,
             wikipediaUrl = root[WIKIPEDIA_URL_KEY]?.let { element -> decodeOrNull(String.serializer(), element) }.orEmpty(),
             searchAccessRow = searchAccessRow,
+            searchOpensKeyboard = root[SEARCH_OPENS_KEYBOARD_KEY]
+                ?.let { element -> decodeOrNull(Boolean.serializer(), element) }
+                ?: true,
             profilesHiddenFromSearch = salvageStrings(root[PROFILES_HIDDEN_FROM_SEARCH_KEY]).toSet(),
             searchFiltersOff = salvageStrings(root[SEARCH_FILTERS_OFF_KEY]).toSet(),
             appGridColumns = root[APP_GRID_COLUMNS_KEY]

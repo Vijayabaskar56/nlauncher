@@ -86,6 +86,9 @@ internal fun SearchSection(
     /** `ResultFilter.token`s the default filters leave out; null leaves the card out. */
     filtersOff: Set<String>? = null,
     onFiltersOffChange: (Set<String>) -> Unit = {},
+    /** Whether the keyboard comes up as Search opens; null leaves the switch out. */
+    opensKeyboard: Boolean? = null,
+    onOpensKeyboardChange: (Boolean) -> Unit = {},
 ) {
     var isChoosing by rememberSaveable { mutableStateOf(false) }
     var isConfirmingClear by rememberSaveable { mutableStateOf(false) }
@@ -145,6 +148,16 @@ internal fun SearchSection(
             onCheckedChange = onLearnFromUsageChange,
             leading = { SettingsRowIcon(SettingRow.LearnFromUsage) },
         )
+        if (opensKeyboard != null) {
+            SettingsDivider()
+            SwitchRow(
+                label = stringResource(R.string.settings_search_opens_keyboard),
+                description = stringResource(R.string.settings_search_opens_keyboard_description),
+                checked = opensKeyboard,
+                onCheckedChange = onOpensKeyboardChange,
+                leading = { SettingsRowIcon(SettingRow.SearchKeyboard) },
+            )
+        }
         SettingsDivider()
         NavigationRow(
             label = stringResource(R.string.settings_clear_usage),
@@ -267,6 +280,8 @@ internal fun SearchSettingsContent(
         onGridColumnsChange = { columns -> onSettingsChange { current -> current.copy(appGridColumns = columns) } },
         filtersOff = settings.searchFiltersOff,
         onFiltersOffChange = { off -> onSettingsChange { current -> current.copy(searchFiltersOff = off) } },
+        opensKeyboard = settings.searchOpensKeyboard,
+        onOpensKeyboardChange = { opens -> onSettingsChange { current -> current.copy(searchOpensKeyboard = opens) } },
     )
 }
 

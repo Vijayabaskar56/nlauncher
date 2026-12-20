@@ -185,6 +185,15 @@
     <string name="settings_appearance_accent">Accent</string>
     <string name="settings_themed_icons_v2">Monochrome icons</string>
     <string name="settings_themed_icons_description_v2">One-tone icons where the app offers them</string>
+    <string name="settings_force_themed_icons">Themed icons for every app</string>
+    <string name="settings_force_themed_icons_description">Makes a one-tone icon from an app\'s own when it has none</string>
+    <string name="settings_force_themed_icons_needs_monochrome">Turn on monochrome icons to use it</string>
+    <string name="settings_live_icons">Live clock and calendar</string>
+    <string name="settings_live_icons_description">The clock app shows the time, the calendar app today\'s date</string>
+    <string name="settings_legacy_icon_inset">Icon padding</string>
+    <string name="settings_legacy_icon_inset_description">Older icons on a white plate</string>
+    <string name="settings_search_opens_keyboard">Keyboard opens with Search</string>
+    <string name="settings_search_opens_keyboard_description">When off, tap the search field to type</string>
     <string name="settings_font_space_grotesk">Space Grotesk</string>
     <string name="settings_font_geist">Geist</string>
     <string name="settings_value_scale">%1$s×</string>

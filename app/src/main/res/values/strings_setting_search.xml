@@ -151,7 +151,7 @@
     <string name="setting_search_launcher_text">Launcher text and layout</string>
     <string name="setting_search_launcher_text_keywords">font, text size, font size, density, compact, comfortable, spacious, monospace, serif</string>
     <string name="setting_search_launcher_icons">Launcher icons</string>
-    <string name="setting_search_launcher_icons_keywords">icons, icon pack, themed icons, icon shape, shape</string>
+    <string name="setting_search_launcher_icons_keywords">icons, icon pack, themed icons, icon shape, shape, monochrome, live clock, calendar icon, legacy icons, padding</string>
     <string name="setting_search_launcher_hidden_apps">Hidden items</string>
     <string name="setting_search_launcher_hidden_apps_keywords">hidden apps, hidden contacts, hidden files, hide, unhide, show hidden</string>
     <string name="setting_search_launcher_home">Home clock</string>
@@ -173,7 +173,7 @@
     <string name="setting_search_launcher_gestures">Gestures</string>
     <string name="setting_search_launcher_gestures_keywords">gesture, swipe, pull down, double tap, long press, pinch, two finger, edge, home button, lock screen, recents, power menu</string>
     <string name="setting_search_launcher_search">Launcher search</string>
-    <string name="setting_search_launcher_search_keywords">search, web search, search engine, default search engine, google, duckduckgo, engine, browser</string>
+    <string name="setting_search_launcher_search_keywords">search, web search, search engine, default search engine, google, duckduckgo, engine, browser, keyboard</string>
     <string name="setting_search_launcher_app_order">All apps order</string>
     <string name="setting_search_launcher_app_order_keywords">sort, order, a to z, z to a, alphabet, alphabetical, most used, app list, all apps, list order</string>
     <string name="setting_search_launcher_apps_layout">All apps layout</string>
