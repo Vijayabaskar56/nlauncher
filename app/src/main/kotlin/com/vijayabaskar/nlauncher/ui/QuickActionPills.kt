@@ -23,6 +23,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -96,15 +98,23 @@ private fun QuickActionPill(action: QuickActionResult, isEnterTarget: Boolean, o
             .v2PressScale()
             .clip(shape)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label },
+            // Set on the clickable node itself: a name added beside `clickable` lands on a second,
+            // unnamed-button node in the accessibility tree.
+            .clearAndSetSemantics {
+                contentDescription = label
+                role = Role.Button
+                onClick {
+                    onClick()
+                    true
+                }
+            },
         contentAlignment = Alignment.Center,
     ) {
         Row(
             modifier = Modifier
                 .height(PillHeight)
                 .then(plate)
-                .padding(start = PillPaddingStart, end = PillPaddingEnd)
-                .clearAndSetSemantics {},
+                .padding(start = PillPaddingStart, end = PillPaddingEnd),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             V2Icon(quickActionGlyph(action.action.kind), PillGlyph, content)
