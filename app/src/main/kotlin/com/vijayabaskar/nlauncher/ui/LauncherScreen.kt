@@ -27,6 +27,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
@@ -333,8 +336,10 @@ fun LauncherScreen(
     var filterSheetOpen by rememberSaveable { mutableStateOf(initialFilterSheetOpen) }
     // The sheet takes focus and lowers the keyboard; it comes back on close only if it was up.
     var keyboardBeforeSheet by remember { mutableStateOf(false) }
+    var keyboardRestores by remember { mutableIntStateOf(0) }
+    var fieldFocused by remember { mutableStateOf(false) }
     val openFilterSheet = {
-        keyboardBeforeSheet = imeBottom > 0.dp
+        keyboardBeforeSheet = fieldFocused || imeBottom > 0.dp
         filterSheetOpen = true
     }
     val showFilterChips = filterActions != null && query.isNotBlank()
@@ -351,6 +356,7 @@ fun LauncherScreen(
         overflowActions = overflowActions,
         fieldModifier = Modifier
             .focusRequester(focusRequester)
+            .onFocusChanged { state -> fieldFocused = state.hasFocus }
             .semantics { hintText = searchLabel },
         enterContentDescription = enterDescription,
         topInset = statusTop,
@@ -439,12 +445,17 @@ fun LauncherScreen(
             onReset = filterActions.onReset,
             onDismiss = {
                 filterSheetOpen = false
-                if (keyboardBeforeSheet && focusReady && !view.isInEditMode) {
-                    runCatching { focusRequester.requestFocus() }
-                    window?.let { WindowCompat.getInsetsController(it, view).show(WindowInsetsCompat.Type.ime()) }
-                }
+                if (keyboardBeforeSheet) keyboardRestores++
             },
         )
+    }
+    // After the sheet has left the composition, which takes its focus with it.
+    // A count, not a flag: an effect that reset its own key would cancel itself.
+    LaunchedEffect(keyboardRestores) {
+        if (keyboardRestores == 0 || !focusReady || view.isInEditMode) return@LaunchedEffect
+        withFrameNanos { }
+        runCatching { focusRequester.requestFocus() }
+        window?.let { WindowCompat.getInsetsController(it, view).show(WindowInsetsCompat.Type.ime()) }
     }
 }
 
