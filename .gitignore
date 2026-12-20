@@ -6,3 +6,6 @@ local.properties
 *.iml
 captures/
 .DS_Store
+
+# Reference screenshots from the owner's phone: personal data, never committed.
+docs/reference/

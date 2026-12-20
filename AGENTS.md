@@ -5,10 +5,16 @@ reach anything. Kotlin and Jetpack Compose, one `app` module.
 
 ## Gate
 
+Agents run the gate, and every other Gradle build, through `scripts/gate.sh` (it takes the same
+tasks and flags as `./gradlew`; with no task it runs the two below). Parallel workers each starting
+a full Gradle overloaded the machine, so it takes the shared lock `/tmp/nlauncher-gradle.lock`, runs
+with `--max-workers=2` and a 2.5 GB heap, and stops the daemon on exit. A plain `./gradlew` build
+outside the lock has its daemon stopped by the next gate run.
+
 Run before calling a change done:
 
 ```sh
-./gradlew :app:testDebugUnitTest :app:assembleDebug
+scripts/gate.sh   # ./gradlew :app:testDebugUnitTest :app:assembleDebug, under the lock
 ```
 
 `:app:testDebugUnitTest` also verifies the Roborazzi screenshot baselines committed under
@@ -37,9 +43,24 @@ PNGs with the code. `scripts/v2-diff.sh <screen>` compares a v2 screen to the de
   adb -s <serial> shell cmd package set-home-activity com.google.android.apps.nexuslauncher/.NexusLauncherActivity
   ```
 
+### Device lock
+
+- One session drives a device at a time. A project hook (`scripts/guard-device.sh`) takes
+  `/tmp/nlauncher-device-<serial>.lock` for your session on `adb -s <serial> install|uninstall`,
+  `adb -s <serial> shell input|am|cmd|pm`, an e2e run (it targets `emulator-5554`) and
+  `scripts/merge-check.sh <serial>`. It blocks those while another session used the device in the
+  last 20 minutes. Reads (screencap, dumpsys, logcat, getprop) are never blocked, and a changing
+  `adb` call with no `-s` is refused.
+- `scripts/device.sh status` shows who holds what; `release <serial>` frees a device when you are
+  done; `steal <serial>` takes one from a session that is gone or finished.
+- The hook does not see T3 `device_open` sessions or agent-device calls. Never `device_open` the e2e
+  emulator while an e2e run or another worker is using it: the run fails with "owned by session".
+- `emulator-5554` names an emulator on more than one machine. Local `adb` only ever reaches the
+  Mac's emulators; a brief for another host's emulator means running there, not local `adb -s`.
+
 ## Staging build
 
-`./gradlew :app:assembleStaging --max-workers=2` builds `app/build/outputs/apk/staging/app-staging.apk`:
+`scripts/gate.sh :app:assembleStaging` builds `app/build/outputs/apk/staging/app-staging.apk`:
 release R8 minification and resource shrinking, not debuggable, no HotSwan interpreter, signed with
 the debug key under the debug application id `com.vijayabaskar.nlauncher.debug`, so it installs
 over an existing debug build and keeps its data. Use it for daily use and performance/feel checks
@@ -47,17 +68,29 @@ on a phone; install by serial with
 `adb -s <serial> install -r app/build/outputs/apk/staging/app-staging.apk` (never `installStaging`
 or `installDebug` on a machine with the owner's phone attached).
 
+Never measure jank or frame times on the emulator: it renders on a software GPU and drops most
+frames whatever the code does. Measure the staging build on a phone.
+
+## Merge check
+
+An orchestrator runs `scripts/merge-check.sh <emulator serial>` after every merge into an
+integration branch, before any worker branches from that head. It runs the gate, installs the debug
+APK by serial, starts the launcher, fails if the crash buffer names our package or the activity is
+not resumed, and prints the path of a Home screenshot; look at it. Merge 552abd9 passed the gate
+and still crashed every launch, and workers had to cherry-pick the fix. The script refuses any
+serial without an `emulator-` prefix.
+
 ## End-to-end tests
 
 `e2e/` holds UI tests written with the `e2e` framework (`@e2e-dev/mobile`, built on
 agent-device). They drive the installed debug app on the emulator and need no login or model.
 
 ```sh
-./gradlew :app:assembleDebug
+scripts/gate.sh :app:assembleDebug
 adb -s <emulator serial> install -r app/build/outputs/apk/debug/app-debug.apk
 cd e2e && npm ci
-npx e2e run                          # the whole suite
 npx e2e run tests/search.e2e.ts      # one file
+E2E_FULL=1 npx e2e run               # the whole suite, once, at the end
 ```
 
 - The engine installs nothing, so build and install the APK by serial first; a run tests
@@ -65,8 +98,14 @@ npx e2e run tests/search.e2e.ts      # one file
 - The whole suite takes about 6 minutes. While working, run only the file you are changing, or
   one test with `npx e2e run tests/<file> --grep "<test name>"`. Run the whole suite once, when
   the work is otherwise done, to catch what the change broke elsewhere.
-  A project hook (`scripts/guard-e2e-full.sh`, wired in `.claude/settings.json`) blocks a
-  whole-suite run in Claude Code unless the command carries `E2E_FULL=1`.
+- After each merge into an integration branch: the gate, then `tests/smoke.e2e.ts` and
+  `tests/home.e2e.ts`, then at most three files for the flow that merge changed. Merge several
+  small branches before one such run. Never the whole suite per merge: "changed" runs grew to 10–12
+  of the 19 files, 20–30 minutes each. The whole suite runs once, at the end, before the final report.
+- A project hook (`scripts/guard-e2e-full.sh`, wired in `.claude/settings.json`) enforces this in
+  Claude Code. It judges only segments that start a run (`npx e2e run`, `e2e run`, or `npm test` in
+  `e2e/`), and blocks one that names no test file or more than three, unless that segment carries
+  `E2E_FULL=1`. Its cases are in `scripts/guard-e2e-full.test.sh`.
 - `e2e.config.ts` pins the engine to `emulator-5554`. Without a `device`, it pools every booted
   Android device, including a phone attached over adb. Keep the pin, and check `npx e2e doctor`
   lists only the emulator before a run. Raw `adb` calls in tests go through `emulatorShell()` in
@@ -115,9 +154,21 @@ hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` r
   by the installed APK. A reload that changes how icons are drawn keeps the old files, so clear
   them and restart the app:
   `adb -s <serial> shell run-as com.vijayabaskar.nlauncher.debug rm -r cache/icons cache/picker-icons cache/icon-pickers`.
+- `android preview` renders blank under HotSwan. To see a composable without a device, write a
+  Roborazzi test (see `BuiltinWidgetScreenshotTest`).
+- Animation follows [docs/MOTION.md](docs/MOTION.md): draw-phase reads, springs for anything a
+  finger drives, interruptible motion, and how to test it.
+
+## Editing and commits
+
+- Edit Kotlin with the Edit tool, not python or sed splices. After any scripted edit, compile
+  right away (`scripts/gate.sh :app:compileDebugKotlin`).
+- Every commit builds: a worker or a bisect may start from any of them.
 
 ## Code layout
 
+- Source roots are `app/src/main/kotlin/com/vijayabaskar/nlauncher/` and
+  `app/src/test/kotlin/com/vijayabaskar/nlauncher/`. There is no `java/` source root.
 - `apps/` reads installed apps and their shortcuts from `LauncherApps`. `search/` ranks results
   and holds the usage history's rules. `usage/` stores that history. `settingsearch/` lists the
   settings pages search can open. `commands/` works out what a query asks for besides a search
@@ -201,6 +252,10 @@ hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` r
 - Android's own backup covers `files/datastore/` only (`res/xml/backup_rules.xml` and
   `data_extraction_rules.xml`). Keep any new file outside that folder unless it should go to the
   user's cloud backup.
+- Settings go to the cloud backup and into exported backup files, so a stored result (a favourite,
+  a tag, a hidden row) holds its key and a display name only: never a phone number, an email
+  address or message text. `SavedResultsTest.noNumberAddressOrUriBeyondTheKeyIsEverWritten`
+  checks the snapshots; extend it when you store a new kind.
 
 ## Versions
 
