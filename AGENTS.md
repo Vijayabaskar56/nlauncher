@@ -57,6 +57,9 @@ on a phone; install by serial with
 `adb -s <serial> install -r app/build/outputs/apk/staging/app-staging.apk` (never `installStaging`
 or `installDebug` on a machine with the owner's phone attached).
 
+Never measure jank or frame times on the emulator: it renders on a software GPU and drops most
+frames whatever the code does. Measure the staging build on a phone.
+
 ## Merge check
 
 An orchestrator runs `scripts/merge-check.sh <emulator serial>` after every merge into an
@@ -140,9 +143,21 @@ hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` r
   by the installed APK. A reload that changes how icons are drawn keeps the old files, so clear
   them and restart the app:
   `adb -s <serial> shell run-as com.vijayabaskar.nlauncher.debug rm -r cache/icons cache/picker-icons cache/icon-pickers`.
+- `android preview` renders blank under HotSwan. To see a composable without a device, write a
+  Roborazzi test (see `BuiltinWidgetScreenshotTest`).
+- Animation follows [docs/MOTION.md](docs/MOTION.md): draw-phase reads, springs for anything a
+  finger drives, interruptible motion, and how to test it.
+
+## Editing and commits
+
+- Edit Kotlin with the Edit tool, not python or sed splices. After any scripted edit, compile
+  right away (`scripts/gate.sh :app:compileDebugKotlin`).
+- Every commit builds: a worker or a bisect may start from any of them.
 
 ## Code layout
 
+- Source roots are `app/src/main/kotlin/com/vijayabaskar/nlauncher/` and
+  `app/src/test/kotlin/com/vijayabaskar/nlauncher/`. There is no `java/` source root.
 - `apps/` reads installed apps and their shortcuts from `LauncherApps`. `search/` ranks results
   and holds the usage history's rules. `usage/` stores that history. `settingsearch/` lists the
   settings pages search can open. `commands/` works out what a query asks for besides a search
@@ -226,6 +241,10 @@ hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` r
 - Android's own backup covers `files/datastore/` only (`res/xml/backup_rules.xml` and
   `data_extraction_rules.xml`). Keep any new file outside that folder unless it should go to the
   user's cloud backup.
+- Settings go to the cloud backup and into exported backup files, so a stored result (a favourite,
+  a tag, a hidden row) holds its key and a display name only: never a phone number, an email
+  address or message text. `SavedResultsTest.noNumberAddressOrUriBeyondTheKeyIsEverWritten`
+  checks the snapshots; extend it when you store a new kind.
 
 ## Versions
 
