@@ -87,6 +87,7 @@ internal fun WeatherSettingsSection(home: HomeSettings, onlineResults: Boolean, 
             )
         }
     }
+    SettingsNote(text = stringResource(R.string.settings_weather_credit))
 
     if (choosingCity) {
         val context = LocalContext.current

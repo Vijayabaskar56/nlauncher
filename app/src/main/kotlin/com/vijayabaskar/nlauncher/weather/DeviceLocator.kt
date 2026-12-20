@@ -19,8 +19,11 @@ import kotlin.coroutines.resume
 /** A last-known fix older than this is not trusted to say where the phone is; a fresh one is asked for. */
 private val STALE_FIX: Duration = Duration.ofHours(2)
 
-/** A fresh fix is asked for at most this often, however often Home shows. */
+/** After a fresh fix, the next is asked for at most this long later, however often Home shows. */
 private val FRESH_FIX_INTERVAL: Duration = Duration.ofMinutes(30)
+
+/** After an ask that found nothing, the next may come this much sooner, so a phone that just found its place shows it. */
+private val NO_FIX_RETRY: Duration = Duration.ofMinutes(5)
 
 private const val FRESH_FIX_TIMEOUT_MS = 15_000L
 private const val TAG = "NLauncherWeather"
@@ -33,7 +36,7 @@ private const val TAG = "NLauncherWeather"
 class DeviceLocator(context: Context) {
     private val appContext = context.applicationContext
     private val locationManager = ContextCompat.getSystemService(appContext, LocationManager::class.java)
-    private var lastFreshAsk = 0L
+    private var nextFreshAsk = 0L
 
     /**
      * The newest last-known fix across every enabled provider, or one fresh fix when none is recent
@@ -43,10 +46,12 @@ class DeviceLocator(context: Context) {
         val manager = locationManager ?: return null
         val known = newestKnownFix(manager)
         val knownIsRecent = known != null && ageOf(known) < STALE_FIX
-        val mayAskAgain = SystemClock.elapsedRealtime() - lastFreshAsk >= FRESH_FIX_INTERVAL.toMillis()
+        val mayAskAgain = SystemClock.elapsedRealtime() >= nextFreshAsk
         val fix = if (!knownIsRecent && mayAskAgain) {
-            lastFreshAsk = SystemClock.elapsedRealtime()
-            freshFix(manager) ?: known
+            val fresh = freshFix(manager)
+            val wait = if (fresh != null) FRESH_FIX_INTERVAL else NO_FIX_RETRY
+            nextFreshAsk = SystemClock.elapsedRealtime() + wait.toMillis()
+            fresh ?: known
         } else {
             known
         }
@@ -73,21 +78,27 @@ class DeviceLocator(context: Context) {
         emptyList()
     }
 
-    /** One fix from the best enabled provider a coarse app may use, or null within [FRESH_FIX_TIMEOUT_MS]. */
+    /**
+     * One fix from the enabled providers a coarse app may use, best first: one that answers
+     * nothing passes to the next, all within [FRESH_FIX_TIMEOUT_MS].
+     */
     @SuppressLint("MissingPermission")
     private suspend fun freshFix(manager: LocationManager): Location? {
         val enabled = providers(manager)
-        val provider = FIX_PROVIDERS.firstOrNull { name -> name in enabled } ?: return null
+        val candidates = FIX_PROVIDERS.filter { name -> name in enabled }
         return withTimeoutOrNull(FRESH_FIX_TIMEOUT_MS) {
-            try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) currentLocation(manager, provider) else singleUpdate(manager, provider)
-            } catch (error: SecurityException) {
-                Log.w(TAG, "Location refused: ${error.javaClass.name}")
-                null
-            } catch (_: IllegalArgumentException) {
-                null
-            }
+            candidates.firstNotNullOfOrNull { provider -> fixFrom(manager, provider) }
         }
+    }
+
+    @SuppressLint("MissingPermission")
+    private suspend fun fixFrom(manager: LocationManager, provider: String): Location? = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) currentLocation(manager, provider) else singleUpdate(manager, provider)
+    } catch (error: SecurityException) {
+        Log.w(TAG, "Location refused: ${error.javaClass.name}")
+        null
+    } catch (_: IllegalArgumentException) {
+        null
     }
 
     @SuppressLint("MissingPermission")

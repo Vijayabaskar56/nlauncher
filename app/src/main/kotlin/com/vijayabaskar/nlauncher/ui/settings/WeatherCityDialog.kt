@@ -121,7 +121,7 @@ private fun CityResults(state: CitySearch, onUse: (WeatherPlace) -> Unit) {
         RadioGroup {
             state.matches.forEach { match ->
                 RadioRow(
-                    label = match.place.name,
+                    label = match.title,
                     description = match.detail.ifEmpty { null },
                     selected = false,
                     onClick = { onUse(match.place) },

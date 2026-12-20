@@ -95,7 +95,7 @@ hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` r
   pins it to one serial.
 - A reload landed only when it reports `APPLIED` (exit 0). On `RESTART_REQUIRED` (exit 4), run
   `hotswan run` again.
-- `search/`, `icons/`, `commands/`, `localsearch/`, `contacts/`, `calendar/` and `files/` are excluded from HotSwan in `app/build.gradle.kts`, because
+- `search/`, `icons/`, `commands/`, `localsearch/`, `contacts/`, `calendar/`, `files/` and `weather/` are excluded from HotSwan in `app/build.gradle.kts`, because
   its interpreter made them far too slow. A reload does not pick up an edit there; run
   `hotswan run`.
 - Each reload writes before, after and diff screenshots under `.hotswan/runs/`; read `compare.png`

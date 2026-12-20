@@ -14,8 +14,11 @@ private const val NOMINATIM_SEARCH_URL = "https://nominatim.openstreetmap.org/se
 private const val MAX_MATCHES = 5
 private const val MAX_RESULTS_BYTES = 64 * 1024
 
-/** One town a search found: the place to store, and where it is, to tell same-named towns apart. */
-data class PlaceMatch(val place: WeatherPlace, val detail: String)
+/**
+ * One town a search found: the place to store, the town's own name for the list, and where it
+ * is, which tells same-named towns apart.
+ */
+data class PlaceMatch(val place: WeatherPlace, val title: String, val detail: String)
 
 /**
  * OpenStreetMap's Nominatim search for towns and cities named [query], in [language]. Its usage
@@ -52,7 +55,7 @@ private fun JsonObject.toMatch(): PlaceMatch? {
     val country = parts.lastOrNull()?.takeIf { last -> last != name && parts.size > 1 }
     val shownName = if (country != null) "$name, $country" else name
     val place = WeatherPlace(shownName, latitude, longitude).sanitizedOrNull() ?: return null
-    return PlaceMatch(place, parts.drop(1).joinToString(", "))
+    return PlaceMatch(place, name, parts.drop(1).joinToString(", "))
 }
 
 private fun JsonObject.text(name: String): String? = (this[name] as? JsonPrimitive)?.content

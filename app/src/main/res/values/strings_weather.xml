@@ -58,9 +58,10 @@
     <string name="weather_city_field">City or coordinates</string>
     <string name="weather_city_hint">A town, or latitude and longitude such as 48.86, 2.35</string>
     <string name="weather_city_search">Search</string>
-    <string name="weather_city_use">Use</string>
     <string name="weather_city_none">No towns found</string>
     <string name="weather_city_failed">Couldn\'t search. Check the connection, or type coordinates.</string>
     <string name="weather_city_needs_online">Searching for a town needs online results. Coordinates work without them.</string>
-    <string name="weather_city_source">Search by OpenStreetMap Nominatim</string>
+    <string name="weather_city_source">Town search by Nominatim. © OpenStreetMap contributors</string>
+    <!-- Credit the data licences ask for: MET Norway (CC BY 4.0) and OpenStreetMap (ODbL). -->
+    <string name="settings_weather_credit">Forecasts from MET Norway (CC BY 4.0). Town search © OpenStreetMap contributors.</string>
 </resources>

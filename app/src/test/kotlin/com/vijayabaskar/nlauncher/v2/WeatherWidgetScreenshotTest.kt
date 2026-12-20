@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
 import com.vijayabaskar.nlauncher.homegrid.measureHomeMetrics
 import com.vijayabaskar.nlauncher.settings.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
@@ -43,7 +44,8 @@ import java.util.Locale
 
 /**
  * The weather widget at 2x2, 4x2 and 4x3 and in its other states, in each app theme over a dark and
- * a light wallpaper, at the cell sizes of a 412 dp wide phone with a 4 x 5 grid. Opt-in like
+ * a light wallpaper, at the cell sizes Home gives a 412 x 915 dp phone with a 4 x 5 grid (and 4
+ * and 7 rows in the `rows` sheet). Opt-in like
  * [HomeChromeScreenshotTest]: `./gradlew :app:recordRoborazziDebug --tests '*WeatherWidgetScreenshotTest*'`
  * writes `build/outputs/roborazzi/v2/weather-<sheet>-<theme>[-light-wallpaper].png`.
  */
@@ -68,15 +70,7 @@ class WeatherWidgetScreenshotTest(private val theme: ThemeMode, private val ligh
     private val body = javaClass.getResource("/weather/met-compact-london.json")!!.readText()
     private val stored = StoredForecast(london, body, fetchedAt, fetchedAt + Duration.ofMinutes(45), lastModified = null)
     private val format = WeatherFormat(Locale.UK, zone, is24Hour = true)
-    private val metrics = measureHomeMetrics(
-        pageWidth = 412f,
-        pageAreaHeight = 600f,
-        columns = 4,
-        rows = 5,
-        iconScalePercent = 100,
-        showLabels = false,
-        labelLineHeight = 16f,
-    )
+    private val metrics = metricsFor(rows = 5)
 
     private val inputs = WeatherInputs(
         enabled = true,
@@ -114,8 +108,14 @@ class WeatherWidgetScreenshotTest(private val theme: ThemeMode, private val ligh
     }
 
     @Composable
-    private fun Widget(state: WeatherWidgetState, spanW: Int, spanH: Int, unit: TemperatureUnit = TemperatureUnit.Celsius) {
-        Box(Modifier.size(metrics.widgetWidth(spanW).dp, metrics.widgetHeight(spanH).dp)) {
+    private fun Widget(
+        state: WeatherWidgetState,
+        spanW: Int,
+        spanH: Int,
+        unit: TemperatureUnit = TemperatureUnit.Celsius,
+        cells: HomeCellMetrics = metrics,
+    ) {
+        Box(Modifier.size(cells.widgetWidth(spanW).dp, cells.widgetHeight(spanH).dp)) {
             WeatherWidgetContent(
                 state = state,
                 unit = unit,
@@ -164,6 +164,18 @@ class WeatherWidgetScreenshotTest(private val theme: ThemeMode, private val ligh
     }
 
     @Test
+    fun rows() = sheet("rows") {
+        val four = metricsFor(rows = 4)
+        val seven = metricsFor(rows = 7)
+        Widget(ready, 4, 2, cells = four)
+        Row(horizontalArrangement = Arrangement.spacedBy(seven.gap.dp)) {
+            Widget(ready, 2, 2, cells = seven)
+            Widget(WeatherWidgetState.NeedsPermission, 2, 2, cells = seven)
+        }
+        Widget(readyCity, 4, 2, cells = seven)
+    }
+
+    @Test
     fun glyphs() = sheet("glyphs") {
         val base = ready as WeatherWidgetState.Ready
         val codes = listOf(
@@ -192,6 +204,23 @@ class WeatherWidgetScreenshotTest(private val theme: ThemeMode, private val ligh
     }
 
     companion object {
+        /**
+         * Home's page area on a 412 x 915 dp screen: the 853 dp between the system bars, less the
+         * top band (10), page dots (16), dock (64 icon + 8 label gap + 15 label + 2 x 8), bottom
+         * band (10) and search pill (60), as `HomeScreen` measures it.
+         */
+        private const val PAGE_AREA_HEIGHT_DP = 654f
+
+        fun metricsFor(rows: Int): HomeCellMetrics = measureHomeMetrics(
+            pageWidth = 412f,
+            pageAreaHeight = PAGE_AREA_HEIGHT_DP,
+            columns = 4,
+            rows = rows,
+            iconScalePercent = 100,
+            showLabels = false,
+            labelLineHeight = 15f,
+        )
+
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-lightWallpaper={1}")
         fun parameters(): List<Array<Any>> = listOf(

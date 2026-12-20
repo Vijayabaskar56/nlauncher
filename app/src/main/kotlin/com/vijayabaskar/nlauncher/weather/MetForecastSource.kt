@@ -145,13 +145,17 @@ class MetForecastSource(
             StoredForecast(cell, response.body.text(), fetchedAt, refreshAt, response.headers["last-modified"])
         }
         current = updated
-        withContext(ioDispatcher) { store.write(updated) }
+        withContext(ioDispatcher) {
+            // Parsed here, on IO, so the widget's first read of it does not parse on the main thread.
+            updated.forecast()
+            store.write(updated)
+        }
         RefreshOutcome(RefreshOutcome.Kind.Updated, updated)
     }
 
     private suspend fun loadLocked(): StoredForecast? {
         if (!loaded) {
-            current = withContext(ioDispatcher) { store.read() }
+            current = withContext(ioDispatcher) { store.read()?.also { stored -> stored.forecast() } }
             loaded = true
         }
         return current

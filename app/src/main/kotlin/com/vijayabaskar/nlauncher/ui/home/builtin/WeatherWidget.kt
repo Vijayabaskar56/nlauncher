@@ -193,7 +193,7 @@ internal fun WeatherWidgetContent(
             ready == null -> MessageContent(state, layout, plateSize, actions)
             layout == WeatherLayout.Blob -> BlobContent(ready, unit, plateSize)
             layout == WeatherLayout.Strip -> StripContent(ready, unit)
-            else -> FullContent(ready, unit, format, spanW, showDays = layout == WeatherLayout.Days)
+            else -> FullContent(ready, unit, format, spanW, daysWanted = layout == WeatherLayout.Days)
         }
     }
 }
@@ -303,68 +303,68 @@ private fun StripContent(ready: WeatherWidgetState.Ready, unit: TemperatureUnit)
     }
 }
 
-/** The glyph and temperature beside the condition, range and place, then the next hours, then the days. */
+/**
+ * The glyph and temperature beside the condition, range and place, then the next hours, then the
+ * days. Sized from the plate by [weatherFullSizes], so the parts grow into a tall cell.
+ */
 @Composable
 private fun FullContent(
     ready: WeatherWidgetState.Ready,
     unit: TemperatureUnit,
     format: WeatherFormat,
     spanW: Int,
-    showDays: Boolean,
+    daysWanted: Boolean,
 ) {
     val colors = LauncherTheme.colors
     val report = ready.report
-    val glyphHeight = if (showDays) DaysGlyphHeight else HoursGlyphHeight
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            DotMatrix(art = WeatherDots.glyph(report.now.symbol.glyph), lit = colors.text, modifier = Modifier.height(glyphHeight))
-            Spacer(Modifier.width(HeaderGap))
-            DotMatrix(
-                art = WeatherDots.text(temperatureText(displayDegrees(report.now.temperatureC, unit))),
-                lit = colors.text,
-                modifier = Modifier.height(glyphHeight * DigitToGlyph),
-            )
-            Spacer(Modifier.width(HeaderGap))
-            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
-                Text(
-                    text = conditionWord(report.now.symbol.condition),
-                    style = LauncherTheme.typography.titleStrong,
-                    color = colors.text,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.End,
-                )
-                Text(
-                    text = highLow(report.todayHighC, report.todayLowC, unit),
-                    style = LauncherTheme.typography.accessory,
-                    color = colors.text2,
-                    maxLines = 1,
-                )
-                val place = ready.placeName
-                if (place != null) {
+    val temperature = WeatherDots.text(temperatureText(displayDegrees(report.now.temperatureC, unit)))
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val sizes = weatherFullSizes(maxWidth.value, maxHeight.value, temperature.columns, daysWanted)
+        val glyphHeight = sizes.headerGlyph.dp
+        val showDays = sizes.showDays && report.days.isNotEmpty()
+        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceBetween) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                DotMatrix(art = WeatherDots.glyph(report.now.symbol.glyph), lit = colors.text, modifier = Modifier.height(glyphHeight))
+                Spacer(Modifier.width(HeaderGap))
+                DotMatrix(art = temperature, lit = colors.text, modifier = Modifier.height(glyphHeight * DigitToGlyph))
+                Spacer(Modifier.width(HeaderGap))
+                Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.End) {
                     Text(
-                        text = place.uppercase(format.locale),
-                        style = LauncherTheme.typography.section,
-                        color = colors.text3,
-                        maxLines = 1,
+                        text = conditionWord(report.now.symbol.condition),
+                        style = LauncherTheme.typography.titleStrong,
+                        color = colors.text,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.End,
                     )
+                    Text(
+                        text = highLow(report.todayHighC, report.todayLowC, unit),
+                        style = LauncherTheme.typography.accessory,
+                        color = colors.text2,
+                        maxLines = 1,
+                    )
+                    val place = ready.placeName
+                    if (place != null) {
+                        Text(
+                            text = place.uppercase(format.locale),
+                            style = LauncherTheme.typography.section,
+                            color = colors.text3,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.End,
+                        )
+                    }
+                    AgeLine(ready.age, alignEnd = true)
                 }
-                AgeLine(ready.age, alignEnd = true)
             }
-        }
-        Spacer(Modifier.weight(1f))
-        HoursRow(report.hours.take(hourCountFor(spanW)), unit, format)
-        if (showDays && report.days.isNotEmpty()) {
-            Spacer(Modifier.weight(1f))
-            DaysList(report.days, unit, format)
+            HoursRow(report.hours.take(hourCountFor(spanW)), unit, format, sizes.hourGlyph.dp)
+            if (showDays) DaysList(report.days, unit, format)
         }
     }
 }
 
 @Composable
-private fun HoursRow(hours: List<HourForecast>, unit: TemperatureUnit, format: WeatherFormat) {
+private fun HoursRow(hours: List<HourForecast>, unit: TemperatureUnit, format: WeatherFormat, glyphHeight: Dp) {
     val colors = LauncherTheme.colors
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         hours.forEach { hour ->
@@ -375,7 +375,7 @@ private fun HoursRow(hours: List<HourForecast>, unit: TemperatureUnit, format: W
                     color = colors.text3,
                     maxLines = 1,
                 )
-                DotMatrix(art = WeatherDots.glyph(hour.symbol.glyph), lit = colors.text2, modifier = Modifier.height(SmallGlyphHeight))
+                DotMatrix(art = WeatherDots.glyph(hour.symbol.glyph), lit = colors.text2, modifier = Modifier.height(glyphHeight))
                 Text(
                     text = temperatureText(displayDegrees(hour.temperatureC, unit)),
                     style = LauncherTheme.typography.subtitle,
@@ -392,7 +392,7 @@ private fun DaysList(days: List<DayForecast>, unit: TemperatureUnit, format: Wea
     val colors = LauncherTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(DayRowGap)) {
         days.forEach { day ->
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().height(DayRowHeight)) {
                 Text(
                     text = format.day(day.date),
                     style = LauncherTheme.typography.subtitle,
@@ -400,7 +400,7 @@ private fun DaysList(days: List<DayForecast>, unit: TemperatureUnit, format: Wea
                     maxLines = 1,
                     modifier = Modifier.width(DayNameWidth),
                 )
-                DotMatrix(art = WeatherDots.glyph(day.symbol.glyph), lit = colors.text2, modifier = Modifier.height(SmallGlyphHeight))
+                DotMatrix(art = WeatherDots.glyph(day.symbol.glyph), lit = colors.text2, modifier = Modifier.height(DayGlyphHeight))
                 Spacer(Modifier.width(HeaderGap))
                 Text(
                     text = conditionWord(day.symbol.condition),
@@ -484,8 +484,19 @@ private fun MessageButtons(state: WeatherWidgetState, actions: WeatherActions, c
                 )
             }
         }
-        WeatherWidgetState.NeedsCity, WeatherWidgetState.NoLocation ->
+        WeatherWidgetState.NeedsCity ->
             V2ActionButton(label = stringResource(R.string.weather_set_city), onClick = actions.onSetCity, compact = true)
+        WeatherWidgetState.NoLocation -> Row(horizontalArrangement = Arrangement.spacedBy(SmallGap)) {
+            V2ActionButton(label = stringResource(R.string.weather_retry), onClick = actions.onRetry, compact = true)
+            if (!compactLabels) {
+                V2ActionButton(
+                    label = stringResource(R.string.weather_set_city),
+                    onClick = actions.onSetCity,
+                    compact = true,
+                    style = V2ActionStyle.Secondary,
+                )
+            }
+        }
         WeatherWidgetState.Failed ->
             V2ActionButton(label = stringResource(R.string.weather_retry), onClick = actions.onRetry, compact = true)
         else -> Unit
@@ -596,14 +607,13 @@ private val PlatePadding = 16.dp
 private val SmallGap = 4.dp
 private val HeaderGap = 12.dp
 private val HeaderGlyphHeight = 44.dp
-private val HoursGlyphHeight = 64.dp
-private val DaysGlyphHeight = 56.dp
 
 /** The temperature's 7 dot rows against the glyph's 11, so both share one dot pitch. */
 private const val DigitToGlyph = 7f / 11f
 private const val MutedGlyphAlpha = 0.6f
-private val SmallGlyphHeight = 16.dp
 private val DayRowGap = 6.dp
+private val DayRowHeight = 28.dp
+private val DayGlyphHeight = 20.dp
 private val DayNameWidth = 44.dp
 private val StripGap = 12.dp
 private val StripGlyphHeight = 40.dp

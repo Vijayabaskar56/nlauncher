@@ -24,6 +24,7 @@ class PlaceSearchTest {
         assertEquals(5, matches.size)
         val first = matches.first()
         assertEquals(WeatherPlace("Springfield, United States", 39.80, -89.64), first.place)
+        assertEquals("Springfield", first.title)
         assertEquals("Sangamon County, Illinois, United States", first.detail)
     }
 

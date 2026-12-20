@@ -632,8 +632,15 @@ Phase 2 checks on the vijay emulator (`/tmp/nl-verify-p2/`): 13 of 14 checks pas
   Up to 2 cells wide it is the round blob: glyph, temperature in dot digits at the glyph's own dot
   pitch, and the condition word (dropped below a 120 dp circle). One row high and 3 or more wide, it
   is a strip. At 2 rows it adds today's high and low and the next 4 to 6 hours (about one per column).
-  At 3 or more rows it adds 3 days. The 9 dot glyphs (sun, moon, part sun, part moon, cloud, rain,
+  At 3 or more rows, or at 2 rows when a tall cell leaves room (a 4-row grid), it adds 3 days.
+  Sizes come from the plate (`weatherFullSizes`): the hour glyphs grow with the height, and the
+  header glyph takes the height left, capped by the width the temperature and condition need. The 9 dot glyphs (sun, moon, part sun, part moon, cloud, rain,
   snow, storm, fog) are this launcher's own, on a 15 × 11 grid.
+- Credits, as the data licences ask: Settings → Home screen → Weather ends with "Forecasts from MET
+  Norway (CC BY 4.0). Town search © OpenStreetMap contributors.", and the city dialog credits OSM
+  under its results.
+- A fresh install shows "Weather is off" until online results are turned on in Settings → Search.
+- `weather/` is excluded from HotSwan like `online/`, so the forecast parse is not interpreted.
 - A tap opens an app that declares `android.intent.category.APP_WEATHER`. Without one, it opens MET's
   own page for the cell on yr.no (`https://www.yr.no/en/forecast/daily-table/<lat>,<lon>`). No
   `<queries>` entry is needed.

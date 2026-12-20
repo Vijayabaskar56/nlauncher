@@ -58,4 +58,35 @@ class WeatherDotsTest {
         assertEquals(5, hourCountFor(spanW = 4))
         assertEquals(6, hourCountFor(spanW = 6))
     }
+
+    // Inner plate sizes of a 412 dp phone, 4 columns: 344 wide; 4x2 is 222 tall at 5 rows, 289 at 4, 146 at 7.
+
+    @Test
+    fun aFiveRowFourByTwoFillsItsHeaderAndLeavesDaysOut() {
+        val sizes = weatherFullSizes(width = 344f, height = 222f, temperatureColumns = 9, daysWanted = false)
+        assertEquals(false, sizes.showDays)
+        assertTrue(sizes.headerGlyph in 90f..120f)
+        assertTrue(sizes.hourGlyph > 16f)
+    }
+
+    @Test
+    fun aTallFourByTwoShowsTheDaysToo() {
+        assertTrue(weatherFullSizes(width = 344f, height = 289f, temperatureColumns = 9, daysWanted = false).showDays)
+    }
+
+    @Test
+    fun aShortFourByTwoShrinksItsHeaderToFit() {
+        val sizes = weatherFullSizes(width = 344f, height = 146f, temperatureColumns = 9, daysWanted = false)
+        assertEquals(146f * 0.12f, sizes.hourGlyph, 0.01f)
+        assertEquals(146f - sizes.hourGlyph - HOUR_TEXT_DP - SECTION_GAP_DP, sizes.headerGlyph, 0.01f)
+    }
+
+    @Test
+    fun aLongTemperatureNarrowsTheGlyphSoTheConditionKeepsItsRoom() {
+        val short = weatherFullSizes(width = 344f, height = 343f, temperatureColumns = 9, daysWanted = true)
+        val long = weatherFullSizes(width = 344f, height = 343f, temperatureColumns = 19, daysWanted = true)
+        assertTrue(long.headerGlyph < short.headerGlyph)
+        val used = long.headerGlyph / WeatherDots.GLYPH_ROWS * (WeatherDots.GLYPH_COLUMNS + 19) + HEADER_GAPS_DP + HEADER_TEXT_MIN_DP
+        assertTrue(used <= 344.01f)
+    }
 }
