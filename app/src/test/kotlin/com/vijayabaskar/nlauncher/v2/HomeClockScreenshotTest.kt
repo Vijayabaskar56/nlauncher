@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -16,14 +17,17 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
+import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.ClockFace
 import com.vijayabaskar.nlauncher.settings.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherHomeTheme
 import com.vijayabaskar.nlauncher.ui.home.EditCardScale
+import com.vijayabaskar.nlauncher.ui.home.HomeEditHeading
 import com.vijayabaskar.nlauncher.ui.home.clock.HomeClockFace
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -35,7 +39,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Every clock face at rest and in edit mode (zoomed into the edit card), over the top of each
+ * The editing heading, then every clock face at rest and in edit mode (zoomed into the edit card), over the top of each
  * wallpaper, at 3x so the 11 sp date line and the halos can be judged. Opt-in like
  * [HomeChromeScreenshotTest]: `./gradlew :app:recordRoborazziDebug --tests '*HomeClockScreenshotTest*'`
  * writes `build/outputs/roborazzi/v2/home-clock-<theme>[-<wallpaper>-wallpaper].png`.
@@ -71,6 +75,7 @@ class HomeClockScreenshotTest(
         ) {
             NLauncherHomeTheme(ThemeSettings(mode = theme), fixtureTone(lightWallpaper, mixedWallpaper)) {
                 Column(Modifier.fillMaxSize()) {
+                    EditHeadingRow()
                     for (face in ClockFace.entries) {
                         ClockRow(face, editing = false)
                         ClockRow(face, editing = true)
@@ -93,10 +98,26 @@ class HomeClockScreenshotTest(
                         scaleX = scale
                         scaleY = scale
                     }
-                    .padding(horizontal = 24.dp, vertical = 14.dp),
+                    .padding(horizontal = 24.dp, vertical = 10.dp),
             ) {
                 HomeClockFace(face = face, model = model, rowHeight = 120.dp, editFraction = { if (editing) 1f else 0f })
             }
+        }
+    }
+
+    /** The editing heading as Home draws it in the margin above the zoomed card, on the wallpaper's top. */
+    @Composable
+    private fun EditHeadingRow() {
+        Box(Modifier.fillMaxWidth().height(HeadingRowHeight).clipToBounds()) {
+            WallpaperTop()
+            HomeEditHeading(
+                text = stringResource(R.string.home_edit_heading),
+                fraction = { 1f },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .wrapContentHeight(align = Alignment.Top, unbounded = true)
+                    .height(HeadingPageHeight),
+            )
         }
     }
 
@@ -118,8 +139,12 @@ class HomeClockScreenshotTest(
 
     companion object {
         private const val Density = 3f
-        private val RowHeight = 148.dp
-        private const val SheetHeight = 6 * 148
+        private val RowHeight = 140.dp
+        private val HeadingRowHeight = 48.dp
+
+        /** A phone's page area, whose zoom margin the heading centres in. */
+        private val HeadingPageHeight = 640.dp
+        private const val SheetHeight = 6 * 140 + 48
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-light={1}-mixed={2}")

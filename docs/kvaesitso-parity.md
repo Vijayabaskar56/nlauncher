@@ -574,8 +574,8 @@ Phase 2 checks on the vijay emulator (`/tmp/nl-verify-p2/`): 13 of 14 checks pas
   icons follow the same tone. It reads only the colours the
   system publishes, so it needs no permission; the wallpaper bitmap behind the clock and dock is
   not sampled, because reading it needs storage access.
-- The edit bar and the Undo pill are opaque tiles. The Undo pill sits at the top over the clock,
-  and in edit mode above the page dots, clear of the editing heading.
+- The edit bar and the Undo pill are opaque tiles. (Round 2 moved the Undo pill off the clock;
+  see "Home QA polish (round 2)".)
 - The clock has three faces, chosen in Settings → Home screen (`HomeSettings.clockFace`, default
   Dot): Dot draws its own 5 × 7 round-dot digits on a Canvas (no Doto text, so nothing overhangs
   and clips), Analog a plate with a sixty-dot ring and dot-row hands beside the day and date, and
@@ -624,13 +624,15 @@ Open:
   Home's pill is out of sight, the same messages stay toasts. Toasts from `SystemActions` and
   `LauncherViewModel` (shade unavailable, app unavailable) are unchanged: both are shared with
   Search.
-- The message pill, Undo included, sits over the page dots in and out of edit mode, so it never
-  covers the clock, its date or the dock's search pill. It may cover the grid's lowest edge for its
-  few seconds.
-- The pin sheet blurs whatever it opens over (the activity wraps Home, Search and Settings in one
-  backdrop) and dims with `colors.scrim`, an even dark tint in both themes; the glass scrim left the
-  clock a half-dimmed grey and washed it white in the light theme. `V2BottomSheet` takes a `scrim`
-  for this. Its question is a small mono label and the item name leads in `titleStrong`.
+- The message pill, Undo included, is centred on the page dots in and out of edit mode, so it
+  never covers the clock, its date, the editing heading or the dock's search pill. The trade-off,
+  over the top placement of 657ac5b: for its few seconds it overlaps about 16 dp of the grid's last
+  row and of the dock's top edge.
+- The pin sheet sat at the activity root with no backdrop, so it drew only the glass scrim, which
+  left the white clock a half-dimmed grey. The activity now wraps Home, Search and Settings in one
+  `V2BackdropLayer`, so the sheet blurs and dims what it opens over like any sheet over Search
+  (about 70% dark in the dark theme). Its question is a small mono label and the item name leads
+  in `titleStrong`.
 - The Dot face's date line already used the secondary ink (`ink2`); its thin 11 sp mono strokes
   read grey. It is medium weight now, and the bell beside it has a halo.
 - Mixed wallpapers: Home still picks one ink from `WallpaperColors`. Per-region colours

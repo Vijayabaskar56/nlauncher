@@ -48,7 +48,7 @@ import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.LocalV2Backdrop
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Surface
-import com.vijayabaskar.nlauncher.theme.backdropBlur
+import com.vijayabaskar.nlauncher.theme.V2BackdropLayer
 import com.vijayabaskar.nlauncher.theme.rememberV2BackdropState
 import com.vijayabaskar.nlauncher.theme.NLauncherHomeTheme
 import com.vijayabaskar.nlauncher.theme.WallpaperTone
@@ -197,6 +197,7 @@ private val ProductionLayout = HomeLayout(columns = 4, rows = 5, iconScalePercen
 private fun productionHome(
     widgets: List<PlacedWidget> = emptyList(),
     layout: HomeLayout = ProductionLayout,
+    extraTiles: List<HomeTile> = emptyList(),
 ): HomeSettings = HomeSettings(
     showClock = true,
     showMedia = true,
@@ -212,7 +213,7 @@ private fun productionHome(
         appTile("Calendar", page = HomeTile.DOCK_PAGE, x = 1, y = 0),
         appTile("Notes", page = HomeTile.DOCK_PAGE, x = 2, y = 0),
         appTile("Camera", page = HomeTile.DOCK_PAGE, x = 3, y = 0),
-    ),
+    ) + extraTiles,
 )
 
 /** The app theme the production fixtures draw Home in; screenshot tests set it per run. */
@@ -262,8 +263,11 @@ internal fun ProductionHome(
     clockFace: ClockFace = ClockFace.DotDigital,
     onHomeChanged: ((HomeSettings) -> Unit)? = null,
     notices: HomeNotices? = null,
+    extraTiles: List<HomeTile> = emptyList(),
 ) {
-    var home by remember(widgets, layout, clockFace) { mutableStateOf(productionHome(widgets, layout).copy(clockFace = clockFace)) }
+    var home by remember(widgets, layout, clockFace) {
+        mutableStateOf(productionHome(widgets, layout, extraTiles).copy(clockFace = clockFace))
+    }
     val pinnedClock = if (clockFace == ClockFace.DotAnalog) AnalogClock else WidestClock
     ProductionLauncherFrame(pinnedClock) {
         val glyph = LauncherTheme.colors.text.toArgb()
@@ -305,9 +309,15 @@ internal fun ProductionHome(
 
 /** The shipped Home just after a shortcut was pinned: "Added to Home" in the Undo pill's place. */
 @Composable
-fun ProductionHomeNoticeFixture() {
+fun ProductionHomeNoticeFixture(fullLastRow: Boolean = false) {
     val notices = remember { HomeNotices().apply { show("Added to Home") } }
-    ProductionHome(notices = notices)
+    val lastRow = ProductionLayout.rows - 1
+    val tiles = if (fullLastRow) {
+        listOf("Drive", "Docs", "Slack", "Phone").mapIndexed { x, label -> appTile(label, page = 0, x = x, y = lastRow) }
+    } else {
+        emptyList()
+    }
+    ProductionHome(notices = notices, extraTiles = tiles, layout = ProductionLayout.copy(showLabels = fullLastRow))
 }
 
 /**
@@ -317,10 +327,13 @@ fun ProductionHomeNoticeFixture() {
 @Composable
 fun ProductionPinSheetFixture() {
     val backdrop = rememberV2BackdropState()
+    val theme = ThemeSettings(mode = LocalFixtureThemeMode.current)
+    // The activity's own theme, whose page scrim the backdrop dims with.
+    NLauncherTheme(theme) {
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().backdropBlur { backdrop.fraction }) { ProductionHome() }
+        V2BackdropLayer(state = backdrop, modifier = Modifier.fillMaxSize()) { ProductionHome() }
         CompositionLocalProvider(LocalV2Backdrop provides backdrop) {
-            NLauncherTheme(ThemeSettings(mode = LocalFixtureThemeMode.current), surface = V2Surface.Page) {
+            NLauncherTheme(theme, surface = V2Surface.Page) {
                 PinConfirmSheet(
                     offer = PinOffer(
                         kind = PinKind.Shortcut,
@@ -333,6 +346,7 @@ fun ProductionPinSheetFixture() {
                 )
             }
         }
+    }
     }
 }
 

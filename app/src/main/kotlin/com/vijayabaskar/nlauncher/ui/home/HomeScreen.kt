@@ -1603,17 +1603,22 @@ fun HomeScreen(
                     message = undoMessage ?: notice?.text?.takeUnless { dragState.isDragging },
                     actionLabel = if (undoMessage != null) stringResource(R.string.home_undo) else null,
                     onAction = ::undoRemoval,
-                    // Over the page dots, in edit mode and out of it: never on the clock or its date
-                    // at the top, nor on the dock's search pill below. It may cover the grid's
-                    // lowest edge for its few seconds. Until the dots are measured it waits at the bottom.
+                    // Centred on the page dots, in edit mode and out of it: never on the clock, its
+                    // date or the editing heading at the top, nor on the dock's search pill below. For
+                    // its few seconds it overlaps the grid's last row and the dock's top edge a little.
+                    // Until the dots are measured it waits at the bottom.
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .layout { measurable, constraints ->
                             val placeable = measurable.measure(constraints)
                             layout(placeable.width, placeable.height) {
                                 val top = indicatorTop.floatValue
-                                val bottom = if (top.isNaN()) constraints.maxHeight.toFloat() else top + HomeMetrics.indicatorBand.toPx()
-                                placeable.place(0, (bottom - placeable.height).roundToInt().coerceAtLeast(0))
+                                val y = if (top.isNaN()) {
+                                    constraints.maxHeight - placeable.height
+                                } else {
+                                    (top + HomeMetrics.indicatorBand.toPx() / 2f - placeable.height / 2f).roundToInt()
+                                }
+                                placeable.place(0, y.coerceAtLeast(0))
                             }
                         },
                 )

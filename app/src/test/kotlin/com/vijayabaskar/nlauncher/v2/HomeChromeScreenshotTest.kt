@@ -79,6 +79,9 @@ class HomeChromeScreenshotTest(
     fun notice() = shot("notice") { ProductionHomeNoticeFixture() }
 
     @Test
+    fun noticeOverFullGrid() = shot("notice-full-row") { ProductionHomeNoticeFixture(fullLastRow = true) }
+
+    @Test
     fun pinSheet() = shot("pin-sheet") { ProductionPinSheetFixture() }
 
     @Test

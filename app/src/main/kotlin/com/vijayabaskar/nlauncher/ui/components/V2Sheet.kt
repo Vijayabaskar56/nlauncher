@@ -39,7 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -155,8 +154,6 @@ fun V2BottomSheet(
     state: V2SheetState = rememberV2SheetState(),
     title: String? = null,
     dragHandle: (@Composable () -> Unit)? = { V2SheetHandle() },
-    /** The dim over the surface behind; the glass scrim unless the sheet opens over loose ink. */
-    scrim: Color = LauncherTheme.colors.scrimGlass,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LauncherTheme.colors
@@ -208,7 +205,7 @@ fun V2BottomSheet(
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer { alpha = state.scrim.value * (1f - state.pull.fraction) }
-                .background(scrim)
+                .background(colors.scrimGlass)
                 .clickable(
                     interactionSource = null,
                     indication = null,

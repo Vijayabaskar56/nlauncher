@@ -55,19 +55,13 @@ private val PreviewMaxHeight = 180.dp
  * Asks whether to put [offer] on Home. Add runs [onAdd] and closes; Cancel, Back, a scrim tap or a
  * pull down close without it, and [onDismiss] runs once the sheet has gone either way.
  *
- * It opens over Home's loose ink, so it dims with the page scrim, an even dark tint in either
- * theme: the glass scrim left the white clock a half-dimmed grey, and in the light theme washed it
- * white. The surface behind blurs through the backdrop the activity provides.
+ * The activity provides the backdrop it covers, so what is behind blurs and dims evenly like the
+ * surface under any other sheet; alone, the glass scrim left the white clock a half-dimmed grey.
  */
 @Composable
 fun PinConfirmSheet(offer: PinOffer, onAdd: () -> Unit, onDismiss: () -> Unit) {
     val state = rememberV2SheetState()
-    V2BottomSheet(
-        onDismiss = onDismiss,
-        state = state,
-        title = stringResource(titleFor(offer.kind)),
-        scrim = LauncherTheme.colors.scrim,
-    ) {
+    V2BottomSheet(onDismiss = onDismiss, state = state, title = stringResource(titleFor(offer.kind))) {
         PinConfirmContent(
             offer = offer,
             onAdd = {
