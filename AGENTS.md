@@ -32,6 +32,21 @@ Run before calling a change done:
   adb -s <serial> shell cmd package set-home-activity com.google.android.apps.nexuslauncher/.NexusLauncherActivity
   ```
 
+### Device lock
+
+- One session drives a device at a time. A project hook (`scripts/guard-device.sh`) takes
+  `/tmp/nlauncher-device-<serial>.lock` for your session on `adb -s <serial> install|uninstall`,
+  `adb -s <serial> shell input|am|cmd|pm`, an e2e run (it targets `emulator-5554`) and
+  `scripts/merge-check.sh <serial>`. It blocks those while another session used the device in the
+  last 20 minutes. Reads (screencap, dumpsys, logcat, getprop) are never blocked, and a changing
+  `adb` call with no `-s` is refused.
+- `scripts/device.sh status` shows who holds what; `release <serial>` frees a device when you are
+  done; `steal <serial>` takes one from a session that is gone or finished.
+- The hook does not see T3 `device_open` sessions or agent-device calls. Never `device_open` the e2e
+  emulator while an e2e run or another worker is using it: the run fails with "owned by session".
+- `emulator-5554` names an emulator on more than one machine. Local `adb` only ever reaches the
+  Mac's emulators; a brief for another host's emulator means running there, not local `adb -s`.
+
 ## Staging build
 
 `./gradlew :app:assembleStaging --max-workers=2` builds `app/build/outputs/apk/staging/app-staging.apk`:
