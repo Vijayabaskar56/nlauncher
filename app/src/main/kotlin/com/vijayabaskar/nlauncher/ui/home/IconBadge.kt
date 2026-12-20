@@ -89,7 +89,7 @@ internal fun IconBadge(count: Int, modifier: Modifier = Modifier) {
                 scaleY = scale.value
             }
             .defaultMinSize(minWidth = BadgeMinSize, minHeight = BadgeMinSize)
-            .background(colors.accent, LauncherTheme.shapes.pill)
+            .background(colors.inverse, LauncherTheme.shapes.pill)
             .padding(horizontal = BadgeHorizontalPadding)
             // Joins the row's spoken text; the title text that finds the row stays untouched.
             .clearAndSetSemantics { contentDescription = spoken },
@@ -98,7 +98,7 @@ internal fun IconBadge(count: Int, modifier: Modifier = Modifier) {
         Text(
             text = label,
             style = LauncherTheme.typography.badge,
-            color = colors.onAccent,
+            color = colors.onInverse,
             textAlign = TextAlign.Center,
             maxLines = 1,
         )

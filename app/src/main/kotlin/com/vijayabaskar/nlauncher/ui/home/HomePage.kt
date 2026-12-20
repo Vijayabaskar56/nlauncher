@@ -24,13 +24,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.homegrid.CellRect
@@ -53,6 +55,7 @@ internal class HomeWidgetGestureHandlers(
     val onDragEnd: () -> Unit,
     val onDragCancel: () -> Unit,
     val canStartDrag: () -> Boolean = { true },
+    val onHeld: (Boolean) -> Unit = {},
 )
 
 /**
@@ -86,13 +89,14 @@ internal fun HomePage(
     onRemoveTile: (HomeItemKey) -> Unit = {},
     dragState: HomeDragState? = null,
     onTileBounds: (HomeItemKey, Rect) -> Unit = { _, _ -> },
+    removalProgress: (HomeItemKey) -> Float = { 0f },
 ) {
     val columns = home.layout.columns
     val rows = home.layout.rows
     val showLabels = home.layout.showLabels
     val iconSize = metrics.iconSize.dp
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val animationsDisabled = rememberAnimationsDisabled()
+    val pinnedShortcuts = LocalHomeShortcuts.current.byId
 
     val entries = buildList {
         if (page == 0) {
@@ -105,7 +109,12 @@ internal fun HomePage(
                         rect = CellRect(x = 0, y = row, spanX = columns, spanY = 1),
                     ) {
                         Box(modifier = Modifier.fillMaxWidth()) {
-                            HomeClock(editing = editing, editFraction = editFraction)
+                            HomeClock(
+                                face = home.clockFace,
+                                showNextAlarm = home.showNextAlarm,
+                                rowHeight = metrics.cellHeight.dp,
+                                editFraction = editFraction,
+                            )
                         }
                     },
                 )
@@ -133,7 +142,7 @@ internal fun HomePage(
             .sortedWith(compareBy<HomeTile>({ tile -> tile.y }, { tile -> tile.x }, { tile -> tile.appId ?: tile.folder?.id ?: "" }))
         for (tile in pageTiles) {
             if (tile.x !in 0 until columns || tile.y !in 0 until rows) continue
-            val view = homeTileView(tile, apps, hiddenApps) ?: continue
+            val view = homeTileView(tile, apps, hiddenApps, pinnedShortcuts) ?: continue
             val key = when (view) {
                 is HomeTileView.App -> "tile:app:${view.tile.appId}"
                 is HomeTileView.Folder -> "tile:folder:${view.folder.id}"
@@ -167,6 +176,8 @@ internal fun HomePage(
                             onSelect = { onSelectTile(view.key) },
                             onRemove = { onRemoveTile(view.key) },
                             onBounds = { rect -> onTileBounds(view.key, rect) },
+                            dragState = dragState,
+                            modifier = Modifier.removalLayer { removalProgress(view.key) },
                         )
                     }
                 },
@@ -182,18 +193,27 @@ internal fun HomePage(
                     key = homeWidgetKey(widget.appWidgetId),
                     rect = CellRect(x = widget.x, y = widget.y, spanX = widget.spanX, spanY = widget.spanY),
                 ) {
-                    Box(modifier = Modifier.fillMaxSize()) {
+                    val widgetKey = HomeItemKey.Widget(widget.appWidgetId)
+                    val heldWidget = dragState?.replica?.key == widgetKey
+                    val hiddenForDrag = heldWidget && (dragState?.isDragging == true || dragState?.settling == true)
+                    Box(modifier = Modifier.fillMaxSize().removalLayer { removalProgress(widgetKey) }) {
+                        if (heldWidget && dragState?.isDragging == true) {
+                            OriginPlaceholder(shape = LauncherTheme.shapes.widget, modifier = Modifier.matchParentSize())
+                        }
                         WidgetCell(
                             widget = widget,
                             metrics = metrics,
+                            modifier = Modifier
+                                .graphicsLayer { alpha = if (hiddenForDrag) 0f else 1f }
+                                .onGloballyPositioned { layout -> onTileBounds(widgetKey, layout.boundsInWindow()) },
                             onDragStart = { label, position -> widgetGestureHandlers.onDragStart(widget, label, position) },
                             onDragMove = widgetGestureHandlers.onDragMove,
                             onDragEnd = widgetGestureHandlers.onDragEnd,
                             onDragCancel = widgetGestureHandlers.onDragCancel,
                             onMenuRequested = { onWidgetMenuRequested(widget.appWidgetId) },
                             canStartDrag = widgetGestureHandlers.canStartDrag,
+                            onHeld = widgetGestureHandlers.onHeld,
                         )
-                        val widgetKey = HomeItemKey.Widget(widget.appWidgetId)
                         val enter = if (animationsDisabled) {
                             EnterTransition.None
                         } else {
@@ -217,17 +237,26 @@ internal fun HomePage(
                             V2SelectedTileFrame(Modifier.matchParentSize())
                         }
                         AnimatedVisibility(
+                            visible = editing && selectedKey != widgetKey,
+                            enter = enter,
+                            exit = exit,
+                            modifier = Modifier.matchParentSize(),
+                        ) {
+                            EditWidgetFrame(Modifier.matchParentSize())
+                        }
+                        val badge = widgetRemoveBadge(
+                            width = metrics.widgetWidth(widget.spanX).dp,
+                            height = metrics.widgetHeight(widget.spanY).dp,
+                        )
+                        AnimatedVisibility(
                             visible = editing,
                             enter = enter,
                             exit = exit,
                             modifier = Modifier
                                 .align(Alignment.TopStart)
-                                .offset(
-                                    x = if (rtl) HomeMetrics.removeBadgeOverhang else -HomeMetrics.removeBadgeOverhang,
-                                    y = -HomeMetrics.removeBadgeOverhang,
-                                ),
+                                .offset(x = badge.offset, y = badge.offset),
                         ) {
-                            V2RemoveBadge(onClick = { onRemoveTile(widgetKey) })
+                            V2RemoveBadge(onClick = { onRemoveTile(widgetKey) }, hitSize = badge.hitSize)
                         }
                     }
                 },

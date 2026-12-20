@@ -23,33 +23,34 @@ class V2TokensTest {
     }
 
     @Test
-    fun darkTokensMatchTheVariablesFile() {
+    fun darkTokensMatchNothingOs() {
         val c = colors(isDark = true)
         assertArgb(0xFF000000, c.bg)
-        assertArgb(0xFF141414, c.tile)
-        assertArgb(0xFF212121, c.tile2)
-        assertArgb(0xFF2E2E2E, c.tile3)
-        assertArgb(0x24FFFFFF, c.line)
-        assertArgb(0xFFFFFFFF, c.text)
-        assertArgb(0xFFA6A6A6, c.text2)
-        // Lightened from #7D7D7D so tertiary text clears 4.5:1 on tile (#141414).
-        assertArgb(0xFF8A8A8A, c.text3)
+        assertArgb(0xFF1B1B1B, c.tile)
+        assertArgb(0xFF303030, c.tile2)
+        assertArgb(0xFF474747, c.tile3)
+        assertArgb(0x30FFFFFF, c.line)
+        assertArgb(0xFFF1F1F1, c.text)
+        // Nothing draws #919191, which misses 4.5:1 on tile-2.
+        assertArgb(0xFF999999, c.text2)
+        assertArgb(0xFF858585, c.text3)
         assertArgb(0x2BFFFFFF, c.dotOff)
-        assertArgb(0xFFEB2A32, c.accent)
-        assertArgb(0xFFFFFFFF, c.onAccent)
+        assertArgb(0xFFF33A42, c.accent)
+        assertArgb(0xFF000000, c.onAccent)
         assertArgb(0xFFFFFFFF, c.inverse)
-        assertArgb(0xFF000000, c.onInverse)
+        assertArgb(0xFF121212, c.onInverse)
         assertArgb(0xFF5E5E5E, c.onInverse2)
         assertArgb(0x30000000, c.onInverseDot)
+        assertArgb(0xFF929292, c.controlOff)
         assertArgb(0xC7000000, c.scrim)
-        assertArgb(0x1CFFFFFF, c.glass)
-        assertArgb(0x26FFFFFF, c.glass2)
-        assertArgb(0x2BFFFFFF, c.glassLine)
+        assertArgb(0xE01B1B1B, c.glass)
+        assertArgb(0x17FFFFFF, c.glass2)
+        assertArgb(0x0FFFFFFF, c.glassLine)
         assertArgb(0x73000000, c.scrimGlass)
-        assertArgb(0x26000000, c.wallpaperDim)
+        assertArgb(0x0D000000, c.wallpaperDim)
         assertArgb(0xFF000000, c.kbd)
-        assertArgb(0xFF212121, c.key)
-        assertArgb(0xFF141414, c.key2)
+        assertArgb(0xFF303030, c.key)
+        assertArgb(0xFF1B1B1B, c.key2)
     }
 
     @Test
@@ -57,50 +58,54 @@ class V2TokensTest {
         val c = colors(isDark = true)
         assertTrue(contrastRatio(c.text3, c.tile) >= 4.5f)
         assertTrue(contrastRatio(c.text2, c.tile) >= 4.5f)
+        assertTrue(contrastRatio(c.text2, c.tile2) >= 4.5f)
+        assertTrue(contrastRatio(c.accent, c.tile) >= 4.5f)
+        assertTrue(contrastRatio(c.onAccent, c.accent) >= 4.5f)
     }
 
     @Test
-    fun lightTokensAreExactlyTheVariablesFile() {
+    fun lightTokensMatchNothingOs() {
         val c = colors(isDark = false)
-        assertArgb(0xFFE9E9E6, c.bg)
-        assertArgb(0xFFFFFFFF, c.tile)
-        assertArgb(0xFFE2E2DE, c.tile2)
-        assertArgb(0xFFD2D2CD, c.tile3)
-        assertArgb(0x1F000000, c.line)
-        assertArgb(0xFF0A0A0A, c.text)
-        assertArgb(0xFF575757, c.text2)
-        // Darkened from #6E6E6E for 4.5:1 on bg and tile-2; accent from #D71921 for 4.5:1 on bg.
-        assertArgb(0xFF5C5C5C, c.text3)
+        assertArgb(0xFFF1F1F1, c.bg)
+        assertArgb(0xFFFCFCFC, c.tile)
+        assertArgb(0xFFEAEAEA, c.tile2)
+        assertArgb(0xFFC6C6C6, c.tile3)
+        assertArgb(0x37000000, c.line)
+        assertArgb(0xFF1B1B1B, c.text)
+        // Nothing draws #777777, which misses 4.5:1 on the page.
+        assertArgb(0xFF666666, c.text2)
+        assertArgb(0xFF686868, c.text3)
         assertArgb(0x24000000, c.dotOff)
         assertArgb(0xFFC4141B, c.accent)
         assertArgb(0xFFFFFFFF, c.onAccent)
-        assertArgb(0xFF0A0A0A, c.inverse)
-        assertArgb(0xFFFFFFFF, c.onInverse)
+        assertArgb(0xFF1B1B1B, c.inverse)
+        assertArgb(0xFFFCFCFC, c.onInverse)
         assertArgb(0xFFA6A6A6, c.onInverse2)
         assertArgb(0x38FFFFFF, c.onInverseDot)
+        assertArgb(0xFF929292, c.controlOff)
         assertArgb(0x80000000, c.scrim)
-        assertArgb(0x73FFFFFF, c.glass)
-        assertArgb(0xA6FFFFFF, c.glass2)
-        assertArgb(0x99FFFFFF, c.glassLine)
+        assertArgb(0xE0FCFCFC, c.glass)
+        assertArgb(0x0F000000, c.glass2)
+        assertArgb(0x14000000, c.glassLine)
         assertArgb(0x40FFFFFF, c.scrimGlass)
-        assertArgb(0x26000000, c.wallpaperDim)
-        assertArgb(0xFFDDDDD9, c.kbd)
-        assertArgb(0xFFFFFFFF, c.key)
-        assertArgb(0xFFCFCFCA, c.key2)
+        assertArgb(0x0D000000, c.wallpaperDim)
+        assertArgb(0xFFE2E2E2, c.kbd)
+        assertArgb(0xFFFCFCFC, c.key)
+        assertArgb(0xFFD1D1D1, c.key2)
     }
 
     @Test
     fun builtInPalettesAreTheV2LightAndDarkValues() {
         assertEquals(0xFF000000.toInt(), BuiltInPalettes.Dark.colors.background)
-        assertEquals(0xFF141414.toInt(), BuiltInPalettes.Dark.colors.backgroundSecondary)
-        assertEquals(0xFF212121.toInt(), BuiltInPalettes.Dark.colors.selection)
-        assertEquals(0xFFFFFFFF.toInt(), BuiltInPalettes.Dark.colors.text)
-        assertEquals(0xFFEB2A32.toInt(), BuiltInPalettes.Dark.colors.accent)
+        assertEquals(0xFF1B1B1B.toInt(), BuiltInPalettes.Dark.colors.backgroundSecondary)
+        assertEquals(0xFF303030.toInt(), BuiltInPalettes.Dark.colors.selection)
+        assertEquals(0xFFF1F1F1.toInt(), BuiltInPalettes.Dark.colors.text)
+        assertEquals(0xFFF33A42.toInt(), BuiltInPalettes.Dark.colors.accent)
 
-        assertEquals(0xFFE9E9E6.toInt(), BuiltInPalettes.Light.colors.background)
-        assertEquals(0xFFFFFFFF.toInt(), BuiltInPalettes.Light.colors.backgroundSecondary)
-        assertEquals(0xFFE2E2DE.toInt(), BuiltInPalettes.Light.colors.selection)
-        assertEquals(0xFF0A0A0A.toInt(), BuiltInPalettes.Light.colors.text)
+        assertEquals(0xFFF1F1F1.toInt(), BuiltInPalettes.Light.colors.background)
+        assertEquals(0xFFFCFCFC.toInt(), BuiltInPalettes.Light.colors.backgroundSecondary)
+        assertEquals(0xFFEAEAEA.toInt(), BuiltInPalettes.Light.colors.selection)
+        assertEquals(0xFF1B1B1B.toInt(), BuiltInPalettes.Light.colors.text)
         assertEquals(0xFFC4141B.toInt(), BuiltInPalettes.Light.colors.accent)
     }
 
@@ -109,6 +114,7 @@ class V2TokensTest {
         val c = colors(isDark = false)
         assertTrue(contrastRatio(c.text3, c.bg) >= 4.5f)
         assertTrue(contrastRatio(c.text3, c.tile2) >= 4.5f)
+        assertTrue(contrastRatio(c.text2, c.tile2) >= 4.5f)
         assertTrue(contrastRatio(c.accent, c.bg) >= 4.5f)
     }
 
@@ -141,7 +147,7 @@ class V2TokensTest {
         )
         assertEquals(V2Surface.Launcher, launcher.surface)
         assertEquals(0xFF000000.toInt(), launcher.colors.bg.toArgb())
-        assertEquals(0x1CFFFFFF, launcher.colors.glass.toArgb().toLong() and 0xFFFFFFFFL)
+        assertEquals(0xE01B1B1B, launcher.colors.glass.toArgb().toLong() and 0xFFFFFFFFL)
 
         val page = resolveTokens(
             BuiltInPalettes.Light.colors,
@@ -150,8 +156,8 @@ class V2TokensTest {
             surface = V2Surface.Page,
         )
         assertEquals(V2Surface.Page, page.surface)
-        assertEquals(0xFFE9E9E6.toInt(), page.colors.bg.toArgb())
-        assertEquals(0xFFFFFFFF.toInt(), page.colors.tile.toArgb())
+        assertEquals(0xFFF1F1F1.toInt(), page.colors.bg.toArgb())
+        assertEquals(0xFFFCFCFC.toInt(), page.colors.tile.toArgb())
     }
 
     @Test
@@ -164,10 +170,10 @@ class V2TokensTest {
         assertEquals(12.dp, V2Spacing.gridGap)
         assertEquals(176.dp, V2Spacing.twoCellTile)
         assertEquals(64.dp, V2Spacing.appCircle)
-        assertEquals(16.dp, V2Spacing.pageMargin)
-        assertEquals(60.dp, V2Spacing.askPillHeight)
+        assertEquals(12.dp, V2Spacing.pageMargin)
+        assertEquals(56.dp, V2Spacing.askPillHeight)
         assertEquals(56.dp, V2Spacing.resultRowHeight)
-        assertEquals(64.dp, V2Spacing.settingsRowHeight)
+        assertEquals(52.dp, V2Spacing.settingsRowHeight)
         assertEquals(36.dp, V2Spacing.chipHeight)
         assertEquals(42.dp, V2Spacing.keyHeight)
         assertEquals(40.dp, V2Spacing.leadingPlate)
@@ -176,8 +182,8 @@ class V2TokensTest {
         assertEquals(44.dp, V2Spacing.lens)
         assertEquals(44.dp, V2Spacing.enter)
         assertEquals(36.dp, V2Spacing.smallIcon)
-        assertEquals(32.dp, V2Spacing.switchHeight)
-        assertEquals(52.dp, V2Spacing.switchWidth)
+        assertEquals(28.dp, V2Spacing.switchHeight)
+        assertEquals(40.dp, V2Spacing.switchWidth)
         assertEquals(24.dp, V2Spacing.switchThumb)
         // 24 + 4 * 82 + 3 * 12 + 24 = 412.
         assertEquals(412.dp, V2Spacing.homeMargin * 2 + V2Spacing.homeCell * 4 + V2Spacing.gridGap * 3)
@@ -191,9 +197,9 @@ class V2TokensTest {
         assertEquals(18.sp, t.query.fontSize)
         assertEquals(18.sp, t.queryActive.fontSize)
         assertEquals(500, t.queryActive.fontWeight!!.weight)
-        assertEquals(16.sp, t.title.fontSize)
+        assertEquals(18.sp, t.title.fontSize)
         assertEquals(500, t.titleStrong.fontWeight!!.weight)
-        assertEquals(13.sp, t.subtitle.fontSize)
+        assertEquals(14.sp, t.subtitle.fontSize)
         assertEquals(15.sp, t.menuItem.fontSize)
         assertEquals(15.sp, t.body.fontSize)
         assertEquals(15.sp, t.button.fontSize)
@@ -201,13 +207,13 @@ class V2TokensTest {
         assertEquals(17.sp, t.key.fontSize)
         assertEquals(22.sp, t.key.lineHeight)
 
-        assertEquals(LauncherFonts.serif, t.pageTitle.fontFamily)
-        assertEquals(42.sp, t.pageTitle.fontSize)
-        assertEquals(40.sp, t.pageTitleCompact.fontSize)
-        assertEquals(32.sp, t.folderTitle.fontSize)
-        assertEquals(24.sp, t.cardHeader.fontSize)
-        assertEquals(24.sp, t.widgetTitle.fontSize)
-        assertEquals(20.sp, t.smallTitle.fontSize)
+        assertEquals(LauncherFonts.dotRound, t.pageTitle.fontFamily)
+        assertEquals(36.sp, t.pageTitle.fontSize)
+        assertEquals(30.sp, t.pageTitleCompact.fontSize)
+        assertEquals(24.sp, t.folderTitle.fontSize)
+        assertEquals(20.sp, t.cardHeader.fontSize)
+        assertEquals(20.sp, t.widgetTitle.fontSize)
+        assertEquals(18.sp, t.smallTitle.fontSize)
 
         assertEquals(LauncherFonts.dot, t.clock.fontFamily)
         assertEquals(800, t.clock.fontWeight!!.weight)

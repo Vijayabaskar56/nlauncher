@@ -12,6 +12,9 @@ private const val CIRCLE_CORNER_FRACTION = 0.5f
  */
 internal const val ADAPTIVE_LAYER_OVERHANG = 0.25f
 
+/** An adaptive layer's side as a multiple of the visible icon's. */
+internal const val ADAPTIVE_LAYER_SIDE = 1f + 2 * ADAPTIVE_LAYER_OVERHANG
+
 /**
  * Side of the largest centred square that fits inside [shape], as a fraction of the icon's side. A
  * legacy icon drawn in that square keeps its corners whatever the plate's shape.

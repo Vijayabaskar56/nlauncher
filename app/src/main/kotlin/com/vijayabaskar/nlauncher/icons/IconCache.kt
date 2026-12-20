@@ -19,6 +19,8 @@ internal data class AppIconKey(
     val sizePx: Int,
     val style: IconStyle,
     val override: IconRef?,
+    /** A suspended app is drawn greyed with a pause badge. */
+    val suspended: Boolean = false,
 ) : IconCacheKey {
     override fun dependsOn(packageName: String): Boolean =
         packageName == appPackage ||

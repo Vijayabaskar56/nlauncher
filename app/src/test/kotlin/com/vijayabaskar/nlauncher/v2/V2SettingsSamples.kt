@@ -62,7 +62,6 @@ fun V2SettingsMainSample() {
                 SettingsMainPage(
                     summary = SettingsMainSummary(
                         widgetsSubtitle = "12 active on 3 pages",
-                        backupSubtitle = "Last saved yesterday",
                         versionLabel = "1.0",
                     ),
                     hiddenAppCount = 0,
@@ -148,7 +147,6 @@ private fun V2SettingsProductionMain(dark: Boolean) {
         SettingsMainPage(
             summary = SettingsMainSummary(
                 widgetsSubtitle = androidx.compose.ui.res.stringResource(com.vijayabaskar.nlauncher.R.string.settings_widgets_summary_none),
-                backupSubtitle = androidx.compose.ui.res.stringResource(com.vijayabaskar.nlauncher.R.string.settings_subtitle_backup),
                 versionLabel = "1.0",
             ),
             hiddenAppCount = 0,
@@ -252,7 +250,11 @@ fun V2SettingsGesturesLight() = GesturesPage(dark = false)
 fun V2SettingsGesturesDark() = GesturesPage(dark = true)
 
 @Composable
-private fun SearchPage(dark: Boolean) {
+private fun SearchPage(
+    dark: Boolean,
+    providers: List<Pair<com.vijayabaskar.nlauncher.search.SearchProviderId, com.vijayabaskar.nlauncher.search.ProviderState>> = emptyList(),
+    onlineResults: Boolean = false,
+) {
     val settings = LauncherSettings()
     ProductionSubPage(
         dark = dark,
@@ -269,6 +271,8 @@ private fun SearchPage(dark: Boolean) {
             showTitle = false,
             allAppsLayout = settings.allAppsLayout,
             onAllAppsLayoutChange = {},
+            providers = providers,
+            onlineResults = onlineResults,
         )
     }
 }
@@ -279,14 +283,52 @@ fun V2SettingsSearchLight() = SearchPage(dark = false)
 @Composable
 fun V2SettingsSearchDark() = SearchPage(dark = true)
 
+/** Every provider, in the states a user meets: one waiting for access, one off, the rest ready. */
+private fun providerRows(onlineResults: Boolean): List<Pair<com.vijayabaskar.nlauncher.search.SearchProviderId, com.vijayabaskar.nlauncher.search.ProviderState>> {
+    val granted = setOf(com.vijayabaskar.nlauncher.search.RequiredAccess.Calendar, com.vijayabaskar.nlauncher.search.RequiredAccess.Media)
+    val off = setOf(com.vijayabaskar.nlauncher.search.SearchProviderId.Files, com.vijayabaskar.nlauncher.search.SearchProviderId.Currency)
+    return com.vijayabaskar.nlauncher.search.SearchProviderId.entries.map { id ->
+        id to com.vijayabaskar.nlauncher.search.providerState(id, enabled = id !in off, onlineResults = onlineResults, granted = granted)
+    }
+}
+
+/** What ships today: the registered sources only, contacts not yet allowed, calendar ready, files switched off. */
+private fun registeredRows(): List<Pair<com.vijayabaskar.nlauncher.search.SearchProviderId, com.vijayabaskar.nlauncher.search.ProviderState>> {
+    val granted = setOf(com.vijayabaskar.nlauncher.search.RequiredAccess.Calendar)
+    return com.vijayabaskar.nlauncher.ui.providerRegistry.map { registration ->
+        val id = registration.id
+        id to com.vijayabaskar.nlauncher.search.providerState(
+            id,
+            enabled = id != com.vijayabaskar.nlauncher.search.SearchProviderId.Files,
+            onlineResults = false,
+            granted = granted,
+        )
+    }
+}
+
 @Composable
-private fun WidgetsPage(dark: Boolean) {
+fun V2SettingsSearchRegisteredLight() = SearchPage(dark = false, providers = registeredRows())
+
+@Composable
+fun V2SettingsSearchRegisteredDark() = SearchPage(dark = true, providers = registeredRows())
+
+@Composable
+fun V2SettingsSearchProvidersLight() = SearchPage(dark = false, providers = providerRows(onlineResults = false))
+
+@Composable
+fun V2SettingsSearchProvidersDark() = SearchPage(dark = true, providers = providerRows(onlineResults = false))
+
+@Composable
+fun V2SettingsSearchProvidersOnlineDark() = SearchPage(dark = true, providers = providerRows(onlineResults = true), onlineResults = true)
+
+@Composable
+private fun WidgetsPage(dark: Boolean, home: HomeSettings = HomeSettings()) {
     ProductionSubPage(
         dark = dark,
         title = androidx.compose.ui.res.stringResource(com.vijayabaskar.nlauncher.R.string.settings_section_widgets),
     ) {
         com.vijayabaskar.nlauncher.ui.settings.WidgetsSection(
-            home = HomeSettings(),
+            home = home,
             onHomeChange = {},
             showTitle = false,
         )
@@ -298,6 +340,25 @@ fun V2SettingsWidgetsLight() = WidgetsPage(dark = false)
 
 @Composable
 fun V2SettingsWidgetsDark() = WidgetsPage(dark = true)
+
+/** Two widgets from one provider on page 1: same glyph and label, told apart by size and spot. */
+private val TwinWidgetsHome = HomeSettings(
+    pageCount = 2,
+    widgets = listOf(
+        com.vijayabaskar.nlauncher.settings.PlacedWidget(
+            appWidgetId = 41, provider = "com.example.clock/.ClockWidget", heightDp = 176, page = 0, x = 0, y = 0, spanX = 4, spanY = 2,
+        ),
+        com.vijayabaskar.nlauncher.settings.PlacedWidget(
+            appWidgetId = 42, provider = "com.example.clock/.ClockWidget", heightDp = 176, page = 0, x = 2, y = 3, spanX = 2, spanY = 2,
+        ),
+    ),
+)
+
+@Composable
+fun V2SettingsWidgetsPlacedLight() = WidgetsPage(dark = false, home = TwinWidgetsHome)
+
+@Composable
+fun V2SettingsWidgetsPlacedDark() = WidgetsPage(dark = true, home = TwinWidgetsHome)
 
 @Composable
 private fun NotificationsPage(dark: Boolean) {

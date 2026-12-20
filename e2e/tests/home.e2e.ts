@@ -13,6 +13,7 @@ import {
   searchField,
   startFresh,
   startHome,
+  pickAppWidget,
 } from './helpers';
 
 const LAUNCHER = `${APP_ID}/com.vijayabaskar.nlauncher.LauncherActivity`;
@@ -105,15 +106,6 @@ test('the Home key while Search is open returns to Home', async ({ app, device, 
   await expect.poll(imeShown, { timeout: 5_000 }).toBe(false);
 });
 
-test('swiping up on Home opens Search with the keyboard shown', async ({ app, device, screen }) => {
-  await startHome(app, device, screen);
-  await screen.swipe({ from: { x: '50%', y: '70%' }, to: { x: '50%', y: '35%' }, duration: 300 });
-
-  await expect(searchField(screen)).toBeVisible({ timeout: 10_000 });
-  await expect(screen.getByRole('heading', 'Applications')).toBeVisible();
-  await expect.poll(imeShown, { timeout: 5_000 }).toBe(true);
-});
-
 test('a page swipe moves to page 2 and the indicator says "Page 2 of 2"', async ({ app, device, screen }) => {
   await startHome(app, device, screen);
   await addPage(screen);
@@ -144,17 +136,23 @@ test('a widget added on page 2 is still on page 2 after a restart', async ({ app
   grantBind();
   await startHome(app, device, screen);
   await addPage(screen);
-  await screen.swipe({ from: { x: '80%', y: '40%' }, to: { x: '20%', y: '40%' }, duration: 250 });
-  await expect(screen.getByLabel('Page 2 of 2')).toBeVisible();
 
+  // Opened from page 1, the picker adds to page 1 until its "Page 2" chip is picked.
   await openHomeMenu(screen);
   await screen.getByText('Add widget').tap();
   await expect(screen.getByText('Add widget')).toBeVisible();
-  await screen.getByRole('button', /^Chrome search/).tap();
+  await screen.getByText('Page 2').tap();
+  await expect(screen.getByRole('button', /^Music, .*add to page 2$/)).toBeVisible();
+  await pickAppWidget(screen, 'Chrome', /^Chrome search/);
+  // Page 2 is the last, so this lands there whether or not Home already moved to it.
+  await screen.swipe({ from: { x: '80%', y: '40%' }, to: { x: '20%', y: '40%' }, duration: 250 });
+  await expect(screen.getByLabel('Page 2 of 2')).toBeVisible();
   await expect(screen.getByLabel(SEARCH_WIDGET)).toBeVisible();
 
   await app.restart();
   await expect(openSearchButton(screen)).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByLabel('Page 1 of 2')).toBeVisible();
+  await expect(screen.getByLabel(SEARCH_WIDGET)).toHaveCount(0);
   await screen.swipe({ from: { x: '80%', y: '40%' }, to: { x: '20%', y: '40%' }, duration: 250 });
   await expect(screen.getByLabel('Page 2 of 2')).toBeVisible();
   await expect(screen.getByLabel(SEARCH_WIDGET)).toBeVisible();

@@ -6,15 +6,28 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.vijayabaskar.nlauncher.theme.LocalV2Backdrop
 import com.vijayabaskar.nlauncher.theme.V2Motion
+import com.vijayabaskar.nlauncher.theme.backdropBlur
+import com.vijayabaskar.nlauncher.theme.rememberV2BackdropState
+import com.vijayabaskar.nlauncher.ui.components.V2PullDismissState
+import com.vijayabaskar.nlauncher.ui.components.v2PullToDismiss
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 /**
  * State for the Home <-> Search transition. [progress] is 0 on Home and 1 on Search, driven
@@ -32,15 +45,23 @@ class V2SearchNavState(initialSearch: Boolean = false) {
     var searchComposed by mutableStateOf(initialSearch)
     var focusReady by mutableStateOf(initialSearch)
 
+    /**
+     * Set when Search is pulled down to close: it then leaves downward whichever edge it came
+     * from. Cleared when Search shows again.
+     */
+    var exitsDownward by mutableStateOf(false)
+
     /** Shows the Search layer from the current progress (a drag or a transition starting). */
     fun reveal() {
         searchComposed = true
+        exitsDownward = false
     }
 
     /** Finger follow setup, written once at drag start rather than on every pointer move. */
     fun prepareFollow() {
         if (!searchComposed) searchComposed = true
         if (focusReady) focusReady = false
+        if (exitsDownward) exitsDownward = false
     }
 
     /** Snaps progress to [value] without touching focus or composition flags. */
@@ -63,7 +84,7 @@ class V2SearchNavState(initialSearch: Boolean = false) {
 
     /** Drives progress from wherever it is now to [target], then drops the layer if hidden. */
     suspend fun animateTo(target: Float, spec: AnimationSpec<Float>) {
-        if (target > 0f) searchComposed = true
+        if (target > 0f && !searchComposed) reveal()
         progress.animateTo(target, spec)
         if (target <= 0f) {
             searchComposed = false
@@ -74,6 +95,36 @@ class V2SearchNavState(initialSearch: Boolean = false) {
     suspend fun snapTo(value: Float) {
         if (value > 0f) searchComposed = true
         progress.snapTo(value)
+    }
+
+    /**
+     * Opens Search from wherever it is on a no-bounce spring ([V2Motion.backdropSpring], which
+     * also ramps Home's blur), or at once when [animationsDisabled]; focus and the keyboard wait
+     * until it has settled.
+     */
+    suspend fun open(animationsDisabled: Boolean) {
+        reveal()
+        // Either side of 1: a swipe released past the end rubber-bands back down to it.
+        if (abs(progress.value - 1f) > OpenSettledDistance) {
+            if (animationsDisabled) snapTo(1f) else animateTo(1f, V2Motion.backdropSpring)
+        }
+        focusReady = true
+    }
+
+    /**
+     * Closes Search on a stiffer no-bounce spring ([V2Motion.sheetExitSpring]) from wherever it is,
+     * so after a pull it continues down from where the finger let go; at once when
+     * [animationsDisabled]. The layer is dropped once it reaches Home.
+     */
+    suspend fun close(animationsDisabled: Boolean) {
+        focusReady = false
+        if (!searchComposed) return
+        if (animationsDisabled) {
+            progress.snapTo(0f)
+            searchComposed = false
+        } else {
+            animateTo(0f, V2Motion.sheetExitSpring)
+        }
     }
 
     /**
@@ -122,16 +173,30 @@ const val V2SearchOffscreenFraction = 1f
 /**
  * Lays Home under Search for the continuous swipe transition. Progress only changes the two
  * graphicsLayer lambdas, so a finger drag or spring settling costs no recomposition: Home scales
- * back slightly and fades, while Search translates in from the swipe direction and fades in.
+ * back slightly, fades and blurs, while Search translates in from the swipe direction and fades in.
+ *
+ * With [onPullDismiss], a downward pull on Search (on the field, or on results scrolled to their
+ * top) moves Search down and brings Home back with the finger; a far enough pull or a flick calls
+ * [onPullDismiss] and Search continues down from where the finger left it. The pull is off while
+ * a sheet or menu is open over Search.
+ *
+ * The Search slot gets a [LocalV2Backdrop], so a sheet or menu composed beside a Search
+ * surface's [com.vijayabaskar.nlauncher.theme.V2BackdropLayer] blurs that surface. The Home slot
+ * gets none: Home's own menus and folders are composed inside it and must not blur themselves.
  */
 @Composable
 fun V2SearchSurfaceStack(
     state: V2SearchNavState,
     fromTop: Boolean,
     modifier: Modifier = Modifier,
+    onPullDismiss: (() -> Unit)? = null,
     home: @Composable () -> Unit,
     search: @Composable () -> Unit,
 ) {
+    val searchBackdrop = rememberV2BackdropState()
+    val pull = remember { V2PullDismissState() }
+    val scope = rememberCoroutineScope()
+    val currentOnPullDismiss by rememberUpdatedState(onPullDismiss)
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val homeHidden = state.searchComposed
         Box(
@@ -139,13 +204,14 @@ fun V2SearchSurfaceStack(
                 .fillMaxSize()
                 .then(if (homeHidden) Modifier.clearAndSetSemantics {} else Modifier)
                 .graphicsLayer {
-                    val progress = state.progress.value
+                    val progress = v2SearchPulledProgress(state.progress.value, pull.fraction)
                     scaleX = v2SearchHomeScale(progress)
                     scaleY = v2SearchHomeScale(progress)
                     // Fully transparent at progress 1 so Search's translucent scrim shows the
                     // wallpaper, not the Home grid underneath.
                     alpha = v2SearchHomeAlpha(progress)
-                },
+                }
+                .backdropBlur { v2SearchPulledProgress(state.progress.value, pull.fraction) },
         ) {
             home()
         }
@@ -154,26 +220,68 @@ fun V2SearchSurfaceStack(
                 modifier = Modifier
                     .fillMaxSize()
                     .blockPassThroughPointerInput()
+                    .then(
+                        if (onPullDismiss != null) {
+                            Modifier.v2PullToDismiss(
+                                state = pull,
+                                // The field sits at the bottom edge, with little room to pull below it.
+                                shortPullNearBottom = true,
+                                canPull = {
+                                    !searchBackdrop.isCovered && state.progress.value >= FullyShownProgress
+                                },
+                                onDismiss = {
+                                    val leftAt = v2SearchPulledProgress(state.progress.value, pull.fraction)
+                                    state.exitsDownward = true
+                                    scope.launch {
+                                        state.snapProgress(leftAt)
+                                        pull.reset()
+                                        currentOnPullDismiss?.invoke()
+                                    }
+                                },
+                            )
+                        } else {
+                            Modifier
+                        },
+                    )
+                    .onSizeChanged { size -> pull.extentPx = size.height.toFloat() }
                     .graphicsLayer {
-                        val progress = state.progress.value
+                        val progress = v2SearchPulledProgress(state.progress.value, pull.fraction)
                         alpha = v2SearchLayerAlpha(progress)
-                        translationY = v2SearchTranslationY(progress, size.height, fromTop)
+                        val downward = state.exitsDownward || pull.offsetPx > 0f
+                        translationY = v2SearchTranslationY(progress, size.height, fromTop = fromTop && !downward)
                     },
             ) {
-                search()
+                val presence = remember(state, pull) { { v2SearchPulledProgress(state.progress.value, pull.fraction) } }
+                CompositionLocalProvider(LocalV2Backdrop provides searchBackdrop, LocalV2SearchPresence provides presence) { search() }
             }
         }
     }
 }
 
 /**
- * Blocks pointer input from passing through a covering surface to the surface below. It sits
- * behind the covering content, so only touches the content itself does not take reach it.
+ * How far Search is in, 0 to 1, including a pull down to close, for what follows it outside the
+ * graphics layers: the wallpaper blur. Read it in an effect or draw lambda, not in composition.
+ */
+val LocalV2SearchPresence = staticCompositionLocalOf<() -> Float> { { 1f } }
+
+/** Progress at or above which Search counts as fully shown, so a pull may start. */
+private const val FullyShownProgress = 0.99f
+
+/** How close to 1 progress must be for an open to have nothing left to animate. */
+private const val OpenSettledDistance = 0.001f
+
+/** The transition progress while Search is pulled down by [pullFraction] of its height. */
+fun v2SearchPulledProgress(progress: Float, pullFraction: Float): Float =
+    progress * (1f - pullFraction.coerceIn(0f, 1f))
+
+/**
+ * Blocks pointer input from passing through a covering surface to the surface below. Having a
+ * pointer input that covers the surface is what blocks: a touch that hits it is not offered to
+ * the sibling underneath. It reads events without consuming them, because this node sees each
+ * event after the content inside it, and a consumed move cancels the content's own taps.
  */
 fun Modifier.blockPassThroughPointerInput(): Modifier = pointerInput(Unit) {
     awaitPointerEventScope {
-        while (true) {
-            awaitPointerEvent().changes.forEach { it.consume() }
-        }
+        while (true) awaitPointerEvent()
     }
 }

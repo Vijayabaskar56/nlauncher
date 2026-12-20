@@ -6,7 +6,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -40,6 +39,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.apps.withProfileInSearch
 import com.vijayabaskar.nlauncher.backup.BackupUi
 import com.vijayabaskar.nlauncher.icons.IconPack
 import com.vijayabaskar.nlauncher.settings.CustomPalette
@@ -61,9 +61,9 @@ import com.vijayabaskar.nlauncher.settings.setCustomPaletteColor
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.SystemBarsEffect
-import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.ui.components.LocalV2ListEnterGroup
 import com.vijayabaskar.nlauncher.ui.components.V2ListEnterGroup
+import com.vijayabaskar.nlauncher.ui.components.V2SurfaceSpecs
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import kotlinx.coroutines.launch
 
@@ -80,6 +80,8 @@ private enum class SettingsPage {
     PaletteEditor,
     ColorEditor,
     HiddenApps,
+    QuickActions,
+    Profiles,
 }
 
 private fun rootPageFor(section: LauncherSettingsSection?): SettingsPage = when (section) {
@@ -109,10 +111,21 @@ private val SettingsPage.depth: Int
         SettingsPage.Backup,
         SettingsPage.About,
         SettingsPage.HiddenApps,
+        SettingsPage.Profiles,
         -> 1
-        SettingsPage.PaletteEditor -> 2
+        SettingsPage.PaletteEditor, SettingsPage.QuickActions -> 2
         SettingsPage.ColorEditor -> 3
     }
+
+/**
+ * The page an AnimatedContent slot draws, with the editor's palette and role carried on it.
+ * An outgoing editor keeps rendering its last content while the ids that opened it are cleared.
+ */
+private data class SettingsPageTarget(
+    val page: SettingsPage,
+    val palette: CustomPalette? = null,
+    val role: PaletteRole? = null,
+)
 
 /**
  * Every launcher setting. It shows [settings] and reports each change through [onSettingsChange];
@@ -142,6 +155,8 @@ fun SettingsScreen(
     onOpenWallpaper: () -> Unit = {},
     onOpenTags: () -> Unit = {},
     onAtRootChanged: (Boolean) -> Unit = {},
+    profiles: ProfilesUi = ProfilesUi(),
+    gestureApps: GestureAppChoices = GestureAppChoices.None,
 ) {
     SystemBarsEffect()
     val rootPage = rememberSaveable { mutableStateOf(rootPageFor(initialSection)) }
@@ -152,6 +167,7 @@ fun SettingsScreen(
     var editorPaletteId by rememberSaveable { mutableStateOf<String?>(null) }
     var editorRoleName by rememberSaveable { mutableStateOf<String?>(null) }
     var isHiddenAppsOpen by rememberSaveable { mutableStateOf(false) }
+    var isQuickActionsOpen by rememberSaveable { mutableStateOf(false) }
     // A palette just created is shown before the store reports it back, so opening it never flashes the main page.
     var createdPalette by remember { mutableStateOf<CustomPalette?>(null) }
 
@@ -165,6 +181,7 @@ fun SettingsScreen(
             editorPaletteId = null
             editorRoleName = null
             isHiddenAppsOpen = false
+            isQuickActionsOpen = false
         }
     }
 
@@ -175,16 +192,19 @@ fun SettingsScreen(
     val editedRole = editorRoleName?.let { roleName -> PaletteRole.entries.firstOrNull { role -> role.name == roleName } }
     val page = when {
         isHiddenAppsOpen -> SettingsPage.HiddenApps
+        isQuickActionsOpen -> SettingsPage.QuickActions
         editedPalette != null && editedRole != null -> SettingsPage.ColorEditor
         editedPalette != null -> SettingsPage.PaletteEditor
         else -> selectedPage ?: rootPage.value
     }
+    val pageTarget = SettingsPageTarget(page = page, palette = editedPalette, role = editedRole)
 
     fun goUp() {
         when {
             editorRoleName != null -> editorRoleName = null
             editorPaletteId != null -> editorPaletteId = null
             isHiddenAppsOpen -> isHiddenAppsOpen = false
+            isQuickActionsOpen -> isQuickActionsOpen = false
             selectedPage != null -> selectedPage = null
             else -> onBack()
         }
@@ -209,7 +229,7 @@ fun SettingsScreen(
 
     // At a root page the hosting activity owns Back so its predictive gesture can slide the
     // whole Settings surface away; inside Settings the page stack pops one level at a time.
-    val atRoot = selectedPage == null && editorRoleName == null && editorPaletteId == null && !isHiddenAppsOpen
+    val atRoot = selectedPage == null && editorRoleName == null && editorPaletteId == null && !isHiddenAppsOpen && !isQuickActionsOpen
     LaunchedEffect(atRoot) { onAtRootChanged(atRoot) }
     BackHandler(enabled = !atRoot, onBack = ::goUp)
 
@@ -275,7 +295,6 @@ fun SettingsScreen(
     }
     val mainSummary = SettingsMainSummary(
         widgetsSubtitle = widgetsSubtitle,
-        backupSubtitle = stringResource(R.string.settings_subtitle_backup),
         versionLabel = versionLabel,
     )
 
@@ -303,34 +322,35 @@ fun SettingsScreen(
         val animationsDisabled = rememberAnimationsDisabled()
         val slideOffsetPx = with(LocalDensity.current) { 28.dp.roundToPx() }
         AnimatedContent(
-            targetState = page,
+            targetState = pageTarget,
             modifier = pageModifier.fillMaxSize(),
+            contentKey = { target -> target.page },
             transitionSpec = {
                 if (animationsDisabled) {
                     (EnterTransition.None togetherWith ExitTransition.None).using(null)
                 } else {
-                    val forward = targetState.depth >= initialState.depth
-                    val enter = fadeIn(tween(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing)) +
-                        slideInVertically(tween(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing)) {
+                    val forward = targetState.page.depth >= initialState.page.depth
+                    val enter = fadeIn(V2SurfaceSpecs.enter(animationsDisabled = false)) +
+                        slideInVertically(V2SurfaceSpecs.slide(animationsDisabled = false)) {
                             if (forward) slideOffsetPx else -slideOffsetPx
                         }
-                    val exit = fadeOut(tween(V2Motion.surfaceExitMs, easing = V2Motion.surfaceEasing)) +
-                        slideOutVertically(tween(V2Motion.surfaceExitMs, easing = V2Motion.surfaceEasing)) {
+                    val exit = fadeOut(V2SurfaceSpecs.exit(animationsDisabled = false)) +
+                        slideOutVertically(V2SurfaceSpecs.slide(animationsDisabled = false)) {
                             if (forward) -slideOffsetPx else slideOffsetPx
                         }
                     (enter togetherWith exit).using(null)
                 }
             },
             label = "settingsPage",
-        ) { page ->
-        val enterGroup = remember(page) { V2ListEnterGroup() }
+        ) { target ->
+        val enterGroup = remember(target.page) { V2ListEnterGroup() }
         androidx.compose.runtime.CompositionLocalProvider(
             LocalV2ListEnterGroup provides enterGroup,
         ) {
-        when (page) {
+        when (target.page) {
             SettingsPage.Main -> SettingsMainPage(
                 summary = mainSummary,
-                hiddenAppCount = hiddenApps.apps.size,
+                hiddenAppCount = hiddenApps.count,
                 onOpenAppearance = { selectedPage = SettingsPage.Appearance },
                 onOpenHomeScreen = { selectedPage = SettingsPage.HomeScreen },
                 onOpenSearch = { selectedPage = SettingsPage.Search },
@@ -347,6 +367,7 @@ fun SettingsScreen(
                 onOpenAllApps = onOpenAllApps,
                 onOpenWallpaper = onOpenWallpaper,
                 onOpenTags = onOpenTags,
+                onOpenProfiles = { selectedPage = SettingsPage.Profiles },
             )
             SettingsPage.Appearance -> SettingsAppearancePage(
                 settings = settings,
@@ -376,31 +397,34 @@ fun SettingsScreen(
                 onBack = ::goUp,
                 modifier = Modifier.fillMaxSize(),
                 initialScrollToClock = initialHomeScroll,
+                onlineResults = settings.onlineResults,
             )
             SettingsPage.Search -> SettingsSectionPage(
                 title = stringResource(R.string.settings_section_search),
                 onBack = ::goUp,
                 modifier = Modifier.fillMaxSize(),
             ) {
-                SearchSection(
-                    searchEngine = settings.searchEngine,
-                    appListOrder = settings.appListOrder,
-                    learnFromUsage = settings.learnFromUsage,
-                    onSearchEngineChange = { engine -> onSettingsChange { current -> current.copy(searchEngine = engine) } },
-                    onAppListOrderChange = { order -> onSettingsChange { current -> current.copy(appListOrder = order) } },
-                    onLearnFromUsageChange = { learn -> onSettingsChange { current -> current.copy(learnFromUsage = learn) } },
+                SearchSettingsContent(
+                    settings = settings,
+                    onSettingsChange = onSettingsChange,
                     onClearUsageHistory = onClearUsageHistory,
-                    showTitle = false,
-                    allAppsLayout = settings.allAppsLayout,
-                    onAllAppsLayoutChange = { layout -> onSettingsChange { current -> current.copy(allAppsLayout = layout) } },
+                    onOpenQuickActions = { isQuickActionsOpen = true },
                 )
+                SearchTileSection()
+            }
+            SettingsPage.QuickActions -> SettingsSectionPage(
+                title = stringResource(R.string.settings_quick_actions_title),
+                onBack = ::goUp,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                QuickActionsSettingsContent(settings = settings, onSettingsChange = onSettingsChange)
             }
             SettingsPage.Gestures -> SettingsSectionPage(
                 title = stringResource(R.string.settings_section_gestures),
                 onBack = ::goUp,
                 modifier = Modifier.fillMaxSize(),
             ) {
-                GesturesSection(home = settings.home, onHomeChange = ::changeHome, showTitle = false)
+                GesturesSection(home = settings.home, onHomeChange = ::changeHome, showTitle = false, appChoices = gestureApps)
             }
             SettingsPage.Widgets -> SettingsSectionPage(
                 title = stringResource(R.string.settings_section_widgets),
@@ -430,7 +454,7 @@ fun SettingsScreen(
                 onBack = ::goUp,
                 modifier = Modifier.fillMaxSize(),
             )
-            SettingsPage.PaletteEditor -> editedPalette?.let { palette ->
+            SettingsPage.PaletteEditor -> target.palette?.let { palette ->
                 SettingsDetailPage(
                     title = palette.name,
                     onBack = ::goUp,
@@ -451,9 +475,9 @@ fun SettingsScreen(
                     )
                 }
             }
-            SettingsPage.ColorEditor -> if (editedPalette != null && editedRole != null) {
-                val palette = editedPalette
-                val role = editedRole
+            SettingsPage.ColorEditor -> if (target.palette != null && target.role != null) {
+                val palette = target.palette
+                val role = target.role
                 SettingsDetailPage(
                     title = paletteRoleName(role),
                     onBack = ::goUp,
@@ -466,6 +490,17 @@ fun SettingsScreen(
                         modifier = Modifier.weight(1f),
                     )
                 }
+            }
+            SettingsPage.Profiles -> SettingsSectionPage(
+                title = stringResource(R.string.profiles_title),
+                onBack = ::goUp,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                ProfilesSection(
+                    profiles = profiles,
+                    hiddenFromSearch = settings.profilesHiddenFromSearch,
+                    onShowInSearchChange = { kind, shown -> onSettingsChange { current -> current.withProfileInSearch(kind, shown) } },
+                )
             }
             SettingsPage.HiddenApps -> SettingsDetailPage(
                 title = stringResource(R.string.hidden_apps_title),

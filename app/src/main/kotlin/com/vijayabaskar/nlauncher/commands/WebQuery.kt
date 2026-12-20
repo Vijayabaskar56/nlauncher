@@ -41,24 +41,75 @@ val defaultSearchEngines: List<SearchEngine> = listOf(SearchEngine.Google, Searc
 
 private const val TERMS_PLACEHOLDER = "{terms}"
 
+/**
+ * A site the user added to search. [urlTemplate] holds the terms placeholder, as
+ * [engineTemplateFrom] stores it; a non-blank [prefix] picks it when typed first, ahead of a
+ * built-in engine with the same prefix.
+ */
+data class CustomEngine(
+    val name: String,
+    val urlTemplate: String,
+    val prefix: String = "",
+)
+
 /** Every engine a query can pick by its first word. Adding an engine is one enum value above. */
-private val ENGINES = SearchEngine.entries.associateBy { engine -> engine.prefix }
+private val ENGINES = SearchEngine.entries.associate { engine -> engine.prefix to (engine.displayName to engine.urlTemplate) }
 
 private const val MAX_TERMS_LENGTH = 512
 
-/** A web search for [query], on the engine its prefix names or [defaultEngine]. Null for a blank query. */
-fun webSearch(query: String, defaultEngine: SearchEngine = SearchEngine.Google): WebSearch? {
+/**
+ * A web search for [query], on the engine its prefix names or [defaultEngine]. The user's
+ * [customEngines] are picked by their prefixes too, and win over a built-in one they share.
+ * Null for a blank query.
+ */
+fun webSearch(
+    query: String,
+    defaultEngine: SearchEngine = SearchEngine.Google,
+    customEngines: List<CustomEngine> = emptyList(),
+): WebSearch? {
     val words = wordsOf(query)
     if (words.isEmpty()) return null
 
-    val prefixedEngine = ENGINES[words.first().lowercase()]?.takeIf { words.size > 1 }
-    val engine = prefixedEngine ?: defaultEngine
-    val termWords = if (prefixedEngine == null) words else words.drop(1)
+    val firstWord = words.first().lowercase()
+    val prefixed = if (words.size > 1) {
+        customEngines.firstOrNull { engine -> engine.prefix.isNotBlank() && engine.prefix.lowercase() == firstWord }
+            ?.let { engine -> engine.name to engine.urlTemplate }
+            ?: ENGINES[firstWord]
+    } else {
+        null
+    }
+    val (engineName, urlTemplate) = prefixed ?: (defaultEngine.displayName to defaultEngine.urlTemplate)
+    val termWords = if (prefixed == null) words else words.drop(1)
     val terms = cutToLength(termWords.joinToString(" "), MAX_TERMS_LENGTH)
 
     // URLEncoder writes a space as `+`, which some sites read literally in a path; `%20` is read the same everywhere.
     val encodedTerms = URLEncoder.encode(terms, "UTF-8").replace("+", "%20")
-    return WebSearch(engineName = engine.displayName, terms = terms, url = engine.urlTemplate.replace(TERMS_PLACEHOLDER, encodedTerms))
+    return WebSearch(engineName = engineName, terms = terms, url = urlTemplate.replace(TERMS_PLACEHOLDER, encodedTerms))
+}
+
+/** The placeholder people know from other browsers; the editor takes it and stores [TERMS_PLACEHOLDER]. */
+private const val PERCENT_PLACEHOLDER = "%s"
+
+/**
+ * The template to store for what the user typed in the engine editor: `%s` (or the stored
+ * placeholder) marks where the terms go, exactly once. Null unless it is an `http` or `https`
+ * address with a valid host, so an engine can never run a script or open another app.
+ */
+fun engineTemplateFrom(input: String): String? {
+    val template = input.trim().replace(PERCENT_PLACEHOLDER, TERMS_PLACEHOLDER)
+    if (template.windowed(TERMS_PLACEHOLDER.length).count { window -> window == TERMS_PLACEHOLDER } != 1) return null
+    val scheme = template.substringBefore("://", missingDelimiterValue = "").lowercase()
+    if (scheme !in WEB_SCHEMES) return null
+    return template.takeIf { linkIn(template.replace(TERMS_PLACEHOLDER, "x")) != null }
+}
+
+/** A stored template as the editor shows it, with `%s` where the terms go. */
+fun engineTemplateForEditing(template: String): String = template.replace(TERMS_PLACEHOLDER, PERCENT_PLACEHOLDER)
+
+/** The prefix to store for what the user typed: one word, lowercased, or blank for none. Null when it is more than one word. */
+fun enginePrefixFrom(input: String): String? {
+    val prefix = input.trim().lowercase()
+    return prefix.takeIf { prefix.none(Char::isWhitespace) }
 }
 
 /** The words of [text], split on any Unicode whitespace, so a non-breaking space separates words too. */

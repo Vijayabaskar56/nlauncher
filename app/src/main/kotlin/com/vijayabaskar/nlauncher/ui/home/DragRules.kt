@@ -205,6 +205,30 @@ internal object ResizeRules {
         val grid = gridSpan.coerceAtLeast(1)
         return rounded.coerceIn(lower, upper).coerceIn(1, grid)
     }
+
+    /**
+     * Where the resize frame's Done pill goes, so it never covers the widget: [gap] above it,
+     * or below it and its bottom handle's [handleReach] when there is no room above. When the
+     * widget fills the page it stays at the top, on screen. All values are in one unit.
+     */
+    fun donePillTop(
+        widgetTop: Float,
+        widgetBottom: Float,
+        handleReach: Float,
+        pillHeight: Float,
+        gap: Float,
+        areaHeight: Float,
+    ): Float {
+        val above = widgetTop - gap - pillHeight
+        if (above >= 0f) return above
+        val below = widgetBottom + handleReach + gap
+        if (below + pillHeight <= areaHeight) return below
+        return 0f
+    }
+
+    /** The Done pill's start: lined up with the widget, pulled back so it ends on screen. */
+    fun donePillStart(widgetStart: Float, pillWidth: Float, areaWidth: Float): Float =
+        widgetStart.coerceIn(0f, (areaWidth - pillWidth).coerceAtLeast(0f))
 }
 
 /**
@@ -254,4 +278,48 @@ internal class DragLifecycle<T>(initial: T) {
         isDragging = false
         return true
     }
+}
+
+/** The page area's unscaled window bounds and the grid's side inset, in pixels. */
+internal data class PageFrame(
+    val left: Float = 0f,
+    val top: Float = 0f,
+    val width: Float = 0f,
+    val height: Float = 0f,
+    val padH: Float = 0f,
+)
+
+/** The grid's unscaled cells, in pixels. */
+internal data class PageCells(
+    val cellWidth: Float = 0f,
+    val cellHeight: Float = 0f,
+    val gap: Float = 0f,
+    val columns: Int = 0,
+    val rows: Int = 0,
+    val headerRows: Int = 0,
+)
+
+/** Where the grid's first cell starts and how big cells are once the page is zoomed. */
+internal data class ScaledPageGrid(
+    val left: Float,
+    val top: Float,
+    val cellWidth: Float,
+    val cellHeight: Float,
+    val gap: Float,
+)
+
+/**
+ * The grid of [frame] and [cells] seen through a [scale] about the page's centre, as edit mode
+ * draws it, so a drop lands on the cell under the finger at any zoom.
+ */
+internal fun scaledPageGrid(frame: PageFrame, cells: PageCells, scale: Float): ScaledPageGrid {
+    val centerX = frame.left + frame.width / 2f
+    val centerY = frame.top + frame.height / 2f
+    return ScaledPageGrid(
+        left = centerX + (frame.left + frame.padH - centerX) * scale,
+        top = centerY + (frame.top - centerY) * scale,
+        cellWidth = cells.cellWidth * scale,
+        cellHeight = cells.cellHeight * scale,
+        gap = cells.gap * scale,
+    )
 }

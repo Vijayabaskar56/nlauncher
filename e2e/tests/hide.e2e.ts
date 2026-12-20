@@ -13,10 +13,10 @@ test('a hidden app leaves search until it is unhidden in Settings', async ({ app
 
   await searchField(screen).fill('');
   await openSettingsFromOverflow(screen);
-  const hiddenApps = screen.getByText('Hidden apps');
-  await screen.scrollUntilVisible(hiddenApps);
-  await expect(screen.getByText('1 app hidden')).toBeVisible();
-  await hiddenApps.tap();
+  const hiddenItems = screen.getByText('Hidden items');
+  await screen.scrollUntilVisible(hiddenItems);
+  await expect(screen.getByText('1 item hidden')).toBeVisible();
+  await hiddenItems.tap();
   await screen.getByLabel('Unhide EnamelExample').tap();
   await app.back();
   await app.back();

@@ -33,7 +33,7 @@ class LayoutTokensTest {
         paragraph, fontSample,
     )
 
-    /** The styles whose family is part of the design: serif titles, dot figures, mono labels. */
+    /** The styles whose family is part of the design: dot titles and figures, sans headers, mono labels. */
     private fun LauncherTypography.roleStyles() = listOf(
         section, accessory, caption, railLetter, eventTime, data,
         clock, clockPage, answerValue, answerFigure, statusValue, widgetFigure, compactFigure, miniFigure,
@@ -45,26 +45,26 @@ class LayoutTokensTest {
     fun defaultCornerRadiusGivesTheExactV2Radii() {
         assertEquals(16, ThemeSettings.DEFAULT_CORNER_RADIUS_DP)
         val shapes = tokensFor(ThemeSettings()).shapes
-        assertEquals(RoundedCornerShape(32.dp), shapes.widget)
-        assertEquals(RoundedCornerShape(28.dp), shapes.card)
-        assertEquals(RoundedCornerShape(24.dp), shapes.group)
-        assertEquals(RoundedCornerShape(24.dp), shapes.panel)
-        assertEquals(RoundedCornerShape(18.dp), shapes.row)
+        assertEquals(RoundedCornerShape(18.dp), shapes.widget)
+        assertEquals(RoundedCornerShape(18.dp), shapes.card)
+        assertEquals(RoundedCornerShape(16.dp), shapes.group)
+        assertEquals(RoundedCornerShape(16.dp), shapes.panel)
+        assertEquals(RoundedCornerShape(12.dp), shapes.row)
         assertEquals(RoundedCornerShape(8.dp), shapes.key)
         assertEquals(RoundedCornerShape(6.dp), shapes.hint)
-        assertEquals(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp), shapes.sheet)
+        assertEquals(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), shapes.sheet)
     }
 
     @Test
     fun cornerRadiusSettingScalesTheV2Shapes() {
         val shapes = tokensFor(ThemeSettings(cornerRadiusDp = 8)).shapes
-        assertEquals(RoundedCornerShape(16.dp), shapes.widget)
-        assertEquals(RoundedCornerShape(14.dp), shapes.card)
-        assertEquals(RoundedCornerShape(12.dp), shapes.group)
-        assertEquals(RoundedCornerShape(9.dp), shapes.row)
+        assertEquals(RoundedCornerShape(9.dp), shapes.widget)
+        assertEquals(RoundedCornerShape(9.dp), shapes.card)
+        assertEquals(RoundedCornerShape(8.dp), shapes.group)
+        assertEquals(RoundedCornerShape(6.dp), shapes.row)
         assertEquals(RoundedCornerShape(4.dp), shapes.key)
         assertEquals(RoundedCornerShape(3.dp), shapes.hint)
-        assertEquals(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp), shapes.sheet)
+        assertEquals(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp), shapes.sheet)
     }
 
     @Test
@@ -93,8 +93,8 @@ class LayoutTokensTest {
     @Test
     fun comfortableHasTheV2Metrics() {
         val expected = LauncherMetrics(
-            screenEdgePadding = 16.dp,
-            searchFieldHeight = 60.dp,
+            screenEdgePadding = 12.dp,
+            searchFieldHeight = 56.dp,
             rowHeight = 56.dp,
             rowIconSize = 40.dp,
             rowHorizontalPadding = 14.dp,
@@ -154,13 +154,13 @@ class LayoutTokensTest {
             assertEquals(LauncherFonts.dot, typography.statusValue.fontFamily)
             assertEquals(LauncherFonts.dot, typography.widgetFigure.fontFamily)
             assertEquals(LauncherFonts.dot, typography.clockPage.fontFamily)
-            assertEquals(LauncherFonts.serif, typography.pageTitle.fontFamily)
-            assertEquals(LauncherFonts.serif, typography.pageTitleCompact.fontFamily)
-            assertEquals(LauncherFonts.serif, typography.folderTitle.fontFamily)
-            assertEquals(LauncherFonts.serif, typography.sheetTitle.fontFamily)
-            assertEquals(LauncherFonts.serif, typography.cardHeader.fontFamily)
-            assertEquals(LauncherFonts.serif, typography.widgetTitle.fontFamily)
-            assertEquals(LauncherFonts.serif, typography.smallTitle.fontFamily)
+            assertEquals(LauncherFonts.dotRound, typography.pageTitle.fontFamily)
+            assertEquals(LauncherFonts.dotRound, typography.pageTitleCompact.fontFamily)
+            assertEquals(LauncherFonts.ui, typography.folderTitle.fontFamily)
+            assertEquals(LauncherFonts.ui, typography.sheetTitle.fontFamily)
+            assertEquals(LauncherFonts.ui, typography.cardHeader.fontFamily)
+            assertEquals(LauncherFonts.ui, typography.widgetTitle.fontFamily)
+            assertEquals(LauncherFonts.ui, typography.smallTitle.fontFamily)
         }
     }
 
@@ -232,7 +232,7 @@ class LayoutTokensTest {
         assertEquals(117.6f, typography.clock.lineHeight.value, 0.01f)
         assertEquals(FontWeight.ExtraBold, typography.clock.fontWeight)
         assertEquals(60f, typography.answerValue.fontSize.value, 0.001f)
-        assertEquals(42f, typography.pageTitle.fontSize.value, 0.001f)
+        assertEquals(36f, typography.pageTitle.fontSize.value, 0.001f)
         assertEquals(10f, typography.badge.fontSize.value, 0.001f)
     }
 
@@ -299,7 +299,6 @@ class LayoutTokensTest {
         assertEquals(8.dp, HomeMetrics.dockVerticalPadding)
         assertEquals(32.dp, HomeMetrics.edgeFlipBandWidth)
         assertEquals(8.dp, HomeMetrics.edgeFlipRearmDistance)
-        assertEquals(72.dp, HomeMetrics.verticalSwipeThreshold)
         assertEquals(380.dp, HomeMetrics.folderCardMaxWidth)
         assertEquals(6.dp, HomeMetrics.pageDotSize)
         assertEquals(16.dp, HomeMetrics.pageActiveDotWidth)

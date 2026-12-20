@@ -139,7 +139,7 @@ internal fun deriveColors(
         tile = paletteTile
         tile2 = paletteTile2
         tile3 = mixSrgb(paletteTile2, paletteText, TILE_3_MIX)
-        line = paletteText.copy(alpha = if (isDark) 0.141f else 0.122f)
+        line = paletteText.copy(alpha = if (isDark) 0.188f else 0.216f)
         text = paletteText
         val surfaces = listOf(paletteBg, paletteTile, paletteTile2)
         val secondaryAlpha = readableTextAlpha(paletteText, surfaces, SECONDARY_TEXT_ALPHA, MIN_TEXT_CONTRAST)
@@ -169,6 +169,7 @@ internal fun deriveColors(
         onInverse = onInverse,
         onInverse2 = onInverse2,
         onInverseDot = token("v2-on-inverse-dot"),
+        controlOff = token("v2-control-off"),
         scrim = token("v2-scrim"),
         glass = token("v2-glass"),
         glass2 = token("v2-glass-2"),

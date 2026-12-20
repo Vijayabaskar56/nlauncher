@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Widgets the launcher draws itself. Each name is also what TalkBack reads for the widget. -->
+    <string name="builtin_widget_music">Music</string>
+    <string name="builtin_widget_calendar">Calendar</string>
+    <string name="builtin_widget_favorites">Favourites</string>
+    <string name="builtin_widget_weather">Weather</string>
+    <string name="builtin_widget_notes">Notes</string>
+    <!-- A built-in widget a newer NLauncher added, shown by an older one. -->
+    <string name="builtin_widget_unknown">Needs a newer NLauncher</string>
+    <string name="builtin_widget_allow">Allow</string>
+
+    <!-- What each built-in widget offers, under its name in the picker. -->
+    <string name="builtin_widget_music_summary">What\'s playing, with its controls</string>
+    <string name="builtin_widget_calendar_summary">Today and the week ahead</string>
+    <string name="builtin_widget_favorites_summary">Everything you starred in Search</string>
+    <string name="builtin_widget_weather_summary">The forecast where you are</string>
+
+    <!-- Music -->
+    <string name="builtin_music_nothing">Nothing playing</string>
+    <string name="builtin_music_nothing_hint">Play something and it shows here</string>
+    <string name="builtin_music_access">See what\'s playing</string>
+    <string name="builtin_music_access_hint">Needs notification access</string>
+    <!-- Spoken for the progress line: "1:12 of 3:45". -->
+    <string name="builtin_music_progress_spoken">%1$s of %2$s</string>
+
+    <!-- Calendar -->
+    <string name="builtin_calendar_empty">Nothing in the next week</string>
+    <string name="builtin_calendar_access">See your events</string>
+    <string name="builtin_calendar_access_hint">Needs calendar access</string>
+    <string name="builtin_calendar_all_day">All day</string>
+    <!-- Spoken for an event row: "Standup, Today 10:00". -->
+    <string name="builtin_calendar_event_spoken">%1$s, %2$s</string>
+    <string name="builtin_calendar_untitled">(No title)</string>
+
+    <!-- Favourites -->
+    <string name="builtin_favorites_empty">Nothing starred yet</string>
+    <string name="builtin_favorites_empty_hint">Long-press anything in Search and add it to favourites</string>
+
+    <!-- The picker -->
+    <string name="widgets_picker_builtin">Built in</string>
+    <string name="widgets_picker_apps">From your apps</string>
+    <!-- An app's row in the picker, closed: how many widgets it offers. -->
+    <plurals name="widgets_picker_app_count">
+        <item quantity="one">%1$d widget</item>
+        <item quantity="other">%1$d widgets</item>
+    </plurals>
+    <!-- Spoken for a picker card: "Music, 4 by 2 cells, add to page 1". -->
+    <string name="widgets_picker_add_spoken">%1$s, %2$s, add to page %3$d</string>
+    <string name="widgets_picker_to_page">Adds to</string>
+    <!-- Spoken state of an app's row in the picker. -->
+    <string name="widgets_picker_open">Open</string>
+    <string name="widgets_picker_closed">Closed</string>
+
+    <!-- What the picker's previews show. Invented, so no one's real data is drawn there. -->
+    <string name="builtin_preview_track">Slow Light</string>
+    <string name="builtin_preview_artist">The Dot Matrix</string>
+    <string name="builtin_preview_player">Music</string>
+    <string name="builtin_preview_event_1">Standup</string>
+    <string name="builtin_preview_event_2">Lunch with Sam</string>
+    <string name="builtin_preview_event_3">Gym</string>
+</resources>

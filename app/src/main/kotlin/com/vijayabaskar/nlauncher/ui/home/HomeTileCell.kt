@@ -29,6 +29,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -39,10 +41,8 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.layout.PinnableContainer
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -54,9 +54,9 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.apps.AppShortcut
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
 import com.vijayabaskar.nlauncher.settings.HomeFolder
@@ -65,12 +65,12 @@ import com.vijayabaskar.nlauncher.settings.TileKind
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
-import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.AsyncIcon
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircle
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
 import com.vijayabaskar.nlauncher.ui.components.V2FolderSize
 import com.vijayabaskar.nlauncher.ui.components.V2FolderTile
+import com.vijayabaskar.nlauncher.ui.components.folderTileShrink
 import com.vijayabaskar.nlauncher.ui.components.V2HapticType
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
@@ -82,7 +82,8 @@ internal sealed interface HomeTileView {
     val tile: HomeTile
     val key: HomeItemKey
 
-    class App(override val tile: HomeTile, val app: InstalledApp?) : HomeTileView {
+    /** An app tile; a pinned shortcut is one too, with [shortcut] set and no [app]. */
+    class App(override val tile: HomeTile, val app: InstalledApp?, val shortcut: AppShortcut? = null) : HomeTileView {
         override val key: HomeItemKey = HomeItemKey.App(tile.appId.orEmpty())
     }
 
@@ -105,10 +106,17 @@ internal fun homeTileView(
     tile: HomeTile,
     apps: Map<String, InstalledApp>?,
     hiddenApps: Set<String>,
+    shortcuts: Map<String, AppShortcut>? = null,
 ): HomeTileView? = when (tile.kind) {
     TileKind.App -> {
         val appId = tile.appId?.takeIf { it.isNotBlank() } ?: return null
         if (appId in hiddenApps) return null
+        if (isShortcutTileId(appId)) {
+            // Kept while unread or gone (a locked profile, a lost Home role), like an uninstalled app.
+            val shortcut = shortcuts?.get(appId)
+            if (shortcuts != null && shortcut == null) return null
+            return HomeTileView.App(tile, app = null, shortcut = shortcut)
+        }
         val app = apps?.get(appId)
         if (apps != null && app == null) return null
         HomeTileView.App(tile, app)
@@ -179,21 +187,23 @@ internal fun HomeTileCell(
     onRemove: (() -> Unit)? = null,
     circleSurface: V2AppCircleSurface = V2AppCircleSurface.Glass,
     onBounds: (Rect) -> Unit = {},
+    dragState: HomeDragState? = null,
 ) {
-    val colors = LauncherTheme.colors
-    val shapes = LauncherTheme.shapes
+    val ink = LauncherTheme.homeInk
     val typography = LauncherTheme.typography
     val density = LocalDensity.current
     val folderDefault = stringResource(R.string.home_folder_default)
     val app = (view as? HomeTileView.App)?.app
+    val pinnedShortcut = (view as? HomeTileView.App)?.shortcut
+    val homeShortcuts = LocalHomeShortcuts.current
     val folder = (view as? HomeTileView.Folder)?.folder
     val label = when (view) {
-        is HomeTileView.App -> app?.label.orEmpty()
+        is HomeTileView.App -> app?.label ?: pinnedShortcut?.label.orEmpty()
         is HomeTileView.Folder -> view.folder.title?.takeIf { it.isNotBlank() } ?: folderDefault
     }
-    val enabled = view !is HomeTileView.App || app != null
+    val enabled = view !is HomeTileView.App || app != null || pinnedShortcut != null
     val launchClick: () -> Unit = when (view) {
-        is HomeTileView.App -> { { app?.let(onLaunch) } }
+        is HomeTileView.App -> { { app?.let(onLaunch) ?: pinnedShortcut?.let(homeShortcuts.launch) } }
         is HomeTileView.Folder -> { { onOpenFolder(view.folder) } }
     }
     val clickAction: () -> Unit = if (editing) ({ onSelect?.invoke() }) else launchClick
@@ -246,6 +256,7 @@ internal fun HomeTileCell(
         onClick = clickAction,
         onDragStart = { windowPosition ->
             val bitmap = app?.let { icons.cached(it, iconSizePx) ?: icons.lastShown(it) }
+                ?: pinnedShortcut?.let { shortcut -> homeShortcuts.cached(shortcut, iconSizePx) }
             gestureHandlers.onDragStart(view.key, currentLabel, bitmap, windowPosition)
         },
         onDrag = gestureHandlers.onDragMove,
@@ -254,7 +265,6 @@ internal fun HomeTileCell(
         onBounds = onBounds,
     )
 
-    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val animationsDisabled = rememberAnimationsDisabled()
     val editEnter = if (animationsDisabled) {
         EnterTransition.None
@@ -281,6 +291,11 @@ internal fun HomeTileCell(
         Modifier
     }
 
+    // While this tile is held the drag overlay draws it under the finger; the cell keeps only a
+    // dotted outline, so there is never a second copy at the origin.
+    val heldReplica = dragState?.replica?.takeIf { replica -> replica.key == view.key && replica.fromFolderId == null }
+    val hiddenForDrag = heldReplica != null && (dragState.isDragging || dragState.settling)
+    val showOrigin = heldReplica != null && dragState.isDragging
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -295,8 +310,32 @@ internal fun HomeTileCell(
                 .then(interactionModifier)
                 .then(tileSemantics),
         )
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            val shapeSize: Dp = if (view is HomeTileView.Folder) V2Spacing.homeCell else iconSize
+        val shapeSize: Dp = iconSize
+        val folderShape = homeFolderShape()
+        if (showOrigin) {
+            // Same column as the tile below, so the dotted ring sits exactly where the icon was.
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                OriginPlaceholder(
+                    shape = if (view is HomeTileView.Folder) folderShape else CircleShape,
+                    modifier = Modifier.size(shapeSize),
+                )
+                if (showLabels) {
+                    Spacer(modifier = Modifier.height(HomeMetrics.labelGap))
+                    Text(
+                        text = label,
+                        style = typography.iconLabel,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .graphicsLayer { alpha = 0f }
+                            .clearAndSetSemantics {},
+                    )
+                }
+            }
+        }
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.graphicsLayer { alpha = if (hiddenForDrag) 0f else 1f },
+        ) {
             Box(contentAlignment = Alignment.Center) {
                 when (view) {
                     is HomeTileView.App -> V2AppCircle(
@@ -304,13 +343,23 @@ internal fun HomeTileCell(
                         size = iconSize,
                         iconSize = HomeMetrics.appGlyph,
                         icon = { _ ->
-                            AppIcon(
-                                app = view.app,
-                                icons = icons,
-                                iconStyleKey = iconStyleKey,
-                                size = HomeMetrics.appGlyph,
-                                placeholderModifier = Modifier.align(Alignment.Center),
-                            )
+                            val shortcut = view.shortcut
+                            if (shortcut != null) {
+                                ShortcutTileIcon(
+                                    shortcut = shortcut,
+                                    shortcuts = homeShortcuts,
+                                    size = HomeMetrics.appGlyph,
+                                    placeholder = { IconPlate(size = HomeMetrics.appGlyph) },
+                                )
+                            } else {
+                                AppIcon(
+                                    app = view.app,
+                                    icons = icons,
+                                    iconStyleKey = iconStyleKey,
+                                    size = HomeMetrics.appGlyph,
+                                    placeholderModifier = Modifier.align(Alignment.Center),
+                                )
+                            }
                         },
                     )
                     is HomeTileView.Folder -> V2FolderTile(
@@ -320,13 +369,15 @@ internal fun HomeTileCell(
                                     member = member,
                                     icons = icons,
                                     iconStyleKey = iconStyleKey,
-                                    size = HomeMetrics.folderMiniGlyph,
+                                    size = HomeMetrics.folderMiniGlyph * folderTileShrink(iconSize),
                                 )
                             }
                         },
                         size = V2FolderSize.OneByOne,
                         showMore = view.memberApps.size > view.previewMembers.size ||
                             view.previewMembers.any { member -> member == null },
+                        tileSize = iconSize,
+                        shape = folderShape,
                     )
                 }
                 EditChromeVisibility(
@@ -334,7 +385,10 @@ internal fun HomeTileCell(
                     enter = editEnter,
                     exit = editExit,
                 ) {
-                    V2SelectedTileFrame(Modifier.size(shapeSize))
+                    V2SelectedTileFrame(
+                        modifier = Modifier.size(shapeSize),
+                        shape = if (view is HomeTileView.Folder) folderShape else CircleShape,
+                    )
                 }
                 when (view) {
                     is HomeTileView.App -> view.app?.let { installed ->
@@ -350,28 +404,28 @@ internal fun HomeTileCell(
                         modifier = Modifier.align(Alignment.TopEnd),
                     )
                 }
-                val badgeInset = if (view is HomeTileView.App) V2Spacing.stackGap / 2 else 0.dp
-                val badgeOut = HomeMetrics.removeBadgeOverhang - badgeInset
+                val badge = tileRemoveBadge(isCircle = view is HomeTileView.App, shapeSize = shapeSize)
                 EditChromeVisibility(
                     visible = editing && onRemove != null,
                     enter = editEnter,
                     exit = editExit,
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .offset(
-                            x = if (rtl) badgeOut else -badgeOut,
-                            y = -HomeMetrics.removeBadgeOverhang,
-                        ),
+                        // offset follows the layout direction, so this mirrors itself in RTL.
+                        .offset(x = badge.offset, y = badge.offset),
                 ) {
-                    V2RemoveBadge(onClick = { onRemove?.invoke() })
+                    V2RemoveBadge(onClick = { onRemove?.invoke() }, hitSize = badge.hitSize)
                 }
             }
             if (showLabels) {
                 Spacer(modifier = Modifier.height(HomeMetrics.labelGap))
+                // Over the wallpaper a label takes the wallpaper's ink and halo; inside an open
+                // folder it sits on the card and takes the card's ink.
+                val onCard = circleSurface == V2AppCircleSurface.OnGlass
                 Text(
                     text = label,
-                    style = typography.iconLabel,
-                    color = colors.text2,
+                    style = if (onCard) typography.iconLabel else typography.iconLabel.copy(shadow = ink.halo.toShadow(density)),
+                    color = if (onCard) LauncherTheme.colors.text2 else ink.ink2,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
@@ -492,9 +546,10 @@ private fun tileInteraction(
             }
             detectDragGesturesAfterLongPress(
                 onDragStart = { local ->
-                    val origin = coordinates.value?.positionInWindow() ?: Offset.Zero
+                    // Through the layout: edit mode zooms the page, and local is unzoomed.
+                    val window = coordinates.value?.localToWindow(local) ?: local
                     val handle = pinnableContainer?.pin()
-                    if (owner.onDragStart(currentOnDragStart(origin + local))) {
+                    if (owner.onDragStart(currentOnDragStart(window))) {
                         pinned = handle
                         haptic.performV2Haptic(V2HapticType.Lift)
                     } else {
@@ -504,8 +559,7 @@ private fun tileInteraction(
                 onDrag = { change, _ ->
                     if (owner.ownsDrag) {
                         change.consume()
-                        val origin = coordinates.value?.positionInWindow() ?: Offset.Zero
-                        currentOnDrag(origin + change.position)
+                        currentOnDrag(coordinates.value?.localToWindow(change.position) ?: change.position)
                     }
                 },
                 onDragEnd = {

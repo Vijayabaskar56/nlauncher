@@ -1,5 +1,21 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
+import android.widget.Toast
+import com.vijayabaskar.nlauncher.ui.home.builtin.addBuiltinWidget
+import com.vijayabaskar.nlauncher.ui.home.builtin.builtinSpanRanges
+import com.vijayabaskar.nlauncher.ui.home.builtin.builtinWidgetGlyph
+import com.vijayabaskar.nlauncher.ui.home.builtin.builtinWidgetLabel
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.core.graphics.drawable.toBitmap
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.runtime.produceState
+import androidx.compose.foundation.Image
 import android.appwidget.AppWidgetProviderInfo
 import android.os.Build
 import androidx.compose.animation.core.Animatable
@@ -39,7 +55,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -52,14 +67,12 @@ import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
+import com.vijayabaskar.nlauncher.ui.SettingRow
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
-import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
-import com.vijayabaskar.nlauncher.ui.components.V2SectionTone
 import com.vijayabaskar.nlauncher.ui.components.V2PlacementState
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupCard
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.rememberV2ListEnterIndex
 import com.vijayabaskar.nlauncher.ui.components.rememberV2PlacementState
@@ -79,10 +92,14 @@ internal fun WidgetsSection(home: HomeSettings, onHomeChange: HomeChange, showTi
     val adder = LocalWidgetAdder.current
     var isPickerOpen by rememberSaveable { mutableStateOf(false) }
     val missingLabel = stringResource(R.string.widgets_missing)
+    val resources = LocalResources.current
     // Keyed on the ids, not the spans, so stepping a span reads no labels.
     val widgetIds = home.widgets.map { widget -> widget.appWidgetId }
-    val labels = remember(host, widgetIds, missingLabel) {
-        widgetIds.associateWith { id -> host?.labelFor(id) ?: missingLabel }
+    val builtinKinds = home.widgets.filter(PlacedWidget::isBuiltin).associate { widget -> widget.appWidgetId to widget.builtinKind }
+    val labels = remember(host, widgetIds, missingLabel, resources) {
+        widgetIds.associateWith { id ->
+            if (id in builtinKinds) resources.getString(builtinWidgetLabel(builtinKinds[id])) else host?.labelFor(id) ?: missingLabel
+        }
     }
     val providerInfos = remember(host, widgetIds) {
         widgetIds.associateWith { id -> host?.infoFor(id) }
@@ -90,29 +107,20 @@ internal fun WidgetsSection(home: HomeSettings, onHomeChange: HomeChange, showTi
     val pages = home.widgets.groupBy { widget -> widget.page }.toList().sortedBy { (page, _) -> page }
     val placement = rememberV2PlacementState()
 
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = V2Spacing.pageMargin)) {
+    Column(modifier = Modifier.fillMaxWidth()) {
         if (showTitle) {
-            V2SectionLabelRow(
-                title = stringResource(R.string.settings_section_widgets),
-                tone = V2SectionTone.Page,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            SettingsSectionLabel(title = stringResource(R.string.settings_section_widgets))
         }
         if (home.widgets.isEmpty()) {
-            V2SettingsGroupCard(Modifier.fillMaxWidth()) {
+            SettingsCard {
                 SettingsNote(stringResource(R.string.widgets_none))
                 SettingsDivider()
                 AddWidgetRow(onClick = { isPickerOpen = true })
             }
         } else {
-            pages.forEachIndexed { pageIndex, (page, widgets) ->
-                if (pageIndex > 0) Spacer(Modifier.height(V2Spacing.pageGroupGap))
-                V2SectionLabelRow(
-                    title = stringResource(R.string.widgets_page_heading, page + 1),
-                    tone = V2SectionTone.Page,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                V2SettingsGroupCard(Modifier.fillMaxWidth()) {
+            pages.forEach { (page, widgets) ->
+                SettingsSectionLabel(title = stringResource(R.string.widgets_page_heading, page + 1))
+                SettingsCard {
                     widgets.forEachIndexed { index, widget ->
                         if (index > 0) SettingsDivider()
                         val id = widget.appWidgetId
@@ -138,21 +146,39 @@ internal fun WidgetsSection(home: HomeSettings, onHomeChange: HomeChange, showTi
                     }
                 }
             }
-            Spacer(Modifier.height(V2Spacing.pageGroupGap))
-            V2SettingsGroupCard(Modifier.fillMaxWidth()) {
+            SettingsCardGap()
+            SettingsCard {
                 AddWidgetRow(onClick = { isPickerOpen = true })
             }
         }
     }
 
-    if (isPickerOpen && host != null && adder != null) {
+    if (isPickerOpen) {
+        val context = LocalContext.current
         WidgetPickerSheet(
             host = host,
             pageCount = home.pageCount,
             initialPage = 0,
             onPick = { widget, page ->
                 isPickerOpen = false
-                adder.add(widget, page)
+                adder?.add(widget, page)
+            },
+            onPickBuiltin = { kind, page ->
+                isPickerOpen = false
+                addBuiltinWidget(
+                    kind = kind,
+                    page = page,
+                    updateHome = onHomeChange,
+                    onNoRoom = { Toast.makeText(context, R.string.action_add_to_home_no_room, Toast.LENGTH_SHORT).show() },
+                    onAlreadyThere = {
+                        val name = context.getString(builtinWidgetLabel(kind))
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.action_add_to_home_already_named, name),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    },
+                )
             },
             onDismiss = { isPickerOpen = false },
         )
@@ -167,7 +193,7 @@ private fun AddWidgetRow(onClick: () -> Unit) {
         description = stringResource(R.string.widgets_add_description),
         onClick = onClick,
         showChevron = false,
-        leading = { V2Icon(V2Glyphs.Widgets, V2Spacing.pageGlyph, colors.text) },
+        leading = { SettingsRowIcon(SettingRow.AddWidget) },
     )
 }
 
@@ -198,11 +224,12 @@ private fun PlacedWidgetRow(
     val resources = LocalResources.current
     val density = resources.displayMetrics.density
     val colors = LauncherTheme.colors
-    val widthRange = remember(providerInfo, maxColumns, density) {
-        spanRange(maxColumns, providerInfo?.minResizeWidth ?: 0, providerInfo?.maxResizeWidth ?: 0, density)
+    val builtinRanges = builtinSpanRanges(widget, maxColumns, maxRows)
+    val widthRange = remember(providerInfo, maxColumns, density, builtinRanges) {
+        builtinRanges?.first ?: spanRange(maxColumns, providerInfo?.minResizeWidth ?: 0, providerInfo?.maxResizeWidth ?: 0, density)
     }
-    val heightRange = remember(providerInfo, maxRows, density) {
-        spanRange(maxRows, providerInfo?.minResizeHeight ?: 0, providerInfo?.maxResizeHeight ?: 0, density)
+    val heightRange = remember(providerInfo, maxRows, density, builtinRanges) {
+        builtinRanges?.second ?: spanRange(maxRows, providerInfo?.minResizeHeight ?: 0, providerInfo?.maxResizeHeight ?: 0, density)
     }
     val enterIndex = rememberV2ListEnterIndex()
     val disabled = rememberAnimationsDisabled()
@@ -216,8 +243,12 @@ private fun PlacedWidgetRow(
         } else {
             leaving = true
             scope.launch {
-                exit.animateTo(1f, tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing))
-                then()
+                // The write runs even when leaving the page cancels the exit animation.
+                try {
+                    exit.animateTo(1f, tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing))
+                } finally {
+                    then()
+                }
             }
         }
     }
@@ -245,17 +276,34 @@ private fun PlacedWidgetRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageRowGap),
         ) {
-            Box(Modifier.size(V2Spacing.pageGlyph), contentAlignment = Alignment.Center) {
-                V2Icon(V2Glyphs.Widgets, V2Spacing.pageGlyph, colors.text)
+            if (widget.isBuiltin) {
+                V2Icon(builtinWidgetGlyph(widget.builtinKind), V2Spacing.pageGlyph, colors.text)
+            } else {
+                WidgetProviderIcon(providerInfo)
             }
-            Text(
-                text = label,
-                style = LauncherTheme.typography.title,
-                color = colors.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+            // Two widgets from one app share a glyph and often a label; size and spot tell them apart.
+            val detail = stringResource(R.string.widgets_placed_detail, widget.spanX, widget.spanY, widget.y + 1, widget.x + 1)
+            val spokenDetail = stringResource(R.string.widgets_placed_detail_spoken, widget.spanX, widget.spanY, widget.y + 1, widget.x + 1)
+            Column(
                 modifier = Modifier.weight(1f),
-            )
+                verticalArrangement = Arrangement.spacedBy(V2Spacing.hairline),
+            ) {
+                Text(
+                    text = label,
+                    style = LauncherTheme.typography.title,
+                    color = colors.text,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = detail,
+                    style = LauncherTheme.typography.subtitle,
+                    color = colors.text2,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.clearAndSetSemantics { contentDescription = spokenDetail },
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap)) {
                 if (pageCount > 1) {
                     NamedActionButton(
@@ -441,3 +489,42 @@ private fun cellsForDp(px: Int, density: Float): Int {
     val dp = (px / density).roundToInt()
     return cellsFor(dp, 0).columns
 }
+
+/**
+ * A placed widget's own mark: its provider's icon in grey, so each row reads as its widget
+ * rather than all sharing one glyph. The widget glyph shows while it loads, or when the
+ * provider is gone or has no icon.
+ */
+@Composable
+private fun WidgetProviderIcon(providerInfo: AppWidgetProviderInfo?) {
+    val context = LocalContext.current
+    val colors = LauncherTheme.colors
+    val sizePx = with(LocalDensity.current) { V2Spacing.pageGlyph.roundToPx() }
+    val icon by produceState<ImageBitmap?>(initialValue = null, providerInfo, sizePx) {
+        val info = providerInfo ?: return@produceState
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                info.loadIcon(context, context.resources.displayMetrics.densityDpi)
+                    ?.toBitmap(width = sizePx, height = sizePx)
+                    ?.asImageBitmap()
+            }.getOrNull()
+        }
+    }
+    Box(Modifier.size(V2Spacing.pageGlyph), contentAlignment = Alignment.Center) {
+        val loaded = icon
+        if (loaded == null) {
+            V2Icon(V2Glyphs.Widgets, V2Spacing.pageGlyph, colors.text)
+        } else {
+            Image(
+                bitmap = loaded,
+                // The row's label names the widget.
+                contentDescription = null,
+                colorFilter = GreyscaleFilter,
+                modifier = Modifier.size(V2Spacing.pageGlyph),
+            )
+        }
+    }
+}
+
+/** Drops colour from a provider's icon so it sits with the monochrome row glyphs. */
+private val GreyscaleFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })

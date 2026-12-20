@@ -1,0 +1,118 @@
+package com.vijayabaskar.nlauncher.ui
+
+import com.vijayabaskar.nlauncher.search.ProviderOutput
+import com.vijayabaskar.nlauncher.search.ProviderState
+import com.vijayabaskar.nlauncher.search.RequiredAccess
+import com.vijayabaskar.nlauncher.search.SearchProviderId
+import com.vijayabaskar.nlauncher.search.UsageHistory
+import com.vijayabaskar.nlauncher.search.extendsQuery
+import com.vijayabaskar.nlauncher.search.search
+
+/** The section a provider's results go in. Currency rates feed a conversion, which is an answer. */
+internal fun sectionKindFor(id: SearchProviderId): ResultSectionKind = when (id) {
+    SearchProviderId.Contacts -> ResultSectionKind.Contacts
+    SearchProviderId.Calendar -> ResultSectionKind.Events
+    SearchProviderId.Files -> ResultSectionKind.Files
+    SearchProviderId.QuickActions -> ResultSectionKind.QuickActions
+    SearchProviderId.Wikipedia -> ResultSectionKind.Articles
+    SearchProviderId.Websites -> ResultSectionKind.Websites
+    SearchProviderId.Currency -> ResultSectionKind.Answer
+    SearchProviderId.Places -> ResultSectionKind.Places
+}
+
+/**
+ * The sections the providers add for [query], in list order. Providers waiting for access share
+ * one row that asks for all of it, in the section of the first one, and only while
+ * [showAccessRow]; one that is ready gets what it found, ranked with the usage history when it
+ * handed back candidates. Results the user hid ([hiddenKeys], as `ResultKey.serialized`) are left
+ * out. A blank query gets none.
+ *
+ * [answeredFor] is the query each answer was found for, when known. Candidates are matched against
+ * [query] whatever they were found for. A ranked answer to another query is not: an online one
+ * shows only while [query] extends the query it was fetched for, and any held-over ranked answer
+ * is marked [ResultSection.heldOver], so it never takes Enter.
+ */
+internal fun providerSections(
+    query: String,
+    states: Map<SearchProviderId, ProviderState>,
+    answers: Map<SearchProviderId, ProviderOutput<LauncherResult>>,
+    usage: UsageHistory,
+    hiddenKeys: Set<String>,
+    nowMs: Long,
+    showAccessRow: Boolean = true,
+    answeredFor: Map<SearchProviderId, String>? = null,
+): List<ResultSection> {
+    if (query.isBlank()) return emptyList()
+    val byKind = LinkedHashMap<ResultSectionKind, MutableList<LauncherResult>>()
+    val heldOverKinds = HashSet<ResultSectionKind>()
+    val missingAccess = LinkedHashSet<RequiredAccess>()
+    var accessRowKind: ResultSectionKind? = null
+    for ((id, state) in states) {
+        val rows = when (state) {
+            is ProviderState.NeedsAccess -> {
+                missingAccess += state.access
+                if (accessRowKind == null) accessRowKind = sectionKindFor(id)
+                emptyList()
+            }
+            ProviderState.Ready -> {
+                val output = answers[id]
+                val answered = answeredFor?.get(id)
+                val heldOver = output is ProviderOutput.Ranked && answered != null && answered.trim() != query.trim()
+                when {
+                    output == null -> emptyList()
+                    heldOver && id.online && !extendsQuery(query, answered.orEmpty()) -> emptyList()
+                    else -> {
+                        if (heldOver) heldOverKinds += sectionKindFor(id)
+                        output.rows(query, usage, nowMs)
+                    }
+                }
+            }
+            ProviderState.Off, ProviderState.NeedsOnline -> emptyList()
+        }
+        val shown = rows.filterNot { row -> row.resultKey?.serialized in hiddenKeys }
+        if (shown.isNotEmpty()) byKind.getOrPut(sectionKindFor(id)) { ArrayList() }.addAll(shown)
+    }
+    val rowKind = accessRowKind
+    if (showAccessRow && rowKind != null) byKind.getOrPut(rowKind) { ArrayList() }.add(AccessResult(missingAccess.toList()))
+    return byKind.entries
+        .sortedBy { (kind, _) -> kind.ordinal }
+        .map { (kind, rows) -> ResultSection(kind, rows.distinctBy(LauncherResult::id), heldOver = kind in heldOverKinds) }
+}
+
+private fun ProviderOutput<LauncherResult>.rows(query: String, usage: UsageHistory, nowMs: Long): List<LauncherResult> = when (this) {
+    is ProviderOutput.Ranked -> items
+    is ProviderOutput.Candidates -> search(candidates, query, usage, nowMs).map { match ->
+        (match.item as? ProviderResult)?.highlighted(match.labelHighlights) ?: match.item
+    }
+}
+
+/**
+ * Whether [sections] hold an app whose name starts with [query], ignoring case: then the user is
+ * after that app, and Search leaves out the row asking for access to contacts, events and files.
+ */
+internal fun hasStrongAppMatch(sections: List<ResultSection>, query: String): Boolean {
+    val typed = query.trim()
+    if (typed.isEmpty()) return false
+    return sections.any { section ->
+        section.results.any { result -> result is AppResult && result.title.startsWith(typed, ignoreCase = true) }
+    }
+}
+
+/**
+ * [base], the apps, shortcuts, settings and commands, with [extra] from the providers slotted in by
+ * section order. A calculator answer in [base] keeps its place over a provider's; while [base] is
+ * still the browse view of a blank field, providers add nothing.
+ */
+internal fun mergeProviderSections(base: List<ResultSection>, extra: List<ResultSection>): List<ResultSection> {
+    if (extra.isEmpty()) return base
+    if (base.any { section -> section.kind in BrowseKinds }) return base
+    val baseKinds = base.mapTo(HashSet()) { section -> section.kind }
+    // A tagged contact or file is found among the matches by its tag; its provider's row would repeat it.
+    val baseIds = base.flatMapTo(HashSet()) { section -> section.results.map(LauncherResult::id) }
+    val added = extra
+        .filterNot { section -> section.kind == ResultSectionKind.Answer && ResultSectionKind.Answer in baseKinds }
+        .map { section -> section.copy(results = section.results.filterNot { row -> row.id in baseIds }) }
+        .filter { section -> section.results.isNotEmpty() }
+    // Stable, so two sections of one kind keep base first.
+    return (base + added).sortedBy { section -> section.kind.ordinal }
+}

@@ -145,7 +145,6 @@
     <string name="settings_clear_usage_confirm">Clear</string>
 
     <!-- Home layout -->
-    <string name="settings_section_home_layout">Home layout</string>
     <string name="settings_home_columns">Columns</string>
     <string name="settings_home_rows">Rows</string>
     <string name="settings_home_icon_size">Icon size</string>
@@ -170,12 +169,12 @@
     <string name="settings_subtitle_appearance">Theme, type, icon shape</string>
     <string name="settings_subtitle_home_screen">Grid, labels, folders</string>
     <string name="settings_subtitle_search">Sources, ranking, web</string>
+    <string name="settings_subtitle_tags">Search chips, favourites, tagged items</string>
     <string name="settings_subtitle_gestures">Swipe and double tap</string>
     <string name="settings_subtitle_notifications">Badges and media</string>
     <string name="settings_notifications_new">%1$d NEW</string>
     <string name="settings_subtitle_backup">Save or restore a copy</string>
     <string name="settings_subtitle_about">Version and reset</string>
-    <string name="settings_subtitle_home_grid">Columns and rows on each page</string>
     <string name="settings_subtitle_app_labels">Names under the icons on Home</string>
     <string name="settings_subtitle_icon_shape">The mask every app icon is cut to</string>
     <string name="settings_search_placeholder">Search settings</string>
@@ -186,6 +185,15 @@
     <string name="settings_appearance_accent">Accent</string>
     <string name="settings_themed_icons_v2">Monochrome icons</string>
     <string name="settings_themed_icons_description_v2">One-tone icons where the app offers them</string>
+    <string name="settings_force_themed_icons">Themed icons for every app</string>
+    <string name="settings_force_themed_icons_description">Makes a one-tone icon from an app\'s own when it has none</string>
+    <string name="settings_force_themed_icons_needs_monochrome">Turn on monochrome icons to use it</string>
+    <string name="settings_live_icons">Live clock and calendar</string>
+    <string name="settings_live_icons_description">The clock app shows the time, the calendar app today\'s date</string>
+    <string name="settings_legacy_icon_inset">Icon padding</string>
+    <string name="settings_legacy_icon_inset_description">Older icons on a white plate</string>
+    <string name="settings_search_opens_keyboard">Keyboard opens with Search</string>
+    <string name="settings_search_opens_keyboard_description">When off, tap the search field to type</string>
     <string name="settings_font_space_grotesk">Space Grotesk</string>
     <string name="settings_font_geist">Geist</string>
     <string name="settings_value_scale">%1$s×</string>
@@ -196,8 +204,6 @@
     <string name="settings_widgets_summary_none">No widgets yet</string>
     <string name="settings_home_preview_page">Page %1$d of %2$d</string>
     <string name="settings_home_preview_description">Clock on top, your tiles in the middle and search under your thumb.</string>
-    <string name="settings_home_grid">Grid</string>
-    <string name="settings_home_grid_value">%1$d × %2$d</string>
     <string name="settings_home_app_labels">App labels</string>
     <string name="settings_palettes_section">Palettes</string>
 </resources>

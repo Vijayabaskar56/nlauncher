@@ -10,6 +10,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class DataStoreSettingsRepositoryTest {
@@ -67,5 +68,37 @@ class DataStoreSettingsRepositoryTest {
 
         assertEquals(1, seen.size)
         job.cancel()
+    }
+
+    @Test
+    fun everyWriteReportsTheWidgetListBeforeAndAfter() = runTest {
+        val reports = mutableListOf<Pair<List<Int>, List<Int>>>()
+        val repository = DataStoreSettingsRepository(
+            createSettingsDataStore(scope = backgroundScope, produceFile = { file }),
+            onWidgetsWritten = { before, after ->
+                reports += before.map { widget -> widget.appWidgetId } to after.map { widget -> widget.appWidgetId }
+            },
+        )
+        val widget = PlacedWidget(appWidgetId = 7, provider = "search/.Widget", page = 0, x = 0, y = 3, spanX = 4, spanY = 1)
+        repository.update { current -> current.copy(home = current.home.copy(widgets = listOf(widget))) }
+        // A duplicate id is dropped by sanitizing, which the report shows too.
+        repository.update { current -> current.copy(home = current.home.copy(widgets = current.home.widgets + widget.copy(x = 1))) }
+        repository.update { current -> current.copy(home = current.home.copy(widgets = emptyList())) }
+
+        assertEquals(listOf(emptyList<Int>() to listOf(7), listOf(7) to listOf(7), listOf(7) to emptyList()), reports)
+    }
+
+    @Test
+    fun aStoredFileWithOldSnapshotsIsWrittenAgainWithoutThemOnFirstRead() = runTest {
+        file.writeText(
+            """{"favoriteResults":["1:contact:k1"],"savedResults":{"1:contact:k1":{"title":"Ada","subtitle":"+44 20 7946 0102","uri":"content://contacts/k1"}}}""",
+        )
+
+        val read = repository().settings.first()
+
+        assertEquals(mapOf("1:contact:k1" to SavedResult(title = "Ada")), read.savedResults)
+        val stored = file.readText()
+        assertFalse("the number is still on disk", "7946" in stored)
+        assertFalse("the contact URI is still on disk", "content://contacts" in stored)
     }
 }

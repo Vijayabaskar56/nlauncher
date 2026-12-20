@@ -1,6 +1,18 @@
 # Hand-written baseline profile: AOT-compile the launcher's start-up, Home, Search and list paths
-# in minified builds (release and staging). Kept as class rules so the hot framework calls each
-# class makes are compiled with them. Regenerate with a Macrobenchmark later if one is added.
+# in minified builds (release and staging). Regenerate with a Macrobenchmark later if one is added.
+#
+# Class rules (L...;) only load classes at start-up; they compile no method. The method rules
+# mark every method of the code Search typing and Home run as hot, so ART compiles it from the
+# first profile-guided compile instead of waiting for the JIT to find it.
+HPLcom/vijayabaskar/nlauncher/ui/*;->**(**)**
+HPLcom/vijayabaskar/nlauncher/ui/components/*;->**(**)**
+HPLcom/vijayabaskar/nlauncher/ui/home/**;->**(**)**
+HPLcom/vijayabaskar/nlauncher/theme/*;->**(**)**
+HPLcom/vijayabaskar/nlauncher/search/*;->**(**)**
+HPLcom/vijayabaskar/nlauncher/commands/*;->**(**)**
+HPLcom/vijayabaskar/nlauncher/icons/*;->**(**)**
+HPLcom/vijayabaskar/nlauncher/apps/*;->**(**)**
+HPLcom/vijayabaskar/nlauncher/localsearch/*;->**(**)**
 Lcom/vijayabaskar/nlauncher/LauncherApplication;
 Lcom/vijayabaskar/nlauncher/LauncherActivity;
 Lcom/vijayabaskar/nlauncher/ui/LauncherViewModel;

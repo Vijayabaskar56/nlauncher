@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Merged only into the unit-test manifest that Robolectric loads; the debug app keeps HotSwan.
+  HotSwan starts through androidx.startup and, once running, sends debug code through its
+  interpreter, which returns wrong values under Robolectric. Unit tests run the compiled code.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application>
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            tools:node="merge">
+            <meta-data
+                android:name="com.skydoves.compose.hotswan.interpreter.runtime.HotSwanV2Initializer"
+                tools:node="remove" />
+        </provider>
+    </application>
+</manifest>

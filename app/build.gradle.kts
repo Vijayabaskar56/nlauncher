@@ -58,7 +58,16 @@ android {
 }
 
 roborazzi {
-    outputDir.set(layout.projectDirectory.dir("build/outputs/roborazzi"))
+    // Baselines are committed with the tests so the normal unit test gate can verify them.
+    outputDir.set(layout.projectDirectory.dir("src/test/screenshots"))
+}
+
+// Plain JVM test runs verify recorded screenshots. Roborazzi's record/compare tasks replace these
+// properties while they run, so `recordRoborazziDebug` still records.
+tasks.withType<Test>().configureEach {
+    // All screenshot tests render in this worker; the default 512m heap runs out of memory.
+    maxHeapSize = "2g"
+    systemProperty("roborazzi.test.verify", "true")
 }
 
 hotSwanCompiler {
@@ -68,12 +77,25 @@ hotSwanCompiler {
     // HotSwan runs debug code through its interpreter so an edit can be swapped in live. Search
     // runs on every keystroke and icon drawing on every app, and interpreted they took over a
     // second per search and fifteen to draw a phone's icons. Commands parse the query on every
-    // keystroke too. They stay compiled; an edit under search/, icons/ or commands/ needs
+    // keystroke too, the contacts, calendar and files sources read and rank on every one, and
+    // online/ parses responses on every debounced keystroke. They stay compiled; an edit under
+    // search/, icons/, commands/, localsearch/, contacts/, calendar/, files/, online/ or weather/ needs
     // `hotswan run` instead of a reload.
     exclude(
         "com.vijayabaskar.nlauncher.search.*",
         "com.vijayabaskar.nlauncher.icons.*",
         "com.vijayabaskar.nlauncher.commands.*",
+        "com.vijayabaskar.nlauncher.online.*",
+        "com.vijayabaskar.nlauncher.online.http.*",
+        "com.vijayabaskar.nlauncher.online.rates.*",
+        "com.vijayabaskar.nlauncher.online.website.*",
+        "com.vijayabaskar.nlauncher.online.wikipedia.*",
+        "com.vijayabaskar.nlauncher.online.places.*",
+        "com.vijayabaskar.nlauncher.localsearch.*",
+        "com.vijayabaskar.nlauncher.contacts.*",
+        "com.vijayabaskar.nlauncher.calendar.*",
+        "com.vijayabaskar.nlauncher.files.*",
+        "com.vijayabaskar.nlauncher.weather.*",
     )
 }
 

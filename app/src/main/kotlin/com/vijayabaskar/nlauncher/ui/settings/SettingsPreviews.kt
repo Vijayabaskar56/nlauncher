@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
@@ -83,7 +85,7 @@ private fun PaletteEditorPreview(mode: ThemeMode, palette: CustomPalette) {
     NLauncherTheme(settings.theme) {
         PreviewPage {
             Column {
-                SettingsTopBar(title = palette.name, onBack = {})
+                SettingsPageHeader(title = palette.name, onBack = {}, modifier = Modifier.padding(horizontal = V2Spacing.pageMargin))
                 PaletteEditorPage(
                     palette = palette,
                     isInUse = settings.theme.darkPaletteId == palette.id,
@@ -153,7 +155,7 @@ private fun HiddenAppsPreview(mode: ThemeMode, labels: List<String>) {
     NLauncherTheme(settings.theme) {
         PreviewPage {
             Column {
-                SettingsTopBar(title = stringResource(R.string.hidden_apps_title), onBack = {})
+                SettingsPageHeader(title = stringResource(R.string.hidden_apps_title), onBack = {}, modifier = Modifier.padding(horizontal = V2Spacing.pageMargin))
                 HiddenAppsList(
                     items = labels,
                     key = { label -> label },

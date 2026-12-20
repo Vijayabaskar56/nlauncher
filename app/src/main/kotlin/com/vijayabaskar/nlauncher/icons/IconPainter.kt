@@ -1,7 +1,5 @@
 package com.vijayabaskar.nlauncher.icons
 
-import android.content.pm.PackageManager
-import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
@@ -12,12 +10,10 @@ import android.graphics.PorterDuffColorFilter
 import android.graphics.PorterDuffXfermode
 import android.graphics.Shader
 import android.graphics.drawable.AdaptiveIconDrawable
-import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
 import android.os.Build
-import android.os.UserHandle
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
@@ -25,6 +21,7 @@ import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
+import com.vijayabaskar.nlauncher.settings.IconSettings
 import com.vijayabaskar.nlauncher.settings.IconShape
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -37,6 +34,7 @@ private const val THEMED_GLYPH_LAYER_INSET = 0.28f
 
 /** Android's own launcher puts legacy icons on white, the background they were designed against. */
 private const val LEGACY_PLATE_ARGB = Color.WHITE
+private const val PERCENT = 100f
 
 /** An icon ready to draw: either the two layers of an adaptive icon or a single legacy drawable. */
 internal sealed interface IconArt {
@@ -111,18 +109,22 @@ internal object IconPainter {
         return bitmap
     }
 
-    /** [bitmap] with the work-profile badge [user] calls for, as the system draws it. */
-    fun badged(bitmap: Bitmap, user: UserHandle, packageManager: PackageManager, resources: Resources): Bitmap {
-        val badged = packageManager.getUserBadgedIcon(BitmapDrawable(resources, bitmap), user)
-        val sizePx = bitmap.width
-        val output = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-        badged.setBounds(0, 0, sizePx, sizePx)
-        badged.draw(Canvas(output))
-        return output
-    }
+    fun plate(foreground: Drawable, style: IconStyle): IconArt.Adaptive = plate(foreground, style.themedBackgroundArgb)
 
-    private fun plate(foreground: Drawable, style: IconStyle): IconArt =
-        IconArt.Adaptive(AdaptiveIconDrawable(ColorDrawable(style.themedBackgroundArgb), foreground))
+    fun plate(foreground: Drawable, plateArgb: Int): IconArt.Adaptive =
+        IconArt.Adaptive(AdaptiveIconDrawable(ColorDrawable(plateArgb), foreground))
+
+    /**
+     * An app's own legacy icon on a white plate of the icon's shape, like Android's own launcher
+     * draws one: fitted inside the largest square the shape holds, less [insetPercent] of it. With
+     * [IconShape.System] the plate takes the device's mask, which may be a circle, so the icon is
+     * fitted as for a circle.
+     */
+    fun legacyOnPlate(drawable: Drawable, shape: IconShape, insetPercent: Int): IconArt.Adaptive {
+        val fitShape = if (shape == IconShape.System) IconShape.Circle else shape
+        val visibleShare = inscribedSquareFraction(fitShape) * (1f - insetPercent.coerceIn(0, IconSettings.MAX_LEGACY_ICON_INSET) / PERCENT)
+        return plate(FittedDrawable(drawable, visibleShare / ADAPTIVE_LAYER_SIDE), LEGACY_PLATE_ARGB)
+    }
 
     // A colour filter rather than setTint: some drawables, such as bitmaps with their own tint
     // mode, ignore tint but every drawable honours a colour filter.

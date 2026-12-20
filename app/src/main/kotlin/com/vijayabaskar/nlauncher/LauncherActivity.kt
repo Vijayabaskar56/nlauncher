@@ -1,9 +1,25 @@
 package com.vijayabaskar.nlauncher
 
+import com.vijayabaskar.nlauncher.calendar.CalendarSource
+import com.vijayabaskar.nlauncher.localsearch.ContextPermissionChecker
+import com.vijayabaskar.nlauncher.ui.home.builtin.BuiltinWidgetEnvironment
+import com.vijayabaskar.nlauncher.ui.home.builtin.CalendarAgendaSource
+import com.vijayabaskar.nlauncher.ui.home.builtin.FavoritesSource
+import com.vijayabaskar.nlauncher.ui.home.builtin.LocalBuiltinWidgets
+import com.vijayabaskar.nlauncher.ui.home.builtin.addBuiltinWidget
+import com.vijayabaskar.nlauncher.ui.home.builtin.builtinWidgetLabel
+import com.vijayabaskar.nlauncher.ui.SettingRowGlyphs
 import android.content.Intent
+import com.vijayabaskar.nlauncher.pinning.PinRequests
+import com.vijayabaskar.nlauncher.system.LaunchPurpose
+import com.vijayabaskar.nlauncher.system.launchPurpose
+import com.vijayabaskar.nlauncher.ui.home.HomeShortcuts
+import com.vijayabaskar.nlauncher.ui.home.LocalHomeShortcuts
+import com.vijayabaskar.nlauncher.ui.settings.ProfilesUi
 import android.os.Bundle
 import android.os.PowerManager
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.PredictiveBackHandler
@@ -12,7 +28,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -24,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,7 +53,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.IntOffset
+import com.vijayabaskar.nlauncher.apps.ProfileKind
+import com.vijayabaskar.nlauncher.settings.AllAppsLayout
+import com.vijayabaskar.nlauncher.ui.SearchFilterActions
+import com.vijayabaskar.nlauncher.ui.profileTabs
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineStart
 import androidx.lifecycle.lifecycleScope
@@ -50,11 +69,18 @@ import com.vijayabaskar.nlauncher.settings.AppOverride
 import com.vijayabaskar.nlauncher.settings.LauncherSettings
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.NLauncherHomeTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.SystemBarsEffect
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.theme.WallpaperBlurEffect
+import com.vijayabaskar.nlauncher.ui.LocalV2SearchPresence
+import com.vijayabaskar.nlauncher.theme.V2BackdropLayer
+import com.vijayabaskar.nlauncher.theme.backdropBlur
+import com.vijayabaskar.nlauncher.theme.rememberV2BackdropState
+import com.vijayabaskar.nlauncher.theme.LocalV2Backdrop
 import com.vijayabaskar.nlauncher.theme.searchBackdropBlurDp
 import com.vijayabaskar.nlauncher.ui.AllAppsScreenV2
 import com.vijayabaskar.nlauncher.ui.AppCustomizeSheet
@@ -64,28 +90,45 @@ import com.vijayabaskar.nlauncher.ui.LauncherScreen
 import com.vijayabaskar.nlauncher.ui.LauncherViewModel
 import com.vijayabaskar.nlauncher.ui.ResultActionPanel
 import com.vijayabaskar.nlauncher.ui.RowIcons
+import com.vijayabaskar.nlauncher.system.SystemActions
 import com.vijayabaskar.nlauncher.ui.SearchPanel
-import com.vijayabaskar.nlauncher.ui.SearchTagsScreenV2
 import com.vijayabaskar.nlauncher.ui.Surface
 import com.vijayabaskar.nlauncher.ui.V2SearchNavState
 import com.vijayabaskar.nlauncher.ui.V2SearchSurfaceStack
 import com.vijayabaskar.nlauncher.ui.appIsOnHome
+import com.vijayabaskar.nlauncher.ui.resultKey
+import com.vijayabaskar.nlauncher.ui.tags.TagManagerContent
+import com.vijayabaskar.nlauncher.ui.tags.TagManagerScreen
+import com.vijayabaskar.nlauncher.ui.tags.appTagsById
+import com.vijayabaskar.nlauncher.ui.tags.effectiveTags
+import com.vijayabaskar.nlauncher.ui.tags.taggedKeys
+import com.vijayabaskar.nlauncher.ui.tags.isFavorite
+import com.vijayabaskar.nlauncher.ui.tags.kindLabelOf
+import com.vijayabaskar.nlauncher.ui.tags.tagsOf
+import com.vijayabaskar.nlauncher.search.ResultKey
+import com.vijayabaskar.nlauncher.search.ResultKind
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowAction
+import com.vijayabaskar.nlauncher.ui.components.V2SurfaceSpecs
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.gridIconSizeDp
 import com.vijayabaskar.nlauncher.ui.home.HomeIcons
+import com.vijayabaskar.nlauncher.ui.home.HomeNotices
 import com.vijayabaskar.nlauncher.ui.home.HomeScreen
+import com.vijayabaskar.nlauncher.ui.home.HomeSystemBarsEffect
+import com.vijayabaskar.nlauncher.ui.home.rememberWallpaperTone
 import com.vijayabaskar.nlauncher.ui.home.activeGestureActions
 import com.vijayabaskar.nlauncher.ui.settings.HiddenApps
+import com.vijayabaskar.nlauncher.ui.settings.HiddenResult
+import com.vijayabaskar.nlauncher.ui.ResultIcon
 import com.vijayabaskar.nlauncher.ui.settings.SettingsScreen
+import com.vijayabaskar.nlauncher.ui.settings.GestureAppChoices
 import com.vijayabaskar.nlauncher.ui.settings.WidgetPickerSheet
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetAdder
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
 import com.vijayabaskar.nlauncher.widgets.WidgetAdder
 import com.vijayabaskar.nlauncher.widgets.WidgetPlacement
 import com.vijayabaskar.nlauncher.widgets.WidgetHost
-import com.vijayabaskar.nlauncher.widgets.applyingReconciliation
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.filterNotNull
@@ -100,6 +143,8 @@ class LauncherActivity : ComponentActivity() {
     private lateinit var widgetHost: WidgetHost
     private lateinit var widgetAdder: WidgetAdder
     private lateinit var backupController: BackupController
+    private lateinit var pinRequests: PinRequests
+    private val homeNotices = HomeNotices()
 
     /** Guards the swipe coroutine against a Home press or close landing mid-gesture. */
     private var swipeGeneration = 0
@@ -115,18 +160,34 @@ class LauncherActivity : ComponentActivity() {
         val widgetPlacement = WidgetPlacement(
             currentHome = { viewModel.settings.value?.home },
             updateHome = { transform -> viewModel.updateSettings { current -> current.copy(home = transform(current.home)) } },
-            onNoRoom = { Toast.makeText(this, R.string.action_add_to_home_no_room, Toast.LENGTH_SHORT).show() },
+            onNoRoom = { notifyOnHome(R.string.action_add_to_home_no_room) },
         )
         widgetAdder = WidgetAdder(this, widgetHost, widgetPlacement)
         backupController = BackupController(this, viewModel, widgetHost, widgetAdder)
+        pinRequests = PinRequests(
+            activity = this,
+            widgetAdder = widgetAdder,
+            currentHome = widgetPlacement.currentHome,
+            updateHome = widgetPlacement.updateHome,
+            currentPage = { viewModel.homePage },
+            onShortcutPinned = viewModel::refreshShortcuts,
+            notify = ::notifyOnHome,
+        )
         reconcileWidgets()
         widgetHost.onProvidersChanged = { reconcileWidgets() }
+        // A recreated activity has already acted on its intent; only a fresh start reads it.
+        if (savedInstanceState == null) handleStartIntent(intent)
         enableEdgeToEdge()
         setContent {
             // Until the stored settings are read only the wallpaper shows, never the wrong theme.
             val settings = viewModel.settings.collectAsStateWithLifecycle().value ?: return@setContent
-            CompositionLocalProvider(LocalWidgetHost provides widgetHost, LocalWidgetAdder provides widgetAdder) {
+            CompositionLocalProvider(
+                LocalWidgetHost provides widgetHost,
+                LocalWidgetAdder provides widgetAdder,
+            ) {
                 NLauncherTheme(settings.theme) {
+                    // The built-in widgets read the theme's icon style, so they are provided inside it.
+                    CompositionLocalProvider(LocalBuiltinWidgets provides rememberBuiltinWidgets(viewModel, settings)) {
                     SystemBarsEffect()
                     val density = LocalDensity.current
                     val rowIconSizePx = with(density) { LauncherTheme.metrics.rowIconSize.roundToPx() }
@@ -166,39 +227,20 @@ class LauncherActivity : ComponentActivity() {
                         previousSettingsOpen = settingsOpen
                     }
                     LaunchedEffect(viewModel.surface) {
+                        // Springs from wherever the surface is: a tap, Back, or a pull that left it part way.
                         if (viewModel.surface == Surface.Search) {
-                            searchNav.reveal()
-                            if (searchNav.progress.value < 0.999f) {
-                                searchNav.animateTo(
-                                    1f,
-                                    tween(if (disabled) 0 else V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing),
-                                )
-                            }
-                            // Focus and the keyboard wait until the surface has settled.
-                            searchNav.focusReady = true
+                            searchNav.open(animationsDisabled = disabled)
                         } else {
-                            searchNav.focusReady = false
-                            if (searchNav.searchComposed) {
-                                searchNav.animateTo(
-                                    0f,
-                                    tween(if (disabled) 0 else V2Motion.surfaceExitMs, easing = V2Motion.surfaceEasing),
-                                )
-                            }
+                            searchNav.close(animationsDisabled = disabled)
                         }
                     }
                     LaunchedEffect(viewModel.isSettingsOpen) {
                         settingsAtRoot = true
                         if (viewModel.isSettingsOpen) {
                             settingsComposed = true
-                            settingsPresence.animateTo(
-                                1f,
-                                tween(if (disabled) 0 else V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing),
-                            )
+                            settingsPresence.animateTo(1f, V2SurfaceSpecs.enter(disabled))
                         } else {
-                            settingsPresence.animateTo(
-                                0f,
-                                tween(if (disabled) 0 else V2Motion.surfaceExitMs, easing = V2Motion.surfaceEasing),
-                            )
+                            settingsPresence.animateTo(0f, V2SurfaceSpecs.exit(disabled))
                             settingsComposed = false
                         }
                     }
@@ -248,7 +290,11 @@ class LauncherActivity : ComponentActivity() {
                         }
                     }
 
+                    // Everything a pin request's sheet opens over: Home, Search or Settings. It blurs
+                    // and dims while the sheet is up, as a surface does under Search's sheets.
+                    val pinBackdrop = rememberV2BackdropState()
                     Box(modifier = Modifier.fillMaxSize()) {
+                        V2BackdropLayer(state = pinBackdrop, modifier = Modifier.fillMaxSize()) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -264,11 +310,17 @@ class LauncherActivity : ComponentActivity() {
                                 state = searchNav,
                                 fromTop = viewModel.searchFromTop,
                                 modifier = Modifier.fillMaxSize(),
+                                onPullDismiss = viewModel::closeSearch,
                                 home = {
-                                    NLauncherTheme(settings.theme, surface = V2Surface.Launcher) {
+                                    NLauncherHomeTheme(settings.theme, rememberWallpaperTone()) {
+                                        // Search and Settings set the bars for themselves while they show.
+                                        if (viewModel.surface == Surface.Home && !viewModel.isSettingsOpen) {
+                                            HomeSystemBarsEffect()
+                                        }
                                         HomeSurface(
                                             viewModel = viewModel,
                                             settings = settings,
+                                            notices = homeNotices,
                                             onSwipeUpFollow = { progress ->
                                                 if (!swipeCancelled && viewModel.surface == Surface.Home) {
                                                     val generation = swipeGeneration
@@ -303,7 +355,10 @@ class LauncherActivity : ComponentActivity() {
                                 search = {
                                     NLauncherTheme(settings.theme, surface = V2Surface.Launcher) {
                                         if (!viewModel.isSettingsOpen) {
-                                            WallpaperBlurEffect(searchBackdropBlurDp(settings.theme.wallpaperBlurDp))
+                                            WallpaperBlurEffect(
+                                                radiusDp = searchBackdropBlurDp(settings.theme.wallpaperBlurDp),
+                                                presence = LocalV2SearchPresence.current,
+                                            )
                                             SystemBarsEffect()
                                         }
                                         Launcher(viewModel, settings, searchNav)
@@ -338,11 +393,25 @@ class LauncherActivity : ComponentActivity() {
                                         onOpenWallpaper = viewModel::openWallpaper,
                                         onOpenTags = viewModel::openTagsFromSettings,
                                         onAtRootChanged = { atRoot -> settingsAtRoot = atRoot },
+                                        profiles = rememberProfilesUi(viewModel),
+                                        gestureApps = rememberGestureAppChoices(viewModel, settings),
                                     )
+                                }
+                                // Over Settings, which stays composed beneath it, so Back lands on the page it left.
+                                if (viewModel.isTagManagerOverSettings) {
+                                    BackHandler { viewModel.closeTagManagerOverSettings() }
+                                    TagManagerPanel(viewModel, settings, onBack = viewModel::closeTagManagerOverSettings)
                                 }
                             }
                         }
+                        }
+                        CompositionLocalProvider(LocalV2Backdrop provides pinBackdrop) {
+                            NLauncherTheme(settings.theme, surface = V2Surface.Page) {
+                                pinRequests.Sheet()
+                            }
+                        }
                     }
+                }
                 }
             }
         }
@@ -364,17 +433,13 @@ class LauncherActivity : ComponentActivity() {
             } catch (error: Exception) {
                 null
             }?.home?.widgets ?: return@launch
-            val outcome = try {
+            // The reconcile writes its own outcome under its lock; applying it twice is not safe.
+            try {
                 widgetHost.reconcile(stored, widgetAdder.pendingIds)
             } catch (error: CancellationException) {
                 throw error
-            } catch (error: Exception) {
+            } catch (_: Exception) {
                 return@launch
-            }
-            if (!outcome.changesList) return@launch
-            viewModel.updateSettings { current ->
-                val widgets = current.home.widgets.applyingReconciliation(outcome.rebound, outcome.dropped)
-                current.copy(home = current.home.copy(widgets = widgets))
             }
         }
     }
@@ -397,17 +462,57 @@ class LauncherActivity : ComponentActivity() {
         viewModel.refreshShortcuts()
     }
 
-    // Home pressed while the launcher is already in front arrives here, not in onCreate.
+    /**
+     * Says [message] in Home's own pill while Home shows; over Search or Settings, where that pill
+     * is out of sight, in a system toast.
+     */
+    private fun notifyOnHome(@StringRes message: Int) {
+        if (viewModel.surface == Surface.Home && !viewModel.isSettingsOpen) {
+            homeNotices.show(getString(message))
+        } else {
+            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** The tile and pin requests can start the launcher; a plain start opens on Home as before. */
+    private fun handleStartIntent(intent: Intent?) {
+        when (launchPurpose(intent?.action)) {
+            LaunchPurpose.Home -> Unit
+            LaunchPurpose.OpenSearch -> viewModel.openSearch()
+            LaunchPurpose.ConfirmPin -> intent?.let(pinRequests::offer)
+        }
+    }
+
+    // Home pressed while the launcher is already in front arrives here, not in onCreate, and so
+    // do the Search tile and pin requests while the launcher runs.
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        when (launchPurpose(intent.action)) {
+            LaunchPurpose.Home -> onHomeIntent(intent)
+            LaunchPurpose.OpenSearch -> {
+                cancelSwipe()
+                pinRequests.dismiss()
+                viewModel.dismissActions()
+                viewModel.closeSettings()
+                viewModel.openSearch()
+            }
+            LaunchPurpose.ConfirmPin -> pinRequests.offer(intent)
+        }
+    }
+
+    private fun onHomeIntent(intent: Intent) {
         cancelSwipe()
+        pinRequests.dismiss()
         val wasShowingHome = hasWindowFocus() && (intent.flags and Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT) == 0
+        // Only the Home button itself, never an icon launch, and only over bare Home.
+        val homeButtonOnHome = wasShowingHome && intent.hasCategory(Intent.CATEGORY_HOME) && !viewModel.isSettingsOpen &&
+            !pinRequests.isOpen && viewModel.actionTarget == null
         viewModel.clearQuery()
         viewModel.dismissActions()
         viewModel.stopCustomizing()
         viewModel.closeSettings()
         backupController.cancelPending()
-        viewModel.onHomePressed(wasShowingHome)
+        viewModel.onHomePressed(wasShowingHome, homeButtonOnHome)
     }
 
     override fun onStop() {
@@ -460,25 +565,113 @@ private fun rememberIconStyle(settings: LauncherSettings): IconStyle {
         IconStyle(
             settings = settings.icons,
             themedBackgroundArgb = colors.backgroundSecondary.toArgb(),
-            themedForegroundArgb = colors.accent.toArgb(),
+            themedForegroundArgb = colors.text.toArgb(),
         )
     }
 }
 
-/** The hidden apps that are still installed, with what the settings page needs to draw and unhide them. */
+/** The profiles and their lock and pause action, for Settings → Profiles. */
+@Composable
+private fun rememberProfilesUi(viewModel: LauncherViewModel): ProfilesUi {
+    val profiles by viewModel.profiles.collectAsStateWithLifecycle()
+    return remember(profiles, viewModel) { ProfilesUi(profiles = profiles, onSetLocked = viewModel::setProfileLocked) }
+}
+
+/** The apps and shortcuts a gesture can open, for Settings → Gestures. */
+@Composable
+private fun rememberGestureAppChoices(viewModel: LauncherViewModel, settings: LauncherSettings): GestureAppChoices {
+    val apps by viewModel.apps.collectAsStateWithLifecycle()
+    val shortcuts by viewModel.shortcuts.collectAsStateWithLifecycle()
+    val iconStyle = rememberIconStyle(settings)
+    return remember(apps, shortcuts, iconStyle) {
+        GestureAppChoices(
+            apps = apps,
+            shortcuts = shortcuts,
+            loadAppIcon = { app, sizePx -> viewModel.loadIcon(app, sizePx, iconStyle) },
+            cachedAppIcon = { app, sizePx -> viewModel.cachedIcon(app, sizePx, iconStyle) },
+            loadShortcutIcon = viewModel::loadShortcutIcon,
+            cachedShortcutIcon = viewModel::cachedShortcutIcon,
+        )
+    }
+}
+
+/** What the user hid that is still there, with what the settings page needs to draw and unhide it. */
 @Composable
 private fun rememberHiddenApps(viewModel: LauncherViewModel, settings: LauncherSettings): HiddenApps {
     val allApps by viewModel.allApps.collectAsStateWithLifecycle()
+    val lookup by viewModel.markedResults.collectAsStateWithLifecycle()
     val iconStyle = rememberIconStyle(settings)
-    return remember(allApps, settings.hiddenApps, iconStyle) {
+    val resources = LocalContext.current.resources
+    val rowIcons = remember(viewModel, iconStyle) {
+        RowIcons(
+            cached = { result, sizePx -> viewModel.cachedRowIcon(result, sizePx, iconStyle) },
+            lastShown = viewModel::lastShownRowIcon,
+            load = { result, sizePx -> viewModel.loadRowIcon(result, sizePx, iconStyle) },
+        )
+    }
+    return remember(allApps, settings.hiddenApps, settings.hiddenResults, lookup, iconStyle, rowIcons) {
         HiddenApps(
             apps = allApps.filter { app -> app.id in settings.hiddenApps },
             loadIcon = { app, sizePx -> viewModel.loadIcon(app, sizePx, iconStyle) },
             cachedIcon = { app, sizePx -> viewModel.cachedIcon(app, sizePx, iconStyle) },
-            onUnhide = { app -> viewModel.setHidden(app, isHidden = false) },
+            onUnhide = { app -> viewModel.setHidden(ResultKey(ResultKind.App, app.id), isHidden = false) },
+            others = settings.hiddenResults.mapNotNull { serialized ->
+                val key = ResultKey.parse(serialized) ?: return@mapNotNull null
+                val row = lookup.resolve(serialized)
+                // A contact named only by its number saves no name; it is listed by its kind so it can be unhidden.
+                val label = row?.title ?: lookup.savedTitle(serialized) ?: resources.getString(kindLabelOf(key.kind))
+                HiddenResult(key = key, label = label, result = row)
+            },
+            onUnhideResult = { hidden -> viewModel.setHidden(hidden.key, isHidden = false) },
+            resultIcon = { hidden ->
+                hidden.result?.let { row -> ResultIcon(result = row, size = V2Spacing.leadingPlate, icons = rowIcons, iconStyleKey = iconStyle) }
+            },
         )
     }
 }
+
+/**
+ * What the built-in widgets read: the favourites as rows with their icons, and the calendar. The
+ * favourites are looked up only while a Favourites widget is composed and reads [FavoritesSource.rows].
+ */
+@Composable
+private fun rememberBuiltinWidgets(viewModel: LauncherViewModel, settings: LauncherSettings): BuiltinWidgetEnvironment {
+    val context = LocalContext.current
+    val iconStyle = rememberIconStyle(settings)
+    val currentSettings by rememberUpdatedState(settings)
+    return remember(viewModel, iconStyle, context) {
+        val calendarSource = CalendarSource(context.contentResolver, ContextPermissionChecker(context))
+        val systemActions = SystemActions(context)
+        BuiltinWidgetEnvironment(
+            favorites = FavoritesSource(
+                rows = {
+                    val lookup by viewModel.markedResults.collectAsStateWithLifecycle()
+                    val marks = currentSettings
+                    remember(lookup, marks.favoriteResults, marks.hiddenApps, marks.hiddenResults) {
+                        lookup.resolveAll(marks.favoriteResults).filterNot { row ->
+                            if (row is AppResult) row.app.id in marks.hiddenApps else row.resultKey?.serialized in marks.hiddenResults
+                        }
+                    }
+                },
+                icons = RowIcons(
+                    cached = { result, sizePx -> viewModel.cachedRowIcon(result, sizePx, iconStyle) },
+                    lastShown = viewModel::lastShownRowIcon,
+                    load = { result, sizePx -> viewModel.loadRowIcon(result, sizePx, iconStyle) },
+                ),
+                iconStyleKey = iconStyle,
+                onLaunch = viewModel::launch,
+            ),
+            calendar = CalendarAgendaSource(
+                upcoming = { calendarSource.upcoming(days = CALENDAR_WIDGET_DAYS, limit = CALENDAR_WIDGET_READ_LIMIT) },
+                onOpen = { event -> systemActions.openEvent(event.eventId, event.begin.toEpochMilli(), event.end.toEpochMilli()) },
+            ),
+        )
+    }
+}
+
+/** The calendar widget's week, and enough instances to fill its tallest span after past ones drop. */
+private const val CALENDAR_WIDGET_DAYS = 7L
+private const val CALENDAR_WIDGET_READ_LIMIT = 200
 
 /** The badge for a row: its app's notifications. Shortcuts, settings and commands carry none. */
 private fun Map<NotifyingApp, Int>.countFor(result: LauncherResult): Int {
@@ -490,6 +683,7 @@ private fun Map<NotifyingApp, Int>.countFor(result: LauncherResult): Int {
 private fun HomeSurface(
     viewModel: LauncherViewModel,
     settings: LauncherSettings,
+    notices: HomeNotices,
     onSwipeUpFollow: (Float) -> Unit = {},
     onSwipeUpRelease: (Boolean) -> Unit = {},
 ) {
@@ -521,9 +715,20 @@ private fun HomeSurface(
     val adder = LocalWidgetAdder.current
     val context = LocalContext.current
     val shortcuts by viewModel.shortcuts.collectAsStateWithLifecycle()
+    val pinnedShortcuts by viewModel.homeShortcuts.collectAsStateWithLifecycle()
+    val homeShortcuts = remember(pinnedShortcuts) {
+        HomeShortcuts(
+            byId = pinnedShortcuts,
+            launch = viewModel::launchShortcut,
+            load = viewModel::loadShortcutIcon,
+            cached = viewModel::cachedShortcutIcon,
+        )
+    }
     var pickerPage by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(viewModel.homeResets) { pickerPage = null }
+    val homeBackdrop = rememberV2BackdropState()
 
+    CompositionLocalProvider(LocalHomeShortcuts provides homeShortcuts) {
     HomeScreen(
         home = settings.home,
         apps = apps,
@@ -546,12 +751,12 @@ private fun HomeSurface(
         onHomeChange = { transform -> viewModel.updateSettings { current -> current.copy(home = transform(current.home)) } },
         onAppInfo = { app ->
             if (!viewModel.openAppInfo(app)) {
-                Toast.makeText(context, R.string.action_app_info_failed, Toast.LENGTH_SHORT).show()
+                notices.show(context.getString(R.string.action_app_info_failed))
             }
         },
         onUninstall = { app ->
             if (!viewModel.uninstall(app)) {
-                Toast.makeText(context, R.string.action_uninstall_failed, Toast.LENGTH_SHORT).show()
+                notices.show(context.getString(R.string.action_uninstall_failed))
             }
         },
         loadSystemFlags = viewModel::systemFlags,
@@ -575,12 +780,16 @@ private fun HomeSurface(
         onLaunchShortcut = viewModel::launchShortcut,
         onSwipeUpFollow = onSwipeUpFollow,
         onSwipeUpRelease = onSwipeUpRelease,
+        homeButtonPresses = viewModel.homeButtonPresses,
+        overlayOpen = pickerPage != null,
         backEnabled = !viewModel.isSettingsOpen && viewModel.surface == Surface.Home,
-        modifier = Modifier.fillMaxSize(),
+        notices = notices,
+        modifier = Modifier.fillMaxSize().backdropBlur { homeBackdrop.fraction },
     )
+    }
 
     val addWidgetPage = pickerPage
-    if (addWidgetPage != null && host != null && adder != null) {
+    if (addWidgetPage != null) {
         NLauncherTheme(settings.theme, surface = V2Surface.Page) {
             WidgetPickerSheet(
                 host = host,
@@ -588,11 +797,72 @@ private fun HomeSurface(
                 initialPage = addWidgetPage,
                 onPick = { widget, page ->
                     pickerPage = null
-                    adder.add(widget, page)
+                    adder?.add(widget, page)
+                },
+                onPickBuiltin = { kind, page ->
+                    pickerPage = null
+                    addBuiltinWidget(
+                        kind = kind,
+                        page = page,
+                        updateHome = { transform -> viewModel.updateSettings { current -> current.copy(home = transform(current.home)) } },
+                        onNoRoom = { notices.show(context.getString(R.string.action_add_to_home_no_room)) },
+                        onAlreadyThere = {
+                            val name = context.getString(builtinWidgetLabel(kind))
+                            notices.show(context.getString(R.string.action_add_to_home_already_named, name))
+                        },
+                    )
                 },
                 onDismiss = { pickerPage = null },
+                backdrop = homeBackdrop,
             )
         }
+    }
+}
+
+/**
+ * The tag manager, over Search or over Settings. Back from its list calls [onBack], so it returns to
+ * whichever opened it. It is a settings page: an opaque ground in the app's light or dark theme.
+ */
+@Composable
+private fun TagManagerPanel(viewModel: LauncherViewModel, settings: LauncherSettings, onBack: () -> Unit) {
+    val pickable by viewModel.pickResults.collectAsStateWithLifecycle()
+    val lookup by viewModel.markedResults.collectAsStateWithLifecycle()
+    val pickQuery = viewModel.pickQuery
+    val iconStyle = rememberIconStyle(settings)
+    val iconReloadKey = remember(iconStyle, settings.appOverrides, viewModel.appListGeneration, viewModel.iconDay) {
+        IconReloadKey(
+            style = iconStyle,
+            appOverrides = settings.appOverrides,
+            appListGeneration = viewModel.appListGeneration,
+            iconDay = viewModel.iconDay,
+        )
+    }
+    val rowIcons = remember(viewModel, iconStyle) {
+        RowIcons(
+            cached = { result, sizePx -> viewModel.cachedRowIcon(result, sizePx, iconStyle) },
+            lastShown = viewModel::lastShownRowIcon,
+            load = { result, sizePx -> viewModel.loadRowIcon(result, sizePx, iconStyle) },
+        )
+    }
+    val content = remember(settings.tagList, settings.resultTags, settings.favoriteResults, lookup, pickable, pickQuery) {
+        val tags = settings.effectiveTags()
+        TagManagerContent(
+            tags = tags,
+            itemsByTag = tags.associate { entry -> entry.name to lookup.entries(settings.taggedKeys(entry.name)) },
+            favorites = lookup.entries(settings.favoriteResults),
+            pickable = pickable,
+            pickQuery = pickQuery,
+        )
+    }
+    NLauncherTheme(settings.theme, surface = V2Surface.Page) {
+        TagManagerScreen(
+            content = content,
+            icons = rowIcons,
+            iconStyleKey = iconReloadKey,
+            onEdit = viewModel::updateSettings,
+            onBack = onBack,
+            onPickQueryChange = viewModel::onPickQueryChange,
+        )
     }
 }
 
@@ -602,7 +872,8 @@ private fun Launcher(
     settings: LauncherSettings,
     searchNav: V2SearchNavState,
 ) {
-    val sections by viewModel.sections.collectAsStateWithLifecycle()
+    // Read only in the Search branch below, so new sections recompose that branch, not the panels and sheets.
+    val shownState = viewModel.sections.collectAsStateWithLifecycle()
     val iconStyle = rememberIconStyle(settings)
     val iconReloadKey = remember(iconStyle, settings.appOverrides, viewModel.appListGeneration, viewModel.iconDay) {
         IconReloadKey(
@@ -635,7 +906,7 @@ private fun Launcher(
     val settingsAction = V2OverflowAction(settingsLabel, V2Glyphs.Settings) { viewModel.openSettings() }
     val allAppsAction = V2OverflowAction(allAppsLabel, V2Glyphs.Grid) { viewModel.openAllApps() }
     val wallpaperAction = V2OverflowAction(wallpaperLabel, V2Glyphs.Gallery) { viewModel.openWallpaper() }
-    val hiddenAppsAction = V2OverflowAction(hiddenAppsLabel, V2Glyphs.Labels) {
+    val hiddenAppsAction = V2OverflowAction(hiddenAppsLabel, SettingRowGlyphs.Hidden) {
         viewModel.openSettings(LauncherSettingsSection.Apps)
     }
     val tagsAction = V2OverflowAction(tagsLabel, V2Glyphs.Tag) { viewModel.openTags() }
@@ -659,7 +930,7 @@ private fun Launcher(
                 scope.launch { viewModel.closeSearchPanel() }
                 scope.launch {
                     if (disabled) panelBack.snapTo(0f)
-                    else panelBack.animateTo(0f, tween(V2Motion.surfaceExitMs, easing = V2Motion.surfaceEasing))
+                    else panelBack.animateTo(0f, V2SurfaceSpecs.exit(animationsDisabled = false))
                 }
             } else {
                 scope.launch {
@@ -685,16 +956,12 @@ private fun Launcher(
             modifier = Modifier.fillMaxSize(),
             transitionSpec = {
                 val forward = panelDepth(targetState) >= panelDepth(initialState)
-                val enterSpec = tween<Float>(if (disabled) 0 else V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing)
-                val exitSpec = tween<Float>(if (disabled) 0 else V2Motion.surfaceExitMs, easing = V2Motion.surfaceEasing)
-                val enterSlide = tween<IntOffset>(if (disabled) 0 else V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing)
-                val exitSlide = tween<IntOffset>(if (disabled) 0 else V2Motion.surfaceExitMs, easing = V2Motion.surfaceEasing)
-                val enter = fadeIn(enterSpec) +
-                    slideInVertically(enterSlide) { height ->
+                val enter = fadeIn(V2SurfaceSpecs.enter(disabled)) +
+                    slideInVertically(V2SurfaceSpecs.slide(disabled)) { height ->
                         if (disabled) 0 else if (forward) height / 12 else -height / 14
                     }
-                val exit = fadeOut(exitSpec) +
-                    slideOutVertically(exitSlide) { height ->
+                val exit = fadeOut(V2SurfaceSpecs.exit(disabled)) +
+                    slideOutVertically(V2SurfaceSpecs.slide(disabled)) { height ->
                         if (disabled) 0 else if (forward) -height / 16 else height / 12
                     }
                 enter togetherWith exit
@@ -702,9 +969,36 @@ private fun Launcher(
             label = "searchPanel",
         ) { panel ->
             when (panel) {
-                SearchPanel.Search -> LauncherScreen(
+                SearchPanel.Search -> {
+                    val tagShelf by viewModel.tagShelf.collectAsStateWithLifecycle()
+                    val shown = shownState.value
+                    val profiles by viewModel.profiles.collectAsStateWithLifecycle()
+                    val searchProfileTabs = remember(profiles, settings.profilesHiddenFromSearch) {
+                        profileTabs(profiles, settings.profilesHiddenFromSearch)
+                    }
+                    val refused = stringResource(R.string.profiles_refused)
+                    val context = LocalContext.current
+                    val unlockProfile: (ProfileKind) -> Unit = remember(profiles, viewModel, refused) {
+                        { kind ->
+                            profiles.orEmpty().firstOrNull { profile -> profile.kind == kind && profile.isLocked }?.let { profile ->
+                                viewModel.setProfileLocked(profile, locked = false) {
+                                    Toast.makeText(context, refused, Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        }
+                    }
+                    val filterActions = remember(viewModel) {
+                        SearchFilterActions(
+                            onToggle = viewModel::toggleFilter,
+                            onToggleOnline = viewModel::toggleOnlineFilter,
+                            onShowHidden = viewModel::setHiddenShown,
+                            onReset = viewModel::resetFilters,
+                        )
+                    }
+                    LauncherScreen(
                     query = viewModel.query,
-                    sections = sections,
+                    sections = shown.sections,
+                    sectionsQuery = shown.query,
                     onQueryChange = viewModel::onQueryChange,
                     onLaunch = launch,
                     icons = rowIcons,
@@ -717,11 +1011,27 @@ private fun Launcher(
                     onOpenWallpaper = viewModel::openWallpaper,
                     onOpenHiddenApps = { viewModel.openSettings(LauncherSettingsSection.Apps) },
                     onOpenTags = viewModel::openTags,
-                    focusReady = searchNav.focusReady,
+                    focusReady = searchNav.focusReady && !viewModel.searchKeyboardHidden && settings.searchOpensKeyboard,
+                    tagShelf = tagShelf,
+                    onManageTags = viewModel::openTags,
+                    onDismissAccessRow = { viewModel.updateSettings { current -> current.copy(searchAccessRow = false) } },
+                    filters = viewModel.searchFilters,
+                    filterActions = filterActions,
+                    onlineAvailable = settings.onlineResults,
+                    appsLayout = settings.allAppsLayout,
+                    gridColumns = settings.appGridColumns,
+                    onToggleAppsLayout = {
+                        viewModel.updateSettings { current ->
+                            current.copy(allAppsLayout = if (current.allAppsLayout == AllAppsLayout.Grid) AllAppsLayout.List else AllAppsLayout.Grid)
+                        }
+                    },
+                    profileTabs = searchProfileTabs,
+                    onUnlockProfile = unlockProfile,
                 )
+                }
                 SearchPanel.AllApps -> {
                     val apps by viewModel.apps.collectAsStateWithLifecycle()
-                    val appTags = settings.appTags
+                    val appTags = remember(settings.resultTags) { settings.appTagsById() }
                     val tags = remember(appTags) {
                         appTags.values.flatten().distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
                     }
@@ -742,49 +1052,19 @@ private fun Launcher(
                         overflowActions = allAppsOverflowActions,
                     )
                 }
-                SearchPanel.Tags -> {
-                    val apps by viewModel.apps.collectAsStateWithLifecycle()
-                    val appTags = settings.appTags
-                    val favorites = remember(settings.favoriteApps, apps) {
-                        settings.favoriteApps.mapNotNull { id -> apps.firstOrNull { app -> app.id == id } }.map(::AppResult)
-                    }
-                    val tagApps = remember(appTags, apps) {
-                        val tagOrder = appTags.values.flatten().distinct().sortedWith(String.CASE_INSENSITIVE_ORDER)
-                        tagOrder.associateWith { tag ->
-                            apps.filter { app -> appTags[app.id].orEmpty().any { value -> value.equals(tag, ignoreCase = true) } }.map(::AppResult)
-                        }
-                    }
-                    SearchTagsScreenV2(
-                        favorites = favorites,
-                        tagApps = tagApps,
-                        icons = rowIcons,
-                        iconStyleKey = iconReloadKey,
-                        badgeCount = badgeCount,
-                        onLaunch = launch,
-                        onEditTags = {},
-                        onOpenSettings = { viewModel.openSettings() },
-                        onOpenSearch = viewModel::closeSearchPanel,
-                        showEditTags = false,
-                        focusReady = searchNav.focusReady,
-                        query = viewModel.query,
-                        onQueryChange = { typed ->
-                            viewModel.onQueryChange(typed)
-                            if (typed.isNotEmpty()) viewModel.closeSearchPanel()
-                        },
-                        overflowActions = searchOverflowActions,
-                    )
-                }
+                SearchPanel.Tags -> TagManagerPanel(viewModel, settings, onBack = viewModel::closeSearchPanel)
             }
         }
     }
 
     viewModel.actionTarget?.let { target ->
         val targetAppId = (target as? AppResult)?.app?.id
+        val targetKey = target.resultKey?.serialized
         ResultActionPanel(
             result = target,
-            isFavorite = targetAppId in settings.favoriteApps,
+            isFavorite = targetKey != null && settings.isFavorite(targetKey),
             isOnHome = targetAppId != null && appIsOnHome(settings.home, targetAppId),
-            tags = targetAppId?.let { id -> settings.appTags[id] }.orEmpty(),
+            tags = targetKey?.let(settings::tagsOf).orEmpty(),
             loadSystemFlags = viewModel::systemFlags,
             icons = rowIcons,
             iconStyleKey = iconReloadKey,
@@ -793,7 +1073,7 @@ private fun Launcher(
             onAddToHome = viewModel::addToHome,
             onSaveTags = viewModel::setTags,
             onCustomize = viewModel::startCustomizing,
-            onHide = { app -> viewModel.setHidden(app, isHidden = true) },
+            onHide = { result -> viewModel.setHidden(result, isHidden = true) },
             onAppInfo = viewModel::openAppInfo,
             onUninstall = viewModel::uninstall,
             onDismiss = viewModel::dismissActions,

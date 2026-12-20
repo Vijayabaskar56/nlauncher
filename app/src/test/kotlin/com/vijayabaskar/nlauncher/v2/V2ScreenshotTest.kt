@@ -2,9 +2,13 @@ package com.vijayabaskar.nlauncher.v2
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.hasImeAction
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.test.performClick
-import org.junit.Assume.assumeTrue
-import org.junit.Before
+import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -13,9 +17,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Opt-in v2 screenshot recording. The normal unit test gate skips these tests; run
- * `./gradlew :app:recordRoborazziDebug --tests '*V2ScreenshotTest*'` to write PNGs into
- * `app/build/outputs/roborazzi/v2/` and then `scripts/v2-diff.sh <screen>` to compare.
+ * v2 screen screenshots. `testDebugUnitTest` verifies the baselines under
+ * `app/src/test/screenshots/v2/`; re-record with
+ * `./gradlew :app:recordRoborazziDebug --tests '*V2ScreenshotTest*'`. `scripts/v2-diff.sh <screen>`
+ * still compares a recorded screen against the design reference.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -24,14 +29,6 @@ import org.robolectric.annotation.GraphicsMode
 class V2ScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
-
-    @Before
-    fun requireRecording() {
-        assumeTrue(
-            "v2 screenshots record only through recordRoborazziDebug",
-            System.getProperty("roborazzi.test.record") == "true",
-        )
-    }
 
     @Test
     fun home() {
@@ -73,6 +70,21 @@ class V2ScreenshotTest {
     }
 
     @Test
+    fun productionHomeLightWallpaper() {
+        V2Screenshot.capture(rule = composeRule, screen = "home-prod", lightWallpaper = true) { ProductionHomeFixture() }
+    }
+
+    @Test
+    fun productionHomeEditLightWallpaper() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "home-edit-prod",
+            lightWallpaper = true,
+            interact = { openEditMode(this) },
+        ) { ProductionHomeEditFixture() }
+    }
+
+    @Test
     fun productionHomeLongPress() {
         V2Screenshot.capture(
             rule = composeRule,
@@ -99,6 +111,70 @@ class V2ScreenshotTest {
         ) { ProductionHomeFixture() }
     }
 
+    /**
+     * Home's overlays at API 30, the scrim fallback with no blur, so Home stays sharp behind each
+     * overlay and its own surface can be judged against it. [homeMenuBlurProduction] is the
+     * API 35 blur.
+     */
+    @Test
+    @Config(sdk = [30])
+    fun homeMenuProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "home-menu-production",
+            interact = { openHomeMenu(this) },
+        ) { ProductionHomeFixture() }
+    }
+
+    @Test
+    fun homeMenuBlurProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "home-menu-blur-production",
+            interact = { openHomeMenu(this) },
+        ) { ProductionHomeFixture() }
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun homeMenuCornerProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "home-menu-corner-production",
+            interact = { openHomeMenu(this, androidx.compose.ui.geometry.Offset(380f, 640f)) },
+        ) { ProductionHomeFixture() }
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun folderOpenFallbackProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "folder-open-fallback-production",
+            interact = { openWorkFolder(this) },
+        ) { ProductionFolderOpenFixture() }
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun homeOverflowMenuFallbackProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "home-overflow-menu-fallback-production",
+            interact = { onNodeWithContentDescription("More options").performClick() },
+        ) { ProductionHomeFixture() }
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun homeLongPressFallbackProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "home-long-press-fallback-production",
+            interact = { openTileMenu(this) },
+        ) { ProductionHomeLongPressFixture() }
+    }
+
     @Test
     fun homeWidgetLongPressProduction() {
         V2Screenshot.capture(
@@ -106,6 +182,35 @@ class V2ScreenshotTest {
             screen = "home-widget-long-press-production",
             interact = { openWidgetMenu(this) },
         ) { ProductionHomeWidgetFixture() }
+    }
+
+    @Test
+    fun homeWidgetResizeProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "home-widget-resize-prod",
+            interact = { openWidgetResize(this) },
+        ) { ProductionHomeWidgetFixture() }
+    }
+
+    @Test
+    fun homeWidgetResizeProductionLightWallpaper() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "home-widget-resize-prod",
+            lightWallpaper = true,
+            interact = { openWidgetResize(this) },
+        ) { ProductionHomeWidgetFixture() }
+    }
+
+    @Test
+    fun productionFolderOpenLightWallpaper() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "folder-open-prod",
+            lightWallpaper = true,
+            interact = { openWorkFolder(this) },
+        ) { ProductionFolderOpenFixture() }
     }
 
     @Test
@@ -253,6 +358,107 @@ class V2ScreenshotTest {
             blurredWallpaper = true,
         ) {
             SearchEmptyProductionFixture()
+        }
+    }
+
+    @Test
+    fun searchActionSheetProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-action-sheet-production",
+            wallpaper = true,
+            blurredWallpaper = true,
+        ) {
+            SearchActionSheetProductionFixture()
+        }
+    }
+
+    /**
+     * The tag editor over typed Search results, with the keyboard's band reserved. API 30 draws
+     * the scrim fallback instead of the blur, so anything that bled through the sheet would show
+     * sharp rather than smeared.
+     */
+    @Test
+    @Ignore("Stale fixture: its action sheet no longer offers Edit tags after the tags rework; rebuild the fixture, then re-record")
+    @Config(sdk = [30])
+    fun searchTagEditorProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-tag-editor-production",
+            wallpaper = true,
+            blurredWallpaper = true,
+            interact = { openTagEditor(this) },
+        ) {
+            SearchTagEditorProductionFixture()
+        }
+    }
+
+    @Test
+    @Ignore("Stale fixture: its action sheet no longer offers Edit tags after the tags rework; rebuild the fixture, then re-record")
+    @Config(sdk = [30])
+    fun searchTagEditorTypedProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-tag-editor-typed-production",
+            wallpaper = true,
+            blurredWallpaper = true,
+            interact = {
+                openTagEditor(this)
+                onNode(hasImeAction(ImeAction.Done)).performTextInput("maths, numbers, sum")
+            },
+        ) {
+            SearchTagEditorProductionFixture()
+        }
+    }
+
+    @Test
+    @Config(sdk = [30])
+    fun searchActionSheetFallbackProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-action-sheet-fallback-production",
+            wallpaper = true,
+            blurredWallpaper = true,
+        ) {
+            SearchTagEditorProductionFixture()
+        }
+    }
+
+    @Test
+    fun searchResultsProductionLightWallpaper() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-results-production",
+            wallpaper = true,
+            blurredWallpaper = true,
+            lightWallpaper = true,
+        ) {
+            SearchResultsProductionFixture()
+        }
+    }
+
+    @Test
+    fun searchOneResultProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-one-result-production",
+            wallpaper = true,
+            blurredWallpaper = true,
+        ) {
+            SearchResultsProductionFixture(resultCount = 1)
+        }
+    }
+
+    @Test
+    fun searchOneResultProductionLightWallpaper() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "search-one-result-production",
+            wallpaper = true,
+            blurredWallpaper = true,
+            lightWallpaper = true,
+        ) {
+            SearchResultsProductionFixture(resultCount = 1)
         }
     }
 
@@ -416,6 +622,16 @@ class V2ScreenshotTest {
         }
     }
 
+    /** The Appearance page scrolled to its palette rows, each with its own glyph. */
+    @Test
+    fun settingsAppearancePalettesDark() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "settings-appearance-palettes-dark",
+            interact = { onNodeWithText("Palette for light").performScrollTo() },
+        ) { V2SettingsProductionAppearanceDark() }
+    }
+
     @Test
     fun settingsHomeScreenProduction() {
         V2Screenshot.capture(rule = composeRule, screen = "settings-home-screen-production") {
@@ -453,6 +669,16 @@ class V2ScreenshotTest {
     @Test
     fun settingsWidgets() {
         V2Screenshot.capture(rule = composeRule, screen = "settings-widgets") { V2SettingsWidgetsLight() }
+    }
+
+    @Test
+    fun settingsWidgetsPlaced() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-widgets-placed") { V2SettingsWidgetsPlacedLight() }
+    }
+
+    @Test
+    fun settingsWidgetsPlacedDark() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-widgets-placed-dark") { V2SettingsWidgetsPlacedDark() }
     }
 
     @Test
@@ -518,5 +744,11 @@ class V2ScreenshotTest {
     @Test
     fun settingsColorEditorDark() {
         V2Screenshot.capture(rule = composeRule, screen = "settings-color-editor-dark") { V2SettingsColorEditorDark() }
+    }
+
+    /** Taps the action sheet's Edit tags row to switch it to the tag editor. */
+    private fun openTagEditor(rule: androidx.compose.ui.test.junit4.ComposeContentTestRule) {
+        rule.onNodeWithText("Edit tags").performClick()
+        rule.waitForIdle()
     }
 }

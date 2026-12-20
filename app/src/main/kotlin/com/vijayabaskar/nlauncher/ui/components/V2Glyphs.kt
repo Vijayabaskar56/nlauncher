@@ -238,6 +238,13 @@ object V2Glyphs {
         moveTo(6f, 18f); lineTo(6f, 18f); moveTo(12f, 18f); lineTo(12f, 18f); moveTo(18f, 18f); lineTo(18f, 18f)
     }
 
+    /** Three stacked dots, each a small stroked ring so it reads at 20 dp, unlike [MoreDots]. */
+    val MoreVertical: ImageVector = v2Glyph("more-vertical") {
+        moveTo(12f, 4.25f); arcToRelative(1.25f, 1.25f, 0f, true, true, 0f, 2.5f); arcToRelative(1.25f, 1.25f, 0f, true, true, 0f, -2.5f)
+        moveTo(12f, 10.75f); arcToRelative(1.25f, 1.25f, 0f, true, true, 0f, 2.5f); arcToRelative(1.25f, 1.25f, 0f, true, true, 0f, -2.5f)
+        moveTo(12f, 17.25f); arcToRelative(1.25f, 1.25f, 0f, true, true, 0f, 2.5f); arcToRelative(1.25f, 1.25f, 0f, true, true, 0f, -2.5f)
+    }
+
     val Globe: ImageVector = v2Glyph("globe") {
         moveTo(12f, 4f); arcToRelative(8f, 8f, 0f, true, true, 0f, 16f); arcToRelative(8f, 8f, 0f, true, true, 0f, -16f)
         moveTo(4f, 12f); lineTo(20f, 12f)
@@ -443,6 +450,11 @@ object V2Glyphs {
         moveTo(9f, 17f); lineTo(15f, 17f); moveTo(10f, 20f); lineTo(14f, 20f)
         moveTo(12f, 3.5f); curveTo(8.4f, 3.5f, 6f, 6.2f, 6f, 9.5f); curveTo(6f, 12f, 7.4f, 13.4f, 8.5f, 14.6f); lineTo(8.5f, 17f); lineTo(15.5f, 17f); lineTo(15.5f, 14.6f)
         curveTo(16.6f, 13.4f, 18f, 12f, 18f, 9.5f); curveTo(18f, 6.2f, 15.6f, 3.5f, 12f, 3.5f); close()
+    }
+
+    val Close: ImageVector = v2Glyph("close") {
+        moveTo(6.5f, 6.5f); lineTo(17.5f, 17.5f)
+        moveTo(17.5f, 6.5f); lineTo(6.5f, 17.5f)
     }
 
     val Plus: ImageVector = v2Glyph("plus") {

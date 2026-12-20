@@ -1,7 +1,6 @@
 package com.vijayabaskar.nlauncher.v2
 
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -28,8 +27,9 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import java.io.File
 
 /**
- * Renders a v2 screen or component sheet at exact DP size and density 1.0 (1 dp = 1 px) and
- * writes it to `app/build/outputs/roborazzi/v2/<screen>.png` when recording is enabled.
+ * Renders a v2 screen or component sheet at exact DP size and density 1.0 (1 dp = 1 px) into
+ * `app/src/test/screenshots/v2/<screen>.png`. `testDebugUnitTest` verifies the committed baseline
+ * there; `recordRoborazziDebug` rewrites it.
  *
  * Tests using it must be annotated `@Config(qualifiers = "w412dp-h915dp-mdpi")` (or the sheet's
  * size) so the test window and density match; [capture] also pins [LocalDensity] to 1.0.
@@ -44,7 +44,7 @@ object V2Screenshot {
     private const val ROOT_TAG = "v2-screenshot-root"
 
     fun outputFile(screen: String): File =
-        File("build/outputs/roborazzi/v2/$screen.png").absoluteFile
+        File("src/test/screenshots/v2/$screen.png").absoluteFile
 
     @Composable
     fun Frame(
@@ -52,10 +52,17 @@ object V2Screenshot {
         heightDp: Int,
         wallpaper: Boolean,
         blurredWallpaper: Boolean = false,
+        lightWallpaper: Boolean = false,
+        mixedWallpaper: MixedWallpaper? = null,
+        density: Float = 1f,
         content: @Composable () -> Unit,
     ) {
-        val wallpaperBitmap = if (wallpaper) rememberWallpaper(widthDp, heightDp, blurredWallpaper) else null
-        CompositionLocalProvider(LocalDensity provides Density(1f, 1f)) {
+        val wallpaperBitmap = if (wallpaper) rememberWallpaper(widthDp, heightDp, blurredWallpaper, lightWallpaper, mixedWallpaper) else null
+        CompositionLocalProvider(
+            LocalDensity provides Density(density, 1f),
+            LocalLightWallpaper provides lightWallpaper,
+            LocalMixedWallpaper provides mixedWallpaper,
+        ) {
             Box(
                 modifier = Modifier
                     .testTag(ROOT_TAG)
@@ -85,6 +92,9 @@ object V2Screenshot {
         heightDp: Int = SCREEN_HEIGHT_DP,
         wallpaper: Boolean = false,
         blurredWallpaper: Boolean = false,
+        lightWallpaper: Boolean = false,
+        mixedWallpaper: MixedWallpaper? = null,
+        density: Float = 1f,
         interact: ComposeContentTestRule.() -> Unit = {},
         settleAfterInteract: Boolean = true,
         content: @Composable () -> Unit,
@@ -95,22 +105,29 @@ object V2Screenshot {
                 heightDp = heightDp,
                 wallpaper = wallpaper,
                 blurredWallpaper = blurredWallpaper,
+                lightWallpaper = lightWallpaper,
+                mixedWallpaper = mixedWallpaper,
+                density = density,
                 content = content,
             )
         }
         rule.waitForIdle()
         rule.interact()
         if (settleAfterInteract) rule.waitForIdle()
-        rule.onNodeWithTag(ROOT_TAG).captureRoboImage(filePath = outputFile(screen).path)
+        rule.onNodeWithTag(ROOT_TAG).captureRoboImage(filePath = outputFile(screen + wallpaperSuffix(lightWallpaper, mixedWallpaper)).path)
+    }
+
+    private fun wallpaperSuffix(light: Boolean, mixed: MixedWallpaper?): String = when {
+        mixed == MixedWallpaper.LightTop -> "-mixed-wallpaper"
+        mixed == MixedWallpaper.DarkTop -> "-mixed-dark-top-wallpaper"
+        light -> "-light-wallpaper"
+        else -> ""
     }
 
     @Composable
-    private fun rememberWallpaper(widthDp: Int, heightDp: Int, blurred: Boolean): ImageBitmap? =
-        remember(widthDp, heightDp, blurred) {
-            val source = Thread.currentThread().contextClassLoader
-                ?.getResourceAsStream("wallpaper.png")
-                ?.use { stream -> BitmapFactory.decodeStream(stream) }
-                ?: return@remember null
+    private fun rememberWallpaper(widthDp: Int, heightDp: Int, blurred: Boolean, light: Boolean, mixed: MixedWallpaper?): ImageBitmap? =
+        remember(widthDp, heightDp, blurred, light, mixed) {
+            val source = fixtureWallpaper(light, mixed) ?: return@remember null
             if (!blurred) {
                 source.asImageBitmap()
             } else {

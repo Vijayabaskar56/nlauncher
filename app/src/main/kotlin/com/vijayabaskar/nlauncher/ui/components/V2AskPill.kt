@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +40,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -92,11 +94,23 @@ fun V2AskPill(
     onOverflowAnchor: (Rect) -> Unit = {},
     onPillClick: (() -> Unit)? = null,
     contentDescription: String? = null,
+    /** The centre dot of the leading mark; Home, which carries no red, passes a grey. */
+    markCentre: Color = LauncherTheme.colors.accent,
     /** When set, the field is a live text input the user can type into. */
     onQueryChange: ((String) -> Unit)? = null,
     onGo: (() -> Unit)? = null,
     fieldModifier: Modifier = Modifier,
     enterContentDescription: String? = null,
+    /**
+     * The Search surfaces' denser pill: lower, with less inset, and the overflow drawn as a plain
+     * glyph button in every mode rather than a filled circle while resting.
+     */
+    compact: Boolean = false,
+    /**
+     * Glyph buttons drawn before ⋯ while nothing is typed, such as Search's eye and filter button;
+     * they get the tint the pill's own glyphs use in this mode.
+     */
+    trailingActions: (@Composable (tint: Color) -> Unit)? = null,
 ) {
     val colors = LauncherTheme.colors
     val shapes = LauncherTheme.shapes
@@ -120,8 +134,9 @@ fun V2AskPill(
         }
     }
     val borderStroke = remember(density) { Stroke(width = with(density) { 1.dp.toPx() }) }
+    val contentStart = if (compact) V2Spacing.askPillCompactPaddingStart else 22.dp
     var pillModifier = modifier
-        .height(V2Spacing.askPillHeight)
+        .height(if (compact) V2Spacing.askPillCompactHeight else V2Spacing.askPillHeight)
         .clip(shape)
         .drawBehind {
             val fraction = modeFraction.value.coerceIn(0f, 1f)
@@ -191,50 +206,20 @@ fun V2AskPill(
             )
         }
         Row(
-            modifier = Modifier.fillMaxSize().padding(start = 22.dp, end = 6.dp),
+            modifier = Modifier.fillMaxSize().padding(start = contentStart, end = if (compact) 2.dp else 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) V2Spacing.askPillCompactContentGap else 14.dp),
         ) {
             Spacer(Modifier.size(V2Spacing.markSize))
             if (onQueryChange != null) {
-                val textStyle = (if (mode == V2AskPillMode.Typing) typography.queryActive else typography.query)
-                    .copy(color = colors.onInverse)
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
+                AskPillField(
+                    query = query,
+                    typing = mode == V2AskPillMode.Typing,
+                    placeholder = placeholder,
+                    modeFraction = modeFraction,
+                    onQueryChange = onQueryChange,
+                    onGo = onGo,
                     modifier = Modifier.weight(1f).then(fieldModifier),
-                    singleLine = true,
-                    textStyle = textStyle,
-                    cursorBrush = SolidColor(colors.accent),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                    keyboardActions = KeyboardActions(onGo = { onGo?.invoke() }),
-                    decorationBox = { innerTextField ->
-                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                            if (query.isEmpty()) {
-                                Text(
-                                    text = placeholder,
-                                    style = typography.query,
-                                    color = colors.text2,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier
-                                        .graphicsLayer { alpha = 1f - modeFraction.value }
-                                        .clearAndSetSemantics {},
-                                )
-                                Text(
-                                    text = placeholder,
-                                    style = typography.query,
-                                    color = colors.onInverse2,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier
-                                        .graphicsLayer { alpha = modeFraction.value }
-                                        .clearAndSetSemantics {},
-                                )
-                            }
-                            innerTextField()
-                        }
-                    },
                 )
             } else {
                 Row(
@@ -289,7 +274,13 @@ fun V2AskPill(
                     style = typography.accessory,
                     color = colors.onInverse2,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    // A long title (a site's, a contact's) must leave room for the query and Enter.
+                    modifier = Modifier.widthIn(max = MaxActionLabelWidth),
                 )
+            }
+            if (trailingActions != null && mode != V2AskPillMode.Typing) {
+                trailingActions(if (resting) colors.text else colors.onInverse)
             }
             val trailingShape = shapes.pill
             val showEnterButton = mode == V2AskPillMode.Typing && showEnter
@@ -334,7 +325,7 @@ fun V2AskPill(
                     Box(modifier = enterModifier, contentAlignment = Alignment.Center) {
                         Box(
                             modifier = Modifier
-                                .size(V2Spacing.lens)
+                                .size(if (compact) V2Spacing.leadingPlate else V2Spacing.lens)
                                 .clip(trailingShape)
                                 .background(colors.accent),
                             contentAlignment = Alignment.Center,
@@ -366,14 +357,20 @@ fun V2AskPill(
                         .onGloballyPositioned { coordinates -> onOverflowAnchor(coordinates.boundsInWindow()) }
                     // A 48 dp touch target around the 44 dp trailing circle keeps the glyph centred.
                     Box(modifier = overflowModifier, contentAlignment = Alignment.Center) {
-                        Box(
-                            modifier = Modifier
-                                .size(V2Spacing.lens)
-                                .clip(trailingShape)
-                                .then(if (resting) Modifier.background(colors.inverse) else Modifier),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            V2Icon(V2Glyphs.MoreDots, 22.dp, colors.onInverse)
+                        if (compact) {
+                            // A plain glyph on the pill, the same in every mode, like the field's
+                            // other icon buttons.
+                            V2Icon(V2Glyphs.MoreVertical, V2Spacing.askPillCompactGlyph, if (resting) colors.text else colors.onInverse)
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(V2Spacing.lens)
+                                    .clip(trailingShape)
+                                    .then(if (resting) Modifier.background(colors.inverse) else Modifier),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                V2Icon(V2Glyphs.MoreDots, 22.dp, colors.onInverse)
+                            }
                         }
                     }
                 }
@@ -382,14 +379,71 @@ fun V2AskPill(
         Box(
             modifier = Modifier
                 .align(Alignment.CenterStart)
-                .padding(start = 22.dp)
+                .padding(start = contentStart)
                 .size(V2Spacing.markSize)
                 .clearAndSetSemantics {},
             contentAlignment = Alignment.Center,
         ) {
-            V2AiMark(onInverse = onInverse)
+            V2AiMark(onInverse = onInverse, centre = markCentre)
         }
     }
+}
+
+/**
+ * The pill's live text field. Its own composable so it skips when only the pill's label or Enter
+ * target changes, which happens on every set of results, not only on a keystroke.
+ */
+@Composable
+private fun AskPillField(
+    query: String,
+    typing: Boolean,
+    placeholder: String,
+    modeFraction: Animatable<Float, *>,
+    onQueryChange: (String) -> Unit,
+    onGo: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LauncherTheme.colors
+    val typography = LauncherTheme.typography
+    val textStyle = (if (typing) typography.queryActive else typography.query).copy(color = colors.onInverse)
+    val keyboardActions = remember(onGo) { KeyboardActions(onGo = { onGo?.invoke() }) }
+    BasicTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier = modifier,
+        singleLine = true,
+        textStyle = textStyle,
+        cursorBrush = SolidColor(colors.accent),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+        keyboardActions = keyboardActions,
+        decorationBox = { innerTextField ->
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                if (query.isEmpty()) {
+                    Text(
+                        text = placeholder,
+                        style = typography.query,
+                        color = colors.text2,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .graphicsLayer { alpha = 1f - modeFraction.value }
+                            .clearAndSetSemantics {},
+                    )
+                    Text(
+                        text = placeholder,
+                        style = typography.query,
+                        color = colors.onInverse2,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .graphicsLayer { alpha = modeFraction.value }
+                            .clearAndSetSemantics {},
+                    )
+                }
+                innerTextField()
+            }
+        },
+    )
 }
 
 /** The sample keyboard, 412 x 230, drawn from the v2 keyboard tokens. */
@@ -482,7 +536,7 @@ private fun ModifierKeycap(modifier: Modifier = Modifier, content: @Composable (
     ) { content() }
 }
 
-@Preview(name = "Ask pill / dark", widthDp = 412, heightDp = 240, showBackground = true)
+@Preview(name = "Ask pill / dark", widthDp = 412, heightDp = 460, showBackground = true)
 @Composable
 private fun AskPillPreview() {
     NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
@@ -490,6 +544,9 @@ private fun AskPillPreview() {
             V2AskPill(Modifier.fillMaxWidth(), mode = V2AskPillMode.Resting)
             V2AskPill(Modifier.fillMaxWidth(), mode = V2AskPillMode.Idle)
             V2AskPill(Modifier.fillMaxWidth(), mode = V2AskPillMode.Typing, query = "ch", actionLabel = "Open Chrome")
+            V2AskPill(Modifier.fillMaxWidth(), mode = V2AskPillMode.Resting, compact = true)
+            V2AskPill(Modifier.fillMaxWidth(), mode = V2AskPillMode.Idle, compact = true)
+            V2AskPill(Modifier.fillMaxWidth(), mode = V2AskPillMode.Typing, query = "ch", actionLabel = "Open Chrome", compact = true)
         }
     }
 }
@@ -501,3 +558,5 @@ private fun KeyboardPreview() {
         V2Keyboard()
     }
 }
+
+private val MaxActionLabelWidth = 160.dp

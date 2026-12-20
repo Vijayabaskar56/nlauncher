@@ -53,13 +53,17 @@ import com.vijayabaskar.nlauncher.apps.AppSystemFlags
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.commands.Calculation
 import com.vijayabaskar.nlauncher.commands.Conversion
+import com.vijayabaskar.nlauncher.commands.CurrencyConversion
 import com.vijayabaskar.nlauncher.commands.OpenLink
 import com.vijayabaskar.nlauncher.commands.WebSearch
+import com.vijayabaskar.nlauncher.system.SystemActions
+import com.vijayabaskar.nlauncher.system.placeShareText
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.glass
 import com.vijayabaskar.nlauncher.ui.components.V2BottomSheet
+import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2SheetState
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.rememberV2SheetState
@@ -91,11 +95,11 @@ fun ResultActionPanel(
     icons: RowIcons,
     iconStyleKey: Any?,
     onOpen: (LauncherResult) -> Unit,
-    onSetFavorite: (InstalledApp, Boolean) -> Unit,
+    onSetFavorite: (LauncherResult, Boolean) -> Unit,
     onAddToHome: suspend (InstalledApp) -> AddToHomeOutcome,
-    onSaveTags: (InstalledApp, List<String>) -> Unit,
+    onSaveTags: (LauncherResult, List<String>) -> Unit,
     onCustomize: (InstalledApp) -> Unit,
-    onHide: (InstalledApp) -> Unit,
+    onHide: (LauncherResult) -> Unit,
     onAppInfo: (InstalledApp) -> Boolean,
     onUninstall: (InstalledApp) -> Boolean,
     onDismiss: () -> Unit,
@@ -116,12 +120,16 @@ fun ResultActionPanel(
                 isSystemApp = flags?.isSystemApp ?: true,
                 isUpdatedSystemApp = flags?.isUpdatedSystemApp ?: false,
             )
-            is ShortcutResult -> resultActions(ActionTargetKind.Shortcut, hasOwnerApp = result.app != null)
-            is SettingResult -> resultActions(ActionTargetKind.Setting)
+            is ShortcutResult -> resultActions(ActionTargetKind.Shortcut, isFavorite = isFavorite, hasOwnerApp = result.app != null)
+            is SettingResult -> resultActions(ActionTargetKind.Setting, isFavorite = isFavorite)
             is CommandResult -> when (result.command) {
-                is Calculation, is Conversion -> resultActions(ActionTargetKind.Answer)
+                is Calculation, is Conversion, is CurrencyConversion -> resultActions(ActionTargetKind.Answer)
                 is WebSearch, is OpenLink -> resultActions(ActionTargetKind.Web)
             }
+            is ContactResult -> contactActions(result.contact, isFavorite = isFavorite)
+            is PlaceResult -> placeActions(isFavorite = isFavorite)
+            is QuickActionResult, is AccessResult -> resultActions(ActionTargetKind.QuickAction)
+            is ProviderResult -> resultActions(ActionTargetKind.Found, isFavorite = isFavorite)
         }
     }
     ActionSheet(
@@ -157,11 +165,11 @@ private fun ActionSheet(
     icons: RowIcons,
     iconStyleKey: Any?,
     onOpen: (LauncherResult) -> Unit,
-    onSetFavorite: (InstalledApp, Boolean) -> Unit,
+    onSetFavorite: (LauncherResult, Boolean) -> Unit,
     onAddToHome: suspend (InstalledApp) -> AddToHomeOutcome,
-    onSaveTags: (InstalledApp, List<String>) -> Unit,
+    onSaveTags: (LauncherResult, List<String>) -> Unit,
     onCustomize: (InstalledApp) -> Unit,
-    onHide: (InstalledApp) -> Unit,
+    onHide: (LauncherResult) -> Unit,
     onAppInfo: (InstalledApp) -> Boolean,
     onUninstall: (InstalledApp) -> Boolean,
     onDismiss: () -> Unit,
@@ -190,6 +198,22 @@ private fun ActionSheet(
                 onOpen(result)
                 sheetState.requestClose()
             }
+            ResultAction.Call, ResultAction.Message, ResultAction.Email -> {
+                // Run like the row's own buttons: as a quick action, which is never remembered as a pick.
+                (result as? ContactResult)?.let { contact -> contactQuickActionResult(contact.contact, action) }?.let(onOpen)
+                sheetState.requestClose()
+            }
+            ResultAction.Directions, ResultAction.Share -> {
+                (result as? PlaceResult)?.place?.let { place ->
+                    val actions = SystemActions(context)
+                    if (action == ResultAction.Directions) {
+                        actions.directions(place.name, place.latitude, place.longitude)
+                    } else {
+                        actions.share(placeShareText(place.name, place.latitude, place.longitude))
+                    }
+                }
+                sheetState.requestClose()
+            }
             ResultAction.AddToHome -> {
                 scope.launch {
                     when (app?.let { target -> onAddToHome(target) }) {
@@ -201,7 +225,7 @@ private fun ActionSheet(
                 }
             }
             ResultAction.AddToFavourites, ResultAction.RemoveFromFavourites -> {
-                app?.let { onSetFavorite(it, action == ResultAction.AddToFavourites) }
+                onSetFavorite(result, action == ResultAction.AddToFavourites)
                 slideAway()
             }
             ResultAction.EditTags -> isEditingTags = true
@@ -210,7 +234,7 @@ private fun ActionSheet(
                 sheetState.requestClose()
             }
             ResultAction.Hide -> {
-                app?.let(onHide)
+                onHide(result)
                 slideAway()
             }
             ResultAction.AppInfo -> {
@@ -226,28 +250,27 @@ private fun ActionSheet(
 
     val animationsDisabled = rememberAnimationsDisabled()
     ActionPanelSheet(sheetState = sheetState, title = panelLabel, onDismiss = onDismiss) {
-        val app = (result as? AppResult)?.app
         AnimatedContent(
-            targetState = isEditingTags && app != null,
+            targetState = isEditingTags,
             transitionSpec = {
                 if (animationsDisabled) {
                     fadeIn(tween(0)) togetherWith fadeOut(tween(0))
                 } else {
                     val enter = fadeIn(tween(V2Motion.menuEnterMs, easing = V2Motion.surfaceEasing)) +
-                        slideInVertically(tween(V2Motion.menuEnterMs, easing = V2Motion.surfaceEasing)) { height -> height / 10 }
+                        slideInVertically(V2Motion.contentSlideSpring) { height -> height / 10 }
                     val exit = fadeOut(tween(V2Motion.menuExitMs, easing = V2Motion.surfaceEasing)) +
-                        slideOutVertically(tween(V2Motion.menuExitMs, easing = V2Motion.surfaceEasing)) { height -> height / 14 }
+                        slideOutVertically(V2Motion.contentSlideSpring) { height -> height / 14 }
                     enter togetherWith exit
                 }
             },
             label = "actionPanelBody",
         ) { editingTags ->
-            if (editingTags && app != null) {
+            if (editingTags) {
                 TagEditorContent(
-                    appLabel = app.label,
+                    itemLabel = result.title,
                     initialTags = tags,
                     onSave = { newTags ->
-                        onSaveTags(app, newTags)
+                        onSaveTags(result, newTags)
                         slideAway()
                     },
                     onCancel = { isEditingTags = false },
@@ -272,7 +295,7 @@ private fun ActionSheet(
 private fun LauncherResult.ownerApp(): InstalledApp? = when (this) {
     is AppResult -> app
     is ShortcutResult -> app
-    is SettingResult, is CommandResult -> null
+    is SettingResult, is CommandResult, is ProviderResult, is AccessResult -> null
 }
 
 /**
@@ -401,6 +424,11 @@ private fun ActionRow(action: ResultAction, onClick: () -> Unit) {
 @StringRes
 private fun ResultAction.label(): Int = when (this) {
     ResultAction.Open -> R.string.action_open
+    ResultAction.Call -> R.string.quick_action_call
+    ResultAction.Message -> R.string.quick_action_message
+    ResultAction.Email -> R.string.quick_action_email
+    ResultAction.Directions -> R.string.action_directions
+    ResultAction.Share -> R.string.quick_action_share
     ResultAction.AddToHome -> R.string.home_add_to_home
     ResultAction.Copy -> R.string.action_copy
     ResultAction.AddToFavourites -> R.string.action_add_favourite
@@ -415,6 +443,11 @@ private fun ResultAction.label(): Int = when (this) {
 
 private fun ResultAction.glyph(): ImageVector = when (this) {
     ResultAction.Open -> ActionGlyphs.Open
+    ResultAction.Call -> V2Glyphs.Phone
+    ResultAction.Message -> V2Glyphs.Message
+    ResultAction.Email -> V2Glyphs.Mail
+    ResultAction.Directions -> V2Glyphs.Navigation
+    ResultAction.Share -> V2Glyphs.Send
     ResultAction.AddToHome -> ActionGlyphs.Add
     ResultAction.Copy -> ActionGlyphs.Copy
     ResultAction.AddToFavourites -> ActionGlyphs.Favourite

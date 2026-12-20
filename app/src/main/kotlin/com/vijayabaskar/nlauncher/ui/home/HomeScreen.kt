@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.ui.home
 
+import com.vijayabaskar.nlauncher.ui.SettingRowGlyphs
 import android.content.ComponentName
 import android.os.SystemClock
 import android.os.UserHandle
@@ -34,6 +35,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -60,7 +62,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Spacer
 import com.vijayabaskar.nlauncher.apps.AppShortcut
@@ -68,7 +72,6 @@ import com.vijayabaskar.nlauncher.ui.components.V2AppCircle
 import com.vijayabaskar.nlauncher.ui.components.V2AskPill
 import com.vijayabaskar.nlauncher.ui.components.V2AskPillMode
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
-import com.vijayabaskar.nlauncher.ui.components.V2EditBar
 import com.vijayabaskar.nlauncher.ui.components.V2EditBarAction
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
@@ -80,7 +83,11 @@ import com.vijayabaskar.nlauncher.ui.components.V2Scrim
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.V2HapticType
 import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
+import com.vijayabaskar.nlauncher.theme.LocalV2Backdrop
+import com.vijayabaskar.nlauncher.theme.V2BackdropCover
 import com.vijayabaskar.nlauncher.theme.V2Motion
+import com.vijayabaskar.nlauncher.theme.backdropBlur
+import com.vijayabaskar.nlauncher.theme.rememberV2BackdropState
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -112,15 +119,24 @@ import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.ui.selectionIndication
 import com.vijayabaskar.nlauncher.ui.uninstallAction
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
+import com.vijayabaskar.nlauncher.ui.home.builtin.BuiltinWidgetSnapshots
+import com.vijayabaskar.nlauncher.ui.home.builtin.LocalBuiltinWidgetSnapshots
+import com.vijayabaskar.nlauncher.ui.home.builtin.builtinWidgetLabel
+import com.vijayabaskar.nlauncher.widgets.WidgetLog
+import com.vijayabaskar.nlauncher.widgets.describeCells
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.layout.layout
+import kotlin.math.roundToInt
 
 private const val FolderDragOutPollMs = 16L
 private const val EdgeDwellPollMs = 50L
+private const val MaxPopupShortcuts = 3
 
 private data class PageScrollRequest(val page: Int, val sequence: Int)
 
@@ -175,6 +191,12 @@ fun HomeScreen(
     onLaunchShortcut: (AppShortcut) -> Unit = {},
     onSwipeUpFollow: ((Float) -> Unit)? = null,
     onSwipeUpRelease: ((Boolean) -> Unit)? = null,
+    /** Bumped by each Home button press that found Home already showing; see [HomeGesture.HomeButton]. */
+    homeButtonPresses: Int = 0,
+    /** A sheet the activity draws over Home is open, such as the widget picker. */
+    overlayOpen: Boolean = false,
+    /** Short messages from the activity, such as "Added to Home", shown in the Undo pill's place. */
+    notices: HomeNotices? = null,
 ) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
@@ -185,6 +207,8 @@ fun HomeScreen(
     val dragState = remember { HomeDragState() }
     val widgetHost = LocalWidgetHost.current
     val widgetPlaceholderLabel = stringResource(R.string.home_widget_placeholder)
+    val resources = LocalResources.current
+    val builtinSnapshots = remember { BuiltinWidgetSnapshots() }
     val pageCount = home.pageCount.coerceIn(1, HomeSettings.MAX_PAGES)
     var pendingPageIndex by remember { mutableStateOf<Int?>(null) }
     var pendingPageCommitted by remember { mutableStateOf(false) }
@@ -208,17 +232,20 @@ fun HomeScreen(
     var tileMenuLabel by remember { mutableStateOf("") }
     var widgetMenuId by remember { mutableStateOf<Int?>(null) }
     var widgetMenuLabel by remember { mutableStateOf("") }
-    var widgetMenuSnapshot by remember { mutableStateOf<ImageBitmap?>(null) }
     var widgetMenuVisible by remember { mutableStateOf(false) }
     var tileMenuVisible by remember { mutableStateOf(false) }
-    var tileMenuAnchor by remember { mutableStateOf<Offset?>(null) }
     var menuVisible by remember { mutableStateOf(false) }
     var menuAnchor by remember { mutableStateOf<Offset?>(null) }
     var renderedFolderId by remember { mutableStateOf<String?>(null) }
     val folderMotion = rememberFolderMotionState()
+    // Home's one blurred layer: the folder, the Home menu and the three-dot menu each cover it
+    // by how open they are, and the page column blurs by the strongest of them.
+    val homeBackdrop = rememberV2BackdropState()
     val editMotion = rememberEditMotionState()
     val tileBounds = remember { HashMap<HomeItemKey, Rect>() }
     val rootOrigin = remember { mutableStateOf(Offset.Zero) }
+    // Where the page dots' band starts, in this surface's pixels: the message pill sits over it.
+    val indicatorTop = remember { mutableFloatStateOf(Float.NaN) }
     var editBarShown by remember { mutableStateOf(editing) }
     LaunchedEffect(editing, animationsDisabled) {
         if (editing) editBarShown = true
@@ -236,12 +263,44 @@ fun HomeScreen(
             tileMenuKey = null
         },
         V2OverflowAction(stringResource(R.string.home_edit_wallpaper), V2Glyphs.Gallery, onOpenWallpaper),
-        V2OverflowAction(stringResource(R.string.hidden_apps_title), V2Glyphs.Labels) {
+        V2OverflowAction(stringResource(R.string.hidden_apps_title), SettingRowGlyphs.Hidden) {
             onOpenSettings(LauncherSettingsSection.Apps)
         },
         V2OverflowAction(stringResource(R.string.launcher_tags), V2Glyphs.Tag, onOpenTags),
     )
     val dragSlop = LocalViewConfiguration.current.touchSlop
+    val removals = remember { HomeRemovals() }
+    var pendingUndo by remember { mutableStateOf<PendingUndo?>(null) }
+    val undoSequence = remember { intArrayOf(0) }
+    val latestHome by rememberUpdatedState(home)
+
+    /** A widget's name: a built-in one's own, else what its provider calls it. */
+    fun widgetLabel(appWidgetId: Int): String {
+        val placed = latestHome.widgets.firstOrNull { widget -> widget.appWidgetId == appWidgetId }
+        if (placed != null && placed.isBuiltin) return resources.getString(builtinWidgetLabel(placed.builtinKind))
+        return widgetHost?.labelFor(appWidgetId) ?: widgetPlaceholderLabel
+    }
+    val currentOnHomeChange by rememberUpdatedState(onHomeChange)
+    val currentOnDeleteWidget by rememberUpdatedState(onDeleteWidget)
+    val folderDefaultLabel = stringResource(R.string.home_folder_default)
+    LaunchedEffect(pendingUndo?.sequence) {
+        val sequence = pendingUndo?.sequence ?: return@LaunchedEffect
+        delay(UndoWindowMs)
+        if (pendingUndo?.sequence == sequence) {
+            val widget = pendingUndo?.widget
+            pendingUndo = null
+            widget?.let { placed -> currentOnDeleteWidget(placed.appWidgetId) }
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            pendingUndo?.widget?.let { placed -> currentOnDeleteWidget(placed.appWidgetId) }
+        }
+    }
+    // Read from gesture callbacks, so they see the live state without restarting their detectors.
+    val interaction: () -> HomeInteraction = {
+        HomeInteraction(itemHeld = dragState.isHeld, editing = editing, resizing = resizeWidgetId != null)
+    }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -433,10 +492,11 @@ fun HomeScreen(
         editing = false
         selectedKey = null
         tileMenuKey = null
-        tileMenuAnchor = null
         tileMenuVisible = false
         overflowOpen = false
         overflowAnchor = null
+        pendingUndo?.widget?.let { placed -> currentOnDeleteWidget(placed.appWidgetId) }
+        pendingUndo = null
         if (currentResetToFirstPage) {
             folderCloseInstantly = true
             requestPageScroll(0)
@@ -469,6 +529,7 @@ fun HomeScreen(
         } else {
             null
         }
+        dragState.setPageScale(editCardScale(editMotion.fraction))
         val fingerCell = dragState.dropLayout.fingerCellAt(windowPosition.x, windowPosition.y)
         val grabOffset = if (sourceCell != null) {
             grabCellOffset(fingerCell, sourceCell.x, sourceCell.y)
@@ -511,19 +572,85 @@ fun HomeScreen(
         return true
     }
 
-    fun removeKey(key: HomeItemKey) {
+    fun tileKey(tile: HomeTile): HomeItemKey? = when (tile.kind) {
+        TileKind.App -> tile.appId?.let { id -> HomeItemKey.App(id) }
+        TileKind.Folder -> tile.folder?.let { folder -> HomeItemKey.Folder(folder.id) }
+    }
+
+    fun labelFor(key: HomeItemKey): String = when (key) {
+        is HomeItemKey.App -> apps?.get(key.appId)?.label.orEmpty()
+        is HomeItemKey.Folder -> home.tiles.orEmpty().firstNotNullOfOrNull { tile ->
+            tile.folder?.takeIf { folder -> folder.id == key.folderId }?.title
+        } ?: folderDefaultLabel
+        is HomeItemKey.Widget -> widgetLabel(key.appWidgetId)
+    }
+
+    /** Frees the widget id a closed Undo window was holding back. */
+    fun flushUndo() {
+        val pending = pendingUndo ?: return
+        pendingUndo = null
+        pending.widget?.let { widget -> currentOnDeleteWidget(widget.appWidgetId) }
+    }
+
+    fun commitRemoval(key: HomeItemKey) {
+        val before = latestHome
+        val tile = before.tiles.orEmpty().firstOrNull { tile -> tileKey(tile) == key }
+        val widget = (key as? HomeItemKey.Widget)?.let { widgetKey ->
+            before.widgets.firstOrNull { placed -> placed.appWidgetId == widgetKey.appWidgetId }
+        }
+        val label = labelFor(key)
+        flushUndo()
+        // Reconciling must not free the id while Undo can still bring the widget back.
+        widget?.let { placed -> widgetHost?.hold(placed.appWidgetId) }
+        currentOnHomeChange { current -> HomeGrid.removing(current, key) }
+        // A removed widget keeps its id until Undo can no longer bring it back.
+        pendingUndo = PendingUndo(label = label, tile = tile, widget = widget, sequence = ++undoSequence[0])
+    }
+
+    fun undoRemoval() {
+        val pending = pendingUndo ?: return
+        pendingUndo = null
+        if (undoOutcome(latestHome, pending) == UndoOutcome.NoRoom) {
+            haptics.performHapticFeedback(HapticFeedbackType.Reject)
+            pending.widget?.let { widget -> currentOnDeleteWidget(widget.appWidgetId) }
+            return
+        }
+        currentOnHomeChange { current ->
+            when {
+                pending.tile != null -> HomeGrid.restoringTile(current, pending.tile)
+                pending.widget != null -> HomeGrid.restoringWidget(current, pending.widget)
+                else -> current
+            }
+        }
+    }
+
+    /**
+     * Takes [key] off Home. From a badge or menu the item springs smaller and fades first; a drop
+     * on the Remove target commits at once, since its replica already vanished into the target.
+     */
+    fun removeKey(key: HomeItemKey, animate: Boolean = true) {
+        if (key in removals) return
         val predicted = HomeGrid.removing(home, key)
         if (predicted == home) {
             haptics.performHapticFeedback(HapticFeedbackType.Reject)
             return
         }
-        if (key is HomeItemKey.Widget) onDeleteWidget(key.appWidgetId)
-        onHomeChange { current -> HomeGrid.removing(current, key) }
+        if (!animate || animationsDisabled) {
+            commitRemoval(key)
+            return
+        }
+        scope.launch {
+            try {
+                removals.animateOut(key)
+            } finally {
+                commitRemoval(key)
+            }
+        }
     }
 
     fun performBarAction(key: HomeItemKey, action: DragBarAction) {
         when (action) {
-            DragBarAction.Remove -> removeKey(key)
+            DragBarAction.Remove -> removeKey(key, animate = false)
             DragBarAction.AppInfo -> {
                 val appKey = key as? HomeItemKey.App ?: return
                 apps?.get(appKey.appId)?.let(onAppInfo)
@@ -535,11 +662,6 @@ fun HomeScreen(
         }
     }
 
-    fun tileKey(tile: HomeTile): HomeItemKey? = when (tile.kind) {
-        TileKind.App -> tile.appId?.let { id -> HomeItemKey.App(id) }
-        TileKind.Folder -> tile.folder?.let { folder -> HomeItemKey.Folder(folder.id) }
-    }
-
     fun tileKeyAt(source: HomeSettings, page: Int, x: Int, y: Int): HomeItemKey? =
         source.tiles.orEmpty()
             .firstOrNull { tile -> tile.page == page && tile.x == x && tile.y == y }
@@ -548,7 +670,8 @@ fun HomeScreen(
     fun actionsForTile(tile: HomeTile, key: HomeItemKey): HomeTileActions {
         val canDock = tile.page != HomeTile.DOCK_PAGE && HomeTileMoves.firstFreeDockSlot(home, key) != null
         val canMoveToPage = tile.page == HomeTile.DOCK_PAGE && HomeTileMoves.firstFreePageSpot(home, key) != null
-        val appKey = key as? HomeItemKey.App
+        // A pinned shortcut is an app tile with no app behind it: no info page, nothing to uninstall.
+        val appKey = (key as? HomeItemKey.App)?.takeUnless { appTile -> isShortcutTileId(appTile.appId) }
         return HomeTileActions(
             onRemove = { removeKey(key) },
             onAppInfo = if (appKey != null) ({ performBarAction(key, DragBarAction.AppInfo) }) else null,
@@ -641,7 +764,7 @@ fun HomeScreen(
             val currentTargetTileKey = (target as? DropTarget.Cell)?.let { cell ->
                 tileKeyAt(current, cell.page, cell.x, cell.y)
             }
-            dropFromFolder(current, folderId, appId, target, currentTargetTileKey)
+            HomeGrid.guardedDrop(current, dropFromFolder(current, folderId, appId, target, currentTargetTileKey))
         }
         return true
     }
@@ -663,24 +786,29 @@ fun HomeScreen(
                 if (predicted == home) {
                     false
                 } else {
-                    onHomeChange { current -> HomeGrid.moving(current, key, HomeTile.DOCK_PAGE, target.slot, 0) }
+                    onHomeChange { current ->
+                        HomeGrid.guardedDrop(current, HomeGrid.moving(current, key, HomeTile.DOCK_PAGE, target.slot, 0))
+                    }
                     true
                 }
             }
             is DropTarget.Cell -> {
                 val targetKey = tileKeyAt(home, target.page, target.x, target.y)
                 val droppingOnTile = (key is HomeItemKey.App || key is HomeItemKey.Folder) && targetKey != null
-                val predicted = if (droppingOnTile) {
-                    HomeGrid.droppingOnTile(home, key, targetKey)
-                } else {
-                    HomeGrid.moving(home, key, target.page, target.x, target.y)
-                }
+                val predicted = HomeGrid.guardedDrop(
+                    home,
+                    if (droppingOnTile) {
+                        HomeGrid.droppingOnTile(home, key, targetKey)
+                    } else {
+                        HomeGrid.moving(home, key, target.page, target.x, target.y)
+                    },
+                )
                 if (predicted == home) {
                     false
                 } else {
                     onHomeChange { current ->
                         val currentTargetKey = tileKeyAt(current, target.page, target.x, target.y)
-                        if (
+                        val dropped = if (
                             (key is HomeItemKey.App || key is HomeItemKey.Folder) &&
                             currentTargetKey != null
                         ) {
@@ -688,6 +816,7 @@ fun HomeScreen(
                         } else {
                             HomeGrid.moving(current, key, target.page, target.x, target.y)
                         }
+                        HomeGrid.guardedDrop(current, dropped)
                     }
                     true
                 }
@@ -787,7 +916,6 @@ fun HomeScreen(
             if (!editing) {
                 tileMenuKey = replicaAtRelease.key
                 tileMenuLabel = replicaAtRelease.label
-                tileMenuAnchor = tileBounds[replicaAtRelease.key]?.center?.minus(rootOrigin.value)
                 tileMenuVisible = true
             }
         } else {
@@ -882,8 +1010,13 @@ fun HomeScreen(
 
     dragState.tileAt = { targetPage, x, y -> tileKeyAt(home, targetPage, x, y) }
 
+    val pagerRoom: () -> PagerRoom = {
+        PagerRoom(back = pagerState.canScrollBackward, forward = pagerState.canScrollForward)
+    }
     val handleGesture: (HomeGesture, Offset?) -> Unit = { gesture, anchor ->
-        if (gestureActions[gesture] == GestureAction.HomeMenu) {
+        if (gestureActions[gesture] == GestureAction.WidgetPicker) {
+            onAddWidget(pagerState.currentPage)
+        } else if (gestureActions[gesture] == GestureAction.HomeMenu) {
             menuPage = pagerState.currentPage
             menuVisible = true
             val pageOrigin = Offset(
@@ -896,6 +1029,20 @@ fun HomeScreen(
         }
     }
     val accessibilityActions = gestureAccessibilityActions(gestureActions, handleGesture)
+    // Search, Settings, a folder or a menu over Home: Back must work at the screen edges again.
+    val homeCovered = !backEnabled || overlayOpen || shownFolderId != null || menuVisible || tileMenuVisible ||
+        widgetMenuVisible || overflowOpen
+    // The Home button runs its gesture only when Home rests on page 0 with nothing open. Read here,
+    // in the composition the press arrives in, before the reset that came with it clears menus.
+    val homeAtRest = !editing && !menuVisible && !tileMenuVisible && !widgetMenuVisible && !overflowOpen && !overlayOpen &&
+        resizeWidgetId == null && !dragState.isHeld && pagerState.currentPage == 0 && !pagerState.isScrollInProgress
+    val atRestWhenPressed = remember(homeButtonPresses) { homeAtRest }
+    val handledHomeButton = remember { intArrayOf(homeButtonPresses) }
+    LaunchedEffect(homeButtonPresses) {
+        if (handledHomeButton[0] == homeButtonPresses) return@LaunchedEffect
+        handledHomeButton[0] = homeButtonPresses
+        if (atRestWhenPressed && HomeGesture.HomeButton in gestureActions) handleGesture(HomeGesture.HomeButton, null)
+    }
 
     // Home's own back handlers step aside while Settings is above, so Back never clears an
     // invisible Home overlay behind Settings.
@@ -961,6 +1108,25 @@ fun HomeScreen(
                 .filter { tile -> tile.page == HomeTile.DOCK_PAGE && tile.x in 0 until columns }
                 .sortedBy { tile -> tile.x }
 
+            val currentHome by rememberUpdatedState(home)
+            val currentMetrics by rememberUpdatedState(metrics)
+            fun itemRectsOn(page: Int): List<PxRect> = with(density) {
+                val source = currentHome
+                val cells = source.tiles.orEmpty()
+                    .filter { tile -> tile.page == page }
+                    .map { tile -> CellBox(tile.x, tile.y, 1, 1) } +
+                    source.widgets
+                        .filter { widget -> widget.page == page }
+                        .map { widget -> CellBox(widget.x, widget.y, widget.spanX, widget.spanY) }
+                HomeGestureArbiter.itemRects(
+                    cells = cells,
+                    padH = HomeMetrics.padH.toPx(),
+                    cellWidth = currentMetrics.cellWidth.dp.toPx(),
+                    cellHeight = currentMetrics.cellHeight.dp.toPx(),
+                    gap = currentMetrics.gap.dp.toPx(),
+                )
+            }
+
             SideEffect {
                 dragState.updatePageMetrics(
                     cellWidth = with(density) { metrics.cellWidth.dp.toPx() },
@@ -981,39 +1147,39 @@ fun HomeScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .homeBackdropBlur(
-                            openFolderId != null || renderedFolderId != null ||
-                                menuPage != null || overflowOpen ||
-                                tileMenuKey != null || widgetMenuId != null,
-                        )
+                        .backdropBlur { homeBackdrop.fraction }
                         .padding(top = HomeMetrics.topBand),
                 ) {
+                    Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                     Box(
                         modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
+                            .fillMaxSize()
+                            .onGloballyPositioned { coordinates ->
+                                // Unscaled bounds: the drag maps them through the edit zoom itself.
+                                val position = coordinates.positionInWindow()
+                                dragState.updatePageFrame(
+                                    left = position.x,
+                                    top = position.y,
+                                    width = coordinates.size.width.toFloat(),
+                                    height = coordinates.size.height.toFloat(),
+                                    padH = with(density) { HomeMetrics.padH.toPx() },
+                                )
+                            }
                             .graphicsLayer {
-                                val scale = editPageScale(editMotion.fraction)
+                                val scale = editCardScale(editMotion.fraction)
                                 scaleX = scale
                                 scaleY = scale
-                            },
+                            }
+                            .editPageCard(LauncherTheme.homeInk.ink) { editMotion.fraction },
                     ) {
                     HorizontalPager(
                         state = pagerState,
                         modifier = Modifier
-                            .fillMaxSize()
-                            .onGloballyPositioned { coordinates ->
-                                val position = coordinates.positionInWindow()
-                                val padHPx = with(density) { HomeMetrics.padH.toPx() }
-                                dragState.updatePagePosition(
-                                    left = position.x + padHPx,
-                                    top = position.y,
-                                )
-                            },
+                            .fillMaxSize(),
                         // One neighbour stays composed so a swipe's destination is ready before its
                         // animation starts; a drag keeps its source page through a pin instead.
                         beyondViewportPageCount = 1,
-                        userScrollEnabled = !dragState.isDragging,
+                        userScrollEnabled = HomeGestureArbiter.pageSwipeAllowed(interaction()),
                     ) { page ->
                         val tileHandlers = HomeTileGestureHandlers(
                             onDragStart = { key, label, bitmap, position ->
@@ -1029,7 +1195,7 @@ fun HomeScreen(
                                 startDrag(
                                     key = HomeItemKey.Widget(widget.appWidgetId),
                                     label = label,
-                                    bitmap = null,
+                                    bitmap = widgetHost?.snapshot(widget.appWidgetId) ?: builtinSnapshots[widget.appWidgetId],
                                     windowPosition = position,
                                     page = page,
                                     spanX = widget.spanX,
@@ -1039,71 +1205,100 @@ fun HomeScreen(
                             onDragMove = ::handleDragMove,
                             onDragEnd = finishDrag,
                             onDragCancel = { cancelDrag() },
-                            canStartDrag = { !dragState.isDragging },
+                            canStartDrag = { !dragState.isHeld && resizeWidgetId == null },
+                            onHeld = { held -> dragState.holdWidget(held) },
                         )
-                        HomePage(
-                            page = page,
-                            home = home,
-                            metrics = metrics,
-                            apps = apps,
-                            hiddenApps = hiddenApps,
-                            icons = icons,
-                            iconStyleKey = iconStyleKey,
-                            badgeCount = badgeCount,
-                            onLaunch = onLaunch,
-                            onOpenFolder = { folder -> onOpenFolder(folder.id) },
-                            tileGestureHandlers = tileHandlers,
-                            widgetGestureHandlers = widgetHandlers,
-                            resizeWidgetId = resizeWidgetId,
-                            onWidgetMenuRequested = { appWidgetId ->
-                                if (!dragState.isDragging) {
-                                    resizeWidgetId = null
-                                    widgetMenuId = appWidgetId
-                                    widgetMenuLabel = widgetHost?.labelFor(appWidgetId) ?: widgetPlaceholderLabel
-                                    widgetMenuSnapshot = widgetHost?.snapshot(appWidgetId)
-                                    widgetMenuVisible = true
-                                }
-                            },
-                            onResizeCommit = { appWidgetId, spanX, spanY ->
-                                onHomeChange { current ->
-                                    val widget = current.widgets.firstOrNull { it.appWidgetId == appWidgetId }
-                                    if (widget != null && (widget.spanX != spanX || widget.spanY != spanY)) {
-                                        HomeGrid.resizingWidget(current, appWidgetId, spanX, spanY)
-                                    } else {
-                                        current
+                        CompositionLocalProvider(LocalBuiltinWidgetSnapshots provides builtinSnapshots) {
+                            HomePage(
+                                page = page,
+                                home = home,
+                                metrics = metrics,
+                                apps = apps,
+                                hiddenApps = hiddenApps,
+                                icons = icons,
+                                iconStyleKey = iconStyleKey,
+                                badgeCount = badgeCount,
+                                onLaunch = onLaunch,
+                                onOpenFolder = { folder -> onOpenFolder(folder.id) },
+                                tileGestureHandlers = tileHandlers,
+                                widgetGestureHandlers = widgetHandlers,
+                                resizeWidgetId = resizeWidgetId,
+                                onWidgetMenuRequested = { appWidgetId ->
+                                    if (!dragState.isDragging) {
+                                        resizeWidgetId = null
+                                        widgetMenuId = appWidgetId
+                                        widgetMenuLabel = widgetLabel(appWidgetId)
+                                        widgetMenuVisible = true
                                     }
-                                }
-                                resizeWidgetId = null
-                            },
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .homePageGestures(
-                                    gestures = if (resizeWidgetId != null || editing) emptyMap() else gestureActions,
-                                    accessibilityActions = if (resizeWidgetId != null || editing) emptyList() else accessibilityActions,
-                                    onGesture = handleGesture,
-                                    onSwipeUpFollow = gestureFollow,
-                                    onSwipeUpRelease = gestureRelease,
-                                ),
-                            editing = editing,
-                            editFraction = { editMotion.fraction },
-                            selectedKey = selectedKey,
-                            onSelectTile = { key -> selectedKey = key },
-                            onRemoveTile = { key ->
-                                if (selectedKey == key) selectedKey = null
-                                removeKey(key)
-                            },
-                            dragState = dragState,
-                            onTileBounds = { key, rect -> tileBounds[key] = rect },
+                                },
+                                onResizeCommit = { appWidgetId, spanX, spanY ->
+                                    onHomeChange { current ->
+                                        val widget = current.widgets.firstOrNull { it.appWidgetId == appWidgetId }
+                                        if (widget != null && (widget.spanX != spanX || widget.spanY != spanY)) {
+                                            HomeGrid.resizingWidget(current, appWidgetId, spanX, spanY)
+                                        } else {
+                                            current
+                                        }
+                                    }
+                                    resizeWidgetId = null
+                                },
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .homePageGestures(
+                                        gestures = when {
+                                            resizeWidgetId != null || editing -> emptyMap()
+                                            // Bands kept from Back only while Home itself shows.
+                                            homeCovered -> gestureActions - EdgeStartGestures
+                                            else -> gestureActions
+                                        },
+                                        accessibilityActions = if (resizeWidgetId != null || editing) emptyList() else accessibilityActions,
+                                        onGesture = handleGesture,
+                                        onSwipeUpFollow = gestureFollow,
+                                        onSwipeUpRelease = gestureRelease,
+                                        isEmptySpace = { position ->
+                                            HomeGestureArbiter.isEmptySpace(position.x, position.y, itemRectsOn(page))
+                                        },
+                                        allowed = { HomeGestureArbiter.pageGesturesAllowed(interaction()) },
+                                        pagerRoom = pagerRoom,
+                                        pxPerDp = density.density,
+                                    ),
+                                editing = editing,
+                                editFraction = { editMotion.fraction },
+                                selectedKey = selectedKey,
+                                onSelectTile = { key -> selectedKey = key },
+                                onRemoveTile = { key ->
+                                    if (selectedKey == key) selectedKey = null
+                                    removeKey(key)
+                                },
+                                dragState = dragState,
+                                onTileBounds = { key, rect -> tileBounds[key] = rect },
+                                removalProgress = removals::fraction,
+                            )
+                        }
+                    }
+                    }
+                    if (editBarShown) {
+                        HomeEditHeading(
+                            text = stringResource(R.string.home_edit_heading),
+                            fraction = { editMotion.fraction },
+                            modifier = Modifier.fillMaxSize(),
                         )
                     }
                     }
-                    HomePageIndicator(
-                        pagerState = pagerState,
-                        pageCount = pagerCount,
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(HomeMetrics.indicatorBand),
-                    )
+                            .height(HomeMetrics.indicatorBand)
+                            .onGloballyPositioned { coordinates ->
+                                indicatorTop.floatValue = coordinates.positionInWindow().y - rootOrigin.value.y
+                            },
+                    ) {
+                        HomePageIndicator(
+                            pagerState = pagerState,
+                            pageCount = pagerCount,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                     Dock(
                         tiles = dockTiles,
                         apps = apps,
@@ -1115,7 +1310,21 @@ fun HomeScreen(
                         showLabels = showLabels,
                         columns = columns,
                         dockHeightDp = dockHeightDp,
-                        modifier = Modifier.graphicsLayer { alpha = editDockAlpha(editMotion.fraction) },
+                        modifier = Modifier
+                            .graphicsLayer { alpha = editDockAlpha(editMotion.fraction) }
+                            // Swipes that start on the dock count too; its taps stay the tiles'.
+                            .homePageGestures(
+                                // Edge swipes keep to the page, so the dock adds no back-gesture band.
+                                gestures = if (resizeWidgetId != null || editing) emptyMap() else gestureActions - EdgeStartGestures,
+                                accessibilityActions = emptyList(),
+                                onGesture = handleGesture,
+                                onSwipeUpFollow = gestureFollow,
+                                onSwipeUpRelease = gestureRelease,
+                                isEmptySpace = { false },
+                                allowed = { HomeGestureArbiter.pageGesturesAllowed(interaction()) },
+                                pagerRoom = pagerRoom,
+                                pxPerDp = density.density,
+                            ),
                         gestureHandlers = HomeTileGestureHandlers(
                             onDragStart = { key, label, bitmap, position ->
                                 startDrag(
@@ -1161,6 +1370,8 @@ fun HomeScreen(
                             onOpenFolder(folder.id)
                         },
                         onTileBounds = { key, rect -> tileBounds[key] = rect },
+                        dragState = dragState,
+                        removalProgress = removals::fraction,
                     )
                     Spacer(Modifier.height(HomeMetrics.bottomBand))
                     Box(modifier = Modifier.fillMaxWidth()) {
@@ -1170,7 +1381,7 @@ fun HomeScreen(
                                 V2EditBarAction(stringResource(R.string.home_edit_wallpaper), V2Glyphs.Gallery),
                                 V2EditBarAction(stringResource(R.string.home_edit_settings), V2Glyphs.Settings),
                             )
-                            V2EditBar(
+                            HomeEditDock(
                                 actions = editActions,
                                 onAction = { index ->
                                     when (index) {
@@ -1186,6 +1397,7 @@ fun HomeScreen(
                                     }
                                 },
                                 onDone = {
+                                    WidgetLog.info("edit done: ${home.widgets.describeCells()}")
                                     editing = false
                                     selectedKey = null
                                 },
@@ -1209,6 +1421,7 @@ fun HomeScreen(
                                     .padding(horizontal = HomeMetrics.padH)
                                     .graphicsLayer { alpha = 1f - editMotion.fraction },
                                 mode = V2AskPillMode.Resting,
+                                markCentre = LauncherTheme.colors.text2,
                                 placeholder = stringResource(R.string.home_search_placeholder),
                                 onOverflowClick = if (!editing) ({ overflowOpen = true }) else null,
                                 onOverflowAnchor = { anchor -> overflowAnchor = anchor },
@@ -1227,205 +1440,258 @@ fun HomeScreen(
                 }
             }
 
-            AnimatedVisibility(
-                visible = openFolderId != null,
-                enter = if (animationsDisabled) {
-                    EnterTransition.None
-                } else {
-                    fadeIn(tween(V2Motion.folderOpenMs, easing = V2Motion.folderEasing))
-                },
-                exit = if (closeFolderInstantly || animationsDisabled) {
-                    ExitTransition.None
-                } else {
-                    fadeOut(tween(V2Motion.folderCloseMs, easing = V2Motion.folderEasing))
-                },
-            ) {
-                V2Scrim(
-                    modifier = Modifier.bleedIntoSystemBars(),
-                    onDismiss = { onOpenFolder(null) },
-                )
-            }
-
-            // Fall back to openFolderId until the open effect records renderedFolderId, so the
-            // first composition that sees an open folder already has its contents and cannot close it.
-            val folderRenderId = renderedFolderId ?: openFolderId
-            val folderFound = folderRenderId?.let { id ->
-                home.tiles.orEmpty().firstNotNullOfOrNull { tile -> tile.folder?.takeIf { it.id == id } }
-            }
-            val folderMembers = if (folderFound == null) emptyList() else visibleFolderMembers(folderFound, apps, hiddenApps)
-            val renderedFolder = when {
-                folderRenderId == null || folderFound == null -> null
-                apps != null && folderMembers.isEmpty() -> null
-                else -> folderFound
-            }
-            LaunchedEffect(renderedFolder, renderedFolderId, openFolderId) {
-                if (openFolderId != null && folderRenderId == openFolderId && renderedFolder == null) {
-                    onOpenFolder(null)
-                }
-            }
-            if (renderedFolder != null) {
-                val hiddenForDrag = openFolderId == null && folderHiddenForDrag
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer { alpha = if (hiddenForDrag) 0f else 1f },
+            CompositionLocalProvider(LocalV2Backdrop provides homeBackdrop) {
+                AnimatedVisibility(
+                    visible = openFolderId != null,
+                    enter = if (animationsDisabled) {
+                        EnterTransition.None
+                    } else {
+                        fadeIn(tween(V2Motion.folderOpenMs, easing = V2Motion.folderEasing))
+                    },
+                    exit = if (closeFolderInstantly || animationsDisabled) {
+                        ExitTransition.None
+                    } else {
+                        fadeOut(tween(V2Motion.folderCloseMs, easing = V2Motion.folderEasing))
+                    },
                 ) {
-                    FolderCard(
-                        folder = renderedFolder,
-                        apps = apps,
-                        hiddenApps = hiddenApps,
-                        icons = icons,
-                        iconStyleKey = iconStyleKey,
-                        badgeCount = badgeCount,
-                        metrics = metrics,
-                        showLabels = showLabels,
-                        onLaunch = { app ->
-                            folderCloseInstantly = true
-                            onOpenFolder(null)
-                            onLaunch(app)
-                        },
-                        onRename = { title ->
-                            onHomeChange { current -> HomeGrid.renamingFolder(current, renderedFolder.id, title) }
-                        },
-                        onMemberDragStart = { key, label, bitmap, position ->
-                            startDrag(
-                                key = key,
-                                label = label,
-                                bitmap = bitmap,
-                                windowPosition = position,
-                                page = pagerState.currentPage,
-                                fromFolderId = renderedFolder.id,
-                            )
-                        },
-                        onMemberDragMove = ::handleDragMove,
-                        onMemberDragEnd = finishDrag,
-                        onMemberDragCancel = { cancelDrag() },
-                        onCardBounds = { bounds -> folderBounds.value = bounds },
-                        memberActionsFor = { _, key -> actionsForFolderMember(renderedFolder.id, key) },
-                        motionProgress = { folderMotion.fraction },
-                        originBounds = tileBounds[HomeItemKey.Folder(renderedFolder.id)],
-                        backEnabled = backEnabled,
+                    V2Scrim(
+                        modifier = Modifier.bleedIntoSystemBars(),
+                        onDismiss = { onOpenFolder(null) },
                     )
-                    if (hiddenForDrag) {
-                        // The card stays composed to keep a drag-out pointer alive; this layer
-                        // swallows new touches so the invisible card takes none.
-                        Box(
-                            modifier = Modifier
-                                .matchParentSize()
-                                .pointerInput(Unit) {
-                                    awaitPointerEventScope {
-                                        while (true) {
-                                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                                            event.changes.forEach { change -> change.consume() }
-                                        }
-                                    }
-                                },
-                        )
+                }
+
+                // Fall back to openFolderId until the open effect records renderedFolderId, so the
+                // first composition that sees an open folder already has its contents and cannot close it.
+                val folderRenderId = renderedFolderId ?: openFolderId
+                val folderFound = folderRenderId?.let { id ->
+                    home.tiles.orEmpty().firstNotNullOfOrNull { tile -> tile.folder?.takeIf { it.id == id } }
+                }
+                val folderMembers = if (folderFound == null) emptyList() else visibleFolderMembers(folderFound, apps, hiddenApps)
+                val renderedFolder = when {
+                    folderRenderId == null || folderFound == null -> null
+                    apps != null && folderMembers.isEmpty() -> null
+                    else -> folderFound
+                }
+                LaunchedEffect(renderedFolder, renderedFolderId, openFolderId) {
+                    if (openFolderId != null && folderRenderId == openFolderId && renderedFolder == null) {
+                        onOpenFolder(null)
                     }
                 }
-            }
+                if (renderedFolder != null) {
+                    val hiddenForDrag = openFolderId == null && folderHiddenForDrag
+                    V2BackdropCover { if (hiddenForDrag) 0f else folderMotion.fraction }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { alpha = if (hiddenForDrag) 0f else 1f },
+                    ) {
+                        FolderCard(
+                            folder = renderedFolder,
+                            apps = apps,
+                            hiddenApps = hiddenApps,
+                            icons = icons,
+                            iconStyleKey = iconStyleKey,
+                            badgeCount = badgeCount,
+                            metrics = metrics,
+                            showLabels = showLabels,
+                            onLaunch = { app ->
+                                folderCloseInstantly = true
+                                onOpenFolder(null)
+                                onLaunch(app)
+                            },
+                            onRename = { title ->
+                                onHomeChange { current -> HomeGrid.renamingFolder(current, renderedFolder.id, title) }
+                            },
+                            onMemberDragStart = { key, label, bitmap, position ->
+                                startDrag(
+                                    key = key,
+                                    label = label,
+                                    bitmap = bitmap,
+                                    windowPosition = position,
+                                    page = pagerState.currentPage,
+                                    fromFolderId = renderedFolder.id,
+                                )
+                            },
+                            onMemberDragMove = ::handleDragMove,
+                            onMemberDragEnd = finishDrag,
+                            onMemberDragCancel = { cancelDrag() },
+                            onCardBounds = { bounds -> folderBounds.value = bounds },
+                            memberActionsFor = { _, key -> actionsForFolderMember(renderedFolder.id, key) },
+                            motionProgress = { folderMotion.fraction },
+                            originBounds = tileBounds[HomeItemKey.Folder(renderedFolder.id)],
+                            backEnabled = backEnabled,
+                            onDismiss = { onOpenFolder(null) },
+                        )
+                        if (hiddenForDrag) {
+                            // The card stays composed to keep a drag-out pointer alive; this layer
+                            // swallows new touches so the invisible card takes none.
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .pointerInput(Unit) {
+                                        awaitPointerEventScope {
+                                            while (true) {
+                                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                                event.changes.forEach { change -> change.consume() }
+                                            }
+                                        }
+                                    },
+                            )
+                        }
+                    }
+                }
 
-            val menuKey = tileMenuKey
-            if (menuKey != null) {
-                val menuApp = (menuKey as? HomeItemKey.App)?.let { key -> apps?.get(key.appId) }
-                val menuShortcuts = menuApp?.let(shortcutsFor).orEmpty()
-                HomeTileMenuOverlay(
-                    label = tileMenuLabel,
-                    app = menuApp,
-                    shortcuts = menuShortcuts,
-                    icons = icons,
-                    iconStyleKey = iconStyleKey,
-                    onAppInfo = menuApp?.let { app -> { tileMenuVisible = false; onAppInfo(app) } },
-                    onRemove = if (menuKey is HomeItemKey.App || menuKey is HomeItemKey.Folder) {
-                        { tileMenuVisible = false; removeKey(menuKey) }
-                    } else null,
-                    onLaunchShortcut = { shortcut -> tileMenuVisible = false; onLaunchShortcut(shortcut) },
-                    onDismiss = { tileMenuVisible = false },
-                    anchor = tileMenuAnchor,
-                    visible = tileMenuVisible,
-                    onHidden = { if (tileMenuKey == menuKey) tileMenuKey = null },
+                fun boundsInRoot(key: HomeItemKey): Rect? = tileBounds[key]?.translate(-rootOrigin.value)
+
+                val menuKey = tileMenuKey
+                if (menuKey != null) {
+                    val menuApp = (menuKey as? HomeItemKey.App)?.let { key -> apps?.get(key.appId) }
+                    val menuShortcuts = menuApp?.let(shortcutsFor).orEmpty()
+                    val appInfoLabel = stringResource(R.string.home_drag_app_info)
+                    val removeLabel = stringResource(R.string.home_drag_remove)
+                    val editLabel = stringResource(R.string.home_edit_menu)
+                    HomeItemPopup(
+                        title = tileMenuLabel,
+                        itemBounds = boundsInRoot(menuKey),
+                        actions = listOfNotNull(
+                            menuApp?.let { app ->
+                                HomePopupAction(appInfoLabel, V2Glyphs.Info) {
+                                    tileMenuVisible = false
+                                    onAppInfo(app)
+                                }
+                            },
+                            HomePopupAction(editLabel, V2Glyphs.Edit) {
+                                tileMenuVisible = false
+                                editing = true
+                                selectedKey = null
+                            },
+                            HomePopupAction(removeLabel, V2Glyphs.CircleMinus) {
+                                tileMenuVisible = false
+                                removeKey(menuKey)
+                            },
+                        ),
+                        shortcuts = menuShortcuts.take(MaxPopupShortcuts).map { shortcut ->
+                            HomePopupAction(shortcut.label, V2Glyphs.Send) {
+                                tileMenuVisible = false
+                                onLaunchShortcut(shortcut)
+                            }
+                        },
+                        onDismiss = { tileMenuVisible = false },
+                        visible = tileMenuVisible,
+                        onHidden = { if (tileMenuKey == menuKey) tileMenuKey = null },
+                    )
+                }
+
+                HomeDragOverlay(
+                    state = dragState,
+                    metrics = metrics,
+                    showLabels = showLabels,
+                )
+
+                val undoMessage = pendingUndo?.takeUnless { dragState.isDragging }?.let { pending ->
+                    stringResource(R.string.home_removed, pending.label)
+                }
+                val notice = notices?.current
+                if (notice != null) {
+                    LaunchedEffect(notice) {
+                        delay(HomeNoticeMs)
+                        notices.expire(notice)
+                    }
+                }
+                // One slot: Undo, which can still be acted on, wins over a notice.
+                HomeMessagePill(
+                    message = undoMessage ?: notice?.text?.takeUnless { dragState.isDragging },
+                    actionLabel = if (undoMessage != null) stringResource(R.string.home_undo) else null,
+                    onAction = ::undoRemoval,
+                    // Centred on the page dots, in edit mode and out of it: never on the clock, its
+                    // date or the editing heading at the top, nor on the dock's search pill below. For
+                    // its few seconds it overlaps the grid's last row and the dock's top edge a little.
+                    // Until the dots are measured it waits at the bottom.
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .layout { measurable, constraints ->
+                            val placeable = measurable.measure(constraints)
+                            layout(placeable.width, placeable.height) {
+                                val top = indicatorTop.floatValue
+                                val y = if (top.isNaN()) {
+                                    constraints.maxHeight - placeable.height
+                                } else {
+                                    (top + HomeMetrics.indicatorBand.toPx() / 2f - placeable.height / 2f).roundToInt()
+                                }
+                                placeable.place(0, y.coerceAtLeast(0))
+                            }
+                        },
+                )
+
+                val currentMenuPage = menuPage
+                if (currentMenuPage != null) {
+                    val canRemovePage = currentMenuPage != 0 &&
+                        home.tiles.orEmpty().none { tile -> tile.page == currentMenuPage } &&
+                        home.widgets.none { widget -> widget.page == currentMenuPage }
+                    HomeMenu(
+                        page = currentMenuPage,
+                        pageCount = pageCount,
+                        canRemovePage = canRemovePage,
+                        onAddWidget = {
+                            menuVisible = false
+                            onAddWidget(currentMenuPage)
+                        },
+                        onAddPage = {
+                            menuVisible = false
+                            onHomeChange { current -> HomeGrid.addingPage(current) }
+                        },
+                        onRemoveEmptyPage = {
+                            menuVisible = false
+                            onHomeChange { current -> HomeGrid.removingEmptyPage(current, currentMenuPage) }
+                        },
+                        onOpenSettings = {
+                            menuVisible = false
+                            onOpenSettings(null)
+                        },
+                        onEditHome = {
+                            menuVisible = false
+                            editing = true
+                            selectedKey = null
+                        },
+                        onDismiss = { menuVisible = false },
+                        anchor = menuAnchor,
+                        visible = menuVisible,
+                        onHidden = { if (menuPage == currentMenuPage) menuPage = null },
+                    )
+                }
+                val widgetMenuWidget = widgetMenuId?.let { id ->
+                    home.widgets.firstOrNull { widget -> widget.appWidgetId == id }
+                }
+                if (widgetMenuWidget != null) {
+                    val widgetKey = HomeItemKey.Widget(widgetMenuWidget.appWidgetId)
+                    HomeItemPopup(
+                        title = widgetMenuLabel,
+                        itemBounds = boundsInRoot(widgetKey),
+                        actions = listOf(
+                            HomePopupAction(stringResource(R.string.home_widget_resize), V2Glyphs.Resize) {
+                                widgetMenuVisible = false
+                                resizeWidgetId = widgetMenuWidget.appWidgetId
+                            },
+                            HomePopupAction(stringResource(R.string.home_drag_remove), V2Glyphs.CircleMinus) {
+                                widgetMenuVisible = false
+                                removeKey(widgetKey)
+                            },
+                        ),
+                        onDismiss = { widgetMenuVisible = false },
+                        visible = widgetMenuVisible,
+                        onHidden = {
+                            if (widgetMenuId == widgetMenuWidget.appWidgetId) widgetMenuId = null
+                        },
+                    )
+                }
+                V2OverflowMenuOverlay(
+                    open = overflowOpen,
+                    anchor = overflowAnchor,
+                    actions = overflowActions,
+                    onDismiss = { overflowOpen = false },
+                    modifier = Modifier.bleedIntoSystemBars(),
                 )
             }
-
-            HomeDragOverlay(
-                state = dragState,
-                metrics = metrics,
-                showLabels = showLabels,
-            )
-
-            val currentMenuPage = menuPage
-            if (currentMenuPage != null) {
-                val canRemovePage = currentMenuPage != 0 &&
-                    home.tiles.orEmpty().none { tile -> tile.page == currentMenuPage } &&
-                    home.widgets.none { widget -> widget.page == currentMenuPage }
-                HomeMenu(
-                    page = currentMenuPage,
-                    pageCount = pageCount,
-                    canRemovePage = canRemovePage,
-                    onAddWidget = {
-                        menuVisible = false
-                        onAddWidget(currentMenuPage)
-                    },
-                    onAddPage = {
-                        menuVisible = false
-                        onHomeChange { current -> HomeGrid.addingPage(current) }
-                    },
-                    onRemoveEmptyPage = {
-                        menuVisible = false
-                        onHomeChange { current -> HomeGrid.removingEmptyPage(current, currentMenuPage) }
-                    },
-                    onOpenSettings = {
-                        menuVisible = false
-                        onOpenSettings(null)
-                    },
-                    onEditHome = {
-                        menuVisible = false
-                        editing = true
-                        selectedKey = null
-                    },
-                    onDismiss = { menuVisible = false },
-                    anchor = menuAnchor,
-                    visible = menuVisible,
-                    onHidden = { if (menuPage == currentMenuPage) menuPage = null },
-                )
-            }
-            val widgetMenuWidget = widgetMenuId?.let { id ->
-                home.widgets.firstOrNull { widget -> widget.appWidgetId == id }
-            }
-            if (widgetMenuWidget != null) {
-                val widgetLeft = HomeMetrics.padH.value + widgetMenuWidget.x * (metrics.cellWidth + metrics.gap)
-                val widgetTop = HomeMetrics.topBand.value + widgetMenuWidget.y * (metrics.cellHeight + metrics.gap)
-                HomeWidgetMenuOverlay(
-                    label = widgetMenuLabel,
-                    snapshot = widgetMenuSnapshot,
-                    widgetLeftDp = widgetLeft,
-                    widgetTopDp = widgetTop,
-                    widgetWidthDp = metrics.widgetWidth(widgetMenuWidget.spanX),
-                    widgetHeightDp = metrics.widgetHeight(widgetMenuWidget.spanY),
-                    screenWidthDp = maxWidth.value,
-                    screenHeightDp = maxHeight.value,
-                    onResize = {
-                        widgetMenuVisible = false
-                        resizeWidgetId = widgetMenuWidget.appWidgetId
-                    },
-                    onRemove = {
-                        widgetMenuVisible = false
-                        removeKey(HomeItemKey.Widget(widgetMenuWidget.appWidgetId))
-                    },
-                    onDismiss = { widgetMenuVisible = false },
-                    visible = widgetMenuVisible,
-                    onHidden = {
-                        if (widgetMenuId == widgetMenuWidget.appWidgetId) widgetMenuId = null
-                    },
-                )
-            }
-            V2OverflowMenuOverlay(
-                open = overflowOpen,
-                anchor = overflowAnchor,
-                actions = overflowActions,
-                onDismiss = { overflowOpen = false },
-                modifier = Modifier.bleedIntoSystemBars(),
-            )
         }
     }
 }
@@ -1439,12 +1705,17 @@ private fun HomePageIndicator(
 ) {
     if (pageCount <= 1) return
     val current = pagerState.currentPage
-    V2PageDots(
-        count = pageCount,
-        activeIndex = current,
-        modifier = modifier,
-        contentDescription = stringResource(R.string.home_page_of, current + 1, pageCount),
-    )
+    // The dots row only wraps its dots; the band centres it instead of leaving it at the start.
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        V2PageDots(
+            count = pageCount,
+            activeIndex = current,
+            modifier = Modifier.testTag("home_page_dots"),
+            contentDescription = stringResource(R.string.home_page_of, current + 1, pageCount),
+            activeColor = LauncherTheme.homeInk.ink,
+            inactiveColor = LauncherTheme.homeInk.pageDotOff,
+        )
+    }
 }
 
 // ---- Previews ---------------------------------------------------------------------------------
@@ -1567,6 +1838,8 @@ private fun HomePreview(mode: ThemeMode, openFolderId: String? = null) {
         }
     }
 }
+
+private val EdgeStartGestures = setOf(HomeGesture.SwipeFromLeftEdge, HomeGesture.SwipeFromRightEdge)
 
 private fun HomeSettings.gestureActionsForPreview(): Map<HomeGesture, GestureAction> =
     HomeGesture.entries

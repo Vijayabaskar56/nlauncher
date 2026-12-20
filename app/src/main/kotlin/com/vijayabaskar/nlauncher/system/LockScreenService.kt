@@ -12,9 +12,10 @@ import android.view.accessibility.AccessibilityManager
 import java.lang.ref.WeakReference
 
 /**
- * Locks the screen for a gesture. Android lets an app turn the screen off and keep fingerprint
- * unlock only through an accessibility service, so this one exists for that single action: its
- * config asks for no events and no window content, and it ignores whatever it is handed.
+ * Runs the system actions a gesture can ask for that Android gives only to an accessibility
+ * service: lock the screen (keeping fingerprint unlock), show recent apps and open the power menu.
+ * It exists for those global actions alone: its config asks for no events and no window content,
+ * and it ignores whatever it is handed. None of the three needs a capability flag in the config.
  */
 class LockScreenService : AccessibilityService() {
     override fun onServiceConnected() {
@@ -47,8 +48,16 @@ class LockScreenService : AccessibilityService() {
         /** Locks the screen. False when the user has not turned the service on, or below Android 9. */
         fun lock(): Boolean {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
-            return connected.get()?.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) ?: false
+            return perform(GLOBAL_ACTION_LOCK_SCREEN)
         }
+
+        /** Shows recent apps. False when the user has not turned the service on. */
+        fun recents(): Boolean = perform(GLOBAL_ACTION_RECENTS)
+
+        /** Opens the power menu. False when the user has not turned the service on. */
+        fun powerMenu(): Boolean = perform(GLOBAL_ACTION_POWER_DIALOG)
+
+        private fun perform(action: Int): Boolean = connected.get()?.performGlobalAction(action) ?: false
     }
 }
 

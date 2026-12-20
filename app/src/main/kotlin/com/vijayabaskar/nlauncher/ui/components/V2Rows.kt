@@ -90,6 +90,8 @@ fun V2ResultRow(
     showHint: Boolean = topHit,
     glyph: ImageVector? = null,
     leading: (@Composable () -> Unit)? = null,
+    /** Buttons at the trailing edge, such as a contact's Call and Message, in place of the top hit's keycap hint. */
+    trailing: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val colors = LauncherTheme.colors
@@ -106,7 +108,6 @@ fun V2ResultRow(
                 Modifier.height(V2Spacing.resultRowHeight)
             },
         )
-        .clip(shape)
     if (highlight) {
         when (surface) {
             V2ResultSurface.Solid -> rowModifier = rowModifier.background(colors.tile2, shape)
@@ -115,7 +116,9 @@ fun V2ResultRow(
                 .border(V2Spacing.hairline, colors.glassLine, shape)
         }
     }
-    if (onClick != null) rowModifier = rowModifier.v2PressScale().clickable(role = Role.Button, onClick = onClick)
+    // The plate and border already follow the shape and the content sits inside the padding, so
+    // only a pressed fill needs a clip; a clip is a layer, which a row in a long list should not pay.
+    if (onClick != null) rowModifier = rowModifier.clip(shape).v2PressScale().clickable(role = Role.Button, onClick = onClick)
     val plateColor = when (surface) {
         V2ResultSurface.Solid -> if (topHit) colors.tile3 else colors.tile
         V2ResultSurface.Glass -> colors.glass2
@@ -154,9 +157,12 @@ fun V2ResultRow(
             )
             ResultSecondLine(kind = kind, subtitle = subtitle)
         }
-        if (topHit && showHint) {
+        when {
+            // Buttons take the hint's place: beside them it would squeeze the subtitle, and the
+            // search pill already names what Enter opens.
+            trailing != null -> trailing()
             // Decorative: its glyph carries no description and the row's second line speaks kind.
-            V2KeycapHint()
+            topHit && showHint -> V2KeycapHint()
         }
     }
 }
@@ -306,7 +312,7 @@ fun V2SettingsRow(
             Box(
                 Modifier
                     .size(V2Spacing.attentionDot)
-                    .background(colors.accent, LauncherTheme.shapes.pill)
+                    .background(colors.inverse, LauncherTheme.shapes.pill)
                     .clearAndSetSemantics { contentDescription = attentionLabel },
             )
         }

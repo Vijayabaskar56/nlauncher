@@ -8,14 +8,23 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.provider.AlarmClock
+import android.provider.CalendarContract
+import android.provider.ContactsContract
+import android.provider.Settings
 import android.widget.Toast
 import com.vijayabaskar.nlauncher.R
 
 private const val STATUS_BAR_SERVICE = "statusbar"
+private const val PLAIN_TEXT = "text/plain"
+private const val ANY_TYPE = "*/*"
 
 /**
  * What the launcher does outside its own screen: copy an answer, hand a web address to the browser,
- * or pull down the phone's notifications or lock the screen for a gesture.
+ * pull down the phone's notifications or lock the screen for a gesture, and hand a search result or
+ * quick action to the app that handles it (dial, message, email, contacts, clock, calendar, maps,
+ * share, a file). Every hand-off returns false, after a toast, when no app takes it. None of them
+ * asks for a permission: the user finishes each in the other app.
  */
 class SystemActions(context: Context) {
     private val appContext = context.applicationContext
@@ -65,6 +74,12 @@ class SystemActions(context: Context) {
     /** Locks the screen. False until the user turns on the launcher's lock screen service. */
     fun lockScreen(): Boolean = LockScreenService.lock()
 
+    /** Shows recent apps, through the same service. False until the user turns it on. */
+    fun showRecents(): Boolean = LockScreenService.recents()
+
+    /** Opens the power menu, through the same service. False until the user turns it on. */
+    fun showPowerMenu(): Boolean = LockScreenService.powerMenu()
+
     /**
      * Calls one of StatusBarManager's no-argument panel methods. Android has no public API to open
      * the shade: these are hidden, but marked as allowed unsupported use with no target SDK limit,
@@ -82,6 +97,116 @@ class SystemActions(context: Context) {
         } catch (_: SecurityException) {
             false
         }
+    }
+
+    /** Opens the dialler with [number] typed in; the user presses call. Needs no permission. */
+    fun dial(number: String): Boolean = start(Intent(Intent.ACTION_DIAL, Uri.parse(telUri(number))))
+
+    /** A new text message to [number] in the messaging app. */
+    fun message(number: String): Boolean = start(Intent(Intent.ACTION_SENDTO, Uri.parse(smsUri(number))))
+
+    /** A new email to [address] in the email app. */
+    fun email(address: String): Boolean = start(Intent(Intent.ACTION_SENDTO, Uri.parse(mailtoUri(address))))
+
+    /** Opens a contact by its lookup URI (`ContactsContract.Contacts.getLookupUri`). */
+    fun openContact(lookupUri: String): Boolean = start(Intent(Intent.ACTION_VIEW, Uri.parse(lookupUri)))
+
+    /** The contacts app's new-contact form with [phone], [email] and [name] filled in where given. */
+    fun insertContact(phone: String? = null, email: String? = null, name: String? = null): Boolean {
+        val intent = Intent(ContactsContract.Intents.Insert.ACTION).setType(ContactsContract.RawContacts.CONTENT_TYPE)
+        phone?.let { intent.putExtra(ContactsContract.Intents.Insert.PHONE, it) }
+        email?.let { intent.putExtra(ContactsContract.Intents.Insert.EMAIL, it) }
+        name?.let { intent.putExtra(ContactsContract.Intents.Insert.NAME, it) }
+        return start(intent)
+    }
+
+    /** Opens the clock app's new alarm at [hour]:[minute], for the user to confirm. */
+    fun setAlarm(hour: Int, minute: Int, label: String? = null): Boolean {
+        val intent = Intent(AlarmClock.ACTION_SET_ALARM)
+            .putExtra(AlarmClock.EXTRA_HOUR, hour)
+            .putExtra(AlarmClock.EXTRA_MINUTES, minute)
+        label?.let { intent.putExtra(AlarmClock.EXTRA_MESSAGE, it) }
+        return start(intent)
+    }
+
+    /** Opens the clock app's timer for [seconds], for the user to start. */
+    fun startTimer(seconds: Int, label: String? = null): Boolean {
+        val intent = Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, seconds)
+        label?.let { intent.putExtra(AlarmClock.EXTRA_MESSAGE, it) }
+        return start(intent)
+    }
+
+    /** The calendar app's new-event form. A null time lets the calendar pick one. */
+    fun insertEvent(title: String?, beginMs: Long? = null, endMs: Long? = null, allDay: Boolean = false): Boolean {
+        val intent = Intent(Intent.ACTION_INSERT).setData(CalendarContract.Events.CONTENT_URI)
+        title?.let { intent.putExtra(CalendarContract.Events.TITLE, it) }
+        beginMs?.let { intent.putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, it) }
+        endMs?.let { intent.putExtra(CalendarContract.EXTRA_EVENT_END_TIME, it) }
+        if (allDay) intent.putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, true)
+        return start(intent)
+    }
+
+    /** Opens one occurrence of a calendar event in the calendar app. */
+    fun openEvent(eventId: Long, beginMs: Long, endMs: Long): Boolean {
+        val uri = Uri.withAppendedPath(CalendarContract.Events.CONTENT_URI, eventId.toString())
+        val intent = Intent(Intent.ACTION_VIEW, uri)
+            .putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, beginMs)
+            .putExtra(CalendarContract.EXTRA_EVENT_END_TIME, endMs)
+        return start(intent)
+    }
+
+    /** Shows a place in the maps app: a pin at the point when there is one, otherwise a search for [label]. */
+    fun showOnMap(label: String, latitude: Double? = null, longitude: Double? = null): Boolean =
+        start(Intent(Intent.ACTION_VIEW, Uri.parse(geoUri(label, latitude, longitude))))
+
+    /**
+     * Directions to a point in the maps app. A phone with no app for [navigationUri] shows the point
+     * instead, where the maps app offers its own directions.
+     */
+    fun directions(label: String, latitude: Double, longitude: Double): Boolean {
+        val navigation = Intent(Intent.ACTION_VIEW, Uri.parse(navigationUri(latitude, longitude)))
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val started = try {
+            appContext.startActivity(navigation)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+        return started || showOnMap(label, latitude, longitude)
+    }
+
+    /** The system share sheet for [text]. */
+    fun share(text: String): Boolean {
+        val send = Intent(Intent.ACTION_SEND).setType(PLAIN_TEXT).putExtra(Intent.EXTRA_TEXT, text)
+        return start(Intent.createChooser(send, null))
+    }
+
+    /** Opens a file by its content URI in the app for its type, letting that app read it. */
+    fun openFile(contentUri: String, mimeType: String?): Boolean {
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(Uri.parse(contentUri), mimeType ?: ANY_TYPE)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        return start(intent)
+    }
+
+    /** The system page for this app, where a permission the user refused for good can still be granted. */
+    fun openAppDetails(): Boolean =
+        start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", appContext.packageName, null)))
+
+    /** Starts [intent] as a new task; false, after a toast, when no app takes it or the system refuses. */
+    private fun start(intent: Intent): Boolean {
+        val started = try {
+            appContext.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+        if (!started) Toast.makeText(appContext, R.string.system_action_unavailable, Toast.LENGTH_SHORT).show()
+        return started
     }
 
     /**

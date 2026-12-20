@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
@@ -39,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,6 +56,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -81,6 +84,8 @@ import com.vijayabaskar.nlauncher.ui.components.V2Chip
 import com.vijayabaskar.nlauncher.ui.components.V2GlassCard
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.V2PullDismissState
+import com.vijayabaskar.nlauncher.ui.components.v2PullToDismiss
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.v2ListEnter
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
@@ -92,6 +97,9 @@ private const val FOLDER_COLUMNS = 4
  * The open folder card: a glass card anchored near the bottom, at most 380 dp wide and scrolling
  * past 60% of the height. It holds the renameable serif title with the edit glyph, the app count,
  * a four-column grid of the folder's installed apps and the rename action chip.
+ *
+ * With [onDismiss], a close button sits in the header and a pull down started anywhere on the
+ * card (its grid hands over once scrolled to the top) follows the finger and closes the folder.
  */
 @Composable
 internal fun FolderCard(
@@ -115,6 +123,7 @@ internal fun FolderCard(
     motionProgress: () -> Float = { 1f },
     originBounds: Rect? = null,
     backEnabled: Boolean = true,
+    onDismiss: (() -> Unit)? = null,
 ) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
@@ -122,6 +131,9 @@ internal fun FolderCard(
     val renameLabel = stringResource(R.string.home_folder_rename)
     val doneLabel = stringResource(R.string.home_folder_done)
     val animationsDisabled = rememberAnimationsDisabled()
+    val closeLabel = stringResource(R.string.v2_close)
+    val pull = remember(folder.id) { V2PullDismissState() }
+    val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
     var isEditing by rememberSaveable(folder.id) { mutableStateOf(false) }
@@ -165,11 +177,28 @@ internal fun FolderCard(
             contentAlignment = Alignment.BottomCenter,
         ) {
             Box(
-                modifier = Modifier.onGloballyPositioned { coordinates ->
-                    val bounds = coordinates.boundsInWindow()
-                    cardBounds.value = bounds
-                    onCardBounds(bounds)
-                },
+                modifier = Modifier
+                    .onGloballyPositioned { coordinates ->
+                        val bounds = coordinates.boundsInWindow()
+                        cardBounds.value = bounds
+                        onCardBounds(bounds)
+                    }
+                    .onSizeChanged { size -> pull.extentPx = size.height.toFloat() }
+                    .then(
+                        if (onDismiss != null) {
+                            Modifier.v2PullToDismiss(
+                                state = pull,
+                                enabled = !isEditing,
+                                onDismiss = {
+                                    // The card flies back to its tile; the pull returns with it.
+                                    pull.settle(scope, animationsDisabled)
+                                    onDismiss()
+                                },
+                            )
+                        } else {
+                            Modifier
+                        },
+                    ),
             ) {
             V2GlassCard(
                 modifier = Modifier
@@ -181,7 +210,7 @@ internal fun FolderCard(
                             scaleX = 1f
                             scaleY = 1f
                             translationX = 0f
-                            translationY = 0f
+                            translationY = pull.offsetPx
                             alpha = 1f
                         } else {
                             val progress = motionProgress()
@@ -189,7 +218,7 @@ internal fun FolderCard(
                             scaleX = 1f + (origin.width / final.width - 1f) * remaining
                             scaleY = 1f + (origin.height / final.height - 1f) * remaining
                             translationX = (origin.left - final.left) * remaining
-                            translationY = (origin.top - final.top) * remaining
+                            translationY = (origin.top - final.top) * remaining + pull.offsetPx
                             transformOrigin = TransformOrigin(0f, 0f)
                             alpha = (progress * V2Motion.folderAlphaRamp).coerceIn(0f, 1f)
                         }
@@ -197,6 +226,7 @@ internal fun FolderCard(
                     .width(cardWidth)
                     .heightIn(max = cardMaxHeight),
                 shape = LauncherTheme.shapes.widget,
+                solid = true,
                 contentPadding = PaddingValues(
                     start = HomeMetrics.folderCardPadding,
                     top = HomeMetrics.folderCardPadding,
@@ -215,10 +245,10 @@ internal fun FolderCard(
                             if (animationsDisabled) {
                                 EnterTransition.None togetherWith ExitTransition.None
                             } else {
-                                ((fadeIn(tween(180, easing = V2Motion.EaseOut)) +
-                                    slideInVertically(tween(180, easing = V2Motion.EaseOut)) { height -> height / 16 }) togetherWith
-                                    (fadeOut(tween(120, easing = V2Motion.EaseOut)) +
-                                        slideOutVertically(tween(120, easing = V2Motion.EaseOut)) { height -> -height / 16 }))
+                                ((fadeIn(tween(V2Motion.listEnterMs, easing = V2Motion.EaseOut)) +
+                                    slideInVertically(V2Motion.contentSlideSpring) { height -> height / 16 }) togetherWith
+                                    (fadeOut(tween(V2Motion.scrimExitMs, easing = V2Motion.EaseOut)) +
+                                        slideOutVertically(V2Motion.contentSlideSpring) { height -> -height / 16 }))
                                     .using(SizeTransform(clip = false))
                             }
                         },
@@ -235,7 +265,7 @@ internal fun FolderCard(
                                     onValueChange = { value -> draft = value },
                                     singleLine = true,
                                     textStyle = typography.folderTitle.copy(color = colors.text),
-                                    cursorBrush = SolidColor(colors.accent),
+                                    cursorBrush = SolidColor(colors.text),
                                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                                     keyboardActions = KeyboardActions(onDone = { commitRename() }),
                                     decorationBox = { innerTextField ->
@@ -261,7 +291,7 @@ internal fun FolderCard(
                                 Text(
                                     text = doneLabel,
                                     style = typography.button,
-                                    color = colors.accent,
+                                    color = colors.text,
                                     maxLines = 1,
                                     modifier = Modifier
                                         .heightIn(min = V2Spacing.touchTarget)
@@ -313,6 +343,25 @@ internal fun FolderCard(
                                     color = colors.text2,
                                     maxLines = 1,
                                 )
+                                if (onDismiss != null) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(V2Spacing.touchTarget)
+                                            .clip(LauncherTheme.shapes.pill)
+                                            .v2PressScale()
+                                            .clickable(
+                                                interactionSource = null,
+                                                indication = selectionIndication(),
+                                                role = Role.Button,
+                                                onClickLabel = closeLabel,
+                                                onClick = onDismiss,
+                                            )
+                                            .semantics { contentDescription = closeLabel },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        V2Icon(V2Glyphs.Close, V2Spacing.markSize, colors.text)
+                                    }
+                                }
                             }
                         }
                     }

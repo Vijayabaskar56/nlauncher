@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
+import com.vijayabaskar.nlauncher.ui.SettingRow
 import android.content.res.Resources
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -12,7 +13,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.backup.Backup
 import com.vijayabaskar.nlauncher.backup.BackupCounts
@@ -24,10 +24,7 @@ import com.vijayabaskar.nlauncher.settings.LauncherSettings
 import com.vijayabaskar.nlauncher.settings.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
-import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
-import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
-import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -47,7 +44,7 @@ internal fun BackupSection(backup: BackupUi, showTitle: Boolean = true) {
             description = stringResource(R.string.backup_save_description),
             enabled = !backup.isBusy,
             onClick = backup.onSave,
-            leading = { V2Icon(V2Glyphs.Cloud, V2Spacing.pageGlyph, LauncherTheme.colors.text) },
+            leading = { SettingsRowIcon(SettingRow.SaveBackup) },
         )
         SettingsDivider()
         BackupActionRow(
@@ -55,7 +52,7 @@ internal fun BackupSection(backup: BackupUi, showTitle: Boolean = true) {
             description = stringResource(R.string.backup_restore_description),
             enabled = !backup.isBusy,
             onClick = backup.onRestore,
-            leading = { V2Icon(V2Glyphs.Cloud, V2Spacing.pageGlyph, LauncherTheme.colors.text) },
+            leading = { SettingsRowIcon(SettingRow.RestoreBackup) },
         )
         SettingsDivider()
         SettingsNote(stringResource(R.string.backup_not_saved_note))
@@ -155,8 +152,8 @@ private fun restoreDialogMessage(resources: Resources, preview: RestorePreview):
 private fun countsText(resources: Resources, counts: BackupCounts): String {
     val entries = listOf(
         counts.favorites to R.plurals.backup_count_favorites,
-        counts.hiddenApps to R.plurals.backup_count_hidden_apps,
-        counts.taggedApps to R.plurals.backup_count_tagged_apps,
+        counts.hiddenItems to R.plurals.backup_count_hidden_items,
+        counts.taggedItems to R.plurals.backup_count_tagged_items,
         counts.appOverrides to R.plurals.backup_count_app_overrides,
         counts.customPalettes to R.plurals.backup_count_custom_palettes,
         counts.widgets to R.plurals.backup_count_widgets,
@@ -216,8 +213,8 @@ private val previewBackup = Backup(
     appVersion = "0.1.0",
     counts = BackupCounts(
         favorites = 12,
-        hiddenApps = 3,
-        taggedApps = 4,
+        hiddenItems = 3,
+        taggedItems = 4,
         appOverrides = 2,
         customPalettes = 1,
         widgets = 2,

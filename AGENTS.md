@@ -11,6 +11,17 @@ Run before calling a change done:
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
+`:app:testDebugUnitTest` also verifies the Roborazzi screenshot baselines committed under
+`app/src/test/screenshots/v2/` and fails on any changed pixel. After an intended UI change,
+re-record them with `./gradlew :app:recordRoborazziDebug --max-workers=2` and commit the updated
+PNGs with the code. `scripts/v2-diff.sh <screen>` compares a v2 screen to the design reference.
+
+- Unit tests run compiled code, not HotSwan's interpreter: `app/src/test/AndroidManifest.xml`
+  removes HotSwan's startup initializer from the manifest Robolectric loads. Don't add HotSwan
+  `exclude(...)` entries to make a test pass.
+- `ForbiddenApisTest` fails the gate on `Unsafe`, `allocateInstance` and private-field reflection
+  in any source set. A test that needs an Android type builds a real one under Robolectric.
+
 ## Running on a device
 
 - Install by serial, on the emulator: `adb -s <emulator serial> install -r app/build/outputs/apk/debug/app-debug.apk`.
@@ -95,7 +106,7 @@ hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` r
   pins it to one serial.
 - A reload landed only when it reports `APPLIED` (exit 0). On `RESTART_REQUIRED` (exit 4), run
   `hotswan run` again.
-- `search/`, `icons/` and `commands/` are excluded from HotSwan in `app/build.gradle.kts`, because
+- `search/`, `icons/`, `commands/`, `localsearch/`, `contacts/`, `calendar/`, `files/` and `weather/` are excluded from HotSwan in `app/build.gradle.kts`, because
   its interpreter made them far too slow. A reload does not pick up an edit there; run
   `hotswan run`.
 - Each reload writes before, after and diff screenshots under `.hotswan/runs/`; read `compare.png`
@@ -117,6 +128,9 @@ hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` r
   `search()` ranks them together. Commands are not searched: `commandsFor()` works them out from
   the query, an answer goes above the matches and web rows below, and they are never remembered
   as picks.
+- `ui/tags/` holds tags, favourites and hiding by result key: `TagRules.kt` (plain Kotlin, JVM tests),
+  the snapshots of marked contacts and files (`SavedResults.kt`), and the tag manager screen. Old
+  app-keyed fields migrate in `settings/TagMigration.kt`.
 - `search/` and `commands/` are plain Kotlin with no Android imports, so they run in JVM unit
   tests under `app/src/test`. Write the test first when changing how results rank or what a
   command answers.
@@ -130,6 +144,9 @@ hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` r
 - Home is a fixed grid on a `HorizontalPager` (up to 8 pages): app tiles, 1×1 folders and widgets
   with spans, plus a dock. `ui/home/` draws it and handles drag, edge flips, folders and the resize
   frame. Page 0 keeps its top rows for the clock and, while it is on, the media card.
+- Home's plates follow the app theme and its loose text follows the wallpaper: `NLauncherHomeTheme`
+  provides both, and on-wallpaper ink is `LauncherTheme.homeInk`, never `colors.text`. The clock
+  faces live in `ui/home/clock/`; their time layout and dot geometry are plain Kotlin with JVM tests.
 - `homegrid/` holds the grid's rules as plain Kotlin with JVM tests: placement, moves, spill to a
   later page, dock seeding from favourites and the migration from the old widget list. Nothing the
   user placed is dropped; an item with no room stays unplaced so the next read retries it. The
@@ -137,16 +154,27 @@ hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` r
 - `settings/HomeSettings.kt` stores Home: the switches, the grid layout, the tiles, the placed
   widgets (one flat list with page, cell and span) and what each gesture does. `SettingsJson.kt`
   salvages it entry by entry, so one bad tile, widget or gesture does not lose the rest.
+- `ui/home/builtin/` draws the built-in widgets (Music, Calendar, Favourites, and Weather's slot);
+  their spans are `homegrid/BuiltinWidgetSpecs.kt`. They are `PlacedWidget`s with negative ids,
+  placed and resized by the same grid rules as app widgets, and never reach the widget host. Each
+  widget's content composable takes plain state, so `BuiltinWidgetScreenshotTest` renders it.
 - `widgets/` hosts third-party app widgets. `WidgetHost` belongs to the activity and keeps one
   view per widget id; nothing outside the activity holds a widget view. At start,
   `WidgetReconciler` frees host ids that are not stored and rebinds or drops stored ids the
   system no longer knows.
+- `weather/` holds the weather widget's data as plain Kotlin with JVM tests: MET Norway's forecast,
+  symbols, the report, units, refresh timing, the widget's state and the city search. Its Android
+  parts are `DeviceLocator` and `ui/home/builtin/WeatherService.kt`. The widget is
+  `ui/home/builtin/WeatherWidget.kt`; its Roborazzi sheets are `WeatherWidgetScreenshotTest`.
 - `notifications/` holds the listener service behind badges and the media card. It works only
   after the user grants notification access. It keeps the package, the profile and a count:
   never log, store or send a notification's title or text.
-- A gesture can lock the screen through `system/LockScreenService`, an accessibility service the
-  user turns on. It exists for that one action: keep it asking for no events and no window
-  content.
+- A gesture can lock the screen, show recent apps or open the power menu through
+  `system/LockScreenService`, an accessibility service the user turns on. It exists for those global
+  actions only: keep it asking for no events and no window content.
+- `HomeGestureRecognizer` in `ui/home/HomeGestureRules.kt` decides every Home swipe, two-finger swipe
+  and pinch from raw samples; its numbers are in `HomeGestureTuning`. Test a change with recorded-style
+  paths in `HomeGestureRecognizerTest` (slow, slanted, short), not only clean injected swipes.
 - The rules are plain Kotlin with JVM tests: `WidgetRules`, `WidgetCatalog`, `WidgetReconciler`,
   `BadgeRules`, `MediaRules` and `HomeGestureRules`. Change a rule test-first.
 - On the emulator, a test grants what a user would be asked for, and takes it back after:
@@ -168,6 +196,8 @@ hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` r
 - A confirmed restore reconciles the imported widgets against the host before it writes, so
   widgets that can come back show at once and the rest are counted. `BackupController` belongs to
   the activity, like `WidgetAdder`.
+- The weather widget keeps its last forecast in `noBackupFilesDir/weather/`, outside the cloud
+  backup. A city chosen for it is a setting and is backed up.
 - Android's own backup covers `files/datastore/` only (`res/xml/backup_rules.xml` and
   `data_extraction_rules.xml`). Keep any new file outside that folder unless it should go to the
   user's cloud backup.

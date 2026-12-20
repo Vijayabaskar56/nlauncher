@@ -27,6 +27,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import com.vijayabaskar.nlauncher.apps.ProfileKind
+import com.vijayabaskar.nlauncher.apps.profileKindOf
 import com.vijayabaskar.nlauncher.settings.DataStoreSettingsRepository
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.system.attemptSystemCall
@@ -116,7 +118,7 @@ class WidgetHost(private val activity: Activity) {
     }
 
     fun infoFor(appWidgetId: Int): AppWidgetProviderInfo? =
-        systemCallOr<AppWidgetProviderInfo?>(fallback = null, onFailure = { error ->
+        if (isBuiltinId(appWidgetId)) null else systemCallOr<AppWidgetProviderInfo?>(fallback = null, onFailure = { error ->
             Log.w(TAG, "Cannot read widget info for $appWidgetId", error)
         }) { manager.getAppWidgetInfo(appWidgetId) }
 
@@ -183,11 +185,24 @@ class WidgetHost(private val activity: Activity) {
 
     /** Frees a widget's id with the system and forgets its view. */
     fun deleteWidget(appWidgetId: Int) {
+        if (isBuiltinId(appWidgetId)) return
         attemptSystemCall(onFailure = { error ->
             Log.w(TAG, "Cannot delete widget $appWidgetId", error)
         }) { appWidgetHost.deleteAppWidgetId(appWidgetId) }
+        idHolds.release(appWidgetId)
         views.remove(appWidgetId)
         reportedSizes.remove(appWidgetId)
+        WidgetLog.info("freed id $appWidgetId")
+    }
+
+    /**
+     * Keeps reconciling from freeing [appWidgetId] while the stored list does not name it: an id
+     * just allocated for an add, or a removed widget's id during its Undo window. [deleteWidget]
+     * releases it.
+     */
+    fun hold(appWidgetId: Int) {
+        if (isBuiltinId(appWidgetId)) return
+        idHolds.hold(appWidgetId)
     }
 
     /** Every widget provider in every profile. Binder calls; run off the main thread. */
@@ -200,7 +215,8 @@ class WidgetHost(private val activity: Activity) {
             val profiles = systemCallOr(fallback = emptyList(), onFailure = { error ->
                 Log.w(TAG, "Cannot list widget profiles", error)
             }) { userManager.userProfiles }
-            profiles.flatMap { user ->
+            // A locked private space's widgets stay out of the picker, as its apps stay out of Search.
+            profiles.filterNot(::isLockedPrivateSpace).flatMap { user ->
                 systemCallOr(fallback = emptyList(), onFailure = { error ->
                     Log.w(TAG, "Cannot read widgets of a profile", error)
                 }) {
@@ -212,6 +228,18 @@ class WidgetHost(private val activity: Activity) {
                 }
             }
         }
+
+    private fun isLockedPrivateSpace(user: UserHandle): Boolean = systemCallOr(fallback = true) {
+        profileKindOf(launcherApps, user) == ProfileKind.Private &&
+            (userManager.isQuietModeEnabled(user) || !userManager.isUserUnlocked(user))
+    }
+
+    /** [info] as the picker would list it, for a widget an app asked to pin; null when it cannot be read. */
+    fun availableWidgetFor(info: AppWidgetProviderInfo): AvailableWidget? {
+        val user = info.profile
+        val userSerial = systemCallOr<Long?>(fallback = null) { userManager.getSerialNumberForUser(user) } ?: return null
+        return availableWidget(info, user, userSerial, activity.packageManager, activity.resources.displayMetrics)
+    }
 
     /** One provider as the picker lists it; null when its details cannot be read. */
     private fun availableWidget(
@@ -305,53 +333,78 @@ class WidgetHost(private val activity: Activity) {
                 val boundProviders = hostIds.mapNotNull { id -> infoFor(id)?.let { info -> id to info.provider.flattenToString() } }.toMap()
                 // A stored widget names no profile, so a provider in two profiles rebinds to the personal one.
                 val installed = linkedMapOf<String, AppWidgetProviderInfo>()
+                // A listing that failed must not read as "uninstalled", or reconciling drops widgets.
+                var listingFailed = false
                 val profiles = systemCallOr(fallback = emptyList(), onFailure = { error ->
+                    listingFailed = true
                     Log.w(TAG, "Cannot list widget profiles", error)
                 }) { userManager.userProfiles }
                 profiles
                     .sortedByDescending { user -> user == Process.myUserHandle() }
                     .forEach { user ->
                         systemCallOr(fallback = emptyList(), onFailure = { error ->
+                            listingFailed = true
                             Log.w(TAG, "Cannot read installed providers of a profile", error)
                         }) { manager.getInstalledProvidersForProfile(user) }
                             .forEach { info -> installed.putIfAbsent(info.provider.flattenToString(), info) }
                     }
-                SystemWidgets(hostIds, boundProviders, installed)
+                SystemWidgets(hostIds, boundProviders, installed.takeUnless { listingFailed })
             }
-        } ?: return ReconcileOutcome(emptyMap(), emptySet())
-        val plan = reconcileWidgets(stored, HostWidgets(system.hostIds, system.boundProviders, system.installed.keys), pendingIds)
+        } ?: return ReconcileOutcome(emptyMap(), emptySet()).also {
+            WidgetLog.info("reconcile skipped: host ids unreadable; kept ${stored.size}")
+        }
+        // Read the holds after the system: an add that allocated an id meanwhile has held it.
+        val owned = pendingIds + idHolds.snapshot()
+        val plan = reconcileWidgets(
+            stored,
+            HostWidgets(system.hostIds, system.boundProviders, system.installed?.keys),
+            owned,
+        )
         plan.idsToDelete.forEach(::deleteWidget)
 
-        val rebound = mutableMapOf<Int, Int>()
-        val dropped = plan.toDrop.toMutableSet()
-        val refused = mutableSetOf<Int>()
-        plan.toRebind.forEach { widget ->
-            val info = system.installed[widget.provider] ?: return@forEach
-            val newId = systemCallOr<Int?>(fallback = null, onFailure = { error ->
-                Log.w(TAG, "Cannot allocate an id to restore widget ${widget.appWidgetId}", error)
-            }) { appWidgetHost.allocateAppWidgetId() }
-            if (newId != null && bindIfAllowed(newId, info)) {
-                rebound[widget.appWidgetId] = newId
-            } else {
-                if (newId != null) deleteWidget(newId)
-                dropped += widget.appWidgetId
-                refused += widget.appWidgetId
+        val newIds = plan.toRebind.associate { widget ->
+            val info = system.installed?.get(widget.provider)
+            val newId = info?.let {
+                systemCallOr<Int?>(fallback = null, onFailure = { error ->
+                    Log.w(TAG, "Cannot allocate an id to restore widget ${widget.appWidgetId}", error)
+                }) { appWidgetHost.allocateAppWidgetId() }
             }
+            val bound = newId != null && info != null && bindIfAllowed(newId, info)
+            if (newId != null && !bound) deleteWidget(newId)
+            widget.appWidgetId to newId.takeIf { bound }
         }
-        return ReconcileOutcome(rebound, dropped, refused)
+        val settled = settleRebinds(plan, system.hostIds, newIds)
+        settled.idsToFree.forEach(::deleteWidget)
+        WidgetLog.info(
+            "reconcile: stored ${stored.size}, host ${system.hostIds.size}, " +
+                "providers ${if (system.installed == null) "unlisted" else "listed"}; " +
+                "deferred ${plan.deferred}, rebound ${settled.rebound}, dropped ${settled.dropped}, " +
+                "refused ${settled.refused}, unknown freed ${plan.idsToDelete}, held $owned",
+        )
+        return ReconcileOutcome(settled.rebound, settled.dropped, settled.refused)
     }
 
     private class SystemWidgets(
         val hostIds: Set<Int>,
         val boundProviders: Map<Int, String>,
-        val installed: Map<String, AppWidgetProviderInfo>,
+        /** Null when a profile's providers could not be listed. */
+        val installed: Map<String, AppWidgetProviderInfo>?,
     )
 
     private companion object {
         /** One reconcile at a time, even across an activity rotation or two widget host instances. */
         val reconcileMutex = Mutex()
+
+        /** Process-wide, so an add or Undo outlives an activity rotation's new host. */
+        val idHolds = WidgetIdHolds()
     }
 }
+
+/**
+ * A built-in widget's id: the launcher picks it below zero, and the system never hands out a
+ * negative id, so nothing here may pass it to [AppWidgetHost] or [AppWidgetManager].
+ */
+private fun isBuiltinId(appWidgetId: Int): Boolean = appWidgetId < 0
 
 private fun pxToDp(px: Int, density: Float): Int = (px / density).toInt()
 

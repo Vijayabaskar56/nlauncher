@@ -6,6 +6,10 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.TargetBasedAnimation
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -17,6 +21,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
@@ -26,6 +31,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import kotlinx.coroutines.coroutineScope
@@ -59,33 +65,66 @@ private class AnimationsDisabledHolder(initial: Boolean) {
 }
 
 /**
+ * One reading of [animationsDisabled] per application, kept current by one [ContentObserver] on
+ * both settings for as long as the process lives. Search rows compose and leave on every
+ * keystroke; an observer per row cost three binder calls on the main thread each time.
+ */
+private object SharedAnimationsDisabled {
+    private var application: Context? = null
+    private var holder: AnimationsDisabledHolder? = null
+    private var observer: ContentObserver? = null
+
+    fun holderFor(context: Context): AnimationsDisabledHolder {
+        val app = context.applicationContext ?: context
+        val current = holder
+        if (current != null && application === app) return current
+        // A new application only happens under tests, which start one per test.
+        observer?.let { old -> application?.contentResolver?.unregisterContentObserver(old) }
+        val fresh = AnimationsDisabledHolder(animationsDisabled(app))
+        val freshObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                fresh.value = animationsDisabled(app)
+            }
+        }
+        val resolver = app.contentResolver
+        resolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, freshObserver)
+        resolver.registerContentObserver(Settings.Secure.getUriFor(REDUCE_MOTION_SETTING), false, freshObserver)
+        application = app
+        holder = fresh
+        observer = freshObserver
+        return fresh
+    }
+}
+
+/**
  * [animationsDisabled] for composables, following the animator duration scale and reduce-motion
- * settings while the process lives (a [ContentObserver] on both settings).
+ * settings while the process lives.
  */
 @Composable
 fun rememberAnimationsDisabled(): Boolean {
     val context = LocalContext.current
-    val holder = remember(context) { AnimationsDisabledHolder(animationsDisabled(context)) }
-    DisposableEffect(context) {
-        val resolver = context.contentResolver
-        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
-            override fun onChange(selfChange: Boolean) {
-                holder.value = animationsDisabled(context)
-            }
-        }
-        resolver.registerContentObserver(
-            Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
-            false,
-            observer,
-        )
-        resolver.registerContentObserver(
-            Settings.Secure.getUriFor(REDUCE_MOTION_SETTING),
-            false,
-            observer,
-        )
-        onDispose { resolver.unregisterContentObserver(observer) }
-    }
+    val holder = remember(context) { SharedAnimationsDisabled.holderFor(context) }
     return holder.value
+}
+
+// ---------------------------------------------------------------------------------------------
+// Surface transitions
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * How a whole surface (Settings, its pages, Search's panels) comes in and goes out: the no-bounce
+ * springs Search itself opens and closes on, so a transition interrupted part way carries on from
+ * where it is. With reduced motion everything snaps.
+ */
+object V2SurfaceSpecs {
+    fun enter(animationsDisabled: Boolean): FiniteAnimationSpec<Float> =
+        if (animationsDisabled) snap() else V2Motion.backdropSpring
+
+    fun exit(animationsDisabled: Boolean): FiniteAnimationSpec<Float> =
+        if (animationsDisabled) snap() else V2Motion.sheetExitSpring
+
+    fun slide(animationsDisabled: Boolean): FiniteAnimationSpec<IntOffset> =
+        if (animationsDisabled) snap() else V2Motion.contentSlideSpring
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -253,6 +292,8 @@ fun Modifier.v2Lift(
     clip = false
 }
 
+private const val NanosPerMilli = 1_000_000L
+
 // ---------------------------------------------------------------------------------------------
 // Staggered list appearance
 // ---------------------------------------------------------------------------------------------
@@ -270,14 +311,25 @@ class V2ListEnterState internal constructor(initialProgress: Float = 0f) {
     val fraction: Float get() = progress.value
 
     internal suspend fun enter(index: Int) {
-        progress.animateTo(
+        // A spring has no delay, so the stagger is laid on the same frame-clock timeline a
+        // delayed tween uses: the clock starts on the first frame and the spring runs after it.
+        val delayNanos = V2Motion.listStaggerDelayMs(index) * NanosPerMilli
+        val rise = TargetBasedAnimation(
+            animationSpec = V2Motion.listEnterSpring,
+            typeConverter = Float.VectorConverter,
+            initialValue = progress.value,
             targetValue = 1f,
-            animationSpec = tween(
-                durationMillis = V2Motion.listEnterMs,
-                delayMillis = V2Motion.listStaggerDelayMs(index),
-                easing = V2Motion.listEnterEasing,
-            ),
         )
+        val startNanos = withFrameNanos { frameNanos -> frameNanos }
+        while (true) {
+            val playNanos = withFrameNanos { frameNanos -> frameNanos } - startNanos - delayNanos
+            if (playNanos < 0L) continue
+            if (rise.isFinishedFromNanos(playNanos)) {
+                progress.snapTo(1f)
+                return
+            }
+            progress.snapTo(rise.getValueFromNanos(playNanos))
+        }
     }
 
     internal suspend fun snapVisible() {
@@ -286,10 +338,9 @@ class V2ListEnterState internal constructor(initialProgress: Float = 0f) {
 }
 
 /**
- * Enter transition for list rows/cards: fade from 0 to 1 and rise [V2Motion.listEnterOffset]
- * over [V2Motion.listEnterMs] with [V2Motion.listEnterEasing], staggered by
- * [V2Motion.listStaggerDelayMs] (capped so long lists never wait). The delay is part of the
- * tween, so it stays on the composition's frame clock and can be stepped by tests. When
+ * Enter transition for list rows/cards: fade from 0 to 1 and rise [V2Motion.listEnterOffset] on
+ * [V2Motion.listEnterSpring], staggered by [V2Motion.listStaggerDelayMs] (capped so long lists
+ * never wait). The delay runs on the composition's frame clock and can be stepped by tests. When
  * [enabled] is false or [rememberAnimationsDisabled] is true the item is drawn in its final
  * state and the animation is skipped. Reads happen only in graphicsLayer, so per-frame
  * recomposition is zero.

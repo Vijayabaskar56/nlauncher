@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import type { Device } from '@e2e-dev/mobile';
-import type { App, Screen } from 'e2e';
+import type { App, Locator, Screen } from 'e2e';
 import { expect } from 'e2e';
 import { APP_ID, EMULATOR } from '../e2e.config';
 
@@ -122,6 +122,35 @@ export async function goHome(app: App, screen: Screen): Promise<void> {
 export function grantBind(): void {
   emulatorShell('appwidget', 'grantbind', '--package', APP_ID, '--user', '0');
 }
+
+/**
+ * In the open widget picker, unfolds [app]'s group and taps the card whose spoken name starts
+ * with [widget]. Built-in widgets come first, so the app's group may sit below the fold.
+ */
+export async function pickAppWidget(screen: Screen, app: string, widget: RegExp): Promise<void> {
+  const group = screen.getByRole('button', new RegExp(`^${app}, `));
+  await scrollPickerUntilVisible(screen, group);
+  await group.tap();
+  const card = screen.getByRole('button', widget);
+  await scrollPickerUntilVisible(screen, card);
+  await card.tap();
+}
+
+/**
+ * Drags the picker's list up until [target] shows. With more than one Home page the picker
+ * shows page chips, the only node the tree marks as scrolling, so `screen.scrollUntilVisible`
+ * swipes the chip row and the list never moves; a drag over the list's middle scrolls it.
+ */
+async function scrollPickerUntilVisible(screen: Screen, target: Locator): Promise<void> {
+  for (let drag = 0; drag < PICKER_DRAGS; drag++) {
+    if (await target.isVisible()) return;
+    await screen.swipe(PICKER_DRAG);
+  }
+  await expect(target).toBeVisible();
+}
+
+const PICKER_DRAGS = 8;
+const PICKER_DRAG = { from: { x: '50%', y: '75%' }, to: { x: '50%', y: '40%' }, duration: 600 } as const;
 
 /** How many widget ids the system holds for the launcher. */
 export function launcherWidgetIds(): number {

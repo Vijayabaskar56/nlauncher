@@ -234,6 +234,95 @@ class SearchTest {
         assertEquals(listOf("Bat Signal", "Battery saver"), find(candidates, "bat"))
     }
 
+    // Settings against apps, from a feel check on a phone
+
+    private fun settingPage(label: String, vararg keywords: String) =
+        SearchCandidate(item = label, id = label, label = label, aliases = keywords.toList(), kindOrder = 2, aliasesAreHints = true, yieldsToNames = true)
+
+    private val phoneApps = candidates("Calendar", "Camera", "Chrome", "Clock", "Contacts", "Voice Search", "YT Music", "Tailscale")
+
+    private val phoneSettings = listOf(
+        settingPage("Captions"),
+        settingPage("Cast"),
+        settingPage("Home clock", "clock", "time"),
+        settingPage("Grid columns", "home layout", "icons per row", "columns"),
+        settingPage("Grid rows", "home layout", "grid", "rows", "icons per column"),
+        settingPage("Home pages", "home layout", "pages", "page count"),
+        settingPage("Night Light", "blue light", "eye comfort", "reading mode", "warm"),
+        settingPage("Clear learned history", "clear", "delete", "reset", "history", "learned"),
+        settingPage("App notifications"),
+        settingPage("Location"),
+        settingPage("Physical keyboard"),
+        settingPage("Wallet", "cards", "passes"),
+    )
+
+    private val apps = phoneApps.map { candidate -> candidate.item }.toSet()
+
+    private fun assertAppsFirst(query: String, usage: UsageHistory = UsageHistory()) {
+        val found = find(phoneApps + phoneSettings, query, usage)
+        val firstSetting = found.indexOfFirst { item -> item !in apps }
+        val appsNamedWithTheQuery = phoneApps
+            .filter { app -> FoldedText.of(app.label).text.split(' ').any { word -> word.startsWith(query) } }
+            .map { app -> app.item }
+        val lastNamedApp = found.indexOfLast { item -> item in appsNamedWithTheQuery }
+        assertTrue("$query: $found", firstSetting == -1 || lastNamedApp < firstSetting)
+    }
+
+    @Test
+    fun aSettingNamedWithTheQueryBeatsAnAppThatOnlyContainsIt() {
+        val lockScreen = settingPage("Lock screen", "security")
+        val location = settingPage("Location")
+        val cast = settingPage("Cast")
+        val candidates = candidates("Clock", "Pocket Casts", "Podcasts") + listOf(lockScreen, location, cast)
+
+        assertEquals("Lock screen", find(candidates, "lock").first())
+        assertEquals("Location", find(candidates, "loc").first())
+        assertEquals(listOf("Pocket Casts", "Cast", "Podcasts"), find(candidates, "cast"))
+    }
+
+    @Test
+    fun everyAppWithAWordStartingWithTheQueryComesBeforeAnySetting() {
+        assertAppsFirst("c")
+        assertAppsFirst("ca")
+        assertAppsFirst("calen")
+    }
+
+    @Test
+    fun theCalendarAppIsFirstForCalen() {
+        assertEquals("Calendar", find(phoneApps + phoneSettings, "calen").first())
+    }
+
+    @Test
+    fun aSettingNameDoesNotMatchByScatteredLetters() {
+        // "calen" is c-a in "Clear" and l-e-n in "learned": letters in order, not a name match.
+        assertEquals(emptyList<String>(), find(listOf(settingPage("Clear learned history")), "calen"))
+        assertEquals(emptyList<String>(), find(listOf(settingPage("App notifications"), settingPage("Location")), "ca"))
+    }
+
+    @Test
+    fun aSettingStillMatchesByTheStartOfItsWordsAndByATypo() {
+        assertEquals(listOf("Captions"), find(listOf(settingPage("Captions")), "ca"))
+        assertEquals(listOf("Home clock"), find(listOf(settingPage("Home clock")), "clo"))
+        assertEquals(listOf("Do not disturb"), find(listOf(settingPage("Do not disturb")), "dnd"))
+        assertEquals(listOf("Bluetooth"), find(listOf(settingPage("Bluetooth")), "bluetoth"))
+    }
+
+    @Test
+    fun heavyUseOfASettingNeverLiftsItAboveAnAppThatStartsWithTheQuery() {
+        val usage = UsageHistory().launching("Cast", times = 500).launching("Cast", query = "ca", times = 5)
+
+        assertAppsFirst("ca", usage)
+        assertEquals(listOf("Calendar", "Camera"), find(phoneApps + phoneSettings, "ca", usage).take(2).sorted())
+    }
+
+    @Test
+    fun aSettingStillOutranksAnAppThatMatchesOnlyByScatteredLetters() {
+        // "Contacts" holds c-a only as letters in order; "Captions" starts with "ca".
+        val found = find(listOf(candidate("Contacts"), settingPage("Captions")), "ca")
+
+        assertEquals(listOf("Captions", "Contacts"), found)
+    }
+
     @Test
     fun aliasesMatchByTheSameRulesAsLabels() {
         val withTag = candidate("Team Chat", aliases = listOf("Wörk Stuff"))
@@ -416,6 +505,72 @@ class SearchTest {
         val usage = UsageHistory().launching("Gallery", times = 10, atMs = 0)
 
         assertEquals(listOf("Calendar", "Camera"), find(candidates("Camera", "Calendar", "Gallery"), "ca", usage, nowMs = 0))
+    }
+
+    // The user's tags
+
+    private fun tagged(label: String, tags: List<String>, kindOrder: Int = 0, hints: List<String> = emptyList()) =
+        SearchCandidate(
+            item = label,
+            id = label,
+            label = label,
+            aliases = hints,
+            tags = tags,
+            kindOrder = kindOrder,
+            aliasesAreHints = hints.isNotEmpty(),
+        )
+
+    @Test
+    fun aTagFindsItemsOfEveryKind() {
+        val candidates = listOf(
+            tagged("Slack", listOf("Work"), kindOrder = 0),
+            tagged("New message", listOf("work"), kindOrder = 1),
+            tagged("Ada Lovelace", listOf("work"), kindOrder = 3),
+            candidate("Camera"),
+        )
+
+        assertEquals(listOf("Slack", "New message", "Ada Lovelace"), find(candidates, "work"))
+    }
+
+    @Test
+    fun aTaggedItemRanksBelowANameThatStartsWithTheQueryAndAboveOneThatOnlyHasAWordStartingWithIt() {
+        val candidates = listOf(
+            candidate("Team Work Hub"),
+            tagged("Slack", listOf("work")),
+            candidate("Workday"),
+            candidate("Homework"),
+        )
+
+        assertEquals(listOf("Workday", "Slack", "Team Work Hub", "Homework"), find(candidates, "work"))
+    }
+
+    @Test
+    fun aUsersTagOnASettingCountsInFullEvenThoughItsKeywordsAreHints() {
+        val candidates = listOf(
+            tagged("Wi-Fi", tags = listOf("travel"), kindOrder = 2, hints = listOf("network", "internet")),
+            candidate("Camera"),
+            candidate("Atravel Guide"),
+        )
+
+        // The tag is a prefix (95), above the name that only contains the query (60).
+        assertEquals(listOf("Wi-Fi", "Atravel Guide"), find(candidates, "travel"))
+        // Its keywords still count only as hints.
+        assertEquals(listOf("Wi-Fi"), find(candidates, "netw"))
+        assertEquals(emptyList<String>(), find(candidates, "etwork"))
+    }
+
+    @Test
+    fun aTagOfSeveralWordsMatchesThePhrase() {
+        val candidates = listOf(tagged("Notes", listOf("side project")), candidate("Sidebar"))
+
+        assertEquals(listOf("Notes"), find(candidates, "side pro"))
+    }
+
+    @Test
+    fun aTagMatchIsNotHighlighted() {
+        val match = search(listOf(tagged("Team Chat", listOf("work"))), "work", UsageHistory(), NOW).single()
+
+        assertEquals(emptyList<IntRange>(), match.labelHighlights)
     }
 
     private companion object {

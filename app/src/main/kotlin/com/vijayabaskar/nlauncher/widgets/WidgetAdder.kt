@@ -5,7 +5,9 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.LauncherApps
 import android.os.Build
+import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -16,6 +18,7 @@ import com.vijayabaskar.nlauncher.homegrid.HomeResult
 import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
+import com.vijayabaskar.nlauncher.system.systemCallOr
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -60,6 +63,9 @@ class WidgetPlacement(
  */
 class PendingWidgetViewModel : ViewModel() {
     internal var pending: PendingWidget? = null
+
+    /** The app's pin request behind [pending], answered once the id is bound. */
+    internal var pinRequest: LauncherApps.PinItemRequest? = null
 }
 
 /**
@@ -84,11 +90,39 @@ class WidgetAdder(
     val pendingIds: Set<Int> get() = setOfNotNull(state.pending?.appWidgetId)
 
     fun add(widget: AvailableWidget, page: Int = 0) {
+        addBound(widget, page, pinRequest = null)
+    }
+
+    /**
+     * Adds the widget an app asked to pin, after the user said yes. It binds as [add] does, then
+     * accepts [request] with the bound id and places the widget. The app configures its own pinned
+     * widget, so no configure screen opens. With no free cell nothing is bound or accepted, and
+     * the app learns its request failed.
+     */
+    fun addPinned(request: LauncherApps.PinItemRequest, page: Int = 0) {
+        val info = systemCallOr<AppWidgetProviderInfo?>(fallback = null) { request.getAppWidgetProviderInfo(activity) }
+        val widget = info?.let(host::availableWidgetFor)
+        if (widget == null) {
+            WidgetLog.info("pin: request names no readable widget")
+            return
+        }
+        if (!hasRoomFor(widget, page)) {
+            placement?.onNoRoom()
+            return
+        }
+        addBound(widget, page, pinRequest = request)
+    }
+
+    private fun addBound(widget: AvailableWidget, page: Int, pinRequest: LauncherApps.PinItemRequest?) {
         // A second add replaces the first, whose prompt the user left without answering.
         cancelPending()
         val info = widget.info
         val option = widget.option
         val appWidgetId = host.appWidgetHost.allocateAppWidgetId()
+        // Pending clears before the placing write lands; the hold covers that gap, and every
+        // failure below frees the id, which releases it.
+        host.hold(appWidgetId)
+        WidgetLog.info("add: allocated $appWidgetId for page $page")
         val (targetColumns, targetRows) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             info.targetCellWidth.takeIf { width -> width > 0 } to info.targetCellHeight.takeIf { height -> height > 0 }
         } else {
@@ -103,6 +137,7 @@ class WidgetAdder(
             targetRows = targetRows,
             page = page.coerceIn(0, HomeSettings.MAX_PAGES - 1),
         )
+        state.pinRequest = pinRequest
         if (host.bindIfAllowed(appWidgetId, info)) {
             configureOrPlace()
             return
@@ -126,6 +161,10 @@ class WidgetAdder(
     }
 
     private fun configureOrPlace() {
+        if (state.pinRequest != null) {
+            acceptPinAndPlace()
+            return
+        }
         val pending = state.pending ?: return
         val info = host.infoFor(pending.appWidgetId)
         if (info == null) {
@@ -162,8 +201,12 @@ class WidgetAdder(
         placement.updateHome { currentHome ->
             val widget = pending.toPlacedWidget(currentHome.layout)
             when (val result = HomeGrid.addingWidget(currentHome, widget, pending.page)) {
-                is HomeResult.Placed -> result.home
+                is HomeResult.Placed -> {
+                    WidgetLog.info("add: placing ${pending.appWidgetId} on page ${result.page}")
+                    result.home
+                }
                 HomeResult.NoRoom -> {
+                    WidgetLog.info("add: no room for ${pending.appWidgetId}")
                     if (settled.compareAndSet(false, true)) {
                         activity.runOnUiThread {
                             host.deleteWidget(pending.appWidgetId)
@@ -183,7 +226,40 @@ class WidgetAdder(
         }
     }
 
+    /** Hands the bound id to the app that asked to pin, then places the widget. */
+    private fun acceptPinAndPlace() {
+        val pending = state.pending ?: return
+        val request = state.pinRequest ?: return
+        state.pinRequest = null
+        val options = Bundle().apply { putInt(AppWidgetManager.EXTRA_APPWIDGET_ID, pending.appWidgetId) }
+        val accepted = systemCallOr(fallback = false, onFailure = { error -> WidgetLog.info("pin: accept failed: ${error.javaClass.simpleName}") }) {
+            request.isValid && request.accept(options)
+        }
+        if (!accepted) {
+            cancelPending()
+            return
+        }
+        place()
+    }
+
+    /** Whether [widget] at its default size fits somewhere from [page] on; true without a placement. */
+    private fun hasRoomFor(widget: AvailableWidget, page: Int): Boolean {
+        val placement = placement ?: return true
+        val home = placement.currentHome() ?: return false
+        val probe = PendingWidget(
+            // No widget is ever given id 0, so the probe never reads as already placed.
+            appWidgetId = 0,
+            provider = widget.option.provider,
+            minHeightDp = widget.option.minHeightDp,
+            minWidthDp = widget.option.minWidthDp,
+            targetColumns = widget.option.targetColumns?.takeIf { columns -> columns > 0 },
+            targetRows = widget.option.targetRows?.takeIf { rows -> rows > 0 },
+        ).toPlacedWidget(home.layout)
+        return HomeGrid.addingWidget(home, probe, page) !is HomeResult.NoRoom
+    }
+
     private fun cancelPending() {
+        state.pinRequest = null
         val pending = state.pending ?: return
         state.pending = null
         host.deleteWidget(pending.appWidgetId)

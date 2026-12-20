@@ -29,11 +29,11 @@ class SwipeUpRuleTest {
     }
 
     @Test
-    fun commitsPastAThirdOfTheHeight() {
+    fun commitsPastAboutASixthOfTheHeight() {
         val height = 900f
-        assertFalse(SwipeUpRule.shouldCommit(299f, height, 0f, 1000f))
-        assertTrue(SwipeUpRule.shouldCommit(301f, height, 0f, 1000f))
-        assertTrue(SwipeUpRule.shouldCommit(300f, height, 0f, 1000f))
+        assertFalse(SwipeUpRule.shouldCommit(134f, height, 0f, 1000f))
+        assertTrue(SwipeUpRule.shouldCommit(135f, height, 0f, 1000f))
+        assertTrue(SwipeUpRule.shouldCommit(200f, height, 0f, 1000f))
     }
 
     @Test

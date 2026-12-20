@@ -33,13 +33,13 @@
         <item quantity="one">%1$d favourite</item>
         <item quantity="other">%1$d favourites</item>
     </plurals>
-    <plurals name="backup_count_hidden_apps">
-        <item quantity="one">%1$d hidden app</item>
-        <item quantity="other">%1$d hidden apps</item>
+    <plurals name="backup_count_hidden_items">
+        <item quantity="one">%1$d hidden item</item>
+        <item quantity="other">%1$d hidden items</item>
     </plurals>
-    <plurals name="backup_count_tagged_apps">
-        <item quantity="one">%1$d tagged app</item>
-        <item quantity="other">%1$d tagged apps</item>
+    <plurals name="backup_count_tagged_items">
+        <item quantity="one">%1$d tagged item</item>
+        <item quantity="other">%1$d tagged items</item>
     </plurals>
     <plurals name="backup_count_app_overrides">
         <item quantity="one">%1$d app change</item>

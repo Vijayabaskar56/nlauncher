@@ -1,6 +1,5 @@
 package com.vijayabaskar.nlauncher.v2
 
-import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,20 +58,21 @@ import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2MenuItemPill
 import com.vijayabaskar.nlauncher.ui.components.V2PageDots
 import com.vijayabaskar.nlauncher.ui.components.V2StatusBar
-import com.vijayabaskar.nlauncher.ui.home.HomeClockHeader
+import com.vijayabaskar.nlauncher.settings.ClockFace
+import com.vijayabaskar.nlauncher.ui.home.clock.ClockModel
+import com.vijayabaskar.nlauncher.ui.home.clock.HomeClockFace
 import com.vijayabaskar.nlauncher.ui.home.HomeLiftedTile
 import com.vijayabaskar.nlauncher.ui.home.V2RemoveBadge
+import com.vijayabaskar.nlauncher.ui.home.sampleRemoveBadgeOffset
 import com.vijayabaskar.nlauncher.ui.home.V2ResizeHandle
 import com.vijayabaskar.nlauncher.ui.home.V2SelectedTileFrame
 
 /** The sample wallpaper and its dim, drawn inside the fixture so menus can blur all of it. */
 @Composable
 internal fun FixtureWallpaper() {
-    val bitmap: ImageBitmap? = remember {
-        Thread.currentThread().contextClassLoader
-            ?.getResourceAsStream("wallpaper.png")
-            ?.use { stream -> BitmapFactory.decodeStream(stream)?.asImageBitmap() }
-    }
+    val light = LocalLightWallpaper.current
+    val mixed = LocalMixedWallpaper.current
+    val bitmap: ImageBitmap? = remember(light, mixed) { fixtureWallpaper(light, mixed)?.asImageBitmap() }
     if (bitmap != null) {
         Image(
             bitmap = bitmap,
@@ -184,16 +184,24 @@ private fun FolderTileGlass() {
     V2FolderTile(apps = apps, size = V2FolderSize.TwoByTwo, showMore = true)
 }
 
+/** The design frame's clock: Thursday 17 December at 12:45. */
+internal val FixtureClock = ClockModel(
+    time = "12:45",
+    hour = 12,
+    minute = 45,
+    shortDate = "THU 17 DEC",
+    weekday = "Thursday",
+    dayMonth = "17 December",
+    alarm = "7:00",
+    description = "12:45, Thursday 17 December",
+)
+
 /** The home surface as the design's reference frame lays it out. */
 @Composable
 private fun HomeSurfaceContent() {
     FixtureStatusBar()
     At(24.dp, 46.dp, Modifier.width(364.dp)) {
-        HomeClockHeader(
-            time = "12:45",
-            dateLine = "THU 17 DEC  ·  OSLO 14°",
-            semanticsLabel = "12:45, Thursday 17 December",
-        )
+        HomeClockFace(face = ClockFace.DotDigital, model = FixtureClock, rowHeight = 120.dp)
     }
     At(24.dp, 178.dp, Modifier.width(364.dp)) {
         V2BriefCard(
@@ -264,11 +272,11 @@ fun V2HomeEditFixture() {
         FixtureWallpaper()
         FixtureStatusBar()
         At(24.dp, 46.dp, Modifier.width(364.dp)) {
-            HomeClockHeader(
-                time = "12:45",
-                dateLine = "EDITING HOME  ·  DRAG TO MOVE",
-                dimmed = true,
-                semanticsLabel = "12:45, editing home",
+            HomeClockFace(
+                face = ClockFace.DotDigital,
+                model = FixtureClock,
+                rowHeight = 120.dp,
+                editFraction = { 1f },
             )
         }
         At(24.dp, 178.dp, Modifier.width(364.dp).graphicsLayer { alpha = 0.35f }) {
@@ -283,7 +291,7 @@ fun V2HomeEditFixture() {
                 FolderTileGlass()
                 V2RemoveBadge(
                     onClick = {},
-                    modifier = Modifier.align(Alignment.TopStart).offset(x = (-6).dp, y = (-6).dp),
+                    modifier = Modifier.align(Alignment.TopStart).offset(x = sampleRemoveBadgeOffset(6.dp), y = sampleRemoveBadgeOffset(6.dp)),
                 )
             }
         }
@@ -293,7 +301,7 @@ fun V2HomeEditFixture() {
                 V2SelectedTileFrame(Modifier.size(176.dp))
                 V2RemoveBadge(
                     onClick = {},
-                    modifier = Modifier.align(Alignment.TopStart).offset(x = (-6).dp, y = (-6).dp),
+                    modifier = Modifier.align(Alignment.TopStart).offset(x = sampleRemoveBadgeOffset(6.dp), y = sampleRemoveBadgeOffset(6.dp)),
                 )
                 V2ResizeHandle(
                     modifier = Modifier.align(Alignment.BottomEnd).offset(x = 6.dp, y = 6.dp),
@@ -305,7 +313,7 @@ fun V2HomeEditFixture() {
                 V2BatteryPill(percent = 85, filled = 17, count = 20)
                 V2RemoveBadge(
                     onClick = {},
-                    modifier = Modifier.align(Alignment.TopStart).offset(x = (-6).dp, y = (-6).dp),
+                    modifier = Modifier.align(Alignment.TopStart).offset(x = sampleRemoveBadgeOffset(6.dp), y = sampleRemoveBadgeOffset(6.dp)),
                 )
             }
         }
@@ -321,7 +329,7 @@ fun V2HomeEditFixture() {
                 }
                 V2RemoveBadge(
                     onClick = {},
-                    modifier = Modifier.align(Alignment.TopStart).offset(x = (-6).dp, y = (-6).dp),
+                    modifier = Modifier.align(Alignment.TopStart).offset(x = sampleRemoveBadgeOffset(6.dp), y = sampleRemoveBadgeOffset(6.dp)),
                 )
             }
         }
@@ -337,7 +345,7 @@ fun V2HomeEditFixture() {
                 }
                 V2RemoveBadge(
                     onClick = {},
-                    modifier = Modifier.align(Alignment.TopStart).offset(x = (-6).dp, y = (-6).dp),
+                    modifier = Modifier.align(Alignment.TopStart).offset(x = sampleRemoveBadgeOffset(6.dp), y = sampleRemoveBadgeOffset(6.dp)),
                 )
             }
         }

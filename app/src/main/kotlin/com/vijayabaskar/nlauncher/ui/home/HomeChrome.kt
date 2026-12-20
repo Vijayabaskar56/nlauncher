@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
@@ -16,9 +17,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -27,27 +28,95 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.min
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
-import com.vijayabaskar.nlauncher.theme.V2Blur
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 
+/** How far a folder's rounded corner sits in from its bounding square, where its badge centres. */
+private val FolderCornerInset = 6.dp
+
+/** The share of a circle's diameter from its bounding box corner to the circle at 45 degrees. */
+private const val CircleCornerFraction = 0.1464f
+
+/** The largest touch area a remove badge gets around its 24 dp circle. */
+internal val RemoveBadgeMaxHit = 36.dp
+
+/** How far the badge's touch area always stops short of the item's centre. */
+private val RemoveBadgeCentreClearance = 4.dp
+
+/** Where a widget's remove badge centres: inside its top-start corner, on the widget. */
+private val WidgetRemoveBadgeCentre = 18.dp
+
+/** Where a [V2RemoveBadge]'s touch area starts, from the item's top-start, and how big it is. */
+internal class RemoveBadgePlacement(val offset: Dp, val hitSize: Dp)
+
 /**
- * A glass remove badge: a white 24 dp circle with a black minus glyph, centred on a tile corner.
+ * Places a remove badge whose circle would centre at [preferredCentre] on an item whose smaller
+ * side is [itemSize]. A tap on the item's centre selects it, so the touch area, centred on the
+ * badge, always stops [RemoveBadgeCentreClearance] short of the centre: it shrinks on small items
+ * down to the badge itself, and on the smallest the badge moves out over the corner. A fixed
+ * 48 dp box from the corner once reached past the centre, so tapping an item removed it.
+ */
+private fun removeBadgePlacement(preferredCentre: Dp, itemSize: Dp): RemoveBadgePlacement {
+    val badge = HomeMetrics.removeBadge
+    val centre = min(preferredCentre, itemSize / 2 - badge / 2 - RemoveBadgeCentreClearance)
+    val toItemCentre = itemSize / 2 - centre
+    val hitSize = ((toItemCentre - RemoveBadgeCentreClearance) * 2).coerceIn(badge, RemoveBadgeMaxHit)
+    return RemoveBadgePlacement(offset = centre - hitSize / 2, hitSize = hitSize)
+}
+
+/**
+ * A tile's remove badge: its centre sits on the circle's edge at the top-start diagonal, or on a
+ * rounded square's corner, so the badge looks attached to the shape.
+ */
+internal fun tileRemoveBadge(isCircle: Boolean, shapeSize: Dp): RemoveBadgePlacement {
+    val centre = if (isCircle) shapeSize * CircleCornerFraction else FolderCornerInset
+    return removeBadgePlacement(centre, shapeSize)
+}
+
+/** A widget's remove badge: inside its top-start corner, on the widget, never above it. */
+internal fun widgetRemoveBadge(width: Dp, height: Dp): RemoveBadgePlacement =
+    removeBadgePlacement(WidgetRemoveBadgeCentre, min(width, height))
+
+/** A design sample's badge, centred [centre] in from its item's corner, at the full touch size. */
+internal fun sampleRemoveBadgeOffset(centre: Dp): Dp = centre - RemoveBadgeMaxHit / 2
+
+/** The faint frame each widget shows in edit mode, so its badge and bounds read as one item. */
+@Composable
+internal fun EditWidgetFrame(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.border(
+            V2Spacing.hairline,
+            LauncherTheme.homeInk.ink.copy(alpha = EditFrameAlpha),
+            LauncherTheme.shapes.widget,
+        ),
+    )
+}
+
+private const val EditFrameAlpha = 0.28f
+
+/**
+ * A glass remove badge: a white 24 dp circle with a black minus glyph, attached to a tile's shape.
  * Its touch target is a full 48 dp while the drawn circle keeps its 24 dp corner position.
  */
 @Composable
-internal fun V2RemoveBadge(onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun V2RemoveBadge(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    hitSize: Dp = RemoveBadgeMaxHit,
+) {
     val colors = LauncherTheme.colors
     val removeLabel = stringResource(R.string.home_remove_tile)
     Box(
         modifier = modifier
-            .size(V2Spacing.touchTarget)
+            .size(hitSize)
             .v2PressScale()
             .clickable(role = Role.Button, onClick = onClick)
             .clearAndSetSemantics {
@@ -58,13 +127,15 @@ internal fun V2RemoveBadge(onClick: () -> Unit, modifier: Modifier = Modifier) {
                     true
                 }
             },
-        contentAlignment = Alignment.TopStart,
+        contentAlignment = Alignment.Center,
     ) {
         Box(
             modifier = Modifier
                 .size(HomeMetrics.removeBadge)
                 .clip(CircleShape)
-                .background(colors.inverse),
+                .background(colors.inverse)
+                // A page-colour ring keeps the badge's edge on a wallpaper as light as its fill.
+                .border(HomeMetrics.selectedStroke, colors.bg, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             V2Icon(V2Glyphs.Remove, V2Spacing.iconSmall, colors.onInverse)
@@ -74,29 +145,54 @@ internal fun V2RemoveBadge(onClick: () -> Unit, modifier: Modifier = Modifier) {
 
 /** The white 1.5 dp frame around the selected tile in edit mode. */
 @Composable
-internal fun V2SelectedTileFrame(modifier: Modifier = Modifier) {
+internal fun V2SelectedTileFrame(modifier: Modifier = Modifier, shape: Shape = LauncherTheme.shapes.widget) {
     Box(
-        modifier = modifier.border(HomeMetrics.selectedStroke, LauncherTheme.colors.text, LauncherTheme.shapes.widget),
+        modifier = modifier.border(HomeMetrics.selectedStroke, LauncherTheme.homeInk.ink, shape),
     )
 }
 
 /**
- * The 16 dp resize handle at the selected tile's bottom-right corner in edit mode. When the drag
+ * A 1x1 folder's corner on Home. It is drawn at the app circle's size, where the widget corner
+ * would round it into a circle, so it takes the smaller group corner and stays a rounded square.
+ */
+@Composable
+internal fun homeFolderShape(): Shape = LauncherTheme.shapes.group
+
+/** Which way a resize handle drags: a bar on the right edge, a bar on the bottom edge, or a dot. */
+internal enum class ResizeHandleAxis { Horizontal, Vertical, Free }
+
+private val HandleBarLength = 28.dp
+private val HandleBarThickness = 6.dp
+
+/**
+ * A resize handle: a 16 dp dot, or for one axis a short rounded bar along the edge it moves,
+ * drawn in the text colour inside a ring of the page colour so it reads on any widget or wallpaper. When the drag
  * callbacks are given, it sits inside a 48 dp touch target that reports drag deltas.
  */
 @Composable
 internal fun V2ResizeHandle(
     modifier: Modifier = Modifier,
+    axis: ResizeHandleAxis = ResizeHandleAxis.Free,
     onDragStart: (() -> Unit)? = null,
     onDrag: ((Float, Float) -> Unit)? = null,
     onDragEnd: (() -> Unit)? = null,
     onDragCancel: (() -> Unit)? = null,
 ) {
     val colors = LauncherTheme.colors
+    val shape = if (axis == ResizeHandleAxis.Free) CircleShape else LauncherTheme.shapes.pill
+    val visualSize = when (axis) {
+        ResizeHandleAxis.Free -> Modifier.size(HomeMetrics.resizeHandle)
+        ResizeHandleAxis.Horizontal -> Modifier.size(width = HandleBarThickness, height = HandleBarLength)
+        ResizeHandleAxis.Vertical -> Modifier.size(width = HandleBarLength, height = HandleBarThickness)
+    }
+    // The page-colour ring sits outside the text-colour fill, so the handle is two-toned and
+    // one tone always stands out from the wallpaper behind it.
+    val ring = HomeMetrics.resizeHandleStroke
     val visual = Modifier
-        .size(HomeMetrics.resizeHandle)
-        .background(colors.text, CircleShape)
-        .border(HomeMetrics.resizeHandleStroke, colors.bg, CircleShape)
+        .background(colors.bg, shape)
+        .padding(ring)
+        .then(visualSize)
+        .background(colors.text, shape)
     if (onDrag == null) {
         Box(modifier = modifier.then(visual))
         return
@@ -154,14 +250,10 @@ internal fun HomeLiftedTile(
         Text(
             text = label,
             style = typography.iconLabel,
-            color = colors.text,
+            color = LauncherTheme.homeInk.ink,
             maxLines = 1,
             modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center,
         )
     }
 }
-
-/** Blurs what sits behind a menu or folder when one is open. */
-internal fun Modifier.homeBackdropBlur(active: Boolean): Modifier =
-    if (active) blur(V2Blur.backdrop.dp) else this

@@ -11,10 +11,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
@@ -22,6 +25,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -36,13 +40,26 @@ import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.settings.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.settings.TileKind
+import com.vijayabaskar.nlauncher.settings.ClockFace
+import com.vijayabaskar.nlauncher.pinning.PinConfirmSheet
+import com.vijayabaskar.nlauncher.pinning.PinKind
+import com.vijayabaskar.nlauncher.pinning.PinOffer
+import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.LocalV2Backdrop
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Surface
+import com.vijayabaskar.nlauncher.theme.V2BackdropLayer
+import com.vijayabaskar.nlauncher.theme.rememberV2BackdropState
+import com.vijayabaskar.nlauncher.theme.NLauncherHomeTheme
+import com.vijayabaskar.nlauncher.theme.WallpaperTone
 import com.vijayabaskar.nlauncher.ui.Surface
 import com.vijayabaskar.nlauncher.ui.components.V2GestureBar
 import com.vijayabaskar.nlauncher.ui.components.V2StatusBar
 import com.vijayabaskar.nlauncher.ui.home.HomeIcons
+import com.vijayabaskar.nlauncher.ui.home.HomeNotices
 import com.vijayabaskar.nlauncher.ui.home.HomeScreen
+import com.vijayabaskar.nlauncher.ui.home.LocalPinnedClock
+import com.vijayabaskar.nlauncher.ui.home.clock.ClockModel
 import com.vijayabaskar.nlauncher.ui.home.activeGestureActions
 
 private val FolderLabels = listOf(
@@ -51,7 +68,7 @@ private val FolderLabels = listOf(
 private val ExtraLabels = listOf("Chrome", "Files", "Messages", "Phone", "Camera")
 private val AllLabels = FolderLabels + ExtraLabels
 
-private val ProdApps: Map<String, InstalledApp> = AllLabels.associateWith { label ->
+internal val ProdApps: Map<String, InstalledApp> = AllLabels.associateWith { label ->
     val packageName = "com.android." + label.lowercase()
     InstalledApp(
         component = ComponentName(packageName, packageName + ".MainActivity"),
@@ -65,29 +82,26 @@ private val ProdApps: Map<String, InstalledApp> = AllLabels.associateWith { labe
 
 private fun app(label: String): InstalledApp = ProdApps.values.first { it.label == label }
 
-private val ProdIcons = HomeIcons(
-    cached = { app, _ -> prodIcon(app.label) },
+/** Glyph icons in [glyph], the plate's ink, as themed icons draw on a real device. */
+private fun prodIcons(glyph: Int) = HomeIcons(
+    cached = { app, _ -> prodIcon(app.label, glyph) },
     lastShown = { null },
     load = { _, _ -> null },
 )
 
-private val iconCache = HashMap<String, ImageBitmap>()
+private val iconCache = HashMap<Pair<String, Int>, ImageBitmap>()
 
-/** Simple white glyph app icons, since the test has no installed APK bitmaps. */
-private fun prodIcon(label: String): ImageBitmap = iconCache.getOrPut(label) {
+/** Simple monochrome glyph app icons, since the test has no installed APK bitmaps. */
+internal fun prodIcon(label: String, glyph: Int): ImageBitmap = iconCache.getOrPut(label to glyph) {
     val size = 96
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
     val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.WHITE
+        color = glyph
         style = Paint.Style.STROKE
         strokeWidth = 7f
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
-    }
-    val outline = Paint(fill).apply {
-        color = android.graphics.Color.BLACK
-        strokeWidth = 11f
     }
     val s = size.toFloat()
     fun draw(paint: Paint) {
@@ -158,7 +172,6 @@ private fun prodIcon(label: String): ImageBitmap = iconCache.getOrPut(label) {
             else -> circle(0.5f, 0.5f, 0.22f)
         }
     }
-    draw(outline)
     draw(fill)
     bitmap.asImageBitmap()
 }
@@ -179,11 +192,17 @@ private fun folderTile(id: String, title: String, page: Int, x: Int, y: Int, lab
     folder = HomeFolder(id = id, title = title, appIds = labels.map { label -> app(label).id }),
 )
 
-private fun productionHome(widgets: List<PlacedWidget> = emptyList()): HomeSettings = HomeSettings(
+private val ProductionLayout = HomeLayout(columns = 4, rows = 5, iconScalePercent = 100, showLabels = false)
+
+private fun productionHome(
+    widgets: List<PlacedWidget> = emptyList(),
+    layout: HomeLayout = ProductionLayout,
+    extraTiles: List<HomeTile> = emptyList(),
+): HomeSettings = HomeSettings(
     showClock = true,
     showMedia = true,
     pageCount = 3,
-    layout = HomeLayout(columns = 4, rows = 5, iconScalePercent = 100, showLabels = false),
+    layout = layout,
     widgets = widgets,
     tiles = listOf(
         folderTile("work", "Work", page = 0, x = 0, y = 2, labels = FolderLabels),
@@ -194,12 +213,36 @@ private fun productionHome(widgets: List<PlacedWidget> = emptyList()): HomeSetti
         appTile("Calendar", page = HomeTile.DOCK_PAGE, x = 1, y = 0),
         appTile("Notes", page = HomeTile.DOCK_PAGE, x = 2, y = 0),
         appTile("Camera", page = HomeTile.DOCK_PAGE, x = 3, y = 0),
-    ),
+    ) + extraTiles,
 )
 
+/** The app theme the production fixtures draw Home in; screenshot tests set it per run. */
+internal val LocalFixtureThemeMode = staticCompositionLocalOf { ThemeMode.Dark }
+
+/** The widest time the dot face draws, with an alarm set: the case that once clipped. */
+private val WidestClock = ClockModel(
+    time = "12:58",
+    hour = 12,
+    minute = 58,
+    shortDate = "SUN 20 DEC",
+    weekday = "Sunday",
+    dayMonth = "20 December",
+    alarm = "7:00",
+    description = "12:58, Sunday 20 December",
+)
+
+/** Ten past ten, so the analog hands stand apart. */
+private val AnalogClock = WidestClock.copy(time = "10:10", hour = 10, minute = 10, description = "10:10, Sunday 20 December")
+
 @Composable
-private fun ProductionLauncherFrame(content: @Composable () -> Unit) {
-    NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+private fun ProductionLauncherFrame(clock: ClockModel, content: @Composable () -> Unit) {
+    val tone = fixtureTone(LocalLightWallpaper.current, LocalMixedWallpaper.current)
+    CompositionLocalProvider(LocalPinnedClock provides clock) { HomeFrame(tone, content) }
+}
+
+@Composable
+private fun HomeFrame(tone: WallpaperTone, content: @Composable () -> Unit) {
+    NLauncherHomeTheme(ThemeSettings(mode = LocalFixtureThemeMode.current), tone) {
         Box(Modifier.fillMaxSize()) {
             FixtureWallpaper()
             Column(Modifier.fillMaxSize()) {
@@ -212,19 +255,29 @@ private fun ProductionLauncherFrame(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun ProductionHome(
+internal fun ProductionHome(
     openFolderId: String? = null,
     onOpenFolder: (String?) -> Unit = {},
     widgets: List<PlacedWidget> = emptyList(),
+    layout: HomeLayout = ProductionLayout,
+    clockFace: ClockFace = ClockFace.DotDigital,
+    onHomeChanged: ((HomeSettings) -> Unit)? = null,
+    notices: HomeNotices? = null,
+    extraTiles: List<HomeTile> = emptyList(),
 ) {
-    val home = productionHome(widgets)
-    ProductionLauncherFrame {
+    var home by remember(widgets, layout, clockFace) {
+        mutableStateOf(productionHome(widgets, layout, extraTiles).copy(clockFace = clockFace))
+    }
+    val pinnedClock = if (clockFace == ClockFace.DotAnalog) AnalogClock else WidestClock
+    ProductionLauncherFrame(pinnedClock) {
+        val glyph = LauncherTheme.colors.text.toArgb()
+        val icons = remember(glyph) { prodIcons(glyph) }
         HomeScreen(
             home = home,
             apps = ProdApps,
             hiddenApps = emptySet(),
-            icons = ProdIcons,
-            iconStyleKey = "production",
+            icons = icons,
+            iconStyleKey = "production-$glyph",
             badgeCount = { 0 },
             initialPage = 0,
             resets = 0,
@@ -236,28 +289,77 @@ private fun ProductionHome(
             onOpenFolder = onOpenFolder,
             onLaunch = {},
             onOpenSearch = {},
-            onHomeChange = {},
+            onHomeChange = { change ->
+                if (onHomeChanged != null) {
+                    home = change(home)
+                    onHomeChanged(home)
+                }
+            },
             onAppInfo = {},
             onUninstall = {},
             loadSystemFlags = { null },
             onAddWidget = {},
             onOpenSettings = {},
             onDeleteWidget = {},
+            notices = notices,
             modifier = Modifier.fillMaxSize(),
         )
     }
 }
 
+/** The shipped Home just after a shortcut was pinned: "Added to Home" in the Undo pill's place. */
+@Composable
+fun ProductionHomeNoticeFixture(fullLastRow: Boolean = false) {
+    val notices = remember { HomeNotices().apply { show("Added to Home") } }
+    val lastRow = ProductionLayout.rows - 1
+    val tiles = if (fullLastRow) {
+        listOf("Drive", "Docs", "Slack", "Phone").mapIndexed { x, label -> appTile(label, page = 0, x = x, y = lastRow) }
+    } else {
+        emptyList()
+    }
+    ProductionHome(notices = notices, extraTiles = tiles, layout = ProductionLayout.copy(showLabels = fullLastRow))
+}
+
+/**
+ * The pin request's confirm sheet over the shipped Home, put together as the activity does: Home
+ * in a layer that blurs while the sheet covers it, the sheet in the page theme beside it.
+ */
+@Composable
+fun ProductionPinSheetFixture() {
+    val backdrop = rememberV2BackdropState()
+    val theme = ThemeSettings(mode = LocalFixtureThemeMode.current)
+    // The activity's own theme, whose page scrim the backdrop dims with.
+    NLauncherTheme(theme) {
+    Box(Modifier.fillMaxSize()) {
+        V2BackdropLayer(state = backdrop, modifier = Modifier.fillMaxSize()) { ProductionHome() }
+        CompositionLocalProvider(LocalV2Backdrop provides backdrop) {
+            NLauncherTheme(theme, surface = V2Surface.Page) {
+                PinConfirmSheet(
+                    offer = PinOffer(
+                        kind = PinKind.Shortcut,
+                        label = "phos - Google Search",
+                        appLabel = "Chrome Beta",
+                        icon = null,
+                    ),
+                    onAdd = {},
+                    onDismiss = {},
+                )
+            }
+        }
+    }
+    }
+}
+
 /** The shipped Home composable with realistic app data: clock, grid, dock, dots and pill. */
 @Composable
-fun ProductionHomeFixture() {
-    ProductionHome()
+fun ProductionHomeFixture(clockFace: ClockFace = ClockFace.DotDigital, layout: HomeLayout = ProductionLayout) {
+    ProductionHome(clockFace = clockFace, layout = layout)
 }
 
 /** The shipped Home after long-pressing empty space and choosing Edit Home, with a tile selected. */
 @Composable
-fun ProductionHomeEditFixture() {
-    ProductionHome()
+fun ProductionHomeEditFixture(clockFace: ClockFace = ClockFace.DotDigital) {
+    ProductionHome(clockFace = clockFace)
 }
 
 /** The shipped Home with the app menu opened by long-pressing the dock's Maps tile. */
@@ -276,20 +378,45 @@ fun ProductionFolderOpenFixture() {
 /** The shipped Home with one widget placed on page 0, for its long-press menu. */
 @Composable
 fun ProductionHomeWidgetFixture() {
+    ProductionHome(widgets = listOf(ProductionWidget))
+}
+
+private val ProductionWidget = PlacedWidget(
+    appWidgetId = 99,
+    provider = "com.example.widget/.ClockWidget",
+    heightDp = 176,
+    page = 0,
+    x = 1,
+    y = 3,
+    spanX = 2,
+    spanY = 2,
+)
+
+/**
+ * The shipped Home whose edits land: [onHomeChanged] sees every written settings document, so a
+ * test can tell whether a tap removed anything.
+ */
+@Composable
+fun ProductionEditableHomeFixture(
+    withWidget: Boolean = false,
+    layout: HomeLayout = ProductionLayout,
+    widgetSpan: Int = 2,
+    extraWidgets: List<PlacedWidget> = emptyList(),
+    onHomeChanged: (HomeSettings) -> Unit,
+) {
     ProductionHome(
-        widgets = listOf(
-            PlacedWidget(
-                appWidgetId = 99,
-                provider = "com.example.widget/.ClockWidget",
-                heightDp = 176,
-                page = 0,
-                x = 1,
-                y = 3,
-                spanX = 2,
-                spanY = 2,
-            ),
-        ),
+        widgets = (if (withWidget) listOf(ProductionWidget.copy(spanX = widgetSpan, spanY = widgetSpan)) else emptyList()) + extraWidgets,
+        layout = layout,
+        onHomeChanged = onHomeChanged,
     )
+}
+
+/** Long-presses empty Home space and enters edit mode through the Home menu, selecting nothing. */
+fun enterEditMode(rule: ComposeContentTestRule, emptyPoint: Offset = Offset(206f, 600f)) {
+    rule.onRoot().performTouchInput { longClick(emptyPoint) }
+    rule.waitForIdle()
+    rule.onNodeWithText("Edit Home").performClick()
+    rule.waitForIdle()
 }
 
 /** Taps the page's Work folder tile to open it. */
@@ -300,10 +427,7 @@ fun openWorkFolder(rule: ComposeContentTestRule) {
 
 /** Long-presses empty Home space and enters edit mode through the Home menu. */
 fun openEditMode(rule: ComposeContentTestRule) {
-    rule.onRoot().performTouchInput { longClick(Offset(206f, 600f)) }
-    rule.waitForIdle()
-    rule.onNodeWithText("Edit Home").performClick()
-    rule.waitForIdle()
+    enterEditMode(rule)
     rule.onNodeWithContentDescription("Work").performClick()
     rule.waitForIdle()
 }
@@ -311,6 +435,13 @@ fun openEditMode(rule: ComposeContentTestRule) {
 /** Long-presses the page's widget to open its raised menu beside it. */
 fun openWidgetMenu(rule: ComposeContentTestRule) {
     rule.onNodeWithContentDescription("Widget").performTouchInput { longClick() }
+    rule.waitForIdle()
+}
+
+/** Opens the page widget's resize frame through its long-press menu. */
+fun openWidgetResize(rule: ComposeContentTestRule) {
+    openWidgetMenu(rule)
+    rule.onNodeWithText("Resize").performClick()
     rule.waitForIdle()
 }
 
@@ -323,5 +454,18 @@ fun openTileMenu(rule: ComposeContentTestRule) {
         moveBy(Offset(2f, 0f), delayMillis = 50)
         up()
     }
+    rule.waitForIdle()
+}
+
+/** Long-presses empty Home space at [point] to open the Home menu there. */
+fun openHomeMenu(rule: ComposeContentTestRule, point: Offset = Offset(206f, 600f)) {
+    rule.onRoot().performTouchInput { longClick(point) }
+    rule.waitForIdle()
+}
+
+/** Enters edit mode and removes the Chrome tile with its badge, so the Undo pill shows. */
+fun removeTileForUndo(rule: ComposeContentTestRule) {
+    enterEditMode(rule)
+    rule.onAllNodesWithContentDescription("Remove")[1].performClick()
     rule.waitForIdle()
 }
