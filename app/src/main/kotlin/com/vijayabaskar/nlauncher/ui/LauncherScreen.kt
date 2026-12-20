@@ -44,6 +44,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -98,12 +99,13 @@ import com.vijayabaskar.nlauncher.ui.components.V2HighlightState
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.rememberV2EnterOnce
 import com.vijayabaskar.nlauncher.ui.components.rememberV2LiftState
-import com.vijayabaskar.nlauncher.ui.components.v2Lift
+import com.vijayabaskar.nlauncher.ui.components.rememberV2PressState
+import com.vijayabaskar.nlauncher.ui.components.V2PressState
 import com.vijayabaskar.nlauncher.ui.components.v2ListEnter
-import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 import com.vijayabaskar.nlauncher.ui.home.IconBadge
 import com.vijayabaskar.nlauncher.ui.tags.TagChipsLine
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.LazyColumn
@@ -123,6 +125,63 @@ private const val SuggestedColumns = 5
 /** Whether the gesture on a result row passed touch slop before lifting. */
 private class DragSlopGuard {
     var dragged = false
+}
+
+/**
+ * A row's long-press lift, press scale and rounded clip on one layer, and its drag-slop guard and
+ * press tracking in one pointer handler. Split, they cost each new row three layers and two
+ * handlers. Reads its states only in the draw and pointer phases, so it never recomposes the row.
+ */
+private fun Modifier.resultRowFeedback(
+    lift: V2LiftState,
+    press: V2PressState,
+    dragGuard: DragSlopGuard,
+    shape: Shape,
+): Modifier = this
+    .pointerInput(press) {
+        coroutineScope {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                dragGuard.dragged = false
+                launch { press.press() }
+                val touchSlop = viewConfiguration.touchSlop
+                try {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if ((change.position - down.position).getDistance() > touchSlop) dragGuard.dragged = true
+                        if (!change.pressed) break
+                    }
+                } finally {
+                    launch { press.release() }
+                }
+            }
+        }
+    }
+    .graphicsLayer {
+        val scale = lift.scale * press.scale
+        scaleX = scale
+        scaleY = scale
+        alpha = press.alpha
+        shadowElevation = V2Motion.dragLiftElevation.toPx() * lift.fraction
+        this.shape = shape
+        // The pressed fill follows the row's rounded shape, never a square edge.
+        clip = true
+    }
+
+/** Holds the result a typed row last drew; a plain holder, since swapping it must not recompose. */
+private class RowResult(var value: LauncherResult)
+
+/**
+ * [result], or the instance this row drew before when the new one draws the same. Typing further
+ * re-ranks every match with new highlights, which no row shows, so a row that stays keeps equal
+ * parameters and skips recomposing.
+ */
+@Composable
+private fun rememberRowResult(result: LauncherResult): LauncherResult {
+    val held = remember { RowResult(result) }
+    if (!held.value.drawsSameAs(result)) held.value = result
+    return held.value
 }
 
 /**
@@ -682,14 +741,16 @@ private fun TypedQueryList(
                 is TypedEntry.Label -> Box(itemModifier) { TypedSectionLabel(entry.section) }
                 is TypedEntry.Gap -> Spacer(itemModifier.height(V2Spacing.searchGap))
                 is TypedEntry.Row -> {
-                    val result = entry.result
+                    // The fresh result: the Enter target carries this keystroke's highlights.
+                    val isTarget = entry.result == highlighted
+                    val result = rememberRowResult(entry.result)
                     val command = (result as? CommandResult)?.command
                     when {
                         command is Calculation || command is Conversion || command is CurrencyConversion -> Box(itemModifier) {
                             ProductionAnswerCard(
                                 result = result,
                                 command = command,
-                                isHighlighted = result == highlighted,
+                                isHighlighted = isTarget,
                                 onLaunch = onLaunch,
                                 onShowActions = onShowActions,
                             )
@@ -702,8 +763,8 @@ private fun TypedQueryList(
                         )
                         else -> ProductionResultRow(
                             result = result,
-                            isHighlighted = result == highlighted,
-                            topHit = result == highlighted,
+                            isHighlighted = isTarget,
+                            topHit = isTarget,
                             icons = icons,
                             iconStyleKey = iconStyleKey,
                             badgeCount = badgeCount(result),
@@ -823,6 +884,7 @@ internal fun ProductionResultRow(
     val kind = stringResource(kindLabel(result))
     val dragGuard = remember { DragSlopGuard() }
     val liftState = rememberV2LiftState()
+    val pressState = rememberV2PressState()
     val scope = rememberCoroutineScope()
     val animationsDisabled = rememberAnimationsDisabled()
     var liftJob by remember { mutableStateOf<Job?>(null) }
@@ -830,23 +892,7 @@ internal fun ProductionResultRow(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    dragGuard.dragged = false
-                    val touchSlop = viewConfiguration.touchSlop
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if ((change.position - down.position).getDistance() > touchSlop) dragGuard.dragged = true
-                        if (!change.pressed) break
-                    }
-                }
-            }
-            .v2Lift(liftState, shape)
-            .v2PressScale()
-            // The pressed fill follows the row's rounded shape, never a square edge.
-            .clip(shape)
+            .resultRowFeedback(liftState, pressState, dragGuard, shape)
             // V2ResultRow paints its own top-hit plate; the online bodies have none, so the row does.
             .then(if (highlight && (result is ArticleResult || result is WebsiteResult)) Modifier.topHitPlate(shape) else Modifier)
             .combinedClickable(
@@ -961,6 +1007,7 @@ private fun ProductionAnswerCard(
     val openLabel = stringResource(launchVerb(result))
     val dragGuard = remember { DragSlopGuard() }
     val liftState = rememberV2LiftState()
+    val pressState = rememberV2PressState()
     val scope = rememberCoroutineScope()
     val animationsDisabled = rememberAnimationsDisabled()
     var liftJob by remember { mutableStateOf<Job?>(null) }
@@ -980,23 +1027,7 @@ private fun ProductionAnswerCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    dragGuard.dragged = false
-                    val touchSlop = viewConfiguration.touchSlop
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if ((change.position - down.position).getDistance() > touchSlop) dragGuard.dragged = true
-                        if (!change.pressed) break
-                    }
-                }
-            }
-            .v2Lift(liftState, shape)
-            .v2PressScale()
-            // The pressed fill follows the row's rounded shape, never a square edge.
-            .clip(shape)
+            .resultRowFeedback(liftState, pressState, dragGuard, shape)
             .combinedClickable(
                 interactionSource = null,
                 indication = selectionIndication(),

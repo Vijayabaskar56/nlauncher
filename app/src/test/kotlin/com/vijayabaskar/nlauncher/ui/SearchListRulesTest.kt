@@ -1,6 +1,7 @@
 package com.vijayabaskar.nlauncher.ui
 
 import com.vijayabaskar.nlauncher.commands.QuickAction
+import com.vijayabaskar.nlauncher.commands.WebSearch
 import com.vijayabaskar.nlauncher.search.RequiredAccess
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.settingsearch.SettingCategory
@@ -291,5 +292,23 @@ class SearchListRulesTest {
         assertTrue("a list resting at its anchor follows it", shouldKeepScrollAnchor(position = 400, previousAnchor = 400))
         assertFalse("a list the user scrolled away stays put", shouldKeepScrollAnchor(position = 120, previousAnchor = 400))
         assertTrue("the top anchor is position 0", shouldKeepScrollAnchor(position = 0, previousAnchor = 0))
+    }
+
+    @Test
+    fun aRowWhoseOnlyChangeIsItsHighlightsDrawsTheSame() {
+        val typedFurther = row.copy(titleHighlights = listOf(0..2))
+        assertTrue(
+            "a row redrew on every keystroke though nothing it shows changed",
+            row.drawsSameAs(typedFurther),
+        )
+    }
+
+    @Test
+    fun aRowWithOtherContentDoesNotDrawTheSame() {
+        val renamed = row.copy(setting = row.setting.copy(title = "Chromium"))
+        assertFalse(row.drawsSameAs(renamed))
+        val searchC = CommandResult(WebSearch(engineName = "Google", terms = "c", url = "https://google.com/?q=c"))
+        val searchCa = CommandResult(WebSearch(engineName = "Google", terms = "ca", url = "https://google.com/?q=ca"))
+        assertFalse("the web row shows the typed terms", searchC.drawsSameAs(searchCa))
     }
 }

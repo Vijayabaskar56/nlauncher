@@ -108,7 +108,6 @@ fun V2ResultRow(
                 Modifier.height(V2Spacing.resultRowHeight)
             },
         )
-        .clip(shape)
     if (highlight) {
         when (surface) {
             V2ResultSurface.Solid -> rowModifier = rowModifier.background(colors.tile2, shape)
@@ -117,7 +116,9 @@ fun V2ResultRow(
                 .border(V2Spacing.hairline, colors.glassLine, shape)
         }
     }
-    if (onClick != null) rowModifier = rowModifier.v2PressScale().clickable(role = Role.Button, onClick = onClick)
+    // The plate and border already follow the shape and the content sits inside the padding, so
+    // only a pressed fill needs a clip; a clip is a layer, which a row in a long list should not pay.
+    if (onClick != null) rowModifier = rowModifier.clip(shape).v2PressScale().clickable(role = Role.Button, onClick = onClick)
     val plateColor = when (surface) {
         V2ResultSurface.Solid -> if (topHit) colors.tile3 else colors.tile
         V2ResultSurface.Glass -> colors.glass2

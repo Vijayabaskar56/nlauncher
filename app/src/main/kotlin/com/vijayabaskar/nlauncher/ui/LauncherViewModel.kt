@@ -1307,14 +1307,6 @@ private fun List<ResultSection>.firstScreenApps(): List<InstalledApp> =
         .take(FIRST_SCREEN_ROWS)
         .toList()
 
-private fun LauncherResult.withHighlights(highlights: List<IntRange>): LauncherResult = when (this) {
-    is AppResult -> copy(titleHighlights = highlights)
-    is ShortcutResult -> copy(titleHighlights = highlights)
-    is SettingResult -> copy(titleHighlights = highlights)
-    is ProviderResult -> highlighted(highlights)
-    is CommandResult, is AccessResult -> this
-}
-
 private fun List<InstalledApp>.withOverriddenLabels(overrides: Map<String, AppOverride>): List<InstalledApp> {
     if (overrides.isEmpty()) return this
     return map { app -> overrides[app.id]?.label?.let { label -> app.copy(label = label) } ?: app }
