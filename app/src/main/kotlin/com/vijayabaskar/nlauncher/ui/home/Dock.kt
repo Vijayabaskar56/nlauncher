@@ -56,6 +56,7 @@ internal fun Dock(
 ) {
     val currentOnTap by rememberUpdatedState(onTap)
     val iconSize = metrics.iconSize.dp
+    val pinnedShortcuts = LocalHomeShortcuts.current.byId
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -89,7 +90,7 @@ internal fun Dock(
                         contentAlignment = Alignment.Center,
                     ) {
                         if (tile != null && tile.x in 0 until columns) {
-                            val view = homeTileView(tile, apps, hiddenApps)
+                            val view = homeTileView(tile, apps, hiddenApps, pinnedShortcuts)
                             if (view != null) {
                                 key(view.key) {
                                     HomeTileCell(

@@ -180,7 +180,7 @@ private fun NowPlayingWidget(track: MusicTrack, onOpen: () -> Unit, onCommand: (
         val width = maxWidth
         val height = maxHeight
         val compact = height < CompactHeight
-        val padding = if (compact) CompactPlatePadding else PlatePadding
+        val padding = if (compact) CompactWidgetPlatePadding else WidgetPlatePadding
         BuiltinPlate(
             modifier = Modifier.clickable(role = Role.Button, onClickLabel = openLabel, onClick = onOpen),
             padding = PaddingValues(padding),

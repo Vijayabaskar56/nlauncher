@@ -1,7 +1,5 @@
 package com.vijayabaskar.nlauncher.icons
 
-import android.content.pm.PackageManager
-import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
@@ -12,12 +10,10 @@ import android.graphics.PorterDuffColorFilter
 import android.graphics.PorterDuffXfermode
 import android.graphics.Shader
 import android.graphics.drawable.AdaptiveIconDrawable
-import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.InsetDrawable
 import android.os.Build
-import android.os.UserHandle
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
@@ -109,16 +105,6 @@ internal object IconPainter {
         upon?.let { composite(canvas, it, sizePx, PorterDuff.Mode.SRC_OVER) }
         back?.let { composite(canvas, it, sizePx, PorterDuff.Mode.DST_OVER) }
         return bitmap
-    }
-
-    /** [bitmap] with the work-profile badge [user] calls for, as the system draws it. */
-    fun badged(bitmap: Bitmap, user: UserHandle, packageManager: PackageManager, resources: Resources): Bitmap {
-        val badged = packageManager.getUserBadgedIcon(BitmapDrawable(resources, bitmap), user)
-        val sizePx = bitmap.width
-        val output = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
-        badged.setBounds(0, 0, sizePx, sizePx)
-        badged.draw(Canvas(output))
-        return output
     }
 
     private fun plate(foreground: Drawable, style: IconStyle): IconArt =

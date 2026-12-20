@@ -19,6 +19,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -72,7 +74,16 @@ internal fun ProductionAccessRow(
                 .heightIn(min = AccessRowHeight)
                 .v2PressScale()
                 .clickable(role = Role.Button, onClickLabel = allow, onClick = onAllow)
-                .semantics { contentDescription = title },
+                // Set on the clickable node itself: a name added beside `clickable` lands on a
+                // second node, leaving the button unnamed in the accessibility tree.
+                .clearAndSetSemantics {
+                    contentDescription = title
+                    role = Role.Button
+                    onClick(label = allow) {
+                        onAllow()
+                        true
+                    }
+                },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(AccessRowGap),
         ) {
@@ -82,12 +93,10 @@ internal fun ProductionAccessRow(
                 color = colors.text,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).clearAndSetSemantics {},
+                modifier = Modifier.weight(1f),
             )
-            // Drawn for the eye; the row is the button, so the pill adds no second TalkBack stop.
-            Box(modifier = Modifier.clearAndSetSemantics {}) {
-                V2ActionButton(label = allow, onClick = onAllow, compact = true)
-            }
+            // Drawn for the eye; the row is the button and clears its children, so the pill adds no second TalkBack stop.
+            V2ActionButton(label = allow, onClick = onAllow, compact = true)
         }
         Box(
             modifier = Modifier

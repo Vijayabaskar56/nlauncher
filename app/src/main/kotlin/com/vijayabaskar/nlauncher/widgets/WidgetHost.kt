@@ -27,6 +27,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import com.vijayabaskar.nlauncher.apps.ProfileKind
+import com.vijayabaskar.nlauncher.apps.profileKindOf
 import com.vijayabaskar.nlauncher.settings.DataStoreSettingsRepository
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.system.attemptSystemCall
@@ -213,7 +215,8 @@ class WidgetHost(private val activity: Activity) {
             val profiles = systemCallOr(fallback = emptyList(), onFailure = { error ->
                 Log.w(TAG, "Cannot list widget profiles", error)
             }) { userManager.userProfiles }
-            profiles.flatMap { user ->
+            // A locked private space's widgets stay out of the picker, as its apps stay out of Search.
+            profiles.filterNot(::isLockedPrivateSpace).flatMap { user ->
                 systemCallOr(fallback = emptyList(), onFailure = { error ->
                     Log.w(TAG, "Cannot read widgets of a profile", error)
                 }) {
@@ -225,6 +228,18 @@ class WidgetHost(private val activity: Activity) {
                 }
             }
         }
+
+    private fun isLockedPrivateSpace(user: UserHandle): Boolean = systemCallOr(fallback = true) {
+        profileKindOf(launcherApps, user) == ProfileKind.Private &&
+            (userManager.isQuietModeEnabled(user) || !userManager.isUserUnlocked(user))
+    }
+
+    /** [info] as the picker would list it, for a widget an app asked to pin; null when it cannot be read. */
+    fun availableWidgetFor(info: AppWidgetProviderInfo): AvailableWidget? {
+        val user = info.profile
+        val userSerial = systemCallOr<Long?>(fallback = null) { userManager.getSerialNumberForUser(user) } ?: return null
+        return availableWidget(info, user, userSerial, activity.packageManager, activity.resources.displayMetrics)
+    }
 
     /** One provider as the picker lists it; null when its details cannot be read. */
     private fun availableWidget(

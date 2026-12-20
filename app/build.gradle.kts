@@ -70,7 +70,7 @@ hotSwanCompiler {
     // second per search and fifteen to draw a phone's icons. Commands parse the query on every
     // keystroke too, the contacts, calendar and files sources read and rank on every one, and
     // online/ parses responses on every debounced keystroke. They stay compiled; an edit under
-    // search/, icons/, commands/, localsearch/, contacts/, calendar/, files/ or online/ needs
+    // search/, icons/, commands/, localsearch/, contacts/, calendar/, files/, online/ or weather/ needs
     // `hotswan run` instead of a reload.
     exclude(
         "com.vijayabaskar.nlauncher.search.*",
@@ -85,6 +85,7 @@ hotSwanCompiler {
         "com.vijayabaskar.nlauncher.contacts.*",
         "com.vijayabaskar.nlauncher.calendar.*",
         "com.vijayabaskar.nlauncher.files.*",
+        "com.vijayabaskar.nlauncher.weather.*",
     )
 }
 

@@ -51,7 +51,7 @@ internal fun WidgetMessage(
         // Too narrow for any words beside or above an action, at any height.
         val actionOnly = width < TinyWidth && hasAction
         val compact = maxHeight < MessageStackHeight || actionOnly
-        val padding = if (compact) CompactPlatePadding else PlatePadding
+        val padding = if (compact) CompactWidgetPlatePadding else WidgetPlatePadding
         BuiltinPlate(padding = PaddingValues(padding)) {
             if (compact) {
                 if (actionOnly) {

@@ -44,6 +44,8 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Lets a quick action set an alarm or a timer in the clock app. A normal permission, granted at install. -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <!-- Android 15+: lets the Home app list the private space and its apps, and lock or unlock it. -->
+    <uses-permission android:name="android.permission.ACCESS_HIDDEN_PROFILES" />
 
     <!-- Auto Backup already copies both DataStore files; keep it on and say so, so it stays a decision. -->
     <!-- Android 12 and higher: Drive backup and device-to-device transfer take files/datastore only. -->
@@ -78,7 +80,24 @@
                 <category android:name="android.intent.category.HOME" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+            <!-- An app asks to pin a shortcut or a widget to Home; the launcher asks the user first. -->
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
+                <action android:name="android.content.pm.action.CONFIRM_PIN_APPWIDGET" />
+            </intent-filter>
         </activity>
+
+        <!-- The "Search" quick settings tile, which opens Search with the keyboard up. -->
+        <service
+            android:name=".system.SearchTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_search"
+            android:label="@string/search_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
         <!-- Reads notifications for icon badges and media sessions for the media card, once the user grants access. -->
         <service

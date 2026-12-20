@@ -37,9 +37,6 @@
     <string name="builtin_favorites_empty">Nothing starred yet</string>
     <string name="builtin_favorites_empty_hint">Long-press anything in Search and add it to favourites</string>
 
-    <!-- Weather, until its data arrives -->
-    <string name="builtin_weather_pending">Forecast loading</string>
-
     <!-- The picker -->
     <string name="widgets_picker_builtin">Built in</string>
     <string name="widgets_picker_apps">From your apps</string>

@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.vector.PathBuilder
 import com.vijayabaskar.nlauncher.settingsearch.SettingCategory
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.v2Glyph
+import com.vijayabaskar.nlauncher.ui.settings.ThermometerGlyph
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -167,6 +168,7 @@ internal enum class SettingRow(val page: SettingsGlyphPage) {
     About(SettingsGlyphPage.Main),
     HiddenApps(SettingsGlyphPage.Main),
     Tags(SettingsGlyphPage.Main),
+    Profiles(SettingsGlyphPage.Main),
 
     Accent(SettingsGlyphPage.Appearance),
     ThemedIcons(SettingsGlyphPage.Appearance),
@@ -189,6 +191,10 @@ internal enum class SettingRow(val page: SettingsGlyphPage) {
     Columns(SettingsGlyphPage.HomeScreen),
     Rows(SettingsGlyphPage.HomeScreen),
     IconSize(SettingsGlyphPage.HomeScreen),
+    Weather(SettingsGlyphPage.HomeScreen),
+    WeatherLocation(SettingsGlyphPage.HomeScreen),
+    WeatherCity(SettingsGlyphPage.HomeScreen),
+    WeatherUnits(SettingsGlyphPage.HomeScreen),
 
     SearchEngine(SettingsGlyphPage.Search),
     AppOrder(SettingsGlyphPage.Search),
@@ -206,6 +212,7 @@ internal enum class SettingRow(val page: SettingsGlyphPage) {
     CurrencyRates(SettingsGlyphPage.Search),
     PlacesSearch(SettingsGlyphPage.Search),
     SearchAccessRow(SettingsGlyphPage.Search),
+    SearchTile(SettingsGlyphPage.Search),
 
     LockScreenAccess(SettingsGlyphPage.Gestures),
     PullDown(SettingsGlyphPage.Gestures),
@@ -636,6 +643,10 @@ internal object SettingRowGlyphs {
         SettingRow.Columns -> Columns
         SettingRow.Rows -> Rows
         SettingRow.IconSize -> V2Glyphs.Resize
+        SettingRow.Weather -> V2Glyphs.Weather
+        SettingRow.WeatherLocation -> V2Glyphs.Navigation
+        SettingRow.WeatherCity -> V2Glyphs.Map
+        SettingRow.WeatherUnits -> ThermometerGlyph
         SettingRow.SearchEngine -> V2Glyphs.Globe
         SettingRow.AppOrder -> Sort
         SettingRow.AllAppsLayout -> AppsLayout
@@ -681,6 +692,8 @@ internal object SettingRowGlyphs {
         SettingRow.MoveTagDown -> MoveDown
         SettingRow.AddTagItems -> V2Glyphs.Plus
         SettingRow.DeleteTag -> Trash
+        SettingRow.Profiles -> ProfileGlyphs.Profiles
+        SettingRow.SearchTile -> ProfileGlyphs.SearchTile
     }
 }
 

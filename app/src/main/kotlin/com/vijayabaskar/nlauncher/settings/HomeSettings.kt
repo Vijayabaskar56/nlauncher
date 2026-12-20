@@ -32,6 +32,8 @@ data class HomeSettings(
     val tiles: List<HomeTile>? = null,
     /** What a [GestureAction.LaunchResult] gesture opens, as `ResultKey.serialized`. */
     val gestureTargets: Map<HomeGesture, String> = emptyMap(),
+    /** The weather widget's switch, place and units. */
+    val weather: WeatherSettings = WeatherSettings(),
 ) {
     fun actionFor(gesture: HomeGesture): GestureAction = gestures[gesture] ?: gesture.defaultAction
 

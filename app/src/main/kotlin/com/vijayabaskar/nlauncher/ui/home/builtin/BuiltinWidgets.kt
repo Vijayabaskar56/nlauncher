@@ -43,8 +43,8 @@ internal val CompactHeight = 140.dp
 internal val TinyWidth = 150.dp
 
 /** Inside the plate, so text never meets its rounded edge. */
-internal val PlatePadding = 16.dp
-internal val CompactPlatePadding = 12.dp
+internal val WidgetPlatePadding = 16.dp
+internal val CompactWidgetPlatePadding = 12.dp
 
 /**
  * The launcher's rows and actions the Favourites widget needs. [rows] is read only inside a
@@ -152,7 +152,7 @@ internal fun BuiltinWidget(widget: PlacedWidget, modifier: Modifier = Modifier) 
 @Composable
 internal fun BuiltinPlate(
     modifier: Modifier = Modifier,
-    padding: PaddingValues = PaddingValues(PlatePadding),
+    padding: PaddingValues = PaddingValues(WidgetPlatePadding),
     content: @Composable BoxScope.() -> Unit,
 ) {
     val shape = LauncherTheme.shapes.widget
@@ -191,7 +191,7 @@ internal fun WidgetGlyph(glyph: ImageVector, size: Dp = 40.dp, modifier: Modifie
 @Composable
 private fun UnknownBuiltinWidget(kind: BuiltinWidgetKind?, modifier: Modifier) {
     val colors = LauncherTheme.colors
-    BuiltinPlate(modifier = modifier, padding = PaddingValues(CompactPlatePadding)) {
+    BuiltinPlate(modifier = modifier, padding = PaddingValues(CompactWidgetPlatePadding)) {
         Column(
             modifier = Modifier.align(Alignment.CenterStart),
             verticalArrangement = Arrangement.spacedBy(4.dp),

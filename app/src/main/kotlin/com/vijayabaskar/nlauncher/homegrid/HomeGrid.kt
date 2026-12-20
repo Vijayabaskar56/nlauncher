@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.homegrid
 
+import com.vijayabaskar.nlauncher.apps.parseShortcutTileId
 import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
 import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeLayout
@@ -228,10 +229,13 @@ object HomeGrid {
 
     /**
      * Drops [dragged] on the tile named by [target]: app on app makes a folder in the target's
-     * cell, app on folder appends a member, anything else leaves [home] unchanged.
+     * cell, app on folder appends a member, anything else leaves [home] unchanged. A pinned
+     * shortcut never joins or forms a folder: folders draw their members from the app list.
      */
     fun droppingOnTile(home: HomeSettings, dragged: HomeItemKey, target: HomeItemKey): HomeSettings {
         if (dragged !is HomeItemKey.App) return home
+        if (parseShortcutTileId(dragged.appId) != null) return home
+        if (target is HomeItemKey.App && parseShortcutTileId(target.appId) != null) return home
         val base = home.normalized(emptyList())
         val tiles = base.tiles ?: return home
         val targetIndex = findTileIndex(tiles, target)

@@ -13,7 +13,6 @@ import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
-import android.os.Process
 import android.os.UserHandle
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -344,11 +343,10 @@ class LauncherIconSource(
             ?: packArt(app, pack, entry, sizePx, style)?.let { renderOrNull(it, sizePx, style) }
             ?: ownArt(app, pack, sizePx, style)?.let { renderOrNull(it, sizePx, style) }
             ?: return null
-        val bitmap = if (app.user == Process.myUserHandle()) {
-            drawn
-        } else {
-            orNullOnFailure { IconPainter.badged(drawn, app.user, packageManager, appContext.resources) } ?: drawn
-        }
+        // Badged in the theme's own colours, so the badge follows light and dark like a themed icon.
+        val bitmap = orNullOnFailure {
+            ProfileBadge.draw(drawn, app.profile, plateArgb = style.themedForegroundArgb, glyphArgb = style.themedBackgroundArgb)
+        } ?: drawn
         return bitmap to (entry as? PackEntry.Calendar)?.dayOfMonth
     }
 

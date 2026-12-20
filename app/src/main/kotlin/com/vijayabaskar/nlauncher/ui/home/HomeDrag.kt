@@ -685,7 +685,7 @@ private fun DropBar(state: HomeDragState) {
     if (!shown && !barVisible) return
     val entries = buildList {
         add(DragBarAction.Remove to stringResource(R.string.home_drag_remove))
-        if (key is HomeItemKey.App) {
+        if (key is HomeItemKey.App && !isShortcutTileId(key.appId)) {
             add(DragBarAction.AppInfo to stringResource(R.string.home_drag_app_info))
             when (uninstall) {
                 ResultAction.Uninstall -> add(DragBarAction.Uninstall to stringResource(R.string.home_drag_uninstall))

@@ -165,7 +165,7 @@ internal fun CalendarWidgetContent(
         val rowHeight = if (stacked) StackedRowHeight else RowHeight
         // The big date only while the list below it still holds a day and two events.
         val showDate = height >= DateHeaderMinHeight && (height - ListChrome - DateHeaderHeight) / rowHeight >= MIN_LIST_LINES
-        BuiltinPlate(padding = PaddingValues(start = PlatePadding, end = 8.dp, top = 14.dp, bottom = 10.dp)) {
+        BuiltinPlate(padding = PaddingValues(start = WidgetPlatePadding, end = 8.dp, top = 14.dp, bottom = 10.dp)) {
             Column(modifier = Modifier.fillMaxSize()) {
                 if (showDate) DateHeader(today, format.locale)
                 val days = (state as? CalendarWidgetState.Ready)?.days

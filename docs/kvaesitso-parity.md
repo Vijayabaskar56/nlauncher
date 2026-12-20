@@ -195,7 +195,7 @@ move. Write our own code and draw our own assets.
 | Widget resize | Yes | Have: app and built-in widgets share `ui/home/WidgetItems.kt` `WidgetResizeOverlay`; built-ins keep their kind's spans (`homegrid/BuiltinWidgetSpecs.kt`) | `AppWidgetHostView.updateAppWidgetSize` | P0 | Built-in widgets must share it. Check against user bug reports. |
 | Widget panel | Yes: up to four scrolling widget screens, each opened by a gesture, with an edit button | Missing; widgets live on the Home grid pages | none | P1 | Could be a page outside the grid holding a column of widgets. |
 | Widget configure and reconfigure | Yes | Partial: configure on add, `widgets/WidgetAdder.kt` | `AppWidgetHost.startAppWidgetConfigureActivityForResult` | P1 | Reconfigure from the widget menu. |
-| Weather widget | Yes, compact mode, several providers | Missing | `INTERNET`, location; MET Norway API (no key, needs User-Agent) | P0 | Manual location or coarse location. |
+| Weather widget | Yes, compact mode, several providers | Have: `weather/`, `ui/home/builtin/WeatherWidget.kt` | `INTERNET`, `ACCESS_COARSE_LOCATION`; MET Norway API (no key, needs User-Agent) | P0 | Device or chosen city; see Weather (Batch 6). |
 | Music widget | Yes, player chooser, app allow list | Have: `ui/home/builtin/MusicWidget.kt`, beside the page-0 media card; no allow list yet | `MediaSessionManager`, notification access | P0 | Make it a placeable, resizable widget; add allow list. |
 | Calendar widget | Yes, next 7 days, hide all-day | Have: `ui/home/builtin/CalendarWidget.kt`, next 7 days; no all-day switch yet | `CalendarContract.Instances`, `READ_CALENDAR` | P0 | Shares the calendar reader with search. |
 | Favourites widget | Yes | Have: `ui/home/builtin/FavoritesWidget.kt` | none | P0 | Uses the favourites list. |
@@ -586,12 +586,100 @@ Phase 2 checks on the vijay emulator (`/tmp/nl-verify-p2/`): 13 of 14 checks pas
   mark has a grey centre on Home (`V2AskPill.markCentre`). Red stays for destructive and error
   states.
 
+### Profiles, pinning and the Search tile (Batch 9, tile from Batch 7)
+
+- Identity needed no migration. App ids are `<component>@<userSerial>` and shortcut ids `shortcut:<package>/<id>@<userSerial>` (`shortcutTileId`), so the same package in two profiles already has its own key, tags, favourite, hidden flag, history and Home tile. Tests pin this.
+- `InstalledApp.profile` and `AppShortcut.profile` say which kind of profile (`ProfileKind`: personal, work, private). `LauncherViewModel.profiles` is the flow of profiles with their state for the filters batch.
+- A locked private space's apps and shortcuts are dropped from the view model's app and shortcut lists, so Home, Search, recents and suggestions lose them. Nothing about them is pruned: their tags, favourites, history and tiles come back on unlock. Until the profiles are first read, private apps stay hidden. A paused work profile's apps stay listed; opening one asks Android to resume work apps.
+- Profile state is re-read on the managed-profile, profile-accessible and (Android 15+) profile-available broadcasts, and the app list re-reads with it, because no `LauncherApps` callback reports a private space unlocking. Locked means quiet mode on or the user not unlocked.
+- On Android 16 a private space that hides its entry point while locked has no row on the Profiles page while locked.
+- Show in search is stored as the kinds turned off (`profilesHiddenFromSearch`). It leaves a kind's apps and shortcuts out of results, recents, suggestions and the All apps list; favourites, Home and tags still show them. Personal is always searchable.
+- A locked private space's widgets stay out of the widget picker. Locking and unlocking run off the main thread.
+- Work and private apps carry NLauncher's own monochrome badge (`icons/ProfileBadge`), a disc in the theme's themed-icon colours with a briefcase or a padlock, instead of the system's coloured briefcase. Their result rows read "Work app" and "Private app". The icon disk cache's `RENDER_VERSION` went to 2 so no icon keeps the old badge.
+- A pinned shortcut is a `TileKind.App` tile whose `appId` is its shortcut id. The grid, move and remove rules work on it unchanged, and an older build keeps the tile without drawing it. It never joins or forms a folder (`HomeGrid.droppingOnTile`), because folders draw their members from the app list, and its drag bar and TalkBack actions offer no App info or Uninstall. Home draws and opens it through `LocalHomeShortcuts`, from the shortcuts pinned to NLauncher (`FLAG_MATCH_PINNED`).
+- Pin requests are confirmed inside `LauncherActivity`, because the widget host belongs to it. The sheet offers Add to Home and Cancel; leaving it any other way refuses the request. Room is checked before a request is accepted, so an app is never told yes for something that has nowhere to go. A pinned widget binds through `WidgetAdder`'s usual path, then the request is accepted with the bound id; no configure screen opens, since the requesting app configures its own widget.
+- The Search tile opens Search with the keyboard up, after unlocking when the phone is locked. On Android 13+ Settings → Search offers a one-tap prompt to add it; older phones are told to drag it in.
+
+### QA queue, round 2 (phone checks on 4dcbec3 and dc8f5bb)
+
+Passed on the phone:
+- Home redesign on a dark red wallpaper, with all three clock faces readable and unclipped.
+- A shortcut pinned from Chrome: the sheet is opaque and rounded, the tile lands on Home, and Remove works.
+- Profiles page: it showed the private space as locked, and no private apps appeared in the app list.
+- Currency answer, website card, and a tag found by its chip.
+
+Open:
+- Online rows from an older query stay on screen ("clock" still showed the "Currency pair" article). The Search integration worker has this.
+- Edit mode dims the clock to about 40% and hides the date and alarm line. Keep the clock at full readability, slightly dimmed at most, and keep the date line.
+- "Added to Home" is a system toast that covers the dock's search pill. Use our own pill, placed like the Undo pill.
+- The pin sheet's scrim turns the clock a muddy grey, and its title is much larger than the item name. Tone both down.
+- The Dot face's date line is low-contrast grey at about 14 sp. Raise its contrast.
+- The "Private app" badge hasn't been checked with the private space unlocked; that needs the owner.
+### Weather (Batch 6)
+
+- The source is MET Norway's Locationforecast 2.0 `compact`, which needs no key. Requests go through
+  the shared client's new `getConditional`, which skips both caches and returns a 304 as an answer.
+  Only MET and Nominatim requests add the project's address to the User-Agent
+  (`NLauncher/<version> (+https://github.com/Vijayabaskar56/nlauncher)`), as their terms ask; every
+  other request still sends the bare `NLauncher/<version>`.
+- Coordinates are rounded to two decimals (a cell about 1 km across, `WeatherCell`) before they reach
+  an address, the disk or the state. The cell is the forecast's key, so moving inside it sends nothing.
+- Refresh timing: the next request waits for `Expires` minus the server's `Date`, so a wrong phone
+  clock does no harm. The wait is held between 30 minutes and 6 hours, and is 30 minutes when the
+  headers are missing. After the wait the request is conditional (`If-Modified-Since`), and a 304
+  keeps the stored body. After a failure the widget waits 5 minutes before trying again by itself;
+  Try again goes at once.
+- The last forecast is one file, `noBackupFilesDir/weather/forecast.json`. It holds the body as MET
+  sent it, parsed again on read. It never goes to the cloud backup, and cache trimming cannot take
+  it. Offline it is shown with its age ("3 h ago") once a refresh has failed and it is 30 minutes
+  old, or once it is 3 hours old. "Now" is the forecast step under way, so an old copy still reads
+  from the right hour. A copy for another place is never shown.
+- Days are the user's local days after today. Each gets its high and low from the steps' temperatures,
+  because `compact` carries no 6-hour minimum or maximum, and the 6-hour outlook nearest midday. A
+  day with fewer than 2 steps (the forecast's ragged end) is dropped. Today's high and low cover the
+  rest of today.
+- Symbols map by rule, tested against MET's published list of 41 codes and their variants: thunder,
+  then sleet or snow, then rain, then fog, clear, fair and partly cloudy by day or night. An unknown
+  code reads as cloud. Sleet uses the snow glyph. Polar twilight counts as day.
+- Location: `ACCESS_COARSE_LOCATION` through the platform `LocationManager`, with no Play Services.
+  The widget takes the newest last-known fix across enabled providers. When that fix is over 2 hours
+  old, it asks for one fresh fix (`getCurrentLocation`, or `requestSingleUpdate` below Android 11) at
+  most every 30 minutes, with a 15 s timeout. The device's location is never stored.
+- Manual place: a city found through OpenStreetMap Nominatim (`featureType=settlement`, up to 5
+  matches, one request per tap on Search, never per keystroke). Typed coordinates
+  (`48.86, 2.35`, `geo:` too) are used as they are and send nothing. Nominatim needs online results;
+  coordinates do not. The chosen place is a setting, rounded to two decimals and named
+  "Town, Country". Like every setting, it goes to the cloud backup and into exported backups.
+- Gate: `HomeSettings.weather.enabled` (on by default, like each online source's own switch) and
+  `onlineResults`. While either is off, nothing is fetched and the widget shows its off state, not
+  stored data. The rows live in Settings → Home screen → Weather (switch, location, city, units) and
+  dim while online results are off. Weather is not a `SearchProviderId`, because it searches nothing.
+- Units: Auto follows the locale's own `mu` choice (Android 14 regional preferences), else CLDR's
+  weather regions for °F (BS, BZ, KY, PR, PW, US). °C and °F override it. Whole degrees, halves away
+  from zero, with a true minus sign.
+- The widget draws its own plate in the app theme (`colors.tile`, ink `colors.text`), with no red.
+  Up to 2 cells wide it is the round blob: glyph, temperature in dot digits at the glyph's own dot
+  pitch, and the condition word (dropped below a 120 dp circle). One row high and 3 or more wide, it
+  is a strip. At 2 rows it adds today's high and low and the next 4 to 6 hours (about one per column).
+  At 3 or more rows, or at 2 rows when a tall cell leaves room (a 4-row grid), it adds 3 days.
+  Sizes come from the plate (`weatherFullSizes`): the hour glyphs grow with the height, and the
+  header glyph takes the height left, capped by the width the temperature and condition need. The 9 dot glyphs (sun, moon, part sun, part moon, cloud, rain,
+  snow, storm, fog) are this launcher's own, on a 15 × 11 grid.
+- Credits, as the data licences ask: Settings → Home screen → Weather ends with "Forecasts from MET
+  Norway (CC BY 4.0). Town search © OpenStreetMap contributors.", and the city dialog credits OSM
+  under its results.
+- A fresh install shows "Weather is off" until online results are turned on in Settings → Search.
+- `weather/` is excluded from HotSwan like `online/`, so the forecast parse is not interpreted.
+- A tap opens an app that declares `android.intent.category.APP_WEATHER`. Without one, it opens MET's
+  own page for the cell on yr.no (`https://www.yr.no/en/forecast/daily-table/<lat>,<lon>`). No
+  `<queries>` entry is needed.
+
 ### Built-in widgets (Batch 6)
 
 - A built-in kind declares its minimum, default and largest span in `homegrid/BuiltinWidgetSpecs.kt`
   (plain Kotlin, JVM tests). Every minimum fits the smallest page: 3 columns, and page 0 of a 4-row
   grid below the clock and media rows. Music 2×1 / 4×2 / 6×3, Calendar 2×2 / 4×2 / 6×5,
-  Favourites 2×1 / 4×1 / 6×4, Weather 2×1 / 2×2 / 4×3. Notes is stored but not offered; a placed
+  Favourites 2×1 / 4×1 / 6×4, Weather 2×1 / 2×2 / 6×4 (its widget lays itself out from a blob to a strip with days). Notes is stored but not offered; a placed
   Notes widget, or a kind from a newer build, draws "Needs a newer NLauncher" and can be moved,
   resized within the grid and removed.
 - Built-ins go through the same grid rules and gestures as app widgets. `HomeGrid.addingBuiltin`

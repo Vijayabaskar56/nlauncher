@@ -33,6 +33,7 @@ private const val GESTURES_KEY = "gestures"
 private const val TILES_KEY = "tiles"
 private const val LAYOUT_KEY = "layout"
 private const val GESTURE_TARGETS_KEY = "gestureTargets"
+private const val WEATHER_KEY = "weather"
 private const val SEARCH_PROVIDERS_KEY = "searchProviders"
 private const val ONLINE_RESULTS_KEY = "onlineResults"
 private const val WEB_ENGINES_KEY = "webEngines"
@@ -45,6 +46,7 @@ private const val SAVED_RESULTS_KEY = "savedResults"
 private const val WIKIPEDIA_URL_KEY = "wikipediaUrl"
 private const val SEARCH_ACCESS_ROW_KEY = "searchAccessRow"
 private const val SAVED_TITLE_KEY = "title"
+private const val PROFILES_HIDDEN_FROM_SEARCH_KEY = "profilesHiddenFromSearch"
 
 private val appIdList = ListSerializer(String.serializer())
 
@@ -177,6 +179,7 @@ object SettingsJson {
             savedResults = savedResults,
             wikipediaUrl = root[WIKIPEDIA_URL_KEY]?.let { element -> decodeOrNull(String.serializer(), element) }.orEmpty(),
             searchAccessRow = searchAccessRow,
+            profilesHiddenFromSearch = salvageStrings(root[PROFILES_HIDDEN_FROM_SEARCH_KEY]).toSet(),
         )
     }
 
@@ -208,13 +211,17 @@ object SettingsJson {
         val layout = (homeObject[LAYOUT_KEY] as? JsonObject)
             ?.let { layoutObject -> salvageFields(layoutObject, HomeLayout.serializer()) }
             ?: HomeLayout()
-        val otherFields = JsonObject(homeObject - WIDGETS_KEY - GESTURES_KEY - TILES_KEY - LAYOUT_KEY - GESTURE_TARGETS_KEY)
+        val weather = (homeObject[WEATHER_KEY] as? JsonObject)
+            ?.let { weatherObject -> salvageFields(weatherObject, WeatherSettings.serializer()) }
+            ?: WeatherSettings()
+        val otherFields = JsonObject(homeObject - WIDGETS_KEY - GESTURES_KEY - TILES_KEY - LAYOUT_KEY - GESTURE_TARGETS_KEY - WEATHER_KEY)
         return salvageFields(otherFields, HomeSettings.serializer()).copy(
             widgets = widgets,
             gestures = gestures,
             tiles = tiles,
             layout = layout,
             gestureTargets = gestureTargets,
+            weather = weather,
         )
     }
 
@@ -283,6 +290,7 @@ private fun HomeSettings.sanitized(favoriteApps: List<String>): HomeSettings {
     val clamped = copy(
         pageCount = pageCount.coerceIn(1, HomeSettings.MAX_PAGES),
         layout = keptLayout,
+        weather = weather.sanitized(),
         // A widget id names one view, and a list key must be unique.
         widgets = widgets
             .filter { widget -> widget.provider.isNotBlank() }

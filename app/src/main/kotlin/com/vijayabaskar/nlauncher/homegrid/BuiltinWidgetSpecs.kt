@@ -31,7 +31,7 @@ object BuiltinWidgetSpecs {
         BuiltinWidgetSpec(BuiltinWidgetKind.Music, min = WidgetCells(2, 1), default = WidgetCells(4, 2), max = WidgetCells(6, 3)),
         BuiltinWidgetSpec(BuiltinWidgetKind.Calendar, min = WidgetCells(2, 2), default = WidgetCells(4, 2), max = WidgetCells(6, 5)),
         BuiltinWidgetSpec(BuiltinWidgetKind.Favorites, min = WidgetCells(2, 1), default = WidgetCells(4, 1), max = WidgetCells(6, 4)),
-        BuiltinWidgetSpec(BuiltinWidgetKind.Weather, min = WidgetCells(2, 1), default = WidgetCells(2, 2), max = WidgetCells(4, 3)),
+        BuiltinWidgetSpec(BuiltinWidgetKind.Weather, min = WidgetCells(2, 1), default = WidgetCells(2, 2), max = WidgetCells(6, 4)),
         BuiltinWidgetSpec(BuiltinWidgetKind.Notes, min = WidgetCells(2, 2), default = WidgetCells(2, 2), max = WidgetCells(6, 5)),
     ).associateBy(BuiltinWidgetSpec::kind)
 
