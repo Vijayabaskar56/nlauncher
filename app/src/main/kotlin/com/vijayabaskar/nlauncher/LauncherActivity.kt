@@ -810,8 +810,8 @@ private fun Launcher(
     settings: LauncherSettings,
     searchNav: V2SearchNavState,
 ) {
-    val shown by viewModel.sections.collectAsStateWithLifecycle()
-    val sections = shown.sections
+    // Read only in the Search branch below, so new sections recompose that branch, not the panels and sheets.
+    val shownState = viewModel.sections.collectAsStateWithLifecycle()
     val iconStyle = rememberIconStyle(settings)
     val iconReloadKey = remember(iconStyle, settings.appOverrides, viewModel.appListGeneration, viewModel.iconDay) {
         IconReloadKey(
@@ -909,9 +909,10 @@ private fun Launcher(
             when (panel) {
                 SearchPanel.Search -> {
                     val tagShelf by viewModel.tagShelf.collectAsStateWithLifecycle()
+                    val shown = shownState.value
                     LauncherScreen(
                     query = viewModel.query,
-                    sections = sections,
+                    sections = shown.sections,
                     sectionsQuery = shown.query,
                     onQueryChange = viewModel::onQueryChange,
                     onLaunch = launch,
