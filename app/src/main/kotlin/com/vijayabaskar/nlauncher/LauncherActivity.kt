@@ -74,6 +74,7 @@ import com.vijayabaskar.nlauncher.theme.WallpaperBlurEffect
 import com.vijayabaskar.nlauncher.ui.LocalV2SearchPresence
 import com.vijayabaskar.nlauncher.theme.backdropBlur
 import com.vijayabaskar.nlauncher.theme.rememberV2BackdropState
+import com.vijayabaskar.nlauncher.theme.LocalV2Backdrop
 import com.vijayabaskar.nlauncher.theme.searchBackdropBlurDp
 import com.vijayabaskar.nlauncher.ui.AllAppsScreenV2
 import com.vijayabaskar.nlauncher.ui.AppCustomizeSheet
@@ -283,7 +284,11 @@ class LauncherActivity : ComponentActivity() {
                         }
                     }
 
+                    // Everything a pin request's sheet opens over: Home, Search or Settings. It blurs
+                    // while the sheet is up; the sheet's own scrim dims it.
+                    val pinBackdrop = rememberV2BackdropState()
                     Box(modifier = Modifier.fillMaxSize()) {
+                        Box(modifier = Modifier.fillMaxSize().backdropBlur { pinBackdrop.fraction }) {
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -393,8 +398,11 @@ class LauncherActivity : ComponentActivity() {
                                 }
                             }
                         }
-                        NLauncherTheme(settings.theme, surface = V2Surface.Page) {
-                            pinRequests.Sheet()
+                        }
+                        CompositionLocalProvider(LocalV2Backdrop provides pinBackdrop) {
+                            NLauncherTheme(settings.theme, surface = V2Surface.Page) {
+                                pinRequests.Sheet()
+                            }
                         }
                     }
                 }
