@@ -693,7 +693,7 @@ Open:
   Enter target or the top hit; Enter passes to the next section, such as the web search.
 - A typed address takes Enter as "open the link". A Wikipedia article or a website card never wins Enter
   over a link the query names, so "http/3" or "github.com" opens the site, not an article about it
-  (orchestrator call; queued for the next Search worker).
+  (orchestrator call; done in Batch 8, see below).
 
 ### Built-in widgets (Batch 6)
 
@@ -740,3 +740,44 @@ Open:
   content; Favourites shows the user's own; Weather draws its own widget.
 - Built-in widget and picker strings live in `res/values/strings_builtin_widgets.xml`, not the
   shared `strings.xml`.
+
+### Filters and search layout (Batch 8)
+
+- `search/Filters.kt` (plain Kotlin) holds ten kinds (`ResultFilter`): apps, shortcuts, contacts, events,
+  files, settings, Wikipedia, websites, places and actions (answers, quick actions, web search and link
+  rows). The default filters are stored as the kinds turned off (`searchFiltersOff`), so a kind added later
+  shows for everyone who never changed them. Defaults that leave nothing on show everything.
+- A session (`SearchFilters`) starts at the defaults and returns to them each time Search opens or closes.
+  From the defaults, a kind's chip shows that kind alone ("Apps only"). After that each tap adds or removes
+  its kind, and removing the last one returns to the defaults. A chip reads as chosen only once the session
+  is narrowed, so at the defaults no chip is filled. The Online chip does the same for every online kind
+  the defaults show.
+- Filters only narrow. The Online chip shows only while online results are on and cannot turn them on, so
+  the privacy gate stays in Settings.
+- Rows are filtered one by one, not by section: the matches mix apps, settings and tagged contacts, and
+  favourites hold any kind. Filtering happens inside the view model's `sections` flow, so Enter and the top
+  hit never pick a row the filters hide. A provider whose kind is filtered out is never asked, so "Apps
+  only" sends nothing to the web, and the access row reads it as off.
+- The eye shows hidden apps and results until Search closes: a Hidden section leads the browse view, and
+  typed matches include them. It has its own candidate flow, so the tag picker never sees hidden items, and
+  a locked private space's apps are never among them.
+- Layout: the pill keeps its place above the keyboard. While nothing is typed it carries the eye, the filter
+  button and ⋯, and a dot marks the eye or the filter while either changes what shows. While typing, the
+  pill has room only for the query and Enter, so the filter chips sit on one line between the list (or the
+  quick-action pills) and the pill, with the funnel at its end opening the sheet. The filter sheet is the
+  shared opaque `V2BottomSheet` and closes with a pull down, Back or a tap outside. The keyboard comes back
+  after it only if it was up before.
+- Enter: an online card (article or website preview) never takes Enter while the list holds a web row.
+  "http/3" names no host (`linkIn` returns null), so the rule is wider than links: Enter goes to the link
+  when the query is one, otherwise to the web search. Apps, matches and answers still come first; with only
+  online kinds shown, the card takes Enter.
+- Grid or list is the existing `allAppsLayout`, now shared by Search's browse view and All apps, with a
+  ⋯ toggle and `appGridColumns` (4–6, default 5). In the grid, every browse section except Suggested is
+  drawn as lines of icon tiles (`BrowseEntry.GridRow`), keyed by section and first item. The A–Z rail jumps
+  to the line holding the letter's first app.
+- Profile tabs show over the app list, in place of its label, when Search lists more than one kind of
+  profile. `profileTabs` mirrors the Profiles page: no tab for a kind left out of Search, or for a private
+  space that hides itself while locked. A locked private space or paused work profile shows a note with
+  Unlock or Resume, which calls `setProfileLocked`; Android may ask for the screen lock.
+- Default filters are a card of chips on Settings → Search, not a page of their own. The last kind still on
+  cannot be turned off there.
