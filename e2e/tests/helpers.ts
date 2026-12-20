@@ -123,6 +123,19 @@ export function grantBind(): void {
   emulatorShell('appwidget', 'grantbind', '--package', APP_ID, '--user', '0');
 }
 
+/**
+ * In the open widget picker, unfolds [app]'s group and taps the card whose spoken name starts
+ * with [widget]. Built-in widgets come first, so the app's group may sit below the fold.
+ */
+export async function pickAppWidget(screen: Screen, app: string, widget: RegExp): Promise<void> {
+  const group = screen.getByRole('button', new RegExp(`^${app}, `));
+  await screen.scrollUntilVisible(group, { direction: 'down', timeout: 15_000 });
+  await group.tap();
+  const card = screen.getByRole('button', widget);
+  await screen.scrollUntilVisible(card, { direction: 'down', timeout: 10_000 });
+  await card.tap();
+}
+
 /** How many widget ids the system holds for the launcher. */
 export function launcherWidgetIds(): number {
   const dump = emulatorShell('dumpsys', 'appwidget');

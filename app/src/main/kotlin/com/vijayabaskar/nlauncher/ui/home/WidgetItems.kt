@@ -35,6 +35,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
@@ -72,6 +75,10 @@ import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.v2NamedButton
 import com.vijayabaskar.nlauncher.ui.selectionIndication
+import com.vijayabaskar.nlauncher.ui.home.builtin.BuiltinWidget
+import com.vijayabaskar.nlauncher.ui.home.builtin.LocalBuiltinWidgetSnapshots
+import com.vijayabaskar.nlauncher.ui.home.builtin.builtinWidgetLabel
+import com.vijayabaskar.nlauncher.ui.home.builtin.builtinSpanRanges
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
 import com.vijayabaskar.nlauncher.widgets.WidgetHost
 import com.vijayabaskar.nlauncher.widgets.WidgetSizeDp
@@ -197,10 +204,16 @@ internal fun WidgetCell(
 ) {
     val host = LocalWidgetHost.current
     val placeholderLabel = stringResource(R.string.home_widget_placeholder)
-    val label = remember(host, widget.appWidgetId, placeholderLabel) {
-        host?.labelFor(widget.appWidgetId) ?: placeholderLabel
+    val builtinLabel = stringResource(builtinWidgetLabel(widget.builtinKind))
+    val label = remember(host, widget.appWidgetId, placeholderLabel, builtinLabel) {
+        if (widget.isBuiltin) builtinLabel else host?.labelFor(widget.appWidgetId) ?: placeholderLabel
     }
     val haptics = LocalHapticFeedback.current
+    // A built-in widget has no view for the host to capture, so it records its own drawing and
+    // hands a bitmap to the drag when a long press arms it.
+    val snapshots = LocalBuiltinWidgetSnapshots.current
+    val drawing = rememberGraphicsLayer()
+    val scope = rememberCoroutineScope()
     val pinnableContainer = LocalPinnableContainer.current
     val pinned = remember { PinnedDragHandle() }
     val pressGestures = Modifier.widgetPressGestures(
@@ -208,6 +221,10 @@ internal fun WidgetCell(
             canStart = canStartDrag,
             onHeld = { held ->
                 if (held) haptics.performV2Haptic(V2HapticType.Lift)
+                // A layer not drawn yet has no size and cannot be read; the lift then shows the name.
+                if (held && widget.isBuiltin && snapshots != null && drawing.size.width > 0 && drawing.size.height > 0) {
+                    scope.launch { snapshots.put(widget.appWidgetId, drawing.toImageBitmap()) }
+                }
                 onHeld(held)
             },
             onMenu = onMenuRequested,
@@ -234,6 +251,22 @@ internal fun WidgetCell(
             },
         ),
     )
+    if (widget.isBuiltin) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .then(pressGestures)
+                // Named like a hosted widget's view, which carries its provider's label.
+                .semantics { contentDescription = label }
+                .drawWithContent {
+                    drawing.record { this@drawWithContent.drawContent() }
+                    drawLayer(drawing)
+                },
+        ) {
+            BuiltinWidget(widget, Modifier.fillMaxSize())
+        }
+        return
+    }
     if (host == null) {
         Box(
             modifier = modifier
@@ -367,10 +400,9 @@ internal fun WidgetResizeOverlay(
     val dragTotal = remember(widget.appWidgetId) { floatArrayOf(0f, 0f) }
 
     val resizeMode = info?.resizeMode ?: AppWidgetProviderInfo.RESIZE_BOTH
-    val canResizeX = resizeMode and AppWidgetProviderInfo.RESIZE_HORIZONTAL != 0
-    val canResizeY = resizeMode and AppWidgetProviderInfo.RESIZE_VERTICAL != 0
     val providerInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) info else null
-    val spanRangeX = ResizeSpanRules.spanRange(
+    val builtinRanges = builtinSpanRanges(widget, columns, rows)
+    val spanRangeX = builtinRanges?.first ?: ResizeSpanRules.spanRange(
         minResizePx = providerInfo?.minResizeWidth ?: 0,
         maxResizePx = providerInfo?.maxResizeWidth ?: 0,
         gapDp = metrics.gap,
@@ -378,7 +410,7 @@ internal fun WidgetResizeOverlay(
         density = density.density,
         gridSpan = columns,
     )
-    val spanRangeY = ResizeSpanRules.spanRange(
+    val spanRangeY = builtinRanges?.second ?: ResizeSpanRules.spanRange(
         minResizePx = providerInfo?.minResizeHeight ?: 0,
         maxResizePx = providerInfo?.maxResizeHeight ?: 0,
         gapDp = metrics.gap,
@@ -386,6 +418,9 @@ internal fun WidgetResizeOverlay(
         density = density.density,
         gridSpan = rows,
     )
+    // A built-in kind with one fixed span on an axis offers no handle there.
+    val canResizeX = resizeMode and AppWidgetProviderInfo.RESIZE_HORIZONTAL != 0 && (builtinRanges == null || spanRangeX.first < spanRangeX.last)
+    val canResizeY = resizeMode and AppWidgetProviderInfo.RESIZE_VERTICAL != 0 && (builtinRanges == null || spanRangeY.first < spanRangeY.last)
     val minSpanX = spanRangeX.first
     val maxSpanX = spanRangeX.last
     val minSpanY = spanRangeY.first

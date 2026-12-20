@@ -143,6 +143,10 @@ hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` r
 - `settings/HomeSettings.kt` stores Home: the switches, the grid layout, the tiles, the placed
   widgets (one flat list with page, cell and span) and what each gesture does. `SettingsJson.kt`
   salvages it entry by entry, so one bad tile, widget or gesture does not lose the rest.
+- `ui/home/builtin/` draws the built-in widgets (Music, Calendar, Favourites, and Weather's slot);
+  their spans are `homegrid/BuiltinWidgetSpecs.kt`. They are `PlacedWidget`s with negative ids,
+  placed and resized by the same grid rules as app widgets, and never reach the widget host. Each
+  widget's content composable takes plain state, so `BuiltinWidgetScreenshotTest` renders it.
 - `widgets/` hosts third-party app widgets. `WidgetHost` belongs to the activity and keeps one
   view per widget id; nothing outside the activity holds a widget view. At start,
   `WidgetReconciler` frees host ids that are not stored and rebinds or drops stored ids the

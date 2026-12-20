@@ -13,6 +13,7 @@ import {
   searchField,
   startFresh,
   startHome,
+  pickAppWidget,
 } from './helpers';
 
 const LAUNCHER = `${APP_ID}/com.vijayabaskar.nlauncher.LauncherActivity`;
@@ -150,7 +151,7 @@ test('a widget added on page 2 is still on page 2 after a restart', async ({ app
   await openHomeMenu(screen);
   await screen.getByText('Add widget').tap();
   await expect(screen.getByText('Add widget')).toBeVisible();
-  await screen.getByRole('button', /^Chrome search/).tap();
+  await pickAppWidget(screen, 'Chrome', /^Chrome search/);
   await expect(screen.getByLabel(SEARCH_WIDGET)).toBeVisible();
 
   await app.restart();

@@ -59,7 +59,7 @@ private val FolderLabels = listOf(
 private val ExtraLabels = listOf("Chrome", "Files", "Messages", "Phone", "Camera")
 private val AllLabels = FolderLabels + ExtraLabels
 
-private val ProdApps: Map<String, InstalledApp> = AllLabels.associateWith { label ->
+internal val ProdApps: Map<String, InstalledApp> = AllLabels.associateWith { label ->
     val packageName = "com.android." + label.lowercase()
     InstalledApp(
         component = ComponentName(packageName, packageName + ".MainActivity"),
@@ -83,7 +83,7 @@ private fun prodIcons(glyph: Int) = HomeIcons(
 private val iconCache = HashMap<Pair<String, Int>, ImageBitmap>()
 
 /** Simple monochrome glyph app icons, since the test has no installed APK bitmaps. */
-private fun prodIcon(label: String, glyph: Int): ImageBitmap = iconCache.getOrPut(label to glyph) {
+internal fun prodIcon(label: String, glyph: Int): ImageBitmap = iconCache.getOrPut(label to glyph) {
     val size = 96
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
@@ -245,7 +245,7 @@ private fun HomeFrame(tone: WallpaperTone, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun ProductionHome(
+internal fun ProductionHome(
     openFolderId: String? = null,
     onOpenFolder: (String?) -> Unit = {},
     widgets: List<PlacedWidget> = emptyList(),
@@ -343,10 +343,11 @@ fun ProductionEditableHomeFixture(
     withWidget: Boolean = false,
     layout: HomeLayout = ProductionLayout,
     widgetSpan: Int = 2,
+    extraWidgets: List<PlacedWidget> = emptyList(),
     onHomeChanged: (HomeSettings) -> Unit,
 ) {
     ProductionHome(
-        widgets = if (withWidget) listOf(ProductionWidget.copy(spanX = widgetSpan, spanY = widgetSpan)) else emptyList(),
+        widgets = (if (withWidget) listOf(ProductionWidget.copy(spanX = widgetSpan, spanY = widgetSpan)) else emptyList()) + extraWidgets,
         layout = layout,
         onHomeChanged = onHomeChanged,
     )

@@ -14,4 +14,6 @@ data class NowPlaying(
     val controls: MediaControls,
     /** Opens the player; null when the session names none. */
     val sessionActivity: PendingIntent?,
+    /** Where the track is; null when the session reports no position or length. */
+    val progress: MediaProgress? = null,
 )

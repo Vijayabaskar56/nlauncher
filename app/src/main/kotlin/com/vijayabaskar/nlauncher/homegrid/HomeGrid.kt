@@ -1,6 +1,7 @@
 package com.vijayabaskar.nlauncher.homegrid
 
 import com.vijayabaskar.nlauncher.apps.parseShortcutTileId
+import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
 import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.settings.HomeSettings
@@ -346,8 +347,11 @@ object HomeGrid {
         val availableX = columns - widget.x
         val availableY = rows - widget.y
         if (availableX < 1 || availableY < 1) return home
-        val newSpanX = spanX.coerceIn(1, minOf(columns, availableX))
-        val newSpanY = spanY.coerceIn(1, minOf(rows, availableY))
+        val kindSpec = widget.builtinKind?.let(BuiltinWidgetSpecs::of)
+        val kindSpanX = kindSpec?.columnRange(columns)?.let { range -> spanX.coerceIn(range) } ?: spanX
+        val kindSpanY = kindSpec?.rowRange(rows)?.let { range -> spanY.coerceIn(range) } ?: spanY
+        val newSpanX = kindSpanX.coerceIn(1, minOf(columns, availableX))
+        val newSpanY = kindSpanY.coerceIn(1, minOf(rows, availableY))
         val spec = GridSpec.of(base)
         val rect = CellRect(widget.x, widget.y, newSpanX, newSpanY)
         if (!rectFitsPage(spec, widget.page, rect)) return home
@@ -542,9 +546,51 @@ object HomeGrid {
         )
     }
 
-    /** Puts a removed [widget] back into its own cells when free, else the first rect that fits. */
+    /**
+     * Adds a built-in widget of [kind] with a fresh negative id: at its default span where one is
+     * free, trying [preferredPage] then the other pages; on each page it shrinks toward the kind's
+     * minimum before moving on; a new page takes it at its default when no page has room.
+     */
+    fun addingBuiltin(home: HomeSettings, kind: BuiltinWidgetKind, preferredPage: Int = 0): HomeResult {
+        val base = home.normalized(emptyList())
+        val spec = BuiltinWidgetSpecs.of(kind)
+        val columnRange = spec.columnRange(base.layout.columns)
+        val rowRange = spec.rowRange(base.layout.rows)
+        val defaultX = spec.default.columns.coerceIn(columnRange)
+        val defaultY = spec.default.rows.coerceIn(rowRange)
+        // Largest first, then widest, so a shrunken widget keeps as much of its shape as it can.
+        val sizes = columnRange.filter { x -> x <= defaultX }
+            .flatMap { x -> rowRange.filter { y -> y <= defaultY }.map { y -> x to y } }
+            .sortedWith(compareByDescending<Pair<Int, Int>> { (x, y) -> x * y }.thenByDescending { (x, _) -> x })
+        val widget = PlacedWidget(
+            appWidgetId = PlacedWidget.nextBuiltinId(base.widgets),
+            provider = PlacedWidget.builtinProvider(kind),
+        )
+        val gridSpec = GridSpec.of(base)
+        val pageCount = base.pageCount.coerceIn(1, HomeSettings.MAX_PAGES)
+        val preferred = preferredPage.coerceIn(0, HomeSettings.MAX_PAGES - 1)
+        for (page in candidatePages(preferred, pageCount)) {
+            val occupied = occupiedOn(base, page)
+            for ((spanX, spanY) in sizes) {
+                val rect = firstFreeSpot(gridSpec, occupied, page, spanX, spanY) ?: continue
+                val placed = widget.copy(page = page, x = rect.x, y = rect.y, spanX = spanX, spanY = spanY, heightDp = syncedHeightDp(spanY))
+                return HomeResult.Placed(base.copy(widgets = base.widgets + placed), page, rect)
+            }
+        }
+        return addingWidget(base, widget.copy(spanX = defaultX, spanY = defaultY, heightDp = syncedHeightDp(defaultY)), preferred)
+    }
+
+    /**
+     * Puts a removed [widget] back into its own cells when free, else the first rect that fits. A
+     * built-in's id means nothing outside the launcher, so one whose id another built-in took
+     * meanwhile comes back under a new id.
+     */
     fun restoringWidget(home: HomeSettings, widget: PlacedWidget): HomeSettings {
-        if (home.widgets.any { placed -> placed.appWidgetId == widget.appWidgetId }) return home
+        val holder = home.widgets.firstOrNull { placed -> placed.appWidgetId == widget.appWidgetId }
+        if (holder != null && widget.isBuiltin && holder != widget) {
+            return restoringWidget(home, widget.copy(appWidgetId = PlacedWidget.nextBuiltinId(home.widgets)))
+        }
+        if (holder != null) return home
         val spec = GridSpec.of(home)
         val own = CellRect(widget.x, widget.y, widget.spanX, widget.spanY)
         val ownFree = rectFitsPage(spec, widget.page, own) && occupiedOn(home, widget.page).none { cell -> cell.overlaps(own) }

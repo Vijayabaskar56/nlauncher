@@ -118,7 +118,7 @@ class WidgetHost(private val activity: Activity) {
     }
 
     fun infoFor(appWidgetId: Int): AppWidgetProviderInfo? =
-        systemCallOr<AppWidgetProviderInfo?>(fallback = null, onFailure = { error ->
+        if (isBuiltinId(appWidgetId)) null else systemCallOr<AppWidgetProviderInfo?>(fallback = null, onFailure = { error ->
             Log.w(TAG, "Cannot read widget info for $appWidgetId", error)
         }) { manager.getAppWidgetInfo(appWidgetId) }
 
@@ -185,6 +185,7 @@ class WidgetHost(private val activity: Activity) {
 
     /** Frees a widget's id with the system and forgets its view. */
     fun deleteWidget(appWidgetId: Int) {
+        if (isBuiltinId(appWidgetId)) return
         attemptSystemCall(onFailure = { error ->
             Log.w(TAG, "Cannot delete widget $appWidgetId", error)
         }) { appWidgetHost.deleteAppWidgetId(appWidgetId) }
@@ -200,6 +201,7 @@ class WidgetHost(private val activity: Activity) {
      * releases it.
      */
     fun hold(appWidgetId: Int) {
+        if (isBuiltinId(appWidgetId)) return
         idHolds.hold(appWidgetId)
     }
 
@@ -397,6 +399,12 @@ class WidgetHost(private val activity: Activity) {
         val idHolds = WidgetIdHolds()
     }
 }
+
+/**
+ * A built-in widget's id: the launcher picks it below zero, and the system never hands out a
+ * negative id, so nothing here may pass it to [AppWidgetHost] or [AppWidgetManager].
+ */
+private fun isBuiltinId(appWidgetId: Int): Boolean = appWidgetId < 0
 
 private fun pxToDp(px: Int, density: Float): Int = (px / density).toInt()
 

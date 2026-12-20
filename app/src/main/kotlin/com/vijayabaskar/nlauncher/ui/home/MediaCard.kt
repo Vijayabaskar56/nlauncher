@@ -219,14 +219,14 @@ private fun ControlButton(glyph: ImageVector, label: String, onClick: () -> Unit
     }
 }
 
-private fun appLabel(packageManager: PackageManager, packageName: String): String? = try {
+internal fun appLabel(packageManager: PackageManager, packageName: String): String? = try {
     packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString()
 } catch (_: PackageManager.NameNotFoundException) {
     null
 }
 
 /** Opens the session's own player screen, or the app when the session names none or it is gone. */
-private fun openPlayer(context: Context, playing: NowPlaying) {
+internal fun openPlayer(context: Context, playing: NowPlaying) {
     val sessionActivity = playing.sessionActivity
     if (sessionActivity != null && sendFromForeground(sessionActivity)) return
     val launch = context.packageManager.getLaunchIntentForPackage(playing.packageName) ?: return

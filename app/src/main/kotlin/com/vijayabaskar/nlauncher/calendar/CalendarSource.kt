@@ -54,6 +54,43 @@ class CalendarSource(
     }
 
     /**
+     * Every visible occurrence from the start of today through [days] days ahead, in begin order,
+     * at most [limit], for the calendar widget; [agendaDays] drops the ones already over. Null
+     * while `READ_CALENDAR` is not granted, so the widget can ask for it.
+     */
+    suspend fun upcoming(days: Long, limit: Int): List<CalendarEvent>? {
+        if (!permissions.isGranted(Manifest.permission.READ_CALENDAR)) return null
+        val now = clock.instant()
+        // A day back, so an event that began yesterday and is still under way is read too.
+        val start = now.atZone(clock.zone).toLocalDate().minusDays(1).atStartOfDay(clock.zone).toInstant()
+        val end = now.plus(java.time.Duration.ofDays(days))
+        val uri = Instances.CONTENT_URI.buildUpon().also { builder ->
+            ContentUris.appendId(builder, start.toEpochMilli())
+            ContentUris.appendId(builder, end.toEpochMilli())
+        }.build()
+        val excluded = excludedCalendarIds()
+        var selection = "${Instances.VISIBLE} = 1"
+        // Ids are longs, so inlining them is safe.
+        if (excluded.isNotEmpty()) selection += " AND ${Instances.CALENDAR_ID} NOT IN (${excluded.joinToString()})"
+        return withContext(ioDispatcher) {
+            contentResolver.queryOrNull(
+                uri = uri,
+                projection = INSTANCE_PROJECTION,
+                selection = selection,
+                selectionArgs = null,
+                sortOrder = "${Instances.BEGIN} ASC",
+            ) { cursor ->
+                val events = ArrayList<CalendarEvent>()
+                while (events.size < limit && cursor.moveToNext()) {
+                    currentCoroutineContext().ensureActive()
+                    cursor.toEvent()?.let(events::add)
+                }
+                events
+            }.orEmpty()
+        }
+    }
+
+    /**
      * The occurrence that starts at [beginMs] of each event in [occurrences] (event id to begin),
      * where it still exists. For the events the user tagged or starred, so they show as they are now.
      */
