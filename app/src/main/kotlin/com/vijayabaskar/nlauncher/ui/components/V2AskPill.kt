@@ -207,44 +207,14 @@ fun V2AskPill(
         ) {
             Spacer(Modifier.size(V2Spacing.markSize))
             if (onQueryChange != null) {
-                val textStyle = (if (mode == V2AskPillMode.Typing) typography.queryActive else typography.query)
-                    .copy(color = colors.onInverse)
-                BasicTextField(
-                    value = query,
-                    onValueChange = onQueryChange,
+                AskPillField(
+                    query = query,
+                    typing = mode == V2AskPillMode.Typing,
+                    placeholder = placeholder,
+                    modeFraction = modeFraction,
+                    onQueryChange = onQueryChange,
+                    onGo = onGo,
                     modifier = Modifier.weight(1f).then(fieldModifier),
-                    singleLine = true,
-                    textStyle = textStyle,
-                    cursorBrush = SolidColor(colors.accent),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-                    keyboardActions = KeyboardActions(onGo = { onGo?.invoke() }),
-                    decorationBox = { innerTextField ->
-                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-                            if (query.isEmpty()) {
-                                Text(
-                                    text = placeholder,
-                                    style = typography.query,
-                                    color = colors.text2,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier
-                                        .graphicsLayer { alpha = 1f - modeFraction.value }
-                                        .clearAndSetSemantics {},
-                                )
-                                Text(
-                                    text = placeholder,
-                                    style = typography.query,
-                                    color = colors.onInverse2,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier
-                                        .graphicsLayer { alpha = modeFraction.value }
-                                        .clearAndSetSemantics {},
-                                )
-                            }
-                            innerTextField()
-                        }
-                    },
                 )
             } else {
                 Row(
@@ -409,6 +379,63 @@ fun V2AskPill(
             V2AiMark(onInverse = onInverse, centre = markCentre)
         }
     }
+}
+
+/**
+ * The pill's live text field. Its own composable so it skips when only the pill's label or Enter
+ * target changes, which happens on every set of results, not only on a keystroke.
+ */
+@Composable
+private fun AskPillField(
+    query: String,
+    typing: Boolean,
+    placeholder: String,
+    modeFraction: Animatable<Float, *>,
+    onQueryChange: (String) -> Unit,
+    onGo: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LauncherTheme.colors
+    val typography = LauncherTheme.typography
+    val textStyle = (if (typing) typography.queryActive else typography.query).copy(color = colors.onInverse)
+    val keyboardActions = remember(onGo) { KeyboardActions(onGo = { onGo?.invoke() }) }
+    BasicTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier = modifier,
+        singleLine = true,
+        textStyle = textStyle,
+        cursorBrush = SolidColor(colors.accent),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+        keyboardActions = keyboardActions,
+        decorationBox = { innerTextField ->
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+                if (query.isEmpty()) {
+                    Text(
+                        text = placeholder,
+                        style = typography.query,
+                        color = colors.text2,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .graphicsLayer { alpha = 1f - modeFraction.value }
+                            .clearAndSetSemantics {},
+                    )
+                    Text(
+                        text = placeholder,
+                        style = typography.query,
+                        color = colors.onInverse2,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .graphicsLayer { alpha = modeFraction.value }
+                            .clearAndSetSemantics {},
+                    )
+                }
+                innerTextField()
+            }
+        },
+    )
 }
 
 /** The sample keyboard, 412 x 230, drawn from the v2 keyboard tokens. */
