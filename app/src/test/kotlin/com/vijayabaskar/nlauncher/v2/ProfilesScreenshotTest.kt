@@ -4,8 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.vijayabaskar.nlauncher.pinning.PinKind
 import com.vijayabaskar.nlauncher.settings.ThemeMode
-import org.junit.Assume.assumeTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -14,8 +12,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Opt-in screenshots of profiles, the pin confirm sheet and the Search tile row, light and dark:
- * `./gradlew :app:recordRoborazziDebug --tests '*ProfilesScreenshotTest*'`.
+ * Screenshots of profiles, the pin confirm sheet and the Search tile row, light and dark.
+ * `testDebugUnitTest` verifies the baselines under `app/src/test/screenshots/v2/`;
+ * re-record with `./gradlew :app:recordRoborazziDebug --tests '*ProfilesScreenshotTest*'`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -23,14 +22,6 @@ import org.robolectric.annotation.GraphicsMode
 class ProfilesScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
-
-    @Before
-    fun requireRecording() {
-        assumeTrue(
-            "profile screenshots record only through recordRoborazziDebug",
-            System.getProperty("roborazzi.test.record") == "true",
-        )
-    }
 
     @Test
     fun profilesPageDark() = capture("profiles-page-dark") { ProfilesPageFixture(ThemeMode.Dark) }

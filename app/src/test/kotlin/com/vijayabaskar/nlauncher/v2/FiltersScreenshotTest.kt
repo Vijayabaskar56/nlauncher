@@ -4,8 +4,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import com.vijayabaskar.nlauncher.apps.ProfileKind
 import com.vijayabaskar.nlauncher.search.ResultFilter
 import com.vijayabaskar.nlauncher.settings.AllAppsLayout
-import org.junit.Assume.assumeTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -14,9 +12,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Opt-in screenshots of Batch 8: the browse view as a list and a grid, with and without profile
+ * Screenshots of Batch 8: the browse view as a list and a grid, with and without profile
  * tabs, the filter sheet, the typed view with the chip line over the keyboard, and the default
- * filters: `./gradlew :app:recordRoborazziDebug --tests '*FiltersScreenshotTest*'`.
+ * filters. `testDebugUnitTest` verifies the baselines under `app/src/test/screenshots/v2/`;
+ * re-record with `./gradlew :app:recordRoborazziDebug --tests '*FiltersScreenshotTest*'`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -24,14 +23,6 @@ import org.robolectric.annotation.GraphicsMode
 class FiltersScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
-
-    @Before
-    fun requireRecording() {
-        assumeTrue(
-            "filter screenshots record only through recordRoborazziDebug",
-            System.getProperty("roborazzi.test.record") == "true",
-        )
-    }
 
     private fun capture(screen: String, content: @androidx.compose.runtime.Composable () -> Unit) =
         V2Screenshot.capture(rule = composeRule, screen = screen, wallpaper = true, blurredWallpaper = true, content = content)

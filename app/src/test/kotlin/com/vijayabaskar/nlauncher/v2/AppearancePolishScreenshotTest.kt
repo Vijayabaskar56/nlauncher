@@ -20,8 +20,6 @@ import com.vijayabaskar.nlauncher.ui.components.V2StatusBar
 import com.vijayabaskar.nlauncher.ui.settings.SearchSection
 import com.vijayabaskar.nlauncher.ui.settings.SettingsAppearancePage
 import com.vijayabaskar.nlauncher.ui.settings.SettingsSectionPage
-import org.junit.Assume.assumeTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,7 +30,8 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * Batch 12's settings rows in each theme: "Themed icons for every app" under the monochrome switch
  * (on, and waiting while monochrome is off), the live icons switch and legacy padding slider in
- * Icons, and "Keyboard opens with Search". Opt-in:
+ * Icons, and "Keyboard opens with Search". `testDebugUnitTest` verifies the baselines under
+ * `app/src/test/screenshots/v2/`; re-record with
  * `./gradlew :app:recordRoborazziDebug --tests '*AppearancePolishScreenshotTest*'`.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -41,11 +40,6 @@ import org.robolectric.annotation.GraphicsMode
 class AppearancePolishScreenshotTest(private val theme: ThemeMode) {
     @get:Rule
     val composeRule = createComposeRule()
-
-    @Before
-    fun requireRecording() {
-        assumeTrue("appearance screenshots record only through recordRoborazziDebug", System.getProperty("roborazzi.test.record") == "true")
-    }
 
     private val suffix = theme.name.lowercase()
 

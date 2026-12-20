@@ -28,8 +28,6 @@ import com.vijayabaskar.nlauncher.ui.settings.SettingsSectionPage
 import com.vijayabaskar.nlauncher.ui.settings.WeatherCityDialog
 import com.vijayabaskar.nlauncher.ui.settings.WeatherSettingsSection
 import com.vijayabaskar.nlauncher.weather.parseNominatimPlaces
-import org.junit.Assume.assumeTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,7 +37,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Settings → Home screen → Weather with online results on and off, and the city dialog with
- * search results, in each theme. Opt-in:
+ * search results, in each theme. `testDebugUnitTest` verifies the baselines under
+ * `app/src/test/screenshots/v2/`; re-record with
  * `./gradlew :app:recordRoborazziDebug --tests '*WeatherSettingsScreenshotTest*'`.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -48,14 +47,6 @@ import org.robolectric.annotation.GraphicsMode
 class WeatherSettingsScreenshotTest(private val theme: ThemeMode) {
     @get:Rule
     val composeRule = createComposeRule()
-
-    @Before
-    fun requireRecording() {
-        assumeTrue(
-            "Weather settings screenshots record only through recordRoborazziDebug",
-            System.getProperty("roborazzi.test.record") == "true",
-        )
-    }
 
     private val suffix = theme.name.lowercase()
     private val city = WeatherSettings(

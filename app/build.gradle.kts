@@ -58,7 +58,16 @@ android {
 }
 
 roborazzi {
-    outputDir.set(layout.projectDirectory.dir("build/outputs/roborazzi"))
+    // Baselines are committed with the tests so the normal unit test gate can verify them.
+    outputDir.set(layout.projectDirectory.dir("src/test/screenshots"))
+}
+
+// Plain JVM test runs verify recorded screenshots. Roborazzi's record/compare tasks replace these
+// properties while they run, so `recordRoborazziDebug` still records.
+tasks.withType<Test>().configureEach {
+    // All screenshot tests render in this worker; the default 512m heap runs out of memory.
+    maxHeapSize = "2g"
+    systemProperty("roborazzi.test.verify", "true")
 }
 
 hotSwanCompiler {

@@ -14,7 +14,7 @@ fi
 screen="$1"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 spec="${V2_SPEC_DIR:-/Users/vijayabaskar/work/design/v2-spec}"
-generated="$root/app/build/outputs/roborazzi/v2/$screen.png"
+generated="$root/app/src/test/screenshots/v2/$screen.png"
 # A production render has the design screen's name plus "-production"; it is diffed
 # against that design screen's reference and node dump, with documented omissions visible.
 ref_screen="$screen"

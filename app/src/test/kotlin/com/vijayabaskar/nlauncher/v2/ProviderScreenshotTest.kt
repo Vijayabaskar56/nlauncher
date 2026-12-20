@@ -1,8 +1,6 @@
 package com.vijayabaskar.nlauncher.v2
 
 import androidx.compose.ui.test.junit4.createComposeRule
-import org.junit.Assume.assumeTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -11,8 +9,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Opt-in screenshots of the provider rows, the access row and the Search settings sources, like
- * [V2ScreenshotTest]: `./gradlew :app:recordRoborazziDebug --tests '*ProviderScreenshotTest*'`.
+ * Screenshots of the provider rows, the access row and the Search settings sources.
+ * `testDebugUnitTest` verifies the baselines under `app/src/test/screenshots/v2/`;
+ * re-record with `./gradlew :app:recordRoborazziDebug --tests '*ProviderScreenshotTest*'`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -20,14 +19,6 @@ import org.robolectric.annotation.GraphicsMode
 class ProviderScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
-
-    @Before
-    fun requireRecording() {
-        assumeTrue(
-            "provider screenshots record only through recordRoborazziDebug",
-            System.getProperty("roborazzi.test.record") == "true",
-        )
-    }
 
     @Test
     fun searchLocalProviders() {

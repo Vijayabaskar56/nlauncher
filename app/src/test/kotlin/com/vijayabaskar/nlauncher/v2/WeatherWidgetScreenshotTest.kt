@@ -29,8 +29,6 @@ import com.vijayabaskar.nlauncher.weather.WeatherWidgetState
 import com.vijayabaskar.nlauncher.weather.weatherSymbolFor
 import com.vijayabaskar.nlauncher.weather.weatherWidgetState
 import androidx.compose.ui.test.junit4.createComposeRule
-import org.junit.Assume.assumeTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,9 +43,9 @@ import java.util.Locale
 /**
  * The weather widget at 2x2, 4x2 and 4x3 and in its other states, in each app theme over a dark and
  * a light wallpaper, at the cell sizes Home gives a 412 x 915 dp phone with a 4 x 5 grid (and 4
- * and 7 rows in the `rows` sheet). Opt-in like
- * [HomeChromeScreenshotTest]: `./gradlew :app:recordRoborazziDebug --tests '*WeatherWidgetScreenshotTest*'`
- * writes `build/outputs/roborazzi/v2/weather-<sheet>-<theme>[-light-wallpaper].png`.
+ * and 7 rows in the `rows` sheet). `testDebugUnitTest` verifies the baselines under
+ * `app/src/test/screenshots/v2/`; re-record with
+ * `./gradlew :app:recordRoborazziDebug --tests '*WeatherWidgetScreenshotTest*'`.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -55,14 +53,6 @@ import java.util.Locale
 class WeatherWidgetScreenshotTest(private val theme: ThemeMode, private val lightWallpaper: Boolean) {
     @get:Rule
     val composeRule = createComposeRule()
-
-    @Before
-    fun requireRecording() {
-        assumeTrue(
-            "Weather widget screenshots record only through recordRoborazziDebug",
-            System.getProperty("roborazzi.test.record") == "true",
-        )
-    }
 
     private val zone = ZoneId.of("Europe/London")
     private val fetchedAt = Instant.parse("2026-12-20T10:00:00Z")

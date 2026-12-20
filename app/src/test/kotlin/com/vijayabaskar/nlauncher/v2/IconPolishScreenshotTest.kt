@@ -53,8 +53,6 @@ import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Surface
-import org.junit.Assume.assumeTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -68,7 +66,8 @@ import java.util.Locale
 /**
  * Batch 12's icons through the real painter, in each theme: forced themed icons beside their
  * originals for icons shaped like real ones (no brand art), legacy icons on their plate, the live
- * clock and calendar, and a suspended app. Opt-in:
+ * clock and calendar, and a suspended app. `testDebugUnitTest` verifies the baselines under
+ * `app/src/test/screenshots/v2/`; re-record with
  * `./gradlew :app:recordRoborazziDebug --tests '*IconPolishScreenshotTest*'`.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -77,11 +76,6 @@ import java.util.Locale
 class IconPolishScreenshotTest(private val theme: ThemeMode) {
     @get:Rule
     val composeRule = createComposeRule()
-
-    @Before
-    fun requireRecording() {
-        assumeTrue("icon screenshots record only through recordRoborazziDebug", System.getProperty("roborazzi.test.record") == "true")
-    }
 
     private val suffix = theme.name.lowercase()
 

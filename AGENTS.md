@@ -11,6 +11,17 @@ Run before calling a change done:
 ./gradlew :app:testDebugUnitTest :app:assembleDebug
 ```
 
+`:app:testDebugUnitTest` also verifies the Roborazzi screenshot baselines committed under
+`app/src/test/screenshots/v2/` and fails on any changed pixel. After an intended UI change,
+re-record them with `./gradlew :app:recordRoborazziDebug --max-workers=2` and commit the updated
+PNGs with the code. `scripts/v2-diff.sh <screen>` compares a v2 screen to the design reference.
+
+- Unit tests run compiled code, not HotSwan's interpreter: `app/src/test/AndroidManifest.xml`
+  removes HotSwan's startup initializer from the manifest Robolectric loads. Don't add HotSwan
+  `exclude(...)` entries to make a test pass.
+- `ForbiddenApisTest` fails the gate on `Unsafe`, `allocateInstance` and private-field reflection
+  in any source set. A test that needs an Android type builds a real one under Robolectric.
+
 ## Running on a device
 
 - Install by serial, on the emulator: `adb -s <emulator serial> install -r app/build/outputs/apk/debug/app-debug.apk`.

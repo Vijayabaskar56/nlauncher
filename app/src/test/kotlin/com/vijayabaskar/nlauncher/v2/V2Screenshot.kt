@@ -27,8 +27,9 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import java.io.File
 
 /**
- * Renders a v2 screen or component sheet at exact DP size and density 1.0 (1 dp = 1 px) and
- * writes it to `app/build/outputs/roborazzi/v2/<screen>.png` when recording is enabled.
+ * Renders a v2 screen or component sheet at exact DP size and density 1.0 (1 dp = 1 px) into
+ * `app/src/test/screenshots/v2/<screen>.png`. `testDebugUnitTest` verifies the committed baseline
+ * there; `recordRoborazziDebug` rewrites it.
  *
  * Tests using it must be annotated `@Config(qualifiers = "w412dp-h915dp-mdpi")` (or the sheet's
  * size) so the test window and density match; [capture] also pins [LocalDensity] to 1.0.
@@ -43,7 +44,7 @@ object V2Screenshot {
     private const val ROOT_TAG = "v2-screenshot-root"
 
     fun outputFile(screen: String): File =
-        File("build/outputs/roborazzi/v2/$screen.png").absoluteFile
+        File("src/test/screenshots/v2/$screen.png").absoluteFile
 
     @Composable
     fun Frame(

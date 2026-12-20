@@ -27,8 +27,6 @@ import com.vijayabaskar.nlauncher.ui.ResultActionPanel
 import com.vijayabaskar.nlauncher.ui.ResultSection
 import com.vijayabaskar.nlauncher.ui.ResultSectionKind
 import com.vijayabaskar.nlauncher.ui.RowIcons
-import org.junit.Assume.assumeTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,7 +36,8 @@ import org.robolectric.annotation.GraphicsMode
 import java.util.Locale
 
 /**
- * Places rows under an app match, and a place's long press, in each theme. Opt-in:
+ * Places rows under an app match, and a place's long press, in each theme. `testDebugUnitTest`
+ * verifies the baselines under `app/src/test/screenshots/v2/`; re-record with
  * `./gradlew :app:recordRoborazziDebug --tests '*PlacesScreenshotTest*'`.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -47,14 +46,6 @@ import java.util.Locale
 class PlacesScreenshotTest(private val theme: ThemeMode) {
     @get:Rule
     val composeRule = createComposeRule()
-
-    @Before
-    fun requireRecording() {
-        assumeTrue(
-            "places screenshots record only through recordRoborazziDebug",
-            System.getProperty("roborazzi.test.record") == "true",
-        )
-    }
 
     private val suffix = theme.name.lowercase()
 

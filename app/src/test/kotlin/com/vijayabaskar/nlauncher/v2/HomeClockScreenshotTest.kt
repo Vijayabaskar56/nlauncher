@@ -29,8 +29,6 @@ import com.vijayabaskar.nlauncher.theme.NLauncherHomeTheme
 import com.vijayabaskar.nlauncher.ui.home.EditCardScale
 import com.vijayabaskar.nlauncher.ui.home.HomeEditHeading
 import com.vijayabaskar.nlauncher.ui.home.clock.HomeClockFace
-import org.junit.Assume.assumeTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,9 +38,9 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The editing heading, then every clock face at rest and in edit mode (zoomed into the edit card), over the top of each
- * wallpaper, at 3x so the 11 sp date line and the halos can be judged. Opt-in like
- * [HomeChromeScreenshotTest]: `./gradlew :app:recordRoborazziDebug --tests '*HomeClockScreenshotTest*'`
- * writes `build/outputs/roborazzi/v2/home-clock-<theme>[-<wallpaper>-wallpaper].png`.
+ * wallpaper, at 3x so the 11 sp date line and the halos can be judged. `testDebugUnitTest` verifies
+ * the baselines under `app/src/test/screenshots/v2/`; re-record with
+ * `./gradlew :app:recordRoborazziDebug --tests '*HomeClockScreenshotTest*'`.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -54,14 +52,6 @@ class HomeClockScreenshotTest(
 ) {
     @get:Rule
     val composeRule = createComposeRule()
-
-    @Before
-    fun requireRecording() {
-        assumeTrue(
-            "Home clock screenshots record only through recordRoborazziDebug",
-            System.getProperty("roborazzi.test.record") == "true",
-        )
-    }
 
     @Test
     fun faces() {

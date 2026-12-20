@@ -5,8 +5,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.vijayabaskar.nlauncher.settings.ThemeMode
-import org.junit.Assume.assumeTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,7 +13,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Opt-in screenshots of tags, favourites and hidden items, light and dark:
+ * Screenshots of tags, favourites and hidden items, light and dark. `testDebugUnitTest` verifies
+ * the baselines under `app/src/test/screenshots/v2/`; re-record with
  * `./gradlew :app:recordRoborazziDebug --tests '*TagsScreenshotTest*'`.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -24,14 +23,6 @@ import org.robolectric.annotation.GraphicsMode
 class TagsScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
-
-    @Before
-    fun requireRecording() {
-        assumeTrue(
-            "tag screenshots record only through recordRoborazziDebug",
-            System.getProperty("roborazzi.test.record") == "true",
-        )
-    }
 
     @Test
     fun searchChipsAndMixedFavouritesDark() = searchChips(ThemeMode.Dark, "search-tag-chips-dark")

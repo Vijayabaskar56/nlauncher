@@ -7,8 +7,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import com.vijayabaskar.nlauncher.settings.ClockFace
 import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.settings.ThemeMode
-import org.junit.Assume.assumeTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -19,9 +17,9 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * Home's chrome in each app theme over a dark, a light and a mixed wallpaper: every clock face, the
  * dock, an open folder, edit mode with the Undo pill, a notice in its place, the pin request's
- * sheet and the widget resize frame. Opt-in like
- * [V2ScreenshotTest]: `./gradlew :app:recordRoborazziDebug --tests '*HomeChromeScreenshotTest*'`
- * writes `build/outputs/roborazzi/v2/home-chrome-<shot>-<theme>[-light-wallpaper|-mixed-wallpaper].png`.
+ * sheet and the widget resize frame. `testDebugUnitTest` verifies the baselines under
+ * `app/src/test/screenshots/v2/`; re-record with
+ * `./gradlew :app:recordRoborazziDebug --tests '*HomeChromeScreenshotTest*'`.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -33,14 +31,6 @@ class HomeChromeScreenshotTest(
 ) {
     @get:Rule
     val composeRule = createComposeRule()
-
-    @Before
-    fun requireRecording() {
-        assumeTrue(
-            "Home chrome screenshots record only through recordRoborazziDebug",
-            System.getProperty("roborazzi.test.record") == "true",
-        )
-    }
 
     private fun shot(name: String, interact: ComposeContentTestRule.() -> Unit = {}, content: @Composable () -> Unit) {
         V2Screenshot.capture(

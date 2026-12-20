@@ -29,8 +29,6 @@ import com.vijayabaskar.nlauncher.ui.components.V2StatusBar
 import com.vijayabaskar.nlauncher.ui.settings.GestureAppChoices
 import com.vijayabaskar.nlauncher.ui.settings.GesturesSection
 import com.vijayabaskar.nlauncher.ui.settings.SettingsSectionPage
-import org.junit.Assume.assumeTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -40,7 +38,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Settings → Gestures with several slots set, the action picker (also as an Android 8 phone sees
- * it) and the app chooser, in each theme. Opt-in:
+ * it) and the app chooser, in each theme. `testDebugUnitTest` verifies the baselines under
+ * `app/src/test/screenshots/v2/`; re-record with
  * `./gradlew :app:recordRoborazziDebug --tests '*GesturesScreenshotTest*'`.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -49,14 +48,6 @@ import org.robolectric.annotation.GraphicsMode
 class GesturesScreenshotTest(private val theme: ThemeMode) {
     @get:Rule
     val composeRule = createComposeRule()
-
-    @Before
-    fun requireRecording() {
-        assumeTrue(
-            "Gestures screenshots record only through recordRoborazziDebug",
-            System.getProperty("roborazzi.test.record") == "true",
-        )
-    }
 
     private val suffix = theme.name.lowercase()
     private val user = Process.myUserHandle()

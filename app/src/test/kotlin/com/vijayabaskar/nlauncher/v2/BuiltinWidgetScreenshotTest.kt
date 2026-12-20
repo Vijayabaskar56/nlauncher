@@ -51,8 +51,6 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.Locale
-import org.junit.Assume.assumeTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -75,9 +73,9 @@ import androidx.compose.ui.test.performTouchInput
 /**
  * The built-in widgets at their minimum and default spans, on the usual 4-column grid and the
  * densest 6 x 7 one, in each app theme over a dark and a light wallpaper; the picker; and Home
- * with built-ins placed through the real grid. Opt-in like the other v2 sheets:
- * `./gradlew :app:recordRoborazziDebug --tests '*BuiltinWidgetScreenshotTest*'` writes
- * `build/outputs/roborazzi/v2/builtin-<shot>-<theme>[-light-wallpaper].png`.
+ * with built-ins placed through the real grid. `testDebugUnitTest` verifies the baselines under
+ * `app/src/test/screenshots/v2/`; re-record with
+ * `./gradlew :app:recordRoborazziDebug --tests '*BuiltinWidgetScreenshotTest*'`.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -86,14 +84,6 @@ import androidx.compose.ui.test.performTouchInput
 class BuiltinWidgetScreenshotTest(private val theme: ThemeMode, private val lightWallpaper: Boolean) {
     @get:Rule
     val composeRule = createComposeRule()
-
-    @Before
-    fun requireRecording() {
-        assumeTrue(
-            "Built-in widget screenshots record only through recordRoborazziDebug",
-            System.getProperty("roborazzi.test.record") == "true",
-        )
-    }
 
     private fun shot(
         name: String,

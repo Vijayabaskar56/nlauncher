@@ -2,8 +2,6 @@ package com.vijayabaskar.nlauncher.v2
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.github.takahirom.roborazzi.captureScreenRoboImage
-import org.junit.Assume.assumeTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -12,8 +10,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Opt-in screenshots of the online rows and the Search settings' online card, light and dark:
- * `./gradlew :app:recordRoborazziDebug --tests '*OnlineScreenshotTest*'`.
+ * Screenshots of the online rows and the Search settings' online card, light and dark.
+ * `testDebugUnitTest` verifies the baselines under `app/src/test/screenshots/v2/`;
+ * re-record with `./gradlew :app:recordRoborazziDebug --tests '*OnlineScreenshotTest*'`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -21,14 +20,6 @@ import org.robolectric.annotation.GraphicsMode
 class OnlineScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
-
-    @Before
-    fun requireRecording() {
-        assumeTrue(
-            "online screenshots record only through recordRoborazziDebug",
-            System.getProperty("roborazzi.test.record") == "true",
-        )
-    }
 
     @Test
     fun wikipediaDark() = search("online-wikipedia-dark") { SearchWikipediaFixture(dark = true) }

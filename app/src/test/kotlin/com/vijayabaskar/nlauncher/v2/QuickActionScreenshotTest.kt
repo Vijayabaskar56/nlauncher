@@ -6,8 +6,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
-import org.junit.Assume.assumeTrue
-import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,8 +14,9 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Opt-in screenshots of Batch 4: the quick-action pills for a number, a time and plain text, the
- * single access row, and the Quick actions settings page:
+ * Screenshots of Batch 4: the quick-action pills for a number, a time and plain text, the
+ * single access row, and the Quick actions settings page. `testDebugUnitTest` verifies the
+ * baselines under `app/src/test/screenshots/v2/`; re-record with
  * `./gradlew :app:recordRoborazziDebug --tests '*QuickActionScreenshotTest*'`.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -26,14 +25,6 @@ import org.robolectric.annotation.GraphicsMode
 class QuickActionScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
-
-    @Before
-    fun requireRecording() {
-        assumeTrue(
-            "quick-action screenshots record only through recordRoborazziDebug",
-            System.getProperty("roborazzi.test.record") == "true",
-        )
-    }
 
     @Test
     fun pillsForANumber() {

@@ -8,8 +8,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.test.performClick
-import org.junit.Assume.assumeTrue
-import org.junit.Before
+import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -18,9 +17,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Opt-in v2 screenshot recording. The normal unit test gate skips these tests; run
- * `./gradlew :app:recordRoborazziDebug --tests '*V2ScreenshotTest*'` to write PNGs into
- * `app/build/outputs/roborazzi/v2/` and then `scripts/v2-diff.sh <screen>` to compare.
+ * v2 screen screenshots. `testDebugUnitTest` verifies the baselines under
+ * `app/src/test/screenshots/v2/`; re-record with
+ * `./gradlew :app:recordRoborazziDebug --tests '*V2ScreenshotTest*'`. `scripts/v2-diff.sh <screen>`
+ * still compares a recorded screen against the design reference.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -29,14 +29,6 @@ import org.robolectric.annotation.GraphicsMode
 class V2ScreenshotTest {
     @get:Rule
     val composeRule = createComposeRule()
-
-    @Before
-    fun requireRecording() {
-        assumeTrue(
-            "v2 screenshots record only through recordRoborazziDebug",
-            System.getProperty("roborazzi.test.record") == "true",
-        )
-    }
 
     @Test
     fun home() {
@@ -387,6 +379,7 @@ class V2ScreenshotTest {
      * sharp rather than smeared.
      */
     @Test
+    @Ignore("Stale fixture: its action sheet no longer offers Edit tags after the tags rework; rebuild the fixture, then re-record")
     @Config(sdk = [30])
     fun searchTagEditorProduction() {
         V2Screenshot.capture(
@@ -401,6 +394,7 @@ class V2ScreenshotTest {
     }
 
     @Test
+    @Ignore("Stale fixture: its action sheet no longer offers Edit tags after the tags rework; rebuild the fixture, then re-record")
     @Config(sdk = [30])
     fun searchTagEditorTypedProduction() {
         V2Screenshot.capture(
