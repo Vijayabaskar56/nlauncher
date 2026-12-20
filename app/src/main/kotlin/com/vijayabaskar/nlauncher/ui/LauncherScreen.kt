@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -189,9 +190,12 @@ fun LauncherScreen(
         { result -> if (result is AccessResult) requestAccess(result.accesses) else onLaunch(result) }
     }
     val listMode = searchListMode(query, sections)
-    val topResults = if (sectionsAnswerQuery(query, sections, builtFor = sectionsQuery)) enterCandidates(sections) else emptyList()
-    val launchTarget = launchTarget(topResults)
-    val highlighted = highlightedResult(query, topResults)
+    val target = searchTarget(query, sections, builtFor = sectionsQuery)
+    val launchTarget = target.armed
+    val highlighted = target.shown
+    // Read when run, so the field and the Enter button keep one callback across keystrokes.
+    val currentLaunchTarget by rememberUpdatedState(launchTarget)
+    val runLaunchTarget = remember(onLaunchRow) { { currentLaunchTarget?.let(onLaunchRow); Unit } }
     val searchLabel = stringResource(R.string.launcher_search_label)
     val settingsLabel = stringResource(R.string.launcher_settings)
     val allAppsLabel = stringResource(R.string.launcher_title_all_apps)
@@ -199,8 +203,8 @@ fun LauncherScreen(
     val hiddenAppsLabel = stringResource(R.string.hidden_apps_title)
     val tagsLabel = stringResource(R.string.launcher_tags)
     val placeholder = stringResource(R.string.launcher_search_placeholder)
-    val actionLabel = enterActionLabel(launchTarget)
-    val enterDescription = launchTarget?.let { result -> launchDescription(result) }
+    val actionLabel = enterActionLabel(highlighted)
+    val enterDescription = highlighted?.let { result -> launchDescription(result) }
     val overflowActions = listOfNotNull(
         V2OverflowAction(settingsLabel, V2Glyphs.Settings) { onOpenSettings() },
         V2OverflowAction(allAppsLabel, V2Glyphs.Grid, onOpenAllApps),
@@ -305,8 +309,8 @@ fun LauncherScreen(
         placeholder = placeholder,
         actionLabel = actionLabel,
         onQueryChange = onQueryChange,
-        onEnter = { launchTarget?.let(onLaunchRow) },
-        onGo = { launchTarget?.let(onLaunchRow) },
+        onEnter = runLaunchTarget,
+        onGo = runLaunchTarget,
         overflowActions = overflowActions,
         fieldModifier = Modifier
             .focusRequester(focusRequester)
@@ -319,7 +323,7 @@ fun LauncherScreen(
         railWidth = if (railContent != null) V2Spacing.alphabetRailWidth else 0.dp,
         rail = railContent,
         aboveField = if (quickActions.isNotEmpty()) {
-            { QuickActionPills(actions = quickActions, enterTarget = launchTarget, onLaunch = onLaunchRow) }
+            { QuickActionPills(actions = quickActions, enterTarget = highlighted, onLaunch = onLaunchRow) }
         } else {
             null
         },
