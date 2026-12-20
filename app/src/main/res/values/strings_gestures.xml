@@ -33,7 +33,7 @@
     <string name="gesture_hint_first_page">on the first page</string>
     <string name="gesture_hint_last_page">on the last page</string>
     <string name="gesture_hint_edge">from the edge, mid-height</string>
-    <string name="gesture_hint_two_fingers">two fingers, anywhere</string>
+    <string name="gesture_hint_two_fingers">anywhere on a page</string>
     <string name="gesture_action_none">Do nothing</string>
     <string name="gesture_action_notifications">Open notifications</string>
     <string name="gesture_action_quick_settings">Open quick settings</string>
@@ -43,7 +43,7 @@
     <string name="gesture_action_home_menu">Home menu</string>
     <string name="gesture_action_power_menu">Open the power menu</string>
     <string name="gesture_action_recents">Show recent apps</string>
-    <string name="gesture_action_launch_result">Open an app or result</string>
+    <string name="gesture_action_launch_result">Open an app or shortcut</string>
     <string name="gesture_action_widget_panel">Open the widget panel</string>
     <string name="gesture_action_open_search_keyboard_hidden">Open search, keyboard hidden</string>
     <string name="gesture_action_tag_manager">Open tags</string>
