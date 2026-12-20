@@ -65,32 +65,45 @@ private class AnimationsDisabledHolder(initial: Boolean) {
 }
 
 /**
+ * One reading of [animationsDisabled] per application, kept current by one [ContentObserver] on
+ * both settings for as long as the process lives. Search rows compose and leave on every
+ * keystroke; an observer per row cost three binder calls on the main thread each time.
+ */
+private object SharedAnimationsDisabled {
+    private var application: Context? = null
+    private var holder: AnimationsDisabledHolder? = null
+    private var observer: ContentObserver? = null
+
+    fun holderFor(context: Context): AnimationsDisabledHolder {
+        val app = context.applicationContext ?: context
+        val current = holder
+        if (current != null && application === app) return current
+        // A new application only happens under tests, which start one per test.
+        observer?.let { old -> application?.contentResolver?.unregisterContentObserver(old) }
+        val fresh = AnimationsDisabledHolder(animationsDisabled(app))
+        val freshObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                fresh.value = animationsDisabled(app)
+            }
+        }
+        val resolver = app.contentResolver
+        resolver.registerContentObserver(Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE), false, freshObserver)
+        resolver.registerContentObserver(Settings.Secure.getUriFor(REDUCE_MOTION_SETTING), false, freshObserver)
+        application = app
+        holder = fresh
+        observer = freshObserver
+        return fresh
+    }
+}
+
+/**
  * [animationsDisabled] for composables, following the animator duration scale and reduce-motion
- * settings while the process lives (a [ContentObserver] on both settings).
+ * settings while the process lives.
  */
 @Composable
 fun rememberAnimationsDisabled(): Boolean {
     val context = LocalContext.current
-    val holder = remember(context) { AnimationsDisabledHolder(animationsDisabled(context)) }
-    DisposableEffect(context) {
-        val resolver = context.contentResolver
-        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
-            override fun onChange(selfChange: Boolean) {
-                holder.value = animationsDisabled(context)
-            }
-        }
-        resolver.registerContentObserver(
-            Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
-            false,
-            observer,
-        )
-        resolver.registerContentObserver(
-            Settings.Secure.getUriFor(REDUCE_MOTION_SETTING),
-            false,
-            observer,
-        )
-        onDispose { resolver.unregisterContentObserver(observer) }
-    }
+    val holder = remember(context) { SharedAnimationsDisabled.holderFor(context) }
     return holder.value
 }
 
