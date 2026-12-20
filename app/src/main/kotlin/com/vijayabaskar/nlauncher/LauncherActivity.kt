@@ -172,9 +172,10 @@ class LauncherActivity : ComponentActivity() {
             CompositionLocalProvider(
                 LocalWidgetHost provides widgetHost,
                 LocalWidgetAdder provides widgetAdder,
-                LocalBuiltinWidgets provides rememberBuiltinWidgets(viewModel, settings),
             ) {
                 NLauncherTheme(settings.theme) {
+                    // The built-in widgets read the theme's icon style, so they are provided inside it.
+                    CompositionLocalProvider(LocalBuiltinWidgets provides rememberBuiltinWidgets(viewModel, settings)) {
                     SystemBarsEffect()
                     val density = LocalDensity.current
                     val rowIconSizePx = with(density) { LauncherTheme.metrics.rowIconSize.roundToPx() }
@@ -389,6 +390,7 @@ class LauncherActivity : ComponentActivity() {
                             pinRequests.Sheet()
                         }
                     }
+                }
                 }
             }
         }
