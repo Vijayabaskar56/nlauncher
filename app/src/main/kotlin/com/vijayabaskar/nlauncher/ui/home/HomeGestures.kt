@@ -25,6 +25,7 @@ import androidx.compose.ui.node.currentValueOf
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -173,6 +174,9 @@ private class HomePageGesturesNode(
                 detectPageSwipes(
                     enabled = swipes,
                     followSwipeUp = followsSwipeUp,
+                    // Search rises over the whole window, so the follow is measured against it,
+                    // not against this node: the dock is far shorter than the transition.
+                    followHeightPx = { currentValueOf(LocalWindowInfo).containerSize.height.toFloat() },
                     pagerRoom = { pagerRoom() },
                     allowed = { allowed() },
                     onGesture = { gesture, anchor -> fire(gesture, anchor) },
@@ -222,6 +226,7 @@ private class HomePageGesturesNode(
 private suspend fun PointerInputScope.detectPageSwipes(
     enabled: Set<HomeGesture>,
     followSwipeUp: Boolean,
+    followHeightPx: () -> Float,
     pagerRoom: () -> PagerRoom,
     allowed: () -> Boolean,
     onGesture: (HomeGesture, anchor: Offset?) -> Unit,
@@ -229,16 +234,17 @@ private suspend fun PointerInputScope.detectPageSwipes(
     onRelease: (Boolean) -> Unit,
 ) {
     awaitEachGesture {
+        val heightPx = followHeightPx().takeIf { height -> height > 0f } ?: size.height.toFloat()
         val recognizer = HomeGestureRecognizer(
             enabled = enabled,
             followsSwipeUp = followSwipeUp,
             pxPerDp = density,
             touchSlopPx = viewConfiguration.touchSlop,
             widthPx = size.width.toFloat(),
-            heightPx = size.height.toFloat(),
+            heightPx = heightPx,
             pagerRoom = pagerRoom,
         )
-        awaitPageSwipe(recognizer, allowed, onGesture, onFollow, onRelease)
+        awaitPageSwipe(recognizer, heightPx, allowed, onGesture, onFollow, onRelease)
     }
 }
 
@@ -248,13 +254,13 @@ private suspend fun PointerInputScope.detectPageSwipes(
  */
 private suspend fun AwaitPointerEventScope.awaitPageSwipe(
     recognizer: HomeGestureRecognizer,
+    heightPx: Float,
     allowed: () -> Boolean,
     onGesture: (HomeGesture, anchor: Offset?) -> Unit,
     onFollow: (Float) -> Unit,
     onRelease: (Boolean) -> Unit,
 ) {
     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
-    val heightPx = size.height.toFloat()
     recognizer.down(down.id.value, down.position.x, down.position.y, down.uptimeMillis)
     try {
         while (true) {

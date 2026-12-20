@@ -1,14 +1,21 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import com.vijayabaskar.nlauncher.settings.GestureAction
 import com.vijayabaskar.nlauncher.settings.HomeGesture
@@ -38,6 +45,8 @@ class SettingsSaveTest {
         rule.setContent {
             NLauncherTheme(lightTheme, surface = V2Surface.Page) {
                 var home by remember { mutableStateOf(stored) }
+                // Scrolls as on its Settings page: the slots are taller than the window.
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                 GesturesSection(
                     home = home,
                     onHomeChange = { transform ->
@@ -46,18 +55,21 @@ class SettingsSaveTest {
                     },
                     showTitle = false,
                 )
+                }
             }
         }
 
         rule.onNodeWithText("Swipe down").performClick()
         // An action no gesture starts on, so only the open dialog shows it.
         rule.onNodeWithText("Open launcher settings").assertExists()
-        rule.onNodeWithText("Open launcher settings").performClick()
+        // The last action in the sheet, which scrolls when the rows outgrow it.
+        rule.onNodeWithText("Open launcher settings").performScrollTo().performClick()
         rule.waitForIdle()
 
         assertEquals(GestureAction.LauncherSettings, stored.actionFor(HomeGesture.PullDown))
         rule.onNodeWithText("Open launcher settings", substring = true).assertExists()
-        rule.onNodeWithText("Do nothing").assertExists()
+        // Rows read "<action> · <where>"; several slots do nothing by default.
+        rule.onAllNodesWithText("Do nothing", substring = true).onFirst().assertExists()
         rule.onNodeWithText("Lock the screen").assertDoesNotExist()
     }
 
