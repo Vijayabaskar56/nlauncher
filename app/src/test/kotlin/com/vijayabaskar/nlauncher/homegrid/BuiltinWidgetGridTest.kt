@@ -69,6 +69,13 @@ class BuiltinWidgetGridTest {
     }
 
     @Test
+    fun `a built-in kind already on Home can be added again`() {
+        val weather = builtin(BuiltinWidgetKind.Weather, id = -1, page = 1)
+        val start = home(pageCount = 2, widgets = listOf(weather))
+        assertTrue(HomeGrid.addingBuiltin(start, BuiltinWidgetKind.Weather, preferredPage = 0) is HomeResult.Placed)
+    }
+
+    @Test
     fun `a built-in widget shrinks toward its minimum when its default does not fit`() {
         // Clock and media take two of four rows, leaving 4 x 2; a column of apps leaves 3 x 2.
         val apps = (0 until 2).map { y -> HomeTile(kind = TileKind.App, page = 0, x = 3, y = 2 + y, appId = "a$y") }

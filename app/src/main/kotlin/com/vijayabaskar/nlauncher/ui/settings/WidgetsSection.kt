@@ -170,6 +170,14 @@ internal fun WidgetsSection(home: HomeSettings, onHomeChange: HomeChange, showTi
                     page = page,
                     updateHome = onHomeChange,
                     onNoRoom = { Toast.makeText(context, R.string.action_add_to_home_no_room, Toast.LENGTH_SHORT).show() },
+                    onAlreadyThere = {
+                        val name = context.getString(builtinWidgetLabel(kind))
+                        Toast.makeText(
+                            context,
+                            context.getString(R.string.action_add_to_home_already_named, name),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    },
                 )
             },
             onDismiss = { isPickerOpen = false },

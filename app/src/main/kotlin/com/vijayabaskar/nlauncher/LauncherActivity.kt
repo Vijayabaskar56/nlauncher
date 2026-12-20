@@ -7,6 +7,7 @@ import com.vijayabaskar.nlauncher.ui.home.builtin.CalendarAgendaSource
 import com.vijayabaskar.nlauncher.ui.home.builtin.FavoritesSource
 import com.vijayabaskar.nlauncher.ui.home.builtin.LocalBuiltinWidgets
 import com.vijayabaskar.nlauncher.ui.home.builtin.addBuiltinWidget
+import com.vijayabaskar.nlauncher.ui.home.builtin.builtinWidgetLabel
 import com.vijayabaskar.nlauncher.ui.SettingRowGlyphs
 import android.content.Intent
 import com.vijayabaskar.nlauncher.pinning.PinRequests
@@ -805,6 +806,10 @@ private fun HomeSurface(
                         page = page,
                         updateHome = { transform -> viewModel.updateSettings { current -> current.copy(home = transform(current.home)) } },
                         onNoRoom = { notices.show(context.getString(R.string.action_add_to_home_no_room)) },
+                        onAlreadyThere = {
+                            val name = context.getString(builtinWidgetLabel(kind))
+                            notices.show(context.getString(R.string.action_add_to_home_already_named, name))
+                        },
                     )
                 },
                 onDismiss = { pickerPage = null },

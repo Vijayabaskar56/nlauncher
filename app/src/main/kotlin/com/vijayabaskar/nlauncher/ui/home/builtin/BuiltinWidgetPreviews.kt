@@ -111,21 +111,37 @@ private fun previewAgenda(format: AgendaFormat): List<AgendaDay> {
 
 private const val PREVIEW_EVENT_SECONDS = 45 * 60L
 
+/** What adding a built-in widget did, for the picker to report to the user. */
+enum class BuiltinAddOutcome { Placed, AlreadyThere, NoRoom }
+
+/** Maps a grid result for a built-in widget to what the user is told about it. */
+fun builtinAddOutcome(result: HomeResult): BuiltinAddOutcome = when (result) {
+    is HomeResult.Placed -> BuiltinAddOutcome.Placed
+    is HomeResult.AlreadyThere -> BuiltinAddOutcome.AlreadyThere
+    HomeResult.NoRoom -> BuiltinAddOutcome.NoRoom
+}
+
 /**
  * Adds a built-in widget of [kind] to [page] through [updateHome], which may apply its transform
- * off the main thread. [onNoRoom] runs once, on the main thread, when no page has room.
+ * off the main thread. [onAlreadyThere] or [onNoRoom] runs once, on the main thread, when the
+ * kind is already on Home or no page has room.
  */
 fun addBuiltinWidget(
     kind: BuiltinWidgetKind,
     page: Int,
     updateHome: ((HomeSettings) -> HomeSettings) -> Unit,
     onNoRoom: () -> Unit,
+    onAlreadyThere: () -> Unit,
 ) {
     val reported = AtomicBoolean(false)
     updateHome { current ->
         when (val result = HomeGrid.addingBuiltin(current, kind, page)) {
             is HomeResult.Placed -> result.home
-            else -> {
+            is HomeResult.AlreadyThere -> {
+                if (reported.compareAndSet(false, true)) Handler(Looper.getMainLooper()).post(onAlreadyThere)
+                current
+            }
+            HomeResult.NoRoom -> {
                 if (reported.compareAndSet(false, true)) Handler(Looper.getMainLooper()).post(onNoRoom)
                 current
             }
