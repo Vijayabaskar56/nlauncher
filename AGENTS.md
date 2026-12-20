@@ -147,6 +147,10 @@ hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` r
   view per widget id; nothing outside the activity holds a widget view. At start,
   `WidgetReconciler` frees host ids that are not stored and rebinds or drops stored ids the
   system no longer knows.
+- `weather/` holds the weather widget's data as plain Kotlin with JVM tests: MET Norway's forecast,
+  symbols, the report, units, refresh timing, the widget's state and the city search. Its Android
+  parts are `DeviceLocator` and `ui/home/builtin/WeatherService.kt`. The widget is
+  `ui/home/builtin/WeatherWidget.kt`; its Roborazzi sheets are `WeatherWidgetScreenshotTest`.
 - `notifications/` holds the listener service behind badges and the media card. It works only
   after the user grants notification access. It keeps the package, the profile and a count:
   never log, store or send a notification's title or text.
@@ -174,6 +178,8 @@ hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` r
 - A confirmed restore reconciles the imported widgets against the host before it writes, so
   widgets that can come back show at once and the rest are counted. `BackupController` belongs to
   the activity, like `WidgetAdder`.
+- The weather widget keeps its last forecast in `noBackupFilesDir/weather/`, outside the cloud
+  backup. A city chosen for it is a setting and is backed up.
 - Android's own backup covers `files/datastore/` only (`res/xml/backup_rules.xml` and
   `data_extraction_rules.xml`). Keep any new file outside that folder unless it should go to the
   user's cloud backup.
