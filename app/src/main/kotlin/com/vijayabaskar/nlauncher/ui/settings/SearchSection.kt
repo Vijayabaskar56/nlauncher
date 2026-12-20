@@ -1,7 +1,18 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
 import com.vijayabaskar.nlauncher.ui.SettingRow
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Text
+import com.vijayabaskar.nlauncher.search.ResultFilter
+import com.vijayabaskar.nlauncher.search.SearchFilters
+import com.vijayabaskar.nlauncher.ui.FilterGlyphs
+import com.vijayabaskar.nlauncher.ui.filterLabel
+import com.vijayabaskar.nlauncher.ui.components.V2Chip
+import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -68,6 +79,11 @@ internal fun SearchSection(
     /** Whether Search shows its one row asking for access; null leaves the switch out. */
     accessRowShown: Boolean? = null,
     onAccessRowShownChange: (Boolean) -> Unit = {},
+    gridColumns: Int = LauncherSettings.DEFAULT_APP_GRID_COLUMNS,
+    onGridColumnsChange: (Int) -> Unit = {},
+    /** `ResultFilter.token`s the default filters leave out; null leaves the card out. */
+    filtersOff: Set<String>? = null,
+    onFiltersOffChange: (Set<String>) -> Unit = {},
 ) {
     var isChoosing by rememberSaveable { mutableStateOf(false) }
     var isConfirmingClear by rememberSaveable { mutableStateOf(false) }
@@ -107,6 +123,16 @@ internal fun SearchSection(
             onSelect = onAllAppsLayoutChange,
             leading = { SettingsRowIcon(SettingRow.AllAppsLayout) },
         )
+        if (allAppsLayout == AllAppsLayout.Grid) {
+            SettingsDivider()
+            ChoiceRow(
+                label = stringResource(R.string.settings_app_grid_columns),
+                options = GridColumnChoices,
+                selected = gridColumns,
+                optionLabel = { columns -> columns.toString() },
+                onSelect = onGridColumnsChange,
+            )
+        }
         SettingsDivider()
         SwitchRow(
             label = stringResource(R.string.settings_learn_usage),
@@ -124,6 +150,8 @@ internal fun SearchSection(
             leading = { SettingsRowIcon(SettingRow.ClearUsage, colors.accent) },
         )
     }
+
+    if (filtersOff != null) DefaultFiltersCard(filtersOff, onFiltersOffChange)
 
     val (online, local) = providers.partition { (id, _) -> id.online }
     if (local.isNotEmpty()) {
@@ -231,7 +259,61 @@ internal fun SearchSettingsContent(
         onOpenQuickActions = onOpenQuickActions,
         accessRowShown = settings.searchAccessRow,
         onAccessRowShownChange = { shown -> onSettingsChange { current -> current.copy(searchAccessRow = shown) } },
+        gridColumns = settings.appGridColumns,
+        onGridColumnsChange = { columns -> onSettingsChange { current -> current.copy(appGridColumns = columns) } },
+        filtersOff = settings.searchFiltersOff,
+        onFiltersOffChange = { off -> onSettingsChange { current -> current.copy(searchFiltersOff = off) } },
     )
+}
+
+private val GridColumnChoices = (LauncherSettings.MIN_APP_GRID_COLUMNS..LauncherSettings.MAX_APP_GRID_COLUMNS).toList()
+
+/**
+ * Settings → Search → Default filters: a chip per kind, filled while Search shows it when it
+ * opens. Turning off the last kind is refused, since Search would show nothing.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DefaultFiltersCard(filtersOff: Set<String>, onChange: (Set<String>) -> Unit) {
+    val shown = SearchFilters.fromDefaults(filtersOff).defaults
+    val total = ResultFilter.entries.size
+    SettingsSectionLabel(title = stringResource(R.string.settings_default_filters))
+    SettingsCard {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = V2Spacing.cardGap, vertical = V2Spacing.cardGap),
+            verticalArrangement = Arrangement.spacedBy(V2Spacing.stackGap),
+        ) {
+            Text(
+                text = if (shown.size == total) {
+                    stringResource(R.string.settings_default_filters_all)
+                } else {
+                    stringResource(R.string.settings_default_filters_some, shown.size, total)
+                },
+                style = LauncherTheme.typography.body,
+                color = LauncherTheme.colors.text,
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap)) {
+                ResultFilter.entries.forEach { filter ->
+                    val on = filter in shown
+                    V2Chip(
+                        label = stringResource(filterLabel(filter)),
+                        selected = on,
+                        leading = { V2Icon(FilterGlyphs.of(filter), V2Spacing.iconSmall, LocalContentColor.current) },
+                        onClick = {
+                            val next = if (on) filtersOff + filter.token else filtersOff - filter.token
+                            val leavesAKind = ResultFilter.entries.any { kind -> kind.token !in next }
+                            if (leavesAKind) onChange(next)
+                        },
+                    )
+                }
+            }
+            Text(
+                text = stringResource(R.string.settings_default_filters_note),
+                style = LauncherTheme.typography.subtitle,
+                color = LauncherTheme.colors.text2,
+            )
+        }
+    }
 }
 
 @Composable
