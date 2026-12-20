@@ -119,7 +119,7 @@ move. Write our own code and draw our own assets.
 | Calculator | Yes | Have: `commands/Calculator.kt` | none | - | |
 | Unit converter | Yes, many dimensions | Have: `commands/UnitConversion.kt` | none | - | Already covers length, mass, temperature, volume, area, speed, time, data, energy. |
 | Currency conversion | Yes, daily ECB rates | Missing | `INTERNET`; ECB daily rates feed (no key), cached | P0 | Cache rates on disk; convert offline from the last fetch. |
-| Places / locations | Yes, OpenStreetMap Overpass, map preview | Missing | `INTERNET`, `ACCESS_COARSE_LOCATION`/`FINE`; Overpass API, map tiles | P1 | Results near the user; open in a maps app with a `geo:` URI. |
+| Places / locations | Yes, OpenStreetMap Overpass, map preview | Have: `online/places/` (Overpass, no map preview) | `INTERNET`, `ACCESS_COARSE_LOCATION`/`FINE`; Overpass API, map tiles | P1 | Results near the user; open in a maps app with a `geo:` URI. |
 | Settings pages | No | Have: `settingsearch/` | `Settings.ACTION_*` intents | - | NLauncher-only. |
 | Plugin providers (files, contacts, calendar, places, weather) | Yes, plugin SDK | Missing | Exported `ContentProvider` contract and a permission | P3 | A public API other apps must implement; large surface. |
 
@@ -151,7 +151,7 @@ move. Write our own code and draw our own assets.
 | Default filter set and customisable filter bar | Yes | Missing | none | P1 | |
 | Show hidden items in search | Yes, as a filter | Partial: hidden apps page, `ui/settings/HiddenAppsPage.kt` | none | P1 | |
 | Launch top result on Enter | Yes | Have: `ui/LauncherScreen.kt` passes `onGo` to launch the top target | none | - | Kvaesitso makes it a setting. |
-| Open keyboard on search | Yes, a setting | Have, always on | `WindowInsetsController` / IME | P2 | Add the setting. |
+| Open keyboard on search | Yes, a setting | Have: `searchOpensKeyboard`, Settings → Search | `WindowInsetsController` / IME | P2 | Add the setting. |
 | Search bar at bottom, fixed, reversed results | Yes | Missing | none | P2 | Layout options for one-handed use. |
 | Per-provider enable switches | Yes | Missing | none | P0 | Part of the foundation batch. |
 | Assist intent (long-press Home opens search) | Yes, `ACTION_ASSIST` | Missing | `android.intent.action.ASSIST` intent filter | P1 | Manifest change only, plus open on Search. |
@@ -180,12 +180,12 @@ move. Write our own code and draw our own assets.
 | Customise non-app results | Yes | Missing | none | P2 | After result keys exist. |
 | Icon packs | Yes | Have: `icons/IconPackParser.kt`, `icons/PackStore.kt` | Icon pack intents in manifest | - | |
 | Themed (monochrome) icons | Yes, backported, themed packs | Have: `icons/IconPainter.kt`, themed pack grayscale map | `AdaptiveIconDrawable.getMonochrome` (13+) | - | |
-| Generated themed icon for apps without monochrome | Yes | Missing | Bitmap processing | P2 | Fits the monochrome style well. |
-| Force themed icons | Yes | Missing | none | P2 | |
-| Make legacy icons adaptive | Yes, several modes | Partial: `icons/IconGeometry.kt` fits legacy icons | none | P2 | |
+| Generated themed icon for apps without monochrome | Yes | Have: `icons/GlyphExtraction.kt`, `icons/IconArtwork.kt` | Bitmap processing | P2 | Fits the monochrome style well. |
+| Force themed icons | Yes | Have: "Themed icons for every app" (`forceThemedIcons`) | none | P2 | |
+| Make legacy icons adaptive | Yes, several modes | Have: white plate for every shape with padding (`legacyIconInset`); one mode only | none | P2 | |
 | Icon shapes | Yes, many | Have: `icons/IconShapes.kt` (5 shapes) | none | P3 | Add more only if wanted. |
 | Text and placeholder icons | Yes | Missing | none | P3 | |
-| Live calendar and clock icons | Yes | Partial: pack calendar icons, `icons/IconPackParser.kt` | none | P2 | Clock icon missing. |
+| Live calendar and clock icons | Yes | Have: `icons/LiveIconRules.kt`, `icons/IconArtwork.kt`, plus pack calendar icons | none | P2 | |
 
 ## Home screen, widgets and clock
 
@@ -238,7 +238,7 @@ move. Write our own code and draw our own assets.
 |---|---|---|---|---|---|
 | Notification badges | Yes | Have: `notifications/BadgeRules.kt`, `ui/home/IconBadge.kt` | Notification listener | - | |
 | Work profile badge | Yes | Have: `apps/ShortcutRepository.kt` | `UserManager` | - | |
-| Suspended app, shortcut and hidden badges | Yes | Missing | `LauncherApps` `isPackageSuspended` | P2 | |
+| Suspended app, shortcut and hidden badges | Yes | Partial: suspended apps (`icons/SuspendedBadge.kt`) | `LauncherApps` `isPackageSuspended` | P2 | |
 
 ## Profiles, backup and the rest
 
@@ -844,3 +844,79 @@ Open:
 - Accepted (orchestrator): Wikipedia and website cards never take Enter while a link or web-search row is listed. "github.com"
   opens the site through its link row. "http/3" names no host, so it runs a web search. Online cards take Enter only when
   filters hide the web rows.
+
+### Places (Batch 11)
+
+- Source: the public Overpass API (`overpass-api.de`), not Nominatim. Nominatim's usage policy forbids
+  auto-complete search outright ("you must not implement such a service on the client side"), and Search
+  asks on a typing pause. Its 1 request a second is also a cap for the whole app, across every user.
+  Overpass's policy asks for under 10,000 requests and 1 GB a day per user, and answers a 429 when busy.
+  Its fair-use page also names "an app for more than just OSM mappers relying on the public instances" as
+  a problem. If the user base grows, move to a hosted instance; the address is one constant
+  (`OVERPASS_INTERPRETER_URL`).
+- Policy compliance in `online/places/PlacesSource.kt`: the project address in the User-Agent (as MET and
+  Nominatim get it), one request at a time and at most one a second (`RequestSpacing`), the same search in
+  the same cell answered from memory for 30 minutes (`PlacesCache`, 32 entries), a server `[timeout:5]`,
+  a 256 KB cap, and a 500 ms typing pause (other online sources wait 300 ms). Queries under 3 letters send
+  nothing. Nothing goes to disk, so a typed name stays off it.
+- What leaves the phone: the typed name and the user's cell, rounded to two decimals (about 1 km) before
+  it reaches an address (`PlaceOrigin.rounded`). The query looks 5 km around the cell for elements whose
+  `name` holds the text, ignoring case. Roads, routes and boundaries are left out, but bus stops stay.
+  Any character but a letter, a digit or a space becomes `.` in the pattern, so a quote or bracket can
+  never reach the query.
+- An answer with a `remark` (a server timeout or memory limit) is a failure and is not cached, since it
+  may be partial. A place mapped twice (a shop and its building, under 50 m apart) shows once.
+- Rows: at most 3, nearest first. Each shows the name (in the user's language when mapped), the kind
+  from its main OSM tag (English OSM words, such as "Cafe" or "Station"), and a distance. Distances are
+  measured from the cell's centre, so they read as approximate ("~300 m", "~1.4 km"). Metres come in
+  hundreds. Miles are used in the US, UK, Liberia and Myanmar.
+- Location: coarse only, through the existing access row and `DeviceLocator`. A search waits at most
+  1.5 s for a fix, and a slower fix serves the next search. A cell is reused for 5 minutes, in memory.
+- Tap shows the place in the maps app (`geo:`). Long press adds Directions and Share. Directions sends
+  `google.navigation:q=`, which Google Maps and several other apps read; with none installed it shows the
+  point instead. Share sends the name and an openstreetmap.org link.
+- A place never takes Enter while a web row is listed, like articles and website cards: it arrives after
+  a network round trip, so Enter must not jump to it (`OnlineCardKinds` in `ui/SearchListRules.kt`).
+- No map tiles or map preview: they would add a tile source with its own usage policy, and weight to
+  every row. The maps app shows the map.
+- Credit: the Places switch says "© OpenStreetMap contributors". The online results switch now also says
+  it sends the search and the user's area to OpenStreetMap.
+- `online.places` is excluded from HotSwan like the rest of `online/`.
+
+### Icon and appearance polish (Batch 12)
+
+- Themed icons for every app (`forceThemedIcons`), under Monochrome icons, works only while that switch is
+  on, and its row dims until then. An app with no monochrome layer gets a glyph made from its own icon
+  (`icons/GlyphExtraction.kt`, plain Kotlin with JVM tests). Ink is what stands out from what lies behind
+  it: each foreground pixel against the background layer under it, then against the drawing's own edge
+  colour (a foreground or legacy icon that paints its own plate), then the silhouette (a bare logo). The
+  first that covers between 1.2% and 50% of the icon wins. Pixels under 30% alpha (shadows, glows) are
+  never ink, the mask is sharpened so it reads as one tone, and where two clearly different colours meet
+  inside the mark a thin seam keeps them apart, so a multicolour logo does not merge into a blob. The
+  glyph is drawn at 54% of the icon (44% for a solid shape) on our plate, in the theme's themed-icon
+  colours. An icon with no findable mark gets the app's initial. Icon packs that are not themed packs get
+  the same treatment for their drawables.
+- Live icons (`liveIcons`, on by default): the clock app shows the time (dot ticks, two hands) and the
+  calendar app shows the weekday over the day in the dot font. The clock and calendar apps are the stock
+  Google, AOSP and Samsung ones plus the system's default handler for showing alarms and for the
+  calendar category. The user's chosen icon and an icon pack's entry win over a live icon. Live icons
+  use the themed colours with monochrome icons on, else a white face with black ink.
+- A live icon is never written to the disk cache. Each bitmap carries its expiry (the next minute, or
+  the next local midnight; `LiveIconExpiry`), and `AsyncIcon` asks for a new one then, only while it is
+  composed and the launcher is resumed. Pack calendar icons now refresh at midnight the same way.
+  Nothing else ticks, and no reload key changes.
+- Legacy (non-adaptive) icons: an app's own legacy icon sits on a white plate for every shape, System
+  included (the device mask, fitted as for a circle), with "Icon padding" from 0 to 30% in steps of 5.
+  The default 0 keeps today's look for non-System shapes. Icon pack drawables and pack treatments are
+  drawn as before.
+- Suspended apps (paused by Digital Wellbeing or an admin) are drawn greyed at 60% with a pause badge at
+  the bottom-start corner, the profile badge's family at the other corner. The app list re-reads on
+  `onPackagesSuspended` and `onPackagesUnsuspended`. Disabled apps are not badged: `LauncherApps` does not
+  list them at all, so there is nothing to draw.
+- The icon disk key now holds `forceThemedIcons`, `liveIcons`, `legacyIconInset` and the suspended state,
+  and `RENDER_VERSION` is 3, so no old file shows after an update.
+- Keyboard opens with Search (`searchOpensKeyboard`, on by default) is a switch on Settings → Search.
+  Off, every way into Search (Home, gestures, the Search tile) opens with the field unfocused, and the
+  keyboard is not brought back after the filter sheet.
+- Skipped: Hide status bar on Home. It changes Home's insets (the clock and page 0's top rows move up),
+  which needs a device to check, and this batch had none. It stays P2 in the table.
