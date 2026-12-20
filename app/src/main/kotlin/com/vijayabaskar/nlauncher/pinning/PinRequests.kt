@@ -7,7 +7,6 @@ import android.graphics.drawable.Drawable
 import android.os.UserHandle
 import android.os.UserManager
 import android.util.Log
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
@@ -61,6 +60,8 @@ class PinRequests(
     private val updateHome: ((HomeSettings) -> HomeSettings) -> Unit,
     private val currentPage: () -> Int,
     private val onShortcutPinned: () -> Unit,
+    /** Tells the user how a request went: in Home's pill while Home shows, else a toast. */
+    private val notify: (message: Int) -> Unit,
 ) {
     private val state = ViewModelProvider(activity)[PinRequestViewModel::class.java]
     private val launcherApps: LauncherApps = activity.getSystemService(LauncherApps::class.java)
@@ -191,7 +192,5 @@ class PinRequests(
         return drawable.toBitmap((width * scale).toInt().coerceAtLeast(1), (height * scale).toInt().coerceAtLeast(1)).asImageBitmap()
     }
 
-    private fun toast(@StringRes message: Int) {
-        Toast.makeText(activity, message, Toast.LENGTH_SHORT).show()
-    }
+    private fun toast(@StringRes message: Int) = notify(message)
 }

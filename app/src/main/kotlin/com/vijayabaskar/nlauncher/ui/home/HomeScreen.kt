@@ -195,6 +195,8 @@ fun HomeScreen(
     homeButtonPresses: Int = 0,
     /** A sheet the activity draws over Home is open, such as the widget picker. */
     overlayOpen: Boolean = false,
+    /** Short messages from the activity, such as "Added to Home", shown in the Undo pill's place. */
+    notices: HomeNotices? = null,
 ) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
@@ -242,7 +244,7 @@ fun HomeScreen(
     val editMotion = rememberEditMotionState()
     val tileBounds = remember { HashMap<HomeItemKey, Rect>() }
     val rootOrigin = remember { mutableStateOf(Offset.Zero) }
-    // Where the page dots' band starts, in this surface's pixels: the Undo pill rests on it.
+    // Where the page dots' band starts, in this surface's pixels: the message pill sits over it.
     val indicatorTop = remember { mutableFloatStateOf(Float.NaN) }
     var editBarShown by remember { mutableStateOf(editing) }
     LaunchedEffect(editing, animationsDisabled) {
@@ -1586,22 +1588,32 @@ fun HomeScreen(
                     showLabels = showLabels,
                 )
 
-                HomeUndoPill(
-                    message = pendingUndo?.takeUnless { dragState.isDragging }?.let { pending ->
-                        stringResource(R.string.home_removed, pending.label)
-                    },
-                    undoLabel = stringResource(R.string.home_undo),
-                    onUndo = ::undoRemoval,
-                    // At the top, over the clock, outside edit mode. In edit mode the top holds the
-                    // editing heading, so the pill rests above the page dots, below the zoomed card's grid.
+                val undoMessage = pendingUndo?.takeUnless { dragState.isDragging }?.let { pending ->
+                    stringResource(R.string.home_removed, pending.label)
+                }
+                val notice = notices?.current
+                if (notice != null) {
+                    LaunchedEffect(notice) {
+                        delay(HomeNoticeMs)
+                        notices.expire(notice)
+                    }
+                }
+                // One slot: Undo, which can still be acted on, wins over a notice.
+                HomeMessagePill(
+                    message = undoMessage ?: notice?.text?.takeUnless { dragState.isDragging },
+                    actionLabel = if (undoMessage != null) stringResource(R.string.home_undo) else null,
+                    onAction = ::undoRemoval,
+                    // Over the page dots, in edit mode and out of it: never on the clock or its date
+                    // at the top, nor on the dock's search pill below. It may cover the grid's
+                    // lowest edge for its few seconds. Until the dots are measured it waits at the bottom.
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .layout { measurable, constraints ->
                             val placeable = measurable.measure(constraints)
                             layout(placeable.width, placeable.height) {
                                 val top = indicatorTop.floatValue
-                                val y = if (!editing || top.isNaN()) 0 else (top - placeable.height).roundToInt().coerceAtLeast(0)
-                                placeable.place(0, y)
+                                val bottom = if (top.isNaN()) constraints.maxHeight.toFloat() else top + HomeMetrics.indicatorBand.toPx()
+                                placeable.place(0, (bottom - placeable.height).roundToInt().coerceAtLeast(0))
                             }
                         },
                 )

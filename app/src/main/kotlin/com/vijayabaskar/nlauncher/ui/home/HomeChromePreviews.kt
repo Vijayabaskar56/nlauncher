@@ -149,10 +149,15 @@ private fun DragStatesPreview() = ChromePreviewFrame(ThemeMode.Dark) {
 @Preview(name = "Home chrome: undo, dark", widthDp = 411, heightDp = 100)
 @Composable
 private fun UndoPreview() = ChromePreviewFrame(ThemeMode.Dark) {
-    HomeUndoPill(
+    HomeMessagePill(
         message = "Removed AirSync",
-        undoLabel = "Undo",
-        onUndo = {},
+        actionLabel = "Undo",
         modifier = Modifier.align(Alignment.TopCenter),
     )
+}
+
+@Preview(name = "Home chrome: notice, dark", widthDp = 411, heightDp = 100)
+@Composable
+private fun NoticePreview() = ChromePreviewFrame(ThemeMode.Dark) {
+    HomeMessagePill(message = "Added to Home", modifier = Modifier.align(Alignment.TopCenter))
 }
