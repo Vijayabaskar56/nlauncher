@@ -74,6 +74,12 @@ class SystemActions(context: Context) {
     /** Locks the screen. False until the user turns on the launcher's lock screen service. */
     fun lockScreen(): Boolean = LockScreenService.lock()
 
+    /** Shows recent apps, through the same service. False until the user turns it on. */
+    fun showRecents(): Boolean = LockScreenService.recents()
+
+    /** Opens the power menu, through the same service. False until the user turns it on. */
+    fun showPowerMenu(): Boolean = LockScreenService.powerMenu()
+
     /**
      * Calls one of StatusBarManager's no-argument panel methods. Android has no public API to open
      * the shade: these are hidden, but marked as allowed unsupported use with no target SDK limit,

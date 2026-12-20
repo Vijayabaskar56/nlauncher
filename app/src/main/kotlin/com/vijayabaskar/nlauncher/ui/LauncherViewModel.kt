@@ -238,6 +238,17 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     var homeResetToFirstPage by mutableStateOf(false)
         private set
 
+    /**
+     * Bumped by a Home button press that found Home showing with no Search, Settings or folder over
+     * it. HomeScreen runs the Home button gesture when it also rests on page 0 with nothing open.
+     */
+    var homeButtonPresses by mutableIntStateOf(0)
+        private set
+
+    /** Search was opened by a gesture that leaves the keyboard down until the field is tapped. */
+    var searchKeyboardHidden by mutableStateOf(false)
+        private set
+
     var isSettingsOpen by mutableStateOf(false)
         private set
 
@@ -543,8 +554,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         openSearch(fromTop = false)
     }
 
-    private fun openSearch(fromTop: Boolean) {
+    private fun openSearch(fromTop: Boolean, keyboardHidden: Boolean = false) {
         markedRefresh.value++
+        searchKeyboardHidden = keyboardHidden
         searchFromTop = fromTop
         searchPanel = SearchPanel.Search
         searchOpened = true
@@ -677,7 +689,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
      * Home pressed: closes Search and any folder. When Home was already showing, it also resets
      * Home to page 0; a press that brings the launcher back from an app keeps the current page.
      */
-    fun onHomePressed(resetToFirstPage: Boolean) {
+    fun onHomePressed(resetToFirstPage: Boolean, homeButtonOnHome: Boolean = false) {
+        if (homeButtonOnHome && surface == Surface.Home && openFolderId == null) homeButtonPresses++
         closeSearch()
         openFolderId = null
         homeResetToFirstPage = resetToFirstPage
@@ -774,17 +787,46 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** Runs what the user chose for [gesture]. */
     fun onGesture(gesture: HomeGesture) {
-        when (settings.value?.home?.actionFor(gesture)) {
+        val home = settings.value?.home ?: return
+        val fromTop = gesture == HomeGesture.PullDown || gesture == HomeGesture.TwoFingerSwipeDown
+        when (home.actionFor(gesture)) {
             GestureAction.Notifications -> systemActions.expandNotifications()
             GestureAction.QuickSettings -> systemActions.expandQuickSettings()
             GestureAction.LauncherSettings -> openSettings()
-            // Without access the gesture would do nothing; the Gestures page says how to turn it on.
+            // Without access these would do nothing; the Gestures page says how to turn it on.
             GestureAction.LockScreen -> if (!systemActions.lockScreen()) openSettings(LauncherSettingsSection.Gestures)
-            GestureAction.OpenSearch -> openSearch(fromTop = gesture == HomeGesture.PullDown)
-            // The Home menu belongs to the Home screen's own state.
-            GestureAction.HomeMenu, GestureAction.None, null -> Unit
-            // Stored already but not offered yet (see readyGestureActions); their batch makes them run.
-            GestureAction.PowerMenu, GestureAction.Recents, GestureAction.LaunchResult, GestureAction.WidgetPanel -> Unit
+            GestureAction.Recents -> if (!systemActions.showRecents()) openSettings(LauncherSettingsSection.Gestures)
+            GestureAction.PowerMenu -> if (!systemActions.showPowerMenu()) openSettings(LauncherSettingsSection.Gestures)
+            GestureAction.OpenSearch -> openSearch(fromTop = fromTop)
+            GestureAction.OpenSearchKeyboardHidden -> openSearch(fromTop = fromTop, keyboardHidden = true)
+            GestureAction.TagManager -> {
+                openSearch(fromTop = fromTop)
+                openTags()
+            }
+            GestureAction.LaunchResult -> launchGestureTarget(home.gestureTargets[gesture])
+            // The Home menu and the widget picker belong to the Home screen's own state.
+            GestureAction.HomeMenu, GestureAction.WidgetPicker, GestureAction.None -> Unit
+            // Stored already but not offered until the widget panel exists.
+            GestureAction.WidgetPanel -> Unit
+        }
+    }
+
+    /** Opens the app or shortcut a gesture names, or says it is gone. */
+    private fun launchGestureTarget(serialized: String?) {
+        val key = serialized?.let(ResultKey::parse)
+        val launched = when (key?.kind) {
+            ResultKind.App -> allApps.value.firstOrNull { app -> app.id == key.value }?.let { app ->
+                launchApp(app)
+                true
+            }
+            ResultKind.Shortcut -> shortcuts.value.firstOrNull { shortcut -> shortcut.id == key.value }?.let { shortcut ->
+                launchShortcut(shortcut)
+                true
+            }
+            else -> null
+        }
+        if (launched == null) {
+            Toast.makeText(getApplication<Application>(), R.string.action_app_unavailable, Toast.LENGTH_SHORT).show()
         }
     }
 

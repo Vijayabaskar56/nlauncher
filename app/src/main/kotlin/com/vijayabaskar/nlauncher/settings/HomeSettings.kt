@@ -191,8 +191,21 @@ enum class HomeGesture(val defaultAction: GestureAction) {
     EdgeSwipeLeft(GestureAction.None),
     /** A swipe right on the first page, where the pager has nowhere to go. Not `SwipeRight`, as above. */
     EdgeSwipeRight(GestureAction.None),
-    /** The Home button pressed while Home is already showing page 0. */
-    HomeButton(GestureAction.None),
+    /**
+     * The Home button pressed while Home is already showing page 0 with nothing open. Opens Search
+     * by default, as some launchers do: a second press then always does something useful.
+     */
+    HomeButton(GestureAction.OpenSearch),
+    /** A swipe inward that starts at the screen's left edge. */
+    SwipeFromLeftEdge(GestureAction.None),
+    /** A swipe inward that starts at the screen's right edge. */
+    SwipeFromRightEdge(GestureAction.None),
+    /** Two fingers swiping down anywhere on a home page. */
+    TwoFingerSwipeDown(GestureAction.None),
+    /** Two fingers swiping up anywhere on a home page. */
+    TwoFingerSwipeUp(GestureAction.None),
+    /** Two fingers closing together anywhere on a home page. */
+    PinchIn(GestureAction.None),
 }
 
 /** What a gesture does. [LockScreen], [PowerMenu] and [Recents] need access the user must grant. */
@@ -219,4 +232,13 @@ enum class GestureAction {
 
     /** Opens the widget panel. */
     WidgetPanel,
+
+    /** Opens Search like [OpenSearch], but leaves the keyboard down until the field is tapped. */
+    OpenSearchKeyboardHidden,
+
+    /** Opens the tag manager over Search. */
+    TagManager,
+
+    /** Opens the widget picker for the page showing. */
+    WidgetPicker,
 }

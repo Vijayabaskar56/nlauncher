@@ -103,6 +103,7 @@ import com.vijayabaskar.nlauncher.ui.settings.HiddenApps
 import com.vijayabaskar.nlauncher.ui.settings.HiddenResult
 import com.vijayabaskar.nlauncher.ui.ResultIcon
 import com.vijayabaskar.nlauncher.ui.settings.SettingsScreen
+import com.vijayabaskar.nlauncher.ui.settings.GestureAppChoices
 import com.vijayabaskar.nlauncher.ui.settings.WidgetPickerSheet
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetAdder
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
@@ -359,6 +360,7 @@ class LauncherActivity : ComponentActivity() {
                                         onOpenTags = viewModel::openTagsFromSettings,
                                         onAtRootChanged = { atRoot -> settingsAtRoot = atRoot },
                                         profiles = rememberProfilesUi(viewModel),
+                                        gestureApps = rememberGestureAppChoices(viewModel, settings),
                                     )
                                 }
                                 // Over Settings, which stays composed beneath it, so Back lands on the page it left.
@@ -452,12 +454,14 @@ class LauncherActivity : ComponentActivity() {
         cancelSwipe()
         pinRequests.dismiss()
         val wasShowingHome = hasWindowFocus() && (intent.flags and Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT) == 0
+        // Only the Home button itself, never an icon launch, and only over bare Home.
+        val homeButtonOnHome = wasShowingHome && intent.hasCategory(Intent.CATEGORY_HOME) && !viewModel.isSettingsOpen
         viewModel.clearQuery()
         viewModel.dismissActions()
         viewModel.stopCustomizing()
         viewModel.closeSettings()
         backupController.cancelPending()
-        viewModel.onHomePressed(wasShowingHome)
+        viewModel.onHomePressed(wasShowingHome, homeButtonOnHome)
     }
 
     override fun onStop() {
@@ -520,6 +524,24 @@ private fun rememberIconStyle(settings: LauncherSettings): IconStyle {
 private fun rememberProfilesUi(viewModel: LauncherViewModel): ProfilesUi {
     val profiles by viewModel.profiles.collectAsStateWithLifecycle()
     return remember(profiles, viewModel) { ProfilesUi(profiles = profiles, onSetLocked = viewModel::setProfileLocked) }
+}
+
+/** The apps and shortcuts a gesture can open, for Settings → Gestures. */
+@Composable
+private fun rememberGestureAppChoices(viewModel: LauncherViewModel, settings: LauncherSettings): GestureAppChoices {
+    val apps by viewModel.apps.collectAsStateWithLifecycle()
+    val shortcuts by viewModel.shortcuts.collectAsStateWithLifecycle()
+    val iconStyle = rememberIconStyle(settings)
+    return remember(apps, shortcuts, iconStyle) {
+        GestureAppChoices(
+            apps = apps,
+            shortcuts = shortcuts,
+            loadAppIcon = { app, sizePx -> viewModel.loadIcon(app, sizePx, iconStyle) },
+            cachedAppIcon = { app, sizePx -> viewModel.cachedIcon(app, sizePx, iconStyle) },
+            loadShortcutIcon = viewModel::loadShortcutIcon,
+            cachedShortcutIcon = viewModel::cachedShortcutIcon,
+        )
+    }
 }
 
 /** What the user hid that is still there, with what the settings page needs to draw and unhide it. */
@@ -663,6 +685,7 @@ private fun HomeSurface(
         onLaunchShortcut = viewModel::launchShortcut,
         onSwipeUpFollow = onSwipeUpFollow,
         onSwipeUpRelease = onSwipeUpRelease,
+        homeButtonPresses = viewModel.homeButtonPresses,
         backEnabled = !viewModel.isSettingsOpen && viewModel.surface == Surface.Home,
         modifier = Modifier.fillMaxSize().backdropBlur { homeBackdrop.fraction },
     )
@@ -852,7 +875,7 @@ private fun Launcher(
                     onOpenWallpaper = viewModel::openWallpaper,
                     onOpenHiddenApps = { viewModel.openSettings(LauncherSettingsSection.Apps) },
                     onOpenTags = viewModel::openTags,
-                    focusReady = searchNav.focusReady,
+                    focusReady = searchNav.focusReady && !viewModel.searchKeyboardHidden,
                     tagShelf = tagShelf,
                     onManageTags = viewModel::openTags,
                     onDismissAccessRow = { viewModel.updateSettings { current -> current.copy(searchAccessRow = false) } },

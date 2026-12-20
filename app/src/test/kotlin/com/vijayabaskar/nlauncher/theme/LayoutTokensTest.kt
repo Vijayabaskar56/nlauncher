@@ -299,7 +299,6 @@ class LayoutTokensTest {
         assertEquals(8.dp, HomeMetrics.dockVerticalPadding)
         assertEquals(32.dp, HomeMetrics.edgeFlipBandWidth)
         assertEquals(8.dp, HomeMetrics.edgeFlipRearmDistance)
-        assertEquals(72.dp, HomeMetrics.verticalSwipeThreshold)
         assertEquals(380.dp, HomeMetrics.folderCardMaxWidth)
         assertEquals(6.dp, HomeMetrics.pageDotSize)
         assertEquals(16.dp, HomeMetrics.pageActiveDotWidth)

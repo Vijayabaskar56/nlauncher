@@ -129,7 +129,6 @@ object HomeMetrics {
     val dockVerticalPadding = 8.dp
     val edgeFlipBandWidth = 32.dp
     val edgeFlipRearmDistance = 8.dp
-    val verticalSwipeThreshold = 72.dp
     val folderCardMaxWidth = 380.dp
     val pageDotSize = 6.dp
     val pageActiveDotWidth = 16.dp

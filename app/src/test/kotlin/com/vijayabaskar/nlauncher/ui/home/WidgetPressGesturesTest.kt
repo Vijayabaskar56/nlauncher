@@ -63,6 +63,7 @@ class WidgetPressGesturesTest {
                             HomeGesture.DoubleTap to GestureAction.LockScreen,
                             HomeGesture.LongPress to GestureAction.HomeMenu,
                         ),
+                        pxPerDp = 1f,
                         accessibilityActions = emptyList(),
                         onGesture = { gesture, _ -> pageGestures += gesture },
                         onSwipeUpFollow = { progress -> follows += progress },
