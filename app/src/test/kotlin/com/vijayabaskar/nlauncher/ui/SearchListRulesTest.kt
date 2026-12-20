@@ -119,6 +119,8 @@ class SearchListRulesTest {
             ResultSection(ResultSectionKind.Results, listOf(row, row)),
             ResultSection(ResultSectionKind.Web, listOf(row)),
             ResultSection(ResultSectionKind.Answer, emptyList()),
+            ResultSection(ResultSectionKind.Contacts, listOf(setting("one"))),
+            ResultSection(ResultSectionKind.Contacts, listOf(setting("two"))),
         )
 
         val keys = typedEntries(sections).map(TypedEntry::key)
@@ -143,12 +145,13 @@ class SearchListRulesTest {
             ResultSection(ResultSectionKind.Suggested, listOf(app)),
             ResultSection(ResultSectionKind.Applications, listOf(favourite, app)),
             ResultSection(ResultSectionKind.Recent, emptyList()),
+            ResultSection(ResultSectionKind.Favorites, listOf(favourite)),
         )
 
         val entries = browseEntries(sections)
 
         assertEquals(
-            listOf("label:Favorites", "Favorites:fav", "label:Applications", "Applications:fav", "Applications:app"),
+            listOf("label:Favorites", "Favorites:fav", "label:Applications", "Applications:fav", "Applications:app", "label:Favorites", "Favorites:fav"),
             entries.map { entry ->
                 when (entry) {
                     is BrowseEntry.Label -> "label:${entry.kind}"

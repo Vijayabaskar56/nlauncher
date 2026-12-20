@@ -45,13 +45,9 @@ sealed interface BrowseEntry {
     /** Stable while the line stays in the list; a row's matches its entrance key, so the first-open stagger plays once. */
     val key: Any
 
-    data class Label(val kind: ResultSectionKind) : BrowseEntry {
-        override val key: Any get() = "label:$kind"
-    }
+    data class Label(val kind: ResultSectionKind, override val key: Any = "label:$kind") : BrowseEntry
 
-    data class Row(val kind: ResultSectionKind, val result: LauncherResult) : BrowseEntry {
-        override val key: Any get() = "$kind-${result.id}"
-    }
+    data class Row(val kind: ResultSectionKind, val result: LauncherResult, override val key: Any = "$kind-${result.id}") : BrowseEntry
 
     data class Suggested(val apps: List<AppResult>) : BrowseEntry {
         override val key: Any get() = "suggested"
@@ -61,26 +57,40 @@ sealed interface BrowseEntry {
 /**
  * The browse view's lines, top down, in the order the sections come: each non-empty section's
  * label, then its rows. Suggestions are one row of app icons, drawn only when it holds an app.
+ * Keys are made unique by [UniqueKeys].
  */
 fun browseEntries(sections: List<ResultSection>): List<BrowseEntry> {
     val entries = ArrayList<BrowseEntry>()
+    val keys = UniqueKeys()
     for (section in sections) {
         if (section.kind !in BrowseKinds) continue
         if (section.kind == ResultSectionKind.Suggested) {
             val apps = section.results.filterIsInstance<AppResult>()
             if (apps.isEmpty()) continue
-            entries.add(BrowseEntry.Label(section.kind))
+            entries.add(BrowseEntry.Label(section.kind, keys.of("label:${section.kind}")))
             entries.add(BrowseEntry.Suggested(apps))
             continue
         }
         if (section.results.isEmpty()) continue
-        entries.add(BrowseEntry.Label(section.kind))
-        val seen = HashSet<String>()
+        entries.add(BrowseEntry.Label(section.kind, keys.of("label:${section.kind}")))
         for (result in section.results) {
-            if (seen.add(result.id)) entries.add(BrowseEntry.Row(section.kind, result))
+            entries.add(BrowseEntry.Row(section.kind, result, keys.of("${section.kind}-${result.id}")))
         }
     }
     return entries
+}
+
+/**
+ * Hands out list keys: a key asked for again gets a count added, since a lazy list must never see
+ * two equal keys (a result shown twice, or two sections of one kind).
+ */
+private class UniqueKeys {
+    private val seen = HashMap<String, Int>()
+
+    fun of(base: String): String {
+        val repeat = seen.merge(base, 1, Int::plus) ?: 1
+        return if (repeat == 1) base else "$base#$repeat"
+    }
 }
 
 /** Where the Applications row at [rowIndex] sits in [entries], or -1 when there is none. */
@@ -102,9 +112,7 @@ sealed interface TypedEntry {
 
     data class Row(val result: LauncherResult, override val key: Any) : TypedEntry
 
-    data class Label(val section: ResultSection) : TypedEntry {
-        override val key: Any get() = "label:${section.kind}"
-    }
+    data class Label(val section: ResultSection, override val key: Any = "label:${section.kind}") : TypedEntry
 
     data object AnswerGap : TypedEntry {
         override val key: Any get() = "answer-gap"
@@ -114,22 +122,20 @@ sealed interface TypedEntry {
 /**
  * The typed list's lines from the field upward: each section's rows, best first, then its label.
  * An answer has a gap above it instead of a label, and only when something else shows. A row's
- * key is its result id, with a count added for a result that shows a second time.
+ * key is its result id, made unique by [UniqueKeys].
  */
 fun typedEntries(sections: List<ResultSection>): List<TypedEntry> {
     val drawn = sections.filter { section -> section.results.isNotEmpty() && section.kind !in BrowseKinds }
-    val seen = HashMap<String, Int>()
+    val keys = UniqueKeys()
     val entries = ArrayList<TypedEntry>()
     for (section in drawn) {
         // Answers read top down, like a card; every other section is best first from the field.
         val bottomUp = if (section.kind == ResultSectionKind.Answer) section.results.asReversed() else section.results
         for (result in bottomUp) {
-            val repeat = seen.merge(result.id, 1, Int::plus) ?: 1
-            val key = if (repeat == 1) "row:${result.id}" else "row:${result.id}#$repeat"
-            entries.add(TypedEntry.Row(result, key))
+            entries.add(TypedEntry.Row(result, keys.of("row:${result.id}")))
         }
         if (section.kind != ResultSectionKind.Answer) {
-            entries.add(TypedEntry.Label(section))
+            entries.add(TypedEntry.Label(section, keys.of("label:${section.kind}")))
         } else if (drawn.size > 1) {
             entries.add(TypedEntry.AnswerGap)
         }

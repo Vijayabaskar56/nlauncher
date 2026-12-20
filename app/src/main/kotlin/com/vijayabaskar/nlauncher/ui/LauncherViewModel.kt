@@ -316,8 +316,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /**
      * The list, top to bottom: [baseSections], with what the providers found slotted in after the
-     * matches, and the query it was built for. Provider rows are ranked against that same query,
-     * so a list never mixes rows for two queries.
+     * matches, and the query it was built for. A provider's candidates are matched against that
+     * same query; a ranked answer (an online one) to an earlier query stays until the provider
+     * answers this one, as `providerAnswers` decides.
      */
     val sections: StateFlow<QuerySections> =
         combine(

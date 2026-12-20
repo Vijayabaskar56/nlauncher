@@ -18,8 +18,8 @@ class SearchCandidate<T>(
     val aliasesAreHints: Boolean = false,
     /**
      * True for an item that should give way to the user's own things, such as a settings page.
-     * It ranks below every candidate that does not yield and has the query in its name, whatever
-     * use or picks lift it, and its own name matches only from the start of a word (or a typo of
+     * It ranks below every candidate that does not yield and whose name, or a word of it, starts
+     * with the query, whatever use or picks lift it, and its own name matches only from the start of a word (or a typo of
      * one), never by letters scattered across its words.
      */
     val yieldsToNames: Boolean = false,
@@ -48,8 +48,9 @@ class SearchMatch<T>(
  * is capped below the gap between a whole-label prefix and a loose match, plus a lift for a
  * remembered pick, which is large enough to put that pick first. A candidate that yields
  * ([SearchCandidate.yieldsToNames]) is held just below the weakest candidate that does not yield
- * and holds the query in its name, so a settings page never comes before an app named with what
- * was typed.
+ * and has a name, or a word of it, starting with the query, so a settings page never comes before
+ * an app named with what was typed. An app that only contains the query ("lock" in "Clock") does
+ * not hold a setting named with it ("Lock screen") down.
  */
 fun <T> search(
     candidates: List<SearchCandidate<T>>,
@@ -69,7 +70,7 @@ fun <T> search(
     candidates.forEachIndexed { inputIndex, candidate ->
         val textMatch = candidate.matchWords(words, phrase) ?: return@forEachIndexed
         val score = textMatch.score + usage.frecencyBoost(candidate.id, nowMs) + (pickBoosts[candidate.id] ?: 0.0)
-        if (!candidate.yieldsToNames && textMatch.nameHoldsQuery) yieldingCeiling = minOf(yieldingCeiling, score)
+        if (!candidate.yieldsToNames && textMatch.nameStartsWithQuery) yieldingCeiling = minOf(yieldingCeiling, score)
         ranked.add(RankedCandidate(candidate, textMatch.highlights, score, inputIndex))
     }
     for (entry in ranked) {
@@ -130,8 +131,8 @@ private const val MIN_RELATED_QUERY_LENGTH = 2
 /** How much of a pick's strength comes from being the latest pick, against its share of all picks. */
 private const val LATEST_PICK_WEIGHT = 0.5
 
-/** [nameHoldsQuery]: every word is in the label itself, from a prefix down to a substring. */
-private class WordsMatch(val score: Double, val highlights: List<IntRange>, val nameHoldsQuery: Boolean)
+/** [nameStartsWithQuery]: every word starts the label or one of its words. */
+private class WordsMatch(val score: Double, val highlights: List<IntRange>, val nameStartsWithQuery: Boolean)
 
 private class RankedCandidate<T>(
     val candidate: SearchCandidate<T>,
@@ -159,15 +160,15 @@ private val rankedOrder: Comparator<RankedCandidate<*>> =
 private fun SearchCandidate<*>.matchWords(words: List<String>, phrase: String): WordsMatch? {
     val label = foldedLabel
     if (words.size > 1 && label.text.startsWith(phrase)) {
-        return WordsMatch(matchScore(MatchClass.LabelPrefix), listOf(label.sourceRange(0, phrase.length)), nameHoldsQuery = true)
+        return WordsMatch(matchScore(MatchClass.LabelPrefix), listOf(label.sourceRange(0, phrase.length)), nameStartsWithQuery = true)
     }
 
     var worstScore = Double.MAX_VALUE
-    var nameHoldsQuery = true
+    var nameStartsWithQuery = true
     val foldedHighlights = ArrayList<Int>()
     for (word in words) {
         val labelMatch = label.match(word, scattered = !yieldsToNames)
-        if (labelMatch == null || labelMatch.matchClass > MatchClass.Substring) nameHoldsQuery = false
+        if (labelMatch == null || labelMatch.matchClass > MatchClass.WordPrefix) nameStartsWithQuery = false
         var bestScore = labelMatch?.let { match -> matchScore(match.matchClass) } ?: Double.NEGATIVE_INFINITY
         if (labelMatch?.matchClass != MatchClass.LabelPrefix) {
             for (alias in foldedAliases) {
@@ -181,7 +182,7 @@ private fun SearchCandidate<*>.matchWords(words: List<String>, phrase: String): 
         labelMatch?.foldedRanges?.forEach(foldedHighlights::add)
         worstScore = minOf(worstScore, bestScore)
     }
-    return WordsMatch(worstScore, label.highlightsFor(foldedHighlights), nameHoldsQuery)
+    return WordsMatch(worstScore, label.highlightsFor(foldedHighlights), nameStartsWithQuery)
 }
 
 /** Maps folded ranges (start, end pairs) back to the label as given, sorted, with touching ranges merged. */

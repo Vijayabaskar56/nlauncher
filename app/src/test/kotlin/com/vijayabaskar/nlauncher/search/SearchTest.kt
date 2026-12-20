@@ -261,13 +261,27 @@ class SearchTest {
     private fun assertAppsFirst(query: String, usage: UsageHistory = UsageHistory()) {
         val found = find(phoneApps + phoneSettings, query, usage)
         val firstSetting = found.indexOfFirst { item -> item !in apps }
-        val appsWithTheQueryInTheirName = phoneApps.filter { app -> FoldedText.of(app.label).text.contains(query) }.map { app -> app.item }
-        val lastNamedApp = found.indexOfLast { item -> item in appsWithTheQueryInTheirName }
+        val appsNamedWithTheQuery = phoneApps
+            .filter { app -> FoldedText.of(app.label).text.split(' ').any { word -> word.startsWith(query) } }
+            .map { app -> app.item }
+        val lastNamedApp = found.indexOfLast { item -> item in appsNamedWithTheQuery }
         assertTrue("$query: $found", firstSetting == -1 || lastNamedApp < firstSetting)
     }
 
     @Test
-    fun everyAppWithTheQueryInItsNameComesBeforeAnySetting() {
+    fun aSettingNamedWithTheQueryBeatsAnAppThatOnlyContainsIt() {
+        val lockScreen = settingPage("Lock screen", "security")
+        val location = settingPage("Location")
+        val cast = settingPage("Cast")
+        val candidates = candidates("Clock", "Pocket Casts", "Podcasts") + listOf(lockScreen, location, cast)
+
+        assertEquals("Lock screen", find(candidates, "lock").first())
+        assertEquals("Location", find(candidates, "loc").first())
+        assertEquals(listOf("Pocket Casts", "Cast", "Podcasts"), find(candidates, "cast"))
+    }
+
+    @Test
+    fun everyAppWithAWordStartingWithTheQueryComesBeforeAnySetting() {
         assertAppsFirst("c")
         assertAppsFirst("ca")
         assertAppsFirst("calen")
