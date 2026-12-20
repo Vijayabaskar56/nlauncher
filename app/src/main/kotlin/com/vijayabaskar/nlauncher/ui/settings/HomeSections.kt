@@ -50,6 +50,7 @@ internal fun SettingsHomeScreenPage(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     initialScrollToClock: Boolean = false,
+    onlineResults: Boolean = false,
 ) {
     val colors = LauncherTheme.colors
     val resources = LocalResources.current
@@ -166,6 +167,7 @@ internal fun SettingsHomeScreenPage(
                 )
             }
         }
+        WeatherSettingsSection(home = home, onlineResults = onlineResults, onHomeChange = onHomeChange)
         Spacer(Modifier.height(V2Spacing.pageTailHome))
     }
 

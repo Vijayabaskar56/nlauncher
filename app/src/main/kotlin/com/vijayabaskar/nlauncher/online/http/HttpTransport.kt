@@ -20,6 +20,8 @@ class TransportResponse(
     val finalUrl: String,
     /** True when the body was longer than `maxBytes` and was cut there. */
     val truncated: Boolean,
+    /** Response headers by lowercase name, several values joined with `, `. */
+    val headers: Map<String, String> = emptyMap(),
 )
 
 /**

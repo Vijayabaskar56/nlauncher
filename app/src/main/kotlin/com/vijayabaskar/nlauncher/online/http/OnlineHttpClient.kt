@@ -46,6 +46,36 @@ class HttpGet(
     val isValid: (HttpBody) -> Boolean = { true },
 )
 
+/**
+ * One GET past every cache, for a source that keeps its own store and asks the server whether it
+ * changed. A `304 Not Modified` is an answer here, not a failure.
+ */
+class HttpConditionalGet(
+    val url: String,
+    /** The `Last-Modified` the stored copy came with, sent back as `If-Modified-Since`. */
+    val ifModifiedSince: String? = null,
+    /**
+     * A project address added to the User-Agent, for a service whose terms ask clients to say who
+     * they are. It names the app, never the user.
+     */
+    val userAgentContact: String? = null,
+    val maxBytes: Int = DEFAULT_MAX_BYTES,
+    val accept: String? = null,
+    val isValid: (HttpBody) -> Boolean = { true },
+)
+
+/** What a [HttpConditionalGet] got: a body, or [notModified] with an empty one. */
+class ConditionalResponse(
+    val statusCode: Int,
+    val body: HttpBody,
+    /** By lowercase name, such as `expires` and `last-modified`. */
+    val headers: Map<String, String>,
+) {
+    val notModified: Boolean get() = statusCode == HTTP_NOT_MODIFIED
+}
+
+const val HTTP_NOT_MODIFIED = 304
+
 /** A body the client returns, fresh or from cache. */
 class HttpBody(
     val bytes: ByteArray,
@@ -94,7 +124,7 @@ class OnlineHttpClient(
             return onDisk.toBody(isStale = false)
         }
 
-        val fetched = if (isOnline()) fetch(request) else null
+        val fetched = if (isOnline()) fetch(request.url, request.maxBytes, request.accept) else null
         val fetchedAt = now()
         val accepted = fetched?.let { response ->
             CachedResponse(response.body, response.contentType, response.finalUrl, fetchedAt, response.truncated)
@@ -112,6 +142,27 @@ class OnlineHttpClient(
         return accepted.toBody(isStale = false)
     }
 
+    /**
+     * [request] sent past both caches, or null offline or on a failure. Nothing it fetches is
+     * cached here: the caller keeps the body, and its own copy decides what to show offline.
+     */
+    suspend fun getConditional(request: HttpConditionalGet): ConditionalResponse? = withContext(ioDispatcher) {
+        if (!isOnline()) return@withContext null
+        val headers = buildMap {
+            request.ifModifiedSince?.let { since -> put("If-Modified-Since", since) }
+            request.userAgentContact?.let { contact -> put("User-Agent", "$userAgent (+$contact)") }
+        }
+        val response = fetch(request.url, request.maxBytes, request.accept, headers, acceptNotModified = request.ifModifiedSince != null)
+            ?: return@withContext null
+        val body = HttpBody(response.body, response.contentType, response.finalUrl, now(), isStale = false, truncated = response.truncated)
+        if (response.statusCode == HTTP_NOT_MODIFIED) return@withContext ConditionalResponse(response.statusCode, body, response.headers)
+        if (!request.isValid(body)) {
+            log("Request failed: invalid body")
+            return@withContext null
+        }
+        ConditionalResponse(response.statusCode, body, response.headers)
+    }
+
     private fun isOnline(): Boolean = try {
         network.isOnline()
     } catch (error: Exception) {
@@ -120,18 +171,25 @@ class OnlineHttpClient(
         true
     }
 
-    private suspend fun fetch(request: HttpGet): TransportResponse? {
+    private suspend fun fetch(
+        url: String,
+        maxBytes: Int,
+        accept: String?,
+        extraHeaders: Map<String, String> = emptyMap(),
+        acceptNotModified: Boolean = false,
+    ): TransportResponse? {
         val headers = buildMap {
             put("User-Agent", userAgent)
             put("Accept-Encoding", "gzip")
-            request.accept?.let { accept -> put("Accept", accept) }
+            accept?.let { type -> put("Accept", type) }
+            putAll(extraHeaders)
         }
         val transportRequest = TransportRequest(
-            url = request.url,
+            url = url,
             headers = headers,
             connectTimeoutMillis = CONNECT_TIMEOUT_MILLIS,
             readTimeoutMillis = READ_TIMEOUT_MILLIS,
-            maxBytes = request.maxBytes,
+            maxBytes = maxBytes,
         )
         val response = withTimeoutOrNull(TOTAL_TIMEOUT_MILLIS) {
             try {
@@ -146,7 +204,8 @@ class OnlineHttpClient(
             }
         }
         if (response == null) return null
-        if (response.statusCode !in 200..299) {
+        val answered = response.statusCode in 200..299 || (acceptNotModified && response.statusCode == HTTP_NOT_MODIFIED)
+        if (!answered) {
             log("Request failed: HTTP ${response.statusCode}")
             return null
         }

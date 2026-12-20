@@ -384,6 +384,7 @@ fun SettingsScreen(
                 onBack = ::goUp,
                 modifier = Modifier.fillMaxSize(),
                 initialScrollToClock = initialHomeScroll,
+                onlineResults = settings.onlineResults,
             )
             SettingsPage.Search -> SettingsSectionPage(
                 title = stringResource(R.string.settings_section_search),

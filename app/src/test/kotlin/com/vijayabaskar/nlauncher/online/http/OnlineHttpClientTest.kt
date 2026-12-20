@@ -399,4 +399,90 @@ class OnlineHttpClientTest {
         assertTrue(job.isCancelled)
         assertTrue(logged.isEmpty())
     }
+
+    // Conditional requests, for a source that keeps its own store
+
+    private fun conditional(ifModifiedSince: String? = null, isValid: (HttpBody) -> Boolean = { true }) = HttpConditionalGet(
+        url = "https://example.com/forecast",
+        ifModifiedSince = ifModifiedSince,
+        userAgentContact = "https://example.com/project",
+        isValid = isValid,
+    )
+
+    @Test
+    fun aConditionalGetNamesTheContactAndTheLastModifiedTime() = runTest(io) {
+        client().getConditional(conditional(ifModifiedSince = "Sun, 20 Dec 2026 09:58:00 GMT"))
+
+        val sent = transport.requests.single()
+        assertEquals("NLauncher/1.2.3 (+https://example.com/project)", sent.headers["User-Agent"])
+        assertEquals("Sun, 20 Dec 2026 09:58:00 GMT", sent.headers["If-Modified-Since"])
+        assertEquals("gzip", sent.headers["Accept-Encoding"])
+    }
+
+    @Test
+    fun aConditionalGetWithoutAContactSendsTheSharedUserAgent() = runTest(io) {
+        client().getConditional(HttpConditionalGet("https://example.com/forecast"))
+
+        val sent = transport.requests.single()
+        assertEquals("NLauncher/1.2.3", sent.headers["User-Agent"])
+        assertNull(sent.headers["If-Modified-Since"])
+    }
+
+    @Test
+    fun aConditionalGetReturnsTheBodyHeadersAndTime() = runTest(io) {
+        transport.respond = { request ->
+            TransportResponse(200, "application/json", "{}".toByteArray(), request.url, truncated = false, headers = mapOf("expires" to "later"))
+        }
+
+        val response = client().getConditional(conditional())!!
+
+        assertEquals(200, response.statusCode)
+        assertEquals("{}", response.body.text())
+        assertEquals("later", response.headers["expires"])
+        assertEquals(clock.instant, response.body.fetchedAt)
+        assertFalse(response.notModified)
+    }
+
+    @Test
+    fun notModifiedIsAnAnswerNotAFailure() = runTest(io) {
+        transport.respond = { request ->
+            TransportResponse(304, null, ByteArray(0), request.url, truncated = false, headers = mapOf("expires" to "later"))
+        }
+
+        val response = client().getConditional(conditional(ifModifiedSince = "Sun, 20 Dec 2026 09:58:00 GMT"))!!
+
+        assertTrue(response.notModified)
+        assertEquals("later", response.headers["expires"])
+        assertTrue(logged.isEmpty())
+    }
+
+    @Test
+    fun aConditionalGetNeverUsesOrFillsTheCaches() = runTest(io) {
+        val memory = MemoryCache(1024 * 1024)
+        val http = client(memoryCache = memory)
+
+        http.getConditional(conditional())
+        http.getConditional(conditional())
+
+        assertEquals(2, transport.requests.size)
+        assertNull(memory.get("$DEFAULT_MAX_BYTES https://example.com/forecast"))
+    }
+
+    @Test
+    fun aConditionalGetSendsNothingOffline() = runTest(io) {
+        online = false
+
+        assertNull(client().getConditional(conditional()))
+        assertTrue(transport.requests.isEmpty())
+    }
+
+    @Test
+    fun aConditionalGetFailsOnAnErrorStatusOrAnInvalidBody() = runTest(io) {
+        transport.respond = { request -> FakeTransport.status(request, 503) }
+        assertNull(client().getConditional(conditional()))
+
+        transport.respond = { request -> FakeTransport.ok(request, "<html>portal</html>") }
+        assertNull(client().getConditional(conditional(isValid = { body -> body.text().startsWith("{") })))
+        assertEquals(listOf("Request failed: HTTP 503", "Request failed: invalid body"), logged)
+    }
 }
