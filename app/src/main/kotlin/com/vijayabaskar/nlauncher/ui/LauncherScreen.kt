@@ -262,13 +262,15 @@ fun LauncherScreen(
     val shownTag = selectedTag?.takeIf { tag -> tag in tagShelf.tags }
     var chosenProfile by rememberSaveable { mutableStateOf(initialProfileTab) }
     val columns = if (appsLayout == AllAppsLayout.Grid) gridColumns else null
-    val browse = remember(sections, listMode, tagShelf, shownTag, columns, profileTabs, chosenProfile) {
+    val browse = remember(sections, listMode, tagShelf, shownTag, columns, profileTabs, chosenProfile, filters) {
         if (listMode == SearchListMode.Browse) {
             browseEntries(
                 sections,
                 tagShelf.tags,
                 shownTag,
-                shownTag?.let { tag -> tagShelf.items[tag] }.orEmpty(),
+                // A tag's items follow the filters like every other row.
+                shownTag?.let { tag -> tagShelf.items[tag] }.orEmpty()
+                    .filter { result -> resultFilterOf(result)?.let(filters::allows) ?: true },
                 gridColumns = columns,
                 profileTabs = profileTabs,
                 profileTab = chosenProfile,
@@ -402,6 +404,8 @@ fun LauncherScreen(
                     onShowActions = onShowActions,
                     enter = enter,
                     gridColumns = columns,
+                    // With tabs the list starts at the top, so a short tab (a locked space) keeps the tabs where the finger was.
+                    anchorTop = profileTabs.isNotEmpty(),
                     onSelectProfile = { kind -> chosenProfile = kind },
                     onUnlockProfile = onUnlockProfile,
                     emptyText = if (filters.isNarrowed) stringResource(R.string.launcher_nothing_filtered) else null,
@@ -476,6 +480,7 @@ private fun BrowseList(
     onShowActions: (LauncherResult) -> Unit,
     enter: V2EnterOnce,
     gridColumns: Int? = null,
+    anchorTop: Boolean = false,
     onSelectProfile: (ProfileKind) -> Unit = {},
     onUnlockProfile: (ProfileKind) -> Unit = {},
     /** Shown in place of an empty list, such as when the filters leave nothing. */
@@ -493,7 +498,7 @@ private fun BrowseList(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.Bottom,
+        verticalArrangement = if (anchorTop) Arrangement.Top else Arrangement.Bottom,
     ) {
         items(
             count = entries.size,

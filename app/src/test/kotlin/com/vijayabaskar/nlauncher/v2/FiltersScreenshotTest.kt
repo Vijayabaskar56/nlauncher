@@ -69,5 +69,22 @@ class FiltersScreenshotTest {
     fun typedAppsOnly() = capture("filters-typed-apps-only") { FilterTypedFixture(AppsOnly) }
 
     @Test
+    fun typedWithPillsAndChips() = capture("filters-typed-pills") { FilterTypedFixture(withPills = true) }
+
+    @Test
+    fun browseKeyboardUp() = capture("filters-browse-keyboard") { FilterBrowseFixture(AllAppsLayout.Grid, keyboardUp = true) }
+
+    @Test
+    fun browseEyeShowsHidden() = capture("filters-browse-hidden") {
+        FilterBrowseFixture(AllAppsLayout.List, filters = com.vijayabaskar.nlauncher.search.SearchFilters.fromDefaults(emptySet()).withHiddenShown(true))
+    }
+
+    @Test
+    fun gridFourWithRecents() = capture("filters-browse-grid-4-recents") { FilterBrowseFixture(AllAppsLayout.Grid, columns = 4, withRecents = true) }
+
+    @Test
+    fun gridSixWithRecents() = capture("filters-browse-grid-6-recents") { FilterBrowseFixture(AllAppsLayout.Grid, columns = 6, withRecents = true) }
+
+    @Test
     fun defaultFiltersSettings() = V2Screenshot.capture(rule = composeRule, screen = "filters-settings-defaults") { DefaultFiltersSettingsFixture() }
 }

@@ -49,6 +49,15 @@ class BrowseLayoutRulesTest {
     }
 
     @Test
+    fun inTheGridSuggestionsLineUpWithTheOtherTiles() {
+        val withSuggested = listOf(ResultSection(ResultSectionKind.Suggested, personal.take(3))) + sections
+        val entries = browseEntries(withSuggested, gridColumns = 4)
+
+        assertTrue(entries.none { entry -> entry is BrowseEntry.Suggested })
+        assertEquals(personal.take(3), entries.filterIsInstance<BrowseEntry.GridRow>().first { row -> row.kind == ResultSectionKind.Suggested }.results)
+    }
+
+    @Test
     fun gridKeysAreUniqueAndFollowTheRowsFirstItem() {
         val entries = browseEntries(sections + ResultSection(ResultSectionKind.Hidden, listOf(personal[0])), gridColumns = 5)
 

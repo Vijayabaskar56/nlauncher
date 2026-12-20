@@ -42,6 +42,8 @@ import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.ui.AppResult
 import com.vijayabaskar.nlauncher.ui.CommandResult
+import com.vijayabaskar.nlauncher.ui.QuickActionResult
+import com.vijayabaskar.nlauncher.commands.QuickAction
 import com.vijayabaskar.nlauncher.ui.ContactResult
 import com.vijayabaskar.nlauncher.ui.FileResult
 import com.vijayabaskar.nlauncher.ui.LauncherResult
@@ -137,13 +139,20 @@ internal fun FilterBrowseFixture(
     filters: SearchFilters = SearchFilters.fromDefaults(emptySet()),
     sheetOpen: Boolean = false,
     columns: Int = LauncherSettings.DEFAULT_APP_GRID_COLUMNS,
+    keyboardUp: Boolean = false,
+    withRecents: Boolean = false,
 ) {
     val world = FilterWorld()
-    val sections = listOf(
+    val hidden = listOf(world.app("Old Game"), world.app("Carrier Tools"))
+    val sections = listOfNotNull(
+        ResultSection(ResultSectionKind.Hidden, hidden).takeIf { filters.showHidden },
         ResultSection(ResultSectionKind.Favorites, world.favorites),
+        ResultSection(ResultSectionKind.Recent, listOf(world.named("Maps"), world.named("Gallery"))).takeIf { withRecents },
+        ResultSection(ResultSectionKind.Suggested, listOf("Chrome", "Music", "Drive", "Fit", "Clock").map(world::named)).takeIf { withRecents },
         ResultSection(ResultSectionKind.Applications, world.apps),
     )
     NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+        Box(Modifier.fillMaxSize()) {
         LauncherScreen(
             query = "",
             sections = filteredSections(sections, filters),
@@ -156,7 +165,7 @@ internal fun FilterBrowseFixture(
             onClose = {},
             statusBarInset = 36.dp,
             navigationBarInset = 26.dp,
-            imeInset = 0.dp,
+            imeInset = if (keyboardUp) KeyboardHeight.dp else 0.dp,
             focusReady = false,
             tagShelf = TagShelf(tags = listOf("Work", "People"), items = emptyMap()),
             onManageTags = {},
@@ -170,16 +179,23 @@ internal fun FilterBrowseFixture(
             initialProfileTab = profileTab,
             initialFilterSheetOpen = sheetOpen,
         )
+        if (keyboardUp) V2Keyboard(Modifier.align(Alignment.BottomCenter))
+        }
     }
 }
 
 /** Typing "ma" with the keyboard up: matches of four kinds, the chip line and the pill above the keys. */
 @Composable
-internal fun FilterTypedFixture(filters: SearchFilters = SearchFilters.fromDefaults(emptySet())) {
+internal fun FilterTypedFixture(filters: SearchFilters = SearchFilters.fromDefaults(emptySet()), withPills: Boolean = false) {
     val world = FilterWorld()
     val web = CommandResult(WebSearch("Google", "ma", "https://www.google.com/search?q=ma"))
-    val sections = listOf(
+    val pills = listOf(
+        QuickActionResult(QuickAction.SearchWeb(url = "https://www.google.com/search?q=ma", engineName = "Google"), display = "ma"),
+        QuickActionResult(QuickAction.ShowOnMap(query = "ma"), display = "ma"),
+    )
+    val sections = listOfNotNull(
         ResultSection(ResultSectionKind.Results, listOf(world.named("Maps"), world.named("Mail"), world.named("Messages"), world.mapsSetting)),
+        ResultSection(ResultSectionKind.QuickActions, pills).takeIf { withPills },
         ResultSection(ResultSectionKind.Contacts, listOf(world.maya, world.marco)),
         ResultSection(ResultSectionKind.Files, listOf(world.manual)),
         ResultSection(ResultSectionKind.Web, listOf(web)),

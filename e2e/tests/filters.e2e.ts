@@ -1,7 +1,7 @@
 import { afterEach, test } from '@e2e-dev/mobile';
 import { expect } from 'e2e';
 import { APP_ID } from '../e2e.config';
-import { emulatorShell, openSearch, searchField, startHome } from './helpers';
+import { emulatorShell, imeShown, openSearch, searchField, startHome } from './helpers';
 
 const READ_CONTACTS = 'android.permission.READ_CONTACTS';
 const RAW_CONTACTS = 'content://com.android.contacts/raw_contacts';
@@ -89,4 +89,6 @@ test('the filter button opens the sheet, which closes on Back', async ({ app, de
   await app.back();
   await expect(screen.getByText('Tap a kind to show only that; tap more to add them.')).toHaveCount(0, { timeout: 10_000 });
   await expect(screen.getByLabel('Filters, some kinds off')).toBeVisible();
+  // The keyboard was up when the sheet opened, so it comes back for the field.
+  await expect.poll(() => imeShown(), { timeout: 5_000 }).toBe(true);
 });

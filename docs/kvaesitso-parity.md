@@ -772,7 +772,7 @@ Open:
   when the query is one, otherwise to the web search. Apps, matches and answers still come first; with only
   online kinds shown, the card takes Enter.
 - Grid or list is the existing `allAppsLayout`, now shared by Search's browse view and All apps, with a
-  ⋯ toggle and `appGridColumns` (4–6, default 5). In the grid, every browse section except Suggested is
+  ⋯ toggle. `appGridColumns` (4–6, default 5) sets Search's grid; All apps keeps its 4 columns. In the grid, every browse section except Suggested is
   drawn as lines of icon tiles (`BrowseEntry.GridRow`), keyed by section and first item. The A–Z rail jumps
   to the line holding the letter's first app.
 - Profile tabs show over the app list, in place of its label, when Search lists more than one kind of

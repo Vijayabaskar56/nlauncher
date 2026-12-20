@@ -448,6 +448,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         .distinctUntilChanged { old, new -> old?.date == new?.date }
 
     init {
+        // New default filters from Settings start a new session, so Back to Search shows them.
+        viewModelScope.launch {
+            settings.map { current -> current?.searchFiltersOff }.filterNotNull().distinctUntilChanged().collect { resetFilters() }
+        }
         // Once each time Search shows, not per keystroke; offline it loads the last rates kept on disk.
         viewModelScope.launch {
             combine(snapshotFlow { surface == Surface.Search }, currencyReady) { searching, ready -> searching && ready }

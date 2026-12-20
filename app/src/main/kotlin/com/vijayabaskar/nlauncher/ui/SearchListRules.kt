@@ -163,7 +163,8 @@ fun browseEntries(
             val apps = section.results.filterIsInstance<AppResult>()
             if (apps.isEmpty()) continue
             entries.add(BrowseEntry.Label(section.kind, keys.of("label:${section.kind}")))
-            entries.add(BrowseEntry.Suggested(apps))
+            // In the grid the suggestions are tiles on its columns, so they line up with the lines below.
+            if (gridColumns == null) entries.add(BrowseEntry.Suggested(apps)) else addRows(section.kind, apps)
             continue
         }
         if (section.kind == ResultSectionKind.Applications && chosenProfile != null) {
