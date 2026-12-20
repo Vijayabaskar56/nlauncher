@@ -99,6 +99,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 private const val STOP_SHARING_AFTER_MS = 5_000L
@@ -671,8 +672,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun cachedShortcutIcon(shortcut: AppShortcut, sizePx: Int): ImageBitmap? = shortcutRepository.cachedIcon(shortcut, sizePx)
 
-    /** Pauses or resumes a work profile, or locks or unlocks a private space; false when the system refused. */
-    fun setProfileLocked(profile: LauncherProfile, locked: Boolean): Boolean = profileRepository.setLocked(profile, locked)
+    /**
+     * Pauses or resumes a work profile, or locks or unlocks a private space. Off the main thread:
+     * locking stops a whole user, which can take a while. [onRefused] runs when the system said no.
+     */
+    fun setProfileLocked(profile: LauncherProfile, locked: Boolean, onRefused: () -> Unit) {
+        viewModelScope.launch {
+            val accepted = withContext(Dispatchers.IO) { profileRepository.setLocked(profile, locked) }
+            if (!accepted) onRefused()
+        }
+    }
 
     /** Opens the system's wallpaper picker from Home's edit bar. */
     fun openWallpaper() {

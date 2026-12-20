@@ -24,6 +24,7 @@ import com.vijayabaskar.nlauncher.apps.LauncherProfile
 import com.vijayabaskar.nlauncher.apps.ProfileKind
 import com.vijayabaskar.nlauncher.icons.ProfileBadge
 import com.vijayabaskar.nlauncher.pinning.PinConfirmContent
+import com.vijayabaskar.nlauncher.pinning.PinConfirmSheet
 import com.vijayabaskar.nlauncher.pinning.PinKind
 import com.vijayabaskar.nlauncher.pinning.PinOffer
 import com.vijayabaskar.nlauncher.settings.ThemeMode
@@ -142,6 +143,23 @@ fun PinSheetFixture(mode: ThemeMode, kind: PinKind) {
                 PinConfirmContent(offer = offer, onAdd = {}, onCancel = {})
             }
         }
+    }
+}
+
+/** The production sheet, scrim and panel as `PinRequests` shows them over Home. */
+@Composable
+fun RealPinSheetFixture(mode: ThemeMode) {
+    NLauncherTheme(ThemeSettings(mode = mode), surface = V2Surface.Page) {
+        PinConfirmSheet(
+            offer = PinOffer(
+                kind = PinKind.Shortcut,
+                label = "Navigate home",
+                appLabel = "Atlas Maps",
+                icon = roundIcon(0xFF34A853.toInt()).asImageBitmap(),
+            ),
+            onAdd = {},
+            onDismiss = {},
+        )
     }
 }
 

@@ -28,6 +28,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
@@ -115,8 +117,14 @@ class ShortcutRepository(context: Context) {
         }
     }
 
+    /**
+     * When to read again: a change or a refresh, and every profile change, since a private space's
+     * shortcuts can be read only once it is unlocked and no shortcut callback says when.
+     */
+    private val readSignals: Flow<Unit> = merge(readRequests, profileChanges(appContext).drop(1))
+
     /** Every shortcut of every app; empty while this app is not the Home app. */
-    val shortcuts: Flow<List<AppShortcut>> = readRequests
+    val shortcuts: Flow<List<AppShortcut>> = readSignals
         // The callback is registered on first collection rather than in the constructor, which runs
         // on the main thread while the view model is built.
         .onStart {
@@ -133,7 +141,7 @@ class ShortcutRepository(context: Context) {
      * The shortcuts other apps pinned to this launcher, which Home draws as tiles. Empty while this
      * app is not the Home app, and without a locked profile's shortcuts, which cannot be read.
      */
-    val pinnedShortcuts: Flow<List<AppShortcut>> = readRequests
+    val pinnedShortcuts: Flow<List<AppShortcut>> = readSignals
         .onStart {
             startListening()
             emit(Unit)

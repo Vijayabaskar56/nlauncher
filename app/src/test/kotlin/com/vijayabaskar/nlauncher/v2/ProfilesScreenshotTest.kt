@@ -53,6 +53,9 @@ class ProfilesScreenshotTest {
     fun pinWidgetSheetDark() = capture("pin-sheet-widget-dark", wallpaper = true) { PinSheetFixture(ThemeMode.Dark, PinKind.Widget) }
 
     @Test
+    fun pinSheetAsShownDark() = capture("pin-sheet-real-dark", wallpaper = true) { RealPinSheetFixture(ThemeMode.Dark) }
+
+    @Test
     fun workBadgedRowsDark() = capture("work-badged-rows-dark", wallpaper = true, blurred = true) { WorkBadgedRowFixture(ThemeMode.Dark) }
 
     @Test

@@ -37,11 +37,12 @@ import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 
 /**
  * What the Profiles page shows and does. [profiles] is null until read. [onSetLocked] pauses or
- * resumes a work profile, or locks or unlocks a private space, and is false when Android refused.
+ * resumes a work profile, or locks or unlocks a private space, and calls its last argument when
+ * Android refused.
  */
 class ProfilesUi(
     val profiles: List<LauncherProfile>? = null,
-    val onSetLocked: (LauncherProfile, Boolean) -> Boolean = { _, _ -> false },
+    val onSetLocked: (profile: LauncherProfile, locked: Boolean, onRefused: () -> Unit) -> Unit = { _, _, onRefused -> onRefused() },
 )
 
 /**
@@ -63,7 +64,7 @@ internal fun ColumnScope.ProfilesSection(
             ProfileStateRow(
                 profile = profile,
                 onToggleLock = {
-                    if (!profiles.onSetLocked(profile, !profile.isLocked)) {
+                    profiles.onSetLocked(profile, !profile.isLocked) {
                         Toast.makeText(context, refused, Toast.LENGTH_SHORT).show()
                     }
                 },

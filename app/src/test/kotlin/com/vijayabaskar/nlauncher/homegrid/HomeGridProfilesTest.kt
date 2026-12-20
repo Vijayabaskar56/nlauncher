@@ -49,6 +49,25 @@ class HomeGridProfilesTest {
     }
 
     @Test
+    fun aPinnedShortcut_neverJoinsOrFormsAFolder() {
+        // A folder draws its members from the app list, so a shortcut inside one would vanish.
+        val shortcut = shortcutTileId("com.example.maps", "home", 0)
+        val withApp = (HomeGrid.addingApp(empty, PERSONAL_CHROME) as HomeResult.Placed).home
+        val withBoth = (HomeGrid.addingApp(withApp, shortcut) as HomeResult.Placed).home
+
+        assertEquals(withBoth, HomeGrid.droppingOnTile(withBoth, HomeItemKey.App(shortcut), HomeItemKey.App(PERSONAL_CHROME)))
+        assertEquals(withBoth, HomeGrid.droppingOnTile(withBoth, HomeItemKey.App(PERSONAL_CHROME), HomeItemKey.App(shortcut)))
+
+        val folder = HomeGrid.droppingOnTile(
+            (HomeGrid.addingApp(withBoth, WORK_CHROME) as HomeResult.Placed).home,
+            HomeItemKey.App(WORK_CHROME),
+            HomeItemKey.App(PERSONAL_CHROME),
+        )
+        val folderId = folder.tiles.orEmpty().single { tile -> tile.kind == TileKind.Folder }.folder!!.id
+        assertEquals(folder, HomeGrid.droppingOnTile(folder, HomeItemKey.App(shortcut), HomeItemKey.Folder(folderId)))
+    }
+
+    @Test
     fun aPinnedShortcutTile_isPlacedOnlyOnce() {
         val shortcut = shortcutTileId("com.example.maps", "home", 0)
         val placed = (HomeGrid.addingApp(empty, shortcut) as HomeResult.Placed).home
