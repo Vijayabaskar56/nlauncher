@@ -62,6 +62,7 @@ import com.vijayabaskar.nlauncher.theme.SystemBarsEffect
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.theme.WallpaperBlurEffect
+import com.vijayabaskar.nlauncher.ui.LocalV2SearchPresence
 import com.vijayabaskar.nlauncher.theme.backdropBlur
 import com.vijayabaskar.nlauncher.theme.rememberV2BackdropState
 import com.vijayabaskar.nlauncher.theme.searchBackdropBlurDp
@@ -323,7 +324,10 @@ class LauncherActivity : ComponentActivity() {
                                 search = {
                                     NLauncherTheme(settings.theme, surface = V2Surface.Launcher) {
                                         if (!viewModel.isSettingsOpen) {
-                                            WallpaperBlurEffect(searchBackdropBlurDp(settings.theme.wallpaperBlurDp))
+                                            WallpaperBlurEffect(
+                                                radiusDp = searchBackdropBlurDp(settings.theme.wallpaperBlurDp),
+                                                presence = LocalV2SearchPresence.current,
+                                            )
                                             SystemBarsEffect()
                                         }
                                         Launcher(viewModel, settings, searchNav)
@@ -739,7 +743,8 @@ private fun Launcher(
     settings: LauncherSettings,
     searchNav: V2SearchNavState,
 ) {
-    val sections by viewModel.sections.collectAsStateWithLifecycle()
+    val shown by viewModel.sections.collectAsStateWithLifecycle()
+    val sections = shown.sections
     val iconStyle = rememberIconStyle(settings)
     val iconReloadKey = remember(iconStyle, settings.appOverrides, viewModel.appListGeneration, viewModel.iconDay) {
         IconReloadKey(
@@ -840,6 +845,7 @@ private fun Launcher(
                     LauncherScreen(
                     query = viewModel.query,
                     sections = sections,
+                    sectionsQuery = shown.query,
                     onQueryChange = viewModel::onQueryChange,
                     onLaunch = launch,
                     icons = rowIcons,

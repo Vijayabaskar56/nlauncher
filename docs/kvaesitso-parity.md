@@ -364,7 +364,7 @@ page and 22 dp on subpages. Nothing's Home follows light mode (white circles); o
 - Apps, shortcuts and settings stay on the one `search()` call in `ui/LauncherViewModel.kt`. They are ranked against each other in one tested call, and splitting them into providers would change that ranking. Only the new kinds go through `search/SearchProvider.kt`.
 - The provider list is `providerRegistry` in `ui/SearchProviders.kt`, not a list inside the view model. A batch adds its provider in one line, and Settings lists providers without the view model. It is empty for now, so neither Search nor Settings offers a source with nothing behind it.
 - Provider sections come after the app matches, in the order Answer, Results, QuickActions, Contacts, Events, Files, Places, Articles, Websites, Web (`ResultSectionKind`). Enter still opens the top app, and an access row is never the Enter target.
-- While a provider searches a new query, its answer to the previous query stays, so sections do not blink on each keystroke. A provider that fails, times out or is no longer asked loses its section. Online providers wait for a 300 ms pause in typing and time out after 4 s; local providers time out after 1.5 s.
+- While a provider searches a new query, its answer to the previous query stays, so sections do not blink on each keystroke. Online answers are narrower since the search merge: see "Search merge: lazy lists and stale online rows" below. A provider that fails, times out or is no longer asked loses its section. Online providers wait for a 300 ms pause in typing and time out after 4 s; local providers time out after 1.5 s.
 - One `onlineResults` switch, off by default, gates every online provider. Each online provider's own switch defaults on, so turning online results on enables them all, and the user can turn single ones off. Their rows dim while the gate is off.
 - Provider switches are stored as overrides only, like gestures (`withProviderEnabled`), so a later change of default reaches users who never touched the switch.
 - `ResultKey` is stored as `"1:<kind>:<value>"`. The value is the rest of the string, so it may contain `:`. An app's value is `InstalledApp.id` unchanged, so usage history and app marks line up. Settings keep keys as text, so a key written by a newer build survives a round trip.
@@ -673,3 +673,21 @@ Open:
 - A tap opens an app that declares `android.intent.category.APP_WEATHER`. Without one, it opens MET's
   own page for the cell on yr.no (`https://www.yr.no/en/forecast/daily-table/<lat>,<lon>`). No
   `<queries>` entry is needed.
+### Search merge: lazy lists and stale online rows
+
+- The typed and browse lists are keyed `LazyColumn`s built from `typedEntries` and `browseEntries`
+  (`ui/SearchListRules.kt`). Every row kind goes through them: the tag chips and a chosen tag's
+  items lead the browse list; the access row sits under a gap, not a section label; quick actions
+  stay pills above the field and never become rows. The sliding highlight plate is gone: a result
+  row paints its own top-hit plate, and article and website rows get one from `ProductionResultRow`.
+- Overrides the Batch 1 note that an answer stays until replaced. An online answer (articles,
+  websites) shows only while the query extends the one it was fetched for (`extendsQuery`: the
+  same text typed further, ignoring case and surrounding spaces). Cut back, changed or cleared, it
+  goes at once. The phone showed a "Currency pair" article above the matches for "clock".
+- The runner reports the query each answer was found for (`ProviderAnswers.answeredFor`), and
+  `providerSections` decides against the query the list was built for, so the list and the
+  providers can never disagree for a frame. A local ranked answer (contacts, events, files) to an
+  earlier query still shows until its provider answers, a few milliseconds; candidates are
+  re-matched, so they always fit.
+- A section holding a ranked answer to an earlier query (`ResultSection.heldOver`) is never the
+  Enter target or the top hit; Enter passes to the next section, such as the web search.

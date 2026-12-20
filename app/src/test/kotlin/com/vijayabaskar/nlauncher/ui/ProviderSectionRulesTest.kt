@@ -3,6 +3,7 @@ package com.vijayabaskar.nlauncher.ui
 import com.vijayabaskar.nlauncher.commands.Calculation
 import com.vijayabaskar.nlauncher.commands.QuickAction
 import com.vijayabaskar.nlauncher.commands.WebSearch
+import com.vijayabaskar.nlauncher.search.ArticleItem
 import com.vijayabaskar.nlauncher.search.ContactItem
 import com.vijayabaskar.nlauncher.search.FileItem
 import com.vijayabaskar.nlauncher.search.ProviderOutput
@@ -28,7 +29,60 @@ class ProviderSectionRulesTest {
         query: String = "ma",
         hidden: Set<String> = emptySet(),
         showAccessRow: Boolean = true,
-    ) = providerSections(query, states, answers, UsageHistory(), hidden, nowMs = 0, showAccessRow = showAccessRow)
+        answeredFor: Map<SearchProviderId, String>? = null,
+    ) = providerSections(query, states, answers, UsageHistory(), hidden, nowMs = 0, showAccessRow = showAccessRow, answeredFor = answeredFor)
+
+    private val article = ArticleResult(ArticleItem(title = "Currency pair", url = "https://en.wikipedia.org/wiki/Currency_pair", source = "Wikipedia"))
+
+    @Test
+    fun anOnlineAnswerToAQueryTheUserLeftShowsNothing() {
+        val result = sections(
+            mapOf(SearchProviderId.Wikipedia to ProviderState.Ready),
+            mapOf(SearchProviderId.Wikipedia to ProviderOutput.Ranked(listOf(article))),
+            query = "clock",
+            answeredFor = mapOf(SearchProviderId.Wikipedia to "10 usd to eur"),
+        )
+
+        assertEquals(emptyList<ResultSection>(), result)
+    }
+
+    @Test
+    fun anOnlineAnswerStaysWhileTheQueryExtendsItButNeverTakesEnter() {
+        val result = sections(
+            mapOf(SearchProviderId.Wikipedia to ProviderState.Ready),
+            mapOf(SearchProviderId.Wikipedia to ProviderOutput.Ranked(listOf(article))),
+            query = "10 usd to",
+            answeredFor = mapOf(SearchProviderId.Wikipedia to "10 usd"),
+        )
+
+        assertEquals(listOf(ResultSection(ResultSectionKind.Articles, listOf(article), heldOver = true)), result)
+        val web = CommandResult(WebSearch(engineName = "Google", terms = "10 usd to", url = "https://www.google.com/search?q=10+usd+to"))
+        assertEquals(listOf(web), enterCandidates(result + ResultSection(ResultSectionKind.Web, listOf(web))))
+    }
+
+    @Test
+    fun aLocalRankedAnswerToAnotherQueryShowsUntilReplacedButNeverTakesEnter() {
+        val result = sections(
+            mapOf(SearchProviderId.Contacts to ProviderState.Ready),
+            mapOf(SearchProviderId.Contacts to ProviderOutput.Ranked(listOf(maya))),
+            query = "bob",
+            answeredFor = mapOf(SearchProviderId.Contacts to "ma"),
+        )
+
+        assertEquals(listOf(ResultSection(ResultSectionKind.Contacts, listOf(maya), heldOver = true)), result)
+        assertEquals(emptyList<LauncherResult>(), enterCandidates(result))
+    }
+
+    @Test
+    fun anAnswerToThisQueryTakesEnter() {
+        val result = sections(
+            mapOf(SearchProviderId.Contacts to ProviderState.Ready),
+            mapOf(SearchProviderId.Contacts to ProviderOutput.Ranked(listOf(maya))),
+            answeredFor = mapOf(SearchProviderId.Contacts to "ma"),
+        )
+
+        assertEquals(listOf(maya), enterCandidates(result))
+    }
 
     @Test
     fun aProviderWaitingForAccessShowsOneRowThatAsks() {
