@@ -43,8 +43,9 @@ declaration form. **Files** needs `MANAGE_EXTERNAL_STORAGE`, which Play reviews 
 
 ## Status
 
-This page describes where each part lives in this repo. Only the launcher (`app`) and the shared
-contract (`sdk`) exist so far. Add each other module when its first real code arrives, not before.
+This page describes where each part lives in this repo. The launcher (`app`), the shared contract
+(`sdk`) and the shared UI kit (`ui`) exist so far. Add each other module when its first real code
+arrives, not before.
 
 ## Target layout
 
@@ -56,13 +57,14 @@ nlauncher/
 │  ├─ notes/             :apps:notes     first sibling app (planned)
 │  ├─ music/             :apps:music     (planned)
 │  └─ …                  one Gradle module per app, each its own APK
-├─ ui/                   :ui             shared Compose design system (planned, see below)
+├─ ui/                   :ui             shared Compose design system (exists, see below)
+│  └─ catalog/           :ui:catalog     gallery app for hot-reloading kit work (exists)
 └─ extensions/           TypeScript extension API and examples, an npm package (planned)
 ```
 
 Every sibling app is a separate APK with its own application id under
 `com.vijayabaskar.nlauncher.*`, signed with the **same key** as the launcher. They share code only
-when they are built, through `:sdk` (and later `:ui`). On the phone they talk through the contract below.
+when they are built, through `:sdk` and `:ui`. On the phone they talk through the contract below.
 
 ## The contract in `:sdk`
 
@@ -87,7 +89,8 @@ Rules:
 
 ### Adding a sibling app
 
-1. `include(":apps:<name>")` in `settings.gradle.kts`, `implementation(project(":sdk"))`.
+1. `include(":apps:<name>")` in `settings.gradle.kts`, `implementation(project(":sdk"))`, and
+   `:ui` pinned to its release build as `app/build.gradle.kts` does (see "The shared UI kit").
 2. Give it `debug`, `staging` and `release` build types (or `matchingFallbacks` to them), so it picks the matching `:sdk` permission name.
 3. Export a service with action `Ecosystem.ACTION_PLUGIN` and
    `android:permission="${nlEcosystemPermission}"` that returns an `INlPlugin.Stub`.
@@ -108,15 +111,19 @@ Extensions run only inside the launcher, never in the sibling apps:
 - Bundles are signed (ed25519) by our own registry. Play allows interpreted JS with
   indirect API access, but no downloaded DEX or `.so` files.
 
-## Planned extraction: `:ui`
+## The shared UI kit: `:ui`
 
-The sibling apps should look like the launcher. The theme (`app/…/theme/`) and the v2 components
-are the natural shared UI kit, but they are not ready to move:
+The sibling apps should look like the launcher, so they all build against `:ui`:
 
-- `theme/` imports `settings.ThemeSettings`, `PaletteColors`, `LayoutDensity` and others. The kit
-  should take plain values (a palette, a density) and let the launcher map its settings to them.
-- HotSwan's compiler plugin is applied only to `app`. Check that hot reload still works for code
-  in a library module before moving UI out of `app`.
-- The Roborazzi baselines for these components live under `app/src/test/screenshots/` and would move with them.
-
-Extract `:ui` when the first sibling app needs it, and change the theme to take plain values first.
+- **What it holds:** the `theme` package (tokens, palettes, fonts, motion, `NLauncherTheme`) and
+  `ui.components` (the v2 components, plus samples under `ui.components.samples`).
+- **Plain values in:** `NLauncherTheme` takes a `ThemeSpec` (mode, dark and light palettes,
+  density, font, text scale, corner radius, panel opacity) and never reads storage. Each app maps
+  its own settings to one; the launcher does it in `app/…/theme/LauncherThemeSettings.kt`.
+- **Release build only in apps:** an app depends on `:ui`'s release build, pinned by a
+  `BuildTypeAttr` on the dependency. HotSwan instruments a debug library module from the app, and
+  its desktop-JVM interpreter then breaks the app's unit tests on kit calls.
+- **Hot reload for kit work:** `:ui:catalog` is a gallery app on the kit's debug build with HotSwan
+  applied. An edit to a kit file reloads there; the commands are in AGENTS.md.
+- **Tests:** the kit's unit tests run in `:ui`. The Roborazzi baselines that render kit
+  components stay in `app/src/test/screenshots/`.
