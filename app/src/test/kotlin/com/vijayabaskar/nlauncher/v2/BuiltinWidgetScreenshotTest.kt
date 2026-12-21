@@ -26,7 +26,7 @@ import com.vijayabaskar.nlauncher.notifications.MediaControls
 import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
 import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
-import com.vijayabaskar.nlauncher.settings.ThemeMode
+import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherHomeTheme

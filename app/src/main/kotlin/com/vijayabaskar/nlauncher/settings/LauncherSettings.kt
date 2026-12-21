@@ -4,6 +4,12 @@ import com.vijayabaskar.nlauncher.commands.QuickActionKind
 import com.vijayabaskar.nlauncher.commands.defaultQuickActionOrder
 import com.vijayabaskar.nlauncher.commands.SearchEngine
 import com.vijayabaskar.nlauncher.search.SearchProviderId
+import com.vijayabaskar.nlauncher.theme.FontChoice
+import com.vijayabaskar.nlauncher.theme.LayoutDensity
+import com.vijayabaskar.nlauncher.theme.PaletteColors
+import com.vijayabaskar.nlauncher.theme.PaletteIds
+import com.vijayabaskar.nlauncher.theme.ThemeLimits
+import com.vijayabaskar.nlauncher.theme.ThemeMode
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
@@ -146,53 +152,17 @@ data class ThemeSettings(
     val cornerRadiusDp: Int = DEFAULT_CORNER_RADIUS_DP,
     val density: LayoutDensity = LayoutDensity.Comfortable,
     val font: FontChoice = FontChoice.System,
-    val textScale: Float = 1f,
+    val textScale: Float = ThemeLimits.DEFAULT_TEXT_SCALE,
 ) {
     companion object {
-        const val DEFAULT_BACKGROUND_OPACITY = 0.88f
-        const val DEFAULT_CORNER_RADIUS_DP = 16
-        const val MAX_CORNER_RADIUS_DP = 28
-        const val MAX_WALLPAPER_BLUR_DP = 40
-        const val MIN_TEXT_SCALE = 0.7f
-        const val MAX_TEXT_SCALE = 1.3f
+        const val DEFAULT_BACKGROUND_OPACITY = ThemeLimits.DEFAULT_BACKGROUND_OPACITY
+        const val DEFAULT_CORNER_RADIUS_DP = ThemeLimits.DEFAULT_CORNER_RADIUS_DP
+        const val MAX_CORNER_RADIUS_DP = ThemeLimits.MAX_CORNER_RADIUS_DP
+        const val MAX_WALLPAPER_BLUR_DP = ThemeLimits.MAX_WALLPAPER_BLUR_DP
+        const val MIN_TEXT_SCALE = ThemeLimits.MIN_TEXT_SCALE
+        const val MAX_TEXT_SCALE = ThemeLimits.MAX_TEXT_SCALE
     }
 }
-
-enum class ThemeMode { System, Light, Dark }
-
-enum class LayoutDensity { Compact, Comfortable, Spacious }
-
-enum class FontChoice { System, Monospace, Serif }
-
-/** Ids of the palettes that ship with the app. Their colours live in `theme/Palettes.kt`. */
-object PaletteIds {
-    const val DARK = "builtin:dark"
-    const val LIGHT = "builtin:light"
-    const val BLACK = "builtin:black"
-
-    /** Derived from the wallpaper at runtime, so it has a light and a dark form. */
-    const val WALLPAPER = "builtin:wallpaper"
-}
-
-/**
- * The twelve colours a palette is made of. Every other colour on screen is derived from these.
- * Values are ARGB ints so this file stays free of Android and Compose imports.
- */
-@Serializable
-data class PaletteColors(
-    val background: Int,
-    val backgroundSecondary: Int,
-    val text: Int,
-    val selection: Int,
-    val accent: Int,
-    val red: Int,
-    val orange: Int,
-    val yellow: Int,
-    val green: Int,
-    val blue: Int,
-    val purple: Int,
-    val magenta: Int,
-)
 
 /** A palette the user made or imported. [isDark] decides which appearance it can be picked for. */
 @Serializable

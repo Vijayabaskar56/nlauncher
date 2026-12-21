@@ -11,13 +11,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import com.vijayabaskar.nlauncher.settings.FontChoice
+import com.vijayabaskar.nlauncher.theme.FontChoice
 import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.IconSettings
 import com.vijayabaskar.nlauncher.settings.IconShape
 import com.vijayabaskar.nlauncher.settings.LauncherSettings
-import com.vijayabaskar.nlauncher.settings.ThemeMode
+import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme

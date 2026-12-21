@@ -27,7 +27,7 @@ import com.vijayabaskar.nlauncher.search.RequiredAccess
 import com.vijayabaskar.nlauncher.search.SearchProviderId
 import com.vijayabaskar.nlauncher.search.WebsiteItem
 import com.vijayabaskar.nlauncher.search.providerState
-import com.vijayabaskar.nlauncher.settings.ThemeMode
+import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme

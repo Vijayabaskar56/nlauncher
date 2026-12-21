@@ -1,12 +1,11 @@
 package com.vijayabaskar.nlauncher.theme
 
+import com.vijayabaskar.nlauncher.settings.paletteIdFor
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.vijayabaskar.nlauncher.settings.CustomPalette
-import com.vijayabaskar.nlauncher.settings.PaletteIds
-import com.vijayabaskar.nlauncher.settings.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -33,22 +32,22 @@ class PaletteSelectionTest {
 
     @Test
     fun modeSystemFollowsTheDevice() {
-        assertTrue(isDarkAppearance(ThemeMode.System, systemIsDark = true))
-        assertFalse(isDarkAppearance(ThemeMode.System, systemIsDark = false))
+        assertTrue(isDarkForSurface(V2Surface.Page, ThemeMode.System, systemIsDark = true))
+        assertFalse(isDarkForSurface(V2Surface.Page, ThemeMode.System, systemIsDark = false))
     }
 
     @Test
     fun modeLightAndDarkIgnoreTheDevice() {
-        assertFalse(isDarkAppearance(ThemeMode.Light, systemIsDark = true))
-        assertTrue(isDarkAppearance(ThemeMode.Dark, systemIsDark = false))
+        assertFalse(isDarkForSurface(V2Surface.Page, ThemeMode.Light, systemIsDark = true))
+        assertTrue(isDarkForSurface(V2Surface.Page, ThemeMode.Dark, systemIsDark = false))
     }
 
     @Test
     fun eachAppearanceReadsItsOwnPaletteId() {
         val settings = ThemeSettings(darkPaletteId = PaletteIds.BLACK, lightPaletteId = customLight.id)
 
-        assertEquals(PaletteIds.BLACK, paletteIdFor(settings, isDark = true))
-        assertEquals(customLight.id, paletteIdFor(settings, isDark = false))
+        assertEquals(PaletteIds.BLACK, settings.paletteIdFor(isDark = true))
+        assertEquals(customLight.id, settings.paletteIdFor(isDark = false))
     }
 
     @Test

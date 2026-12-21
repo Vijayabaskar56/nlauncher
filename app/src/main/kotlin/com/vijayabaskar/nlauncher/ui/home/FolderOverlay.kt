@@ -68,6 +68,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.uikit.R as KitR
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
@@ -131,7 +132,7 @@ internal fun FolderCard(
     val renameLabel = stringResource(R.string.home_folder_rename)
     val doneLabel = stringResource(R.string.home_folder_done)
     val animationsDisabled = rememberAnimationsDisabled()
-    val closeLabel = stringResource(R.string.v2_close)
+    val closeLabel = stringResource(KitR.string.v2_close)
     val pull = remember(folder.id) { V2PullDismissState() }
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current

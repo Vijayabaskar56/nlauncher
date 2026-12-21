@@ -18,6 +18,7 @@ import android.provider.AlarmClock
 import android.graphics.Typeface
 import androidx.core.content.res.ResourcesCompat
 import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.uikit.R as KitR
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.ContextCompat
@@ -145,7 +146,7 @@ class LauncherIconSource(
     private var liveApps: LiveIconApps? = null
 
     /** The calendar icon's day in the launcher's dot font; the system's bold when it cannot load. */
-    private val dayTypeface: Typeface? by lazy { orNullOnFailure { ResourcesCompat.getFont(appContext, R.font.doto) } }
+    private val dayTypeface: Typeface? by lazy { orNullOnFailure { ResourcesCompat.getFont(appContext, KitR.font.doto) } }
 
     /** APK paths by "package@user serial", read once per package until it changes. */
     private val appVersions = ConcurrentHashMap<String, String>()

@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.settings
 
+import com.vijayabaskar.nlauncher.theme.PaletteColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

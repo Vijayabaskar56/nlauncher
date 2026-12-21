@@ -44,8 +44,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.ui.SettingRow
 import com.vijayabaskar.nlauncher.settings.CustomPalette
-import com.vijayabaskar.nlauncher.settings.PaletteColors
-import com.vijayabaskar.nlauncher.settings.PaletteIds
+import com.vijayabaskar.nlauncher.theme.PaletteColors
+import com.vijayabaskar.nlauncher.theme.PaletteIds
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.BuiltInPalettes
 import com.vijayabaskar.nlauncher.theme.LauncherTheme

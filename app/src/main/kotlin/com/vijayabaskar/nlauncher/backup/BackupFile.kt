@@ -3,7 +3,7 @@ package com.vijayabaskar.nlauncher.backup
 import com.vijayabaskar.nlauncher.search.ResultKey
 import com.vijayabaskar.nlauncher.search.ResultKind
 import com.vijayabaskar.nlauncher.settings.LauncherSettings
-import com.vijayabaskar.nlauncher.settings.PaletteColors
+import com.vijayabaskar.nlauncher.theme.PaletteColors
 import com.vijayabaskar.nlauncher.settings.SettingsJson
 import com.vijayabaskar.nlauncher.settings.TagMigration
 import com.vijayabaskar.nlauncher.settings.UnreadableSettingsException

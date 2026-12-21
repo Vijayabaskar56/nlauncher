@@ -20,7 +20,7 @@ Gradle build is still running.
 Run before calling a change done:
 
 ```sh
-scripts/gate.sh   # ./gradlew :sdk:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug, under the lock
+scripts/gate.sh   # ./gradlew :sdk:testDebugUnitTest :ui:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug :ui:catalog:assembleDebug, under the lock
 ```
 
 `:app:testDebugUnitTest` also verifies the Roborazzi screenshot baselines committed under
@@ -143,12 +143,19 @@ Compose HotSwan pushes a saved edit into the running debug app and keeps its sta
 loop for UI work; the gate still decides when a change is done.
 
 ```sh
-hotswan run --device <emulator serial>      # build, install, launch
-hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` reloads on every save
+hotswan run --device <emulator serial> --module :app      # build, install, launch
+hotswan reload --device <emulator serial> --module :app   # after each edit; `hotswan watch` reloads on every save
 ```
 
-- Pass `--device` on every command. `run` installs through `installDebug`, and `--device` is what
-  pins it to one serial.
+- Pass `--device` and `--module` on every command. `run` installs through `installDebug`, and
+  `--device` is what pins it to one serial. There are two app modules, so HotSwan refuses to
+  guess.
+- The launcher does not hot-reload the shared kit in `ui/`: it builds against the kit's release
+  build (see Code layout). A kit edit reloaded into the launcher still reports `APPLIED` but
+  changes nothing on screen; `hotswan run --module :app` picks it up. To work on the kit, run the
+  catalog app instead, and an edit to any file under `ui/src/main` reloads there:
+  `hotswan run --device <emulator serial> --module :ui:catalog`, then
+  `hotswan reload --device <emulator serial> --module :ui:catalog`.
 - A reload landed only when it reports `APPLIED` (exit 0). On `RESTART_REQUIRED` (exit 4), run
   `hotswan run` again.
 - `search/`, `icons/`, `commands/`, `localsearch/`, `contacts/`, `calendar/`, `files/` and `weather/` are excluded from HotSwan in `app/build.gradle.kts`, because
@@ -173,13 +180,26 @@ hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` r
 
 ## Code layout
 
-- Source roots are `app/src/main/kotlin/com/vijayabaskar/nlauncher/` and
-  `app/src/test/kotlin/com/vijayabaskar/nlauncher/`. There is no `java/` source root.
+- Source roots are `<module>/src/main/kotlin/com/vijayabaskar/nlauncher/` and
+  `<module>/src/test/kotlin/com/vijayabaskar/nlauncher/` for `app`, `sdk` and `ui`. There is no
+  `java/` source root. Below, a bare `ui/…` package path (`ui/home/`, `ui/tags/`) means the
+  launcher's `com.vijayabaskar.nlauncher.ui` package in `app`; the kit module is written `:ui`.
 - `sdk/` (package `com.vijayabaskar.nlauncher.sdk`) is the ecosystem contract: the signature
   permission, the plugin discovery action and the AIDL interfaces under `sdk/src/main/aidl/`.
   Sibling apps install separately and must keep working with an older launcher, so only append
   AIDL methods and raise `Ecosystem.API_VERSION` when the contract changes. Launcher-only code
   stays in `app`.
+- `:ui` (the top-level `ui/` folder, R class `com.vijayabaskar.nlauncher.uikit.R`) is the shared Compose kit:
+  the `theme` package (tokens, palettes, fonts, motion, `NLauncherTheme`) and
+  `ui.components` (the v2 components and their samples). It keeps those package names, so the
+  launcher's `ui` package sits beside it. The kit takes a plain `ThemeSpec` and never reads
+  settings; the launcher maps its `ThemeSettings` to one in `app/…/theme/LauncherThemeSettings.kt`.
+  Its unit tests run in `:ui`; its Roborazzi baselines stay in `app`.
+- The launcher depends on `:ui`'s release build, pinned by an attribute on the dependency in
+  `app/build.gradle.kts`. HotSwan instruments a debug library module from the app, and its
+  desktop-JVM interpreter then passes a null receiver into kit methods (`PaletteColors.copy`,
+  `v2Glyph`) and fails launcher unit tests. `ui/catalog` (`:ui:catalog`) is a gallery app on the
+  kit's debug build, for hot-reloading kit work.
 - The ecosystem permission is named per signing key: `sdk`'s build types set the
   `nlEcosystemPermission` placeholder (debug and staging share the debug name), and each app's build
   type picks the `sdk` build type of the same name. Two apps that declare one permission name with

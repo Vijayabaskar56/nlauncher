@@ -1,5 +1,9 @@
 package com.vijayabaskar.nlauncher.settings
 
+import com.vijayabaskar.nlauncher.theme.PaletteColors
+import com.vijayabaskar.nlauncher.theme.FontChoice
+import com.vijayabaskar.nlauncher.theme.LayoutDensity
+import com.vijayabaskar.nlauncher.theme.ThemeMode
 import androidx.datastore.core.CorruptionException
 import com.vijayabaskar.nlauncher.commands.SearchEngine
 import java.io.ByteArrayInputStream
