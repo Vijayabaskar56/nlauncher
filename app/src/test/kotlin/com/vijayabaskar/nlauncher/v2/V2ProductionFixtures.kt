@@ -22,7 +22,7 @@ import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.commands.Calculation
 import com.vijayabaskar.nlauncher.commands.WebSearch
 import com.vijayabaskar.nlauncher.settings.AllAppsLayout
-import com.vijayabaskar.nlauncher.settings.ThemeMode
+import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.settingsearch.SettingCategory

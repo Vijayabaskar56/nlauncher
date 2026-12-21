@@ -20,7 +20,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import com.vijayabaskar.nlauncher.settings.GestureAction
 import com.vijayabaskar.nlauncher.settings.HomeGesture
 import com.vijayabaskar.nlauncher.settings.HomeSettings
-import com.vijayabaskar.nlauncher.settings.ThemeMode
+import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Surface

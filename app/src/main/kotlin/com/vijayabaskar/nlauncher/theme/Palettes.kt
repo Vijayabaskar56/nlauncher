@@ -1,7 +1,5 @@
 package com.vijayabaskar.nlauncher.theme
 
-import com.vijayabaskar.nlauncher.settings.PaletteColors
-import com.vijayabaskar.nlauncher.settings.PaletteIds
 
 /**
  * A palette that ships with the app. [isDark] is null for the wallpaper palette, which has both

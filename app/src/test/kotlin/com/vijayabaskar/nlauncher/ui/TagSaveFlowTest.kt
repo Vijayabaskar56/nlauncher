@@ -14,7 +14,7 @@ import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.search.UsageHistory
 import com.vijayabaskar.nlauncher.search.search
 import com.vijayabaskar.nlauncher.settings.LauncherSettings
-import com.vijayabaskar.nlauncher.settings.ThemeMode
+import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.ui.tags.withItemTags
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme

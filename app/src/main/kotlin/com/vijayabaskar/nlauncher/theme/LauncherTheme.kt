@@ -16,13 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.vijayabaskar.nlauncher.settings.CustomPalette
-import com.vijayabaskar.nlauncher.settings.PaletteColors
-import com.vijayabaskar.nlauncher.settings.PaletteIds
-import com.vijayabaskar.nlauncher.settings.ThemeMode
-import com.vijayabaskar.nlauncher.settings.ThemeSettings
 
 private val LocalLauncherTokens = staticCompositionLocalOf<LauncherTokens> {
     error("LauncherTheme was read outside NLauncherTheme")
@@ -145,12 +139,12 @@ private val LocalHomeInk = staticCompositionLocalOf { DarkWallpaperInk }
  */
 @Composable
 fun NLauncherHomeTheme(
-    settings: ThemeSettings,
+    spec: ThemeSpec,
     wallpaperTone: WallpaperTone,
     content: @Composable () -> Unit,
 ) {
-    val isDark = isDarkAppearance(settings.mode, isSystemInDarkTheme())
-    ProvideLauncherTheme(settings, V2Surface.Launcher, isDark) {
+    val isDark = isDarkAppearance(spec.mode, isSystemInDarkTheme())
+    ProvideLauncherTheme(spec, V2Surface.Launcher, isDark) {
         CompositionLocalProvider(LocalHomeInk provides homeInkFor(wallpaperTone), content = content)
     }
 }
@@ -160,35 +154,30 @@ fun NLauncherHomeTheme(
  * inside follow the same palette.
  *
  * [surface] chooses the v2 ground: a [V2Surface.Launcher] screen is always drawn with the dark
- * values whatever [ThemeSettings.mode] or the system theme says; a [V2Surface.Page] screen
+ * values whatever [ThemeSpec.mode] or the system theme says; a [V2Surface.Page] screen
  * follows them. The default is [V2Surface.Page].
  */
 @Composable
 fun NLauncherTheme(
-    settings: ThemeSettings = ThemeSettings(),
+    spec: ThemeSpec = ThemeSpec(),
     surface: V2Surface = V2Surface.Page,
     content: @Composable () -> Unit,
 ) {
-    val isDark = isDarkForSurface(surface, settings.mode, isSystemInDarkTheme())
-    ProvideLauncherTheme(settings, surface, isDark, content)
+    val isDark = isDarkForSurface(surface, spec.mode, isSystemInDarkTheme())
+    ProvideLauncherTheme(spec, surface, isDark, content)
 }
 
 @Composable
 private fun ProvideLauncherTheme(
-    settings: ThemeSettings,
+    spec: ThemeSpec,
     surface: V2Surface,
     isDark: Boolean,
     content: @Composable () -> Unit,
 ) {
-    val context = LocalContext.current
-    val paletteId = paletteIdFor(settings, isDark)
-    val palette = remember(context, paletteId, settings.customPalettes, isDark) {
-        resolvePalette(context, paletteId, settings.customPalettes, isDark)
-    }
-    val tokens = remember(palette, settings, isDark, surface) { resolveTokens(palette, settings, isDark, surface) }
+    val tokens = remember(spec, isDark, surface) { resolveTokens(spec, isDark, surface) }
     val materialColors = remember(tokens.colors) { tokens.colors.toMaterialColorScheme() }
-    val materialTypography = remember(settings.font, settings.textScale) {
-        materialTypographyFor(settings.font, clampedTextScale(settings.textScale))
+    val materialTypography = remember(spec.font, spec.textScale) {
+        materialTypographyFor(spec.font, clampedTextScale(spec.textScale))
     }
 
     MaterialTheme(colorScheme = materialColors, typography = materialTypography) {
@@ -213,38 +202,12 @@ fun isDarkForSurface(surface: V2Surface, mode: ThemeMode, systemIsDark: Boolean)
     V2Surface.Page -> isDarkAppearance(mode, systemIsDark)
 }
 
-internal fun paletteIdFor(settings: ThemeSettings, isDark: Boolean): String =
-    if (isDark) settings.darkPaletteId else settings.lightPaletteId
-
 /**
- * The colours of [paletteId] for one appearance. An id that no longer exists, or a custom palette
- * made for the other appearance, falls back to the built-in palette for [isDark].
+ * The wallpaper palette for one appearance, from the device's Material You colours. Without them
+ * (before Android 12) it is the built-in palette of the same appearance.
  */
-fun resolvePalette(
-    context: Context,
-    paletteId: String,
-    customPalettes: List<CustomPalette>,
-    isDark: Boolean,
-): PaletteColors = resolvePaletteColors(paletteId, customPalettes, isDark) {
-    dynamicColorScheme(context, isDark)
-}
-
-/**
- * [resolvePalette] without Android: [wallpaperScheme] supplies the device's Material You colours
- * for [isDark], or null when the device has none.
- */
-internal fun resolvePaletteColors(
-    paletteId: String,
-    customPalettes: List<CustomPalette>,
-    isDark: Boolean,
-    wallpaperScheme: () -> ColorScheme?,
-): PaletteColors {
-    if (paletteId == PaletteIds.WALLPAPER) return wallpaperPalette(wallpaperScheme(), isDark)
-
-    val builtIn = BuiltInPalettes.all.firstOrNull { palette -> palette.id == paletteId && palette.isDark == isDark }
-    val custom = customPalettes.firstOrNull { palette -> palette.id == paletteId && palette.isDark == isDark }
-    return builtIn?.colors ?: custom?.colors ?: builtInPaletteFor(isDark)
-}
+fun wallpaperPalette(context: Context, isDark: Boolean): PaletteColors =
+    wallpaperPalette(dynamicColorScheme(context, isDark), isDark)
 
 /**
  * The wallpaper palette for one appearance. The neutral colours and the accent come from the
@@ -252,7 +215,7 @@ internal fun resolvePaletteColors(
  * Material You has no red, green or blue that a user would recognise as such. Without a dynamic
  * scheme (before Android 12) it is the built-in palette of the same appearance.
  */
-internal fun wallpaperPalette(dynamicScheme: ColorScheme?, isDark: Boolean): PaletteColors {
+fun wallpaperPalette(dynamicScheme: ColorScheme?, isDark: Boolean): PaletteColors {
     val base = builtInPaletteFor(isDark)
     if (dynamicScheme == null) return base
 
@@ -265,7 +228,8 @@ internal fun wallpaperPalette(dynamicScheme: ColorScheme?, isDark: Boolean): Pal
     )
 }
 
-private fun builtInPaletteFor(isDark: Boolean): PaletteColors =
+/** The built-in palette for one appearance: the fallback for any palette that cannot be found. */
+fun builtInPaletteFor(isDark: Boolean): PaletteColors =
     if (isDark) BuiltInPalettes.Dark.colors else BuiltInPalettes.Light.colors
 
 private fun dynamicColorScheme(context: Context, isDark: Boolean): ColorScheme? {
@@ -273,30 +237,27 @@ private fun dynamicColorScheme(context: Context, isDark: Boolean): ColorScheme? 
     return if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
 }
 
-/** Turns a palette and the theme settings into every token a screen reads. */
+/** Turns a theme spec into every token a screen reads, for one appearance and surface. */
 fun resolveTokens(
-    palette: PaletteColors,
-    settings: ThemeSettings,
+    spec: ThemeSpec,
     isDark: Boolean,
     surface: V2Surface = V2Surface.Page,
 ): LauncherTokens {
-    val backgroundOpacity = settings.backgroundOpacity
-        .coerceInOrDefault(0f, 1f, ThemeSettings.DEFAULT_BACKGROUND_OPACITY)
-    val cornerRadiusDp = settings.cornerRadiusDp.coerceIn(0, ThemeSettings.MAX_CORNER_RADIUS_DP)
+    val backgroundOpacity = spec.backgroundOpacity
+        .coerceInOrDefault(0f, 1f, ThemeLimits.DEFAULT_BACKGROUND_OPACITY)
+    val cornerRadiusDp = spec.cornerRadiusDp.coerceIn(0, ThemeLimits.MAX_CORNER_RADIUS_DP)
 
     return LauncherTokens(
-        colors = deriveColors(palette, backgroundOpacity, isDark),
+        colors = deriveColors(spec.paletteFor(isDark), backgroundOpacity, isDark),
         shapes = shapesFor(cornerRadiusDp),
-        typography = typographyFor(settings.font, clampedTextScale(settings.textScale)),
-        metrics = metricsFor(settings.density),
+        typography = typographyFor(spec.font, clampedTextScale(spec.textScale)),
+        metrics = metricsFor(spec.density),
         surface = surface,
     )
 }
 
-private const val DEFAULT_TEXT_SCALE = 1f
-
 private fun clampedTextScale(textScale: Float): Float =
-    textScale.coerceInOrDefault(ThemeSettings.MIN_TEXT_SCALE, ThemeSettings.MAX_TEXT_SCALE, DEFAULT_TEXT_SCALE)
+    textScale.coerceInOrDefault(ThemeLimits.MIN_TEXT_SCALE, ThemeLimits.MAX_TEXT_SCALE, ThemeLimits.DEFAULT_TEXT_SCALE)
 
 /** A settings file edited by hand can hold NaN, which [coerceIn] would pass straight through. */
 private fun Float.coerceInOrDefault(minimum: Float, maximum: Float, default: Float): Float =

@@ -79,7 +79,7 @@ import com.vijayabaskar.nlauncher.ui.tags.withFavorite
 import com.vijayabaskar.nlauncher.ui.tags.withHidden
 import com.vijayabaskar.nlauncher.ui.tags.withItemTags
 import com.vijayabaskar.nlauncher.theme.metricsFor
-import com.vijayabaskar.nlauncher.theme.paletteIdFor
+import com.vijayabaskar.nlauncher.settings.paletteIdFor
 import com.vijayabaskar.nlauncher.theme.resolvePalette
 import com.vijayabaskar.nlauncher.theme.resolveTokens
 import com.vijayabaskar.nlauncher.usage.DataStoreUsageRepository
@@ -714,7 +714,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     val theme = currentSettings.theme
                     val palette = resolvePalette(
                         context = context,
-                        paletteId = paletteIdFor(theme, isDark = true),
+                        paletteId = theme.paletteIdFor(isDark = true),
                         customPalettes = theme.customPalettes,
                         isDark = true,
                     )

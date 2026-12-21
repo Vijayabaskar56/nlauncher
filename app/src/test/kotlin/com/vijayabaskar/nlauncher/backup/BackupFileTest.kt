@@ -4,7 +4,7 @@ import com.vijayabaskar.nlauncher.commands.SearchEngine
 import com.vijayabaskar.nlauncher.settings.AppListOrder
 import com.vijayabaskar.nlauncher.settings.AppOverride
 import com.vijayabaskar.nlauncher.settings.CustomPalette
-import com.vijayabaskar.nlauncher.settings.FontChoice
+import com.vijayabaskar.nlauncher.theme.FontChoice
 import com.vijayabaskar.nlauncher.settings.GestureAction
 import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeGesture
@@ -15,15 +15,15 @@ import com.vijayabaskar.nlauncher.settings.IconRef
 import com.vijayabaskar.nlauncher.settings.IconSettings
 import com.vijayabaskar.nlauncher.settings.IconShape
 import com.vijayabaskar.nlauncher.settings.LauncherSettings
-import com.vijayabaskar.nlauncher.settings.LayoutDensity
-import com.vijayabaskar.nlauncher.settings.PaletteColors
+import com.vijayabaskar.nlauncher.theme.LayoutDensity
+import com.vijayabaskar.nlauncher.theme.PaletteColors
 import com.vijayabaskar.nlauncher.settings.PaletteSharing
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.settings.SavedResult
 import com.vijayabaskar.nlauncher.settings.SettingsJson
 import com.vijayabaskar.nlauncher.settings.TagEntry
 import com.vijayabaskar.nlauncher.settings.TagMigration
-import com.vijayabaskar.nlauncher.settings.ThemeMode
+import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.settings.TileKind
 import java.time.LocalDateTime

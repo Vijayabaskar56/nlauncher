@@ -12,9 +12,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.sp
-import com.vijayabaskar.nlauncher.settings.FontChoice
-import com.vijayabaskar.nlauncher.settings.LayoutDensity
-import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import kotlin.math.roundToInt
 
 private const val PILL_PERCENT = 50

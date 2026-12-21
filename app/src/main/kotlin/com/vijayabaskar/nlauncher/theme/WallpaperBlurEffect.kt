@@ -16,17 +16,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
-import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import java.util.function.Consumer
 import kotlin.math.ceil
 
 /**
  * The blur radius the Search backdrop asks for: the design's [V2Blur.backdrop] while the
  * wallpaper-blur setting is at its default 0, otherwise the user's chosen strength (clamped to
- * [ThemeSettings.MAX_WALLPAPER_BLUR_DP]).
+ * [ThemeLimits.MAX_WALLPAPER_BLUR_DP]).
  */
 fun searchBackdropBlurDp(configuredDp: Int): Int =
-    if (configuredDp <= 0) V2Blur.backdrop else configuredDp.coerceIn(1, ThemeSettings.MAX_WALLPAPER_BLUR_DP)
+    if (configuredDp <= 0) V2Blur.backdrop else configuredDp.coerceIn(1, ThemeLimits.MAX_WALLPAPER_BLUR_DP)
 
 /** How many radii the wallpaper blur passes through between none and full. */
 internal const val WallpaperBlurSteps = 6
@@ -46,7 +45,7 @@ internal fun wallpaperBlurStepPx(fullRadiusPx: Int, presence: Float): Int {
 
 /**
  * Blurs what is behind the launcher window, which on the Home screen is the wallpaper, by
- * [radiusDp] (clamped to [ThemeSettings.MAX_WALLPAPER_BLUR_DP]) times [presence], read outside
+ * [radiusDp] (clamped to [ThemeLimits.MAX_WALLPAPER_BLUR_DP]) times [presence], read outside
  * composition so a drag does not recompose. Does nothing before Android 12, at radius 0, or while
  * the device has cross-window blur turned off (unsupported GPU, battery saver); it follows that
  * switch while shown, and clears the blur when it leaves composition. Returns whether the blur is
@@ -57,7 +56,7 @@ fun WallpaperBlurEffect(radiusDp: Int, presence: () -> Float = { 1f }): Boolean 
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false
     val window = LocalActivity.current?.window ?: return false
     val radiusPx = with(LocalDensity.current) {
-        radiusDp.coerceIn(0, ThemeSettings.MAX_WALLPAPER_BLUR_DP).dp.roundToPx()
+        radiusDp.coerceIn(0, ThemeLimits.MAX_WALLPAPER_BLUR_DP).dp.roundToPx()
     }
     var blurEnabled by remember(window) { mutableStateOf(false) }
 

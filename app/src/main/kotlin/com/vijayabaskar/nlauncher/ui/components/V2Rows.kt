@@ -62,8 +62,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import com.vijayabaskar.nlauncher.R
-import com.vijayabaskar.nlauncher.settings.ThemeMode
-import com.vijayabaskar.nlauncher.settings.ThemeSettings
+import com.vijayabaskar.nlauncher.theme.ThemeMode
+import com.vijayabaskar.nlauncher.theme.ThemeSpec
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
@@ -643,7 +643,7 @@ fun V2DotSliderRow(
 @Preview(name = "Rows / dark", widthDp = 412, heightDp = 420)
 @Composable
 private fun RowsDarkPreview() {
-    NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+    NLauncherTheme(ThemeSpec(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
         Column(Modifier.background(LauncherTheme.colors.bg).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             V2ResultRow(
                 title = "Chromecast",
@@ -677,7 +677,7 @@ private fun RowsDarkPreview() {
 @Preview(name = "Rows / page", widthDp = 412, heightDp = 360)
 @Composable
 private fun RowsPagePreview() {
-    NLauncherTheme(ThemeSettings(mode = ThemeMode.Light), surface = V2Surface.Page) {
+    NLauncherTheme(ThemeSpec(mode = ThemeMode.Light), surface = V2Surface.Page) {
         Column(Modifier.background(LauncherTheme.colors.bg).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             V2SettingsGroupCard(Modifier.fillMaxWidth()) {
                 V2SettingsRow(

@@ -14,7 +14,7 @@ import com.vijayabaskar.nlauncher.commands.WebSearch
 import com.vijayabaskar.nlauncher.online.places.DistanceSystem
 import com.vijayabaskar.nlauncher.online.places.formatDistance
 import com.vijayabaskar.nlauncher.search.PlaceItem
-import com.vijayabaskar.nlauncher.settings.ThemeMode
+import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Surface

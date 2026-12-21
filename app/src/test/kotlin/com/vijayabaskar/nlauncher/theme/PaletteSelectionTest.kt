@@ -1,12 +1,11 @@
 package com.vijayabaskar.nlauncher.theme
 
+import com.vijayabaskar.nlauncher.settings.paletteIdFor
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.vijayabaskar.nlauncher.settings.CustomPalette
-import com.vijayabaskar.nlauncher.settings.PaletteIds
-import com.vijayabaskar.nlauncher.settings.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -47,8 +46,8 @@ class PaletteSelectionTest {
     fun eachAppearanceReadsItsOwnPaletteId() {
         val settings = ThemeSettings(darkPaletteId = PaletteIds.BLACK, lightPaletteId = customLight.id)
 
-        assertEquals(PaletteIds.BLACK, paletteIdFor(settings, isDark = true))
-        assertEquals(customLight.id, paletteIdFor(settings, isDark = false))
+        assertEquals(PaletteIds.BLACK, settings.paletteIdFor(isDark = true))
+        assertEquals(customLight.id, settings.paletteIdFor(isDark = false))
     }
 
     @Test

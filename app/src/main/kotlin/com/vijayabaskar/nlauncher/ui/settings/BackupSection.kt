@@ -21,7 +21,7 @@ import com.vijayabaskar.nlauncher.backup.BackupRefusal
 import com.vijayabaskar.nlauncher.backup.BackupUi
 import com.vijayabaskar.nlauncher.backup.RestorePreview
 import com.vijayabaskar.nlauncher.settings.LauncherSettings
-import com.vijayabaskar.nlauncher.settings.ThemeMode
+import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme

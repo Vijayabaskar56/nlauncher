@@ -28,9 +28,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.vijayabaskar.nlauncher.settings.LayoutDensity
-import com.vijayabaskar.nlauncher.settings.PaletteIds
-import com.vijayabaskar.nlauncher.settings.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 
 private const val PREVIEW_WIDTH_DP = 420

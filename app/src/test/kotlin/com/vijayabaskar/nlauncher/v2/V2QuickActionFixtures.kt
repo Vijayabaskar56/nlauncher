@@ -26,7 +26,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2StatusBar
 import com.vijayabaskar.nlauncher.commands.SearchEngine
 import com.vijayabaskar.nlauncher.commands.commandsFor
 import com.vijayabaskar.nlauncher.commands.defaultQuickActionOrder
-import com.vijayabaskar.nlauncher.settings.ThemeMode
+import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Surface

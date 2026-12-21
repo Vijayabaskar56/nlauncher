@@ -74,8 +74,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.selection.toggleable
 import com.vijayabaskar.nlauncher.R
-import com.vijayabaskar.nlauncher.settings.ThemeMode
-import com.vijayabaskar.nlauncher.settings.ThemeSettings
+import com.vijayabaskar.nlauncher.theme.ThemeMode
+import com.vijayabaskar.nlauncher.theme.ThemeSpec
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
@@ -813,7 +813,7 @@ fun V2StatusBar(
 @Preview(name = "Atoms / dark", widthDp = 412, heightDp = 520)
 @Composable
 private fun AtomsPreview() {
-    NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+    NLauncherTheme(ThemeSpec(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
         Column(
             Modifier.background(LauncherTheme.colors.bg).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

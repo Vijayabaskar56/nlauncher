@@ -58,8 +58,8 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.vijayabaskar.nlauncher.R
-import com.vijayabaskar.nlauncher.settings.ThemeMode
-import com.vijayabaskar.nlauncher.settings.ThemeSettings
+import com.vijayabaskar.nlauncher.theme.ThemeMode
+import com.vijayabaskar.nlauncher.theme.ThemeSpec
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
@@ -562,7 +562,7 @@ private val EditBarLabelStep = 0.5.sp
 @Preview(name = "Surfaces / launcher", widthDp = 412, heightDp = 760)
 @Composable
 private fun SurfacesPreview() {
-    NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+    NLauncherTheme(ThemeSpec(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
         Column(Modifier.background(LauncherTheme.colors.bg).padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             V2BriefCard(
                 title = "Design review in 15 min",
@@ -622,7 +622,7 @@ private fun SurfacesPreview() {
 @Preview(name = "Rail / launcher", widthDp = 200, heightDp = 430, backgroundColor = 0xFF000000, showBackground = true)
 @Composable
 private fun RailPreview() {
-    NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+    NLauncherTheme(ThemeSpec(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
         V2AZRail(activeLetter = 'C', showBubble = true, modifier = Modifier.padding(40.dp))
     }
 }

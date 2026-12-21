@@ -4,7 +4,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
-import com.vijayabaskar.nlauncher.settings.PaletteColors
 import kotlin.math.max
 import kotlin.math.min
 

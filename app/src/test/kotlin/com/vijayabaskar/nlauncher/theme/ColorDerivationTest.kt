@@ -2,7 +2,6 @@ package com.vijayabaskar.nlauncher.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import com.vijayabaskar.nlauncher.settings.PaletteColors
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals

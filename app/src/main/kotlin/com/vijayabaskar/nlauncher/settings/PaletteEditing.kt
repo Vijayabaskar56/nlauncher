@@ -1,5 +1,7 @@
 package com.vijayabaskar.nlauncher.settings
 
+import com.vijayabaskar.nlauncher.theme.PaletteIds
+import com.vijayabaskar.nlauncher.theme.PaletteColors
 import java.util.UUID
 
 private const val CUSTOM_PALETTE_ID_PREFIX = "custom:"
