@@ -18,6 +18,7 @@ import com.vijayabaskar.nlauncher.homegrid.HomeResult
 import com.vijayabaskar.nlauncher.notifications.MediaControls
 import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
 import com.vijayabaskar.nlauncher.settings.HomeSettings
+import com.vijayabaskar.nlauncher.ui.LocalPinnedNow
 import com.vijayabaskar.nlauncher.widgets.WidgetCells
 import java.time.Instant
 import java.time.LocalTime
@@ -77,7 +78,7 @@ private fun previewFormat(): AgendaFormat {
         zone = ZoneId.systemDefault(),
         locale = LocalConfiguration.current.locales[0],
         is24Hour = DateFormat.is24HourFormat(context),
-        now = remember { Instant.now() },
+        now = LocalPinnedNow.current ?: remember { Instant.now() },
     )
 }
 

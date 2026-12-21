@@ -61,6 +61,9 @@ import com.vijayabaskar.nlauncher.ui.home.HomeScreen
 import com.vijayabaskar.nlauncher.ui.home.LocalPinnedClock
 import com.vijayabaskar.nlauncher.ui.home.clock.ClockModel
 import com.vijayabaskar.nlauncher.ui.home.activeGestureActions
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 private val FolderLabels = listOf(
     "Mail", "Calendar", "Notes", "Drive", "Docs", "Sheets", "Slack", "Zoom", "Maps", "Keep",
@@ -218,6 +221,9 @@ private fun productionHome(
 
 /** The app theme the production fixtures draw Home in; screenshot tests set it per run. */
 internal val LocalFixtureThemeMode = staticCompositionLocalOf { ThemeMode.Dark }
+
+/** The moment [WidestClock] shows, for screens that read the date themselves (see `LocalPinnedNow`). */
+internal val FixtureNow: Instant = ZonedDateTime.of(2026, 12, 20, 12, 58, 0, 0, ZoneId.systemDefault()).toInstant()
 
 /** The widest time the dot face draws, with an alarm set: the case that once clipped. */
 private val WidestClock = ClockModel(

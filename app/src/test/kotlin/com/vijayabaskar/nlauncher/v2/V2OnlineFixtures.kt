@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -36,6 +37,7 @@ import com.vijayabaskar.nlauncher.ui.ArticleResult
 import com.vijayabaskar.nlauncher.ui.CommandResult
 import com.vijayabaskar.nlauncher.ui.LauncherResult
 import com.vijayabaskar.nlauncher.ui.LauncherScreen
+import com.vijayabaskar.nlauncher.ui.LocalPinnedNow
 import com.vijayabaskar.nlauncher.ui.ResultSection
 import com.vijayabaskar.nlauncher.ui.ResultSectionKind
 import com.vijayabaskar.nlauncher.ui.RowIcons
@@ -45,6 +47,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2StatusBar
 import com.vijayabaskar.nlauncher.ui.settings.SearchSection
 import com.vijayabaskar.nlauncher.ui.settings.SettingsSectionPage
 import java.time.LocalDate
+import java.time.ZoneId
 
 // Search with the online rows (a currency answer, Wikipedia articles and a site preview) and the
 // Search settings' online card, in both themes, for the online-providers screenshots.
@@ -136,21 +139,23 @@ private fun conversion(rateDate: LocalDate) = CommandResult(
 @Composable
 private fun OnlineSearch(dark: Boolean, query: String, sections: List<ResultSection>) {
     val mode = if (dark) ThemeMode.Dark else ThemeMode.Light
-    NLauncherTheme(ThemeSettings(mode = mode), surface = V2Surface.Launcher) {
-        LauncherScreen(
-            query = query,
-            sections = sections,
-            onQueryChange = {},
-            onLaunch = {},
-            icons = icons,
-            iconStyleKey = 0,
-            onOpenSettings = {},
-            onShowActions = {},
-            onClose = {},
-            statusBarInset = 36.dp,
-            navigationBarInset = 26.dp,
-            imeInset = 0.dp,
-        )
+    CompositionLocalProvider(LocalPinnedNow provides FixtureNow) {
+        NLauncherTheme(ThemeSettings(mode = mode), surface = V2Surface.Launcher) {
+            LauncherScreen(
+                query = query,
+                sections = sections,
+                onQueryChange = {},
+                onLaunch = {},
+                icons = icons,
+                iconStyleKey = 0,
+                onOpenSettings = {},
+                onShowActions = {},
+                onClose = {},
+                statusBarInset = 36.dp,
+                navigationBarInset = 26.dp,
+                imeInset = 0.dp,
+            )
+        }
     }
 }
 
@@ -183,7 +188,7 @@ fun SearchCurrencyFixture(dark: Boolean, staleDays: Long = 1) = OnlineSearch(
     dark = dark,
     query = "10 usd to eur",
     sections = listOf(
-        ResultSection(ResultSectionKind.Answer, listOf(conversion(LocalDate.now().minusDays(staleDays)))),
+        ResultSection(ResultSectionKind.Answer, listOf(conversion(FixtureNow.atZone(ZoneId.systemDefault()).toLocalDate().minusDays(staleDays)))),
         ResultSection(ResultSectionKind.Web, listOf(webForCurrency)),
     ),
 )
