@@ -5,7 +5,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * Keeps calls that bypass Kotlin's and Android's guarantees out of the app and its tests: building
+ * Keeps calls that bypass Kotlin's and Android's guarantees out of every module and its tests: building
  * an object without its constructor, or reading and writing private fields. A test that cannot
  * build an Android type on the plain JVM runs under Robolectric instead.
  *
@@ -24,8 +24,12 @@ class ForbiddenApisTest {
 
     @Test
     fun noSourceUsesAForbiddenApi() {
-        // Unit tests run with the module directory as the working directory.
-        val roots = listOf("src/main", "src/test", "src/androidTest").map(::File).filter(File::isDirectory)
+        // Unit tests run with the app module's directory as the working directory; the other
+        // modules sit beside it.
+        val modules = listOf(".", "../sdk", "../ui", "../ui/catalog")
+        val roots = modules
+            .flatMap { module -> listOf("src/main", "src/test", "src/androidTest").map { source -> File(module, source) } }
+            .filter(File::isDirectory)
         assertTrue("no source roots found from ${File(".").absolutePath}", roots.isNotEmpty())
 
         val violations = roots

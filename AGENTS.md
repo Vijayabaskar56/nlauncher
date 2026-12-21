@@ -151,8 +151,9 @@ hotswan reload --device <emulator serial> --module :app   # after each edit; `ho
   `--device` is what pins it to one serial. There are two app modules, so HotSwan refuses to
   guess.
 - The launcher does not hot-reload the shared kit in `ui/`: it builds against the kit's release
-  build (see Code layout). To work on the kit, run the catalog app instead, and an edit to any
-  file under `ui/src/main` reloads there:
+  build (see Code layout). A kit edit reloaded into the launcher still reports `APPLIED` but
+  changes nothing on screen; `hotswan run --module :app` picks it up. To work on the kit, run the
+  catalog app instead, and an edit to any file under `ui/src/main` reloads there:
   `hotswan run --device <emulator serial> --module :ui:catalog`, then
   `hotswan reload --device <emulator serial> --module :ui:catalog`.
 - A reload landed only when it reports `APPLIED` (exit 0). On `RESTART_REQUIRED` (exit 4), run
@@ -179,14 +180,16 @@ hotswan reload --device <emulator serial> --module :app   # after each edit; `ho
 
 ## Code layout
 
-- Source roots are `app/src/main/kotlin/com/vijayabaskar/nlauncher/` and
-  `app/src/test/kotlin/com/vijayabaskar/nlauncher/`. There is no `java/` source root.
+- Source roots are `<module>/src/main/kotlin/com/vijayabaskar/nlauncher/` and
+  `<module>/src/test/kotlin/com/vijayabaskar/nlauncher/` for `app`, `sdk` and `ui`. There is no
+  `java/` source root. Below, a bare `ui/…` package path (`ui/home/`, `ui/tags/`) means the
+  launcher's `com.vijayabaskar.nlauncher.ui` package in `app`; the kit module is written `:ui`.
 - `sdk/` (package `com.vijayabaskar.nlauncher.sdk`) is the ecosystem contract: the signature
   permission, the plugin discovery action and the AIDL interfaces under `sdk/src/main/aidl/`.
   Sibling apps install separately and must keep working with an older launcher, so only append
   AIDL methods and raise `Ecosystem.API_VERSION` when the contract changes. Launcher-only code
   stays in `app`.
-- `ui/` (Gradle `:ui`, R class `com.vijayabaskar.nlauncher.uikit.R`) is the shared Compose kit:
+- `:ui` (the top-level `ui/` folder, R class `com.vijayabaskar.nlauncher.uikit.R`) is the shared Compose kit:
   the `theme` package (tokens, palettes, fonts, motion, `NLauncherTheme`) and
   `ui.components` (the v2 components and their samples). It keeps those package names, so the
   launcher's `ui` package sits beside it. The kit takes a plain `ThemeSpec` and never reads
