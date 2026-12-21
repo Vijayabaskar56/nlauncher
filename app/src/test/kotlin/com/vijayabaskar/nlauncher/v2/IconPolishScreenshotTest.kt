@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.res.ResourcesCompat
 import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.uikit.R as KitR
 import com.vijayabaskar.nlauncher.apps.ProfileKind
 import com.vijayabaskar.nlauncher.icons.GeneratedThemedIcon
 import com.vijayabaskar.nlauncher.icons.IconArt
@@ -119,7 +120,7 @@ class IconPolishScreenshotTest(private val theme: ThemeMode) {
         V2Screenshot.capture(rule = composeRule, screen = "icons-live-badges-$suffix", heightDp = 620) {
             Sheet(theme) { style ->
                 val context = LocalContext.current
-                val dot = remember { ResourcesCompat.getFont(context, R.font.doto) }
+                val dot = remember { ResourcesCompat.getFont(context, KitR.font.doto) }
                 val face = calendarFace(LocalDate.of(2026, 12, 20), Locale.UK)
                 Caption("Live clock and calendar: plain, themed, squircle")
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {

@@ -32,14 +32,14 @@ class PaletteSelectionTest {
 
     @Test
     fun modeSystemFollowsTheDevice() {
-        assertTrue(isDarkAppearance(ThemeMode.System, systemIsDark = true))
-        assertFalse(isDarkAppearance(ThemeMode.System, systemIsDark = false))
+        assertTrue(isDarkForSurface(V2Surface.Page, ThemeMode.System, systemIsDark = true))
+        assertFalse(isDarkForSurface(V2Surface.Page, ThemeMode.System, systemIsDark = false))
     }
 
     @Test
     fun modeLightAndDarkIgnoreTheDevice() {
-        assertFalse(isDarkAppearance(ThemeMode.Light, systemIsDark = true))
-        assertTrue(isDarkAppearance(ThemeMode.Dark, systemIsDark = false))
+        assertFalse(isDarkForSurface(V2Surface.Page, ThemeMode.Light, systemIsDark = true))
+        assertTrue(isDarkForSurface(V2Surface.Page, ThemeMode.Dark, systemIsDark = false))
     }
 
     @Test

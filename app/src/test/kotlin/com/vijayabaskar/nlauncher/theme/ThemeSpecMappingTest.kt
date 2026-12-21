@@ -16,6 +16,11 @@ class ThemeSpecMappingTest {
     }
 
     @Test
+    fun defaultWallpaperBlurSettingAsksForTheDesignBackdropBlur() {
+        assertEquals(V2Blur.backdrop, searchBackdropBlurDp(ThemeSettings().wallpaperBlurDp))
+    }
+
+    @Test
     fun everyStyleSettingReachesTheSpec() {
         val settings = ThemeSettings(
             mode = ThemeMode.Dark,

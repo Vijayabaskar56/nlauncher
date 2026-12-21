@@ -1,3 +1,5 @@
+import com.android.build.api.attributes.BuildTypeAttr
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.plugin.compose)
@@ -101,6 +103,14 @@ hotSwanCompiler {
 
 dependencies {
     implementation(project(":sdk"))
+    // Always the kit's release build, so HotSwan never instruments it inside the launcher: its
+    // desktop-JVM interpreter breaks the launcher's unit tests when it reaches into :ui. Kit edits
+    // hot-reload in the catalog app (:ui:catalog) instead.
+    implementation(project(":ui")) {
+        attributes {
+            attribute(BuildTypeAttr.ATTRIBUTE, objects.named(BuildTypeAttr::class.java, "release"))
+        }
+    }
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)
