@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+        Granted only to apps signed with the same key, so only NLauncher's own apps can bind each
+        other's services or read each other's providers. Debug and release builds use different
+        names: two apps that declare one permission name with different keys cannot both install.
+    -->
+    <permission
+        android:name="${nlEcosystemPermission}"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="${nlEcosystemPermission}" />
+
+    <!-- Android 11+ hides other apps; this lets each app see its installed siblings. -->
+    <queries>
+        <intent>
+            <action android:name="com.vijayabaskar.nlauncher.action.PLUGIN" />
+        </intent>
+    </queries>
+
+    <application>
+        <!-- Lets code read this build's permission name; see Ecosystem.permission(). -->
+        <meta-data
+            android:name="com.vijayabaskar.nlauncher.ecosystem.PERMISSION"
+            android:value="${nlEcosystemPermission}" />
+    </application>
+</manifest>

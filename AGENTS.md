@@ -1,12 +1,13 @@
 # NLauncher
 
 A search-first Android launcher: a full Home-screen replacement where typing is the main way to
-reach anything. Kotlin and Jetpack Compose, one `app` module.
+reach anything. Kotlin and Jetpack Compose. The launcher is the `app` module; `sdk` is the shared
+library every app in the NLauncher ecosystem builds against (see [docs/ECOSYSTEM.md](docs/ECOSYSTEM.md)).
 
 ## Gate
 
 Agents run the gate, and every other Gradle build, through `scripts/gate.sh` (it takes the same
-tasks and flags as `./gradlew`; with no task it runs the two below). Parallel workers each starting
+tasks and flags as `./gradlew`; with no task it runs the three below). Parallel workers each starting
 a full Gradle overloaded the machine, so it takes the shared lock `/tmp/nlauncher-gradle.lock`, runs
 with `--max-workers=2` and a 2.5 GB heap, and stops the Gradle daemons on exit unless another
 Gradle build is still running.
@@ -14,7 +15,7 @@ Gradle build is still running.
 Run before calling a change done:
 
 ```sh
-scripts/gate.sh   # ./gradlew :app:testDebugUnitTest :app:assembleDebug, under the lock
+scripts/gate.sh   # ./gradlew :sdk:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug, under the lock
 ```
 
 `:app:testDebugUnitTest` also verifies the Roborazzi screenshot baselines committed under
@@ -169,6 +170,15 @@ hotswan reload --device <emulator serial>   # after each edit; `hotswan watch` r
 
 - Source roots are `app/src/main/kotlin/com/vijayabaskar/nlauncher/` and
   `app/src/test/kotlin/com/vijayabaskar/nlauncher/`. There is no `java/` source root.
+- `sdk/` (package `com.vijayabaskar.nlauncher.sdk`) is the ecosystem contract: the signature
+  permission, the plugin discovery action and the AIDL interfaces under `sdk/src/main/aidl/`.
+  Sibling apps install separately and must keep working with an older launcher, so only append
+  AIDL methods and raise `Ecosystem.API_VERSION` when the contract changes. Launcher-only code
+  stays in `app`.
+- The ecosystem permission is named per signing key: `sdk`'s build types set the
+  `nlEcosystemPermission` placeholder (debug and staging share the debug name), and each app's build
+  type picks the `sdk` build type of the same name. Two apps that declare one permission name with
+  different keys cannot both install. `EcosystemPermissionTest` checks the debug name.
 - `apps/` reads installed apps and their shortcuts from `LauncherApps`. `search/` ranks results
   and holds the usage history's rules. `usage/` stores that history. `settingsearch/` lists the
   settings pages search can open. `commands/` works out what a query asks for besides a search
