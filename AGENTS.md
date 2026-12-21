@@ -2,7 +2,12 @@
 
 A search-first Android launcher: a full Home-screen replacement where typing is the main way to
 reach anything. Kotlin and Jetpack Compose. The launcher is the `app` module; `sdk` is the shared
-library every app in the NLauncher ecosystem builds against (see [docs/ECOSYSTEM.md](docs/ECOSYSTEM.md)).
+library every app in the NLauncher ecosystem builds against.
+
+The launcher is the hub of a planned family of on-device apps for Nothing phones (Notes, Music,
+Files, Clock, Dialer, Messages and more), and it will host user-installed JS extensions.
+[docs/ECOSYSTEM.md](docs/ECOSYSTEM.md) holds that vision, its principles and the target layout.
+Read it before changing `sdk`, adding a sibling app or working on extensions.
 
 ## Gate
 

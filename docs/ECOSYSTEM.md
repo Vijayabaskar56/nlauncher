@@ -1,8 +1,47 @@
 # NLauncher ecosystem
 
-NLauncher is the hub of a family of native apps (Notes, Music, Files, Clock, Dialer, Messages…)
-that share data and features on the phone, with no accounts and no server. On top of that,
-users can install JS extensions into the launcher, as in Raycast, without going through Play review.
+## Vision
+
+Nothing OS has its own launcher look but no core apps of its own. Users fall back to Google's.
+NLauncher is meant to fill that gap. It is the hub of a family of apps built in the same design
+language, and the apps work together on the phone.
+
+The apps to build, and the Google app each one replaces:
+
+| App | Replaces | Main shared store or role |
+|---|---|---|
+| Dialer / Phone & Contacts | Google Phone & Contacts | `ContactsContract`, `CallLog`; `ROLE_DIALER` |
+| Messages / SMS | Google Messages | `Telephony.Sms` / `Mms`; `ROLE_SMS` |
+| File Manager | Files by Google | MediaStore, Storage Access Framework, `MANAGE_EXTERNAL_STORAGE` |
+| Clock, Alarms & Timers | Google Clock | `AlarmManager`, `AlarmClock` intents |
+| Calculator | Google Calculator | none (the launcher's `commands/` already answers sums) |
+| Calendar | Google Calendar | `CalendarContract` |
+| Notes | Google Keep | its own ContentProvider |
+| Browser & Email | Chrome & Gmail | its own storage |
+| App Store, Music, Video players | Play Store, players | MediaStore, `MediaSession`; the extension registry |
+
+Principles that every design decision here follows:
+
+- **On-device only.** There are no accounts, no server and no cloud sync between the apps. They
+  share data, features and events directly on the phone.
+- **Android only, native hosts.** The launcher and every sibling app are Kotlin and Compose, for
+  native speed. React Native and WebViews never run inside the launcher.
+- **The launcher is the hub.** It finds the installed siblings, searches across all of them,
+  shows their cards on Home, and is the only place third-party extensions run.
+- **Extensions in JS, outside Play review.** Users install extensions, as in Raycast, from our
+  own signed registry. They are TypeScript run by QuickJS in the launcher. They describe UI as
+  data, and the native side renders it.
+- **Shared stores first.** Use Android's system databases wherever they exist, so our apps and
+  Google's see the same contacts, calendar and messages, and switching apps loses nothing.
+- **Every app stands alone.** Each app is useful by itself, and when a sibling is missing it hides
+  the feature or falls back to the Google app.
+
+Order: build the launcher with **Notes** and **Music** first, because they show the ecosystem
+best (unified search, a live Home card, media control). **Dialer** and **Messages** come last:
+Play allows SMS and call-log permissions only to the default handler and reviews them with a
+declaration form. **Files** needs `MANAGE_EXTERNAL_STORAGE`, which Play reviews too.
+
+## Status
 
 This page describes where each part lives in this repo. Only the launcher (`app`) and the shared
 contract (`sdk`) exist so far. Add each other module when its first real code arrives, not before.
