@@ -34,6 +34,7 @@ import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.ui.AppResult
 import com.vijayabaskar.nlauncher.ui.LauncherResult
+import com.vijayabaskar.nlauncher.ui.LocalPinnedNow
 import com.vijayabaskar.nlauncher.ui.RowIcons
 import com.vijayabaskar.nlauncher.ui.home.builtin.AgendaFormat
 import com.vijayabaskar.nlauncher.ui.home.builtin.BuiltinWidgetEnvironment
@@ -221,7 +222,7 @@ class BuiltinWidgetScreenshotTest(private val theme: ThemeMode, private val ligh
     fun picker() = shot("picker") {
         val glyph = plateInk(theme)
         val environment = remember(glyph) { fixtureEnvironment(glyph) }
-        CompositionLocalProvider(LocalBuiltinWidgets provides environment) {
+        CompositionLocalProvider(LocalBuiltinWidgets provides environment, LocalPinnedNow provides FixtureNow) {
             ProductionHome()
             NLauncherTheme(ThemeSettings(mode = theme), surface = V2Surface.Page) {
                 WidgetPickerSheet(host = null, pageCount = 3, initialPage = 1, onPick = { _, _ -> }, onPickBuiltin = { _, _ -> }, onDismiss = {})
@@ -242,7 +243,7 @@ class BuiltinWidgetScreenshotTest(private val theme: ThemeMode, private val ligh
     ) {
         val glyph = plateInk(theme)
         val environment = remember(glyph) { fixtureEnvironment(glyph) }
-        CompositionLocalProvider(LocalBuiltinWidgets provides environment) {
+        CompositionLocalProvider(LocalBuiltinWidgets provides environment, LocalPinnedNow provides FixtureNow) {
             ProductionHome()
             NLauncherTheme(ThemeSettings(mode = theme), surface = V2Surface.Page) {
                 WidgetPickerSheet(host = null, pageCount = 3, initialPage = 1, onPick = { _, _ -> }, onPickBuiltin = { _, _ -> }, onDismiss = {})

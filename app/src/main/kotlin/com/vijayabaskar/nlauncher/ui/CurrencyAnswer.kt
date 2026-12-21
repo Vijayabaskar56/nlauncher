@@ -15,6 +15,7 @@ import com.vijayabaskar.nlauncher.commands.CurrencyConversion
 import com.vijayabaskar.nlauncher.commands.staleRateDays
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import java.time.LocalDate
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -24,7 +25,10 @@ import java.util.Locale
  * older than a working week also say how many days old they are.
  */
 @Composable
-internal fun CurrencyRateNote(conversion: CurrencyConversion, today: LocalDate = LocalDate.now()) {
+internal fun CurrencyRateNote(
+    conversion: CurrencyConversion,
+    today: LocalDate = LocalPinnedNow.current?.atZone(ZoneId.systemDefault())?.toLocalDate() ?: LocalDate.now(),
+) {
     val locale = LocalConfiguration.current.locales[0] ?: Locale.getDefault()
     val date = rateDateLabel(conversion.rateDate, today, locale)
     val staleDays = staleRateDays(conversion.rateDate, today)
