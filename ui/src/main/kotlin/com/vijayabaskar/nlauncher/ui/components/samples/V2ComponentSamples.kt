@@ -1,4 +1,4 @@
-package com.vijayabaskar.nlauncher.v2
+package com.vijayabaskar.nlauncher.ui.components.samples
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -14,7 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.theme.ThemeMode
-import com.vijayabaskar.nlauncher.settings.ThemeSettings
+import com.vijayabaskar.nlauncher.theme.ThemeSpec
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Surface
@@ -55,7 +55,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2Switch
 /** Fixture covering the launcher components that are not on the component sheet. */
 @Composable
 fun V2LauncherComponentsSample() {
-    NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+    NLauncherTheme(ThemeSpec(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
         val colors = LauncherTheme.colors
         Column(
             modifier = Modifier.fillMaxSize().background(colors.bg).padding(16.dp),
@@ -156,7 +156,7 @@ fun V2LauncherComponentsSample() {
 /** Fixture covering the home tiles: brief, folder tiles 2x2 and 1x1, focus, battery, app circles. */
 @Composable
 fun V2HomeTilesSample() {
-    NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+    NLauncherTheme(ThemeSpec(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
         val colors = LauncherTheme.colors
         val folderApps: List<@Composable (androidx.compose.ui.graphics.Color) -> Unit> = listOf(
             { tint -> V2Icon(V2Glyphs.Mail, 17.dp, tint) },
@@ -214,7 +214,7 @@ fun V2HomeTilesSample() {
 /** Fixture covering the page components: title, group card, segmented controls, dot slider. */
 @Composable
 fun V2PageComponentsSample() {
-    NLauncherTheme(ThemeSettings(mode = ThemeMode.Light), surface = V2Surface.Page) {
+    NLauncherTheme(ThemeSpec(mode = ThemeMode.Light), surface = V2Surface.Page) {
         val colors = LauncherTheme.colors
         Column(
             modifier = Modifier.fillMaxSize().background(colors.bg).padding(top = 8.dp, start = 16.dp, end = 16.dp),
@@ -287,7 +287,7 @@ fun V2PageComponentsSample() {
 
 @Composable
 fun V2AZRailSample() {
-    NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+    NLauncherTheme(ThemeSpec(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
         androidx.compose.foundation.layout.Box(
             Modifier.fillMaxSize().background(LauncherTheme.colors.bg).padding(40.dp),
         ) {

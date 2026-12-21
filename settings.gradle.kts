@@ -19,3 +19,4 @@ rootProject.name = "nlauncher"
 include(":app")
 include(":sdk")
 include(":ui")
+include(":ui:catalog")

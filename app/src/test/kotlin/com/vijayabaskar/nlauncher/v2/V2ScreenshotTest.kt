@@ -1,5 +1,10 @@
 package com.vijayabaskar.nlauncher.v2
 
+import com.vijayabaskar.nlauncher.ui.components.samples.V2AZRailSample
+import com.vijayabaskar.nlauncher.ui.components.samples.V2ComponentSheet
+import com.vijayabaskar.nlauncher.ui.components.samples.V2HomeTilesSample
+import com.vijayabaskar.nlauncher.ui.components.samples.V2LauncherComponentsSample
+import com.vijayabaskar.nlauncher.ui.components.samples.V2PageComponentsSample
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText

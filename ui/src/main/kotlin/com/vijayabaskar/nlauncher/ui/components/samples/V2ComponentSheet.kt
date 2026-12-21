@@ -1,4 +1,4 @@
-package com.vijayabaskar.nlauncher.v2
+package com.vijayabaskar.nlauncher.ui.components.samples
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -15,7 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.theme.ThemeMode
-import com.vijayabaskar.nlauncher.settings.ThemeSettings
+import com.vijayabaskar.nlauncher.theme.ThemeSpec
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Surface
@@ -39,7 +39,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2Switch
 /** The Components v2 board at 1700 x 937, laid out at the node dump's coordinates. */
 @Composable
 fun V2ComponentSheet() {
-    NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Page) {
+    NLauncherTheme(ThemeSpec(mode = ThemeMode.Dark), surface = V2Surface.Page) {
         val colors = LauncherTheme.colors
         val typography = LauncherTheme.typography
         Box(Modifier.fillMaxSize().background(colors.bg)) {
