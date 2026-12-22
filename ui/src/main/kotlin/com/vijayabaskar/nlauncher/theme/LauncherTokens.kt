@@ -64,6 +64,11 @@ data class LauncherColors(
     val glassLine: Color,
     /** v2-scrim-glass: backdrop behind an overlay. */
     val scrimGlass: Color,
+    /**
+     * v2-search-veil: Search's ground over the blurred wallpaper. Dark mode keeps [scrimGlass]; light
+     * mode lays the light page grey nearly opaque, so dark section titles and labels read on any wallpaper.
+     */
+    val searchVeil: Color,
     /** v2-wallpaper-dim: laid over the wallpaper first. */
     val wallpaperDim: Color,
     /** Sample keyboard ground. */

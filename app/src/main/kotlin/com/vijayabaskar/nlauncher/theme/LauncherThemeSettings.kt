@@ -20,6 +20,13 @@ fun NLauncherHomeTheme(
     content: @Composable () -> Unit,
 ) = NLauncherHomeTheme(rememberThemeSpec(settings), wallpaperTone, content)
 
+/** [NLauncherSearchTheme] for the launcher's stored theme settings. */
+@Composable
+fun NLauncherSearchTheme(
+    settings: ThemeSettings,
+    content: @Composable () -> Unit,
+) = NLauncherSearchTheme(rememberThemeSpec(settings), content)
+
 /** [NLauncherTheme] for the launcher's stored theme settings. */
 @Composable
 fun NLauncherTheme(

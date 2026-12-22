@@ -150,12 +150,26 @@ fun NLauncherHomeTheme(
 }
 
 /**
+ * Search's theme. Like [NLauncherHomeTheme] it keeps the [V2Surface.Launcher] surface, so rows draw
+ * as glass over the blurred wallpaper, and follows the app theme: the light values in light mode,
+ * the dark ones in dark mode. Its veil is [LauncherColors.searchVeil].
+ */
+@Composable
+fun NLauncherSearchTheme(
+    spec: ThemeSpec,
+    content: @Composable () -> Unit,
+) {
+    ProvideLauncherTheme(spec, V2Surface.Launcher, isDarkAppearance(spec.mode, isSystemInDarkTheme()), content)
+}
+
+/**
  * Provides [LauncherTheme] and a matching Material colour scheme, so Material components placed
  * inside follow the same palette.
  *
  * [surface] chooses the v2 ground: a [V2Surface.Launcher] screen is always drawn with the dark
  * values whatever [ThemeSpec.mode] or the system theme says; a [V2Surface.Page] screen
- * follows them. The default is [V2Surface.Page].
+ * follows them. The default is [V2Surface.Page]. Home and Search, which follow the theme on the
+ * Launcher surface, use [NLauncherHomeTheme] and [NLauncherSearchTheme].
  */
 @Composable
 fun NLauncherTheme(

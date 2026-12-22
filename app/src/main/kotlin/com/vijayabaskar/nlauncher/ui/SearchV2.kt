@@ -183,7 +183,7 @@ internal fun SearchSurfaceV2(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.scrimGlass),
+            .background(colors.searchVeil),
     ) {
         V2BackdropLayer(state = backdrop, modifier = Modifier.fillMaxSize()) {
             Column(
@@ -301,7 +301,7 @@ internal fun AllAppsSurfaceV2(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.scrimGlass),
+            .background(colors.searchVeil),
     ) {
         V2BackdropLayer(state = backdrop, modifier = Modifier.fillMaxSize()) {
             Column(

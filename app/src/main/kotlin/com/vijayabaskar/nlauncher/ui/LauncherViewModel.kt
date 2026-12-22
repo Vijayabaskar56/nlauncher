@@ -686,6 +686,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         searchPanel = SearchPanel.Search
     }
 
+    /**
+     * Whether Home and Search draw in dark mode: the theme mode, or the system's for System. Themed
+     * icons take their colours from it, so the warm-up renders the same icons the screens ask for.
+     */
+    private val appearanceIsDark = MutableStateFlow(true)
+
+    fun setAppearanceDark(isDark: Boolean) {
+        appearanceIsDark.value = isDark
+    }
+
     /** Starts the search chain once, after Home's first frame. */
     fun warmSearch() = warmSearch(rowIconSizePx = 0, gridIconSizePx = 0)
 
@@ -706,19 +716,20 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             combine(
                 settings.filterNotNull(),
                 installedApps.filterNotNull(),
-            ) { currentSettings, installed -> currentSettings to installed }
+                appearanceIsDark,
+            ) { currentSettings, installed, isDark -> Triple(currentSettings, installed, isDark) }
                 // Relabelling and sorting every app runs off the main thread; settings change on
                 // every drag and Home edit, so this must not parse or sort on the UI thread.
                 .flowOn(Dispatchers.Default)
-                .collect { (currentSettings, installed) ->
+                .collect { (currentSettings, installed, isDark) ->
                     val theme = currentSettings.theme
                     val palette = resolvePalette(
                         context = context,
-                        paletteId = theme.paletteIdFor(isDark = true),
+                        paletteId = theme.paletteIdFor(isDark = isDark),
                         customPalettes = theme.customPalettes,
-                        isDark = true,
+                        isDark = isDark,
                     )
-                    val colors = resolveTokens(palette, theme, isDark = true, surface = V2Surface.Launcher).colors
+                    val colors = resolveTokens(palette, theme, isDark = isDark, surface = V2Surface.Launcher).colors
                     val iconStyle = IconStyle(
                         settings = currentSettings.icons,
                         themedBackgroundArgb = colors.backgroundSecondary.toArgb(),

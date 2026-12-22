@@ -5,7 +5,10 @@ import com.vijayabaskar.nlauncher.ui.components.samples.V2ComponentSheet
 import com.vijayabaskar.nlauncher.ui.components.samples.V2HomeTilesSample
 import com.vijayabaskar.nlauncher.ui.components.samples.V2LauncherComponentsSample
 import com.vijayabaskar.nlauncher.ui.components.samples.V2PageComponentsSample
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createComposeRule
+import com.vijayabaskar.nlauncher.theme.ThemeMode
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.hasImeAction
@@ -354,6 +357,36 @@ class V2ScreenshotTest {
             V2AZRailSample()
         }
     }
+    /** Search in the light theme, over [lightWallpaper] or the dark default. */
+    private fun lightSearch(screen: String, lightWallpaper: Boolean = false, content: @Composable () -> Unit) {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = screen,
+            wallpaper = true,
+            blurredWallpaper = true,
+            lightWallpaper = lightWallpaper,
+        ) {
+            CompositionLocalProvider(LocalFixtureThemeMode provides ThemeMode.Light, content = content)
+        }
+    }
+
+    @Test
+    fun searchEmptyProductionLightTheme() = lightSearch("search-empty-production-light-theme") { SearchEmptyProductionFixture() }
+
+    @Test
+    fun searchEmptyProductionLightThemeLightWallpaper() =
+        lightSearch("search-empty-production-light-theme", lightWallpaper = true) { SearchEmptyProductionFixture() }
+
+    @Test
+    fun searchResultsProductionLightTheme() = lightSearch("search-results-production-light-theme") { SearchResultsProductionFixture() }
+
+    @Test
+    fun searchResultsProductionLightThemeLightWallpaper() =
+        lightSearch("search-results-production-light-theme", lightWallpaper = true) { SearchResultsProductionFixture() }
+
+    @Test
+    fun searchCalculatorProductionLightTheme() = lightSearch("search-calculator-production-light-theme") { SearchCalculatorProductionFixture() }
+
     @Test
     fun searchEmptyProduction() {
         V2Screenshot.capture(
