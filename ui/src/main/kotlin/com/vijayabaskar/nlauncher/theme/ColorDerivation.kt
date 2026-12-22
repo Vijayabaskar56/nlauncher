@@ -174,6 +174,7 @@ internal fun deriveColors(
         glass2 = token("v2-glass-2"),
         glassLine = token("v2-glass-line"),
         scrimGlass = token("v2-scrim-glass"),
+        searchVeil = token("v2-search-veil"),
         wallpaperDim = token("v2-wallpaper-dim"),
         kbd = token("v2-kbd"),
         key = token("v2-key"),

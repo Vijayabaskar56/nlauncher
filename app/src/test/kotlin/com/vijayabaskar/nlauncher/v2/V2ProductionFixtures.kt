@@ -22,14 +22,12 @@ import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.commands.Calculation
 import com.vijayabaskar.nlauncher.commands.WebSearch
 import com.vijayabaskar.nlauncher.settings.AllAppsLayout
-import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.settingsearch.SettingCategory
 import com.vijayabaskar.nlauncher.settingsearch.SettingDestination
 import com.vijayabaskar.nlauncher.settingsearch.SettingTarget
-import com.vijayabaskar.nlauncher.theme.NLauncherTheme
-import com.vijayabaskar.nlauncher.theme.V2Surface
+import com.vijayabaskar.nlauncher.theme.NLauncherSearchTheme
 import com.vijayabaskar.nlauncher.ui.AddToHomeOutcome
 import com.vijayabaskar.nlauncher.ui.AllAppsScreenV2
 import com.vijayabaskar.nlauncher.ui.AppResult
@@ -93,9 +91,10 @@ private fun webSearch(terms: String) = CommandResult(
 
 private fun calc(expression: String, answer: String) = CommandResult(Calculation(expression, answer))
 
+/** Search's production theme, in [LocalFixtureThemeMode]: dark unless a test asks for light. */
 @Composable
 private fun LauncherTheme(content: @Composable () -> Unit) {
-    NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher, content = content)
+    NLauncherSearchTheme(ThemeSettings(mode = LocalFixtureThemeMode.current), content = content)
 }
 
 private fun productionApps(): ProductionApps = ProductionApps().apply {

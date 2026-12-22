@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.key
@@ -70,6 +71,7 @@ import com.vijayabaskar.nlauncher.settings.LauncherSettings
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherHomeTheme
+import com.vijayabaskar.nlauncher.theme.NLauncherSearchTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.SystemBarsEffect
@@ -189,6 +191,9 @@ class LauncherActivity : ComponentActivity() {
                     // The built-in widgets read the theme's icon style, so they are provided inside it.
                     CompositionLocalProvider(LocalBuiltinWidgets provides rememberBuiltinWidgets(viewModel, settings)) {
                     SystemBarsEffect()
+                    // The root theme is a Page, which follows the mode as Home and Search do.
+                    val appearanceIsDark = LauncherTheme.colors.isDark
+                    SideEffect { viewModel.setAppearanceDark(appearanceIsDark) }
                     val density = LocalDensity.current
                     val rowIconSizePx = with(density) { LauncherTheme.metrics.rowIconSize.roundToPx() }
                     val gridIconSizePx = with(density) { gridIconSizeDp(settings.home).dp.roundToPx() }
@@ -353,7 +358,7 @@ class LauncherActivity : ComponentActivity() {
                                     }
                                 },
                                 search = {
-                                    NLauncherTheme(settings.theme, surface = V2Surface.Launcher) {
+                                    NLauncherSearchTheme(settings.theme) {
                                         if (!viewModel.isSettingsOpen) {
                                             WallpaperBlurEffect(
                                                 radiusDp = searchBackdropBlurDp(settings.theme.wallpaperBlurDp),

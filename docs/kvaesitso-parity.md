@@ -119,7 +119,7 @@ move. Write our own code and draw our own assets.
 | Calculator | Yes | Have: `commands/Calculator.kt` | none | - | |
 | Unit converter | Yes, many dimensions | Have: `commands/UnitConversion.kt` | none | - | Already covers length, mass, temperature, volume, area, speed, time, data, energy. |
 | Currency conversion | Yes, daily ECB rates | Missing | `INTERNET`; ECB daily rates feed (no key), cached | P0 | Cache rates on disk; convert offline from the last fetch. |
-| Places / locations | Yes, OpenStreetMap Overpass, map preview | Have: `online/places/` (Overpass, no map preview) | `INTERNET`, `ACCESS_COARSE_LOCATION`/`FINE`; Overpass API, map tiles | P1 | Results near the user; open in a maps app with a `geo:` URI. |
+| Places / locations | Yes, OpenStreetMap Overpass, map preview | Removed 2026-12-22 (Overpass fair use; see the status section) | `INTERNET`, `ACCESS_COARSE_LOCATION`/`FINE`; Overpass API, map tiles | P1 | Results near the user; open in a maps app with a `geo:` URI. |
 | Settings pages | No | Have: `settingsearch/` | `Settings.ACTION_*` intents | - | NLauncher-only. |
 | Plugin providers (files, contacts, calendar, places, weather) | Yes, plugin SDK | Missing | Exported `ContentProvider` contract and a permission | P3 | A public API other apps must implement; large surface. |
 
@@ -311,11 +311,12 @@ first, as `AGENTS.md` asks.
 10. **Clock, notes and widget panel (P1, 3 workers).** Clock faces and parts in a new
     `ui/home/clock/` package replacing `ui/home/HomeClock.kt`. Notes in a new `notes/` package and
     `ui/home/builtin/NotesWidget.kt`. Widget panel in a new `ui/widgetpanel/` package.
-11. **Places (P1, 1 worker).** Overpass search near the user in `online/places/`.
+11. **Places (P1, 1 worker).** Overpass search near the user in `online/places/`. Built, then removed by
+    the owner on 2026-12-22.
 12. **Icon and appearance polish (P2, 2 workers).** Generated and forced themed icons, legacy
     icon modes and a live clock icon in `icons/`. Customise non-app results, suspended badges,
     hide system bars and a keyboard-open setting in `ui/`.
-13. **Out of scope until the owner decides (P3).** Cloud files, plugin SDK, Smartspacer,
+13. **Future, with the ecosystem SDK and plugins (P3, not part of parity).** Cloud files, plugin SDK, Smartspacer,
     Tasks.org, feed, Breezy Weather, OpenWeatherMap, text icons, more shapes and fonts, charging
     animation, wallpaper dim.
 
@@ -558,7 +559,7 @@ Phase 2 checks on the vijay emulator (`/tmp/nl-verify-p2/`): 13 of 14 checks pas
 - The custom wiki is a `wikipediaUrl` setting, blank for the device language's Wikipedia, edited in a dialog under the Wikipedia switch. It must be a plain `https` address; a bare host gets `https://`, and a wrong address is pointed out on Save, not while typing. A custom wiki is named by its host on the row.
 - The online results switch says what it sends: "Sends your search to Wikipedia, and a site address you type to that site". The currency feed sends nothing the user typed.
 - The search pill's Enter label is capped at 160 dp with an ellipsis, so a long site title no longer pushes the query and the Enter button out of the pill.
-- The Search overlay draws the same in light and dark for now (the light Home taste call above), so the online rows' light screenshots match the dark ones.
+- The Search overlay draws the same in light and dark for now (the light Home taste call above), so the online rows' light screenshots match the dark ones. Superseded 2026-12-22: Search follows the theme (see the status section).
 - The currency e2e test turns online results on through Settings and fetches the real ECB feed; it skips itself when the emulator has no validated internet. Seeding rates through a debug-only path would mean writing the disk cache's binary format from adb, which is not worth it for one test.
 ### Home chrome and clock (Nothing family)
 
@@ -566,8 +567,8 @@ Phase 2 checks on the vijay emulator (`/tmp/nl-verify-p2/`): 13 of 14 checks pas
   menus, the edit bar and the Undo pill) and the ink on them follow the app theme through
   `NLauncherHomeTheme`: white with dark glyphs in light mode, today's dark glass in dark mode.
   Ink drawn straight on the wallpaper (the clock, labels, page dots, edit frames, drop previews)
-  follows the wallpaper through `LauncherTheme.homeInk`. Search keeps the always-dark Launcher
-  surface.
+  follows the wallpaper through `LauncherTheme.homeInk`. Search follows the app theme through
+  `NLauncherSearchTheme`, on the Launcher surface.
 - The wallpaper's tone comes from `WallpaperColors`: the system's `HINT_SUPPORTS_DARK_TEXT` or
   `HINT_SUPPORTS_DARK_THEME` verdict on Android 12 and later; with neither, the primary colour's
   luminance above 0.3; with no colours, dark. While Home shows, the status and navigation bar
@@ -843,7 +844,7 @@ Open:
 - Still over budget: the first-letter frame (browse list swapped for matches) and the clear frame (browse
   list composed again, 25–38 ms), plus results frames of 7–13 ms.
 - ContentCapture (Compose semantics sync) costs about 2 ms per frame. It stays on, because opting out hides launcher
-  content from system features. This is the owner's call.
+  content from system features. Decided 2026-12-22: the owner turned it off (see the status section).
 ### Filters and search layout (Batch 8)
 
 - `search/Filters.kt` (plain Kotlin) holds ten kinds (`ResultFilter`): apps, shortcuts, contacts, events,
@@ -897,7 +898,7 @@ Open:
   Feel is judged on the owner's phone with gfxinfo, recordings and screenshots. Rules are covered by JVM tests.
 - The currency test depends on the live ECB feed, so a failure there means "network", not a regression.
 - Owner: skip Batch 10's remaining widget work, the Notes widget and widgets on the Search page (Kvaesitso frame 16).
-  It moves to the known gaps.
+  On 2026-12-22 the owner dropped it altogether.
 ### Places (Batch 11)
 
 - Source: the public Overpass API (`overpass-api.de`), not Nominatim. Nominatim's usage policy forbids
@@ -986,10 +987,10 @@ Open:
 
 ## Status for the owner's review (paused)
 
-Paused at the owner's request after the last four workers finished. Branch `t3/kvaesitso-parity`, head after this
-commit; nothing pushed or merged to `main`.
+Paused at the owner's request after the last four workers finished. The parity work is merged into `main`
+(as of 2026-12-22).
 
-- Done: Phase 2 bug fixes; Batches 1–9, 11 and 12; theme retune; Home redesign and two polish rounds; Search lazy lists,
+- Done: Phase 2 bug fixes; Batches 1–9 and 12 (Batch 11, Places, was built and later removed); theme retune; Home redesign and two polish rounds; Search lazy lists,
   ranking, blur and two performance rounds.
 - Last checks: the gate passes. In the final smoke run, 4 Home tests failed on e2e engine errors ("Invalid daemon response",
   "helper could not launch"); the app itself launched and drew Home correctly on the same emulator. The full suite has
@@ -997,9 +998,14 @@ commit; nothing pushed or merged to `main`.
 - Open:
   - Typing is still over budget at 120 Hz (compiled: 19–29% janky frames).
   - The currency answer can sit half below the fold when the rates arrive late.
-  - Search is always drawn dark.
-  - The "Private app" badge is unchecked and needs the private space unlocked.
-- Skipped by the owner: further widget work (Notes widget, widgets on the Search page). Out of scope (P3): see Batch 13.
+- Done 2026-12-22: Search follows the app theme. `NLauncherSearchTheme` keeps the Launcher surface (glass rows over
+  the blurred wallpaper) in light or dark. In light mode a near-opaque light veil (`v2-search-veil`) sits over the
+  wallpaper so section titles read on any wallpaper; dark mode is unchanged. Themed icons warm up in the matching mode.
+- Checked: the "Private app" badge, by the owner on a phone with the private space unlocked (2026-12-22).
+- Dropped by the owner (2026-12-22): Batch 10's remaining widget work (Notes widget, widgets on the Search page).
+  It is not planned.
+- Future: Batch 13 (cloud files, plugin SDK, Smartspacer and the rest) waits for the ecosystem SDK and plugin
+  work in [ECOSYSTEM.md](ECOSYSTEM.md); it is not part of parity.
 - ContentCapture is off since 2026-12-22, by the owner's choice (`LauncherApplication`), to win back about 2 ms per frame.
 - Places search (Batch 11) was removed on 2026-12-22, because the public Overpass server discourages app
   use. Saved place favourites and tags survive as unreadable keys. To bring it back, start from the commit
