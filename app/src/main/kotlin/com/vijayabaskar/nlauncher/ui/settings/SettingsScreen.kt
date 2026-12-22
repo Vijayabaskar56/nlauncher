@@ -10,10 +10,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,10 +22,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.withProfileInSearch
+import com.vijayabaskar.nlauncher.backup.BackupMessage
 import com.vijayabaskar.nlauncher.backup.BackupUi
 import com.vijayabaskar.nlauncher.icons.IconPack
 import com.vijayabaskar.nlauncher.settings.CustomPalette
@@ -51,6 +49,8 @@ import com.vijayabaskar.nlauncher.settings.setCustomPaletteColor
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.SystemBarsEffect
+import com.vijayabaskar.nlauncher.ui.components.V2HapticType
+import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
 import kotlinx.coroutines.launch
 
 private enum class SettingsPage {
@@ -220,23 +220,25 @@ fun SettingsScreen(
     LaunchedEffect(atRoot) { onAtRootChanged(atRoot) }
     BackHandler(enabled = !atRoot, onBack = ::goUp)
 
-    val snackbarHostState = remember { SnackbarHostState() }
+    val messages = remember { SettingsMessages() }
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboard.current
     val context = LocalContext.current
     val resources = LocalResources.current
+    val haptic = LocalHapticFeedback.current
     val colors = LauncherTheme.colors
-
-    fun showMessage(message: String) {
-        scope.launch {
-            snackbarHostState.currentSnackbarData?.dismiss()
-            snackbarHostState.showSnackbar(message)
-        }
-    }
 
     LaunchedEffect(backup.message) {
         val message = backup.message ?: return@LaunchedEffect
-        showMessage(backupMessageText(resources, message))
+        messages.show(
+            text = backupMessageText(resources, message),
+            // Not for a restore that leaves the user something to do.
+            success = when (message) {
+                is BackupMessage.Saved -> true
+                is BackupMessage.Restored -> message.widgetsToAddAgain == 0 && message.widgetsNotInstalled == 0
+                else -> false
+            },
+        )
         backup.onMessageShown()
     }
 
@@ -250,18 +252,19 @@ fun SettingsScreen(
                 .orEmpty()
             val imported = PaletteSharing.import(clipText, newId = newCustomPaletteId())
             if (imported == null) {
-                showMessage(resources.getString(R.string.settings_import_palette_invalid))
+                haptic.performV2Haptic(V2HapticType.Reject)
+                messages.show(resources.getString(R.string.settings_import_palette_invalid))
                 return@launch
             }
             changeTheme { theme -> theme.addCustomPalette(imported) }
-            showMessage(resources.getString(R.string.settings_import_palette_done, imported.name))
+            messages.show(resources.getString(R.string.settings_import_palette_done, imported.name))
         }
     }
 
     fun sharePalette(palette: CustomPalette) {
         scope.launch {
             clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(resources.getString(R.string.settings_palette_clip_label), PaletteSharing.export(palette))))
-            showMessage(resources.getString(R.string.settings_palette_editor_copied))
+            messages.show(resources.getString(R.string.settings_palette_editor_copied), success = true)
         }
     }
 
@@ -290,29 +293,19 @@ fun SettingsScreen(
         containerColor = colors.bg,
         contentColor = colors.text,
         contentWindowInsets = WindowInsets.safeDrawing,
-        snackbarHost = {
-            SnackbarHost(hostState = snackbarHostState) { data ->
-                Snackbar(
-                    containerColor = colors.text,
-                    contentColor = colors.bg,
-                    shape = LauncherTheme.shapes.row,
-                ) {
-                    Text(text = data.visuals.message, style = LauncherTheme.typography.body)
-                }
-            }
-        },
     ) { innerPadding ->
         val pageModifier = Modifier
             .padding(innerPadding)
             .consumeWindowInsets(innerPadding)
             .imePadding()
+        SettingsMessageHost(messages = messages, modifier = pageModifier.fillMaxSize()) {
         SettingsPageHost(
             page = page,
             state = pageTarget,
             pages = SettingsPage.entries,
             depthOf = { it.depth },
             label = "settingsPage",
-            modifier = pageModifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize(),
         ) { target ->
         when (target.page) {
             SettingsPage.Main -> SettingsMainPage(
@@ -376,8 +369,8 @@ fun SettingsScreen(
                     onSettingsChange = onSettingsChange,
                     onClearUsageHistory = onClearUsageHistory,
                     onOpenQuickActions = { isQuickActionsOpen = true },
+                    searchTile = { SearchTileSection() },
                 )
-                SearchTileSection()
             }
             SettingsPage.QuickActions -> SettingsSectionPage(
                 title = stringResource(R.string.settings_quick_actions_title),
@@ -476,6 +469,7 @@ fun SettingsScreen(
             ) {
                 HiddenAppsPage(hiddenApps = hiddenApps, modifier = Modifier.weight(1f))
             }
+        }
         }
         }
     }

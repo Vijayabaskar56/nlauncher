@@ -216,9 +216,10 @@ internal fun ColorEditorPage(
     onColorChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val initialArgb = palette.colors.colorFor(role)
+    // Every change is saved as it is made, so this is the way back to the colour the page opened with.
+    val initialArgb = rememberSaveable(palette.id, role) { palette.colors.colorFor(role) }
     // Hue lives here rather than being re-derived from RGB, which would snap it to 0 at zero saturation.
-    var hsv by remember(palette.id, role) { mutableStateOf(argbToHsv(initialArgb)) }
+    var hsv by remember(palette.id, role) { mutableStateOf(argbToHsv(palette.colors.colorFor(role))) }
     var hexText by rememberSaveable(palette.id, role) { mutableStateOf(formatHexColor(initialArgb)) }
     val workingArgb = hsvToArgb(hsv)
     val previewColors = remember(palette.colors, role, workingArgb) {
@@ -235,6 +236,15 @@ internal fun ColorEditorPage(
         verticalArrangement = Arrangement.spacedBy(V2Spacing.pageGroupGap),
     ) {
         PalettePreviewPanel(colors = previewColors)
+        BeforeAndNowSwatch(
+            before = initialArgb,
+            now = workingArgb,
+            onGoBack = {
+                hsv = argbToHsv(initialArgb)
+                hexText = formatHexColor(initialArgb)
+                onColorChange(initialArgb)
+            },
+        )
         ColorPickerControls(
             hsv = hsv,
             hexText = hexText,

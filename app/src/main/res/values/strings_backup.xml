@@ -3,7 +3,7 @@
     <!-- Backup and restore -->
     <string name="settings_section_backup">Backup</string>
     <string name="backup_save">Save to a file</string>
-    <string name="backup_save_description">Theme, icons, app changes, favourites, tags, hidden apps, home screen, gestures and search engine</string>
+    <string name="backup_save_description">Theme, favourites, tags, hidden apps, Home layout, gestures and search</string>
     <string name="backup_restore">Restore from a file</string>
     <string name="backup_restore_description">Replaces these settings with a saved copy</string>
     <string name="backup_not_saved_note">Not saved: usage history, notification access and the lock screen service.</string>
@@ -62,20 +62,20 @@
         <item quantity="other">%1$d home tiles</item>
     </plurals>
 
-    <!-- Snackbar messages -->
+    <!-- Shown on the message pill, which holds two short lines. -->
     <string name="backup_saved">Saved %1$s</string>
     <string name="backup_save_failed">Could not save the backup</string>
     <string name="backup_refused_not_a_backup">That file is not a launcher backup</string>
-    <string name="backup_refused_newer_format">That backup is from a newer version of the launcher. Update the launcher, then try again.</string>
+    <string name="backup_refused_newer_format">That backup is from a newer launcher. Update this one, then try again</string>
     <string name="backup_refused_too_large">That file is too large to be a launcher backup</string>
     <string name="backup_read_failed">That file could not be read</string>
     <string name="backup_restored">Settings restored</string>
     <plurals name="backup_restored_widgets_add_again">
-        <item quantity="one">%1$d widget needs adding again under Widgets.</item>
-        <item quantity="other">%1$d widgets need adding again under Widgets.</item>
+        <item quantity="one">Add %1$d widget again</item>
+        <item quantity="other">Add %1$d widgets again</item>
     </plurals>
     <plurals name="backup_restored_widgets_not_installed">
-        <item quantity="one">%1$d widget is not on this phone.</item>
-        <item quantity="other">%1$d widgets are not on this phone.</item>
+        <item quantity="one">%1$d widget is not on this phone</item>
+        <item quantity="other">%1$d widgets are not on this phone</item>
     </plurals>
 </resources>

@@ -51,7 +51,6 @@ internal fun SettingsDetailPage(
                 top = V2Spacing.pageTopPadding,
             ),
         )
-        SettingsTitleGap()
         content()
     }
 }
@@ -76,7 +75,7 @@ internal fun SettingsAboutPage(
     ) {
         SettingsSection(title = stringResource(R.string.settings_title_about), showTitle = false) {
             V2SettingsRow(
-                title = stringResource(R.string.settings_title_about),
+                title = stringResource(R.string.settings_about_version),
                 subtitle = stringResource(R.string.app_name),
                 trailing = V2SettingsTrailing.ValueOnly,
                 value = versionLabel,
