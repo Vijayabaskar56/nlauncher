@@ -34,7 +34,6 @@
     <string name="home_add_to_home">Add to Home</string>
     <string name="home_folder_default">Folder</string>
     <string name="home_folder_rename">Rename folder</string>
-    <string name="home_folder_rename_short">Rename</string>
     <string name="home_folder_done">Done</string>
     <string name="home_folder_remove_member">Remove from folder</string>
     <string name="home_widget_placeholder">Widget</string>

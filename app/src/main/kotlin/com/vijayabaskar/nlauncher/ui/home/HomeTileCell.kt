@@ -46,6 +46,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.LocalPinnableContainer
 import androidx.compose.ui.layout.PinnableContainer
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -194,6 +195,8 @@ internal fun HomeTileCell(
     onRemove: (() -> Unit)? = null,
     onCard: Boolean = false,
     onBounds: (Rect) -> Unit = {},
+    // Where the icon is in the window, told just before a tap opens what it stands for.
+    onOpenFrom: (Rect) -> Unit = {},
     dragState: HomeDragState? = null,
 ) {
     val folderDefault = stringResource(R.string.home_folder_default)
@@ -210,8 +213,16 @@ internal fun HomeTileCell(
         is HomeTileView.App -> { { app?.let(onLaunch) ?: pinnedShortcut?.let(homeShortcuts.launch) } }
         is HomeTileView.Folder -> { { onOpenFolder(view.folder) } }
     }
-    val clickAction: () -> Unit = if (editing) ({ onSelect?.invoke() }) else launchClick
     val coordinates = remember { ItemCoordinates() }
+    val iconCoordinates = remember { ItemCoordinates() }
+    val clickAction: () -> Unit = {
+        if (editing) {
+            onSelect?.invoke()
+        } else {
+            iconCoordinates.value?.takeIf { icon -> icon.isAttached }?.let { icon -> onOpenFrom(icon.itemPlace().bounds) }
+            launchClick()
+        }
+    }
     val tileActions = gestureHandlers.actionsFor(view.tile, view.key)
     val removeLabel = stringResource(if (onCard) R.string.home_folder_remove_member else R.string.home_drag_remove)
     val appInfoLabel = stringResource(R.string.home_drag_app_info)
@@ -373,6 +384,7 @@ internal fun HomeTileCell(
             onCard = onCard,
             modifier = Modifier.graphicsLayer { alpha = if (held) 0f else 1f },
             iconModifier = Modifier
+                .onPlaced { icon -> iconCoordinates.value = icon }
                 .folderPlate { folderIntent.value }
                 .indication(interactions, V2FocusRing(view.iconShape())),
         ) {

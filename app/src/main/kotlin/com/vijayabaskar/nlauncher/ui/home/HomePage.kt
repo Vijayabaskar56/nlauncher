@@ -89,6 +89,7 @@ internal fun HomePage(
     onRemoveTile: (HomeItemKey) -> Unit = {},
     dragState: HomeDragState? = null,
     onTileBounds: (HomeItemKey, Rect) -> Unit = { _, _ -> },
+    onOpenFrom: (HomeItemKey, Rect) -> Unit = { _, _ -> },
     itemMotions: HomeItemMotions? = null,
 ) {
     val columns = home.layout.columns
@@ -167,6 +168,7 @@ internal fun HomePage(
                         onSelect = { onSelectTile(view.key) },
                         onRemove = { onRemoveTile(view.key) },
                         onBounds = { rect -> onTileBounds(view.key, rect) },
+                        onOpenFrom = { rect -> onOpenFrom(view.key, rect) },
                         dragState = dragState,
                         modifier = Modifier.itemMotion(itemMotions, view.key),
                     )

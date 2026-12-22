@@ -45,9 +45,14 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.vijayabaskar.nlauncher.apps.AppSystemFlags
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.settings.GestureAction
@@ -101,6 +106,9 @@ class HomeDragTest {
     private var changes = 0
     private lateinit var inputMode: InputModeManager
     private lateinit var back: OnBackPressedDispatcher
+    private val owner = object : LifecycleOwner {
+        override val lifecycle = LifecycleRegistry(this).apply { currentState = Lifecycle.State.RESUMED }
+    }
     private val haptics = mutableListOf<HapticFeedbackType>()
     private val launched = mutableListOf<String>()
     private val uninstalled = mutableListOf<String>()
@@ -163,7 +171,7 @@ class HomeDragTest {
             NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
                 inputMode = LocalInputModeManager.current
                 back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
-                CompositionLocalProvider(LocalHapticFeedback provides feedback) {
+                CompositionLocalProvider(LocalHapticFeedback provides feedback, LocalLifecycleOwner provides owner) {
                     Box(Modifier.fillMaxSize().background(wallpaper))
                     if (shown) {
                         HomeScreen(
@@ -1151,6 +1159,72 @@ class HomeDragTest {
         moveTo(finger + Offset(0f, 80f))
         assertTrue("a long press still picks it up", replica() != null)
         release()
+    }
+
+    private fun cardShown(): Boolean = rule.onAllNodesWithTag("folder_card").fetchSemanticsNodes().isNotEmpty()
+
+    @Test
+    fun aFolderGrowsOutOfItsIconInOnePiece() {
+        showHome()
+        val icon = boundsOf("Tools").topCenter + Offset(0f, 30f)
+        tap(boundsOf("Tools").center)
+        frame()
+        frame()
+        val small = boundsOf("Mail")
+        assertTrue("it starts at the icon: $small from $icon", (small.center - icon).getDistance() < 60f)
+        step(600)
+        val open = boundsOf("Mail")
+        assertTrue(small.width < open.width / 2f)
+        assertEquals("the same shape all the way", open.width / open.height, small.width / small.height, 0.1f)
+    }
+
+    @Test
+    fun anAppOpenedFromAFolderLetsItsCardClose() {
+        showHome()
+        tap(boundsOf("Tools").center)
+        step(600)
+        val open = boundsOf("Notes")
+        tap(boundsOf("Mail").center)
+        assertEquals(listOf("Mail"), launched)
+        assertEquals(null, openFolder)
+        step(48)
+        assertTrue("on its way back", boundsOf("Notes").width < open.width - 2f)
+        tap(boundsOf("Notes").center)
+        assertEquals("a closing card opens nothing more", listOf("Mail"), launched)
+        step(V2Motion.folderCloseMs + 100L)
+        assertTrue("closed", !cardShown())
+    }
+
+    @Test
+    fun aFolderStillClosingWhenItsAppCoversHomeIsGoneOnReturn() {
+        showHome()
+        tap(boundsOf("Tools").center)
+        step(600)
+        tap(boundsOf("Mail").center)
+        frame()
+        assertTrue(cardShown())
+        rule.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.CREATED }
+        frame()
+        assertTrue(!cardShown())
+        rule.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
+        tap(boundsOf("Tools").center)
+        step(600)
+        assertTrue("and opens again", cardShown())
+    }
+
+    @Test
+    fun aFolderIsRenamedFromItsTitle() {
+        showHome()
+        tap(boundsOf("Tools").center)
+        step(600)
+        rule.onNodeWithText("Rename").assertDoesNotExist()
+        rule.onNodeWithText("Tools").performClick()
+        step(600)
+        rule.onNodeWithContentDescription("Rename folder").performTextReplacement("Work")
+        frame()
+        rule.onNodeWithText("Done").performClick()
+        step(600)
+        assertEquals("Work", home.tiles.orEmpty().firstNotNullOf { placed -> placed.folder }.title)
     }
 
     private fun startResize() {

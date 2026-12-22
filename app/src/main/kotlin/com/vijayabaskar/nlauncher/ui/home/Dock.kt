@@ -61,6 +61,7 @@ internal fun Dock(
     onSelectTile: (HomeItemKey) -> Unit = {},
     onRemoveTile: (HomeItemKey) -> Unit = {},
     onTileBounds: (HomeItemKey, Rect) -> Unit = { _, _ -> },
+    onOpenFrom: (HomeItemKey, Rect) -> Unit = { _, _ -> },
     dragState: HomeDragState? = null,
     itemMotions: HomeItemMotions? = null,
 ) {
@@ -118,6 +119,7 @@ internal fun Dock(
                                         onSelect = { onSelectTile(view.key) },
                                         onRemove = { onRemoveTile(view.key) },
                                         onBounds = { rect -> onTileBounds(view.key, rect) },
+                                        onOpenFrom = { rect -> onOpenFrom(view.key, rect) },
                                         dragState = dragState,
                                         modifier = Modifier.itemMotion(itemMotions, view.key),
                                     )

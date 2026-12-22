@@ -74,28 +74,47 @@ internal class FolderMotionState {
 @Composable
 internal fun rememberFolderMotionState(): FolderMotionState = remember { FolderMotionState() }
 
-/** The graphics-layer transform that grows a folder card from its tile bounds to its final rect. */
+/**
+ * The graphics-layer transform, about the card's top-left corner, that grows a folder card out of its
+ * icon. One scale for both axes: the header and the icons keep their shape at every size.
+ */
 internal data class FolderCardTransform(
-    val scaleX: Float,
-    val scaleY: Float,
+    val scale: Float,
     val translationX: Float,
     val translationY: Float,
     val alpha: Float,
 )
 
+/**
+ * Starts as wide as [origin], the folder's icon, and centred on it; ends at [final], the open card.
+ * With no icon to come from the card is simply there; not laid out yet, it stays unseen, so it never
+ * flashes at full size before it starts to grow.
+ */
 internal fun folderCardTransform(origin: Rect?, final: Rect?, progress: Float): FolderCardTransform {
-    if (origin == null || final == null || final.width <= 0f || final.height <= 0f) {
-        return FolderCardTransform(1f, 1f, 0f, 0f, 1f)
-    }
+    if (origin == null) return FolderCardTransform(1f, 0f, 0f, 1f)
+    if (final == null || final.width <= 0f || final.height <= 0f) return FolderCardTransform(1f, 0f, 0f, 0f)
     val remaining = (1f - progress).coerceIn(0f, 1f)
+    val closedScale = origin.width / final.width
+    val closedLeft = origin.center.x - final.width * closedScale / 2f
+    val closedTop = origin.center.y - final.height * closedScale / 2f
     return FolderCardTransform(
-        scaleX = 1f + (origin.width / final.width - 1f) * remaining,
-        scaleY = 1f + (origin.height / final.height - 1f) * remaining,
-        translationX = (origin.left - final.left) * remaining,
-        translationY = (origin.top - final.top) * remaining,
+        scale = 1f + (closedScale - 1f) * remaining,
+        translationX = (closedLeft - final.left) * remaining,
+        translationY = (closedTop - final.top) * remaining,
         alpha = (progress * V2Motion.folderAlphaRamp).coerceIn(0f, 1f),
     )
 }
+
+/** How far the folder has opened by [V2Motion.menuFadeInMs]. */
+private val FolderContentShownBy =
+    V2Motion.folderEasing.transform(V2Motion.menuFadeInMs.toFloat() / V2Motion.folderOpenMs)
+
+/**
+ * How much of the folder's title and apps shows at [progress]: all of it within
+ * [V2Motion.menuFadeInMs] of opening, long before the card stops growing. Taken from the card's own
+ * progress, so a close, or a tap that turns the opening round, takes them away again.
+ */
+internal fun folderContentAlpha(progress: Float): Float = (progress / FolderContentShownBy).coerceIn(0f, 1f)
 
 /** Progress of edit mode's page scale and chrome fade; springs and is interruptible. */
 @Stable

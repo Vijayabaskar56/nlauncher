@@ -296,26 +296,33 @@ class HomeMotionTest {
     }
 
     @Test
-    fun folderCardTransformStartsAtTheTileBoundsAndEndsAtTheCard() {
-        val origin = Rect(10f, 20f, 70f, 90f)
+    fun aFolderCardStartsAsWideAsItsIconAndCentredOnIt() {
+        val icon = Rect(10f, 20f, 70f, 80f)
         val card = Rect(16f, 400f, 396f, 800f)
 
-        val closed = folderCardTransform(origin, card, 0f)
-        assertEquals(origin.left, card.left + closed.translationX, 0.01f)
-        assertEquals(origin.top, card.top + closed.translationY, 0.01f)
-        assertEquals(origin.width, card.width * closed.scaleX, 0.01f)
-        assertEquals(origin.height, card.height * closed.scaleY, 0.01f)
+        val closed = folderCardTransform(icon, card, 0f)
+        assertEquals(icon.width, card.width * closed.scale, 0.01f)
+        assertEquals(icon.center.x, card.left + closed.translationX + card.width * closed.scale / 2f, 0.01f)
+        assertEquals(icon.center.y, card.top + closed.translationY + card.height * closed.scale / 2f, 0.01f)
 
-        val half = folderCardTransform(origin, card, 0.5f)
-        assertTrue(half.scaleX > closed.scaleX && half.scaleX < 1f)
+        val half = folderCardTransform(icon, card, 0.5f)
+        assertTrue(half.scale > closed.scale && half.scale < 1f)
         assertTrue(half.translationX > closed.translationX && half.translationX < 0f)
 
-        val open = folderCardTransform(origin, card, 1f)
-        assertEquals(1f, open.scaleX, 0.0001f)
-        assertEquals(1f, open.scaleY, 0.0001f)
+        val open = folderCardTransform(icon, card, 1f)
+        assertEquals(1f, open.scale, 0.0001f)
         assertEquals(0f, open.translationX, 0.0001f)
         assertEquals(0f, open.translationY, 0.0001f)
         assertEquals(1f, open.alpha, 0.0001f)
+    }
+
+    @Test
+    fun aFoldersContentIsAllThereBeforeItsCardStopsGrowing() {
+        fun shownAfter(ms: Int) = folderContentAlpha(V2Motion.folderEasing.transform(ms / V2Motion.folderOpenMs.toFloat()))
+        assertEquals(0f, shownAfter(0), 0f)
+        assertTrue("fading in", shownAfter(20) in 0.1f..0.9f)
+        assertEquals(1f, shownAfter(V2Motion.menuFadeInMs), 0.001f)
+        assertEquals(1f, folderContentAlpha(1f), 0f)
     }
 
     private fun showHome(

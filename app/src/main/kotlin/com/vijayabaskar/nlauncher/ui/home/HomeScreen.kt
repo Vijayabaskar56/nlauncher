@@ -8,8 +8,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -115,6 +113,7 @@ import com.vijayabaskar.nlauncher.widgets.WidgetLog
 import com.vijayabaskar.nlauncher.widgets.describeCells
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -255,6 +254,9 @@ fun HomeScreen(
     val homeBackdrop = rememberV2BackdropState()
     val editMotion = rememberEditMotionState()
     val tileBounds = remember { HashMap<HomeItemKey, Rect>() }
+    // Where each icon was when it was last tapped: what its folder or its app grows out of.
+    val openedFrom = remember { HashMap<HomeItemKey, Rect>() }
+    val rememberOpenedFrom: (HomeItemKey, Rect) -> Unit = remember { { key, icon -> openedFrom[key] = icon } }
     val rootOrigin = remember { mutableStateOf(Offset.Zero) }
     // Where the page dots' band starts, in this surface's pixels: the message pill sits over it.
     val indicatorTop = remember { mutableFloatStateOf(Float.NaN) }
@@ -502,6 +504,15 @@ fun HomeScreen(
         if (dragState.folderDragId == null && openFolderId == null && renderedFolderId != null) {
             folderMotion.snapTo(0f)
             renderedFolderId = null
+        }
+    }
+
+    // An app opened from the folder can cover Home before the card has closed, and frames stop with
+    // it. The rest of the close happens out of sight, or it would play when Home comes back.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        if (openFolderId == null && renderedFolderId != null && dragState.folderDragId == null) {
+            renderedFolderId = null
+            scope.launch { folderMotion.snapTo(0f) }
         }
     }
 
@@ -1281,6 +1292,7 @@ fun HomeScreen(
                                 onRemoveTile = { key -> removeKey(key) },
                                 dragState = dragState,
                                 onTileBounds = { key, rect -> tileBounds[key] = rect },
+                                onOpenFrom = rememberOpenedFrom,
                                 itemMotions = itemMotions,
                             )
                         }
@@ -1370,6 +1382,7 @@ fun HomeScreen(
                             onOpenFolder(folder.id)
                         },
                         onTileBounds = { key, rect -> tileBounds[key] = rect },
+                        onOpenFrom = rememberOpenedFrom,
                         dragState = dragState,
                         itemMotions = itemMotions,
                     )
@@ -1441,25 +1454,6 @@ fun HomeScreen(
             }
 
             CompositionLocalProvider(LocalV2Backdrop provides homeBackdrop) {
-                AnimatedVisibility(
-                    visible = openFolderId != null,
-                    enter = if (animationsDisabled) {
-                        EnterTransition.None
-                    } else {
-                        fadeIn(tween(V2Motion.folderOpenMs, easing = V2Motion.folderEasing))
-                    },
-                    exit = if (closeFolderInstantly || animationsDisabled) {
-                        ExitTransition.None
-                    } else {
-                        fadeOut(tween(V2Motion.folderCloseMs, easing = V2Motion.folderEasing))
-                    },
-                ) {
-                    V2Scrim(
-                        modifier = Modifier.bleedIntoSystemBars(),
-                        onDismiss = { onOpenFolder(null) },
-                    )
-                }
-
                 // Fall back to openFolderId until the open effect records renderedFolderId, so the
                 // first composition that sees an open folder already has its contents and cannot close it.
                 val folderRenderId = renderedFolderId ?: openFolderId
@@ -1479,7 +1473,13 @@ fun HomeScreen(
                 }
                 if (renderedFolder != null) {
                     val hiddenForDrag = openFolderId == null && folderHiddenForDrag
-                    V2BackdropCover { if (hiddenForDrag) 0f else folderMotion.fraction }
+                    val covered = { if (hiddenForDrag) 0f else folderMotion.fraction }
+                    V2BackdropCover(covered)
+                    V2Scrim(
+                        modifier = Modifier.bleedIntoSystemBars(),
+                        onDismiss = if (openFolderId != null) ({ onOpenFolder(null) }) else null,
+                        alpha = covered,
+                    )
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -1495,10 +1495,13 @@ fun HomeScreen(
                             metrics = metrics,
                             showLabels = showLabels,
                             onLaunch = { app ->
-                                folderCloseInstantly = true
-                                onOpenFolder(null)
-                                onLaunch(app)
+                                // The card still shows while it closes; a second tap opens nothing more.
+                                if (currentOpenFolderId.value != null) {
+                                    onOpenFolder(null)
+                                    onLaunch(app)
+                                }
                             },
+                            onOpenFrom = rememberOpenedFrom,
                             onRename = { title ->
                                 onHomeChange { current -> HomeGrid.renamingFolder(current, renderedFolder.id, title) }
                             },
@@ -1517,7 +1520,7 @@ fun HomeScreen(
                             onCardBounds = { bounds -> folderBounds.value = bounds },
                             memberActionsFor = { _, key -> actionsForFolderMember(renderedFolder.id, key) },
                             motionProgress = { folderMotion.fraction },
-                            originBounds = tileBounds[HomeItemKey.Folder(renderedFolder.id)],
+                            originBounds = HomeItemKey.Folder(renderedFolder.id).let { key -> openedFrom[key] ?: tileBounds[key] },
                             backEnabled = backEnabled,
                             onDismiss = { onOpenFolder(null) },
                         )

@@ -11,7 +11,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,11 +21,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
@@ -45,7 +42,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -79,23 +75,23 @@ import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.glass
-import com.vijayabaskar.nlauncher.ui.components.V2Chip
+import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
+import com.vijayabaskar.nlauncher.ui.components.V2FocusRing
 import com.vijayabaskar.nlauncher.ui.components.V2GlassCard
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.V2IconButton
 import com.vijayabaskar.nlauncher.ui.components.V2PullDismissState
 import com.vijayabaskar.nlauncher.ui.components.v2PullToDismiss
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
-import com.vijayabaskar.nlauncher.ui.components.v2ListEnter
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
-import com.vijayabaskar.nlauncher.ui.selectionIndication
 
 private const val FOLDER_COLUMNS = 4
 
 /**
  * The open folder card: a glass card anchored near the bottom, at most 380 dp wide and scrolling
- * past 60% of the height. It holds the renameable serif title with the edit glyph, the app count,
- * a four-column grid of the folder's installed apps and the rename action chip.
+ * past 60% of the height. It holds the serif title, which its pencil renames, the app count and a
+ * four-column grid of the folder's installed apps. It grows out of [originBounds], the folder's icon.
  *
  * With [onDismiss], a close button sits in the header and a pull down started anywhere on the
  * card (its grid hands over once scrolled to the top) follows the finger and closes the folder.
@@ -121,6 +117,7 @@ internal fun FolderCard(
     itemMotions: HomeItemMotions? = null,
     memberActionsFor: (HomeTile, HomeItemKey) -> HomeTileActions = { _, _ -> HomeTileActions() },
     modifier: Modifier = Modifier,
+    onOpenFrom: (HomeItemKey, Rect) -> Unit = { _, _ -> },
     motionProgress: () -> Float = { 1f },
     originBounds: Rect? = null,
     backEnabled: Boolean = true,
@@ -205,24 +202,13 @@ internal fun FolderCard(
                 modifier = Modifier
                     .testTag("folder_card")
                     .graphicsLayer {
-                        val origin = originBounds
-                        val final = cardBounds.value
-                        if (origin == null || final == null || final.width <= 0f || final.height <= 0f) {
-                            scaleX = 1f
-                            scaleY = 1f
-                            translationX = 0f
-                            translationY = pull.offsetPx
-                            alpha = 1f
-                        } else {
-                            val progress = motionProgress()
-                            val remaining = (1f - progress).coerceIn(0f, 1f)
-                            scaleX = 1f + (origin.width / final.width - 1f) * remaining
-                            scaleY = 1f + (origin.height / final.height - 1f) * remaining
-                            translationX = (origin.left - final.left) * remaining
-                            translationY = (origin.top - final.top) * remaining + pull.offsetPx
-                            transformOrigin = TransformOrigin(0f, 0f)
-                            alpha = (progress * V2Motion.folderAlphaRamp).coerceIn(0f, 1f)
-                        }
+                        val transform = folderCardTransform(originBounds, cardBounds.value, motionProgress())
+                        transformOrigin = TransformOrigin(0f, 0f)
+                        scaleX = transform.scale
+                        scaleY = transform.scale
+                        translationX = transform.translationX
+                        translationY = transform.translationY + pull.offsetPx
+                        alpha = transform.alpha
                     }
                     .width(cardWidth)
                     .heightIn(max = cardMaxHeight),
@@ -236,7 +222,9 @@ internal fun FolderCard(
                 ),
             ) {
                 Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    modifier = Modifier
+                        .graphicsLayer { alpha = folderContentAlpha(motionProgress()) }
+                        .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(HomeMetrics.folderGap),
                 ) {
                     AnimatedContent(
@@ -289,23 +277,7 @@ internal fun FolderCard(
                                         .semantics { contentDescription = renameLabel },
                                 )
                                 Spacer(modifier = Modifier.width(HomeMetrics.folderChipGap))
-                                Text(
-                                    text = doneLabel,
-                                    style = typography.button,
-                                    color = colors.text,
-                                    maxLines = 1,
-                                    modifier = Modifier
-                                        .heightIn(min = V2Spacing.touchTarget)
-                                        .clip(LauncherTheme.shapes.chip)
-                                        .v2PressScale()
-                                        .clickable(
-                                            interactionSource = null,
-                                            indication = selectionIndication(),
-                                            role = Role.Button,
-                                            onClick = { commitRename() },
-                                        )
-                                        .padding(horizontal = V2Spacing.stackGap),
-                                )
+                                V2ActionButton(label = doneLabel, onClick = ::commitRename, compact = true)
                             } else {
                                 val title = folder.title?.takeIf { it.isNotBlank() } ?: folderDefault
                                 val startEditing = {
@@ -315,11 +287,10 @@ internal fun FolderCard(
                                 Row(
                                     modifier = Modifier
                                         .heightIn(min = V2Spacing.touchTarget)
-                                        .clip(LauncherTheme.shapes.chip)
                                         .v2PressScale()
                                         .clickable(
                                             interactionSource = null,
-                                            indication = selectionIndication(),
+                                            indication = V2FocusRing(LauncherTheme.shapes.chip),
                                             role = Role.Button,
                                             onClickLabel = renameLabel,
                                             onClick = startEditing,
@@ -345,30 +316,14 @@ internal fun FolderCard(
                                     maxLines = 1,
                                 )
                                 if (onDismiss != null) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(V2Spacing.touchTarget)
-                                            .clip(LauncherTheme.shapes.pill)
-                                            .v2PressScale()
-                                            .clickable(
-                                                interactionSource = null,
-                                                indication = selectionIndication(),
-                                                role = Role.Button,
-                                                onClickLabel = closeLabel,
-                                                onClick = onDismiss,
-                                            )
-                                            .semantics { contentDescription = closeLabel },
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        V2Icon(V2Glyphs.Close, V2Spacing.markSize, colors.text)
-                                    }
+                                    V2IconButton(V2Glyphs.Close, closeLabel, onDismiss, glyphSize = V2Spacing.markSize)
                                 }
                             }
                         }
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(HomeMetrics.folderGap)) {
-                        for ((rowIndex, row) in members.chunked(FOLDER_COLUMNS).withIndex()) {
+                        for (row in members.chunked(FOLDER_COLUMNS)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -378,17 +333,14 @@ internal fun FolderCard(
                                     if (app == null) {
                                         Spacer(modifier = Modifier.width(V2Spacing.appCircle + V2Spacing.stackGap))
                                     } else {
-                                        Box(
-                                            modifier = Modifier
-                                                .width(V2Spacing.appCircle + V2Spacing.stackGap)
-                                                .v2ListEnter(index = rowIndex * FOLDER_COLUMNS + column),
-                                        ) {
+                                        Box(modifier = Modifier.width(V2Spacing.appCircle + V2Spacing.stackGap)) {
                                             FolderMemberTile(
                                                 app = app,
                                                 icons = icons,
                                                 iconStyleKey = iconStyleKey,
                                                 badgeCount = badgeCount,
                                                 onLaunch = onLaunch,
+                                                onOpenFrom = { rect -> onOpenFrom(HomeItemKey.App(app.id), rect) },
                                                 gestureHandlers = memberGestureHandlers,
                                                 dragState = dragState,
                                                 modifier = Modifier.itemMotion(itemMotions, HomeItemKey.App(app.id)),
@@ -399,28 +351,6 @@ internal fun FolderCard(
                             }
                         }
                     }
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(V2Spacing.hairline)
-                            .background(colors.line),
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(HomeMetrics.folderChipGap),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        V2Chip(
-                            label = stringResource(R.string.home_folder_rename_short),
-                            leading = { V2Icon(V2Glyphs.Edit, V2Spacing.iconSmall, colors.text2) },
-                            onClick = {
-                                draft = folder.title.orEmpty()
-                                isEditing = true
-                            },
-                        )
-                    }
                 }
             }
             }
@@ -428,8 +358,9 @@ internal fun FolderCard(
     }
 }
 
+/** State, so that the card's layer, drawn first, takes its place once the card has been laid out. */
 private class CardBoundsHolder {
-    var value: Rect? = null
+    var value: Rect? by mutableStateOf(null)
 }
 
 @Composable
@@ -439,6 +370,7 @@ private fun FolderMemberTile(
     iconStyleKey: Any,
     badgeCount: (InstalledApp) -> Int,
     onLaunch: (InstalledApp) -> Unit,
+    onOpenFrom: (Rect) -> Unit,
     gestureHandlers: HomeTileGestureHandlers,
     dragState: HomeDragState,
     modifier: Modifier = Modifier,
@@ -463,6 +395,7 @@ private fun FolderMemberTile(
         onOpenFolder = {},
         gestureHandlers = gestureHandlers,
         modifier = modifier,
+        onOpenFrom = onOpenFrom,
         onCard = true,
         dragState = dragState,
     )
