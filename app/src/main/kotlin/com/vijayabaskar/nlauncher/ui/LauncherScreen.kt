@@ -148,8 +148,9 @@ private fun Modifier.resultRowFeedback(lift: V2LiftState, dragGuard: DragSlopGua
         }
     }
     .graphicsLayer {
-        scaleX = lift.scale
-        scaleY = lift.scale
+        val scale = lift.scaleIn(this)
+        scaleX = scale
+        scaleY = scale
         shadowElevation = V2Motion.dragLiftElevation.toPx() * lift.fraction
         this.shape = shape
         // The pressed fill follows the row's rounded shape, never a square edge.

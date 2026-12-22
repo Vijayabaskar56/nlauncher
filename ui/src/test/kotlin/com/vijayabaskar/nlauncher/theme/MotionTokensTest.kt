@@ -98,6 +98,12 @@ class MotionTokensTest {
     }
 
     @Test
+    fun aWideItemLiftsLessThanASmallOne() {
+        assertEquals(V2Motion.dragLiftScale, V2Motion.dragLiftScaleFor(60.dp), 0f)
+        assertEquals(1.02f, V2Motion.dragLiftScaleFor(400.dp), 0.0001f)
+    }
+
+    @Test
     fun gestureSpringsAreTunedForTheirRole() {
         assertEquals(0.8f, V2Motion.flingSpring.dampingRatio, 0.0001f)
         assertEquals(Spring.StiffnessMedium, V2Motion.flingSpring.stiffness, 0.001f)

@@ -19,13 +19,15 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.isUnspecified
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
@@ -311,8 +313,15 @@ class V2LiftState internal constructor(initialLifted: Boolean = false) {
     /** 0f resting, 1f fully lifted; read only inside a graphics layer or draw lambda. */
     val fraction: Float get() = progress.value
 
-    /** Current lift scale; read only inside a graphics layer or draw lambda. */
+    /** Current lift scale of a small item; read only inside a graphics layer or draw lambda. */
     val scale: Float get() = 1f + (V2Motion.dragLiftScale - 1f) * progress.value
+
+    /** Current lift scale of the item [layer] draws, smaller for a wide one; see [V2Motion.dragLiftScaleFor]. */
+    fun scaleIn(layer: GraphicsLayerScope): Float = with(layer) {
+        val longestSide = maxOf(size.width, size.height)
+        // A layer without a size yet has nothing to lift.
+        if (longestSide <= 0f || size.isUnspecified) 1f else 1f + (V2Motion.dragLiftScaleFor(longestSide.toDp()) - 1f) * progress.value
+    }
 
     suspend fun animateLifted(lifted: Boolean, animationsDisabled: Boolean = false) {
         if (animationsDisabled) {
@@ -338,7 +347,7 @@ fun rememberV2LiftState(initialLifted: Boolean = false): V2LiftState =
     remember(initialLifted) { V2LiftState(initialLifted) }
 
 /**
- * Lift feedback for a held item: scales to [V2Motion.dragLiftScale] and raises a
+ * Lift feedback for a held item: scales to [V2Motion.dragLiftScaleFor] its size and raises a
  * [V2Motion.dragLiftElevation] shadow/elevation, animated over [V2Motion.dragLiftMs] with
  * [V2Motion.dragLiftEasing] and settled with [V2Motion.dragSettleSpring]. Everything is written
  * in the graphicsLayer draw lambda (no layout, no per-frame recomposition).
@@ -362,8 +371,9 @@ fun Modifier.v2Lift(
     elevation: Dp = V2Motion.dragLiftElevation,
 ): Modifier = this.graphicsLayer {
     val fraction = state.fraction
-    scaleX = state.scale
-    scaleY = state.scale
+    val scale = state.scaleIn(this)
+    scaleX = scale
+    scaleY = scale
     shadowElevation = elevation.toPx() * fraction
     this.shape = shape
     clip = false

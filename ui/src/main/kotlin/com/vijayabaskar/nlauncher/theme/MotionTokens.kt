@@ -206,8 +206,14 @@ object V2Motion {
     /** Non-gesture drag settle tween: 200 ms, fast and gentle. */
     const val dragSettleMs = 200
 
-    /** Lifted item scale: 1.06, a small lift above the grid. */
+    /** The most a lift grows an item: 1.06, for an app icon or a small tile. */
     const val dragLiftScale = 1.06f
+
+    /** How much a lift adds to an item's longest side: 8 dp, so a full-width row stays inside its page margins. */
+    val dragLiftTravel = 8.dp
+
+    /** Lifted scale of an item whose longest side is [longestSide]: [dragLiftTravel] more, up to [dragLiftScale]. */
+    fun dragLiftScaleFor(longestSide: Dp): Float = (1f + dragLiftTravel / longestSide).coerceAtMost(dragLiftScale)
 
     /** Lifted item shadow/elevation: 12 dp, enough to separate it from the page behind. */
     val dragLiftElevation = 12.dp
