@@ -996,7 +996,20 @@ Paused at the owner's request after the last four workers finished. The parity w
   "helper could not launch"); the app itself launched and drew Home correctly on the same emulator. The full suite has
   not run yet.
 - Open:
-  - Typing is still over budget at 120 Hz (compiled: 19–29% janky frames). A performance round is under way.
+  - Typing is still over budget at 120 Hz. Round of 2026-12-22 (Nothing Phone 3, speed-profile, main-thread time of
+    each keystroke's heaviest frame, `framestats` SyncQueued − HandleInputStart; scripts were in `/tmp/nlperf-ae05`):
+    - Clear frame: the browse list stays composed while a query lists matches, hidden and out of touch and
+      semantics (`keptHidden`). Median 17.9 → 12.4 ms.
+    - First-letter frame: the filter chip line stays composed while nothing is typed, hidden with no height.
+      Median 13.6 → 11.5 ms.
+    - Results frames while typing: p50 about 6 ms, p90 12–14 ms.
+    - The GPU idles at 264 MHz about 200 ms after the last frame, so the first frame after a pause takes
+      12–14 ms on the GPU even with under 1 ms of main-thread work; a blinking cursor alone gives 50–70% janky
+      frames. Typing-suite janky % has that floor (28–50% between rounds of one build), so judge typing by
+      main-thread time per keystroke instead.
+    - Content capture off: no measurable change in janky %.
+    - Next round, if wanted: keep the matches list composed so the first letter reuses its rows, give the A–Z
+      rail its own layer, and drop `BoxWithConstraints` around the lazy list in `SearchSurfaceV2`.
 - Done 2026-12-22, the gaps that fell through the batches:
   - Search inside an app: Settings → Quick actions → Search in apps lists installed apps with a default-category,
     exported `ACTION_SEARCH` activity (personal profile; `apps/SearchActivities.kt`). Each added app adds a
