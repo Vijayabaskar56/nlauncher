@@ -105,6 +105,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2LiftState
 import com.vijayabaskar.nlauncher.ui.components.LocalV2TextLayouts
 import com.vijayabaskar.nlauncher.ui.components.rememberV2TextLayouts
 import com.vijayabaskar.nlauncher.ui.components.V2HighlightState
+import com.vijayabaskar.nlauncher.ui.components.awaitV2PressEnd
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.rememberV2EnterOnce
 import com.vijayabaskar.nlauncher.ui.components.rememberV2LiftState
@@ -146,29 +147,24 @@ private fun Modifier.resultRowFeedback(
     press: V2PressState,
     dragGuard: DragSlopGuard,
     shape: Shape,
+    animationsDisabled: Boolean,
 ): Modifier = this
-    .pointerInput(press) {
+    .pointerInput(press, animationsDisabled) {
         coroutineScope {
             awaitEachGesture {
                 val down = awaitFirstDown(requireUnconsumed = false)
                 dragGuard.dragged = false
-                launch { press.press() }
-                val touchSlop = viewConfiguration.touchSlop
+                launch { press.press(animationsDisabled) }
                 try {
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if ((change.position - down.position).getDistance() > touchSlop) dragGuard.dragged = true
-                        if (!change.pressed) break
-                    }
+                    dragGuard.dragged = awaitV2PressEnd(down)
                 } finally {
-                    launch { press.release() }
+                    launch { press.release(animationsDisabled) }
                 }
             }
         }
     }
     .graphicsLayer {
-        val scale = lift.scale * press.scale
+        val scale = lift.scale * press.scaleFor(size, this)
         scaleX = scale
         scaleY = scale
         alpha = press.alpha
@@ -972,7 +968,7 @@ internal fun ProductionResultRow(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .resultRowFeedback(liftState, pressState, dragGuard, shape)
+            .resultRowFeedback(liftState, pressState, dragGuard, shape, animationsDisabled)
             // V2ResultRow paints its own top-hit plate; the online bodies have none, so the row does.
             .then(if (highlight && (result is ArticleResult || result is WebsiteResult)) Modifier.topHitPlate(shape) else Modifier)
             .combinedClickable(
@@ -1108,7 +1104,7 @@ private fun ProductionAnswerCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .resultRowFeedback(liftState, pressState, dragGuard, shape)
+            .resultRowFeedback(liftState, pressState, dragGuard, shape, animationsDisabled)
             .combinedClickable(
                 interactionSource = null,
                 indication = selectionIndication(),

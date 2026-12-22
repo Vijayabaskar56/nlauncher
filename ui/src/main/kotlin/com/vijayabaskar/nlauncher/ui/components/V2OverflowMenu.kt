@@ -10,10 +10,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -41,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -273,21 +269,11 @@ fun V2PopupMenuItem(
 ) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
-    val shape = LauncherTheme.shapes.row
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
     Row(
         modifier = modifier
             .height(V2Spacing.popupMenuItemHeight)
-            .clip(shape)
-            .background(if (pressed) colors.tile2 else Color.Transparent, shape)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick,
-            )
+            .clip(LauncherTheme.shapes.row)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .then(if (semanticsOverride != null) Modifier.clearAndSetSemantics(semanticsOverride) else Modifier)
             .padding(horizontal = V2Spacing.popupMenuItemPaddingHorizontal),
         verticalAlignment = Alignment.CenterVertically,

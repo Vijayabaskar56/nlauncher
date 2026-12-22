@@ -235,6 +235,7 @@ fun V2FontTile(
     Column(
         modifier = modifier
             .heightIn(min = V2Spacing.fontTileHeight)
+            .v2PressScale()
             .clip(shape)
             .background(colors.tile, shape)
             .drawBehind {
@@ -256,7 +257,13 @@ fun V2FontTile(
                     )
                 }
             }
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .selectable(
+                selected = selected,
+                interactionSource = null,
+                indication = V2FocusRing(shape),
+                role = Role.RadioButton,
+                onClick = onClick,
+            )
             .padding(horizontal = V2Spacing.fontTilePaddingHorizontal, vertical = V2Spacing.fontTilePaddingVertical),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {

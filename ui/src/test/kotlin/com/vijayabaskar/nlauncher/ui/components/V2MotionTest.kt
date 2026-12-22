@@ -1,18 +1,25 @@
 package com.vijayabaskar.nlauncher.ui.components
 
 import android.provider.Settings
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import org.junit.Assert.assertEquals
@@ -30,6 +37,10 @@ import org.robolectric.annotation.Config
 class V2MotionTest {
     @get:Rule
     val rule = createComposeRule()
+
+    /** The press scale of the 100 dp boxes these tests press, at 1 px to the dp. */
+    private val pressedScale = V2Motion.pressScaleFor(100.dp)
+    private val V2PressState.scale: Float get() = scaleFor(Size(100f, 100f), Density(1f))
 
     private fun withAnimatorScale(scale: Float, block: () -> Unit) {
         val context = RuntimeEnvironment.getApplication()
@@ -63,17 +74,17 @@ class V2MotionTest {
         rule.onNodeWithTag("press").performTouchInput { down(center) }
         rule.mainClock.advanceTimeBy(60)
         val midDown = state.scale
-        assertTrue("press should be partway down, was $midDown", midDown < 1f && midDown > V2Motion.pressScale)
+        assertTrue("press should be partway down, was $midDown", midDown < 1f && midDown > pressedScale)
         assertTrue(state.alpha < 1f && state.alpha > V2Motion.pressAlpha)
 
         rule.mainClock.advanceTimeBy(200)
-        assertEquals(V2Motion.pressScale, state.scale, 0.001f)
+        assertEquals(pressedScale, state.scale, 0.001f)
         assertEquals(V2Motion.pressAlpha, state.alpha, 0.001f)
 
         rule.onNodeWithTag("press").performTouchInput { up() }
         rule.mainClock.advanceTimeBy(30)
         val midUp = state.scale
-        assertTrue("press should spring back, was $midUp", midUp > V2Motion.pressScale && midUp < 1f)
+        assertTrue("press should spring back, was $midUp", midUp > pressedScale && midUp < 1f)
 
         rule.mainClock.advanceTimeBy(1500)
         assertEquals(1f, state.scale, 0.001f)
@@ -107,7 +118,54 @@ class V2MotionTest {
         assertEquals("new press must not jump", releasing, state.scale, 0.02f)
 
         rule.mainClock.advanceTimeBy(32)
-        assertTrue("second press continues from current value", state.scale < releasing && state.scale > V2Motion.pressScale)
+        assertTrue("second press continues from current value", state.scale < releasing && state.scale > pressedScale)
+    }
+
+    @Test
+    fun aPressLetsGoOnceTheFingerSetsOffToScroll() {
+        rule.mainClock.autoAdvance = false
+        lateinit var state: V2PressState
+        rule.setContent {
+            state = rememberV2PressState()
+            Column(Modifier.size(100.dp, 200.dp).verticalScroll(rememberScrollState())) {
+                Box(Modifier.size(100.dp).testTag("press").v2PressScale(state).clickable {})
+                Box(Modifier.height(1000.dp))
+            }
+        }
+        rule.mainClock.advanceTimeByFrame()
+
+        rule.onNodeWithTag("press").performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(200)
+        assertEquals("the consumed down does not end the press", pressedScale, state.scale, 0.001f)
+
+        rule.onNodeWithTag("press").performTouchInput { moveBy(Offset(0f, -(viewConfiguration.touchSlop / 2f))) }
+        rule.mainClock.advanceTimeBy(200)
+        assertEquals("a wobble inside touch slop is still a press", pressedScale, state.scale, 0.001f)
+
+        rule.onNodeWithTag("press").performTouchInput { moveBy(Offset(0f, -viewConfiguration.touchSlop)) }
+        rule.mainClock.advanceTimeBy(1000)
+        assertEquals("released with the finger still down", 1f, state.scale, 0.001f)
+
+        rule.onNodeWithTag("press").performTouchInput { moveBy(Offset(0f, viewConfiguration.touchSlop * 1.5f)) }
+        rule.mainClock.advanceTimeBy(200)
+        assertEquals("coming back does not press it again", 1f, state.scale, 0.001f)
+    }
+
+    @Test
+    fun aPressSnapsBothWaysWhenAnimationsAreDisabled() = withAnimatorScale(0f) {
+        rule.mainClock.autoAdvance = false
+        lateinit var state: V2PressState
+        rule.setContent {
+            state = rememberV2PressState()
+            Box(Modifier.size(100.dp).testTag("press").v2PressScale(state))
+        }
+        rule.mainClock.advanceTimeByFrame()
+        rule.onNodeWithTag("press").performTouchInput { down(center) }
+        rule.mainClock.advanceTimeByFrame()
+        assertEquals(pressedScale, state.scale, 0.0001f)
+        rule.onNodeWithTag("press").performTouchInput { up() }
+        rule.mainClock.advanceTimeByFrame()
+        assertEquals(1f, state.scale, 0.0001f)
     }
 
     @Test

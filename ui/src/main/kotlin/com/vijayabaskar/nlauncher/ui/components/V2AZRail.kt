@@ -383,6 +383,8 @@ fun V2AZRail(
                 } else {
                     itemModifier.selectable(
                         selected = isActive,
+                        interactionSource = null,
+                        indication = V2FocusRing,
                         role = Role.Button,
                         onClick = { currentOnSelect(letter) },
                     )

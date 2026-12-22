@@ -530,7 +530,13 @@ fun V2Switch(
         Modifier.clearAndSetSemantics {}
     } else {
         Modifier
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .toggleable(
+                value = checked,
+                interactionSource = null,
+                indication = V2FocusRing,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            )
             .semantics { stateDescription = stateText }
     }
     val shape = LauncherTheme.shapes.pill
@@ -647,7 +653,13 @@ fun V2Chip(
             modifier = modifier
                 .heightIn(min = V2Spacing.touchTarget)
                 .v2PressScale()
-                .selectable(selected = selected, role = Role.Button, onClick = onClick),
+                .selectable(
+                    selected = selected,
+                    interactionSource = null,
+                    indication = V2FocusRing,
+                    role = Role.Button,
+                    onClick = onClick,
+                ),
             contentAlignment = Alignment.Center,
         ) { content() }
     } else {
@@ -694,7 +706,7 @@ fun V2ActionButton(
         modifier = modifier
             .heightIn(min = V2Spacing.touchTarget)
             .v2PressScale()
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(interactionSource = null, indication = V2FocusRing, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Row(

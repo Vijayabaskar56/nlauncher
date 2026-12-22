@@ -118,7 +118,7 @@ fun V2ResultRow(
     }
     // The plate and border already follow the shape and the content sits inside the padding, so
     // only a pressed fill needs a clip; a clip is a layer, which a row in a long list should not pay.
-    if (onClick != null) rowModifier = rowModifier.clip(shape).v2PressScale().clickable(role = Role.Button, onClick = onClick)
+    if (onClick != null) rowModifier = rowModifier.clip(shape).clickable(role = Role.Button, onClick = onClick)
     val plateColor = when (surface) {
         V2ResultSurface.Solid -> if (topHit) colors.tile3 else colors.tile
         V2ResultSurface.Glass -> colors.glass2
@@ -261,13 +261,11 @@ fun V2SettingsRow(
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
     val enterIndex = rememberV2ListEnterIndex()
-    val interactive = trailing == V2SettingsTrailing.Switch || onClick != null
     val switchStateText = stringResource(if (checked) R.string.v2_on else R.string.v2_off)
     val attentionLabel = stringResource(R.string.v2_needs_attention)
     var rowModifier = modifier
         .v2SettingsEnter(enterIndex)
         .heightIn(min = V2Spacing.settingsRowHeight)
-        .v2PressScale(enabled = interactive)
     if (trailing == V2SettingsTrailing.Switch) {
         rowModifier = rowModifier
             .toggleable(
@@ -403,6 +401,7 @@ fun V2MenuItemPill(
     val isLauncher = LauncherTheme.isLauncher
     var pillModifier = modifier
         .heightIn(min = V2Spacing.menuItemHeight)
+        .v2PressScale()
         .clip(shape)
     pillModifier = if (isLauncher) {
         pillModifier
@@ -413,8 +412,7 @@ fun V2MenuItemPill(
     }
     Row(
         modifier = pillModifier
-            .v2PressScale()
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = null, indication = V2FocusRing, role = Role.Button, onClick = onClick)
             .padding(horizontal = V2Spacing.menuItemPaddingHorizontal),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(V2Spacing.menuItemGap),
@@ -550,8 +548,14 @@ fun V2SegmentedControl(
                             positions[index] = bounds.left to bounds.width
                         }
                         .clip(shape)
-                        .v2PressScale()
-                        .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(index) })
+                        // No press of its own: the pill sliding over is the answer.
+                        .selectable(
+                            selected = selected,
+                            interactionSource = null,
+                            indication = V2FocusRing,
+                            role = Role.Tab,
+                            onClick = { onSelect(index) },
+                        )
                         .padding(
                             horizontal = V2Spacing.segmentedOptionPaddingHorizontal,
                             vertical = V2Spacing.segmentedOptionPaddingVertical,

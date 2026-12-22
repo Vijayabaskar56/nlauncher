@@ -213,6 +213,7 @@ object V2Spacing {
     val switchThumb = 24.dp
     val iconSmall = 16.dp
     val touchTarget = 48.dp
+    val focusRing = 2.dp
     val hintWidth = 30.dp
     val hintHeight = 24.dp
     val hintGlyph = 14.dp

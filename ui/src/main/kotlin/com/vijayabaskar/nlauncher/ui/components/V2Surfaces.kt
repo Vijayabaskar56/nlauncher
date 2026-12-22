@@ -223,7 +223,14 @@ fun V2AppCircle(
     if (onClick != null) {
         columnModifier = columnModifier
             .v2PressScale()
-            .selectable(selected = selected, role = Role.Button, onClick = onClick)
+            .selectable(
+                selected = selected,
+                interactionSource = null,
+                // With a label the control is a column, which a pill would cut across.
+                indication = if (showLabel) V2FocusRing(LauncherTheme.shapes.row) else V2FocusRing,
+                role = Role.Button,
+                onClick = onClick,
+            )
     } else if (selected) {
         columnModifier = columnModifier.semantics { this.selected = true }
     }
@@ -281,10 +288,18 @@ fun V2FolderTile(
     val iconSize = if (size == V2FolderSize.TwoByTwo) V2Spacing.folderGridIconLarge else V2Spacing.folderGridIconSmall * shrink
     var tileModifier = modifier
         .size(tileSize)
+        .v2PressScale(enabled = onClick != null)
         .clip(shape)
         .background(colors.glass, shape)
         .border(V2Spacing.hairline, colors.glassLine, shape)
-    if (onClick != null) tileModifier = tileModifier.clickable(role = Role.Button, onClick = onClick)
+    if (onClick != null) {
+        tileModifier = tileModifier.clickable(
+            interactionSource = null,
+            indication = V2FocusRing(shape),
+            role = Role.Button,
+            onClick = onClick,
+        )
+    }
     Column(
         modifier = tileModifier.padding(padding),
         verticalArrangement = Arrangement.spacedBy(gap),
@@ -537,7 +552,7 @@ private fun EditBarAction(action: V2EditBarAction, onClick: () -> Unit, modifier
             .heightIn(min = V2Spacing.touchTarget)
             .clip(LauncherTheme.shapes.row)
             .v2PressScale()
-            .v2NamedButton(label = action.label, onClickAction = onClick)
+            .v2NamedButton(label = action.label, onClickAction = onClick, indication = V2FocusRing(LauncherTheme.shapes.row))
             .padding(horizontal = V2Spacing.editBarIconGap),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(V2Spacing.editBarIconGap, Alignment.CenterVertically),

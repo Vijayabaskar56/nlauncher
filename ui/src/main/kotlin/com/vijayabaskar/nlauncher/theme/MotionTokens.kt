@@ -6,6 +6,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 
@@ -47,11 +48,24 @@ object V2Motion {
     /** Duration for a press-down scale/alpha feedback: 120 ms (emil: 100–160 ms). */
     const val pressDurationMs = 120
 
-    /** Pressed scale: 0.97 (emil: 0.95–0.98, never scale(0)). */
-    const val pressScale = 0.97f
+    /** How much a press takes off a control's longest side: 4 dp, so big and small ones move alike. */
+    val pressTravel = 4.dp
 
-    /** Pressed alpha: 0.9, paired with [pressScale] in the same graphics layer. */
+    /** The most a press shrinks a small control: 0.95 (emil: 0.95–0.98, never scale(0)). */
+    const val pressScaleMin = 0.95f
+
+    /** The least a press shrinks a wide control: 0.98, so a full-width card still visibly moves. */
+    const val pressScaleMax = 0.98f
+
+    /** Pressed scale of a control whose longest side is [longestSide]: [pressTravel] off it, within bounds. */
+    fun pressScaleFor(longestSide: Dp): Float =
+        (1f - pressTravel / longestSide).coerceIn(pressScaleMin, pressScaleMax)
+
+    /** Pressed alpha: 0.9, paired with [pressScaleFor] in the same graphics layer. */
     const val pressAlpha = 0.9f
+
+    /** A pressed row's fill fading out: 120 ms. It comes in at once, so a quick tap still shows. */
+    const val pressFillOutMs = 120
 
     /** Press-down easing: strong ease-out (direct feedback responds immediately). */
     val pressEasing: Easing = EaseOut

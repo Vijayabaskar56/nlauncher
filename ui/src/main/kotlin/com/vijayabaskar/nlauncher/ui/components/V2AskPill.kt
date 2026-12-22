@@ -192,8 +192,8 @@ fun V2AskPill(
         pillModifier = pillModifier.v2PressLayer(pressState)
         if (!labelledClick) {
             pillModifier = pillModifier
-                .v2PressTracking(pressState)
-                .clickable(role = Role.Button, onClick = pillClick)
+                .v2PressTracking(pressState, disabled)
+                .clickable(interactionSource = null, indication = V2FocusRing, role = Role.Button, onClick = pillClick)
         }
     } else if (pillLabel != null) {
         pillModifier = pillModifier.semantics { this.contentDescription = pillLabel }
@@ -205,8 +205,8 @@ fun V2AskPill(
             Box(
                 Modifier
                     .matchParentSize()
-                    .v2PressTracking(pressState)
-                    .clickable(role = Role.Button, onClick = click)
+                    .v2PressTracking(pressState, disabled)
+                    .clickable(interactionSource = null, indication = V2FocusRing, role = Role.Button, onClick = click)
                     .clearAndSetSemantics {
                         this.contentDescription = label
                         role = Role.Button
@@ -323,7 +323,12 @@ fun V2AskPill(
                     var enterModifier = Modifier
                         .size(V2Spacing.touchTarget)
                         .v2PressScale()
-                        .clickable(role = Role.Button, onClick = { enterClick?.invoke() })
+                        .clickable(
+                            interactionSource = null,
+                            indication = V2FocusRing,
+                            role = Role.Button,
+                            onClick = { enterClick?.invoke() },
+                        )
                     if (enterLabel != null) {
                         enterModifier = enterModifier.clearAndSetSemantics {
                             this.contentDescription = enterLabel
@@ -353,7 +358,12 @@ fun V2AskPill(
                     if (overflowClick != null) {
                         overflowModifier = overflowModifier
                             .v2PressScale()
-                            .clickable(role = Role.Button, onClick = overflowClick)
+                            .clickable(
+                                interactionSource = null,
+                                indication = V2FocusRing,
+                                role = Role.Button,
+                                onClick = overflowClick,
+                            )
                     }
                     overflowModifier = overflowModifier
                         .clearAndSetSemantics {

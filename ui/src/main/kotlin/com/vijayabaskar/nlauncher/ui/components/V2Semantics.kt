@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.ui.components
 
+import androidx.compose.foundation.Indication
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -16,13 +17,17 @@ import androidx.compose.ui.semantics.role
  * text). Clearing the whole subtree on the clickable node itself keeps the button as one node;
  * the semantics block re-states the role and action because `clearAndSetSemantics` replaces the
  * clickable node's configuration.
+ *
+ * It draws only a focus ring by default, for a button that answers with [v2PressScale] before it;
+ * pass a [V2FillIndication] when the button is a whole row or area.
  */
 fun Modifier.v2NamedButton(
     label: String,
     onClickAction: () -> Unit,
     role: Role = Role.Button,
+    indication: Indication? = V2FocusRing,
 ): Modifier = this
-    .clickable(role = role, onClick = onClickAction)
+    .clickable(interactionSource = null, indication = indication, role = role, onClick = onClickAction)
     .clearAndSetSemantics {
         contentDescription = label
         this.role = role

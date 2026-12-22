@@ -32,8 +32,15 @@ class MotionTokensTest {
     @Test
     fun pressFeedbackStaysInThe100To160msTierWithASubtleScale() {
         assertTrue(V2Motion.pressDurationMs in 100..160)
-        assertTrue(V2Motion.pressScale in 0.95f..0.98f)
         assertTrue(V2Motion.pressAlpha in 0f..1f)
+    }
+
+    @Test
+    fun aPressTakesFourDpOffTheLongestSideWithinBounds() {
+        assertEquals("a 48 dp button would lose more than 5%", 0.95f, V2Motion.pressScaleFor(48.dp), 0.0001f)
+        assertEquals(0.96f, V2Motion.pressScaleFor(100.dp), 0.0001f)
+        assertEquals("a full-width card would barely move", 0.98f, V2Motion.pressScaleFor(388.dp), 0.0001f)
+        assertEquals("an unmeasured control stays within bounds", 0.95f, V2Motion.pressScaleFor(0.dp), 0.0001f)
     }
 
     @Test

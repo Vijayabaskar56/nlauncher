@@ -1,13 +1,8 @@
 package com.vijayabaskar.nlauncher.ui
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.FocusInteraction
-import androidx.compose.foundation.interaction.Interaction
-import androidx.compose.foundation.interaction.InteractionSource
-import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,11 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.node.DelegatableNode
-import androidx.compose.ui.node.DrawModifierNode
-import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
@@ -42,8 +33,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.vijayabaskar.nlauncher.icons.LiveIconExpiry
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
+import com.vijayabaskar.nlauncher.ui.components.V2FillIndication
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /** The smallest size a tappable control may have, per the Android accessibility guidelines. */
 internal val MinTouchTarget = V2Spacing.touchTarget
@@ -108,50 +99,11 @@ private fun RefreshWhenStale(icon: ImageBitmap?, refresh: () -> Unit) {
     }
 }
 
-/**
- * Fills the pressed or focused control with [color] instead of Material's ripple, the way a
- * command palette marks the row under the finger. Clip the control before `clickable` to give the
- * fill its shape.
- */
-internal data class FillIndication(private val color: Color) : IndicationNodeFactory {
-    override fun create(interactionSource: InteractionSource): DelegatableNode =
-        FillIndicationNode(interactionSource, color)
-}
+/** The kit's fill in a [color] of the caller's own, for the sheet buttons that have not moved to V2ActionButton. */
+internal fun FillIndication(color: Color): V2FillIndication = V2FillIndication(color)
 
-private class FillIndicationNode(
-    private val interactionSource: InteractionSource,
-    private val color: Color,
-) : Modifier.Node(), DrawModifierNode {
-    private var isActive = false
-
-    override fun onAttach() {
-        coroutineScope.launch {
-            val active = mutableSetOf<Interaction>()
-            interactionSource.interactions.collect { interaction ->
-                when (interaction) {
-                    is PressInteraction.Press -> active += interaction
-                    is PressInteraction.Release -> active -= interaction.press
-                    is PressInteraction.Cancel -> active -= interaction.press
-                    is FocusInteraction.Focus -> active += interaction
-                    is FocusInteraction.Unfocus -> active -= interaction.focus
-                }
-                val nowActive = active.isNotEmpty()
-                if (nowActive != isActive) {
-                    isActive = nowActive
-                    invalidateDraw()
-                }
-            }
-        }
-    }
-
-    override fun ContentDrawScope.draw() {
-        if (isActive) drawRect(color)
-        drawContent()
-    }
-}
-
-@Composable
-internal fun selectionIndication(): FillIndication = FillIndication(LauncherTheme.colors.selection)
+/** The kit's row press, spelled out. It is also what a `clickable` that names no indication draws. */
+internal fun selectionIndication(): V2FillIndication = V2FillIndication()
 
 /** A 48dp round button holding one glyph. */
 @Composable

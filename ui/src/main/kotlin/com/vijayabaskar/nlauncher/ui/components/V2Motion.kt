@@ -23,13 +23,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChangedIgnoreConsumed
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -107,6 +113,9 @@ fun rememberAnimationsDisabled(): Boolean {
     return holder.value
 }
 
+/** The value of [rememberAnimationsDisabled] outside composition, for a modifier node about to animate. */
+internal fun animationsDisabledNow(context: Context): Boolean = SharedAnimationsDisabled.holderFor(context).value
+
 // ---------------------------------------------------------------------------------------------
 // Surface transitions
 // ---------------------------------------------------------------------------------------------
@@ -140,20 +149,39 @@ object V2SurfaceSpecs {
 class V2PressState internal constructor() {
     private val progress = Animatable(0f)
 
-    /** Current scale; read only inside a graphics layer or draw lambda. */
-    val scale: Float get() = 1f + (V2Motion.pressScale - 1f) * progress.value
+    /** 0f at rest, 1f fully pressed; read only inside a graphics layer or draw lambda. */
+    val fraction: Float get() = progress.value
 
     /** Current alpha; read only inside a graphics layer or draw lambda. */
     val alpha: Float get() = 1f + (V2Motion.pressAlpha - 1f) * progress.value
 
-    suspend fun press() {
+    /**
+     * Current scale of a surface of [size] pixels, from [V2Motion.pressScaleFor] its longest side;
+     * read only inside a graphics layer or draw lambda, which knows both.
+     */
+    fun scaleFor(size: Size, density: Density): Float {
+        val pressed = progress.value
+        if (pressed == 0f) return 1f
+        val longestSide = with(density) { size.maxDimension.toDp() }
+        return 1f + (V2Motion.pressScaleFor(longestSide) - 1f) * pressed
+    }
+
+    suspend fun press(animationsDisabled: Boolean = false) {
+        if (animationsDisabled) {
+            progress.snapTo(1f)
+            return
+        }
         progress.animateTo(
             targetValue = 1f,
             animationSpec = tween(durationMillis = V2Motion.pressDurationMs, easing = V2Motion.pressEasing),
         )
     }
 
-    suspend fun release() {
+    suspend fun release(animationsDisabled: Boolean = false) {
+        if (animationsDisabled) {
+            progress.snapTo(0f)
+            return
+        }
         progress.animateTo(
             targetValue = 0f,
             animationSpec = V2Motion.pressReleaseSpring,
@@ -165,11 +193,15 @@ class V2PressState internal constructor() {
 fun rememberV2PressState(): V2PressState = remember { V2PressState() }
 
 /**
- * Press feedback for tappable surfaces: on touch down scale to [V2Motion.pressScale] and fade to
- * [V2Motion.pressAlpha] over [V2Motion.pressDurationMs] with [V2Motion.pressEasing]; on touch up
- * (or cancel) spring back with [V2Motion.pressReleaseSpring]. Only transform and opacity change,
+ * Press feedback for a thing that stands alone (a button, chip, tile or card): on touch down it
+ * shrinks by [V2Motion.pressTravel] and fades to [V2Motion.pressAlpha] over
+ * [V2Motion.pressDurationMs] with [V2Motion.pressEasing]; on touch up, cancel or the start of a
+ * scroll it springs back with [V2Motion.pressReleaseSpring]. Only transform and opacity change,
  * evaluated in the draw phase via graphicsLayer, so pointer moves and animation frames never
  * recompose. Does not consume pointer events, so it composes with `clickable`/gesture handlers.
+ *
+ * Put it first in the chain, so the plate shrinks with its contents, and give the `clickable`
+ * after it `interactionSource = null, indication = V2FocusRing`: the default indication fills.
  */
 @Composable
 fun Modifier.v2PressScale(enabled: Boolean = true): Modifier {
@@ -178,18 +210,20 @@ fun Modifier.v2PressScale(enabled: Boolean = true): Modifier {
 }
 
 /** [v2PressScale] with a hoisted state, for tests or coordinated press feedback. */
+@Composable
 fun Modifier.v2PressScale(
     state: V2PressState,
     enabled: Boolean = true,
 ): Modifier {
     if (!enabled) return this
-    return this.v2PressLayer(state).v2PressTracking(state)
+    return this.v2PressLayer(state).v2PressTracking(state, rememberAnimationsDisabled())
 }
 
 /** The visual half of [v2PressScale]: scale and fade from [state], applied in the draw phase. */
 fun Modifier.v2PressLayer(state: V2PressState): Modifier = graphicsLayer {
-    scaleX = state.scale
-    scaleY = state.scale
+    val scale = state.scaleFor(size, this)
+    scaleX = scale
+    scaleY = scale
     alpha = state.alpha
 }
 
@@ -197,25 +231,38 @@ fun Modifier.v2PressLayer(state: V2PressState): Modifier = graphicsLayer {
  * The touch half of [v2PressScale]: drives [state] from presses on this node without consuming
  * them. Split from [v2PressLayer] when the surface that scales is not the one that takes the tap.
  */
-fun Modifier.v2PressTracking(state: V2PressState): Modifier {
+fun Modifier.v2PressTracking(state: V2PressState, animationsDisabled: Boolean = false): Modifier {
     return this
-        .pointerInput(state) {
+        .pointerInput(state, animationsDisabled) {
             coroutineScope {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    launch { state.press() }
+                    launch { state.press(animationsDisabled) }
                     try {
-                        while (true) {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) break
-                        }
+                        awaitV2PressEnd(down)
                     } finally {
-                        launch { state.release() }
+                        launch { state.release(animationsDisabled) }
                     }
                 }
             }
         }
+}
+
+/**
+ * Waits until the press that began with [down] is over: the finger lifted, or it set off to scroll
+ * or drag. Returns true for the second, which is a move past touch slop, or a shorter one that a
+ * scroller already took (a list caught in mid-fling moves at once).
+ */
+suspend fun AwaitPointerEventScope.awaitV2PressEnd(down: PointerInputChange): Boolean {
+    while (true) {
+        // The Final pass: a scrolling parent consumes a move only after its children have seen it.
+        val change = awaitPointerEvent(PointerEventPass.Final).changes.firstOrNull { it.id == down.id } ?: return false
+        if (!change.pressed) return false
+        val isPastSlop = (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+        // `clickable` consumes the down itself, so only a consumed move counts.
+        val isTakenMove = change.isConsumed && change.positionChangedIgnoreConsumed()
+        if (isPastSlop || isTakenMove) return true
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
