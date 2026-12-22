@@ -426,7 +426,6 @@ class HomeMotionTest {
         }
         frame()
         assertEquals(1f, editCardScale(0f), 0.0001f)
-        assertEquals(1f, editDockAlpha(0f), 0.0001f)
 
         editing.value = true
         Snapshot.sendApplyNotifications()

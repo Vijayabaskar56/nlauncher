@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
+import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
 import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
@@ -55,7 +56,11 @@ internal fun Dock(
     onOpenFolder: (HomeFolder) -> Unit,
     modifier: Modifier = Modifier,
     dockHeightDp: Float = metrics.dockHeight,
-    onTileBounds: (com.vijayabaskar.nlauncher.homegrid.HomeItemKey, Rect) -> Unit = { _, _ -> },
+    editing: Boolean = false,
+    selectedKey: HomeItemKey? = null,
+    onSelectTile: (HomeItemKey) -> Unit = {},
+    onRemoveTile: (HomeItemKey) -> Unit = {},
+    onTileBounds: (HomeItemKey, Rect) -> Unit = { _, _ -> },
     dragState: HomeDragState? = null,
     itemMotions: HomeItemMotions? = null,
 ) {
@@ -108,6 +113,10 @@ internal fun Dock(
                                         onLaunch = onLaunch,
                                         onOpenFolder = onOpenFolder,
                                         gestureHandlers = gestureHandlers,
+                                        editing = editing,
+                                        selected = selectedKey == view.key,
+                                        onSelect = { onSelectTile(view.key) },
+                                        onRemove = { onRemoveTile(view.key) },
                                         onBounds = { rect -> onTileBounds(view.key, rect) },
                                         dragState = dragState,
                                         modifier = Modifier.itemMotion(itemMotions, view.key),

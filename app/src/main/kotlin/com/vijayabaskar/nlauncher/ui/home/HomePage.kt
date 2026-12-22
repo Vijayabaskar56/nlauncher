@@ -225,6 +225,7 @@ internal fun HomePage(
                             onDragEnd = widgetGestureHandlers.onDragEnd,
                             onDragCancel = widgetGestureHandlers.onDragCancel,
                             onMenuRequested = { onWidgetMenuRequested(widget.appWidgetId) },
+                            onSelect = if (editing) ({ onSelectTile(widgetKey) }) else null,
                             canStartDrag = widgetGestureHandlers.canStartDrag,
                             onHeld = { held ->
                                 pressed = held

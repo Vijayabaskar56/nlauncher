@@ -16,6 +16,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -33,13 +35,13 @@ import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2EditBarAction
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2GlassCard
-import com.vijayabaskar.nlauncher.ui.selectionIndication
 import kotlin.math.roundToInt
 
 /** How far edit mode zooms the page out into its card. */
 internal const val EditCardScale = 0.88f
 
 private val EditCardRadius = 28.dp
+private val EditCardOutset = 8.dp
 private const val EditCardStrokeAlpha = 0.3f
 private const val EditCardFillAlpha = 0.05f
 private val DockPadding = 6.dp
@@ -59,9 +61,15 @@ internal fun Modifier.editPageCard(ink: Color, fraction: () -> Float): Modifier 
     val f = fraction().coerceIn(0f, 1f)
     if (f <= 0f) return@drawBehind
     val radius = CornerRadius(EditCardRadius.toPx() / EditCardScale)
-    drawRoundRect(color = ink.copy(alpha = EditCardFillAlpha * f), cornerRadius = radius)
+    // Wider than the page by a little, so its edge never runs through the first row or the date.
+    val outset = EditCardOutset.toPx() / EditCardScale
+    val topLeft = Offset(-outset, -outset)
+    val cardSize = Size(size.width + outset * 2, size.height + outset * 2)
+    drawRoundRect(color = ink.copy(alpha = EditCardFillAlpha * f), topLeft = topLeft, size = cardSize, cornerRadius = radius)
     drawRoundRect(
         color = ink.copy(alpha = EditCardStrokeAlpha * f),
+        topLeft = topLeft,
+        size = cardSize,
         cornerRadius = radius,
         style = Stroke(width = V2Spacing.hairline.toPx() / EditCardScale),
     )
@@ -135,20 +143,14 @@ internal fun HomeEditDock(
                         .weight(1f)
                         .heightIn(min = V2Spacing.touchTarget)
                         .clip(LauncherTheme.shapes.chip)
-                        .clickable(
-                            interactionSource = null,
-                            indication = selectionIndication(),
-                            role = Role.Button,
-                            onClickLabel = action.label,
-                            onClick = { onAction(index) },
-                        )
+                        .clickable(role = Role.Button, onClick = { onAction(index) })
                         .padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(V2Spacing.editBarIconGap, Alignment.CenterVertically),
                 ) {
                     V2Icon(action.icon, V2Spacing.editBarIcon, colors.text)
                     Text(
-                        text = action.label.uppercase(),
+                        text = action.label,
                         style = LauncherTheme.typography.caption,
                         color = colors.text2,
                         maxLines = 1,

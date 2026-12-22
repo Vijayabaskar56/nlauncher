@@ -11,6 +11,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -34,9 +35,11 @@ import com.vijayabaskar.nlauncher.theme.V2BackdropCover
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2PopupMenuItem
+import com.vijayabaskar.nlauncher.ui.components.V2PullDismissState
 import com.vijayabaskar.nlauncher.ui.components.V2Scrim
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.v2PopupMenuCard
+import com.vijayabaskar.nlauncher.ui.components.v2PullToDismiss
 import kotlin.math.roundToInt
 
 /**
@@ -44,7 +47,7 @@ import kotlin.math.roundToInt
  * page, enter edit mode or open settings. It is the same compact solid card as the three-dot
  * menu, anchored at [anchor] (the press, in this layer's pixels) and kept inside the screen,
  * and it grows from the press on a spring while Home blurs behind it (see [V2BackdropCover]).
- * Back, a tap outside or picking an item closes it.
+ * Back, a tap outside, a pull down or picking an item closes it.
  */
 @Composable
 internal fun HomeMenu(
@@ -69,8 +72,12 @@ internal fun HomeMenu(
     val density = LocalDensity.current
     val focusRequester = remember { FocusRequester() }
     var menuSize by remember { mutableStateOf(IntSize.Zero) }
+    val pull = remember { V2PullDismissState() }
+    val currentOnDismiss by rememberUpdatedState(onDismiss)
+    LaunchedEffect(menuSize) { pull.extentPx = menuSize.height.toFloat() }
     LaunchedEffect(visible, disabled) {
         if (visible) {
+            pull.reset()
             if (disabled) pop.snapTo(1f) else pop.open()
         } else {
             if (disabled) pop.snapTo(0f) else pop.close()
@@ -80,8 +87,12 @@ internal fun HomeMenu(
     LaunchedEffect(visible) {
         if (visible) runCatching { focusRequester.requestFocus() }
     }
-    V2BackdropCover { pop.fraction }
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    V2BackdropCover { pop.fraction * (1f - pull.fraction) }
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxSize()
+            .v2PullToDismiss(pull, enabled = visible, onDismiss = { currentOnDismiss() }),
+    ) {
         val measured = menuSize != IntSize.Zero
         val placement = homeMenuPlacement(
             press = anchor,
@@ -95,11 +106,11 @@ internal fun HomeMenu(
         V2Scrim(
             modifier = Modifier.bleedIntoSystemBars(),
             onDismiss = if (visible) onDismiss else null,
-            alpha = { pop.fraction.coerceIn(0f, 1f) },
+            alpha = { pop.fraction.coerceIn(0f, 1f) * (1f - pull.fraction) },
         )
         Column(
             modifier = Modifier
-                .offset { IntOffset(placement.x.roundToInt(), placement.y.roundToInt()) }
+                .offset { IntOffset(placement.x.roundToInt(), (placement.y + pull.offsetPx).roundToInt()) }
                 .onSizeChanged { size -> menuSize = size }
                 .graphicsLayer {
                     val fraction = pop.fraction

@@ -5,9 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.TransformOrigin
 import com.vijayabaskar.nlauncher.theme.V2Motion
 
 /**
@@ -53,24 +51,6 @@ internal fun popAlpha(fraction: Float): Float =
     V2Motion.menuInitialAlpha + (1f - V2Motion.menuInitialAlpha) * (fraction / PopOpaqueAt).coerceIn(0f, 1f)
 
 private const val PopOpaqueAt = 0.4f
-
-/**
- * The scale origin for a popover whose anchor sits at [anchor] in the same coordinate space as
- * its top-left ([left], [top]) and its [width] x [height], clamped to the popover's bounds.
- */
-internal fun popOrigin(
-    anchor: Offset?,
-    left: Float,
-    top: Float,
-    width: Float,
-    height: Float,
-): TransformOrigin {
-    if (anchor == null || width <= 0f || height <= 0f) return TransformOrigin.Center
-    return TransformOrigin(
-        pivotFractionX = ((anchor.x - left) / width).coerceIn(0f, 1f),
-        pivotFractionY = ((anchor.y - top) / height).coerceIn(0f, 1f),
-    )
-}
 
 /** Progress of the folder card's open/close animation; 0f is the tile bounds, 1f is the card. */
 @Stable
@@ -136,6 +116,3 @@ internal class EditMotionState {
 
 @Composable
 internal fun rememberEditMotionState(): EditMotionState = remember { EditMotionState() }
-
-internal fun editDockAlpha(fraction: Float): Float =
-    1f - (1f - V2Motion.editDockAlpha) * fraction

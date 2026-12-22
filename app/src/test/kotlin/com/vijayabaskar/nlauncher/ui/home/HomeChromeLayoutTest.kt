@@ -122,12 +122,12 @@ class HomeChromeLayoutTest {
     @Test
     fun editDockShowsEveryLabelAndDoneWhole() {
         showDock(412)
-        listOf("WIDGETS", "WALLPAPER", "SETTINGS", "Done").forEach(::assertWhole)
+        listOf("Widgets", "Wallpaper", "Settings", "Done").forEach(::assertWhole)
     }
 
     @Test
     fun editDockFitsACompactScreen() {
         showDock(360)
-        listOf("WIDGETS", "WALLPAPER", "SETTINGS", "Done").forEach(::assertWhole)
+        listOf("Widgets", "Wallpaper", "Settings", "Done").forEach(::assertWhole)
     }
 }

@@ -1,25 +1,19 @@
 package com.vijayabaskar.nlauncher.ui.home
 
-import com.vijayabaskar.nlauncher.ui.SettingRowGlyphs
 import android.content.ComponentName
 import android.os.SystemClock
 import android.os.UserHandle
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,8 +26,6 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -49,7 +41,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -64,17 +55,13 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.Spacer
 import com.vijayabaskar.nlauncher.apps.AppShortcut
-import com.vijayabaskar.nlauncher.ui.components.V2AppCircle
 import com.vijayabaskar.nlauncher.ui.components.V2AskPill
 import com.vijayabaskar.nlauncher.ui.components.V2AskPillMode
-import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
 import com.vijayabaskar.nlauncher.ui.components.V2EditBarAction
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
-import com.vijayabaskar.nlauncher.ui.components.V2MenuItemPill
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowAction
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowMenuOverlay
 import com.vijayabaskar.nlauncher.ui.components.V2PageDots
@@ -88,14 +75,12 @@ import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.backdropBlur
 import com.vijayabaskar.nlauncher.theme.rememberV2BackdropState
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.AppSystemFlags
 import com.vijayabaskar.nlauncher.apps.InstalledApp
-import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
 import com.vijayabaskar.nlauncher.homegrid.HomeGrid
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
 import com.vijayabaskar.nlauncher.homegrid.holds
@@ -118,7 +103,9 @@ import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.V2Surface
-import com.vijayabaskar.nlauncher.ui.selectionIndication
+import com.vijayabaskar.nlauncher.ui.ActionGlyphs
+import com.vijayabaskar.nlauncher.ui.ResultAction
+import com.vijayabaskar.nlauncher.ui.SettingRowGlyphs
 import com.vijayabaskar.nlauncher.ui.uninstallAction
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
 import com.vijayabaskar.nlauncher.ui.home.builtin.BuiltinWidgetSnapshots
@@ -133,6 +120,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.layout.layout
 import java.util.UUID
@@ -147,6 +135,21 @@ private data class PageScrollRequest(val page: Int, val sequence: Int)
 
 /** The open folder whose member the long-press popup is for, and the member's place in the window. */
 private class FolderMemberMenu(val folderId: String, val bounds: Rect)
+
+/**
+ * The item popup as it was opened: what it offers stays put while it closes, even when the action it
+ * closes on changes Home. [member] is set for an app in the open folder.
+ */
+private class TileMenu(
+    val key: HomeItemKey,
+    val label: String,
+    val member: FolderMemberMenu?,
+    val uninstall: ResultAction?,
+    val offersEdit: Boolean,
+)
+
+/** How long the item popup waits to learn whether its app can be uninstalled before it opens without. */
+private const val SystemFlagsWaitMs = 100L
 
 /** Plain holder for the open folder card's window bounds, read only from drag effects. */
 private class FolderCardBounds {
@@ -236,10 +239,7 @@ fun HomeScreen(
     var resizeWidgetId by remember { mutableStateOf<Int?>(null) }
     var editing by remember { mutableStateOf(false) }
     var selectedKey by remember { mutableStateOf<HomeItemKey?>(null) }
-    var tileMenuKey by remember { mutableStateOf<HomeItemKey?>(null) }
-    var tileMenuLabel by remember { mutableStateOf("") }
-    // Set when the menu is for a member of an open folder: which folder, and where the member sits.
-    var tileMenuMember by remember { mutableStateOf<FolderMemberMenu?>(null) }
+    var tileMenu by remember { mutableStateOf<TileMenu?>(null) }
     var widgetMenuId by remember { mutableStateOf<Int?>(null) }
     var widgetMenuLabel by remember { mutableStateOf("") }
     var widgetMenuVisible by remember { mutableStateOf(false) }
@@ -270,7 +270,7 @@ fun HomeScreen(
         V2OverflowAction(stringResource(R.string.home_edit_menu), V2Glyphs.Edit) {
             editing = true
             selectedKey = null
-            tileMenuKey = null
+            tileMenu = null
         },
         V2OverflowAction(stringResource(R.string.home_edit_wallpaper), V2Glyphs.Gallery, onOpenWallpaper),
         V2OverflowAction(stringResource(R.string.hidden_apps_title), SettingRowGlyphs.Hidden) {
@@ -299,6 +299,7 @@ fun HomeScreen(
     val currentOnHomeChange by rememberUpdatedState(onHomeChange)
     val currentOnDeleteWidget by rememberUpdatedState(onDeleteWidget)
     val folderDefaultLabel = stringResource(R.string.home_folder_default)
+    val homeShortcuts = LocalHomeShortcuts.current
 
     /** Takes the removed item out of the stored layout, once, unless Undo got there first. */
     fun writeRemoval(removal: PendingUndo) {
@@ -502,9 +503,9 @@ fun HomeScreen(
         }
     }
 
-    LaunchedEffect(home.tiles, apps, hiddenApps, tileMenuKey, openFolderId) {
-        val key = tileMenuKey ?: return@LaunchedEffect
-        val member = tileMenuMember
+    LaunchedEffect(home.tiles, apps, hiddenApps, tileMenu, openFolderId) {
+        val key = tileMenu?.key ?: return@LaunchedEffect
+        val member = tileMenu?.member
         val exists = home.tiles.orEmpty().any { tile ->
             if (member != null) {
                 val folder = tile.folder?.takeIf { folder -> folder.id == member.folderId && folder.id == openFolderId }
@@ -545,7 +546,7 @@ fun HomeScreen(
         widgetMenuVisible = false
         editing = false
         selectedKey = null
-        tileMenuKey = null
+        tileMenu = null
         tileMenuVisible = false
         overflowOpen = false
         overflowAnchor = null
@@ -557,6 +558,12 @@ fun HomeScreen(
             requestPageScroll(pending - 1)
         }
     }
+
+    /** What the system lets the user do with [app]: uninstall it, only its updates, or neither. */
+    suspend fun uninstallActionFor(app: InstalledApp): ResultAction? =
+        runCatching { loadSystemFlags(app) }.getOrNull()?.let { flags ->
+            uninstallAction(isSystemApp = flags.isSystemApp, isUpdatedSystemApp = flags.isUpdatedSystemApp)
+        }
 
     val dragSequence = remember { intArrayOf(0) }
 
@@ -581,13 +588,7 @@ fun HomeScreen(
         if (key is HomeItemKey.App) {
             val app = apps?.get(key.appId) ?: return true
             scope.launch {
-                val flags = runCatching { loadSystemFlags(app) }.getOrNull()
-                val action = flags?.let { systemFlags ->
-                    uninstallAction(
-                        isSystemApp = systemFlags.isSystemApp,
-                        isUpdatedSystemApp = systemFlags.isUpdatedSystemApp,
-                    )
-                }
+                val action = uninstallActionFor(app)
                 if (dragSequence[0] == token && dragState.isDragging && dragState.replica?.key == key) {
                     dragState.barUninstall = action
                 }
@@ -597,11 +598,43 @@ fun HomeScreen(
     }
 
     fun labelFor(key: HomeItemKey): String = when (key) {
-        is HomeItemKey.App -> apps?.get(key.appId)?.label.orEmpty()
+        is HomeItemKey.App -> (apps?.get(key.appId)?.label ?: homeShortcuts.byId?.get(key.appId)?.label).orEmpty()
         is HomeItemKey.Folder -> home.tiles.orEmpty().firstNotNullOfOrNull { tile ->
             tile.folder?.takeIf { folder -> folder.id == key.folderId }?.title
         } ?: folderDefaultLabel
         is HomeItemKey.Widget -> widgetLabel(key.appWidgetId)
+    }
+
+    /**
+     * Opens the popup for a tile, or for a folder's [member]. It comes up whole: when the drag has not
+     * learnt the [uninstall] action yet, the popup waits for it a moment rather than grow once shown.
+     */
+    fun openTileMenu(key: HomeItemKey, label: String, member: FolderMemberMenu? = null, uninstall: ResultAction? = null) {
+        val offersEdit = member == null && !editing
+        fun show(action: ResultAction?) {
+            tileMenu = TileMenu(key, label, member, action, offersEdit)
+            tileMenuVisible = true
+        }
+        val app = (key as? HomeItemKey.App)?.let { tile -> apps?.get(tile.appId) }
+        if (app == null || uninstall != null) {
+            show(uninstall)
+        } else {
+            scope.launch { show(withTimeoutOrNull(SystemFlagsWaitMs) { uninstallActionFor(app) }) }
+        }
+    }
+
+    fun openWidgetMenu(appWidgetId: Int) {
+        if (dragState.isDragging) return
+        resizeWidgetId = null
+        widgetMenuId = appWidgetId
+        widgetMenuLabel = widgetLabel(appWidgetId)
+        widgetMenuVisible = true
+    }
+
+    /** A tap on an item in edit mode: frames it and offers what a long press on it would. */
+    fun selectItem(key: HomeItemKey) {
+        selectedKey = key
+        if (key is HomeItemKey.Widget) openWidgetMenu(key.appWidgetId) else openTileMenu(key, labelFor(key))
     }
 
     fun undoRemoval() {
@@ -647,6 +680,7 @@ fun HomeScreen(
             haptics.performV2Haptic(V2HapticType.Reject)
             return
         }
+        if (selectedKey == key) selectedKey = null
         flushUndo()
         val removal = PendingUndo(
             label = labelFor(key),
@@ -870,15 +904,17 @@ fun HomeScreen(
         val replicaAtRelease = dragState.replica
         val releasedWithoutMoving = dragState.isDragging && !dragState.moved && pending == null
         if (releasedWithoutMoving && replicaAtRelease != null && replicaAtRelease.key !is HomeItemKey.Widget) {
+            val uninstall = dragState.barUninstall
             cancelDrag()
-            if (!editing) {
-                tileMenuKey = replicaAtRelease.key
-                tileMenuLabel = replicaAtRelease.label
-                tileMenuMember = replicaAtRelease.fromFolderId?.let { folderId ->
+            if (editing) selectedKey = replicaAtRelease.key
+            openTileMenu(
+                key = replicaAtRelease.key,
+                label = replicaAtRelease.label,
+                member = replicaAtRelease.fromFolderId?.let { folderId ->
                     FolderMemberMenu(folderId, replicaAtRelease.place.bounds)
-                }
-                tileMenuVisible = true
-            }
+                },
+                uninstall = uninstall,
+            )
         } else {
             dragState.finishDrop { dropped, target ->
                 val landedOnPending = hadPendingPage && target is DropTarget.Cell && target.page == pending
@@ -1023,7 +1059,7 @@ fun HomeScreen(
         editing = false
         selectedKey = null
     }
-    BackHandler(enabled = backEnabled && tileMenuVisible && tileMenuKey != null) { tileMenuVisible = false }
+    BackHandler(enabled = backEnabled && tileMenuVisible && tileMenu != null) { tileMenuVisible = false }
 
     Box(
         modifier = modifier
@@ -1188,12 +1224,7 @@ fun HomeScreen(
                                 widgetGestureHandlers = widgetHandlers,
                                 resizeWidgetId = resizeWidgetId,
                                 onWidgetMenuRequested = { appWidgetId ->
-                                    if (!dragState.isDragging) {
-                                        resizeWidgetId = null
-                                        widgetMenuId = appWidgetId
-                                        widgetMenuLabel = widgetLabel(appWidgetId)
-                                        widgetMenuVisible = true
-                                    }
+                                    if (editing) selectItem(HomeItemKey.Widget(appWidgetId)) else openWidgetMenu(appWidgetId)
                                 },
                                 onResizeCommit = { appWidgetId, spanX, spanY ->
                                     onHomeChange { current ->
@@ -1229,11 +1260,8 @@ fun HomeScreen(
                                 editing = editing,
                                 editFraction = { editMotion.fraction },
                                 selectedKey = selectedKey,
-                                onSelectTile = { key -> selectedKey = key },
-                                onRemoveTile = { key ->
-                                    if (selectedKey == key) selectedKey = null
-                                    removeKey(key)
-                                },
+                                onSelectTile = ::selectItem,
+                                onRemoveTile = { key -> removeKey(key) },
                                 dragState = dragState,
                                 onTileBounds = { key, rect -> tileBounds[key] = rect },
                                 itemMotions = itemMotions,
@@ -1274,8 +1302,11 @@ fun HomeScreen(
                         showLabels = showLabels,
                         columns = columns,
                         dockHeightDp = dockHeightDp,
+                        editing = editing,
+                        selectedKey = selectedKey,
+                        onSelectTile = ::selectItem,
+                        onRemoveTile = { key -> removeKey(key) },
                         modifier = Modifier
-                            .graphicsLayer { alpha = editDockAlpha(editMotion.fraction) }
                             // Swipes that start on the dock count too; its taps stay the tiles'.
                             .homePageGestures(
                                 // Edge swipes keep to the page, so the dock adds no back-gesture band.
@@ -1329,7 +1360,7 @@ fun HomeScreen(
                     Box(modifier = Modifier.fillMaxWidth()) {
                         if (editBarShown) {
                             val editActions = listOf(
-                                V2EditBarAction(stringResource(R.string.home_edit_widgets), V2Glyphs.Grid),
+                                V2EditBarAction(stringResource(R.string.home_edit_widgets), V2Glyphs.Widgets),
                                 V2EditBarAction(stringResource(R.string.home_edit_wallpaper), V2Glyphs.Gallery),
                                 V2EditBarAction(stringResource(R.string.home_edit_settings), V2Glyphs.Settings),
                             )
@@ -1494,17 +1525,25 @@ fun HomeScreen(
 
                 fun boundsInRoot(key: HomeItemKey): Rect? = tileBounds[key]?.translate(-rootOrigin.value)
 
-                val menuKey = tileMenuKey
-                if (menuKey != null) {
+                val shownMenu = tileMenu
+                if (shownMenu != null) {
+                    val menuKey = shownMenu.key
                     val menuApp = (menuKey as? HomeItemKey.App)?.let { key -> apps?.get(key.appId) }
                     val menuShortcuts = menuApp?.let(shortcutsFor).orEmpty()
                     val appInfoLabel = stringResource(R.string.home_drag_app_info)
                     val removeLabel = stringResource(R.string.home_drag_remove)
                     val editLabel = stringResource(R.string.home_edit_menu)
                     val removeMemberLabel = stringResource(R.string.home_folder_remove_member)
-                    val member = tileMenuMember
+                    val uninstallLabel = stringResource(
+                        if (shownMenu.uninstall == ResultAction.UninstallUpdates) {
+                            R.string.home_drag_uninstall_updates
+                        } else {
+                            R.string.home_drag_uninstall
+                        },
+                    )
+                    val member = shownMenu.member
                     HomeItemPopup(
-                        title = tileMenuLabel,
+                        title = shownMenu.label,
                         itemBounds = member?.bounds?.translate(-rootOrigin.value) ?: boundsInRoot(menuKey),
                         actions = listOfNotNull(
                             menuApp?.let { app ->
@@ -1517,7 +1556,7 @@ fun HomeScreen(
                                 tileMenuVisible = false
                                 editing = true
                                 selectedKey = null
-                            }.takeIf { member == null },
+                            }.takeIf { shownMenu.offersEdit },
                             HomePopupAction(if (member != null) removeMemberLabel else removeLabel, V2Glyphs.CircleMinus) {
                                 tileMenuVisible = false
                                 if (member != null && menuKey is HomeItemKey.App) {
@@ -1526,16 +1565,33 @@ fun HomeScreen(
                                     removeKey(menuKey)
                                 }
                             },
+                            menuApp?.takeIf { shownMenu.uninstall != null }?.let { app ->
+                                HomePopupAction(uninstallLabel, ActionGlyphs.Uninstall, destructive = true) {
+                                    tileMenuVisible = false
+                                    onUninstall(app)
+                                }
+                            },
                         ),
                         shortcuts = menuShortcuts.take(MaxPopupShortcuts).map { shortcut ->
-                            HomePopupAction(shortcut.label, V2Glyphs.Send) {
+                            HomePopupAction(
+                                label = shortcut.label,
+                                glyph = V2Glyphs.Send,
+                                icon = { size ->
+                                    ShortcutTileIcon(
+                                        shortcut = shortcut,
+                                        shortcuts = homeShortcuts,
+                                        size = size,
+                                        placeholder = { V2Icon(V2Glyphs.Send, size, colors.text2) },
+                                    )
+                                },
+                            ) {
                                 tileMenuVisible = false
                                 onLaunchShortcut(shortcut)
                             }
                         },
                         onDismiss = { tileMenuVisible = false },
                         visible = tileMenuVisible,
-                        onHidden = { if (tileMenuKey == menuKey) tileMenuKey = null },
+                        onHidden = { if (tileMenu === shownMenu) tileMenu = null },
                     )
                 }
 

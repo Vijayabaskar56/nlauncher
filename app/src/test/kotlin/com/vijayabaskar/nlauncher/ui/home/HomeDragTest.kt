@@ -32,7 +32,9 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -44,6 +46,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import com.vijayabaskar.nlauncher.apps.AppSystemFlags
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.settings.GestureAction
 import com.vijayabaskar.nlauncher.settings.HomeFolder
@@ -97,6 +100,8 @@ class HomeDragTest {
     private lateinit var inputMode: InputModeManager
     private val haptics = mutableListOf<HapticFeedbackType>()
     private val launched = mutableListOf<String>()
+    private val uninstalled = mutableListOf<String>()
+    private var systemFlags: AppSystemFlags? = null
 
     /** Every widget id given back to the system, and whether Home still kept the widget then. */
     private val freed = mutableListOf<Pair<Int, Boolean>>()
@@ -179,8 +184,8 @@ class HomeDragTest {
                                 home = transform(home)
                             },
                             onAppInfo = {},
-                            onUninstall = {},
-                            loadSystemFlags = { null },
+                            onUninstall = { app -> uninstalled += app.label },
+                            loadSystemFlags = { systemFlags },
                             onAddWidget = {},
                             onOpenSettings = {},
                             onDeleteWidget = { id -> freed += id to home.widgets.any { placed -> placed.appWidgetId == id } },
@@ -1018,6 +1023,149 @@ class HomeDragTest {
         step(600)
         rule.onNodeWithText(action).performClick()
         frame()
+    }
+
+    private fun tap(at: Offset) = rule.onRoot().performTouchInput { click(at) }
+
+    private fun openPopup(name: String) {
+        press(boundsOf(name).topLeft + Offset(20f, 20f))
+        step(700)
+        release()
+        step(600)
+    }
+
+    private fun enterEditMode() {
+        pickFromHomeMenu("Edit Home")
+        step(1500)
+    }
+
+    @Test
+    fun uninstallComesLastInThePopup() {
+        systemFlags = AppSystemFlags(isSystemApp = false, isUpdatedSystemApp = false)
+        showHome()
+        openPopup("Chrome")
+        fun left(action: String) = rule.onNodeWithText(action).fetchSemanticsNode().boundsInRoot.left
+        val order = listOf("App info", "Edit Home", "Remove", "Uninstall").map(::left)
+        assertEquals("in reading order", order.sorted(), order)
+        rule.onNodeWithText("Uninstall").performClick()
+        assertEquals(listOf("Chrome"), uninstalled)
+        assertEquals("the system asks first, so Home keeps the tile", 0, changes)
+    }
+
+    @Test
+    fun aSystemAppOffersOnlyWhatTheSystemAllows() {
+        systemFlags = AppSystemFlags(isSystemApp = true, isUpdatedSystemApp = false)
+        showHome()
+        openPopup("Chrome")
+        rule.onNodeWithText("Remove").assertExists()
+        rule.onNodeWithText("Uninstall").assertDoesNotExist()
+        tap(nextCell)
+        step(600)
+        systemFlags = AppSystemFlags(isSystemApp = true, isUpdatedSystemApp = true)
+        openPopup("Chrome")
+        rule.onNodeWithText("Uninstall updates").assertExists()
+    }
+
+    @Test
+    fun homeAnswersAgainWhileThePopupLeaves() {
+        showHome()
+        openPopup("Chrome")
+        val action = rule.onNodeWithText("Remove").fetchSemanticsNode().boundsInRoot.center
+        tap(nextCell)
+        frame()
+        rule.onNodeWithTag("home_item_popup").assertExists()
+        tap(action)
+        step(16)
+        assertEquals("a popup on its way out runs nothing", 0, changes)
+        tap(boundsOf("Maps").center)
+        assertEquals(listOf("Maps"), launched)
+    }
+
+    @Test
+    fun inEditModeATapSelectsATileAndOpensItsPopupBesideIt() {
+        showHome()
+        enterEditMode()
+        val tile = boundsOf("Chrome")
+        tap(tile.center)
+        step(600)
+        val popup = rule.onNodeWithTag("home_item_popup").fetchSemanticsNode().boundsInRoot
+        assertTrue("off the zoomed tile: $popup, $tile", popup.top >= tile.bottom || popup.bottom <= tile.top)
+        rule.onNodeWithText("App info").assertExists()
+        rule.onNodeWithText("Edit Home").assertDoesNotExist()
+        assertEquals("a tap in edit mode launches nothing", emptyList<String>(), launched)
+    }
+
+    @Test
+    fun inEditModeAStillLongPressOpensThePopupToo() {
+        showHome()
+        enterEditMode()
+        // The middle: a corner holds the badge.
+        press(boundsOf("Chrome").center)
+        firstLiftedFrame()
+        release()
+        step(600)
+        rule.onNodeWithTag("home_item_popup").assertExists()
+        rule.onNodeWithText("Edit Home").assertDoesNotExist()
+    }
+
+    @Test
+    fun theDockIsEditedLikeThePage() {
+        showHome()
+        enterEditMode()
+        val maps = boundsOf("Maps")
+        tap(maps.center)
+        step(600)
+        rule.onNodeWithTag("home_item_popup").assertExists()
+        assertEquals(emptyList<String>(), launched)
+        tap(nextCell)
+        step(1500)
+
+        val badges = rule.onAllNodesWithContentDescription("Remove")
+        val nearest = badges.fetchSemanticsNodes().withIndex()
+            .minBy { (_, badge) -> (badge.boundsInRoot.center - maps.topLeft).getDistance() }.index
+        badges[nearest].performClick()
+        step(1500)
+        assertTrue("its badge takes it off the dock", home.tiles.orEmpty().none { placed -> placed.appId == this.maps.id })
+        rule.onNodeWithText("Undo").assertExists()
+    }
+
+    @Test
+    fun inEditModeAWidgetIsPickedAndMovedButNeverUsed() {
+        showHome()
+        enterEditMode()
+        val rest = boundsOf("Widget")
+        tap(rest.center)
+        step(600)
+        rule.onNodeWithTag("home_item_popup").assertExists()
+        tap(nextCell)
+        step(1500)
+
+        val finger = boundsOf("Widget").center
+        press(finger)
+        step(700)
+        moveTo(finger + Offset(0f, 40f))
+        moveTo(finger + Offset(0f, 80f))
+        assertTrue("a long press still picks it up", replica() != null)
+        release()
+    }
+
+    @Test
+    fun pullingTheHomeMenuDownClosesIt() {
+        showHome()
+        press(nextCell)
+        step(700)
+        release()
+        step(600)
+        val menu = rule.onNodeWithTag("home_menu").fetchSemanticsNode().boundsInRoot
+        val start = Offset(menu.center.x, menu.bottom + 80f)
+        press(start)
+        repeat(12) { i -> moveTo(start + Offset(0f, (i + 1) * 20f)) }
+        val pulled = rule.onNodeWithTag("home_menu").fetchSemanticsNode().boundsInRoot
+        assertTrue("it follows the finger", pulled.top > menu.top + 100f)
+        release()
+        step(600)
+        rule.onNodeWithTag("home_menu").assertDoesNotExist()
+        assertEquals(0, changes)
     }
 
     private fun assertOnPage(page: Int, of: Int) {

@@ -29,6 +29,7 @@ import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
+import com.vijayabaskar.nlauncher.ui.components.V2FocusRing
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
@@ -98,7 +99,8 @@ private const val EditFrameAlpha = 0.28f
 
 /**
  * A glass remove badge: a white 24 dp circle with a black minus glyph, attached to a tile's shape.
- * Its touch target is a full 48 dp while the drawn circle keeps its 24 dp corner position.
+ * It answers touches over [hitSize], at most [RemoveBadgeMaxHit]: a larger area would reach the
+ * item's own centre (see [removeBadgePlacement]).
  */
 @Composable
 internal fun V2RemoveBadge(
@@ -112,7 +114,12 @@ internal fun V2RemoveBadge(
         modifier = modifier
             .size(hitSize)
             .v2PressScale()
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(
+                interactionSource = null,
+                indication = V2FocusRing(CircleShape),
+                role = Role.Button,
+                onClick = onClick,
+            )
             .clearAndSetSemantics {
                 contentDescription = removeLabel
                 role = Role.Button

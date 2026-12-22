@@ -187,7 +187,8 @@ internal fun Modifier.widgetPressGestures(callbacks: WidgetPressCallbacks): Modi
 /**
  * One placed widget at its span size on the grid. At runtime the span rect wraps the host's
  * [android.appwidget.AppWidgetHostView]; a preview with no widget host draws a plate at the same
- * span instead. Both take their long press and drag from [widgetPressGestures].
+ * span instead. Both take their long press and drag from [widgetPressGestures]. With [onSelect] set,
+ * as in edit mode, the whole widget is one button: a tap selects it and never reaches its content.
  */
 @Composable
 internal fun WidgetCell(
@@ -201,6 +202,7 @@ internal fun WidgetCell(
     modifier: Modifier = Modifier,
     canStartDrag: () -> Boolean = { true },
     onHeld: (Boolean) -> Unit = {},
+    onSelect: (() -> Unit)? = null,
 ) {
     val host = LocalWidgetHost.current
     val placeholderLabel = stringResource(R.string.home_widget_placeholder)
@@ -257,13 +259,14 @@ internal fun WidgetCell(
                 .fillMaxSize()
                 .then(pressGestures)
                 // Named like a hosted widget's view, which carries its provider's label.
-                .semantics { contentDescription = label }
+                .then(if (onSelect == null) Modifier.semantics { contentDescription = label } else Modifier)
                 .drawWithContent {
                     drawing.record { this@drawWithContent.drawContent() }
                     drawLayer(drawing)
                 },
         ) {
             BuiltinWidget(widget, Modifier.fillMaxSize())
+            if (onSelect != null) WidgetSelectLayer(label, onSelect)
         }
         return
     }
@@ -274,7 +277,7 @@ internal fun WidgetCell(
                 .then(pressGestures)
                 .clip(LauncherTheme.shapes.widget)
                 .background(LauncherTheme.colors.tile)
-                .semantics { contentDescription = placeholderLabel },
+                .then(if (onSelect == null) Modifier.semantics { contentDescription = placeholderLabel } else Modifier),
             contentAlignment = Alignment.Center,
         ) {
             Text(
@@ -285,6 +288,7 @@ internal fun WidgetCell(
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
             )
+            if (onSelect != null) WidgetSelectLayer(placeholderLabel, onSelect)
         }
         return
     }
@@ -352,7 +356,22 @@ internal fun WidgetCell(
                 )
             }
         }
+        if (onSelect != null) WidgetSelectLayer(label, onSelect)
     }
+}
+
+/**
+ * Covers a widget while Home is edited. It sits inside the cell's own press gestures, so a long press
+ * still lifts the widget.
+ */
+@Composable
+private fun WidgetSelectLayer(label: String, onSelect: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onSelect)
+            .semantics { contentDescription = label },
+    )
 }
 
 /** Holds the pinned source page of a widget drag across gesture callbacks. */
