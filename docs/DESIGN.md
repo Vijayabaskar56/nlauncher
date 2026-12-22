@@ -52,7 +52,7 @@ None on taps, launches, chips, play or page swipes.
 | Card on a page | `shapes.group` 16 | `tile`; nested parts `tile2` |
 | Popup or menu | `shapes.group` 16 | `glass(solid = true)`, 16 from the screen edge |
 | Row, artwork, thumbnail | `shapes.row` 12 | |
-| Sheet, dialog | `shapes.sheet` 24 | `glass(solid = true)` |
+| Sheet, dialog | `shapes.sheet` 24 on top, `shapes.dialog` 24 all round | `glass(solid = true)` |
 | Anything pressed on its own | pill | |
 
 - Page margin 12, card padding 18 × 14, sheet padding 24, 24 under a page title whatever comes first.
