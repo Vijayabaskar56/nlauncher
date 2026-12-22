@@ -638,7 +638,6 @@ fun V2DotSlider(
         }
         modifier
             .semantics {
-                progressBarRangeInfo = ProgressBarRangeInfo(current = clamped, range = 0f..1f)
                 setProgress { target ->
                     set(target.coerceIn(0f, 1f))
                     true
@@ -702,6 +701,10 @@ fun V2DotSlider(
             .heightIn(min = V2Spacing.touchTarget)
             .semantics {
                 contentDescription = description
+                // A disabled slider is still a slider, and still says where it stands.
+                if (onValueChange != null) {
+                    progressBarRangeInfo = ProgressBarRangeInfo(current = clamped, range = 0f..1f)
+                }
                 if (!isAdjustable) disabled()
                 if (sliderStateDescription != null) stateDescription = sliderStateDescription
             },

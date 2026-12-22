@@ -27,6 +27,7 @@ import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.theme.ThemeSpec
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.V2Surface
+import com.vijayabaskar.nlauncher.ui.components.LabelledRingShape
 import com.vijayabaskar.nlauncher.ui.components.SwitchRingShape
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
@@ -161,7 +162,7 @@ private fun IconButtonStates() {
 @Composable
 private fun SurfaceStates() {
     val mail: @Composable (Color) -> Unit = { tint -> V2Icon(V2Glyphs.Mail, V2Spacing.appIcon, tint) }
-    val row = LauncherTheme.shapes.row
+    val row = LabelledRingShape(LauncherTheme.shapes.row)
     val widget = LauncherTheme.shapes.widget
     AtomRow {
         AtomState("App") { V2AppCircle(label = "Mail", onClick = {}, icon = mail) }

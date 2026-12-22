@@ -37,7 +37,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.translate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
@@ -56,7 +61,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -234,7 +241,7 @@ fun V2AppCircle(
                 selected = selected,
                 interactionSource = null,
                 // With a label the control is a column, which a pill would cut across.
-                indication = if (showLabel) V2FocusRing(LauncherTheme.shapes.row) else V2FocusRing,
+                indication = if (showLabel) V2FocusRing(LabelledRingShape(LauncherTheme.shapes.row)) else V2FocusRing,
                 role = Role.Button,
                 onClick = onClick,
             )
@@ -270,6 +277,23 @@ fun V2AppCircle(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+}
+
+/**
+ * [shape] a little larger than the control on every side, for a ring around a circle and its label:
+ * the two fill the control to its edges, so a ring inside it would run through the label.
+ */
+internal data class LabelledRingShape(private val shape: Shape) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val outset = with(density) { (V2Spacing.focusRing * 2).toPx() }
+        val shift = Offset(-outset, -outset)
+        val larger = Size(size.width + outset * 2, size.height + outset * 2)
+        return when (val outline = shape.createOutline(larger, layoutDirection, density)) {
+            is Outline.Rounded -> Outline.Rounded(outline.roundRect.translate(shift))
+            is Outline.Rectangle -> Outline.Rectangle(outline.rect.translate(shift))
+            is Outline.Generic -> Outline.Generic(Path().apply { addPath(outline.path, shift) })
         }
     }
 }

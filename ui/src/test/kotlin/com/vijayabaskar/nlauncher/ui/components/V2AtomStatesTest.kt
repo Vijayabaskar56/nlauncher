@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
@@ -14,7 +15,12 @@ import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertRangeInfoEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -27,6 +33,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.ThemeMode
@@ -92,6 +99,21 @@ class V2AtomStatesTest {
         rule.waitForIdle()
         assertEquals(0, taps)
         assertEquals(emptyList<HapticFeedbackType>(), haptics)
+    }
+
+    @Test
+    fun aDisabledSliderSaysSoAndWhereItStandsAndIgnoresADrag() {
+        show {
+            V2DotSlider(0.5f, Modifier.width(130.dp).testTag("slider"), onValueChange = { taps++ }, enabled = false)
+        }
+
+        rule.onNodeWithTag("slider")
+            .assertIsNotEnabled()
+            .assertRangeInfoEquals(ProgressBarRangeInfo(0.5f, 0f..1f))
+            .assert(SemanticsMatcher.keyNotDefined(SemanticsActions.SetProgress))
+            .performTouchInput { swipeRight() }
+        rule.waitForIdle()
+        assertEquals(0, taps)
     }
 
     @Test
