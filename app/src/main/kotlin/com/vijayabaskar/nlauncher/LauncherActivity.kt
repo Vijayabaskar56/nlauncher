@@ -950,7 +950,7 @@ private fun Launcher(
         var completed = false
         try {
             backProgress.collect { event ->
-                panelBack.snapTo((1f - event.progress).coerceIn(0f, 1f))
+                panelBack.snapTo(event.progress.coerceIn(0f, 1f))
             }
             completed = true
         } finally {
