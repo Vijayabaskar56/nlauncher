@@ -17,7 +17,6 @@ internal fun sectionKindFor(id: SearchProviderId): ResultSectionKind = when (id)
     SearchProviderId.Wikipedia -> ResultSectionKind.Articles
     SearchProviderId.Websites -> ResultSectionKind.Websites
     SearchProviderId.Currency -> ResultSectionKind.Answer
-    SearchProviderId.Places -> ResultSectionKind.Places
 }
 
 /**

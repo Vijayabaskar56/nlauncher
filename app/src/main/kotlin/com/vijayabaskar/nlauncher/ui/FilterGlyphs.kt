@@ -78,7 +78,6 @@ internal object FilterGlyphs {
         ResultFilter.Settings -> V2Glyphs.Settings
         ResultFilter.Articles -> V2Glyphs.Book
         ResultFilter.Websites -> V2Glyphs.Globe
-        ResultFilter.Places -> V2Glyphs.Map
         ResultFilter.Actions -> SettingRowGlyphs.Bolt
     }
 }

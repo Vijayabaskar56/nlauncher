@@ -26,7 +26,6 @@ enum class SearchProviderId(
     Wikipedia(defaultEnabled = true, online = true),
     Websites(defaultEnabled = true, online = true),
     Currency(defaultEnabled = true, online = true),
-    Places(defaultEnabled = true, online = true, access = RequiredAccess.Location),
 }
 
 /** What a provider found for one query. */

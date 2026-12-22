@@ -288,7 +288,7 @@ fun enterCandidates(sections: List<ResultSection>): List<LauncherResult> {
         .orEmpty()
 }
 
-private val OnlineCardKinds = setOf(ResultSectionKind.Places, ResultSectionKind.Articles, ResultSectionKind.Websites)
+private val OnlineCardKinds = setOf(ResultSectionKind.Articles, ResultSectionKind.Websites)
 
 private fun canTakeEnter(result: LauncherResult): Boolean = when (result) {
     is AccessResult -> false

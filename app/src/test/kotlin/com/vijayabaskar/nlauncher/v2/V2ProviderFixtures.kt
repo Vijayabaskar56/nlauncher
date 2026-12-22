@@ -16,7 +16,6 @@ import com.vijayabaskar.nlauncher.search.ArticleItem
 import com.vijayabaskar.nlauncher.search.ContactItem
 import com.vijayabaskar.nlauncher.search.EventItem
 import com.vijayabaskar.nlauncher.search.FileItem
-import com.vijayabaskar.nlauncher.search.PlaceItem
 import com.vijayabaskar.nlauncher.search.RequiredAccess
 import com.vijayabaskar.nlauncher.search.WebsiteItem
 import com.vijayabaskar.nlauncher.theme.ThemeMode
@@ -32,7 +31,6 @@ import com.vijayabaskar.nlauncher.ui.ContactResult
 import com.vijayabaskar.nlauncher.ui.EventResult
 import com.vijayabaskar.nlauncher.ui.FileResult
 import com.vijayabaskar.nlauncher.ui.LauncherScreen
-import com.vijayabaskar.nlauncher.ui.PlaceResult
 import com.vijayabaskar.nlauncher.ui.QuickActionResult
 import com.vijayabaskar.nlauncher.ui.ResultActionPanel
 import com.vijayabaskar.nlauncher.ui.ResultSection
@@ -115,7 +113,6 @@ private val file = FileResult(
 )
 private val call = QuickActionResult(QuickAction.Call("+44 20 7946 0958"), display = "+44 20 7946 0958")
 private val alarm = QuickActionResult(QuickAction.SetAlarm(hour = 6, minute = 30), display = "06:30")
-private val place = PlaceResult(PlaceItem(placeId = "osm:1", name = "Marylebone Station", latitude = 51.52, longitude = -0.16, detail = "Railway station · 1.4 km"))
 private val article = ArticleResult(
     ArticleItem(title = "Maya civilization", summary = "A Mesoamerican civilization of the Yucatán", url = "https://en.wikipedia.org/wiki/Maya_civilization", source = "Wikipedia"),
 )
@@ -173,13 +170,12 @@ fun SearchContactTopHitFixture() = ProviderSearch(
     imeInset = 230,
 )
 
-/** The online kinds: places, an article and a website preview, under the web search. */
+/** The online kinds: an article and a website preview, under the web search. */
 @Composable
 fun SearchOnlineProvidersFixture() = ProviderSearch(
     query = "ma",
     sections = listOf(
         ResultSection(ResultSectionKind.Results, listOf(maps)),
-        ResultSection(ResultSectionKind.Places, listOf(place)),
         ResultSection(ResultSectionKind.Articles, listOf(article)),
         ResultSection(ResultSectionKind.Websites, listOf(website)),
         ResultSection(ResultSectionKind.Web, listOf(web)),

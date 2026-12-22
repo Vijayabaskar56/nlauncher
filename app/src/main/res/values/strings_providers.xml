@@ -8,7 +8,6 @@
     <string name="launcher_kind_file">File</string>
     <string name="launcher_kind_article">Article</string>
     <string name="launcher_kind_website">Website</string>
-    <string name="launcher_kind_place">Place</string>
 
     <!-- An event's or a file's date next to today, before its time: "Today 14:00". -->
     <string name="relative_day_today">Today</string>
@@ -27,7 +26,6 @@
     <string name="launcher_section_contacts">Contacts</string>
     <string name="launcher_section_events">Calendar</string>
     <string name="launcher_section_files">Files</string>
-    <string name="launcher_section_places">Places</string>
     <string name="launcher_section_articles">Articles</string>
     <string name="launcher_section_websites">Websites</string>
 
@@ -51,7 +49,7 @@
     <string name="access_contacts_reason">To find people as you type</string>
     <string name="access_calendar_reason">To find events as you type</string>
     <string name="access_media_reason">To find photos, videos and music</string>
-    <string name="access_location_reason">To find places near you</string>
+    <string name="access_location_reason">To show the weather where you are</string>
     <string name="access_allow">Allow</string>
     <string name="access_allow_description">%1$s. %2$s</string>
 
@@ -65,7 +63,6 @@
     <string name="settings_provider_wikipedia">Wikipedia</string>
     <string name="settings_provider_websites">Website previews</string>
     <string name="settings_provider_currency">Currency rates</string>
-    <string name="settings_provider_places">Places</string>
     <string name="settings_provider_contacts_description">Names, numbers and email addresses</string>
     <string name="settings_provider_calendar_description">Events in the weeks around today</string>
     <string name="settings_provider_files_description">Photos, videos, music and downloads</string>
@@ -73,11 +70,10 @@
     <string name="settings_provider_wikipedia_description">A summary of the article your search names</string>
     <string name="settings_provider_websites_description">A preview of a site address you type</string>
     <string name="settings_provider_currency_description">Daily exchange rates for conversions</string>
-    <string name="settings_provider_places_description">Shops, stops and sights near you. © OpenStreetMap contributors</string>
     <string name="settings_provider_needs_access">Needs access. Tap Allow to grant it</string>
     <string name="settings_provider_needs_online">Turn on online results to use it</string>
     <string name="settings_online_results">Online results</string>
-    <string name="settings_online_results_description">Sends your search to Wikipedia and, with your area to about a kilometre, to OpenStreetMap for places. A site address you type goes to that site</string>
+    <string name="settings_online_results_description">Sends your search to Wikipedia. A site address you type goes to that site</string>
     <string name="settings_wiki_address">Wiki</string>
     <string name="settings_wiki_address_default">Wikipedia in your language</string>
     <string name="settings_wiki_address_title">Wiki to search</string>

@@ -14,14 +14,10 @@ class ProviderStateTest {
     }
 
     @Test
-    fun anOnlineProviderWaitsForTheOnlineSwitchBeforeAskingForAccess() {
+    fun anOnlineProviderWaitsForTheOnlineSwitch() {
         assertEquals(
             ProviderState.NeedsOnline,
-            providerState(SearchProviderId.Places, enabled = true, onlineResults = false, granted = emptySet()),
-        )
-        assertEquals(
-            ProviderState.NeedsAccess(RequiredAccess.Location),
-            providerState(SearchProviderId.Places, enabled = true, onlineResults = true, granted = emptySet()),
+            providerState(SearchProviderId.Wikipedia, enabled = true, onlineResults = false, granted = emptySet()),
         )
     }
 
@@ -46,7 +42,7 @@ class ProviderStateTest {
     @Test
     fun localProvidersAreOnByDefaultAndOnlineOnesAreMarkedOnline() {
         assertTrue(listOf(SearchProviderId.Contacts, SearchProviderId.Calendar, SearchProviderId.Files).all { id -> id.defaultEnabled && !id.online })
-        assertTrue(listOf(SearchProviderId.Wikipedia, SearchProviderId.Websites, SearchProviderId.Currency, SearchProviderId.Places).all(SearchProviderId::online))
+        assertTrue(listOf(SearchProviderId.Wikipedia, SearchProviderId.Websites, SearchProviderId.Currency).all(SearchProviderId::online))
         assertFalse(SearchProviderId.QuickActions.online)
     }
 }

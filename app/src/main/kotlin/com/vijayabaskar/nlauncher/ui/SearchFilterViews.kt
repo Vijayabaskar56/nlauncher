@@ -100,7 +100,6 @@ internal fun filterLabel(filter: ResultFilter): Int = when (filter) {
     ResultFilter.Settings -> R.string.filter_settings
     ResultFilter.Articles -> R.string.filter_articles
     ResultFilter.Websites -> R.string.filter_websites
-    ResultFilter.Places -> R.string.filter_places
     ResultFilter.Actions -> R.string.filter_actions
 }
 

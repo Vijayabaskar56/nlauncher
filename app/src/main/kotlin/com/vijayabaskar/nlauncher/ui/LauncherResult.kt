@@ -14,7 +14,6 @@ import com.vijayabaskar.nlauncher.search.ArticleItem
 import com.vijayabaskar.nlauncher.search.ContactItem
 import com.vijayabaskar.nlauncher.search.EventItem
 import com.vijayabaskar.nlauncher.search.FileItem
-import com.vijayabaskar.nlauncher.search.PlaceItem
 import com.vijayabaskar.nlauncher.search.RequiredAccess
 import com.vijayabaskar.nlauncher.search.ResultKey
 import com.vijayabaskar.nlauncher.search.ResultKind
@@ -189,17 +188,6 @@ data class WebsiteResult(
     override fun highlighted(highlights: List<IntRange>) = copy(titleHighlights = highlights)
 }
 
-@Immutable
-data class PlaceResult(
-    val place: PlaceItem,
-    override val titleHighlights: List<IntRange> = emptyList(),
-) : ProviderResult {
-    override val key: ResultKey get() = ResultKey(ResultKind.Place, place.placeId)
-    override val title: String get() = place.name
-    override val subtitle: String? get() = place.detail
-    override fun highlighted(highlights: List<IntRange>) = copy(titleHighlights = highlights)
-}
-
 /**
  * An action worked out from the query, such as calling a typed number. Like a command, it is
  * never remembered as a pick; its row names the action as its kind and [display] as its title.
@@ -263,7 +251,6 @@ enum class ResultSectionKind {
     Contacts,
     Events,
     Files,
-    Places,
     Articles,
     Websites,
     Web,

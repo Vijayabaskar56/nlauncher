@@ -1,8 +1,6 @@
 package com.vijayabaskar.nlauncher.ui.tags
 
-import com.vijayabaskar.nlauncher.online.places.parsePlaceKey
 import com.vijayabaskar.nlauncher.search.ArticleItem
-import com.vijayabaskar.nlauncher.search.PlaceItem
 import com.vijayabaskar.nlauncher.search.ResultKey
 import com.vijayabaskar.nlauncher.search.ResultKind
 import com.vijayabaskar.nlauncher.search.WebsiteItem
@@ -16,7 +14,6 @@ import com.vijayabaskar.nlauncher.ui.ContactResult
 import com.vijayabaskar.nlauncher.ui.EventResult
 import com.vijayabaskar.nlauncher.ui.FileResult
 import com.vijayabaskar.nlauncher.ui.LauncherResult
-import com.vijayabaskar.nlauncher.ui.PlaceResult
 import com.vijayabaskar.nlauncher.ui.ProviderResult
 import com.vijayabaskar.nlauncher.ui.QuickActionResult
 import com.vijayabaskar.nlauncher.ui.SettingResult
@@ -42,19 +39,16 @@ fun LauncherResult.toSavedResult(): SavedResult? = when (this) {
     // The key holds only an event's id and start or a file's URI, so the saved name is what draws
     // the placeholder while the provider is off or lacks access.
     is EventResult, is FileResult -> SavedResult(title)
-    is ShortcutResult, is SettingResult, is ArticleResult, is WebsiteResult, is PlaceResult -> SavedResult(title)
+    is ShortcutResult, is SettingResult, is ArticleResult, is WebsiteResult -> SavedResult(title)
 }
 
 /**
  * The row for [key] built from the key and [title] alone, for the kinds whose key opens them: an
- * article's or a site's address, a place's position. Null for every other kind, which needs its provider.
+ * article's or a site's address. Null for every other kind, which needs its provider.
  */
 fun rowFromKey(key: ResultKey, title: String): ProviderResult? = when (key.kind) {
     ResultKind.Article -> ArticleResult(ArticleItem(title = title, url = key.value, source = ""))
     ResultKind.Website -> WebsiteResult(WebsiteItem(url = key.value, title = title))
-    ResultKind.Place -> parsePlaceKey(key.value)?.let { place ->
-        PlaceResult(PlaceItem(placeId = key.value, name = title, latitude = place.latitude, longitude = place.longitude))
-    }
     ResultKind.App, ResultKind.Shortcut, ResultKind.Setting, ResultKind.Contact,
     ResultKind.Event, ResultKind.File, ResultKind.QuickAction -> null
 }

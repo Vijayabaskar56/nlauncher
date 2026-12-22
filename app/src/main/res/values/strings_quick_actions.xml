@@ -14,7 +14,7 @@
     <string name="access_noun_contacts">contacts</string>
     <string name="access_noun_calendar">events</string>
     <string name="access_noun_media">files</string>
-    <string name="access_noun_location">places</string>
+    <string name="access_noun_location">your location</string>
     <string name="access_row_dismiss">Hide this row</string>
     <!-- Settings → Search: the switch that brings the dismissed row back. -->
     <string name="settings_search_access_row">Offer access in Search</string>

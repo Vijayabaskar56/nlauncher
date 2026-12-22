@@ -39,17 +39,4 @@ class IntentUrisTest {
     fun aPointNearZeroIsWrittenInPlainDecimals() {
         assertEquals("geo:51.4779,-0.0005?q=51.4779,-0.0005", geoUri("", latitude = 51.4779, longitude = -0.0005))
     }
-
-    @Test
-    fun directionsGoToThePoint() {
-        assertEquals("google.navigation:q=51.4779,-0.0005", navigationUri(latitude = 51.4779, longitude = -0.0005))
-    }
-
-    @Test
-    fun aSharedPlaceIsItsNameAndAMapLink() {
-        assertEquals(
-            "Café in the Crypt\nhttps://www.openstreetmap.org/?mlat=51.5087&mlon=-0.1268#map=18/51.5087/-0.1268",
-            placeShareText("Café in the Crypt", latitude = 51.5087, longitude = -0.1268),
-        )
-    }
 }
