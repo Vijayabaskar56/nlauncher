@@ -91,6 +91,9 @@ class HomeDragTest {
     private var shown by mutableStateOf(true)
     private var wallpaper = Color.White
     private var changes = 0
+
+    /** Badge reads: every composition of a tile's face, on the page or lifted, makes at least one. */
+    private var faceReads = 0
     private lateinit var inputMode: InputModeManager
     private val haptics = mutableListOf<HapticFeedbackType>()
     private val launched = mutableListOf<String>()
@@ -160,7 +163,10 @@ class HomeDragTest {
                             hiddenApps = emptySet(),
                             icons = HomeIcons(cached = { _, _ -> icon }, lastShown = { icon }, load = { _, _ -> icon }),
                             iconStyleKey = 0,
-                            badgeCount = { 0 },
+                            badgeCount = {
+                                faceReads++
+                                0
+                            },
                             initialPage = 0,
                             resets = 0,
                             resetToFirstPage = false,
@@ -581,6 +587,22 @@ class HomeDragTest {
         release()
         frame()
         assertEquals("no settle", null, replica())
+    }
+
+    @Test
+    fun movingAHeldTileRecomposesNoTile() {
+        showHome()
+        assertTrue("the faces read their badges", faceReads > 0)
+        press(boundsOf("Chrome").center)
+        firstLiftedFrame()
+        moveTo(emptyCell)
+        step(400)
+        val settled = faceReads
+        repeat(10) { i -> moveTo(emptyCell + Offset(i * 2f, i * 2f)) }
+        moveTo(nextCell)
+        step(400)
+        assertEquals("neither a move nor a new cell composes a tile", settled, faceReads)
+        release()
     }
 
     private fun ticks(): Int = haptics.count { kind -> kind == HapticFeedbackType.SegmentTick }
