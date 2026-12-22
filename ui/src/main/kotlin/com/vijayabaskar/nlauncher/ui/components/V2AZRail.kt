@@ -154,12 +154,7 @@ fun V2AZRail(
                 val enteringFresh = state.bubble.value <= 0.02f
                 if (enteringFresh) state.bubbleScale.snapTo(BubbleEnterScale)
                 coroutineScope {
-                    launch {
-                        state.bubbleScale.animateTo(
-                            1f,
-                            spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
-                        )
-                    }
+                    launch { state.bubbleScale.animateTo(1f, V2Motion.menuScaleSpring) }
                     launch {
                         state.bubble.animateTo(
                             1f,

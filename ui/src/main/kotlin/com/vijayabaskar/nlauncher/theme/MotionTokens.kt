@@ -135,7 +135,8 @@ object V2Motion {
 
     /**
      * Popup menu scale: a little bounce as it lands (damping 0.8), the one place a non-gesture
-     * spring may overshoot, because the menu grows out of the button that opened it.
+     * spring may overshoot, because the menu grows out of the button that opened it. The A-Z
+     * rail's letter bubble, which grows out of the finger, lands the same way.
      */
     val menuScaleSpring: SpringSpec<Float> = spring(dampingRatio = 0.8f, stiffness = 900f)
 

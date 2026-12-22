@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
@@ -336,6 +338,65 @@ class V2MotionTest {
 
         rule.mainClock.advanceTimeBy(600)
         states.forEach { assertEquals(1f, it.fraction, 0.001f) }
+    }
+
+    /** A list whose rows enter through [enter]; keys added to [keys] appear as new rows. */
+    private fun setEnteringRows(enter: V2EnterOnce, keys: MutableState<List<String>>) {
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            Column {
+                keys.value.forEach { key ->
+                    key(key) { Box(Modifier.size(20.dp).v2ListEnter(enter.indexFor(key), state = enter.stateFor(key))) }
+                }
+            }
+        }
+        rule.mainClock.advanceTimeByFrame()
+    }
+
+    private fun MutableState<List<String>>.show(vararg shown: String) {
+        value = shown.toList()
+        Snapshot.sendApplyNotifications()
+        rule.mainClock.advanceTimeByFrame()
+    }
+
+    @Test
+    fun aRowFirstSeenAfterTheEntranceHasSettledStartsInPlace() {
+        val enter = V2EnterOnce()
+        val keys = mutableStateOf(listOf("a", "b"))
+        setEnteringRows(enter, keys)
+        rule.mainClock.advanceTimeBy(48)
+        assertTrue("the first rows enter, was ${enter.fractionOf("a")}", enter.fractionOf("a") in 0.01f..0.99f)
+        rule.mainClock.advanceTimeBy(1000)
+
+        keys.show("a", "b", "late")
+        assertEquals("a late row does not fade in", 1f, enter.fractionOf("late"), 0f)
+        keys.show("b", "late")
+        keys.show("a", "b", "late")
+        assertEquals("nor does one that comes back", 1f, enter.fractionOf("a"), 0f)
+    }
+
+    @Test
+    fun aRowFirstSeenDuringTheEntranceStillEnters() {
+        val enter = V2EnterOnce()
+        val keys = mutableStateOf(listOf("a"))
+        setEnteringRows(enter, keys)
+        rule.mainClock.advanceTimeBy(48)
+        keys.show("a", "b")
+        assertEquals("it joins the entrance", 0f, enter.fractionOf("b"), 0.01f)
+        rule.mainClock.advanceTimeBy(1000)
+        assertEquals("and finishes it, though the first row settled before it", 1f, enter.fractionOf("b"), 0f)
+    }
+
+    @Test
+    fun aRowRemovedMidEntranceDoesNotKeepTheEntranceOpen() {
+        val enter = V2EnterOnce()
+        val keys = mutableStateOf(listOf("a", "b"))
+        setEnteringRows(enter, keys)
+        rule.mainClock.advanceTimeBy(48)
+        keys.show("b")
+        rule.mainClock.advanceTimeBy(1000)
+        keys.show("b", "late")
+        assertEquals(1f, enter.fractionOf("late"), 0f)
     }
 
     @Test

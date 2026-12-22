@@ -373,15 +373,21 @@ private const val NanosPerMilli = 1_000_000L
  * State for [v2ListEnter]. The animation advances only in the graphics layer; progress is never
  * read during composition. [enter] uses the capped stagger delay from
  * [V2Motion.listStaggerDelayMs] and is safe to retarget if the index changes mid-flight.
+ * [onSettled] runs when an entrance has played to its end.
  */
 @Stable
-class V2ListEnterState internal constructor(initialProgress: Float = 0f) {
+class V2ListEnterState internal constructor(
+    initialProgress: Float = 0f,
+    private val onSettled: () -> Unit = {},
+) {
     private val progress = Animatable(initialProgress)
 
     /** 0f fully hidden, 1f in place; read only inside a graphics layer or draw lambda. */
     val fraction: Float get() = progress.value
 
     internal suspend fun enter(index: Int) {
+        // Already in place: a row scrolled back in must not wait out its stagger frame by frame.
+        if (progress.value == 1f) return
         // A spring has no delay, so the stagger is laid on the same frame-clock timeline a
         // delayed tween uses: the clock starts on the first frame and the spring runs after it.
         val delayNanos = V2Motion.listStaggerDelayMs(index) * NanosPerMilli
@@ -397,6 +403,7 @@ class V2ListEnterState internal constructor(initialProgress: Float = 0f) {
             if (playNanos < 0L) continue
             if (rise.isFinishedFromNanos(playNanos)) {
                 progress.snapTo(1f)
+                onSettled()
                 return
             }
             progress.snapTo(rise.getValueFromNanos(playNanos))

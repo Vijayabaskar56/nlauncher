@@ -41,16 +41,25 @@ import kotlin.math.abs
 
 /**
  * Keeps one [V2ListEnterState] per item id for the life of a surface, so a list or grid entrance
- * runs once when the surface opens (or an item first appears) and never replays on recomposition,
- * filtering or scrolling an item out of a lazy list and back in. Read [fraction] only inside a
- * draw/layout lambda or in tests.
+ * runs once when the surface opens and never replays on recomposition, filtering or scrolling an
+ * item out of a lazy list and back in. Once an item has settled the entrance is over, and an item
+ * seen for the first time after that starts in place: rows scrolled to, or a section that loads
+ * late, must not fade in under the reader. Read [fractionOf] only inside a draw/layout lambda or
+ * in tests.
  */
 @Stable
 class V2EnterOnce {
     private val states = mutableMapOf<Any, V2ListEnterState>()
     private val indexes = mutableMapOf<Any, Int>()
 
-    fun stateFor(key: Any): V2ListEnterState = states.getOrPut(key) { V2ListEnterState() }
+    // The first item to settle ends the entrance, not the last: a row scrolled away part way
+    // through never settles. Rows already on their way in still finish. Not snapshot state, since
+    // it only decides how a later row starts and must not recompose the ones on screen.
+    private var settled = false
+
+    fun stateFor(key: Any): V2ListEnterState = states.getOrPut(key) {
+        V2ListEnterState(initialProgress = if (settled) 1f else 0f, onSettled = { settled = true })
+    }
 
     /** Stable stagger index assigned when the item first appears; capped by the motion token. */
     fun indexFor(key: Any): Int = indexes.getOrPut(key) { indexes.size }
@@ -86,10 +95,7 @@ fun Modifier.v2PopOnChange(
             return@LaunchedEffect
         }
         scale.animateTo(0.9f, tween(60, easing = V2Motion.smallStateEasing))
-        scale.animateTo(
-            targetValue = 1f,
-            animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
-        )
+        scale.animateTo(1f, V2Motion.pressReleaseSpring)
     }
     return graphicsLayer {
         if (active && present) {
