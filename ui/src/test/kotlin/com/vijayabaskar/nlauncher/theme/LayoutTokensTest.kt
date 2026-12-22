@@ -175,7 +175,7 @@ class LayoutTokensTest {
             typography.clock, typography.clockPage, typography.answerValue, typography.answerFigure,
             typography.statusValue, typography.widgetFigure, typography.compactFigure, typography.miniFigure,
         )) {
-            assertEquals(FontWeight.ExtraBold, figure.fontWeight)
+            assertEquals(FontWeight.Black, figure.fontWeight)
             assertEquals(LauncherFonts.dotRound, figure.fontFamily)
         }
         assertEquals("tnum", typography.data.fontFeatureSettings)
@@ -229,7 +229,7 @@ class LayoutTokensTest {
         assertEquals(FontWeight.Normal, typography.iconLabel.fontWeight)
         assertEquals(112f, typography.clock.fontSize.value, 0.001f)
         assertEquals(117.6f, typography.clock.lineHeight.value, 0.01f)
-        assertEquals(FontWeight.ExtraBold, typography.clock.fontWeight)
+        assertEquals(FontWeight.Black, typography.clock.fontWeight)
         assertEquals(60f, typography.answerValue.fontSize.value, 0.001f)
         assertEquals(36f, typography.pageTitle.fontSize.value, 0.001f)
         assertEquals(10f, typography.badge.fontSize.value, 0.001f)

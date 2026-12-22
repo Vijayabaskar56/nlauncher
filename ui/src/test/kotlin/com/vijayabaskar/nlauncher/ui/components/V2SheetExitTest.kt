@@ -332,7 +332,7 @@ class V2SheetExitTest {
         var glass = Color.Unspecified
         rule.setContent {
             NLauncherTheme(ThemeSpec(mode = ThemeMode.Light), surface = surface.value) {
-                page = LauncherTheme.colors.scrim
+                page = LauncherTheme.colors.scrim.copy(alpha = 0.32f)
                 glass = LauncherTheme.colors.scrimGlass
                 Box(Modifier.fillMaxSize().background(Color.Gray)) { V2Scrim() }
             }

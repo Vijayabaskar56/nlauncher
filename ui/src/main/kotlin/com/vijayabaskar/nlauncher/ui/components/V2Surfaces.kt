@@ -642,12 +642,15 @@ private fun RailPreview() {
     }
 }
 
+/** How much an overlay darkens a light page behind it. */
+private const val LightPageScrimAlpha = 0.32f
+
 /**
  * The shared v2 overlay scrim, optionally dismissing on tap. Unless [color] says otherwise it is
- * the glass scrim, except on a light page, where that faint white would not show and the darker
- * plain one takes its place. A dark page keeps the glass scrim, since its backdrop already dims
- * itself and the plain one on top would leave it black. [alpha] is read only inside a graphics
- * layer so fading a scrim never recomposes.
+ * the glass scrim, except on a light page, where that faint white would not show and a light black
+ * takes its place. Neither is the full page scrim: the backdrop behind already dims itself with
+ * that, and both together leave it nearly black. [alpha] is read only inside a graphics layer so
+ * fading a scrim never recomposes.
  */
 @Composable
 fun V2Scrim(
@@ -660,7 +663,7 @@ fun V2Scrim(
     val colors = LauncherTheme.colors
     val label = dismissLabel ?: stringResource(R.string.v2_dismiss)
     val onLightPage = !LauncherTheme.isLauncher && !colors.isDark
-    val scrimColor = color ?: if (onLightPage) colors.scrim else colors.scrimGlass
+    val scrimColor = color ?: if (onLightPage) colors.scrim.copy(alpha = LightPageScrimAlpha) else colors.scrimGlass
     var scrimModifier = modifier
         .fillMaxSize()
         .graphicsLayer { this.alpha = alpha() }

@@ -262,8 +262,9 @@ internal fun typographyFor(font: FontChoice, textScale: Float): LauncherTypograp
     fun dotTitle(sizeSp: Float, lineHeightSp: Float? = null) =
         style(sizeSp, FontWeight.Black, lineHeightSp, LauncherFonts.dotRound)
 
+    // The heaviest weight, as titles use: a round dot covers a fifth less than the square one in the same cell.
     fun figure(sizeSp: Float, lineHeightSp: Float? = null, trackingSp: Float? = null) =
-        style(sizeSp, FontWeight.ExtraBold, lineHeightSp, LauncherFonts.dotRound, trackingSp)
+        style(sizeSp, FontWeight.Black, lineHeightSp, LauncherFonts.dotRound, trackingSp)
 
     return LauncherTypography(
         query = style(QUERY_TEXT_SP, FontWeight.Normal, QUERY_LINE_HEIGHT_SP),

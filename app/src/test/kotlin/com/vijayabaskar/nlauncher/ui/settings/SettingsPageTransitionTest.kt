@@ -209,6 +209,8 @@ class SettingsPageTransitionTest {
         rule.mainClock.autoAdvance = false
 
         rule.onNodeWithText("Appearance").performClick()
+        // Delivers the click with the clock stopped: with no motion, nothing else schedules a frame here.
+        rule.waitForIdle()
         repeat(2) { rule.mainClock.advanceTimeByFrame() }
         val first = topOf("Accent")
         rule.onNodeWithText("Gestures").assertDoesNotExist()

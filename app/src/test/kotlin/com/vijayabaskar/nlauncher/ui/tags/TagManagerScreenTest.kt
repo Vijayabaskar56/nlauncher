@@ -270,6 +270,8 @@ class TagManagerScreenTest {
         rule.mainClock.autoAdvance = false
 
         rule.onNodeWithText("Work").performClick()
+        // Delivers the click with the clock stopped: with no motion, nothing else schedules a frame here.
+        rule.waitForIdle()
         rule.mainClock.advanceTimeByFrame()
         rule.mainClock.advanceTimeByFrame()
         val first = topOf("Rename")
