@@ -13,7 +13,6 @@ internal fun SystemActions.open(result: ProviderResult): Boolean = when (result)
     is FileResult -> openFile(result.file.contentUri, result.file.mimeType)
     is ArticleResult -> openLink(result.article.url)
     is WebsiteResult -> openLink(result.website.url)
-    is PlaceResult -> showOnMap(result.place.name, result.place.latitude, result.place.longitude)
     is QuickActionResult -> run(result.action)
 }
 

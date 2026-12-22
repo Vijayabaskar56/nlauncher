@@ -24,7 +24,7 @@
     <!-- Lets a gesture pull down the notification shade or quick settings (StatusBarManager). -->
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
 
-    <!-- Online results (Wikipedia, websites, currency rates, places). Nothing is sent while the online switch is off. -->
+    <!-- Online results (Wikipedia, websites, currency rates). Nothing is sent while the online switch is off. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Lets online providers skip a request when the phone is offline. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -40,7 +40,7 @@
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
-    <!-- Places near the user; coarse is enough to rank nearby results. -->
+    <!-- The weather widget's own location; coarse is enough for a forecast. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- Lets a quick action set an alarm or a timer in the clock app. A normal permission, granted at install. -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />

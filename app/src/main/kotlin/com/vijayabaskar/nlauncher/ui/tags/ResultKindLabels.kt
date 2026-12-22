@@ -23,7 +23,6 @@ fun kindLabelOf(kind: ResultKind): Int = when (kind) {
     ResultKind.File -> R.string.result_kind_file
     ResultKind.Article -> R.string.result_kind_article
     ResultKind.Website -> R.string.result_kind_website
-    ResultKind.Place -> R.string.result_kind_place
     ResultKind.QuickAction -> R.string.result_kind_action
 }
 
@@ -37,6 +36,5 @@ internal fun kindGlyph(kind: ResultKind): ImageVector = when (kind) {
     ResultKind.File -> V2Glyphs.Document
     ResultKind.Article -> V2Glyphs.Book
     ResultKind.Website -> SettingRowGlyphs.Browser
-    ResultKind.Place -> V2Glyphs.Map
     ResultKind.QuickAction -> V2Glyphs.Bulb
 }

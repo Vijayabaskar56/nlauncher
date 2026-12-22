@@ -440,7 +440,6 @@ private fun providerRow(id: SearchProviderId): SettingRow = when (id) {
     SearchProviderId.Wikipedia -> SettingRow.WikipediaSearch
     SearchProviderId.Websites -> SettingRow.WebsitePreviews
     SearchProviderId.Currency -> SettingRow.CurrencyRates
-    SearchProviderId.Places -> SettingRow.PlacesSearch
 }
 
 private fun providerLabel(id: SearchProviderId): Int = when (id) {
@@ -451,7 +450,6 @@ private fun providerLabel(id: SearchProviderId): Int = when (id) {
     SearchProviderId.Wikipedia -> R.string.settings_provider_wikipedia
     SearchProviderId.Websites -> R.string.settings_provider_websites
     SearchProviderId.Currency -> R.string.settings_provider_currency
-    SearchProviderId.Places -> R.string.settings_provider_places
 }
 
 private fun providerDescription(id: SearchProviderId): Int = when (id) {
@@ -462,5 +460,4 @@ private fun providerDescription(id: SearchProviderId): Int = when (id) {
     SearchProviderId.Wikipedia -> R.string.settings_provider_wikipedia_description
     SearchProviderId.Websites -> R.string.settings_provider_websites_description
     SearchProviderId.Currency -> R.string.settings_provider_currency_description
-    SearchProviderId.Places -> R.string.settings_provider_places_description
 }

@@ -144,7 +144,6 @@ private fun kindGroupLabel(kind: ResultKind): Int = when (kind) {
     ResultKind.File -> R.string.hidden_group_files
     ResultKind.Article -> R.string.hidden_group_articles
     ResultKind.Website -> R.string.hidden_group_websites
-    ResultKind.Place -> R.string.hidden_group_places
     ResultKind.QuickAction -> R.string.hidden_group_actions
 }
 

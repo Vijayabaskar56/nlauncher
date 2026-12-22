@@ -13,7 +13,6 @@ enum class ResultFilter(val token: String, val online: Boolean = false) {
     Settings("settings"),
     Articles("articles", online = true),
     Websites("websites", online = true),
-    Places("places", online = true),
 
     /** Answers (sums, conversions, currency), quick actions and the web search and link rows. */
     Actions("actions"),
@@ -30,7 +29,6 @@ val ResultKind.filter: ResultFilter
         ResultKind.File -> ResultFilter.Files
         ResultKind.Article -> ResultFilter.Articles
         ResultKind.Website -> ResultFilter.Websites
-        ResultKind.Place -> ResultFilter.Places
         ResultKind.QuickAction -> ResultFilter.Actions
     }
 
@@ -44,7 +42,6 @@ val SearchProviderId.filter: ResultFilter
         SearchProviderId.Wikipedia -> ResultFilter.Articles
         SearchProviderId.Websites -> ResultFilter.Websites
         SearchProviderId.Currency -> ResultFilter.Actions
-        SearchProviderId.Places -> ResultFilter.Places
     }
 
 /**

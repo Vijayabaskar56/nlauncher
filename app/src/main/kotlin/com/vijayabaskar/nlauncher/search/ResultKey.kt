@@ -10,7 +10,6 @@ enum class ResultKind(val token: String) {
     File("file"),
     Article("article"),
     Website("website"),
-    Place("place"),
     QuickAction("action"),
 }
 

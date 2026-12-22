@@ -11,7 +11,6 @@ import com.vijayabaskar.nlauncher.search.ArticleItem
 import com.vijayabaskar.nlauncher.search.ContactItem
 import com.vijayabaskar.nlauncher.search.EventItem
 import com.vijayabaskar.nlauncher.search.FileItem
-import com.vijayabaskar.nlauncher.search.PlaceItem
 import com.vijayabaskar.nlauncher.search.RequiredAccess
 import com.vijayabaskar.nlauncher.search.ResultKey
 import com.vijayabaskar.nlauncher.search.ResultKind
@@ -29,7 +28,6 @@ import com.vijayabaskar.nlauncher.ui.CommandResult
 import com.vijayabaskar.nlauncher.ui.ContactResult
 import com.vijayabaskar.nlauncher.ui.EventResult
 import com.vijayabaskar.nlauncher.ui.FileResult
-import com.vijayabaskar.nlauncher.ui.PlaceResult
 import com.vijayabaskar.nlauncher.ui.ProviderResult
 import com.vijayabaskar.nlauncher.ui.QuickActionResult
 import com.vijayabaskar.nlauncher.ui.SettingResult
@@ -59,7 +57,6 @@ class SavedResultsTest {
     )
     private val payslip = FileResult(FileItem("content://media/external/file/7", "Payslip.pdf", "application/pdf", "Downloads · 1.2 MB"))
     private val standUp = EventResult(EventItem(42, "Stand-up", beginMs = 1_000, endMs = 2_000, detail = "Tue 10:00 · Room 3", colorArgb = 0xFF336699.toInt()))
-    private val cafe = PlaceResult(PlaceItem("node/1", "Cafe", 51.5, -0.12, "12 High Street"))
 
     @Test
     fun onlyTheNameIsSavedForEveryKind() {
@@ -69,7 +66,6 @@ class SavedResultsTest {
             payslip,
             ArticleResult(ArticleItem("Kotlin", "A language", "https://en.wikipedia.org/wiki/Kotlin", source = "Wikipedia")),
             WebsiteResult(WebsiteItem("https://example.com", "Example", "A site", "https://example.com/icon.png")),
-            cafe,
         )
 
         rows.forEach { row -> assertEquals(SavedResult(title = row.title), row.toSavedResult()) }
@@ -91,25 +87,13 @@ class SavedResultsTest {
 
         assertEquals("https://en.wikipedia.org/wiki/Kotlin", (rowFromKey(article, "Kotlin") as ArticleResult).article.url)
         assertEquals(site, rowFromKey(site, "Example")?.key)
-        // The rest need their provider: a contact's number, a file's type, a place without its position.
-        listOf(ada, standUp, payslip, cafe).forEach { row -> assertNull(rowFromKey(row.key, row.title)) }
-    }
-
-    @Test
-    fun aPlaceComesBackFromTheKeyThatHoldsItsPosition() {
-        val key = ResultKey(ResultKind.Place, "osm:node/1001@51.5101,-0.1302")
-
-        val place = (rowFromKey(key, "Caffè Nero") as PlaceResult).place
-
-        assertEquals("Caffè Nero", place.name)
-        assertEquals(51.5101, place.latitude, 0.0)
-        assertEquals(-0.1302, place.longitude, 0.0)
-        assertEquals(key, rowFromKey(key, "Caffè Nero")?.key)
+        // The rest need their provider: a contact's number, a file's type.
+        listOf(ada, standUp, payslip).forEach { row -> assertNull(rowFromKey(row.key, row.title)) }
     }
 
     @Test
     fun noNumberAddressOrUriBeyondTheKeyIsEverWritten() {
-        val marked = listOf(ada, payslip, standUp, cafe)
+        val marked = listOf(ada, payslip, standUp)
         val settings = marked.fold(LauncherSettings()) { current, row ->
             current
                 .withItemTags(row.key.serialized, listOf("Private"), row.toSavedResult())
@@ -119,7 +103,7 @@ class SavedResultsTest {
         val writtenSettings = SettingsJson.encode(settings)
         val writtenBackup = BackupFile.encode(settings, createdAtMs = 0L, appVersion = "test").decodeToString()
 
-        val leaks = listOf("7946", "ada@example.com", "lookup/k1", "/photo", "application/pdf", "Downloads", "Room 3", "51.5", "High Street")
+        val leaks = listOf("7946", "ada@example.com", "lookup/k1", "/photo", "application/pdf", "Downloads", "Room 3")
         for (written in listOf(writtenSettings, writtenBackup)) {
             leaks.forEach { leaked -> assertFalse("$leaked was written", leaked in written) }
         }
@@ -160,12 +144,11 @@ class SavedResultsTest {
         assertEquals(SavedResult("Payslip.pdf"), payslip.toSavedResult())
         assertEquals(SavedResult("Kotlin"), article.toSavedResult())
         assertEquals(SavedResult("Example"), site.toSavedResult())
-        assertEquals(SavedResult("Cafe"), cafe.toSavedResult())
     }
 
     @Test
-    fun onlyArticleWebsiteAndPlaceRebuildARowFromTheKey() {
-        val rebuildable = setOf(ResultKind.Article, ResultKind.Website, ResultKind.Place)
+    fun onlyArticleAndWebsiteRebuildARowFromTheKey() {
+        val rebuildable = setOf(ResultKind.Article, ResultKind.Website)
 
         ResultKind.entries.filterNot { kind -> kind in rebuildable }.forEach { kind ->
             assertNull("$kind must not rebuild a row from its key", rowFromKey(ResultKey(kind, "value"), "Title"))

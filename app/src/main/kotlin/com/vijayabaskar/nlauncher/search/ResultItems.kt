@@ -60,14 +60,3 @@ data class WebsiteItem(
     val description: String? = null,
     val iconUrl: String? = null,
 )
-
-/** A place near the user or one the query names. */
-data class PlaceItem(
-    /** Stable for this place at its source, such as an OpenStreetMap id; its [ResultKey] value. */
-    val placeId: String,
-    val name: String,
-    val latitude: Double,
-    val longitude: Double,
-    /** Address, kind or distance, formatted for the row. */
-    val detail: String? = null,
-)

@@ -2,7 +2,6 @@ package com.vijayabaskar.nlauncher.ui
 
 import android.content.Context
 import androidx.compose.ui.graphics.ImageBitmap
-import com.vijayabaskar.nlauncher.online.places.PlacesProvider
 import com.vijayabaskar.nlauncher.search.ResultKind
 import com.vijayabaskar.nlauncher.search.SearchProvider
 import com.vijayabaskar.nlauncher.search.SearchProviderId
@@ -30,7 +29,6 @@ internal val providerRegistry: List<ProviderRegistration> = listOf(
     ProviderRegistration(SearchProviderId.Files, ::FilesSearchProvider),
     ProviderRegistration(SearchProviderId.Wikipedia) { context -> WikipediaProvider(OnlineServices.get(context)) },
     ProviderRegistration(SearchProviderId.Websites) { context -> WebsiteProvider(OnlineServices.get(context)) },
-    ProviderRegistration(SearchProviderId.Places) { context -> PlacesProvider(context, OnlineServices.get(context)) },
 )
 
 /**

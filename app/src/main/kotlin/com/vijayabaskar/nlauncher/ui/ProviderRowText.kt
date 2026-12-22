@@ -18,7 +18,6 @@ internal fun providerGlyph(result: ProviderResult): ImageVector = when (result) 
     is FileResult -> V2Glyphs.Document
     is ArticleResult -> V2Glyphs.Book
     is WebsiteResult -> SettingRowGlyphs.Browser
-    is PlaceResult -> V2Glyphs.Map
     is QuickActionResult -> quickActionGlyph(result.action.kind)
 }
 
@@ -56,7 +55,6 @@ internal fun providerKindLabel(result: ProviderResult): Int = when (result) {
     is FileResult -> R.string.launcher_kind_file
     is ArticleResult -> R.string.launcher_kind_article
     is WebsiteResult -> R.string.launcher_kind_website
-    is PlaceResult -> R.string.launcher_kind_place
     is QuickActionResult -> quickActionLabel(result.action.kind)
 }
 
@@ -82,7 +80,6 @@ internal fun providerSectionTitle(kind: ResultSectionKind): Int? = when (kind) {
     ResultSectionKind.Contacts -> R.string.launcher_section_contacts
     ResultSectionKind.Events -> R.string.launcher_section_events
     ResultSectionKind.Files -> R.string.launcher_section_files
-    ResultSectionKind.Places -> R.string.launcher_section_places
     ResultSectionKind.Articles -> R.string.launcher_section_articles
     ResultSectionKind.Websites -> R.string.launcher_section_websites
     ResultSectionKind.Favorites, ResultSectionKind.Recent, ResultSectionKind.Suggested, ResultSectionKind.Applications, ResultSectionKind.Hidden,

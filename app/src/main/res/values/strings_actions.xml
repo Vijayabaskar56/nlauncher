@@ -3,7 +3,6 @@
     <!-- Action panel -->
     <string name="action_panel_label">Actions for %1$s</string>
     <string name="action_open">Open</string>
-    <string name="action_directions">Directions</string>
     <string name="action_add_favourite">Add to favourites</string>
     <string name="action_remove_favourite">Remove from favourites</string>
     <string name="action_edit_tags">Edit tags</string>
@@ -48,7 +47,6 @@
     <string name="hidden_group_files">Files</string>
     <string name="hidden_group_articles">Articles</string>
     <string name="hidden_group_websites">Websites</string>
-    <string name="hidden_group_places">Places</string>
     <string name="hidden_group_actions">Actions</string>
     <string name="hidden_apps_unhide">Unhide</string>
     <string name="hidden_apps_unhide_app">Unhide %1$s</string>

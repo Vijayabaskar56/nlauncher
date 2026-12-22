@@ -92,7 +92,7 @@ class FiltersTest {
     fun onlineKindsTheDefaultsLeaveOutStayOut() {
         val noWikipedia = SearchFilters.fromDefaults(setOf("articles")).toggledOnline()
 
-        assertEquals(setOf(ResultFilter.Websites, ResultFilter.Places), noWikipedia.shown)
+        assertEquals(setOf(ResultFilter.Websites), noWikipedia.shown)
     }
 
     @Test
@@ -114,7 +114,6 @@ class FiltersTest {
         assertEquals(ResultFilter.Files, ResultKind.File.filter)
         assertEquals(ResultFilter.Articles, ResultKind.Article.filter)
         assertEquals(ResultFilter.Websites, ResultKind.Website.filter)
-        assertEquals(ResultFilter.Places, ResultKind.Place.filter)
         assertEquals(ResultFilter.Actions, ResultKind.QuickAction.filter)
     }
 
@@ -133,7 +132,7 @@ class FiltersTest {
     @Test
     fun tokensAreStable() {
         assertEquals(
-            listOf("apps", "shortcuts", "contacts", "events", "files", "settings", "articles", "websites", "places", "actions"),
+            listOf("apps", "shortcuts", "contacts", "events", "files", "settings", "articles", "websites", "actions"),
             ResultFilter.entries.map(ResultFilter::token),
         )
     }

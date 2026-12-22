@@ -48,6 +48,5 @@
     <string name="result_kind_file">File</string>
     <string name="result_kind_article">Article</string>
     <string name="result_kind_website">Website</string>
-    <string name="result_kind_place">Place</string>
     <string name="result_kind_action">Action</string>
 </resources>

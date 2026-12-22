@@ -86,7 +86,6 @@ class MarkedSearchRulesTest {
         assertEquals(SearchProviderId.Files, providerOf(ResultKind.File))
         assertEquals(SearchProviderId.Wikipedia, providerOf(ResultKind.Article))
         assertEquals(SearchProviderId.Websites, providerOf(ResultKind.Website))
-        assertEquals(SearchProviderId.Places, providerOf(ResultKind.Place))
         listOf(ResultKind.App, ResultKind.Shortcut, ResultKind.Setting, ResultKind.QuickAction).forEach { kind -> assertNull(providerOf(kind)) }
     }
 
@@ -101,8 +100,8 @@ class MarkedSearchRulesTest {
         assertTrue(markedKindSearchable(ResultKind.Contact, states))
         assertFalse(markedKindSearchable(ResultKind.File, states))
         assertFalse(markedKindSearchable(ResultKind.Event, states))
-        // A provider this build does not run finds nothing.
-        assertFalse(markedKindSearchable(ResultKind.Place, states))
+        // A provider missing from the states finds nothing.
+        assertFalse(markedKindSearchable(ResultKind.Article, states))
         // The launcher lists its own kinds itself.
         assertFalse(markedKindSearchable(ResultKind.App, states))
     }
