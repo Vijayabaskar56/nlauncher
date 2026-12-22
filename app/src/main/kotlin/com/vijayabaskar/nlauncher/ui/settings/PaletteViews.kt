@@ -54,9 +54,7 @@ import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.resolvePalette
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
-import com.vijayabaskar.nlauncher.ui.components.rememberV2ListEnterIndex
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
-import com.vijayabaskar.nlauncher.ui.components.v2SettingsEnter
 
 /** One palette the user can pick, with its colours already resolved for the appearance. */
 internal data class PaletteChoice(
@@ -126,11 +124,9 @@ internal fun PalettePickerRow(
 ) {
     // An id that no longer exists shows as its appearance's built-in palette, as the theme does.
     val selected = choices.firstOrNull { choice -> choice.id == selectedId } ?: choices.first()
-    val enterIndex = rememberV2ListEnterIndex()
 
     Column(
         modifier = modifier
-            .v2SettingsEnter(enterIndex)
             .fillMaxWidth()
             .padding(top = V2Spacing.pageNotePadding, bottom = V2Spacing.pageNotePadding),
     ) {

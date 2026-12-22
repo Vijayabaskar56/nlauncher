@@ -3,14 +3,6 @@ package com.vijayabaskar.nlauncher.ui.settings
 import android.content.ClipData
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,9 +27,7 @@ import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.withProfileInSearch
 import com.vijayabaskar.nlauncher.backup.BackupUi
@@ -61,10 +51,6 @@ import com.vijayabaskar.nlauncher.settings.setCustomPaletteColor
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.SystemBarsEffect
-import com.vijayabaskar.nlauncher.ui.components.LocalV2ListEnterGroup
-import com.vijayabaskar.nlauncher.ui.components.V2ListEnterGroup
-import com.vijayabaskar.nlauncher.ui.components.V2SurfaceSpecs
-import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import kotlinx.coroutines.launch
 
 private enum class SettingsPage {
@@ -320,34 +306,14 @@ fun SettingsScreen(
             .padding(innerPadding)
             .consumeWindowInsets(innerPadding)
             .imePadding()
-        val animationsDisabled = rememberAnimationsDisabled()
-        val slideOffsetPx = with(LocalDensity.current) { 28.dp.roundToPx() }
-        AnimatedContent(
-            targetState = pageTarget,
-            modifier = pageModifier.fillMaxSize(),
-            contentKey = { target -> target.page },
-            transitionSpec = {
-                if (animationsDisabled) {
-                    (EnterTransition.None togetherWith ExitTransition.None).using(null)
-                } else {
-                    val forward = targetState.page.depth >= initialState.page.depth
-                    val enter = fadeIn(V2SurfaceSpecs.enter(animationsDisabled = false)) +
-                        slideInVertically(V2SurfaceSpecs.slide(animationsDisabled = false)) {
-                            if (forward) slideOffsetPx else -slideOffsetPx
-                        }
-                    val exit = fadeOut(V2SurfaceSpecs.exit(animationsDisabled = false)) +
-                        slideOutVertically(V2SurfaceSpecs.slide(animationsDisabled = false)) {
-                            if (forward) -slideOffsetPx else slideOffsetPx
-                        }
-                    (enter togetherWith exit).using(null)
-                }
-            },
+        SettingsPageHost(
+            target = pageTarget,
+            pageOf = { target -> target.page },
+            pages = SettingsPage.entries,
+            depthOf = { page -> page.depth },
             label = "settingsPage",
+            modifier = pageModifier.fillMaxSize(),
         ) { target ->
-        val enterGroup = remember(target.page) { V2ListEnterGroup() }
-        androidx.compose.runtime.CompositionLocalProvider(
-            LocalV2ListEnterGroup provides enterGroup,
-        ) {
         when (target.page) {
             SettingsPage.Main -> SettingsMainPage(
                 summary = mainSummary,
@@ -510,8 +476,6 @@ fun SettingsScreen(
             ) {
                 HiddenAppsPage(hiddenApps = hiddenApps, modifier = Modifier.weight(1f))
             }
-        }
-
         }
         }
     }

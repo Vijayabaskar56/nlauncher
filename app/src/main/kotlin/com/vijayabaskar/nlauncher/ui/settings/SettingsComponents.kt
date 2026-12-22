@@ -55,9 +55,8 @@ import com.vijayabaskar.nlauncher.ui.components.V2SegmentedControl
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
-import com.vijayabaskar.nlauncher.ui.components.rememberV2ListEnterIndex
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
-import com.vijayabaskar.nlauncher.ui.components.v2SettingsEnter
+import kotlin.math.roundToInt
 
 /** Names a whole clickable surface as one accessibility node, with its action and role restated. */
 internal fun Modifier.settingsNamedClickable(label: String, role: Role = Role.Button, onClick: () -> Unit): Modifier =
@@ -204,11 +203,8 @@ internal fun RadioRow(
     description: String? = null,
     leading: (@Composable () -> Unit)? = null,
 ) {
-    val colors = LauncherTheme.colors
-    val enterIndex = rememberV2ListEnterIndex()
     Row(
         modifier = modifier
-            .v2SettingsEnter(enterIndex)
             .fillMaxWidth()
             .heightIn(min = V2Spacing.settingsRowHeight)
             .v2PressScale()
@@ -303,10 +299,8 @@ internal fun <T> ChoiceRow(
 ) {
     val labels = options.map { option -> optionLabel(option) }
     val selectedIndex = options.indexOf(selected).coerceAtLeast(0)
-    val enterIndex = rememberV2ListEnterIndex()
     Column(
         modifier = modifier
-            .v2SettingsEnter(enterIndex)
             .fillMaxWidth()
             .padding(horizontal = V2Spacing.pageRowPadding, vertical = V2Spacing.choiceRowPadding),
         verticalArrangement = Arrangement.spacedBy(V2Spacing.stackGap),
