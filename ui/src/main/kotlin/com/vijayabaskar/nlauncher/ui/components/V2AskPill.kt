@@ -118,7 +118,8 @@ fun V2AskPill(
     val overflowLabel = stringResource(R.string.launcher_more_options)
     val shape = shapes.pill
     val resting = mode == V2AskPillMode.Resting
-    val onInverse = !resting
+    val active = activePillColors()
+    val onInverse = !resting && active.inverse
     val disabled = rememberAnimationsDisabled()
     val density = LocalDensity.current
     val modeFraction = remember { Animatable(if (resting) 0f else 1f) }
@@ -161,12 +162,23 @@ fun V2AskPill(
             }
             if (fraction > 0f) {
                 drawRoundRect(
-                    color = colors.inverse,
+                    color = active.fill,
                     topLeft = Offset.Zero,
                     size = size,
                     cornerRadius = radius,
                     alpha = fraction,
                 )
+                if (!active.inverse) {
+                    val inset = 0.5.dp.toPx()
+                    drawRoundRect(
+                        color = colors.line,
+                        topLeft = Offset(inset, inset),
+                        size = Size(size.width - inset * 2f, size.height - inset * 2f),
+                        cornerRadius = radius,
+                        alpha = fraction,
+                        style = borderStroke,
+                    )
+                }
             }
         }
     // A labelled pill takes its tap on a layer behind the content: clickable plus
@@ -231,7 +243,7 @@ fun V2AskPill(
                         Text(
                             text = query,
                             style = typography.queryActive,
-                            color = colors.onInverse,
+                            color = active.ink,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
@@ -257,7 +269,7 @@ fun V2AskPill(
                             Text(
                                 text = placeholder,
                                 style = typography.query,
-                                color = colors.onInverse2,
+                                color = active.ink2,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
@@ -272,7 +284,7 @@ fun V2AskPill(
                 Text(
                     text = actionLabel.uppercase(),
                     style = typography.accessory,
-                    color = colors.onInverse2,
+                    color = active.ink2,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     // A long title (a site's, a contact's) must leave room for the query and Enter.
@@ -280,7 +292,7 @@ fun V2AskPill(
                 )
             }
             if (trailingActions != null && mode != V2AskPillMode.Typing) {
-                trailingActions(if (resting) colors.text else colors.onInverse)
+                trailingActions(if (resting) colors.text else active.ink)
             }
             val trailingShape = shapes.pill
             val showEnterButton = mode == V2AskPillMode.Typing && showEnter
@@ -360,7 +372,7 @@ fun V2AskPill(
                         if (compact) {
                             // A plain glyph on the pill, the same in every mode, like the field's
                             // other icon buttons.
-                            V2Icon(V2Glyphs.MoreVertical, V2Spacing.askPillCompactGlyph, if (resting) colors.text else colors.onInverse)
+                            V2Icon(V2Glyphs.MoreVertical, V2Spacing.askPillCompactGlyph, if (resting) colors.text else active.ink)
                         } else {
                             Box(
                                 modifier = Modifier
@@ -369,7 +381,7 @@ fun V2AskPill(
                                     .then(if (resting) Modifier.background(colors.inverse) else Modifier),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                V2Icon(V2Glyphs.MoreDots, 22.dp, colors.onInverse)
+                                V2Icon(V2Glyphs.MoreDots, 22.dp, if (resting) colors.onInverse else active.ink)
                             }
                         }
                     }
@@ -405,7 +417,8 @@ private fun AskPillField(
 ) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
-    val textStyle = (if (typing) typography.queryActive else typography.query).copy(color = colors.onInverse)
+    val active = activePillColors()
+    val textStyle = (if (typing) typography.queryActive else typography.query).copy(color = active.ink)
     val keyboardActions = remember(onGo) { KeyboardActions(onGo = { onGo?.invoke() }) }
     BasicTextField(
         value = query,
@@ -432,7 +445,7 @@ private fun AskPillField(
                     Text(
                         text = placeholder,
                         style = typography.query,
-                        color = colors.onInverse2,
+                        color = active.ink2,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
@@ -444,6 +457,23 @@ private fun AskPillField(
             }
         },
     )
+}
+
+/**
+ * The pill's colours while the keyboard is up. It is the inverse pill (white in dark mode, black on a
+ * light page), except on the Launcher surface in light mode, where Search is a light page over the
+ * wallpaper: there it is a white tile with a hairline and dark ink, like Home's resting pill.
+ */
+private class ActivePillColors(val fill: Color, val ink: Color, val ink2: Color, val inverse: Boolean)
+
+@Composable
+private fun activePillColors(): ActivePillColors {
+    val colors = LauncherTheme.colors
+    return if (LauncherTheme.isLauncher && !colors.isDark) {
+        ActivePillColors(fill = colors.tile, ink = colors.text, ink2 = colors.text2, inverse = false)
+    } else {
+        ActivePillColors(fill = colors.inverse, ink = colors.onInverse, ink2 = colors.onInverse2, inverse = true)
+    }
 }
 
 /** The sample keyboard, 412 x 230, drawn from the v2 keyboard tokens. */
