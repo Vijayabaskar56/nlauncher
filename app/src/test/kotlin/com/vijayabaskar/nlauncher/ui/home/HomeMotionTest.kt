@@ -20,6 +20,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -30,10 +31,10 @@ import androidx.compose.ui.test.down
 import androidx.compose.ui.test.moveBy
 import androidx.compose.ui.test.moveTo
 import androidx.compose.ui.test.up
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.dp as unitDp
 import com.vijayabaskar.nlauncher.apps.InstalledApp
-import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
 import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeLayout
@@ -44,6 +45,7 @@ import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.settings.TileKind
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2LiftState
@@ -70,15 +72,6 @@ class HomeMotionTest {
         cached = { _, _ -> null },
         lastShown = { null },
         load = { _, _ -> null },
-    )
-
-    private val metrics = HomeCellMetrics(
-        cellWidth = 90f,
-        cellHeight = 100f,
-        iconSize = 56f,
-        labelBlock = 30f,
-        dockHeight = 70f,
-        gap = 10f,
     )
 
     private fun app(label: String): InstalledApp = InstalledApp(
@@ -118,7 +111,7 @@ class HomeMotionTest {
             onCounter?.invoke()
             NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    HomeDragOverlay(state = dragState, metrics = metrics, showLabels = false)
+                    HomeDragOverlay(state = dragState)
                 }
             }
         }
@@ -126,15 +119,82 @@ class HomeMotionTest {
         return { scope!! }
     }
 
+    private fun replicaAt(center: Offset, scale: Float = 1f): DragReplica = DragReplica(
+        key = HomeItemKey.App("a"),
+        label = "App",
+        place = ItemPlace(center = center, size = IntSize(90, 100), scale = scale),
+    )
+
+    private fun replicaBounds(): Rect =
+        rule.onNodeWithTag("home_drag_replica", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
+    @Test
+    fun theReplicaMatchesTheEditPageAndGrowsToFullSizeOverTheDock() {
+        showDragOverlay()
+        dragState.updateDock(left = 0f, top = 650f, cellPitch = 100f, slots = 4, dockHeight = 90f, slotWidth = 72f)
+        dragState.setPageScale(0.88f)
+        // Held by a point 20, 10 from its middle.
+        dragState.start(replicaAt(Offset(100f, 300f), scale = 0.88f), Offset(120f, 310f), page = 0, sourceCell = GridCell(0, 2))
+        Snapshot.sendApplyNotifications()
+        frame()
+        assertEquals("starts at the size it had on the page", 90f * 0.88f, replicaBounds().width, 1.5f)
+        step(400)
+        assertEquals(90f * 0.88f * V2Motion.dragLiftScale, replicaBounds().width, 1.5f)
+
+        dragState.move(Offset(120f, 700f), 1, false, 0L)
+        Snapshot.sendApplyNotifications()
+        frame()
+        assertEquals(DropTarget.Dock(1), dragState.hover)
+        step(48)
+        val between = replicaBounds().width
+        assertTrue("grows, not jumps, was $between", between > 85f && between < 95f)
+        step(500)
+        assertEquals("the dock is never zoomed", 90f * V2Motion.dragLiftScale, replicaBounds().width, 1.5f)
+    }
+
+    @Test
+    fun anItemPutBackLandsWhereAndAsBigAsItWas() {
+        val scope = showDragOverlay()
+        dragState.setPageScale(0.88f)
+        dragState.start(replicaAt(Offset(100f, 300f), scale = 0.88f), Offset(130f, 330f), page = 0, sourceCell = GridCell(0, 2))
+        dragState.move(Offset(330f, 480f), 1, false, 0L)
+        Snapshot.sendApplyNotifications()
+        step(400)
+        dragState.cancel()
+        dragState.beginSettleHome(scope())
+        Snapshot.sendApplyNotifications()
+        val last = lastReplicaBounds()
+        assertEquals(100f, last.center.x, 2f)
+        assertEquals(300f, last.center.y, 2f)
+        assertEquals(90f * 0.88f, last.width, 1.5f)
+    }
+
+    /** Runs the settle to its end and returns where the replica was last drawn. */
+    private fun lastReplicaBounds(): Rect {
+        var last: Rect? = null
+        repeat(120) {
+            frame()
+            val nodes = rule.onAllNodesWithTag("home_drag_replica", useUnmergedTree = true).fetchSemanticsNodes()
+            last = nodes.singleOrNull()?.boundsInRoot ?: return checkNotNull(last) { "the replica was never drawn" }
+        }
+        error("the replica never landed")
+    }
+
+    @Test
+    fun aDropIsInstantWithAnimationsDisabled() {
+        val scope = showDragOverlay()
+        dragState.start(replicaAt(Offset(100f, 300f)), Offset(100f, 300f), page = 0, sourceCell = GridCell(0, 2))
+        dragState.cancel()
+        dragState.beginSettleHome(scope(), animationsDisabled = true)
+        assertFalse(dragState.settling)
+        assertNull(dragState.replica)
+    }
+
     @Test
     fun dragReplicaFollowsTheFingerAndDoesNotRecomposePerPointerMove() {
         var compositions = 0
         showDragOverlay(onCounter = { compositions++ })
-        val replica = DragReplica(
-            key = HomeItemKey.App("a"),
-            label = "App",
-            bitmap = null,
-        )
+        val replica = replicaAt(Offset(100f, 300f))
         dragState.start(replica, Offset(100f, 300f), page = 0, sourceCell = GridCell(0, 2))
         Snapshot.sendApplyNotifications()
         frame()
@@ -159,7 +219,7 @@ class HomeMotionTest {
     @Test
     fun settleSpringsFromReleaseToTheCellAndANewDragContinuesFromTheSettlePosition() {
         val scope = showDragOverlay()
-        val replica = DragReplica(key = HomeItemKey.App("a"), label = "App", bitmap = null)
+        val replica = replicaAt(Offset(100f, 100f))
         dragState.start(replica, Offset(100f, 100f), page = 0, sourceCell = GridCell(0, 0))
         dragState.move(Offset(300f, 300f), 2, false, 0L)
         Snapshot.sendApplyNotifications()
@@ -195,8 +255,13 @@ class HomeMotionTest {
     @Test
     fun binHoverAndDropShrinksAndFadesTheReplicaIntoIt() {
         val scope = showDragOverlay()
-        val replica = DragReplica(key = HomeItemKey.App("a"), label = "App", bitmap = null)
+        val replica = replicaAt(Offset(100f, 300f))
         dragState.start(replica, Offset(100f, 300f), page = 0, sourceCell = GridCell(0, 2))
+        Snapshot.sendApplyNotifications()
+        frame()
+        step(250)
+        rule.onNodeWithText("Remove").assertDoesNotExist()
+        dragState.move(Offset(100f, 330f), 2, false, 0L)
         Snapshot.sendApplyNotifications()
         frame()
         step(250)
@@ -541,6 +606,8 @@ class HomeMotionTest {
         chrome.performTouchInput { moveBy(Offset(40f, 120f)) }
         frame()
         rule.onNodeWithTag("home_drag_replica", useUnmergedTree = true).assertExists()
+        // The bar slides in on this first move.
+        step(250)
 
         val binCenter = rule.onNodeWithTag("home_drag_remove_target", useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot.center

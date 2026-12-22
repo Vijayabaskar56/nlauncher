@@ -50,7 +50,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -80,7 +79,6 @@ import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.glass
-import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
 import com.vijayabaskar.nlauncher.ui.components.V2Chip
 import com.vijayabaskar.nlauncher.ui.components.V2GlassCard
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
@@ -114,11 +112,13 @@ internal fun FolderCard(
     showLabels: Boolean,
     onLaunch: (InstalledApp) -> Unit,
     onRename: (String?) -> Unit,
-    onMemberDragStart: (HomeItemKey, String, ImageBitmap?, Offset) -> Boolean,
+    onMemberDragStart: (DragReplica, windowPosition: Offset) -> Boolean,
     onMemberDragMove: (Offset) -> Unit,
     onMemberDragEnd: () -> Unit,
     onMemberDragCancel: () -> Unit,
     onCardBounds: (Rect?) -> Unit,
+    dragState: HomeDragState,
+    itemMotions: HomeItemMotions? = null,
     memberActionsFor: (HomeTile, HomeItemKey) -> HomeTileActions = { _, _ -> HomeTileActions() },
     modifier: Modifier = Modifier,
     motionProgress: () -> Float = { 1f },
@@ -390,6 +390,8 @@ internal fun FolderCard(
                                                 badgeCount = badgeCount,
                                                 onLaunch = onLaunch,
                                                 gestureHandlers = memberGestureHandlers,
+                                                dragState = dragState,
+                                                modifier = Modifier.itemMotion(itemMotions, HomeItemKey.App(app.id)),
                                             )
                                         }
                                     }
@@ -438,6 +440,8 @@ private fun FolderMemberTile(
     badgeCount: (InstalledApp) -> Int,
     onLaunch: (InstalledApp) -> Unit,
     gestureHandlers: HomeTileGestureHandlers,
+    dragState: HomeDragState,
+    modifier: Modifier = Modifier,
 ) {
     val tile = remember(app.id) {
         HomeTile(
@@ -458,6 +462,8 @@ private fun FolderMemberTile(
         onLaunch = onLaunch,
         onOpenFolder = {},
         gestureHandlers = gestureHandlers,
-        circleSurface = V2AppCircleSurface.OnGlass,
+        modifier = modifier,
+        onCard = true,
+        dragState = dragState,
     )
 }

@@ -20,12 +20,17 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
 import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
+
+/** How wide one of the dock's [columns] slots is; the drop rules measure the dock with it too. */
+internal fun dockSlotWidth(rowWidth: Dp, columns: Int): Dp =
+    if (columns <= 4) HomeMetrics.dockSlotWidth else rowWidth / columns - HomeMetrics.dockSlotInset
 
 /**
  * The dock: one row of `columns` slots spread across the grid width, with the same tile cells as
@@ -52,7 +57,7 @@ internal fun Dock(
     dockHeightDp: Float = metrics.dockHeight,
     onTileBounds: (com.vijayabaskar.nlauncher.homegrid.HomeItemKey, Rect) -> Unit = { _, _ -> },
     dragState: HomeDragState? = null,
-    removalProgress: (com.vijayabaskar.nlauncher.homegrid.HomeItemKey) -> Float = { 0f },
+    itemMotions: HomeItemMotions? = null,
 ) {
     val currentOnTap by rememberUpdatedState(onTap)
     val iconSize = metrics.iconSize.dp
@@ -77,7 +82,7 @@ internal fun Dock(
                     },
                 ),
         ) {
-            val slotWidth = if (columns <= 4) HomeMetrics.dockSlotWidth else (maxWidth / columns) - HomeMetrics.dockSlotInset
+            val slotWidth = dockSlotWidth(maxWidth, columns)
             Row(
                 modifier = Modifier.fillMaxWidth().height(dockHeightDp.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -105,7 +110,7 @@ internal fun Dock(
                                         gestureHandlers = gestureHandlers,
                                         onBounds = { rect -> onTileBounds(view.key, rect) },
                                         dragState = dragState,
-                                        modifier = Modifier.removalLayer { removalProgress(view.key) },
+                                        modifier = Modifier.itemMotion(itemMotions, view.key),
                                     )
                                 }
                             }
