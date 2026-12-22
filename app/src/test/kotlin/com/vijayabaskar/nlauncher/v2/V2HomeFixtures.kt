@@ -61,7 +61,6 @@ import com.vijayabaskar.nlauncher.ui.components.V2StatusBar
 import com.vijayabaskar.nlauncher.settings.ClockFace
 import com.vijayabaskar.nlauncher.ui.home.clock.ClockModel
 import com.vijayabaskar.nlauncher.ui.home.clock.HomeClockFace
-import com.vijayabaskar.nlauncher.ui.home.HomeLiftedTile
 import com.vijayabaskar.nlauncher.ui.home.V2RemoveBadge
 import com.vijayabaskar.nlauncher.ui.home.sampleRemoveBadgeOffset
 import com.vijayabaskar.nlauncher.ui.home.V2ResizeHandle
@@ -415,8 +414,10 @@ fun V2HomeLongPressFixture() {
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        HomeLiftedTile(
+        V2AppCircle(
             label = "Maps",
+            surface = V2AppCircleSurface.Glass,
+            selected = true,
             modifier = Modifier.offset(x = 24.dp, y = 724.dp),
             icon = { tint -> V2Icon(V2Glyphs.Map, 24.dp, tint) },
         )

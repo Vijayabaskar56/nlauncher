@@ -37,18 +37,4 @@ internal object MediaGlyphs {
         lineTo(6f, 18f)
         close()
     }
-
-    /** Stands in for artwork the session does not provide. */
-    val Note: ImageVector = glyph("media-note") {
-        moveTo(9f, 18f)
-        lineTo(9f, 5f)
-        lineTo(19f, 3f)
-        lineTo(19f, 16f)
-        moveTo(9f, 18f)
-        arcToRelative(3f, 3f, 0f, true, true, -6f, 0f)
-        arcToRelative(3f, 3f, 0f, true, true, 6f, 0f)
-        moveTo(19f, 16f)
-        arcToRelative(3f, 3f, 0f, true, true, -6f, 0f)
-        arcToRelative(3f, 3f, 0f, true, true, 6f, 0f)
-    }
 }

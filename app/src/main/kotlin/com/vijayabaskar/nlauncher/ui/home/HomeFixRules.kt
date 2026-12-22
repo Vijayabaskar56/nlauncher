@@ -15,36 +15,6 @@ import kotlin.math.floor
  * JVM tests with no Android or Compose imports.
  */
 
-/** The finger's cell minus the dragged item's top-left cell, so a widget lands by its top-left. */
-internal fun grabCellOffset(fingerCell: GridCell?, itemX: Int, itemY: Int): GridCell {
-    if (fingerCell == null) return GridCell(0, 0)
-    return GridCell(fingerCell.x - itemX, fingerCell.y - itemY)
-}
-
-/** The pixel cell under a point on the current page, or null outside the page grid. */
-internal fun DropLayout.fingerCellAt(x: Float, y: Float): GridCell? = cellAt(
-    x = x,
-    y = y,
-    left = pageLeft,
-    top = pageTop,
-    cellWidth = cellWidth,
-    cellHeight = cellHeight,
-    gap = gap,
-    columns = columns,
-    rows = rows,
-)
-
-/** Moves a cell target back by [offset], leaving bar, dock and empty targets alone. */
-internal fun DropTarget.withGrabOffset(offset: GridCell): DropTarget {
-    if (this !is DropTarget.Cell) return this
-    if (offset.x == 0 && offset.y == 0) return this
-    return copy(x = x - offset.x, y = y - offset.y)
-}
-
-/** Where a drag at ([x], [y]) lands once the item's grab offset is applied to a cell target. */
-internal fun dropTargetAt(x: Float, y: Float, layout: DropLayout, grabOffset: GridCell): DropTarget =
-    DropRules.targetAt(x, y, layout).withGrabOffset(grabOffset)
-
 /** The cell origin of [key] if it is placed on Home, or null when it has no cell of its own. */
 internal fun itemOriginCell(home: HomeSettings, key: HomeItemKey): GridCell? = when (key) {
     is HomeItemKey.Widget -> home.widgets
