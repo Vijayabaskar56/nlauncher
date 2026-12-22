@@ -110,6 +110,17 @@ fun LauncherSettings.withoutItemInTag(tag: String, key: String): LauncherSetting
     return copy(resultTags = if (remaining.isEmpty()) resultTags - key else resultTags + (key to remaining))
 }
 
+/**
+ * [key] tagged [tag] again after [withoutItemInTag], back under [after], or first when that is null.
+ * An item with another tag never lost its place.
+ */
+fun LauncherSettings.withItemTaggedAfter(tag: String, key: String, after: String?): LauncherSettings {
+    val tagged = withItemsTagged(tag, mapOf(key to null))
+    if (key in resultTags || (after != null && after !in resultTags)) return tagged
+    val order = resultTags.keys.toList().withPlacedAfter(key, after)
+    return tagged.copy(resultTags = order.associateWith(tagged.resultTags::getValue))
+}
+
 /** [key]'s tags replaced with [tags], cleaned; an empty list untags it. */
 fun LauncherSettings.withItemTags(key: String, tags: List<String>, saved: SavedResult?): LauncherSettings {
     val cleaned = cleanTags(tags)
@@ -134,13 +145,13 @@ fun LauncherSettings.withFavorite(key: String, isFavorite: Boolean, saved: Saved
     else -> copy(favoriteResults = favoriteResults + key, savedResults = savedResults.with(key, saved))
 }
 
-/** [key] moved [offset] places through the favourites. */
-fun LauncherSettings.withFavoriteMoved(key: String, offset: Int): LauncherSettings {
-    val from = favoriteResults.indexOf(key)
-    if (from < 0) return this
-    val to = (from + offset).coerceIn(0, favoriteResults.lastIndex)
-    if (to == from) return this
-    return copy(favoriteResults = favoriteResults.toMutableList().apply { add(to, removeAt(from)) })
+/**
+ * [key] right after [after] in the favourites, or first when that is null: a dragged row, or a
+ * removed one put back. With [after] gone, a favourite keeps its place and a removed one goes last.
+ */
+fun LauncherSettings.withFavoritePlacedAfter(key: String, after: String?): LauncherSettings {
+    if (after != null && after !in favoriteResults) return withFavorite(key, isFavorite = true, saved = null)
+    return copy(favoriteResults = (favoriteResults - key).withPlacedAfter(key, after))
 }
 
 /** An app is hidden by its id, which Home reads too; every other kind by its key. */
@@ -164,6 +175,12 @@ private fun LauncherSettings.withNewTagsListed(names: List<String>): LauncherSet
 private fun LauncherSettings.spellingOf(name: String): String? {
     val trimmed = name.trim()
     return effectiveTags().firstOrNull { entry -> entry.name.equals(trimmed, ignoreCase = true) }?.name
+}
+
+/** This list with [key] added right after [after], or first when that is null. */
+private fun List<String>.withPlacedAfter(key: String, after: String?): List<String> {
+    val at = if (after == null) 0 else indexOf(after) + 1
+    return take(at) + key + drop(at)
 }
 
 private fun Map<String, SavedResult>.with(key: String, saved: SavedResult?): Map<String, SavedResult> =

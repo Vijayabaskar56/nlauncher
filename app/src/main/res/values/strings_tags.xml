@@ -24,8 +24,6 @@
     <string name="tags_manager_rename">Rename</string>
     <string name="tags_manager_pin">Show on Search</string>
     <string name="tags_manager_pin_description">A chip at the top of the empty Search screen</string>
-    <string name="tags_manager_move_up">Move up</string>
-    <string name="tags_manager_move_down">Move down</string>
     <string name="tags_manager_add_items">Add items</string>
     <string name="tags_manager_delete">Delete tag</string>
     <string name="tags_manager_delete_title">Delete %1$s?</string>
@@ -34,8 +32,6 @@
     <string name="tags_manager_items_section">Items</string>
     <string name="tags_manager_tag_empty">Nothing has this tag yet. Add items here, or long-press anything in search and choose Edit tags.</string>
     <string name="tags_manager_remove_item">Remove %1$s</string>
-    <string name="tags_manager_move_item_up">Move %1$s up</string>
-    <string name="tags_manager_move_item_down">Move %1$s down</string>
     <string name="tags_manager_pick_title">Add to %1$s</string>
     <string name="tags_manager_pick_filter">Find anything to add</string>
     <string name="tags_manager_pick_placeholder">An app, contact, file or setting</string>

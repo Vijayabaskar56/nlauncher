@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -17,6 +18,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.search.ResultKey
 import com.vijayabaskar.nlauncher.search.ResultKind
@@ -27,6 +30,7 @@ import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.ui.RowIcons
+import com.vijayabaskar.nlauncher.ui.settings.REORDER_HANDLE_TAG
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -55,6 +59,8 @@ class TagManagerScreenTest {
     )
     private val settings = mutableStateOf(workAndHome)
     private var leftManager = 0
+    private var edits = 0
+    private val unreadable = "1:gone:x"
 
     /** While set, edits wait in [heldEdits] for [answerEdits], as the real store answers a few frames late. */
     private var holdEdits = false
@@ -83,15 +89,15 @@ class TagManagerScreenTest {
             val current = settings.value
             val content = remember(current) {
                 val tags = current.effectiveTags()
+                fun entryOf(key: String): MarkedEntry {
+                    val parsed = ResultKey.parse(key)!!
+                    return MarkedEntry(parsed, "Item ${parsed.value}", result = null)
+                }
                 TagManagerContent(
                     tags = tags,
-                    itemsByTag = tags.associate { tag ->
-                        tag.name to current.taggedKeys(tag.name).map { key ->
-                            val parsed = ResultKey.parse(key)!!
-                            MarkedEntry(parsed, "Item ${parsed.value}", result = null)
-                        }
-                    },
-                    favorites = emptyList(),
+                    itemsByTag = tags.associate { tag -> tag.name to current.taggedKeys(tag.name).map(::entryOf) },
+                    // As the real lookup does, it leaves out a favourite it cannot read.
+                    favorites = (current.favoriteResults - unreadable).map(::entryOf),
                     pickable = emptyList(),
                 )
             }
@@ -100,7 +106,10 @@ class TagManagerScreenTest {
                     content = content,
                     icons = RowIcons(cached = { _, _ -> null }, lastShown = { null }, load = { _, _ -> null }),
                     iconStyleKey = 0,
-                    onEdit = { transform -> if (holdEdits) heldEdits += transform else settings.value = transform(settings.value) },
+                    onEdit = { transform ->
+                        edits++
+                        if (holdEdits) heldEdits += transform else settings.value = transform(settings.value)
+                    },
                     onBack = { leftManager++ },
                     initialTag = initialTag,
                 )
@@ -195,6 +204,114 @@ class TagManagerScreenTest {
 
         rule.onNodeWithText("You already have this tag").assertExists()
         assertEquals(workAndHome, settings.value)
+    }
+
+    // Arranging and removing
+
+    /** Drags the handle at [index] down the page by [rows] rows in small steps, and lets go. */
+    private fun dragHandle(index: Int, rows: Int) {
+        val handles = rule.onAllNodesWithTag(REORDER_HANDLE_TAG, useUnmergedTree = true)
+        val tops = handles.fetchSemanticsNodes().map { node -> node.boundsInRoot.top }
+        val rowHeight = tops[index + 1] - tops[index]
+        handles[index].performTouchInput {
+            down(center)
+            // The first step is spent on the touch slop.
+            moveBy(Offset(0f, 20f))
+            repeat(rows * 4) { moveBy(Offset(0f, rowHeight / 4)) }
+            up()
+        }
+        rule.waitForIdle()
+    }
+
+    private val threeFavourites = LauncherSettings(
+        favoriteResults = listOf(chat, unreadable, mail, ResultKey(ResultKind.Contact, "maps").serialized),
+    )
+
+    private fun openFavourites() {
+        rule.onNodeWithText("Favourites").performClick()
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun draggingATagStoresItsNewPlaceOnce() {
+        setManager(LauncherSettings(tagList = listOf(TagEntry("A"), TagEntry("B"), TagEntry("C"))))
+
+        dragHandle(index = 0, rows = 2)
+
+        assertEquals(listOf("B", "C", "A"), settings.value.tagList.map(TagEntry::name))
+        assertEquals(1, edits)
+    }
+
+    @Test
+    fun draggingAFavouriteKeepsTheOnesThatCannotBeShown() {
+        setManager(threeFavourites)
+        openFavourites()
+
+        dragHandle(index = 0, rows = 1)
+
+        val maps = ResultKey(ResultKind.Contact, "maps").serialized
+        assertEquals(listOf(unreadable, mail, chat, maps), settings.value.favoriteResults)
+        assertEquals(1, edits)
+    }
+
+    @Test
+    fun aRemovedFavouriteComesBackInPlaceWithUndo() {
+        setManager(threeFavourites)
+        openFavourites()
+
+        rule.onNodeWithContentDescription("Remove Item mail").performClick()
+        rule.waitForIdle()
+        assertEquals(threeFavourites.favoriteResults - mail, settings.value.favoriteResults)
+        rule.onNodeWithText("Removed Item mail").assertIsDisplayed()
+
+        rule.onNodeWithText("Undo").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(chat, mail, unreadable), settings.value.favoriteResults.take(3))
+        rule.onNodeWithText("Removed Item mail").assertDoesNotExist()
+    }
+
+    @Test
+    fun anItemRemovedFromATagComesBackWithUndo() {
+        val both = workAndHome.copy(resultTags = mapOf(chat to listOf("Work"), mail to listOf("Work")))
+        setManager(both, initialTag = "Work")
+        rule.onNodeWithText("2 items").assertExists()
+
+        rule.onNodeWithContentDescription("Remove Item chat").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(mail), settings.value.taggedKeys("Work"))
+
+        rule.onNodeWithText("Undo").performClick()
+        rule.waitForIdle()
+        assertEquals(both, settings.value)
+    }
+
+    @Test
+    fun theMessageLeavesByItself() {
+        setManager(initialTag = "Work")
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithContentDescription("Remove Item chat").performClick()
+        rule.mainClock.advanceTimeBy(1_000)
+        rule.onNodeWithText("Undo").assertExists()
+
+        rule.mainClock.advanceTimeBy(4_000)
+        rule.onNodeWithText("Undo").assertDoesNotExist()
+    }
+
+    @Test
+    fun aRenamedOrDeletedTagTakesItsUndoWithIt() {
+        setManager(initialTag = "Work")
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithContentDescription("Remove Item chat").performClick()
+        rule.mainClock.advanceTimeBy(500)
+        rule.onNodeWithText("Undo").assertExists()
+
+        rule.onNodeWithText("Delete tag").performClick()
+        rule.mainClock.advanceTimeBy(500)
+        rule.onNodeWithText("Delete").performClick()
+        rule.mainClock.advanceTimeBy(1_000)
+
+        rule.onNodeWithText("Undo").assertDoesNotExist()
+        assertEquals(listOf(TagEntry("Home")), settings.value.tagList)
     }
 
     // Moving between pages
