@@ -45,6 +45,8 @@
     <string name="launcher_tags">Tags</string>
     <string name="launcher_open">Open</string>
     <string name="launcher_open_app">Open %1$s</string>
+    <!-- After Hide in Search or All apps, beside Undo; %1$s is what was hidden -->
+    <string name="launcher_hidden_notice">Hidden %1$s</string>
     <string name="launcher_show_actions">Actions</string>
 
     <!-- Customise sheet -->

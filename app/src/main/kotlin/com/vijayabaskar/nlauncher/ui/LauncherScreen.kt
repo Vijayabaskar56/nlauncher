@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -90,6 +91,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2AppCircle
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
 import com.vijayabaskar.nlauncher.ui.components.V2AskPillMode
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
+import com.vijayabaskar.nlauncher.ui.components.V2HapticType
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2Message
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowAction
@@ -100,6 +102,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2LiftState
 import com.vijayabaskar.nlauncher.ui.components.LocalV2TextLayouts
 import com.vijayabaskar.nlauncher.ui.components.rememberV2TextLayouts
 import com.vijayabaskar.nlauncher.ui.components.awaitV2PressEnd
+import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.rememberV2EnterOnce
 import com.vijayabaskar.nlauncher.ui.components.rememberV2LiftState
@@ -108,6 +111,7 @@ import com.vijayabaskar.nlauncher.ui.home.IconBadge
 import com.vijayabaskar.nlauncher.ui.tags.TagChipsLine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -118,6 +122,9 @@ private val SuggestedGap = V2Spacing.suggestedGap
 private val AppIconSize = V2Spacing.appIcon
 /** Suggested icons fill their circle; at the 24 dp glyph size they read as empty circles. */
 private val SuggestionIconSize = V2Spacing.folderCircle
+
+/** How long the Copy button says "Copied" before it offers to copy again. */
+private const val CopiedMs = 1_200L
 
 /** Columns in the Suggested row; the view model suggests no more than this. */
 private const val SuggestedColumns = 5
@@ -259,6 +266,8 @@ fun LauncherScreen(
     profileTabs: List<ProfileTab> = emptyList(),
     /** Unlocks a private space or resumes work apps from the tab's note. */
     onUnlockProfile: (ProfileKind) -> Unit = {},
+    /** What was just hidden, for the pill that offers Undo until the next keystroke. */
+    notices: SearchNotices = remember { SearchNotices() },
     /** Screenshot fixtures open the sheet, or start on a tab, from the first frame. */
     initialFilterSheetOpen: Boolean = false,
     initialProfileTab: ProfileKind? = null,
@@ -448,6 +457,11 @@ fun LauncherScreen(
                     }
                 }
             }
+        } else {
+            null
+        },
+        notice = if (notices.showsOver(query)) {
+            { SearchNoticePill(notices) }
         } else {
             null
         },
@@ -1051,6 +1065,7 @@ private fun ProductionAnswerCard(
     val dragGuard = remember { DragSlopGuard() }
     val lift = rememberLongPressLift()
     val animationsDisabled = rememberAnimationsDisabled()
+    val haptics = LocalHapticFeedback.current
     val shape = LauncherTheme.shapes.card
     val expression = when (command) {
         is Calculation -> command.expression
@@ -1063,6 +1078,22 @@ private fun ProductionAnswerCard(
         is Conversion -> command.answer
         is CurrencyConversion -> command.answer
         else -> result.title
+    }
+    // Taps on this answer's Copy. Keyed on the answer, so a keystroke that changes it is back to
+    // "Copy" at once. The button cuts between its two states: the answer never moves while typing.
+    val copies = remember(answer) { mutableIntStateOf(0) }
+    val copied = copies.intValue > 0
+    if (copied) {
+        LaunchedEffect(copies.intValue) {
+            delay(CopiedMs)
+            copies.intValue = 0
+        }
+    }
+    val copy = {
+        onLaunch(result)
+        haptics.performV2Haptic(V2HapticType.Drop)
+        copies.intValue++
+        Unit
     }
     Box(
         modifier = Modifier
@@ -1078,7 +1109,7 @@ private fun ProductionAnswerCard(
                     onShowActions(result)
                     lift.play(animationsDisabled)
                 },
-                onClick = { if (!dragGuard.dragged) onLaunch(result) },
+                onClick = { if (!dragGuard.dragged) copy() },
             )
             .semantics {
                 if (isHighlighted) selected = true
@@ -1098,10 +1129,10 @@ private fun ProductionAnswerCard(
             leading = { V2Icon(CommandGlyphs.forCommand(command), V2Spacing.answerLeadingGlyph, colors.text2) },
             actions = {
                 V2ActionButton(
-                    label = stringResource(R.string.action_copy),
-                    onClick = { onLaunch(result) },
+                    label = stringResource(if (copied) R.string.action_copied else R.string.action_copy),
+                    onClick = copy,
                     compact = true,
-                    leading = { V2Icon(V2Glyphs.Copy, V2Spacing.actionGlyph, colors.onInverse) },
+                    leading = { V2Icon(if (copied) V2Glyphs.Check else V2Glyphs.Copy, V2Spacing.actionGlyph, colors.onInverse) },
                 )
             },
         ) {

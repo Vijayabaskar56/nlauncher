@@ -93,6 +93,7 @@ import com.vijayabaskar.nlauncher.ui.LauncherViewModel
 import com.vijayabaskar.nlauncher.ui.ResultActionPanel
 import com.vijayabaskar.nlauncher.ui.RowIcons
 import com.vijayabaskar.nlauncher.system.SystemActions
+import com.vijayabaskar.nlauncher.ui.SearchNotices
 import com.vijayabaskar.nlauncher.ui.SearchPanel
 import com.vijayabaskar.nlauncher.ui.Surface
 import com.vijayabaskar.nlauncher.ui.V2SearchNavState
@@ -926,6 +927,8 @@ private fun Launcher(
     }
     val launch = remember(viewModel) { viewModel::launch }
     val showActions = remember(viewModel) { viewModel::showActions }
+    val searchNotices = remember { SearchNotices() }
+    val allAppsNotices = remember { SearchNotices() }
     val settingsLabel = stringResource(R.string.launcher_settings)
     val allAppsLabel = stringResource(R.string.launcher_title_all_apps)
     val wallpaperLabel = stringResource(R.string.home_edit_wallpaper)
@@ -1055,6 +1058,7 @@ private fun Launcher(
                     },
                     profileTabs = searchProfileTabs,
                     onUnlockProfile = unlockProfile,
+                    notices = searchNotices,
                 )
                 }
                 SearchPanel.AllApps -> {
@@ -1079,6 +1083,7 @@ private fun Launcher(
                         layout = settings.allAppsLayout,
                         gridColumns = settings.appGridColumns,
                         overflowActions = allAppsOverflowActions,
+                        notices = allAppsNotices,
                     )
                 }
                 SearchPanel.Tags -> TagManagerPanel(viewModel, settings, onBack = viewModel::closeSearchPanel)
@@ -1102,7 +1107,11 @@ private fun Launcher(
             onAddToHome = viewModel::addToHome,
             onSaveTags = viewModel::setTags,
             onCustomize = viewModel::startCustomizing,
-            onHide = { result -> viewModel.setHidden(result, isHidden = true) },
+            onHide = { result ->
+                viewModel.setHidden(result, isHidden = true)
+                val notices = if (viewModel.searchPanel == SearchPanel.AllApps) allAppsNotices else searchNotices
+                notices.hidden(result.title, viewModel.query) { viewModel.setHidden(result, isHidden = false) }
+            },
             onAppInfo = viewModel::openAppInfo,
             onUninstall = viewModel::uninstall,
             onDismiss = viewModel::dismissActions,

@@ -130,6 +130,8 @@ internal fun SearchSurfaceV2(
     rail: (@Composable () -> Unit)? = null,
     /** Drawn right above the pill, outside the scrolling list, such as the quick-action pills; it spans the full width. */
     aboveField: (@Composable () -> Unit)? = null,
+    /** The message pill, over the list's far end from what matters, so it moves nothing and hides no best match. */
+    notice: (@Composable () -> Unit)? = null,
     /** Replaces [content] with a list that scrolls itself, such as a lazy list of matches. */
     lazyContent: (@Composable BoxScope.() -> Unit)? = null,
     /** Glyph buttons on the pill before ⋯ while nothing is typed; see [V2AskPill]. */
@@ -206,6 +208,11 @@ internal fun SearchSurfaceV2(
                             rail()
                         }
                     }
+                    if (notice != null) {
+                        // Under a query the best match sits at the foot, where Enter points and a tap is likeliest.
+                        val place = if (query.isEmpty()) Alignment.BottomCenter else Alignment.TopCenter
+                        Box(Modifier.align(place).padding(horizontal = ListMargin)) { notice() }
+                    }
                 }
                 if (aboveField != null) aboveField()
                 Spacer(Modifier.height(V2Spacing.searchPillGap))
@@ -265,6 +272,8 @@ internal fun AllAppsSurfaceV2(
     scrollState: ScrollState = rememberScrollState(),
     chips: @Composable () -> Unit,
     rail: @Composable () -> Unit,
+    /** The message pill, over the foot of the list. */
+    notice: (@Composable () -> Unit)? = null,
     lazyContent: (@Composable BoxScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -340,6 +349,7 @@ internal fun AllAppsSurfaceV2(
                             }
                         }
                         Box(modifier = Modifier.align(Alignment.CenterEnd)) { rail() }
+                        if (notice != null) Box(Modifier.align(Alignment.BottomCenter)) { notice() }
                     }
                 }
                 Spacer(Modifier.height(V2Spacing.searchPillGap))
@@ -664,6 +674,8 @@ internal fun AllAppsScreenV2(
     gridColumns: Int = LauncherSettings.DEFAULT_APP_GRID_COLUMNS,
     overflowActions: List<V2OverflowAction> = emptyList(),
     enter: V2EnterOnce = rememberV2EnterOnce(),
+    /** What was just hidden, for the pill that offers Undo. */
+    notices: SearchNotices = remember { SearchNotices() },
 ) {
     val density = LocalDensity.current
     val systemBars = WindowInsets.systemBars.union(WindowInsets.displayCutout)
@@ -731,6 +743,11 @@ internal fun AllAppsScreenV2(
                 onSelect = ::selectRail,
                 onTouchChange = { touching -> railJump.touching = touching },
             )
+        },
+        notice = if (notices.hasPill) {
+            { SearchNoticePill(notices) }
+        } else {
+            null
         },
         lazyContent = {
             if (visibleApps.isEmpty()) {
