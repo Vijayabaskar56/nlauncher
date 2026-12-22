@@ -1000,7 +1000,7 @@ commit; nothing pushed or merged to `main`.
   - Search is always drawn dark.
   - The "Private app" badge is unchecked and needs the private space unlocked.
 - Skipped by the owner: further widget work (Notes widget, widgets on the Search page). Out of scope (P3): see Batch 13.
-- For the owner to decide: ContentCapture (about 2 ms per frame).
+- ContentCapture is off since 2026-12-22, by the owner's choice (`LauncherApplication`), to win back about 2 ms per frame.
 - Places search (Batch 11) was removed on 2026-12-22, because the public Overpass server discourages app
   use. Saved place favourites and tags survive as unreadable keys. To bring it back, start from the commit
   that removed it and swap in a server that allows app traffic.
