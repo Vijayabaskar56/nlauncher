@@ -214,52 +214,6 @@ fun V2GestureBar(modifier: Modifier = Modifier) {
     }
 }
 
-/** A settings row with the Accent swatches: tile-free row drawn on a settings group card. */
-@Composable
-fun V2AccentRow(
-    title: String,
-    modifier: Modifier = Modifier,
-    swatchColors: List<Color> = listOf(
-        LauncherTheme.colors.accent,
-        LauncherTheme.colors.text,
-        LauncherTheme.colors.text2,
-        LauncherTheme.colors.text3,
-    ),
-    selectedIndex: Int = 0,
-) {
-    val colors = LauncherTheme.colors
-    val typography = LauncherTheme.typography
-    Row(
-        modifier = modifier
-            .heightIn(min = V2Spacing.settingsRowHeight)
-            .padding(start = V2Spacing.pageRowPadding, end = V2Spacing.sectionPageEndPadding),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageRowGap),
-    ) {
-        Box(Modifier.size(V2Spacing.pageGlyph), contentAlignment = Alignment.Center) {
-            V2Icon(V2Glyphs.Palette, V2Spacing.pageGlyph, colors.text)
-        }
-        Text(
-            text = title,
-            style = typography.title,
-            color = colors.text,
-            maxLines = 1,
-            modifier = Modifier.weight(1f),
-        )
-        Row(
-            modifier = Modifier
-                .width(V2Spacing.accentSwatchesWidth)
-                .clearAndSetSemantics {},
-            horizontalArrangement = Arrangement.spacedBy(V2Spacing.accentSwatchGap),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            swatchColors.forEachIndexed { index, color ->
-                V2AccentSwatch(color = color, selected = index == selectedIndex)
-            }
-        }
-    }
-}
-
 @Composable
 private fun V2AccentSwatch(color: Color, selected: Boolean) {
     val colors = LauncherTheme.colors

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -18,7 +17,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -30,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -48,18 +45,16 @@ import com.vijayabaskar.nlauncher.ui.ResultIcon
 import com.vijayabaskar.nlauncher.ui.RowIcons
 import com.vijayabaskar.nlauncher.ui.SettingRow
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
-import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.V2ChoiceRow
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2Message
-import com.vijayabaskar.nlauncher.ui.components.V2MessagePill
-import com.vijayabaskar.nlauncher.ui.components.V2MessageWindowMs
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.V2TextField
 import com.vijayabaskar.nlauncher.ui.resultKey
 import com.vijayabaskar.nlauncher.ui.settings.AddRow
+import com.vijayabaskar.nlauncher.ui.settings.CancelButton
 import com.vijayabaskar.nlauncher.ui.settings.ConfirmDialog
 import com.vijayabaskar.nlauncher.ui.settings.ListRemoveButton
 import com.vijayabaskar.nlauncher.ui.settings.NavigationRow
@@ -67,15 +62,18 @@ import com.vijayabaskar.nlauncher.ui.settings.PostMessage
 import com.vijayabaskar.nlauncher.ui.settings.SettingsCard
 import com.vijayabaskar.nlauncher.ui.settings.SettingsCardGap
 import com.vijayabaskar.nlauncher.ui.settings.SettingsDialog
+import com.vijayabaskar.nlauncher.ui.settings.SettingsDialogScope
 import com.vijayabaskar.nlauncher.ui.settings.SettingsDivider
+import com.vijayabaskar.nlauncher.ui.settings.SettingsMessageHost
+import com.vijayabaskar.nlauncher.ui.settings.SettingsMessages
 import com.vijayabaskar.nlauncher.ui.settings.SettingsPageHost
 import com.vijayabaskar.nlauncher.ui.settings.SettingsRowIcon
 import com.vijayabaskar.nlauncher.ui.settings.SettingsRowList
 import com.vijayabaskar.nlauncher.ui.settings.SettingsScrollPage
 import com.vijayabaskar.nlauncher.ui.settings.SettingsSectionLabel
 import com.vijayabaskar.nlauncher.ui.settings.SwitchRow
+import com.vijayabaskar.nlauncher.ui.settings.rememberPostMessage
 import com.vijayabaskar.nlauncher.ui.settings.rowEndControl
-import kotlinx.coroutines.delay
 
 /**
  * Everything the tag manager lists, resolved by the caller from settings, so the screen takes
@@ -156,9 +154,10 @@ fun TagManagerScreen(
     }
     BackHandler(enabled = shownPage != TagPage.List) { goUp() }
     PageSystemBars()
-    val messages = remember { TagMessages() }
+    val messages = remember { SettingsMessages() }
 
-    Box(
+    SettingsMessageHost(
+        messages = messages,
         modifier = modifier
             .fillMaxSize()
             .background(LauncherTheme.colors.bg)
@@ -184,50 +183,7 @@ fun TagManagerScreen(
                 onBack = ::goUp,
             )
         }
-        TagMessagePill(messages, Modifier.align(Alignment.BottomCenter).padding(V2Spacing.pageMargin))
     }
-}
-
-/** A message on show. Not a data class: the same words twice are two messages, each with its own time. */
-private class TagMessage(val text: String, val undo: (() -> Unit)?)
-
-/** What the pill over the page says. A new message takes the place of the last. */
-@Stable
-private class TagMessages {
-    var current by mutableStateOf<TagMessage?>(null)
-        private set
-
-    val post: PostMessage = { text, undo -> current = TagMessage(text, undo) }
-
-    fun clear() {
-        current = null
-    }
-}
-
-/** Reads the message on its own, so showing one never recomposes the page behind it. */
-@Composable
-private fun TagMessagePill(messages: TagMessages, modifier: Modifier) {
-    val message = messages.current
-    val accessibility = LocalAccessibilityManager.current
-    LaunchedEffect(message) {
-        if (message == null) return@LaunchedEffect
-        val windowMs = accessibility?.calculateRecommendedTimeoutMillis(
-            originalTimeoutMillis = V2MessageWindowMs,
-            containsText = true,
-            containsControls = message.undo != null,
-        )
-        delay(windowMs ?: V2MessageWindowMs)
-        messages.clear()
-    }
-    V2MessagePill(
-        message = message?.text,
-        actionLabel = message?.undo?.let { stringResource(R.string.home_undo) },
-        onAction = {
-            messages.clear()
-            message?.undo?.invoke()
-        },
-        modifier = modifier,
-    )
 }
 
 @Composable
@@ -236,12 +192,13 @@ private fun TagPageSlot(
     content: TagManagerContent,
     icons: RowIcons,
     iconStyleKey: Any?,
-    messages: TagMessages,
+    messages: SettingsMessages,
     onEdit: ((LauncherSettings) -> LauncherSettings) -> Unit,
     onPickQueryChange: (String) -> Unit,
     onOpen: (TagPage) -> Unit,
     onBack: () -> Unit,
 ) {
+    val postMessage = rememberPostMessage(messages)
     when (page) {
         TagPage.List -> TagListPage(
             content = content,
@@ -258,7 +215,7 @@ private fun TagPageSlot(
             favorites = content.favorites,
             icons = icons,
             iconStyleKey = iconStyleKey,
-            onMessage = messages.post,
+            onMessage = postMessage,
             onEdit = onEdit,
             onBack = onBack,
         )
@@ -269,7 +226,7 @@ private fun TagPageSlot(
             items = content.itemsByTag[page.name].orEmpty(),
             icons = icons,
             iconStyleKey = iconStyleKey,
-            onMessage = messages.post,
+            onMessage = postMessage,
             onEdit = onEdit,
             // An Undo still on show would bring the old tag back with its one item.
             onRenamed = { newName ->
@@ -712,8 +669,8 @@ private fun TagNameDialog(
     }
     // Set by a refused save and cleared by typing, so nothing is called wrong before it is tried.
     var triedSave by rememberSaveable { mutableStateOf(false) }
-    fun save() {
-        if (problem == null) onConfirm(trimmed) else triedSave = true
+    fun SettingsDialogScope.save() {
+        if (problem == null) closeThen { onConfirm(trimmed) } else triedSave = true
     }
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
@@ -721,11 +678,9 @@ private fun TagNameDialog(
         onDismissRequest = onDismiss,
         title = title,
         confirmButton = {
-            V2ActionButton(label = confirmLabel, onClick = ::save)
+            V2ActionButton(label = confirmLabel, onClick = { save() })
         },
-        dismissButton = {
-            V2ActionButton(label = stringResource(R.string.settings_cancel), onClick = onDismiss, style = V2ActionStyle.Secondary)
-        },
+        dismissButton = { CancelButton() },
     ) {
         V2TextField(
             value = name,
@@ -736,6 +691,7 @@ private fun TagNameDialog(
             label = stringResource(R.string.tags_manager_name_label),
             modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
             isError = triedSave && problem != null,
+            onTile = true,
             supportingText = problem?.takeIf { triedSave }?.let { message -> stringResource(message) },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { save() }),

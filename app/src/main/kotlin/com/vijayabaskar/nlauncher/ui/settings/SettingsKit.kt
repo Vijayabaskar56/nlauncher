@@ -175,9 +175,3 @@ internal fun SettingsRowIcon(row: SettingRow, tint: Color = LauncherTheme.colors
 internal fun SettingsDivider() {
     V2SettingsDivider()
 }
-
-/** [SettingsDivider] by its older name, for the one page that still calls it. */
-@Composable
-internal fun SettingsRowGap() {
-    SettingsDivider()
-}

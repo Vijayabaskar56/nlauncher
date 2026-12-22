@@ -129,15 +129,15 @@ internal fun GesturesSection(
         onPauseOrDispose {}
     }
     val usesAccess = HomeGesture.entries.any { gesture -> home.actionFor(gesture).needsAccessService }
+    val needsAccess = usesAccess && !hasAccess
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        if (usesAccess && !hasAccess) {
-            SettingsSection(title = stringResource(R.string.gesture_group_access), showTitle = showTitle) {
+        if (needsAccess) {
+            SettingsSection(title = stringResource(R.string.gesture_group_access), showTitle = showTitle, isFirst = true) {
                 V2SettingsRow(
                     title = stringResource(R.string.settings_lock_screen_access),
                     subtitle = stringResource(R.string.settings_lock_screen_access_missing),
                     trailing = V2SettingsTrailing.None,
-                    attention = true,
                     leading = { SettingsRowIcon(SettingRow.LockScreenAccess) },
                     action = {
                         V2ActionButton(
@@ -149,8 +149,8 @@ internal fun GesturesSection(
                 )
             }
         }
-        GestureGroup.entries.forEach { group ->
-            SettingsSection(title = stringResource(group.title)) {
+        GestureGroup.entries.forEachIndexed { groupIndex, group ->
+            SettingsSection(title = stringResource(group.title), isFirst = groupIndex == 0 && !needsAccess) {
                 group.gestures.forEachIndexed { index, gesture ->
                     if (index > 0) SettingsDivider()
                     NavigationRow(

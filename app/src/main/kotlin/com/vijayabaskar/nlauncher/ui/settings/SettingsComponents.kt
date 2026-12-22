@@ -194,26 +194,6 @@ internal fun SwitchRow(
     )
 }
 
-/** One choice inside a [RadioGroup]. New lists use [SettingsPickerSheet]. */
-@Composable
-internal fun RadioRow(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    description: String? = null,
-    leading: (@Composable () -> Unit)? = null,
-) {
-    V2ChoiceRow(
-        title = label,
-        subtitle = description,
-        selected = selected,
-        onClick = onClick,
-        leading = leading,
-        modifier = modifier.fillMaxWidth(),
-    )
-}
-
 /** A setting with a few named values, shown as one v2 segmented control under its label. */
 @Composable
 internal fun <T> ChoiceRow(

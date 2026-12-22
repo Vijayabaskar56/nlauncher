@@ -12,6 +12,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.res.stringResource
+import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2MessagePill
 import com.vijayabaskar.nlauncher.ui.components.V2MessageWindowMs
@@ -42,6 +44,15 @@ internal class SettingsMessages(private val isHosted: Boolean = true) {
 
     fun clear() {
         shown.value = null
+    }
+}
+
+/** Posts to this pill what a list did, with "Undo" where there is something to put back. */
+@Composable
+internal fun rememberPostMessage(messages: SettingsMessages): PostMessage {
+    val undoLabel = stringResource(R.string.home_undo)
+    return remember(messages, undoLabel) {
+        { text, undo -> messages.show(text, actionLabel = undoLabel.takeIf { undo != null }, onAction = undo ?: {}) }
     }
 }
 

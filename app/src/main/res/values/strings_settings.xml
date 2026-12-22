@@ -176,8 +176,6 @@
     <string name="settings_subtitle_gestures">Swipe and double tap</string>
     <string name="settings_subtitle_notifications">Badges and media</string>
     <string name="settings_notifications_new">%1$d NEW</string>
-    <string name="settings_subtitle_backup">Save or restore a copy</string>
-    <string name="settings_subtitle_about">Version and reset</string>
     <string name="settings_subtitle_app_labels">Names under the icons on Home</string>
     <string name="settings_search_placeholder">Search settings</string>
     <string name="settings_page_theme">Theme</string>

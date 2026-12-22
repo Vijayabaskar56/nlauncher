@@ -221,6 +221,7 @@ fun SettingsScreen(
     BackHandler(enabled = !atRoot, onBack = ::goUp)
 
     val messages = remember { SettingsMessages() }
+    val postMessage = rememberPostMessage(messages)
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboard.current
     val context = LocalContext.current
@@ -377,7 +378,12 @@ fun SettingsScreen(
                 onBack = ::goUp,
                 modifier = Modifier.fillMaxSize(),
             ) {
-                QuickActionsSettingsContent(settings = settings, onSettingsChange = onSettingsChange, searchApps = searchApps)
+                QuickActionsSettingsContent(
+                    settings = settings,
+                    onSettingsChange = onSettingsChange,
+                    searchApps = searchApps,
+                    onMessage = postMessage,
+                )
             }
             SettingsPage.Gestures -> SettingsSectionPage(
                 title = stringResource(R.string.settings_section_gestures),
@@ -391,7 +397,7 @@ fun SettingsScreen(
                 onBack = ::goUp,
                 modifier = Modifier.fillMaxSize(),
             ) {
-                WidgetsSection(home = settings.home, onHomeChange = ::changeHome, showTitle = false)
+                WidgetsSection(home = settings.home, onHomeChange = ::changeHome, showTitle = false, onMessage = postMessage)
             }
             SettingsPage.Notifications -> SettingsSectionPage(
                 title = stringResource(R.string.settings_section_notifications),

@@ -197,7 +197,7 @@ internal fun <T> HiddenAppsList(
                 ) {
                     if (run != null && startsRun) {
                         Box(modifier = Modifier.padding(horizontal = V2Spacing.pageMargin)) {
-                            SettingsSectionLabel(title = run)
+                            SettingsSectionLabel(title = run, isFirst = index == 0)
                         }
                     }
                     HiddenAppItem(
@@ -240,7 +240,7 @@ private fun HiddenAppItem(
             .background(LauncherTheme.colors.tile),
     ) {
         if (!isFirst) {
-            SettingsRowGap()
+            SettingsDivider()
         }
         V2SettingsRow(
             title = label,

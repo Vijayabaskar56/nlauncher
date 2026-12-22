@@ -256,6 +256,8 @@ private fun WebEngineDialog(
     var address by rememberSaveable { mutableStateOf(engine?.urlTemplate?.let(::engineTemplateForEditing).orEmpty()) }
     var prefix by rememberSaveable { mutableStateOf(engine?.prefix.orEmpty()) }
     var triedSave by rememberSaveable { mutableStateOf(false) }
+    // Leaving to ask about a delete is not a dismissal: the draft stays for when the answer is no.
+    var isDeleting by remember { mutableStateOf(false) }
 
     val template = engineTemplateFrom(address)
     val storedPrefix = enginePrefixFrom(prefix)
@@ -269,7 +271,7 @@ private fun WebEngineDialog(
     val valid = nameError == null && addressError == null && prefixError == null
 
     SettingsDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isDeleting) onDismiss() },
         title = stringResource(if (engine == null) R.string.settings_web_engine_add else R.string.settings_web_engine_edit),
         confirmButton = {
             V2ActionButton(
@@ -277,15 +279,14 @@ private fun WebEngineDialog(
                 onClick = {
                     triedSave = true
                     if (valid && template != null && storedPrefix != null) {
-                        onSave(
-                            WebEngine(
-                                id = engine?.id ?: UUID.randomUUID().toString(),
-                                name = name.trim(),
-                                urlTemplate = template,
-                                prefix = storedPrefix,
-                                enabled = engine?.enabled ?: true,
-                            ),
+                        val saved = WebEngine(
+                            id = engine?.id ?: UUID.randomUUID().toString(),
+                            name = name.trim(),
+                            urlTemplate = template,
+                            prefix = storedPrefix,
+                            enabled = engine?.enabled ?: true,
                         )
+                        closeThen { onSave(saved) }
                     }
                 },
             )
@@ -295,16 +296,15 @@ private fun WebEngineDialog(
                 if (onDelete != null) {
                     V2ActionButton(
                         label = stringResource(R.string.settings_web_engine_delete),
-                        onClick = onDelete,
+                        onClick = {
+                            isDeleting = true
+                            closeThen(onDelete)
+                        },
                         style = V2ActionStyle.Secondary,
                         destructive = true,
                     )
                 }
-                V2ActionButton(
-                    label = stringResource(R.string.settings_cancel),
-                    onClick = onDismiss,
-                    style = V2ActionStyle.Secondary,
-                )
+                CancelButton()
             }
         },
         text = {
@@ -320,6 +320,7 @@ private fun WebEngineDialog(
                     placeholder = stringResource(R.string.settings_web_engine_name_hint),
                     supportingText = nameError.takeIf { triedSave },
                     isError = triedSave && nameError != null,
+                    onTile = true,
                 )
                 V2TextField(
                     value = address,
@@ -331,6 +332,7 @@ private fun WebEngineDialog(
                     placeholder = stringResource(R.string.settings_web_engine_address_hint),
                     supportingText = if (triedSave && addressError != null) addressError else stringResource(R.string.settings_web_engine_address_help),
                     isError = triedSave && addressError != null,
+                    onTile = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 )
                 V2TextField(
@@ -343,6 +345,7 @@ private fun WebEngineDialog(
                     placeholder = stringResource(R.string.settings_web_engine_prefix_hint),
                     supportingText = prefixError.takeIf { triedSave },
                     isError = triedSave && prefixError != null,
+                    onTile = true,
                 )
             }
         },

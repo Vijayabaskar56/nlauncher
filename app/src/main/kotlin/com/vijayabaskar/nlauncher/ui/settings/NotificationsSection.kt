@@ -1,6 +1,10 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
 import com.vijayabaskar.nlauncher.ui.SettingRow
+import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
+import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,21 +31,39 @@ internal fun NotificationsSection(home: HomeSettings, onHomeChange: HomeChange, 
     val needsAccess = stringResource(R.string.settings_needs_notification_access)
 
     SettingsSection(title = stringResource(R.string.settings_section_notifications), showTitle = showTitle) {
-        NavigationRow(
-            label = stringResource(R.string.settings_notification_access),
-            description = stringResource(
-                if (hasAccess) R.string.settings_notification_access_granted else R.string.settings_notification_access_missing,
-            ),
-            onClick = { openNotificationAccessSettings(context) },
-            needsAttention = !hasAccess,
-            leading = { SettingsRowIcon(SettingRow.NotificationAccess) },
-        )
+        val title = stringResource(R.string.settings_notification_access)
+        if (hasAccess) {
+            NavigationRow(
+                label = title,
+                description = stringResource(R.string.settings_notification_access_granted),
+                onClick = { openNotificationAccessSettings(context) },
+                leading = { SettingsRowIcon(SettingRow.NotificationAccess) },
+            )
+        } else {
+            V2SettingsRow(
+                title = title,
+                subtitle = stringResource(R.string.settings_notification_access_missing),
+                trailing = V2SettingsTrailing.None,
+                leading = { SettingsRowIcon(SettingRow.NotificationAccess) },
+                action = {
+                    val allow = stringResource(R.string.access_allow)
+                    NamedActionButton(
+                        label = allow,
+                        spokenLabel = "$allow, $title",
+                        onClick = { openNotificationAccessSettings(context) },
+                        compact = true,
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         SettingsDivider()
         SwitchRow(
             label = stringResource(R.string.settings_home_badges),
             description = if (hasAccess) stringResource(R.string.settings_home_badges_description) else needsAccess,
             checked = home.showBadges,
             onCheckedChange = { isOn -> onHomeChange { current -> current.copy(showBadges = isOn) } },
+            enabled = hasAccess,
             leading = { SettingsRowIcon(SettingRow.Badges) },
         )
         SettingsDivider()
@@ -50,6 +72,7 @@ internal fun NotificationsSection(home: HomeSettings, onHomeChange: HomeChange, 
             description = if (hasAccess) stringResource(R.string.settings_home_media_description) else needsAccess,
             checked = home.showMedia,
             onCheckedChange = { isOn -> onHomeChange { current -> current.copy(showMedia = isOn) } },
+            enabled = hasAccess,
             leading = { SettingsRowIcon(SettingRow.MediaCard) },
         )
     }

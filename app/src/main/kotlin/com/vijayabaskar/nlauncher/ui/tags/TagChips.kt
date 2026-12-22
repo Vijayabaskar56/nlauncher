@@ -28,7 +28,7 @@ import com.vijayabaskar.nlauncher.ui.V2EditTagsButton
 import com.vijayabaskar.nlauncher.ui.components.V2Chip
 
 /** How far the chips fade out at an edge that has more to scroll to: about half a short chip. */
-private val ChipFadeEdge = 32.dp
+private val ChipFadeEdge = 24.dp
 
 /**
  * The tag chips on the empty Search screen: one line that scrolls sideways, never wrapping, so

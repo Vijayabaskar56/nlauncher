@@ -106,7 +106,8 @@ internal fun WidgetsSection(
             emptyText = stringResource(R.string.widgets_none),
         ) { (page, widgets) ->
             Column {
-                SettingsSectionLabel(title = stringResource(R.string.widgets_page_heading, page + 1))
+                // The gap is under each page, not over its label, so it closes with a page that leaves.
+                SettingsSectionLabel(title = stringResource(R.string.widgets_page_heading, page + 1), isFirst = true)
                 SettingsRowList(items = widgets, key = PlacedWidget::appWidgetId) { widget ->
                     val id = widget.appWidgetId
                     val label = labels[id] ?: missingLabel
@@ -137,10 +138,11 @@ internal fun WidgetsSection(
                         },
                     )
                 }
+                SettingsCardGap()
             }
         }
         Column {
-            SettingsCardGap()
+            if (pages.isEmpty()) SettingsCardGap()
             SettingsCard {
                 AddWidgetRow(onClick = { isPickerOpen = true })
             }

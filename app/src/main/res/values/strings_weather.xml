@@ -23,7 +23,6 @@
     <string name="weather_age_minutes">%d min ago</string>
     <string name="weather_age_hours">%d h ago</string>
     <string name="weather_age_days">%d d ago</string>
-    <string name="weather_now">Now</string>
     <string name="weather_open">Open forecast</string>
     <string name="weather_off">Weather is off</string>
     <string name="weather_off_detail">Turn on Weather and online results in Settings</string>

@@ -234,7 +234,6 @@ object V2Spacing {
     val hintHeight = 24.dp
     val hintGlyph = 14.dp
     val sectionRowHeightPage = 34.dp
-    val spanValueWidth = 64.dp
     val choiceRowPadding = 12.dp
     val pageTailSection = 24.dp
     val fieldLabelGap = 6.dp

@@ -258,6 +258,8 @@ private fun CustomActionDialog(
     var address by rememberSaveable { mutableStateOf(action?.uriTemplate.orEmpty()) }
     var packageName by rememberSaveable { mutableStateOf(action?.packageName.orEmpty()) }
     var triedSave by rememberSaveable { mutableStateOf(false) }
+    // Leaving to ask about a delete is not a dismissal: the draft stays for when the answer is no.
+    var isDeleting by remember { mutableStateOf(false) }
 
     val draft = CustomIntentAction(
         id = action?.id ?: NEW_ACTION,
@@ -278,14 +280,17 @@ private fun CustomActionDialog(
     val packageError = stringResource(R.string.settings_custom_action_error_package).takeIf { errorFor(CustomActionProblem.InvalidPackage) }
 
     SettingsDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (!isDeleting) onDismiss() },
         title = stringResource(if (action == null) R.string.settings_custom_actions_add else R.string.settings_custom_actions_edit),
         confirmButton = {
             V2ActionButton(
                 label = stringResource(R.string.settings_web_engine_save),
                 onClick = {
                     triedSave = true
-                    if (problems.isEmpty()) onSave(draft.copy(id = action?.id ?: UUID.randomUUID().toString()))
+                    if (problems.isEmpty()) {
+                        val saved = draft.copy(id = action?.id ?: UUID.randomUUID().toString())
+                        closeThen { onSave(saved) }
+                    }
                 },
             )
         },
@@ -294,12 +299,15 @@ private fun CustomActionDialog(
                 if (onDelete != null) {
                     V2ActionButton(
                         label = stringResource(R.string.settings_web_engine_delete),
-                        onClick = onDelete,
+                        onClick = {
+                            isDeleting = true
+                            closeThen(onDelete)
+                        },
                         style = V2ActionStyle.Secondary,
                         destructive = true,
                     )
                 }
-                V2ActionButton(label = stringResource(R.string.settings_cancel), onClick = onDismiss, style = V2ActionStyle.Secondary)
+                CancelButton()
             }
         },
         text = {
@@ -315,6 +323,7 @@ private fun CustomActionDialog(
                     placeholder = stringResource(R.string.settings_custom_action_label_hint),
                     supportingText = labelError,
                     isError = labelError != null,
+                    onTile = true,
                 )
                 V2TextField(
                     value = address,
@@ -326,6 +335,7 @@ private fun CustomActionDialog(
                     placeholder = stringResource(R.string.settings_custom_action_address_hint),
                     supportingText = addressError ?: stringResource(R.string.settings_custom_action_address_help),
                     isError = addressError != null,
+                    onTile = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 )
                 V2TextField(
@@ -337,6 +347,7 @@ private fun CustomActionDialog(
                     label = stringResource(R.string.settings_custom_action_intent),
                     supportingText = intentError,
                     isError = intentError != null,
+                    onTile = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 )
                 V2TextField(
@@ -349,6 +360,7 @@ private fun CustomActionDialog(
                     placeholder = stringResource(R.string.settings_custom_action_package_hint),
                     supportingText = packageError ?: stringResource(R.string.settings_custom_action_package_help),
                     isError = packageError != null,
+                    onTile = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 )
             }

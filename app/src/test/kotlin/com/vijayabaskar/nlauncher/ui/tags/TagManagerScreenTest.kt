@@ -447,7 +447,16 @@ class TagManagerScreenTest {
         rule.waitForIdle()
         holdEdits = true
 
-        val stored = leavingOffsets("Tags", move = { rule.onNodeWithText("Create").performClick() }, midway = ::answerEdits)
+        val stored = leavingOffsets(
+            "Tags",
+            move = {
+                rule.onNodeWithText("Create").performClick()
+                // As for a delete: the dialog leaves first, and the move starts in the frame it is gone.
+                rule.mainClock.advanceTimeUntil { rule.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isEmpty() }
+            },
+            midway = ::answerEdits,
+            afterMs = 32,
+        )
 
         assertSameMotion(plain, stored)
         assertEquals(listOf(TagEntry("Work"), TagEntry("Home"), TagEntry("Trip", pinned = false)), settings.value.tagList)
