@@ -159,17 +159,20 @@ export function launcherWidgetIds(): number {
   return widgets.split(/\n\s+\[\d+\] id=/).slice(1).filter((entry) => entry.includes(`pkg:${APP_ID}`)).length;
 }
 
+/** The kinds a result row can name under its title. */
+const ROW_KIND = /^(App|Shortcut|Setting|Contact|Event|File)\b/;
+
 /**
  * A result row's title. Rows are unnamed buttons holding the label and the
- * kind ("App", "Shortcut", "Setting"); the web search row also holds
- * the query as its title, so it is left out. Tapping the locator taps the row.
+ * kind, which tells them from the web search row, whose title is the query, and
+ * from a filter chip such as "Files". Tapping the locator taps the row.
  */
 export function rowTitle(screen: Screen, label: string) {
   const title = new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
   return screen
     .getByRole('button')
     .filter({ hasText: title })
-    .filter({ hasNotText: /^Web search$/ });
+    .filter({ hasText: ROW_KIND });
 }
 
 /**

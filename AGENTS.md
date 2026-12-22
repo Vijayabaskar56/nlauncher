@@ -104,6 +104,8 @@ E2E_FULL=1 npx e2e run               # the whole suite, once, at the end
 
 - The engine installs nothing, so build and install the APK by serial first; a run tests
   whatever build is on the emulator.
+- The search and hide tests look for "DotMatrix", a fixture app with no code. Install it once per
+  emulator: `e2e/fixtures/install.sh <emulator serial>`.
 - The whole suite takes about 6 minutes. While working, run only the file you are changing, or
   one test with `npx e2e run tests/<file> --grep "<test name>"`. Run the whole suite once, when
   the work is otherwise done, to catch what the change broke elsewhere.
@@ -131,7 +133,7 @@ E2E_FULL=1 npx e2e run               # the whole suite, once, at the end
   which reads `dumpsys input_method`.
 - Write locators from the tree in a failing test's `.e2e/results/*/trace.md`. It differs from
   TalkBack's names: a result row is an unnamed button holding two texts, such as `Chrome` and
-  `Application`, so find rows with `getByText(label)`.
+  `App`, so find rows with `getByText(label)`.
 - The shortcuts test takes the Home role and hands it back to the Pixel launcher in `afterEach`.
 - A run reuses the agent-device daemon under `~/.agent-device-e2e`, even one started from another
   checkout. If that checkout is gone (a deleted worktree), every test fails with "Android snapshot

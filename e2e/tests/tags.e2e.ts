@@ -15,12 +15,14 @@ test('a tag added in the tag editor finds the app', async ({ app, screen }) => {
   await rowTitle(screen, 'Files').longPress();
   await screen.getByText('Edit tags').tap();
 
-  const tagField = screen.getByLabel('New tag. Separate tags with commas.');
-  await tagField.fill('zorbleq');
+  // The field's name is on a node inside it, which cannot be filled.
+  const fieldName = screen.getByLabel('New tag. Separate tags with commas.');
+  await expect(fieldName).toBeVisible();
+  await screen.getByRole('textbox').fill('zorbleq');
   await screen.getByLabel('Add tag').tap();
   await expect(screen.getByLabel('Remove tag zorbleq')).toBeVisible();
   await screen.getByText('Save').tap();
-  await expect(tagField).toBeHidden();
+  await expect(fieldName).toBeHidden();
 
   await searchField(screen).fill('zorbleq');
   await expect(rowTitle(screen, 'Files')).toBeVisible();
