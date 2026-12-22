@@ -90,6 +90,14 @@ class V2ScreenshotTest {
         }
     }
 
+    /** Just past where the dim turns the pale wallpaper dark (about 38%): the light ink's worst case. */
+    @Test
+    fun productionHomeFlipDimLightWallpaper() {
+        V2Screenshot.capture(rule = composeRule, screen = "home-prod-dim-40", lightWallpaper = true) {
+            CompositionLocalProvider(LocalFixtureWallpaperDim provides 40) { ProductionHomeFixture() }
+        }
+    }
+
     /** A strong dim turns the pale wallpaper dark, so Home switches to its light ink. */
     @Test
     fun productionHomeStrongDimLightWallpaper() {

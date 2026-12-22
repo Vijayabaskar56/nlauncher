@@ -71,8 +71,8 @@ internal const val LIGHT_WALLPAPER_LUMINANCE = 0.3f
 
 /**
  * The least luminance a wallpaper the system calls light ([WALLPAPER_HINT_SUPPORTS_DARK_TEXT])
- * is taken to have, whatever its primary colour: Android gives that verdict only to a bright image
- * as a whole, a mean luminance around 0.7.
+ * is taken to have, whatever its primary colour: Android gives that verdict only to an image whose
+ * mean relative luminance is above 0.7 (`WallpaperColors.BRIGHT_IMAGE_MEAN_LUMINANCE`).
  */
 internal const val HINTED_LIGHT_WALLPAPER_LUMINANCE = 0.7f
 
