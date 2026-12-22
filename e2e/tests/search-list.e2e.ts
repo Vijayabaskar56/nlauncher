@@ -73,7 +73,7 @@ test('the alphabet rail appears with 10+ apps and jumps to a letter', async ({ a
     enabledApps.push(pkg);
   }
   await startFresh(app, screen);
-  await expect(screen.getByText('Applications')).toBeVisible();
+  await expect(screen.getByRole('heading', 'Apps')).toBeVisible();
   const jumpToS = screen.getByRole('button', 'Jump to S');
   await expect(jumpToS).toBeVisible();
   // The S row is below the fold until the rail jumps to it.
@@ -120,7 +120,7 @@ test('the Recent section shows a just-launched app', async ({ app, device, scree
   await openSearch(screen);
   await searchField(screen).fill('');
   await expect(screen.getByText('Recent')).toBeVisible();
-  // Listed under Recent and again under Applications.
+  // Listed under Recent and again under Apps.
   await expect(rowTitle(screen, 'Chrome')).toHaveCount(2);
 });
 

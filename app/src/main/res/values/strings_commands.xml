@@ -9,9 +9,9 @@
     <!-- Under a currency answer: the unit rate, then where and when it is from -->
     <string name="currency_rate_note">%1$s · %2$s</string>
     <string name="currency_rate_date">ECB rate, %1$s</string>
-    <plurals name="currency_rate_date_old">
-        <item quantity="one">ECB rate, %1$s · %2$d day old</item>
-        <item quantity="other">ECB rate, %1$s · %2$d days old</item>
+    <plurals name="currency_rate_age">
+        <item quantity="one">%d day old</item>
+        <item quantity="other">%d days old</item>
     </plurals>
     <string name="launcher_kind_web_search">Web search</string>
     <string name="launcher_kind_link">Link</string>
@@ -20,6 +20,8 @@
     <string name="launcher_search_web">Search</string>
     <string name="launcher_search_web_for">Search %1$s for %2$s</string>
     <string name="action_copy">Copy</string>
+    <!-- What the Copy button says for a moment after it copied the answer -->
+    <string name="action_copied">Copied</string>
     <string name="command_copied">Copied %1$s</string>
     <string name="command_link_unavailable">No app can open this link</string>
 </resources>

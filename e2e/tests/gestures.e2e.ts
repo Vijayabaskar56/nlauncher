@@ -11,6 +11,6 @@ test('swipe up on Home opens Search with the keyboard shown', async ({ app, devi
   await screen.swipe({ from: { x: '50%', y: '70%' }, to: { x: '50%', y: '35%' }, duration: 300 });
 
   await expect(searchField(screen)).toBeVisible({ timeout: 10_000 });
-  await expect(screen.getByRole('heading', 'Applications')).toBeVisible();
+  await expect(screen.getByRole('heading', 'Apps')).toBeVisible();
   await expect.poll(imeShown, { timeout: 5_000 }).toBe(true);
 });

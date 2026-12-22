@@ -94,11 +94,10 @@ import com.vijayabaskar.nlauncher.ui.LauncherScreen
 import com.vijayabaskar.nlauncher.ui.LauncherViewModel
 import com.vijayabaskar.nlauncher.ui.ResultActionPanel
 import com.vijayabaskar.nlauncher.ui.RowIcons
-import com.vijayabaskar.nlauncher.ui.ActionMessagePill
-import com.vijayabaskar.nlauncher.ui.ActionMessages
 import com.vijayabaskar.nlauncher.ui.isAnswer
 import com.vijayabaskar.nlauncher.ui.rememberSheetKeyboard
 import com.vijayabaskar.nlauncher.system.SystemActions
+import com.vijayabaskar.nlauncher.ui.SearchNotices
 import com.vijayabaskar.nlauncher.ui.SearchPanel
 import com.vijayabaskar.nlauncher.ui.Surface
 import com.vijayabaskar.nlauncher.ui.V2SearchNavState
@@ -276,7 +275,7 @@ class LauncherActivity : ComponentActivity() {
                                 focusManager.clearFocus()
                                 viewModel.closeSearch()
                             } else {
-                                scope.launch { searchNav.resumeAfterBackCancel() }
+                                scope.launch { searchNav.resumeAfterBackCancel(disabled) }
                             }
                         }
                     }
@@ -361,7 +360,7 @@ class LauncherActivity : ComponentActivity() {
                                                 } else {
                                                     val generation = swipeGeneration
                                                     swipeJob = scope.launch {
-                                                        if (generation == swipeGeneration) searchNav.release(commit = false)
+                                                        if (generation == swipeGeneration) searchNav.release(disabled)
                                                     }
                                                 }
                                             },
@@ -946,7 +945,8 @@ private fun Launcher(
             viewModel.showActions(result)
         }
     }
-    val actionMessages = remember { ActionMessages() }
+    val searchNotices = remember { SearchNotices() }
+    val allAppsNotices = remember { SearchNotices() }
     val settingsLabel = stringResource(R.string.launcher_settings)
     val allAppsLabel = stringResource(R.string.launcher_title_all_apps)
     val wallpaperLabel = stringResource(R.string.home_edit_wallpaper)
@@ -1077,6 +1077,7 @@ private fun Launcher(
                     },
                     profileTabs = searchProfileTabs,
                     onUnlockProfile = unlockProfile,
+                    notices = searchNotices,
                 )
                 }
                 SearchPanel.AllApps -> {
@@ -1099,7 +1100,9 @@ private fun Launcher(
                         onOpenSettings = { viewModel.openSettings() },
                         onOpenSearch = viewModel::closeSearchPanel,
                         layout = settings.allAppsLayout,
+                        gridColumns = settings.appGridColumns,
                         overflowActions = allAppsOverflowActions,
+                        notices = allAppsNotices,
                     )
                 }
                 SearchPanel.Tags -> TagManagerPanel(viewModel, settings, onBack = viewModel::closeSearchPanel)
@@ -1110,6 +1113,7 @@ private fun Launcher(
     viewModel.actionTarget?.let { target ->
         val targetAppId = (target as? AppResult)?.app?.id
         val targetKey = target.resultKey?.serialized
+        val notices = if (viewModel.searchPanel == SearchPanel.AllApps) allAppsNotices else searchNotices
         ResultActionPanel(
             result = target,
             isFavorite = targetKey != null && settings.isFavorite(targetKey),
@@ -1123,20 +1127,22 @@ private fun Launcher(
                 viewModel.launch(result)
             },
             onSetFavorite = viewModel::setFavorite,
-            onAddToHome = { app -> scope.launch { actionMessages.show(viewModel.addToHome(app)) } },
+            onAddToHome = { app -> scope.launch { notices.addedToHome(viewModel.addToHome(app), viewModel.query) } },
             onSaveTags = viewModel::setTags,
             onCustomize = viewModel::startCustomizing,
-            onHide = { result -> viewModel.setHidden(result, isHidden = true) },
+            onHide = { result ->
+                viewModel.setHidden(result, isHidden = true)
+                notices.hidden(result.title, viewModel.query) { viewModel.setHidden(result, isHidden = false) }
+            },
             onAppInfo = { app ->
-                if (viewModel.openAppInfo(app)) sheetKeyboard.onLeavingSearch() else actionMessages.show(R.string.action_app_info_failed)
+                if (viewModel.openAppInfo(app)) sheetKeyboard.onLeavingSearch() else notices.failed(R.string.action_app_info_failed, viewModel.query)
             },
             onUninstall = { app ->
-                if (viewModel.uninstall(app)) sheetKeyboard.onLeavingSearch() else actionMessages.show(R.string.action_uninstall_failed)
+                if (viewModel.uninstall(app)) sheetKeyboard.onLeavingSearch() else notices.failed(R.string.action_uninstall_failed, viewModel.query)
             },
             onDismiss = viewModel::dismissActions,
         )
     }
-    ActionMessagePill(actionMessages)
 
     viewModel.customizingApp?.let { app ->
         val iconPacks by viewModel.iconPacks.collectAsStateWithLifecycle()

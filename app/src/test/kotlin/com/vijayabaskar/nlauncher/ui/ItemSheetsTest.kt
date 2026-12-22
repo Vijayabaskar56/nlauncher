@@ -387,16 +387,16 @@ class ItemSheetsTest {
 
     @Test
     fun aMessageShowsOverSearchForItsTimeAndGoes() {
-        val messages = ActionMessages()
+        val notices = SearchNotices()
         rule.mainClock.autoAdvance = false
-        rule.setContent { Themed { ActionMessagePill(messages) } }
-        messages.show(AddToHomeOutcome.Added)
+        rule.setContent { Themed { SearchNoticePill(notices) } }
+        notices.addedToHome(AddToHomeOutcome.Added, query = "")
         rule.waitUntilExists("Added to Home")
         rule.mainClock.advanceTimeBy(V2MessageWindowMs - 500)
         rule.onNodeWithText("Added to Home").assertExists()
         rule.mainClock.advanceTimeBy(1_000)
         rule.onNodeWithText("Added to Home").assertDoesNotExist()
-        assertEquals(null, messages.current)
+        assertEquals(null, notices.current)
         assertEquals("No room on Home", rule.activity.getString(R.string.action_add_to_home_no_room))
     }
 

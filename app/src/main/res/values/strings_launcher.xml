@@ -9,7 +9,6 @@
     <string name="launcher_section_recent">Recent</string>
     <string name="launcher_section_suggested">Suggested</string>
     <string name="launcher_section_suggested_now">Suggested now</string>
-    <string name="launcher_section_continue">Continue</string>
     <plurals name="launcher_section_results_count">
         <item quantity="one">%1$d match</item>
         <item quantity="other">%1$d matches</item>
@@ -32,14 +31,13 @@
     </plurals>
     <string name="launcher_favourites_empty">No favourites yet</string>
     <string name="launcher_favourites_empty_hint">Long-press an app and add it to favourites</string>
-    <string name="launcher_tag_empty">No apps with this tag</string>
-    <string name="launcher_all_apps_empty">No apps match this tag</string>
+    <string name="launcher_tag_empty">Nothing has this tag yet</string>
     <string name="launcher_all_apps_none">No apps to show</string>
-    <string name="launcher_no_results">No apps or commands match “%1$s”</string>
-    <string name="launcher_section_applications">Applications</string>
+    <string name="launcher_no_results">Nothing matches “%1$s”</string>
+    <string name="launcher_section_applications">Apps</string>
     <string name="launcher_section_results">Results</string>
     <string name="launcher_alphabet_rail_description">Jump to %1$s</string>
-    <string name="launcher_kind_application">Application</string>
+    <string name="launcher_kind_application">App</string>
     <string name="launcher_kind_shortcut">Shortcut</string>
     <string name="launcher_kind_setting">Setting</string>
     <string name="launcher_settings">Settings</string>
@@ -47,6 +45,8 @@
     <string name="launcher_tags">Tags</string>
     <string name="launcher_open">Open</string>
     <string name="launcher_open_app">Open %1$s</string>
+    <!-- After Hide in Search or All apps, beside Undo; %1$s is what was hidden -->
+    <string name="launcher_hidden_notice">Hidden %1$s</string>
     <string name="launcher_show_actions">Actions</string>
 
     <!-- Customise sheet -->

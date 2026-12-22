@@ -9,7 +9,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Test
 
-/** The item sheets' rules that need no screen: chip lines, a tag edit and the messages. */
+/** The item sheets' rules that need no screen: chip lines, a tag edit and the notices. */
 class ItemSheetRulesTest {
     private fun chip(width: Int) = IntSize(width, 48)
 
@@ -65,30 +65,30 @@ class ItemSheetRulesTest {
     }
 
     @Test
-    fun actionMessages_answerEveryOutcomeOfAddToHome() {
-        val messages = ActionMessages()
+    fun searchNotices_answerEveryOutcomeOfAddToHome() {
+        val notices = SearchNotices()
         val expected = mapOf(
             AddToHomeOutcome.Added to R.string.pin_added,
             AddToHomeOutcome.AlreadyThere to R.string.action_add_to_home_already,
             AddToHomeOutcome.NoRoom to R.string.action_add_to_home_no_room,
         )
         AddToHomeOutcome.entries.forEach { outcome ->
-            messages.show(outcome)
-            assertEquals(expected[outcome], messages.current?.text)
-            assertEquals(outcome == AddToHomeOutcome.Added, messages.current?.isSuccess)
+            notices.addedToHome(outcome, query = "")
+            assertEquals(expected[outcome], notices.current?.text)
+            assertEquals(outcome == AddToHomeOutcome.Added, notices.current?.isSuccess)
         }
     }
 
     @Test
-    fun actionMessages_anOldMessagesTimeDoesNotEndANewerOne() {
-        val messages = ActionMessages()
-        messages.show(R.string.pin_added)
-        val first = requireNotNull(messages.current)
-        messages.show(R.string.pin_added)
-        val second = requireNotNull(messages.current)
-        messages.expire(first)
-        assertSame(second, messages.current)
-        messages.expire(second)
-        assertNull(messages.current)
+    fun searchNotices_anOldMessagesTimeDoesNotEndANewerOne() {
+        val notices = SearchNotices()
+        notices.failed(R.string.action_uninstall_failed, query = "")
+        val first = requireNotNull(notices.current)
+        notices.failed(R.string.action_uninstall_failed, query = "")
+        val second = requireNotNull(notices.current)
+        notices.expire(first)
+        assertSame(second, notices.current)
+        notices.expire(second)
+        assertNull(notices.current)
     }
 }

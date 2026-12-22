@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -41,7 +42,13 @@ import kotlin.math.abs
  */
 @Stable
 class V2SearchNavState(initialSearch: Boolean = false) {
-    val progress = Animatable(if (initialSearch) 1f else 0f)
+    /**
+     * Stops at Home: a flick closes Search faster than its spring, and must not carry it past 0.
+     * Setting the bound reads the value, which must not subscribe the composition that remembers this.
+     */
+    val progress = Animatable(if (initialSearch) 1f else 0f).apply {
+        Snapshot.withoutReadObservation { updateBounds(lowerBound = 0f) }
+    }
     var searchComposed by mutableStateOf(initialSearch)
     var focusReady by mutableStateOf(initialSearch)
 
@@ -51,10 +58,23 @@ class V2SearchNavState(initialSearch: Boolean = false) {
      */
     var exitsDownward by mutableStateOf(false)
 
+    /**
+     * How fast progress was falling, in full transitions a second, when the finger let go of the pull
+     * that closes Search, so the close carries on at that speed. 0 for a close no pull started.
+     */
+    private var pullSpeed = 0f
+
+    /** Hands a pull that closes Search over: from here it leaves downward, at [speed]. */
+    fun leaveByPull(speed: Float) {
+        exitsDownward = true
+        pullSpeed = speed.coerceAtLeast(0f)
+    }
+
     /** Shows the Search layer from the current progress (a drag or a transition starting). */
     fun reveal() {
         searchComposed = true
         exitsDownward = false
+        pullSpeed = 0f
     }
 
     /** Finger follow setup, written once at drag start rather than on every pointer move. */
@@ -82,10 +102,13 @@ class V2SearchNavState(initialSearch: Boolean = false) {
         searchComposed = false
     }
 
-    /** Drives progress from wherever it is now to [target], then drops the layer if hidden. */
-    suspend fun animateTo(target: Float, spec: AnimationSpec<Float>) {
+    /**
+     * Drives progress from wherever it is now to [target], at the speed it already has unless
+     * [initialVelocity] says otherwise, then drops the layer if hidden.
+     */
+    suspend fun animateTo(target: Float, spec: AnimationSpec<Float>, initialVelocity: Float = progress.velocity) {
         if (target > 0f && !searchComposed) reveal()
-        progress.animateTo(target, spec)
+        progress.animateTo(target, spec, initialVelocity)
         if (target <= 0f) {
             searchComposed = false
             focusReady = false
@@ -113,42 +136,40 @@ class V2SearchNavState(initialSearch: Boolean = false) {
 
     /**
      * Closes Search on a stiffer no-bounce spring ([V2Motion.sheetExitSpring]) from wherever it is,
-     * so after a pull it continues down from where the finger let go; at once when
-     * [animationsDisabled]. The layer is dropped once it reaches Home.
+     * so after a pull it continues down from where the finger let go, at the finger's speed; at once
+     * when [animationsDisabled]. The layer is dropped once it reaches Home.
      */
     suspend fun close(animationsDisabled: Boolean) {
         focusReady = false
+        val speed = pullSpeed
+        pullSpeed = 0f
         if (!searchComposed) return
         if (animationsDisabled) {
             progress.snapTo(0f)
             searchComposed = false
         } else {
-            animateTo(0f, V2Motion.sheetExitSpring)
+            animateTo(0f, V2Motion.sheetExitSpring, initialVelocity = if (speed > 0f) -speed else progress.velocity)
         }
     }
 
     /**
-     * Settles a released swipe: a commit springs to the full target and only then marks the field
-     * ready for focus and the keyboard; a cancel springs back to Home and drops the Search layer.
+     * Settles a swipe up that did not go far enough: back to Home with no bounce, then drops the
+     * Search layer; at once when [animationsDisabled]. A swipe that did goes on through [open].
      */
-    suspend fun release(commit: Boolean) {
-        if (commit) {
-            progress.animateTo(1f, V2Motion.flingSpring)
-            focusReady = true
-        } else {
-            progress.animateTo(0f, V2Motion.rubberBandSpring)
-            focusReady = false
-            searchComposed = false
-        }
+    suspend fun release(animationsDisabled: Boolean) {
+        if (animationsDisabled) progress.snapTo(0f) else progress.animateTo(0f, V2Motion.dragSettleSpring)
+        focusReady = false
+        searchComposed = false
     }
 
     /**
-     * A cancelled predictive back gesture: springs the surface back to full Search from wherever
-     * the finger left it and readies the field again once it settles.
+     * A cancelled predictive back gesture: takes the surface back to full Search from wherever the
+     * finger left it, with no bounce past it, and readies the field again once it settles; at once
+     * when [animationsDisabled].
      */
-    suspend fun resumeAfterBackCancel() {
-        if (progress.value < 0.999f) {
-            animateTo(1f, V2Motion.flingSpring)
+    suspend fun resumeAfterBackCancel(animationsDisabled: Boolean) {
+        if (abs(progress.value - 1f) > OpenSettledDistance) {
+            if (animationsDisabled) snapTo(1f) else animateTo(1f, V2Motion.dragSettleSpring)
         }
         focusReady = true
     }
@@ -231,7 +252,8 @@ fun V2SearchSurfaceStack(
                                 },
                                 onDismiss = {
                                     val leftAt = v2SearchPulledProgress(state.progress.value, pull.fraction)
-                                    state.exitsDownward = true
+                                    // Read before the pull is reset, which clears it.
+                                    state.leaveByPull(if (pull.extentPx > 0f) pull.releaseVelocityPx / pull.extentPx else 0f)
                                     scope.launch {
                                         state.snapProgress(leftAt)
                                         pull.reset()

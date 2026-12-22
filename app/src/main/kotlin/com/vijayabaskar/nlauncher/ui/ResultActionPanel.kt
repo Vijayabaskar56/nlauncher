@@ -66,7 +66,7 @@ import com.vijayabaskar.nlauncher.ui.components.rememberV2SheetState
  *
  * An action that only changes settings (favourite, hide, tags) runs on the tap, so nothing can lose
  * it, and the sheet then closes. One that leads somewhere else runs once the sheet has closed and
- * [onDismiss] has been called; what came of it is the caller's to say (see [ActionMessages]).
+ * [onDismiss] has been called; what came of it is the caller's to say (see [SearchNotices]).
  */
 @Composable
 fun ResultActionPanel(

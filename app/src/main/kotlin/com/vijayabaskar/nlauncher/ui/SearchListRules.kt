@@ -66,11 +66,6 @@ sealed interface BrowseEntry {
         override val key: Any get() = "tag-chips"
     }
 
-    /** The chosen tag's name over its items, where the favourites were. */
-    data class TagLabel(val tag: String) : BrowseEntry {
-        override val key: Any get() = "label:tag:$tag"
-    }
-
     /** The chosen tag holds nothing the list can show. */
     data class TagEmpty(val tag: String) : BrowseEntry {
         override val key: Any get() = "empty:tag:$tag"
@@ -116,8 +111,9 @@ fun selectedProfileTab(tabs: List<ProfileTab>, chosen: ProfileKind?): ProfileKin
 /**
  * The browse view's lines, top down, in the order the sections come: each non-empty section's
  * label, then its rows. Suggestions are one row of app icons, drawn only when it holds an app.
- * While a tag is pinned ([tags]), its chips lead; a chosen tag ([shownTag], one of [tags]) shows
- * [tagged] in place of the favourites. Keys are made unique by [UniqueKeys].
+ * While a tag is pinned ([tags]), its chips lead and the selected one names what is right under it,
+ * so neither the favourites there nor a tag's items get a label; a chosen tag ([shownTag], one of [tags])
+ * shows [tagged] in place of the favourites. Keys are made unique by [UniqueKeys].
  */
 fun browseEntries(
     sections: List<ResultSection>,
@@ -148,7 +144,6 @@ fun browseEntries(
 
     if (tags.isNotEmpty()) entries.add(BrowseEntry.TagChips)
     if (chosenTag != null) {
-        entries.add(BrowseEntry.TagLabel(chosenTag))
         if (tagged.isEmpty()) entries.add(BrowseEntry.TagEmpty(chosenTag))
         if (gridColumns == null) {
             for (result in tagged) entries.add(BrowseEntry.TagRow(result, keys.of("Tag-${result.id}")))
@@ -174,7 +169,10 @@ fun browseEntries(
             continue
         }
         if (section.results.isEmpty()) continue
-        entries.add(BrowseEntry.Label(section.kind, keys.of("label:${section.kind}")))
+        // The selected chip names them while it is right above; under the hidden items they would
+        // read as hidden too.
+        val namedByChip = section.kind == ResultSectionKind.Favorites && entries.lastOrNull() == BrowseEntry.TagChips
+        if (!namedByChip) entries.add(BrowseEntry.Label(section.kind, keys.of("label:${section.kind}")))
         addRows(section.kind, section.results)
     }
     return entries
