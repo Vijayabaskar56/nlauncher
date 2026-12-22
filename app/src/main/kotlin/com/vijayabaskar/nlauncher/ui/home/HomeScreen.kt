@@ -236,7 +236,9 @@ fun HomeScreen(
     var pageScroll by remember { mutableStateOf<PageScrollRequest?>(null) }
 
     var menuPage by remember { mutableStateOf<Int?>(null) }
+    // The widget in the resize frame, kept while the frame fades out, and whether it is being resized.
     var resizeWidgetId by remember { mutableStateOf<Int?>(null) }
+    var resizing by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
     var selectedKey by remember { mutableStateOf<HomeItemKey?>(null) }
     var tileMenu by remember { mutableStateOf<TileMenu?>(null) }
@@ -328,13 +330,13 @@ fun HomeScreen(
     }
     // Read from gesture callbacks, so they see the live state without restarting their detectors.
     val interaction: () -> HomeInteraction = {
-        HomeInteraction(itemHeld = dragState.isHeld, editing = editing, resizing = resizeWidgetId != null)
+        HomeInteraction(itemHeld = dragState.isHeld, editing = editing, resizing = resizing)
     }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
-                resizeWidgetId = null
+                resizing = false
                 widgetMenuVisible = false
             }
         }
@@ -526,6 +528,15 @@ fun HomeScreen(
         }
     }
 
+    LaunchedEffect(home.widgets, resizeWidgetId) {
+        val id = resizeWidgetId ?: return@LaunchedEffect
+        // A widget that went away takes its frame with it; Home must not stay in resize without one.
+        if (home.widgets.none { widget -> widget.appWidgetId == id }) {
+            resizeWidgetId = null
+            resizing = false
+        }
+    }
+
     LaunchedEffect(resets) {
         if (!resetHandled[0]) {
             resetHandled[0] = true
@@ -541,7 +552,7 @@ fun HomeScreen(
         menuPage = null
         menuAnchor = null
         menuVisible = false
-        resizeWidgetId = null
+        resizing = false
         widgetMenuId = null
         widgetMenuVisible = false
         editing = false
@@ -625,7 +636,7 @@ fun HomeScreen(
 
     fun openWidgetMenu(appWidgetId: Int) {
         if (dragState.isDragging) return
-        resizeWidgetId = null
+        resizing = false
         widgetMenuId = appWidgetId
         widgetMenuLabel = widgetLabel(appWidgetId)
         widgetMenuVisible = true
@@ -634,6 +645,7 @@ fun HomeScreen(
     /** A tap on an item in edit mode: frames it and offers what a long press on it would. */
     fun selectItem(key: HomeItemKey) {
         selectedKey = key
+        resizing = false
         if (key is HomeItemKey.Widget) openWidgetMenu(key.appWidgetId) else openTileMenu(key, labelFor(key))
     }
 
@@ -1036,7 +1048,7 @@ fun HomeScreen(
     // The Home button runs its gesture only when Home rests on page 0 with nothing open. Read here,
     // in the composition the press arrives in, before the reset that came with it clears menus.
     val homeAtRest = !editing && !menuVisible && !tileMenuVisible && !widgetMenuVisible && !overflowOpen && !overlayOpen &&
-        resizeWidgetId == null && !dragState.isHeld && pagerState.currentPage == 0 && !pagerState.isScrollInProgress
+        !resizing && !dragState.isHeld && pagerState.currentPage == 0 && !pagerState.isScrollInProgress
     val homeIsFree = rememberUpdatedState(homeAtRest && !homeCovered)
     // One lambda for good: a new one in its static local would recompose every page.
     val clockMotionAllowed = remember { { homeIsFree.value } }
@@ -1049,16 +1061,17 @@ fun HomeScreen(
     }
 
     // Home's own back handlers step aside while Settings is above, so Back never clears an
-    // invisible Home overlay behind Settings.
-    BackHandler(enabled = backEnabled && openFolderId != null) { onOpenFolder(null) }
-    BackHandler(enabled = backEnabled && menuVisible) { menuVisible = false }
-    BackHandler(enabled = backEnabled && resizeWidgetId != null) { resizeWidgetId = null }
-    BackHandler(enabled = backEnabled && widgetMenuVisible && widgetMenuId != null) { widgetMenuVisible = false }
-    BackHandler(enabled = backEnabled && dragState.isDragging) { cancelDrag() }
+    // invisible Home overlay behind Settings. The last one enabled wins, so edit mode comes first:
+    // the popups, the resize frame and a drag all open over it and close before it does.
     BackHandler(enabled = backEnabled && editing) {
         editing = false
         selectedKey = null
     }
+    BackHandler(enabled = backEnabled && openFolderId != null) { onOpenFolder(null) }
+    BackHandler(enabled = backEnabled && menuVisible) { menuVisible = false }
+    BackHandler(enabled = backEnabled && resizing) { resizing = false }
+    BackHandler(enabled = backEnabled && widgetMenuVisible && widgetMenuId != null) { widgetMenuVisible = false }
+    BackHandler(enabled = backEnabled && dragState.isDragging) { cancelDrag() }
     BackHandler(enabled = backEnabled && tileMenuVisible && tileMenu != null) { tileMenuVisible = false }
 
     Box(
@@ -1202,7 +1215,7 @@ fun HomeScreen(
                             onDragMove = ::handleDragMove,
                             onDragEnd = finishDrag,
                             onDragCancel = { cancelDrag() },
-                            canStartDrag = { !dragState.isHeld && resizeWidgetId == null },
+                            canStartDrag = { !dragState.isHeld && !resizing },
                             onHeld = { held -> dragState.holdWidget(held) },
                         )
                         CompositionLocalProvider(
@@ -1226,27 +1239,31 @@ fun HomeScreen(
                                 onWidgetMenuRequested = { appWidgetId ->
                                     if (editing) selectItem(HomeItemKey.Widget(appWidgetId)) else openWidgetMenu(appWidgetId)
                                 },
-                                onResizeCommit = { appWidgetId, spanX, spanY ->
-                                    onHomeChange { current ->
-                                        val widget = current.widgets.firstOrNull { it.appWidgetId == appWidgetId }
-                                        if (widget != null && (widget.spanX != spanX || widget.spanY != spanY)) {
-                                            HomeGrid.resizingWidget(current, appWidgetId, spanX, spanY)
-                                        } else {
-                                            current
-                                        }
+                                onResize = { appWidgetId, spanX, spanY ->
+                                    fun spanIn(settings: HomeSettings) = settings.widgets
+                                        .firstOrNull { widget -> widget.appWidgetId == appWidgetId }
+                                        ?.let { widget -> widget.spanX to widget.spanY }
+                                    // The grid hands Home back unchanged when the size does not fit.
+                                    val resized = HomeGrid.resizingWidget(latestHome, appWidgetId, spanX, spanY)
+                                    val fits = spanIn(resized) != spanIn(latestHome)
+                                    if (fits) {
+                                        onHomeChange { current -> HomeGrid.resizingWidget(current, appWidgetId, spanX, spanY) }
                                     }
-                                    resizeWidgetId = null
+                                    fits
                                 },
+                                resizing = resizing,
+                                onResizeDone = { resizing = false },
+                                onResizeHidden = { resizeWidgetId = null },
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .homePageGestures(
                                         gestures = when {
-                                            resizeWidgetId != null || editing -> emptyMap()
+                                            resizing || editing -> emptyMap()
                                             // Bands kept from Back only while Home itself shows.
                                             homeCovered -> gestureActions - EdgeStartGestures
                                             else -> gestureActions
                                         },
-                                        accessibilityActions = if (resizeWidgetId != null || editing) emptyList() else accessibilityActions,
+                                        accessibilityActions = if (resizing || editing) emptyList() else accessibilityActions,
                                         onGesture = handleGesture,
                                         onSwipeUpFollow = gestureFollow,
                                         onSwipeUpRelease = gestureRelease,
@@ -1310,7 +1327,7 @@ fun HomeScreen(
                             // Swipes that start on the dock count too; its taps stay the tiles'.
                             .homePageGestures(
                                 // Edge swipes keep to the page, so the dock adds no back-gesture band.
-                                gestures = if (resizeWidgetId != null || editing) emptyMap() else gestureActions - EdgeStartGestures,
+                                gestures = if (resizing || editing) emptyMap() else gestureActions - EdgeStartGestures,
                                 accessibilityActions = emptyList(),
                                 onGesture = handleGesture,
                                 onSwipeUpFollow = gestureFollow,
@@ -1343,13 +1360,13 @@ fun HomeScreen(
                                 slotWidth = slotWidthPx,
                             )
                         },
-                        onTap = { resizeWidgetId = null },
+                        onTap = { resizing = false },
                         onLaunch = { app ->
-                            resizeWidgetId = null
+                            resizing = false
                             onLaunch(app)
                         },
                         onOpenFolder = { folder ->
-                            resizeWidgetId = null
+                            resizing = false
                             onOpenFolder(folder.id)
                         },
                         onTileBounds = { key, rect -> tileBounds[key] = rect },
@@ -1410,7 +1427,7 @@ fun HomeScreen(
                                 onOverflowAnchor = { anchor -> overflowAnchor = anchor },
                                 onPillClick = if (!editing) {
                                     {
-                                        resizeWidgetId = null
+                                        resizing = false
                                         onOpenSearch()
                                     }
                                 } else {
@@ -1691,6 +1708,7 @@ fun HomeScreen(
                             HomePopupAction(stringResource(R.string.home_widget_resize), V2Glyphs.Resize) {
                                 widgetMenuVisible = false
                                 resizeWidgetId = widgetMenuWidget.appWidgetId
+                                resizing = true
                             },
                             HomePopupAction(stringResource(R.string.home_drag_remove), V2Glyphs.CircleMinus) {
                                 widgetMenuVisible = false

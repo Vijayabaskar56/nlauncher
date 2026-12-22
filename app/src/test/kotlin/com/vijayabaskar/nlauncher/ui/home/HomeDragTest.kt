@@ -3,6 +3,8 @@ package com.vijayabaskar.nlauncher.ui.home
 import android.content.ComponentName
 import android.os.UserHandle
 import android.provider.Settings
+import androidx.activity.OnBackPressedDispatcher
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -98,6 +100,7 @@ class HomeDragTest {
     private var wallpaper = Color.White
     private var changes = 0
     private lateinit var inputMode: InputModeManager
+    private lateinit var back: OnBackPressedDispatcher
     private val haptics = mutableListOf<HapticFeedbackType>()
     private val launched = mutableListOf<String>()
     private val uninstalled = mutableListOf<String>()
@@ -159,6 +162,7 @@ class HomeDragTest {
         rule.setContent {
             NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
                 inputMode = LocalInputModeManager.current
+                back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
                 CompositionLocalProvider(LocalHapticFeedback provides feedback) {
                     Box(Modifier.fillMaxSize().background(wallpaper))
                     if (shown) {
@@ -1147,6 +1151,147 @@ class HomeDragTest {
         moveTo(finger + Offset(0f, 80f))
         assertTrue("a long press still picks it up", replica() != null)
         release()
+    }
+
+    private fun startResize() {
+        openPopup("Widget")
+        rule.onNodeWithText("Resize").performClick()
+        step(600)
+        haptics.clear()
+    }
+
+    private fun outline(): Rect = rule.onNodeWithTag("home_resize_outline").fetchSemanticsNode().boundsInRoot
+
+    private fun widget(): PlacedWidget = home.widgets.single()
+
+    /** One column of the page, with its gap. */
+    private fun column(): Float = (boundsOf("Tools").left - boundsOf("Chrome").left) / 2f
+
+    /** Drags the handle on the outline's end edge by [dx], leaving the finger down. */
+    private fun dragEndEdge(dx: Float) {
+        val from = outline().centerRight - Offset(2f, 0f)
+        press(from)
+        val direction = if (dx > 0f) 1f else -1f
+        // The first move only passes the touch slop.
+        moveTo(from + Offset(direction * 30f, 0f))
+        moveTo(from + Offset(direction * 30f + dx, 0f))
+    }
+
+    @Test
+    fun theResizeOutlineAndItsHandleFollowEachStepAndTheFrameStaysOpen() {
+        showHome()
+        startResize()
+        val rest = outline()
+        dragEndEdge(column())
+        assertEquals("one tick per step", 1, count(HapticFeedbackType.SegmentTick))
+        step(48)
+        val midway = outline().width
+        assertTrue("on its way, not there yet: $midway", midway > rest.width + 4f && midway < rest.width + column() - 4f)
+        step(600)
+        assertEquals("one column wider", rest.width + column(), outline().width, 2f)
+        assertEquals("nothing is written under the finger", 0, changes)
+        release()
+        step(600)
+        assertEquals(3, widget().spanX)
+
+        // The other edge, in the same frame, from where the outline is now.
+        val bottom = outline().bottomCenter - Offset(0f, 2f)
+        press(bottom)
+        moveTo(bottom - Offset(0f, 30f))
+        moveTo(bottom - Offset(0f, 30f + rest.height / 2f))
+        release()
+        step(600)
+        assertEquals(3 to 1, widget().spanX to widget().spanY)
+        assertEquals("taken, but not finished", 0, count(HapticFeedbackType.Confirm))
+
+        rule.onNodeWithText("Done").performClick()
+        step(600)
+        assertEquals(1, count(HapticFeedbackType.Confirm))
+        rule.onNodeWithTag("home_resize_outline").assertDoesNotExist()
+        assertEquals(3 to 1, widget().spanX to widget().spanY)
+    }
+
+    @Test
+    fun aResizeWithNoRoomIsRefusedAndSpringsBack() {
+        val base = homeWithEverything()
+        showHome(base.copy(tiles = base.tiles.orEmpty().filter { placed -> placed.appId != files.id } + tile(files, x = 2, y = 2)))
+        startResize()
+        val rest = outline()
+        dragEndEdge(column())
+        step(600)
+        release()
+        frame()
+        assertEquals(1, count(HapticFeedbackType.Reject))
+        step(32)
+        assertTrue("it springs back", outline().width < rest.width + column() - 2f && outline().width > rest.width + 2f)
+        step(600)
+        assertEquals(rest, outline())
+        assertEquals(0, changes)
+        tap(nextCell)
+        step(600)
+        assertEquals("nothing changed, so nothing is confirmed", 0, count(HapticFeedbackType.Confirm))
+        rule.onNodeWithTag("home_resize_outline").assertDoesNotExist()
+    }
+
+    @Test
+    fun theOutlineTurnsRoundFromWhereItIsAndStopsAtThePagesEdge() {
+        showHome()
+        startResize()
+        val rest = outline()
+        dragEndEdge(column())
+        step(48)
+        moveTo(Offset(rest.right, rest.center.y))
+        val turning = outline().width
+        assertTrue("between the two sizes, not at either: $turning", turning > rest.width + 4f && turning < rest.width + column() - 4f)
+        step(600)
+        assertEquals(rest, outline())
+        moveTo(Offset(rest.right + column() * 6, rest.center.y))
+        step(600)
+        assertEquals("four columns at most", rest.width + column() * 2, outline().width, 3f)
+        release()
+        step(100)
+        assertEquals(4, widget().spanX)
+    }
+
+    @Test
+    fun withAnimationsOffTheOutlineStepsAtOnce() {
+        turnAnimationsOff()
+        showHome()
+        startResize()
+        val rest = outline()
+        dragEndEdge(column())
+        frame()
+        assertEquals(rest.width + column(), outline().width, 2f)
+        release()
+        rule.onNodeWithText("Done").performClick()
+        frame()
+        frame()
+        rule.onNodeWithTag("home_resize_outline").assertDoesNotExist()
+        assertEquals(3, widget().spanX)
+    }
+
+    @Test
+    fun backInEditModeClosesWhatIsOverItFirst() {
+        showHome()
+        enterEditMode()
+        tap(boundsOf("Widget").center)
+        step(600)
+        rule.runOnUiThread { back.onBackPressed() }
+        step(600)
+        rule.onNodeWithTag("home_item_popup").assertDoesNotExist()
+        rule.onNodeWithText("Wallpaper").assertExists()
+
+        tap(boundsOf("Widget").center)
+        step(600)
+        rule.onNodeWithText("Resize").performClick()
+        step(600)
+        rule.runOnUiThread { back.onBackPressed() }
+        step(600)
+        rule.onNodeWithTag("home_resize_outline").assertDoesNotExist()
+        rule.onNodeWithText("Wallpaper").assertExists()
+        rule.runOnUiThread { back.onBackPressed() }
+        step(1500)
+        rule.onNodeWithText("Wallpaper").assertDoesNotExist()
     }
 
     @Test
