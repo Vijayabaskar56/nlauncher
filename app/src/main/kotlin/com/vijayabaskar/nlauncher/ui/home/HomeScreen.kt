@@ -725,9 +725,11 @@ fun HomeScreen(
     // Watched here rather than on each move: a page flip or a closing folder changes the target too.
     val currentHaptics by rememberUpdatedState(haptics)
     LaunchedEffect(dragState) {
-        snapshotFlow { dragState.hover.takeIf { dragState.outcome is DropOutcome.Accepted } }
+        snapshotFlow { dragState.hover.takeIf { it is DropTarget.Bar || dragState.outcome is DropOutcome.Accepted } }
             .filterNotNull()
-            .collect { currentHaptics.performV2Haptic(V2HapticType.Tick) }
+            .collect { target ->
+                currentHaptics.performV2Haptic(if (target is DropTarget.Bar) V2HapticType.Threshold else V2HapticType.Tick)
+            }
     }
 
     /**
@@ -753,6 +755,11 @@ fun HomeScreen(
 
     fun startPageFlip(flip: EdgeFlip) {
         val current = dragState.page
+        fun flipTo(page: Int) {
+            haptics.performV2Haptic(V2HapticType.Threshold)
+            dragState.setPage(page)
+            requestPageScroll(page)
+        }
         when (flip) {
             EdgeFlip.Previous -> {
                 val target = current - 1
@@ -762,8 +769,7 @@ fun HomeScreen(
                     pendingPageIndex = null
                     pendingPageCommitted = false
                 }
-                dragState.setPage(target)
-                requestPageScroll(target)
+                flipTo(target)
             }
             EdgeFlip.Next -> {
                 val lastCommitted = pageCount - 1
@@ -773,19 +779,15 @@ fun HomeScreen(
                     if (pageCount >= HomeSettings.MAX_PAGES) return
                     pendingPageIndex = pageCount
                     pendingPageCommitted = false
-                    dragState.setPage(pageCount)
-                    requestPageScroll(pageCount)
+                    flipTo(pageCount)
                 } else if (current < lastCommitted) {
-                    val target = current + 1
-                    dragState.setPage(target)
-                    requestPageScroll(target)
+                    flipTo(current + 1)
                 }
             }
         }
     }
 
     fun handleDragMove(windowPosition: Offset) {
-        val before = dragState.hover
         // Edit mode may still be zooming the page when the drag starts.
         dragState.setPageScale(editCardScale(editMotion.fraction))
         val flip = dragState.move(
@@ -794,10 +796,6 @@ fun HomeScreen(
             hasPendingPage = hasPendingPage,
             nowMs = SystemClock.uptimeMillis(),
         )
-        val after = dragState.hover
-        if (after == DropTarget.Bar(DragBarAction.Remove) && before != after) {
-            haptics.performV2Haptic(V2HapticType.Threshold)
-        }
         if (flip != null) startPageFlip(flip)
     }
 
@@ -869,7 +867,15 @@ fun HomeScreen(
                             }
                         }
                     }
-                    else -> settleHome(dropped)
+                    else -> {
+                        // App info and Uninstall already answered when the finger reached them.
+                        if (outcome == DropOutcome.PutBack) {
+                            haptics.performV2Haptic(V2HapticType.Drop)
+                        } else if (target !is DropTarget.Bar) {
+                            haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                        }
+                        settleHome(dropped)
+                    }
                 }
             }
         }

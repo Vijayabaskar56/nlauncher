@@ -260,6 +260,11 @@ class HomeMotionTest {
         Snapshot.sendApplyNotifications()
         frame()
         step(250)
+        rule.onNodeWithText("Remove").assertDoesNotExist()
+        dragState.move(Offset(100f, 330f), 2, false, 0L)
+        Snapshot.sendApplyNotifications()
+        frame()
+        step(250)
         rule.onNodeWithText("Remove").assertExists()
         rule.onNodeWithTag("home_drag_remove_target", useUnmergedTree = true).assertExists()
 
@@ -601,6 +606,8 @@ class HomeMotionTest {
         chrome.performTouchInput { moveBy(Offset(40f, 120f)) }
         frame()
         rule.onNodeWithTag("home_drag_replica", useUnmergedTree = true).assertExists()
+        // The bar slides in on this first move.
+        step(250)
 
         val binCenter = rule.onNodeWithTag("home_drag_remove_target", useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot.center

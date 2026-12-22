@@ -32,6 +32,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -669,7 +670,8 @@ private fun DropBar(state: HomeDragState) {
     val shape = LauncherTheme.shapes.pill
     val slide = remember { Animatable(0f) }
     val disabled = rememberAnimationsDisabled()
-    val barVisible = state.isDragging || state.vanishingIntoBar
+    // A long press that never moves opens the item's popup instead, so the bar waits for a movement.
+    val barVisible = (state.isDragging && state.moved) || state.vanishingIntoBar
     var shown by remember { mutableStateOf(barVisible) }
     LaunchedEffect(barVisible, disabled) {
         if (barVisible) shown = true
@@ -756,7 +758,6 @@ private fun DropBarPill(
             hover.animateTo(target, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
         }
     }
-    val tint = if (hovered) colors.onInverse else colors.text
     Box(
         modifier = Modifier
             .then(if (isRemove) Modifier.testTag("home_drag_remove_target") else Modifier)
@@ -782,18 +783,22 @@ private fun DropBarPill(
         contentAlignment = Alignment.Center,
     ) {
         Row(
+            // The label's colour follows the fill in the same draw pass, so the two never disagree.
+            modifier = Modifier.graphicsLayer {
+                colorFilter = ColorFilter.tint(lerp(colors.text, colors.onInverse, hover.value))
+            },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             V2Icon(
                 vector = glyph,
                 size = HomeMetrics.menuGlyph,
-                tint = tint,
+                tint = colors.text,
             )
             Text(
                 text = label,
                 style = LauncherTheme.typography.menuItem,
-                color = tint,
+                color = colors.text,
                 maxLines = 1,
             )
         }

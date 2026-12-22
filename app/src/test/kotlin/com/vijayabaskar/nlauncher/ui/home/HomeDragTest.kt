@@ -53,6 +53,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowSystemClock
+import java.time.Duration
+import kotlin.math.abs
 
 /** Picking up, moving and dropping real items on the whole Home screen, with a real finger. */
 @RunWith(RobolectricTestRunner::class)
@@ -586,6 +589,99 @@ class HomeDragTest {
         firstLiftedFrame()
         moveTo(boundsOf("Maps").center)
         assertEquals("an app on an app makes a folder", 3, ticks())
+        release()
+    }
+
+    private fun count(kind: HapticFeedbackType): Int = haptics.count { played -> played == kind }
+
+    @Test
+    fun aRefusedDropRejectsAndAPutBackOneLands() {
+        showHome()
+        press(boundsOf("Chrome").center)
+        firstLiftedFrame()
+        moveTo(boundsOf("Widget").center)
+        release()
+        assertEquals("an app cannot go on a widget", 1, count(HapticFeedbackType.Reject))
+        assertEquals(0, count(HapticFeedbackType.Confirm))
+        lastReplica()
+
+        val rest = boundsOf("Chrome")
+        press(rest.center)
+        firstLiftedFrame()
+        moveTo(emptyCell)
+        moveTo(rest.center + Offset(6f, 6f))
+        release()
+        assertEquals("back on its own place is no refusal", 1, count(HapticFeedbackType.Reject))
+        assertEquals("it lands", 1, count(HapticFeedbackType.Confirm))
+        assertEquals(0, changes)
+    }
+
+    @Test
+    fun theDropBarWaitsForAMoveAndEveryTargetInItAnswers() {
+        showHome()
+        val rest = boundsOf("Chrome")
+        press(rest.center)
+        firstLiftedFrame()
+        step(400)
+        rule.onNodeWithText("Remove").assertDoesNotExist()
+        moveTo(emptyCell)
+        step(400)
+        val remove = rule.onNodeWithTag("home_drag_remove_target", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val info = rule.onNodeWithText("App info", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        moveTo(remove.center)
+        assertEquals(1, count(HapticFeedbackType.GestureThresholdActivate))
+        moveTo(info.center)
+        assertEquals("App info answers like Remove", 2, count(HapticFeedbackType.GestureThresholdActivate))
+        release()
+        assertEquals("and letting go there refuses nothing", 0, count(HapticFeedbackType.Reject))
+    }
+
+    @Test
+    fun aPillsLabelAndFillChangeTogether() {
+        showHome()
+        press(boundsOf("Chrome").center)
+        firstLiftedFrame()
+        moveTo(emptyCell)
+        step(400)
+        val pill = rule.onNodeWithTag("home_drag_remove_target", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        fun fill() = brightness(Offset(pill.left + 8f, pill.center.y))
+        // The label is whatever in the pill differs most from its fill.
+        fun contrast(): Float {
+            val pixels = rule.onRoot().captureToImage().toPixelMap()
+            val row = (pill.left.toInt() + 14 until pill.right.toInt() - 14).flatMap { x ->
+                (pill.center.y.toInt() - 5..pill.center.y.toInt() + 5).map { y -> pixels[x, y].luminance() }
+            }
+            val base = fill()
+            return row.maxBy { value -> abs(value - base) } - base
+        }
+        val fillAtRest = fill()
+        assertTrue("light text on a dark pill", contrast() > 0.4f)
+        // Straight up from below, so the held copy stays clear of the pill.
+        moveTo(Offset(pill.center.x, pill.bottom - 2f))
+        step(32)
+        val midway = fill()
+        step(300)
+        val filled = fill()
+        assertTrue("the fill fades: $fillAtRest, $midway, $filled", fillAtRest < midway && midway < filled)
+        assertTrue("dark text on the filled pill", contrast() < -0.4f)
+        release()
+    }
+
+    @Test
+    fun holdingAnItemAtTheEdgeTurnsThePageWithOneThreshold() {
+        showHome(homeWithEverything().copy(pageCount = 2))
+        press(boundsOf("Chrome").center)
+        firstLiftedFrame()
+        moveTo(Offset(320f, 400f))
+        moveTo(Offset(408f, 400f))
+        val before = count(HapticFeedbackType.GestureThresholdActivate)
+        // The dwell is timed on the system clock, which the compose clock does not move.
+        repeat(16) {
+            ShadowSystemClock.advanceBy(Duration.ofMillis(50))
+            step(50)
+        }
+        rule.onNodeWithContentDescription("Page 2 of 2").assertExists()
+        assertEquals(before + 1, count(HapticFeedbackType.GestureThresholdActivate))
         release()
     }
 
