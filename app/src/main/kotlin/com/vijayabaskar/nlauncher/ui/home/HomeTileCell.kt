@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -71,6 +73,7 @@ import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.ui.AsyncIcon
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircle
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
+import com.vijayabaskar.nlauncher.ui.components.V2FocusRing
 import com.vijayabaskar.nlauncher.ui.components.V2FolderSize
 import com.vijayabaskar.nlauncher.ui.components.V2FolderTile
 import com.vijayabaskar.nlauncher.ui.components.folderTileShrink
@@ -79,7 +82,6 @@ import com.vijayabaskar.nlauncher.ui.components.V2LiftState
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
-import com.vijayabaskar.nlauncher.ui.selectionIndication
 
 /** What a stored tile looks like once the live app list and hidden set are applied. */
 internal sealed interface HomeTileView {
@@ -249,8 +251,11 @@ internal fun HomeTileCell(
         },
     )
 
+    // The tap layer fills the whole cell, so the icon shows the focus it takes.
+    val interactions = remember { MutableInteractionSource() }
     val interactionModifier = tileInteraction(
         coordinates = coordinates,
+        interactions = interactions,
         dragKey = view.key,
         enabled = enabled,
         onClick = clickAction,
@@ -367,7 +372,9 @@ internal fun HomeTileCell(
             showLabels = showLabels,
             onCard = onCard,
             modifier = Modifier.graphicsLayer { alpha = if (held) 0f else 1f },
-            iconModifier = Modifier.folderPlate { folderIntent.value },
+            iconModifier = Modifier
+                .folderPlate { folderIntent.value }
+                .indication(interactions, V2FocusRing(view.iconShape())),
         ) {
             // The lifted copy has no edit chrome, so the chrome fades back in once it has landed.
             EditChromeVisibility(
@@ -580,6 +587,7 @@ internal class ItemCoordinates {
 @Composable
 private fun tileInteraction(
     coordinates: ItemCoordinates,
+    interactions: MutableInteractionSource,
     dragKey: Any,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -647,8 +655,9 @@ private fun tileInteraction(
             )
         }
     val clickModifier = Modifier.clickable(
-        interactionSource = null,
-        indication = selectionIndication(),
+        interactionSource = interactions,
+        // The shrink answers a press; the icon draws the keyboard's focus ring.
+        indication = null,
         role = Role.Button,
         onClick = { currentOnClick() },
     )

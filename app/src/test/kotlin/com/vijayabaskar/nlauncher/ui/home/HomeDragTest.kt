@@ -22,7 +22,11 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -32,7 +36,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import com.vijayabaskar.nlauncher.apps.InstalledApp
@@ -85,6 +91,7 @@ class HomeDragTest {
     private var shown by mutableStateOf(true)
     private var wallpaper = Color.White
     private var changes = 0
+    private lateinit var inputMode: InputModeManager
     private val haptics = mutableListOf<HapticFeedbackType>()
     private val launched = mutableListOf<String>()
 
@@ -143,6 +150,7 @@ class HomeDragTest {
         }
         rule.setContent {
             NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+                inputMode = LocalInputModeManager.current
                 CompositionLocalProvider(LocalHapticFeedback provides feedback) {
                     Box(Modifier.fillMaxSize().background(wallpaper))
                     if (shown) {
@@ -985,6 +993,43 @@ class HomeDragTest {
         step(1500)
         assertEquals(before.copy(pageCount = 2), home)
         assertOnPage(2, of = 2)
+    }
+
+    @Test
+    fun aPressedTileShrinksWithNoFillBehindIt() {
+        showHome()
+        val rest = boundsOf("Chrome")
+        val corner = Offset(rest.left + 6f, rest.top + 6f)
+        val bare = brightness(corner)
+        press(rest.center)
+        step(200)
+        assertTrue("it shrinks", boundsOf("Chrome").width < rest.width - 1f)
+        assertEquals("nothing is drawn in the cell's corner", bare, brightness(corner), 0.002f)
+        rule.onRoot().performTouchInput { cancel() }
+    }
+
+    @Test
+    fun keyboardFocusRingsTheIconAndNotTheCell() {
+        wallpaper = Color.Black
+        showHome()
+        val rest = boundsOf("Chrome")
+        val bright = { color: Color -> color.luminance() > 0.7f }
+        // The upper part of the cell, clear of the label.
+        val icon = rest.copy(bottom = rest.top + rest.height * 0.6f)
+        assertEquals("nothing at rest", 0, countPixels(icon, bright))
+        rule.runOnUiThread { inputMode.requestInputMode(InputMode.Keyboard) }
+        frame()
+        var tabs = 0
+        while (countPixels(icon, bright) == 0) {
+            check(tabs++ < 12) { "the tile never showed that it has focus" }
+            rule.onRoot().performKeyInput { pressKey(Key.Tab) }
+            frame()
+        }
+        val corner = Rect(rest.left, rest.top, rest.left + 8f, rest.top + 8f)
+        assertEquals("a ring round the icon, not a filled cell", 0, countPixels(corner, bright))
+        rule.onRoot().performKeyInput { pressKey(Key.Tab) }
+        frame()
+        assertEquals("it leaves with the focus", 0, countPixels(icon, bright))
     }
 
     @Test
