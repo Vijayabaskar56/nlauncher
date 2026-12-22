@@ -644,9 +644,10 @@ private fun RailPreview() {
 
 /**
  * The shared v2 overlay scrim, optionally dismissing on tap. Unless [color] says otherwise it is
- * the glass scrim over the wallpaper and the plain, darker one on a page: the glass scrim is a
- * faint white in light theme, which does not show on a light page. [alpha] is read only inside a
- * graphics layer so fading a scrim never recomposes.
+ * the glass scrim, except on a light page, where that faint white would not show and the darker
+ * plain one takes its place. A dark page keeps the glass scrim, since its backdrop already dims
+ * itself and the plain one on top would leave it black. [alpha] is read only inside a graphics
+ * layer so fading a scrim never recomposes.
  */
 @Composable
 fun V2Scrim(
@@ -658,7 +659,8 @@ fun V2Scrim(
 ) {
     val colors = LauncherTheme.colors
     val label = dismissLabel ?: stringResource(R.string.v2_dismiss)
-    val scrimColor = color ?: if (LauncherTheme.isLauncher) colors.scrimGlass else colors.scrim
+    val onLightPage = !LauncherTheme.isLauncher && !colors.isDark
+    val scrimColor = color ?: if (onLightPage) colors.scrim else colors.scrimGlass
     var scrimModifier = modifier
         .fillMaxSize()
         .graphicsLayer { this.alpha = alpha() }

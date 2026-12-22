@@ -345,6 +345,19 @@ class V2SheetExitTest {
         assertNear(glass.compositeOver(Color.Gray), pixel())
     }
 
+    @Test
+    fun aDarkPageKeepsTheGlassScrimSinceItsBackdropDimsToo() {
+        var glass = Color.Unspecified
+        rule.setContent {
+            NLauncherTheme(ThemeSpec(mode = ThemeMode.Dark), surface = V2Surface.Page) {
+                glass = LauncherTheme.colors.scrimGlass
+                Box(Modifier.fillMaxSize().background(Color.Gray)) { V2Scrim() }
+            }
+        }
+        rule.mainClock.advanceTimeByFrame()
+        assertNear(glass.compositeOver(Color.Gray), pixel())
+    }
+
     private fun pixel(): Int = rule.runOnUiThread {
         val view = rule.activity.window.decorView
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
