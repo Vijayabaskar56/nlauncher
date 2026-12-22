@@ -113,6 +113,42 @@ class LauncherScreenV2Test {
     }
 
     @Test
+    fun theBrowseListKeptWhileTypingShowsNothingAndComesBackOnClear() {
+        var query by mutableStateOf("")
+        val browse = listOf(ResultSection(ResultSectionKind.Applications, listOf(chromeSetting, wifiSetting)))
+        val matches = listOf(ResultSection(ResultSectionKind.Results, listOf(chromeSetting)))
+        rule.setContent {
+            NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+                LauncherScreen(
+                    query = query,
+                    sections = if (query.isEmpty()) browse else matches,
+                    onQueryChange = { query = it },
+                    onLaunch = {},
+                    icons = emptyIcons,
+                    iconStyleKey = 0,
+                    onOpenSettings = {},
+                    onShowActions = {},
+                    onClose = {},
+                )
+            }
+        }
+        rule.onNodeWithText("Wi-Fi").assertIsDisplayed()
+
+        query = "chr"
+        rule.waitForIdle()
+        // The browse list stays composed behind the matches, but neither its rows nor its
+        // heading reach TalkBack or UI tests.
+        rule.onAllNodesWithText("Chrome").assertCountEquals(1)
+        rule.onAllNodesWithText("Wi-Fi").assertCountEquals(0)
+        rule.onAllNodesWithText("Applications").assertCountEquals(0)
+
+        query = ""
+        rule.waitForIdle()
+        rule.onNodeWithText("Wi-Fi").assertIsDisplayed()
+        rule.onAllNodesWithText("Chrome").assertCountEquals(1)
+    }
+
+    @Test
     fun theOverflowMenuOffersSettingsAndAllAppsAndTheLeadingMarkIsDecorative() {
         var settingsOpened = false
         var allAppsOpened = false
