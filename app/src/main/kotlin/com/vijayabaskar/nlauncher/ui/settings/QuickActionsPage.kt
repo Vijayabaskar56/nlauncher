@@ -1,33 +1,22 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.commands.QuickActionKind
 import com.vijayabaskar.nlauncher.commands.engineTemplateForEditing
@@ -62,12 +51,16 @@ import com.vijayabaskar.nlauncher.ui.quickActionGlyph
 import com.vijayabaskar.nlauncher.ui.quickActionLabel
 import java.util.UUID
 
-/** The Quick actions page from the stored settings, every change written straight back. */
+/**
+ * The Quick actions page from the stored settings, every change written straight back.
+ * [onMessage] shows what a removal did, with its Undo.
+ */
 @Composable
 internal fun QuickActionsSettingsContent(
     settings: LauncherSettings,
     onSettingsChange: (transform: (LauncherSettings) -> LauncherSettings) -> Unit,
     searchApps: SearchAppChoices = SearchAppChoices.None,
+    onMessage: PostMessage = { _, _ -> },
 ) {
     QuickActionsPage(
         enabled = settings.isProviderEnabled(SearchProviderId.QuickActions),
@@ -86,6 +79,8 @@ internal fun QuickActionsSettingsContent(
         onAdd = { packageName -> onSettingsChange { current -> current.withSearchAppAdded(packageName) } },
         onRemove = { packageName -> onSettingsChange { current -> current.withoutSearchApp(packageName) } },
         onMove = { packageName, by -> onSettingsChange { current -> current.withSearchAppMoved(packageName, by) } },
+        onRestore = { packageName, at -> onSettingsChange { current -> current.withSearchAppRestored(packageName, at) } },
+        onMessage = onMessage,
     )
     CustomActionsSection(
         actions = settings.customIntentActions,
@@ -97,8 +92,7 @@ internal fun QuickActionsSettingsContent(
 
 /**
  * Which quick actions Search offers and in what order, with a switch for the whole row of pills,
- * then the user's own web engines: add, edit, delete and reorder. Arrows move a row; TalkBack
- * offers the same moves as actions on the row.
+ * then the user's own web engines: add, edit, delete and reorder.
  */
 @Composable
 internal fun QuickActionsPage(
@@ -127,87 +121,90 @@ internal fun QuickActionsPage(
     }
 
     SettingsSectionLabel(title = stringResource(R.string.settings_quick_actions_actions))
-    // Dimmed, not disabled, while the pills are off: the user can still arrange them for later.
-    SettingsCard(modifier = Modifier.alpha(if (enabled) 1f else OFF_ALPHA)) {
-        actions.forEachIndexed { index, entry ->
-            if (index > 0) SettingsDivider()
-            val label = stringResource(quickActionLabel(entry.kind))
-            ReorderableRow(
-                label = label,
-                canMoveUp = index > 0,
-                canMoveDown = index < actions.lastIndex,
-                onMove = { by -> onActionMove(entry.kind, by) },
-            ) { modifier ->
-                V2SettingsRow(
-                    title = label,
-                    subtitle = stringResource(quickActionWhen(entry.kind)),
-                    trailing = V2SettingsTrailing.Switch,
-                    checked = entry.enabled,
-                    onCheckedChange = { on -> onActionEnabledChange(entry.kind, on) },
-                    leading = { V2Icon(quickActionGlyph(entry.kind), V2Spacing.pageGlyph, LauncherTheme.colors.text) },
-                    modifier = modifier,
-                )
-            }
-        }
-        SettingsNote(text = stringResource(R.string.settings_quick_actions_enter_note))
+    SettingsRowList(
+        items = actions,
+        key = { entry -> entry.kind },
+        enabled = enabled,
+        onMove = { entry, move -> onActionMove(entry.kind, move.by) },
+    ) { entry ->
+        V2SettingsRow(
+            title = stringResource(quickActionLabel(entry.kind)),
+            subtitle = stringResource(quickActionWhen(entry.kind)),
+            trailing = V2SettingsTrailing.Switch,
+            checked = entry.enabled,
+            onCheckedChange = { on -> onActionEnabledChange(entry.kind, on) },
+            leading = { V2Icon(quickActionGlyph(entry.kind), V2Spacing.pageGlyph, LauncherTheme.colors.text) },
+            enabled = enabled,
+            modifier = rowModifier,
+            action = { Handle() },
+        )
     }
+    SettingsNote(text = stringResource(R.string.settings_quick_actions_enter_note))
 
     SettingsSectionLabel(title = stringResource(R.string.settings_web_engines))
-    SettingsCard {
-        engines.forEachIndexed { index, engine ->
-            if (index > 0) SettingsDivider()
-            ReorderableRow(
-                label = engine.name,
-                canMoveUp = index > 0,
-                canMoveDown = index < engines.lastIndex,
-                onMove = { by -> onEngineMove(engine.id, by) },
-            ) { modifier ->
-                V2SettingsRow(
-                    title = engine.name,
-                    subtitle = engineDetail(engine),
-                    trailing = V2SettingsTrailing.Chevron,
-                    onClick = { editing = engine.id },
-                    leading = { V2Icon(V2Glyphs.Globe, V2Spacing.pageGlyph, LauncherTheme.colors.text) },
-                    modifier = modifier,
-                )
-            }
-        }
-        if (engines.isNotEmpty()) SettingsDivider()
-        NavigationRow(
-            label = stringResource(R.string.settings_web_engine_add),
-            onClick = { editing = NEW_ENGINE },
-            showChevron = false,
-            leading = { V2Icon(V2Glyphs.Plus, V2Spacing.pageGlyph, LauncherTheme.colors.text) },
+    SettingsRowList(
+        items = engines,
+        key = { engine -> engine.id },
+        onMove = { engine, move -> onEngineMove(engine.id, move.by) },
+        footer = { AddRow(label = stringResource(R.string.settings_web_engine_add), onClick = { editing = NEW_ENGINE }) },
+    ) { engine ->
+        V2SettingsRow(
+            title = engine.name,
+            subtitle = engineDetail(engine),
+            trailing = V2SettingsTrailing.None,
+            onClick = { editing = engine.id },
+            leading = { V2Icon(V2Glyphs.Globe, V2Spacing.pageGlyph, LauncherTheme.colors.text) },
+            modifier = rowModifier,
+            action = { Handle() },
         )
-        SettingsNote(text = stringResource(R.string.settings_web_engines_note))
     }
+    SettingsNote(text = stringResource(R.string.settings_web_engines_note))
 
+    // Keeps what was typed while the delete question stands in the edit dialog's place.
+    val drafts = rememberSaveableStateHolder()
     val editingId = editing
     if (editingId != null) {
         val existing = engines.firstOrNull { engine -> engine.id == editingId }
+        val close: () -> Unit = {
+            drafts.removeState(editingId)
+            confirmingDelete = false
+            editing = null
+        }
         if (confirmingDelete && existing != null) {
             ConfirmDeleteDialog(
                 name = existing.name,
                 onConfirm = {
                     onEngineDelete(existing.id)
-                    confirmingDelete = false
-                    editing = null
+                    close()
                 },
                 onDismiss = { confirmingDelete = false },
             )
         } else {
-            WebEngineDialog(
-                engine = existing,
-                otherPrefixes = engines.filter { engine -> engine.id != editingId }.map { engine -> engine.prefix }.filter(String::isNotBlank).toSet(),
-                onSave = { engine ->
-                    onEngineSave(engine)
-                    editing = null
-                },
-                onDelete = existing?.let { { confirmingDelete = true } },
-                onDismiss = { editing = null },
-            )
+            drafts.SaveableStateProvider(editingId) {
+                WebEngineDialog(
+                    engine = existing,
+                    otherPrefixes = engines.filter { engine -> engine.id != editingId }.map { engine -> engine.prefix }.filter(String::isNotBlank).toSet(),
+                    onSave = { engine ->
+                        onEngineSave(engine)
+                        close()
+                    },
+                    onDelete = existing?.let { { confirmingDelete = true } },
+                    onDismiss = close,
+                )
+            }
         }
     }
+}
+
+/** The row under a list that adds to it. */
+@Composable
+internal fun AddRow(label: String, onClick: () -> Unit) {
+    NavigationRow(
+        label = label,
+        onClick = onClick,
+        showChevron = false,
+        leading = { V2Icon(V2Glyphs.Plus, V2Spacing.pageGlyph, LauncherTheme.colors.text) },
+    )
 }
 
 /** Asks before deleting an engine or a custom action called [name]; it was typed in, so it cannot be picked again. */
@@ -225,64 +222,16 @@ internal fun ConfirmDeleteDialog(name: String, onConfirm: () -> Unit, onDismiss:
 
 private const val NEW_ENGINE = "new"
 
-/** Rows the user can arrange dim this much while the whole feature is off. */
-private const val OFF_ALPHA = 0.5f
-
-private val ArrowColumnWidth = 48.dp
-private val ArrowHeight = 26.dp
-private val ArrowGlyph = 16.dp
-
 /**
- * A settings row with up and down arrows at its end. The arrows are for the eye and the finger;
- * TalkBack reads them as actions on the row, so moving a row is one gesture away and adds no stops.
+ * Focus for a dialog's first field, taken as it opens when the thing [isNew] and there is nothing
+ * to do but type. Editing leaves the keyboard down, so every field and Delete stay in view.
  */
 @Composable
-internal fun ReorderableRow(
-    label: String,
-    canMoveUp: Boolean,
-    canMoveDown: Boolean,
-    onMove: (Int) -> Unit,
-    row: @Composable (Modifier) -> Unit,
-) {
-    val moveUp = stringResource(R.string.settings_quick_actions_move_up, label)
-    val moveDown = stringResource(R.string.settings_quick_actions_move_down, label)
-    // On the row's own node, which holds its switch or click, so TalkBack offers the moves there.
-    val moves = Modifier.semantics {
-        customActions = listOfNotNull(
-            CustomAccessibilityAction(moveUp) { onMove(-1); true }.takeIf { canMoveUp },
-            CustomAccessibilityAction(moveDown) { onMove(1); true }.takeIf { canMoveDown },
-        )
-    }
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(modifier = Modifier.weight(1f)) { row(Modifier.fillMaxWidth().then(moves)) }
-        Column(modifier = Modifier.width(ArrowColumnWidth).clearAndSetSemantics {}) {
-            MoveArrow(up = true, enabled = canMoveUp, onClick = { onMove(-1) })
-            MoveArrow(up = false, enabled = canMoveDown, onClick = { onMove(1) })
-        }
-    }
+internal fun rememberFirstFieldFocus(isNew: Boolean): FocusRequester {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(focus) { if (isNew) focus.requestFocus() }
+    return focus
 }
-
-@Composable
-private fun MoveArrow(up: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    val colors = LauncherTheme.colors
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(ArrowHeight)
-            .clip(CircleShape)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        V2Icon(
-            vector = V2Glyphs.ChevronRight,
-            size = ArrowGlyph,
-            tint = if (enabled) colors.text2 else colors.text3.copy(alpha = DISABLED_ARROW_ALPHA),
-            modifier = Modifier.rotate(if (up) -90f else 90f),
-        )
-    }
-}
-
-private const val DISABLED_ARROW_ALPHA = 0.4f
 
 @Composable
 private fun engineDetail(engine: WebEngine): String {
@@ -362,7 +311,11 @@ private fun WebEngineDialog(
             Column(verticalArrangement = Arrangement.spacedBy(V2Spacing.pageMargin)) {
                 V2TextField(
                     value = name,
-                    onValueChange = { name = it },
+                    onValueChange = { typed ->
+                        name = typed
+                        triedSave = false
+                    },
+                    modifier = Modifier.focusRequester(rememberFirstFieldFocus(isNew = engine == null)),
                     label = stringResource(R.string.settings_web_engine_name),
                     placeholder = stringResource(R.string.settings_web_engine_name_hint),
                     supportingText = nameError.takeIf { triedSave },
@@ -370,7 +323,10 @@ private fun WebEngineDialog(
                 )
                 V2TextField(
                     value = address,
-                    onValueChange = { address = it },
+                    onValueChange = { typed ->
+                        address = typed
+                        triedSave = false
+                    },
                     label = stringResource(R.string.settings_web_engine_address),
                     placeholder = stringResource(R.string.settings_web_engine_address_hint),
                     supportingText = if (triedSave && addressError != null) addressError else stringResource(R.string.settings_web_engine_address_help),
@@ -379,7 +335,10 @@ private fun WebEngineDialog(
                 )
                 V2TextField(
                     value = prefix,
-                    onValueChange = { prefix = it },
+                    onValueChange = { typed ->
+                        prefix = typed
+                        triedSave = false
+                    },
                     label = stringResource(R.string.settings_web_engine_prefix),
                     placeholder = stringResource(R.string.settings_web_engine_prefix_hint),
                     supportingText = prefixError.takeIf { triedSave },
