@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -23,7 +24,6 @@ import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -31,7 +31,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowToast
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -43,6 +42,7 @@ class WidgetsSectionTest {
     private val music = builtin(-1, BuiltinWidgetKind.Music, page = 0, y = 2, spanY = 1)
     private val calendar = builtin(-2, BuiltinWidgetKind.Calendar, page = 0, y = 3, spanY = 2)
     private val home = mutableStateOf(HomeSettings(tiles = emptyList(), pageCount = 2, widgets = listOf(music, calendar)))
+    private val messages = mutableListOf<Pair<String, (() -> Unit)?>>()
 
     private fun builtin(id: Int, kind: BuiltinWidgetKind, page: Int, y: Int, spanY: Int) = PlacedWidget(
         appWidgetId = id,
@@ -59,7 +59,12 @@ class WidgetsSectionTest {
         rule.setContent {
             NLauncherTheme(ThemeSettings(mode = ThemeMode.Light), surface = V2Surface.Page) {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    WidgetsSection(home = home.value, onHomeChange = { transform -> home.value = transform(home.value) }, showTitle = false)
+                    WidgetsSection(
+                        home = home.value,
+                        onHomeChange = { transform -> home.value = transform(home.value) },
+                        showTitle = false,
+                        onMessage = { text, undo -> messages += text to undo },
+                    )
                 }
             }
         }
@@ -73,8 +78,8 @@ class WidgetsSectionTest {
         return colours.size > 1
     }
 
-    private fun moveMusicToPageTwo() {
-        rule.onNodeWithContentDescription("Move Music to another page").performClick()
+    private fun moveMusicToPageTwo(isOpen: Boolean = false) {
+        if (!isOpen) rule.onNodeWithContentDescription("Move Music to another page").performClick()
         rule.onNode(hasText("Page 2") and hasClickAction()).performClick()
         rule.waitForIdle()
     }
@@ -101,17 +106,43 @@ class WidgetsSectionTest {
     }
 
     @Test
-    fun movingToAFullPageSaysSoAndLeavesTheRowWorking() {
+    fun aFullPageSaysSoAndCannotBePicked() {
         val filler = builtin(-3, BuiltinWidgetKind.Notes, page = 1, y = 0, spanY = 5)
-        setSection(HomeSettings(tiles = emptyList(), pageCount = 2, widgets = listOf(music, filler)))
+        val start = HomeSettings(tiles = emptyList(), pageCount = 2, widgets = listOf(music, filler))
+        setSection(start)
 
-        moveMusicToPageTwo()
+        rule.onNodeWithContentDescription("Move Music to another page").performClick()
+        rule.onNode(hasText("Page 2") and hasText("No room on this page")).assertIsNotEnabled()
+        moveMusicToPageTwo(isOpen = true)
 
-        assertEquals("No room on Home", ShadowToast.getTextOfLatestToast())
-        assertTrue("the Music row is drawn", rule.onNodeWithText("Music").isDrawn())
+        assertEquals(start, home.value)
+    }
+
+    @Test
+    fun aRemovedBuiltInWidgetComesBackWhereItWas() {
+        setSection()
         rule.onNodeWithContentDescription("Remove Music").performClick()
         rule.waitForIdle()
-        assertEquals(listOf(filler), home.value.widgets)
+
+        val (text, undo) = messages.single()
+        assertEquals("Removed Music", text)
+        rule.runOnUiThread { undo!!() }
+        rule.waitForIdle()
+
+        assertEquals(setOf(music, calendar), home.value.widgets.toSet())
+        assertTrue("the Music row is drawn", rule.onNodeWithText("Music").isDrawn())
+    }
+
+    @Test
+    fun anAppWidgetIsRemovedWithNoUndoSinceItsIdIsFreed() {
+        val clock = PlacedWidget(appWidgetId = 7, provider = "com.a/.Clock", page = 0, x = 0, y = 1, spanX = 2, spanY = 1)
+        setSection(HomeSettings(tiles = emptyList(), pageCount = 1, widgets = listOf(clock)))
+
+        rule.onNodeWithContentDescription("Remove Widget no longer available").performClick()
+        rule.waitForIdle()
+
+        assertEquals("Removed Widget no longer available" to null, messages.single())
+        rule.onNodeWithText("No widgets on the home pages yet").assertExists()
     }
 
     @Test
@@ -122,7 +153,7 @@ class WidgetsSectionTest {
         rule.onNode(hasText("Page 1") and hasClickAction()).performClick()
         rule.waitForIdle()
 
-        assertNull(ShadowToast.getTextOfLatestToast())
+        assertEquals(emptyList<Any>(), messages)
         assertTrue("the Music row is drawn", rule.onNodeWithText("Music").isDrawn())
     }
 
