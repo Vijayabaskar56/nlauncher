@@ -1036,6 +1036,9 @@ fun HomeScreen(
     // in the composition the press arrives in, before the reset that came with it clears menus.
     val homeAtRest = !editing && !menuVisible && !tileMenuVisible && !widgetMenuVisible && !overflowOpen && !overlayOpen &&
         resizeWidgetId == null && !dragState.isHeld && pagerState.currentPage == 0 && !pagerState.isScrollInProgress
+    val homeIsFree = rememberUpdatedState(homeAtRest && !homeCovered)
+    // One lambda for good: a new one in its static local would recompose every page.
+    val clockMotionAllowed = remember { { homeIsFree.value } }
     val atRestWhenPressed = remember(homeButtonPresses) { homeAtRest }
     val handledHomeButton = remember { intArrayOf(homeButtonPresses) }
     LaunchedEffect(homeButtonPresses) {
@@ -1208,7 +1211,10 @@ fun HomeScreen(
                             canStartDrag = { !dragState.isHeld && resizeWidgetId == null },
                             onHeld = { held -> dragState.holdWidget(held) },
                         )
-                        CompositionLocalProvider(LocalBuiltinWidgetSnapshots provides builtinSnapshots) {
+                        CompositionLocalProvider(
+                            LocalBuiltinWidgetSnapshots provides builtinSnapshots,
+                            LocalClockMotionAllowed provides clockMotionAllowed,
+                        ) {
                             HomePage(
                                 page = page,
                                 home = home,
