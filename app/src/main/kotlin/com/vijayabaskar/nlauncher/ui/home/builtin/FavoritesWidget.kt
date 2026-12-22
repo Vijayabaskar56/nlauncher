@@ -17,7 +17,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -30,9 +29,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.LauncherResult
 import com.vijayabaskar.nlauncher.ui.ResultIcon
 import com.vijayabaskar.nlauncher.ui.RowIcons
+import com.vijayabaskar.nlauncher.ui.components.V2FocusRing
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 
@@ -44,7 +45,8 @@ private val MinBareWidth = 48.dp
 private val LabelledItemHeight = 74.dp
 private val BareItemHeight = 52.dp
 private val MaxIconSize = 48.dp
-private val LabelGap = 4.dp
+private val LabelGap = V2Spacing.suggestedGap
+private val TallPadding = 10.dp
 
 /**
  * The user's favourites, any kind of result, in the order the tag manager keeps. The span sets
@@ -81,11 +83,13 @@ internal fun FavoritesWidgetContent(
             title = stringResource(R.string.builtin_favorites_empty),
             hint = stringResource(R.string.builtin_favorites_empty_hint),
             modifier = modifier,
+            narrowTitle = stringResource(R.string.builtin_favorites_empty_short),
         )
         return
     }
     BoxWithConstraints(modifier = modifier) {
-        val padding = if (maxHeight < CompactHeight) 6.dp else 10.dp
+        // Less than the other widgets' padding: each icon already stands clear of its own cell's edge.
+        val padding = if (maxHeight < CompactHeight) V2Spacing.stackGap else TallPadding
         val innerWidth = maxWidth - padding * 2
         val innerHeight = maxHeight - padding * 2
         val labelledRows = (innerHeight / LabelledItemHeight).toInt()
@@ -127,8 +131,11 @@ private fun FavoriteItem(
         modifier = modifier
             .fillMaxSize()
             .v2PressScale()
-            .clip(LauncherTheme.shapes.row)
-            .clickable(role = Role.Button) { onLaunch(result) }
+            .clickable(
+                interactionSource = null,
+                indication = V2FocusRing(LauncherTheme.shapes.row),
+                role = Role.Button,
+            ) { onLaunch(result) }
             .clearAndSetSemantics {
                 contentDescription = result.title
                 role = Role.Button
