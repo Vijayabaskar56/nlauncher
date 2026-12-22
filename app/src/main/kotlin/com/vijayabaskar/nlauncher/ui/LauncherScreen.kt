@@ -608,7 +608,7 @@ private fun BrowseList(
             key = { index -> entries[index].key },
             contentType = { index ->
                 when (entries[index]) {
-                    is BrowseEntry.Label, is BrowseEntry.TagLabel -> 0
+                    is BrowseEntry.Label -> 0
                     is BrowseEntry.Row, is BrowseEntry.TagRow -> 1
                     is BrowseEntry.Suggested -> 2
                     BrowseEntry.TagChips -> 3
@@ -622,7 +622,6 @@ private fun BrowseList(
             when (val entry = entries[index]) {
                 is BrowseEntry.Label -> BrowseSectionLabel(entry.kind)
                 BrowseEntry.TagChips -> TagChipsRow(tags = tags, selected = shownTag, onSelect = onSelectTag, onManageTags = onManageTags)
-                is BrowseEntry.TagLabel -> V2SectionLabelRow(title = entry.tag, modifier = Modifier.fillMaxWidth())
                 is BrowseEntry.TagEmpty -> Text(
                     text = stringResource(R.string.launcher_tag_empty),
                     style = LauncherTheme.typography.subtitle,
