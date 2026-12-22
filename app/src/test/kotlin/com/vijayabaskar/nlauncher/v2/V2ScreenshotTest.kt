@@ -72,6 +72,16 @@ class V2ScreenshotTest {
     }
 
     @Test
+    fun productionHomeBadges() {
+        V2Screenshot.capture(rule = composeRule, screen = "home-badges-prod") { ProductionHomeBadgesFixture() }
+    }
+
+    @Test
+    fun productionHomeBadgesLightWallpaper() {
+        V2Screenshot.capture(rule = composeRule, screen = "home-badges-prod", lightWallpaper = true) { ProductionHomeBadgesFixture() }
+    }
+
+    @Test
     fun productionHomeEdit() {
         V2Screenshot.capture(
             rule = composeRule,

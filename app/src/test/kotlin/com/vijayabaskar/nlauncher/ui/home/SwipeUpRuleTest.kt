@@ -37,6 +37,13 @@ class SwipeUpRuleTest {
     }
 
     @Test
+    fun theCommitPointIsWhereDistanceAloneCommits() {
+        assertFalse(SwipeUpRule.isPastCommitPoint(134f, 900f))
+        assertTrue(SwipeUpRule.isPastCommitPoint(135f, 900f))
+        assertFalse("no height yet", SwipeUpRule.isPastCommitPoint(100f, 0f))
+    }
+
+    @Test
     fun commitsOnAHighUpwardVelocityBelowTheDistanceThreshold() {
         assertTrue(SwipeUpRule.shouldCommit(100f, 900f, 1200f, 1000f))
         assertFalse(SwipeUpRule.shouldCommit(100f, 900f, 900f, 1000f))

@@ -1,38 +1,61 @@
 package com.vijayabaskar.nlauncher.ui.home
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2FocusRing
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.roundToInt
 
 /** How far a folder's rounded corner sits in from its bounding square, where its badge centres. */
 private val FolderCornerInset = 6.dp
@@ -142,6 +165,60 @@ internal fun V2RemoveBadge(
             V2Icon(V2Glyphs.Remove, V2Spacing.iconSmall, colors.onInverse)
         }
     }
+}
+
+/**
+ * Home's page dots, in the wallpaper's ink. They take [position], a page and the share of the next one
+ * the finger has pulled in, so the wide dot slides over with the page; the kit's `V2PageDots` only
+ * knows whole pages. [position] is read while drawing, so a frame of a swipe only redraws. A
+ * dot whose page was added or removed fades and makes its room; one page alone shows none.
+ */
+@Composable
+internal fun HomePageDots(count: Int, position: () -> Float, label: String, modifier: Modifier = Modifier) {
+    val shown = animateFloatAsState(
+        targetValue = count.toFloat(),
+        animationSpec = if (rememberAnimationsDisabled()) snap() else tween(V2Motion.indicatorMs, easing = V2Motion.smallStateEasing),
+        label = "pageDots",
+    )
+    val leaving by remember { derivedStateOf { shown.value > 1f } }
+    if (count <= 1 && !leaving) return
+    val active = LauncherTheme.homeInk.ink
+    val inactive = LauncherTheme.homeInk.pageDotOff
+    Spacer(
+        modifier = modifier
+            .testTag("home_page_dots")
+            .semantics {
+                contentDescription = label
+                liveRegion = LiveRegionMode.Polite
+            }
+            .layout { measurable, _ ->
+                val dots = shown.value
+                val width = V2Spacing.pageActiveDotWidth.toPx() +
+                    (dots - 1f) * (V2Spacing.pageDotSize + V2Spacing.pageDotGap).toPx()
+                val placeable = measurable.measure(Constraints.fixed(width.roundToInt(), V2Spacing.pageDotSize.roundToPx()))
+                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+            }
+            .drawBehind {
+                val dots = shown.value
+                val at = position()
+                val dot = V2Spacing.pageDotSize.toPx()
+                var start = 0f
+                for (index in 0 until ceil(dots).toInt()) {
+                    val presence = (dots - index).coerceIn(0f, 1f)
+                    // Whole for the current page, shared by two while the finger is between them.
+                    val fraction = (1f - abs(at - index)).coerceIn(0f, 1f)
+                    val width = (dot + (V2Spacing.pageActiveDotWidth.toPx() - dot) * fraction) * presence
+                    val color = lerp(inactive, active, fraction)
+                    drawRoundRect(
+                        color = color.copy(alpha = color.alpha * presence * (dots - 1f).coerceIn(0f, 1f)),
+                        topLeft = Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - start - width else start, 0f),
+                        size = Size(width, dot),
+                        cornerRadius = CornerRadius(dot / 2f),
+                    )
+                    start += width + V2Spacing.pageDotGap.toPx() * presence
+                }
+            },
+    )
 }
 
 /** The white 1.5 dp frame around the selected tile in edit mode. */

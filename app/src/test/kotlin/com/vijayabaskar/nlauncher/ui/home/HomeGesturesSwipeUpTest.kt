@@ -2,7 +2,11 @@ package com.vijayabaskar.nlauncher.ui.home
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -31,23 +35,54 @@ class HomeGesturesSwipeUpTest {
     private var gestures = 0
     private var follows = mutableListOf<Float>()
     private var releases = mutableListOf<Boolean>()
+    private val haptics = mutableListOf<HapticFeedbackType>()
 
     private fun show() {
-        rule.setContent {
-            Box(
-                Modifier
-                    .size(412.dp, 800.dp)
-                    .testTag("page")
-                    .homePageGestures(
-                        gestures = mapOf(HomeGesture.SwipeUp to GestureAction.OpenSearch),
-                        pxPerDp = 1f,
-                        accessibilityActions = emptyList(),
-                        onGesture = { _, _ -> gestures++ },
-                        onSwipeUpFollow = { progress -> follows += progress },
-                        onSwipeUpRelease = { commit -> releases += commit },
-                    ),
-            )
+        val feedback = object : HapticFeedback {
+            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                haptics += hapticFeedbackType
+            }
         }
+        rule.setContent {
+            CompositionLocalProvider(LocalHapticFeedback provides feedback) {
+                Box(
+                    Modifier
+                        .size(412.dp, 800.dp)
+                        .testTag("page")
+                        .homePageGestures(
+                            gestures = mapOf(HomeGesture.SwipeUp to GestureAction.OpenSearch),
+                            pxPerDp = 1f,
+                            accessibilityActions = emptyList(),
+                            onGesture = { _, _ -> gestures++ },
+                            onSwipeUpFollow = { progress -> follows += progress },
+                            onSwipeUpRelease = { commit -> releases += commit },
+                        ),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun goingPastTheHeightThatOpensSearchAnswersOnceEachTime() {
+        show()
+        val page = rule.onNodeWithTag("page")
+        page.performTouchInput {
+            down(Offset(width / 2f, 700f))
+            repeat(6) { moveBy(Offset(0f, -15f), delayMillis = 50) }
+        }
+        rule.waitForIdle()
+        assertEquals("not far enough yet", emptyList<HapticFeedbackType>(), haptics)
+        page.performTouchInput { repeat(6) { moveBy(Offset(0f, -20f), delayMillis = 50) } }
+        rule.waitForIdle()
+        assertEquals(listOf(HapticFeedbackType.GestureThresholdActivate), haptics)
+        page.performTouchInput { repeat(6) { moveBy(Offset(0f, 20f), delayMillis = 50) } }
+        page.performTouchInput { repeat(6) { moveBy(Offset(0f, -20f), delayMillis = 50) } }
+        rule.waitForIdle()
+        assertEquals("back under it, then past it again", 2, haptics.size)
+        page.performTouchInput { up() }
+        rule.waitForIdle()
+        assertEquals(listOf(true), releases)
+        assertEquals("letting go adds nothing", 2, haptics.size)
     }
 
     @Test

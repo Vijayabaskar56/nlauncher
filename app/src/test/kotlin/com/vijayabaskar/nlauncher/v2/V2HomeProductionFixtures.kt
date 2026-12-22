@@ -273,6 +273,7 @@ internal fun ProductionHome(
     onHomeChanged: ((HomeSettings) -> Unit)? = null,
     notices: HomeNotices? = null,
     extraTiles: List<HomeTile> = emptyList(),
+    badgeCount: (InstalledApp) -> Int = { 0 },
 ) {
     var home by remember(widgets, layout, clockFace) {
         mutableStateOf(productionHome(widgets, layout, extraTiles).copy(clockFace = clockFace))
@@ -287,7 +288,7 @@ internal fun ProductionHome(
             hiddenApps = emptySet(),
             icons = icons,
             iconStyleKey = "production-$glyph",
-            badgeCount = { 0 },
+            badgeCount = badgeCount,
             initialPage = 0,
             resets = 0,
             resetToFirstPage = false,
@@ -314,6 +315,13 @@ internal fun ProductionHome(
             modifier = Modifier.fillMaxSize(),
         )
     }
+}
+
+/** The shipped Home with badges of one digit, of the last one and of more, on the page, a folder and the dock. */
+@Composable
+fun ProductionHomeBadgesFixture() {
+    val counts = mapOf("Chrome" to 3, "Files" to 9, "Messages" to 120, "Maps" to 1)
+    ProductionHome(badgeCount = { app -> counts[app.label] ?: 0 })
 }
 
 /** The shipped Home just after a shortcut was pinned: "Added to Home" in the Undo pill's place. */

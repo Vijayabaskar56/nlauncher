@@ -431,8 +431,12 @@ internal object SwipeUpRule {
         minVelocityPxPerSec: Float,
     ): Boolean {
         if (heightPx <= 0f) return false
-        return upwardPx >= heightPx * CommitFraction || upwardVelocityPxPerSec >= minVelocityPxPerSec
+        return isPastCommitPoint(upwardPx, heightPx) || upwardVelocityPxPerSec >= minVelocityPxPerSec
     }
+
+    /** Whether [upwardPx] of travel is enough on its own, however slowly the finger lets go. */
+    fun isPastCommitPoint(upwardPx: Float, heightPx: Float): Boolean =
+        heightPx > 0f && upwardPx >= heightPx * CommitFraction
 }
 
 /** Android 9, the first version that lets an accessibility service lock the screen. */

@@ -9,7 +9,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
@@ -33,6 +32,8 @@ import androidx.compose.ui.semantics.semantics
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.GestureAction
 import com.vijayabaskar.nlauncher.settings.HomeGesture
+import com.vijayabaskar.nlauncher.ui.components.V2HapticType
+import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
 
 /**
  * Reports the home page gestures: swipes, two-finger swipes and pinches anywhere on the page
@@ -181,6 +182,7 @@ private class HomePageGesturesNode(
                     allowed = { allowed() },
                     onGesture = { gesture, anchor -> fire(gesture, anchor) },
                     onFollow = { progress -> onSwipeUpFollow?.invoke(progress) },
+                    onCommitPoint = { currentValueOf(LocalHapticFeedback).performV2Haptic(V2HapticType.Threshold) },
                     onRelease = { commit -> onSwipeUpRelease?.invoke(commit) },
                 )
             })
@@ -208,11 +210,9 @@ private class HomePageGesturesNode(
 
     private fun fire(gesture: HomeGesture, anchor: Offset?) {
         when (gesture) {
-            HomeGesture.LongPress ->
-                currentValueOf(LocalHapticFeedback).performHapticFeedback(HapticFeedbackType.LongPress)
+            HomeGesture.LongPress -> currentValueOf(LocalHapticFeedback).performV2Haptic(V2HapticType.Lift)
             HomeGesture.DoubleTap, HomeGesture.HomeButton -> Unit
-            else ->
-                currentValueOf(LocalHapticFeedback).performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+            else -> currentValueOf(LocalHapticFeedback).performV2Haptic(V2HapticType.Threshold)
         }
         onGesture(gesture, anchor)
     }
@@ -231,6 +231,7 @@ private suspend fun PointerInputScope.detectPageSwipes(
     allowed: () -> Boolean,
     onGesture: (HomeGesture, anchor: Offset?) -> Unit,
     onFollow: (Float) -> Unit,
+    onCommitPoint: () -> Unit,
     onRelease: (Boolean) -> Unit,
 ) {
     awaitEachGesture {
@@ -244,13 +245,14 @@ private suspend fun PointerInputScope.detectPageSwipes(
             heightPx = heightPx,
             pagerRoom = pagerRoom,
         )
-        awaitPageSwipe(recognizer, heightPx, allowed, onGesture, onFollow, onRelease)
+        awaitPageSwipe(recognizer, heightPx, allowed, onGesture, onFollow, onCommitPoint, onRelease)
     }
 }
 
 /**
  * Feeds one touch to [recognizer] and does what each step asks. The anchor of a fired gesture is
- * where the first finger went down.
+ * where the first finger went down. [onCommitPoint] is told each time a followed swipe goes past the
+ * height where letting go opens its target.
  */
 private suspend fun AwaitPointerEventScope.awaitPageSwipe(
     recognizer: HomeGestureRecognizer,
@@ -258,8 +260,10 @@ private suspend fun AwaitPointerEventScope.awaitPageSwipe(
     allowed: () -> Boolean,
     onGesture: (HomeGesture, anchor: Offset?) -> Unit,
     onFollow: (Float) -> Unit,
+    onCommitPoint: () -> Unit,
     onRelease: (Boolean) -> Unit,
 ) {
+    var pastCommitPoint = false
     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
     recognizer.down(down.id.value, down.position.x, down.position.y, down.uptimeMillis)
     try {
@@ -294,6 +298,9 @@ private suspend fun AwaitPointerEventScope.awaitPageSwipe(
                     }
                     is GestureStep.Follow -> {
                         owned = true
+                        val past = SwipeUpRule.isPastCommitPoint(step.upwardPx, heightPx)
+                        if (past && !pastCommitPoint) onCommitPoint()
+                        pastCommitPoint = past
                         onFollow(SwipeUpRule.progress(step.upwardPx, heightPx))
                     }
                     is GestureStep.EndFollow -> {

@@ -62,7 +62,6 @@ import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowAction
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowMenuOverlay
-import com.vijayabaskar.nlauncher.ui.components.V2PageDots
 import com.vijayabaskar.nlauncher.ui.components.V2Scrim
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.V2HapticType
@@ -1744,17 +1743,12 @@ private fun HomePageIndicator(
     pageCount: Int,
     modifier: Modifier = Modifier,
 ) {
-    if (pageCount <= 1) return
-    val current = pagerState.currentPage
     // The dots row only wraps its dots; the band centres it instead of leaving it at the start.
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        V2PageDots(
+        HomePageDots(
             count = pageCount,
-            activeIndex = current,
-            modifier = Modifier.testTag("home_page_dots"),
-            contentDescription = stringResource(R.string.home_page_of, current + 1, pageCount),
-            activeColor = LauncherTheme.homeInk.ink,
-            inactiveColor = LauncherTheme.homeInk.pageDotOff,
+            position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
+            label = stringResource(R.string.home_page_of, pagerState.currentPage + 1, pageCount),
         )
     }
 }

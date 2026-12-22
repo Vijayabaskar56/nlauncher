@@ -1,6 +1,8 @@
 package com.vijayabaskar.nlauncher.ui.home
 
 import android.content.ComponentName
+import android.content.Intent
+import android.os.Looper
 import android.os.UserHandle
 import android.provider.Settings
 import androidx.activity.OnBackPressedDispatcher
@@ -50,6 +52,7 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -75,6 +78,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowSystemClock
@@ -108,6 +112,20 @@ class HomeDragTest {
     private lateinit var back: OnBackPressedDispatcher
     private val owner = object : LifecycleOwner {
         override val lifecycle = LifecycleRegistry(this).apply { currentState = Lifecycle.State.RESUMED }
+    }
+
+    /** How often anything asked whether Home is resumed. */
+    private var lifecycleReads = 0
+    private val countingOwner = object : LifecycleOwner {
+        override val lifecycle = object : Lifecycle() {
+            override fun addObserver(observer: LifecycleObserver) = owner.lifecycle.addObserver(observer)
+            override fun removeObserver(observer: LifecycleObserver) = owner.lifecycle.removeObserver(observer)
+            override val currentState: State
+                get() {
+                    lifecycleReads++
+                    return owner.lifecycle.currentState
+                }
+        }
     }
     private val haptics = mutableListOf<HapticFeedbackType>()
     private val launched = mutableListOf<String>()
@@ -171,7 +189,7 @@ class HomeDragTest {
             NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
                 inputMode = LocalInputModeManager.current
                 back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
-                CompositionLocalProvider(LocalHapticFeedback provides feedback, LocalLifecycleOwner provides owner) {
+                CompositionLocalProvider(LocalHapticFeedback provides feedback, LocalLifecycleOwner provides countingOwner) {
                     Box(Modifier.fillMaxSize().background(wallpaper))
                     if (shown) {
                         HomeScreen(
@@ -1495,6 +1513,87 @@ class HomeDragTest {
         rule.onRoot().performKeyInput { pressKey(Key.Tab) }
         frame()
         assertEquals("it leaves with the focus", 0, countPixels(icon, bright))
+    }
+
+    /**
+     * Whether a minute tick would turn the clock now. The clock asks Home first and the lifecycle only
+     * when Home is free, so a tick that never reaches the lifecycle was refused by Home.
+     */
+    private fun clockMayTurn(): Boolean {
+        lifecycleReads = 0
+        RuntimeEnvironment.getApplication().sendBroadcast(Intent(Intent.ACTION_TIME_TICK))
+        shadowOf(Looper.getMainLooper()).idle()
+        return lifecycleReads > 0
+    }
+
+    /** [homeWithEverything] one row down, under the clock. */
+    private fun showHomeWithClock() {
+        val home = homeWithEverything()
+        showHome(
+            home.copy(
+                showClock = true,
+                tiles = home.tiles.orEmpty().map { tile -> if (tile.page == HomeTile.DOCK_PAGE) tile else tile.copy(y = 1) },
+                widgets = home.widgets.map { widget -> widget.copy(y = 3) },
+            ),
+        )
+        assertTrue("nothing is over Home", clockMayTurn())
+    }
+
+    @Test
+    fun theClockHoldsStillUnderTheHomeMenuAndInEditMode() {
+        showHomeWithClock()
+        press(Offset(boundsOf("Tools").center.x, boundsOf("Widget").center.y))
+        step(700)
+        release()
+        step(600)
+        rule.onNodeWithText("Edit Home").assertExists()
+        assertTrue("under the menu", !clockMayTurn())
+        rule.onNodeWithText("Edit Home").performClick()
+        step(1500)
+        rule.onNodeWithText("Edit Home").assertDoesNotExist()
+        assertTrue("in edit mode", !clockMayTurn())
+        rule.runOnUiThread { back.onBackPressed() }
+        step(1500)
+        assertTrue("free again", clockMayTurn())
+    }
+
+    @Test
+    fun theClockHoldsStillUnderAnItemsPopupAndAResize() {
+        showHomeWithClock()
+        openPopup("Widget")
+        rule.onNodeWithText("Resize").assertExists()
+        assertTrue("under the popup", !clockMayTurn())
+        rule.onNodeWithText("Resize").performClick()
+        step(1500)
+        rule.onNodeWithText("Resize").assertDoesNotExist()
+        rule.onNodeWithTag("home_resize_outline").assertExists()
+        assertTrue("during a resize", !clockMayTurn())
+        rule.runOnUiThread { back.onBackPressed() }
+        step(1500)
+        assertTrue("free again", clockMayTurn())
+    }
+
+    @Test
+    fun theClockHoldsStillUnderAnOpenFolder() {
+        showHomeWithClock()
+        openFolder = "f"
+        step(1500)
+        assertTrue("under the folder", !clockMayTurn())
+        openFolder = null
+        step(1500)
+        assertTrue("free again", clockMayTurn())
+    }
+
+    @Test
+    fun theClockHoldsStillDuringADrag() {
+        showHomeWithClock()
+        press(boundsOf("Chrome").center)
+        firstLiftedFrame()
+        moveTo(boundsOf("Chrome").center + Offset(60f, 60f))
+        assertTrue("while an item is held", !clockMayTurn())
+        release()
+        step(3000)
+        assertTrue("free again", clockMayTurn())
     }
 
     @Test

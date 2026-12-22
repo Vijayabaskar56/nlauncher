@@ -22,6 +22,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.notifications.MAX_BADGE_COUNT
 import com.vijayabaskar.nlauncher.notifications.badgeLabel
@@ -29,14 +30,20 @@ import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
+import kotlinx.coroutines.launch
 
-private val BadgeMinSize = HomeMetrics.indicatorBand
-private val BadgeHorizontalPadding = HomeMetrics.labelGap
+private val BadgeMinSize = 16.dp
+
+/** Narrow enough that one digit leaves the badge a circle; two or more stretch it into a pill. */
+private val BadgeHorizontalPadding = 4.dp
+
+/** The size a new badge pops in from. */
+private const val BadgePopScale = 0.7f
 
 /**
- * The mark on an icon's corner for an app with [count] notifications. Draws nothing for none.
- * Only a badge appearing (0 -> >0) or disappearing (>0 -> 0) animates; count changes within a
- * visible badge swap their digits immediately.
+ * The mark on an icon's corner for an app with [count] notifications. Draws nothing for none. A badge
+ * that arrives while its icon is on screen pops in, and one that goes fades out; one that is already
+ * there when the icon appears is simply drawn, and a changed count swaps its digits at once.
  */
 @Composable
 internal fun IconBadge(count: Int, modifier: Modifier = Modifier) {
@@ -45,10 +52,9 @@ internal fun IconBadge(count: Int, modifier: Modifier = Modifier) {
     val lastCount = remember { intArrayOf(count) }
     if (visible) lastCount[0] = count
     val displayCount = lastCount[0]
-    val label = badgeLabel(displayCount) ?: return
     val disabled = rememberAnimationsDisabled()
-    val alpha = remember { Animatable(if (visible) 0f else 1f) }
-    val scale = remember { Animatable(if (visible) 0.7f else 1f) }
+    val alpha = remember { Animatable(if (visible) 1f else 0f) }
+    val scale = remember { Animatable(if (visible) 1f else BadgePopScale) }
     var rendered by remember { mutableStateOf(visible) }
 
     LaunchedEffect(visible, disabled) {
@@ -58,20 +64,19 @@ internal fun IconBadge(count: Int, modifier: Modifier = Modifier) {
                 alpha.snapTo(1f)
                 scale.snapTo(1f)
             } else {
-                alpha.animateTo(1f, tween(V2Motion.pressDurationMs, easing = V2Motion.EaseOut))
-                scale.animateTo(1f, V2Motion.pressReleaseSpring)
+                launch { alpha.animateTo(1f, tween(V2Motion.pressDurationMs, easing = V2Motion.EaseOut)) }
+                scale.animateTo(1f, V2Motion.menuScaleSpring)
             }
         } else if (rendered) {
-            if (disabled) {
-                alpha.snapTo(0f)
-            } else {
-                alpha.animateTo(0f, tween(V2Motion.pressDurationMs, easing = V2Motion.EaseOut))
-            }
+            if (!disabled) alpha.animateTo(0f, tween(V2Motion.pressDurationMs, easing = V2Motion.EaseOut))
+            alpha.snapTo(0f)
+            scale.snapTo(BadgePopScale)
             rendered = false
         }
     }
 
     if (!rendered) return
+    val label = badgeLabel(displayCount) ?: return
     val spoken = if (displayCount > MAX_BADGE_COUNT) {
         stringResource(R.string.badge_notification_count_many, MAX_BADGE_COUNT)
     } else {
