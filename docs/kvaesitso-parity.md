@@ -996,8 +996,33 @@ Paused at the owner's request after the last four workers finished. The parity w
   "helper could not launch"); the app itself launched and drew Home correctly on the same emulator. The full suite has
   not run yet.
 - Open:
-  - Typing is still over budget at 120 Hz (compiled: 19–29% janky frames).
-  - The currency answer can sit half below the fold when the rates arrive late.
+  - Typing is still over budget at 120 Hz (compiled: 19–29% janky frames). A performance round is under way.
+- Done 2026-12-22, the gaps that fell through the batches:
+  - Search inside an app: Settings → Quick actions → Search in apps lists installed apps with a default-category,
+    exported `ACTION_SEARCH` activity (personal profile; `apps/SearchActivities.kt`). Each added app adds a
+    "Search in <App>" pill that sends `ACTION_SEARCH` + `SearchManager.QUERY` to that package. None by default;
+    they never take Enter. Apps whose search needs a data type (Contacts) or lacks the default category (Chrome)
+    are not offered. The slim emulator has YouTube disabled: `pm enable` it to test, `pm disable-user` after.
+  - Custom intent actions: Settings → Quick actions → Custom actions takes a label, an intent action (VIEW by
+    default), a data address with `{query}` (URL-encoded, `%20` for spaces) and an optional package
+    (`commands/CustomIntentAction.kt`). Validated on save; any scheme but `file:`. Only templates are stored,
+    bad entries are skipped on read, and backups carry them. Pills never take Enter.
+  - Assist intent: long-press Home opens Search with the keyboard up once NLauncher is picked under Default apps →
+    Digital assistant app; it is routed like the Search tile (`system/LaunchIntents.kt`).
+  - Transliteration, automatic: app and shortcut labels in other scripts get Latin spellings through ICU
+    (`Russian-Latin/BGN; Greek-Latin/UNGEGN; Any-Latin; Latin-ASCII`), worked out once per label off the candidate
+    path (`apps/LabelTransliterator.kt`, `search/LatinSpelling.kt`), Android 10 and later. No locale chain: kanji
+    read as pinyin, Hebrew and Arabic as consonants. Contacts and settings pages are not transliterated. A query
+    typed in the first moment after a cold start may miss, before the spellings arrive.
+  - Wallpaper dim: Appearance → Panel → Dim wallpaper, 0–80%, a black layer under Home and Search
+    (`ui/home/WallpaperDim.kt`). Home's ink turns light once the dim makes a light wallpaper read dark
+    (`wallpaperToneFor` with the dim, sRGB blending as Compose draws it).
+  - A late answer or card (currency rates, a Wikipedia article, a site's card) re-anchors the typed list to the
+    field, so it shows whole above the search bar, but only while the list still rests there; a list the user
+    scrolled is left where it is (`TypedQueryList`).
+- Fixed 2026-12-22: Search crashed on any query that listed a contact with no number or email (such as "gp"):
+  the row passed a trailing slot that drew nothing, and the one-node row layout read a child that did not exist.
+  Came in with 2847c18; `ContactRowLayoutTest` covers it.
 - Done 2026-12-22: Search follows the app theme. `NLauncherSearchTheme` keeps the Launcher surface (glass rows over
   the blurred wallpaper) in light or dark. In light mode a near-opaque light veil (`v2-search-veil`) sits over the
   wallpaper so section titles read on any wallpaper; dark mode is unchanged. Themed icons warm up in the matching mode.
