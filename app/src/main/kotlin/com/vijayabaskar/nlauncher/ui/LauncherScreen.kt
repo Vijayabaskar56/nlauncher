@@ -7,6 +7,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -48,12 +49,14 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
@@ -61,6 +64,7 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.hintText
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -350,6 +354,14 @@ fun LauncherScreen(
             emptyList()
         }
     }
+    // While a query lists matches, the browse list stays composed but hidden with what it last
+    // showed, so clearing the field places rows that already exist instead of composing them.
+    val browseShown = listMode == SearchListMode.Browse
+    val keptBrowse = remember { KeptBrowse() }
+    if (browseShown) {
+        keptBrowse.entries = browse
+        keptBrowse.query = query
+    }
     val shownApps = remember(browse) { shownApplications(browse) }
     val railJumps = remember(shownApps) { alphabetJumps(shownApps.map(LauncherResult::title)) }
     val railDescriptions = railJumps.map { jump ->
@@ -411,6 +423,11 @@ fun LauncherScreen(
         filterSheetOpen = true
     }
     val showFilterChips = filterActions != null && query.isNotBlank()
+    val chipsScroll = rememberScrollState()
+    LaunchedEffect(showFilterChips) {
+        // Shown again, the chips start at the first one, as a line composed afresh would.
+        if (!showFilterChips) chipsScroll.scrollTo(0)
+    }
 
     val textLayouts = rememberV2TextLayouts()
     CompositionLocalProvider(LocalV2TextLayouts provides textLayouts) {
@@ -435,17 +452,21 @@ fun LauncherScreen(
         horizontalInset = sideInset,
         railWidth = if (railContent != null) V2Spacing.alphabetRailWidth else 0.dp,
         rail = railContent,
-        aboveField = if (quickActions.isNotEmpty() || showFilterChips) {
+        aboveField = if (quickActions.isNotEmpty() || filterActions != null) {
             {
                 Column {
                     if (quickActions.isNotEmpty()) QuickActionPills(actions = quickActions, enterTarget = highlighted, onLaunch = onLaunchRow, icons = icons)
-                    if (showFilterChips && filterActions != null) {
+                    if (filterActions != null) {
+                        // Kept composed while nothing is typed, so the first letter places the
+                        // chips instead of composing them; hidden, the line takes no height.
                         FilterChipsLine(
                             filters = filters,
                             onlineAvailable = onlineAvailable,
                             onToggle = filterActions.onToggle,
                             onToggleOnline = filterActions.onToggleOnline,
                             onOpenSheet = openFilterSheet,
+                            scroll = chipsScroll,
+                            modifier = Modifier.keptHidden(hidden = !showFilterChips),
                         )
                     }
                 }
@@ -463,32 +484,30 @@ fun LauncherScreen(
                 )
             }
         },
-        lazyContent = if (listMode == SearchListMode.Browse) {
-            {
-                BrowseList(
-                    query = query,
-                    entries = browse,
-                    listState = browseState,
-                    tags = tagShelf.tags,
-                    shownTag = shownTag,
-                    onSelectTag = { tag -> selectedTag = tag },
-                    onManageTags = onManageTags,
-                    icons = icons,
-                    iconStyleKey = iconStyleKey,
-                    badgeCount = badgeCount,
-                    onLaunch = onLaunchRow,
-                    onShowActions = onShowActions,
-                    enter = enter,
-                    gridColumns = columns,
-                    // With tabs the list starts at the top, so a short tab (a locked space) keeps the tabs where the finger was.
-                    anchorTop = profileTabs.isNotEmpty(),
-                    onSelectProfile = { kind -> chosenProfile = kind },
-                    onUnlockProfile = onUnlockProfile,
-                    emptyText = if (filters.isNarrowed) stringResource(R.string.launcher_nothing_filtered) else null,
-                )
-            }
-        } else {
-            {
+        lazyContent = {
+            BrowseList(
+                shown = browseShown,
+                query = keptBrowse.query,
+                entries = keptBrowse.entries,
+                listState = browseState,
+                tags = tagShelf.tags,
+                shownTag = shownTag,
+                onSelectTag = { tag -> selectedTag = tag },
+                onManageTags = onManageTags,
+                icons = icons,
+                iconStyleKey = iconStyleKey,
+                badgeCount = badgeCount,
+                onLaunch = onLaunchRow,
+                onShowActions = onShowActions,
+                enter = enter,
+                gridColumns = columns,
+                // With tabs the list starts at the top, so a short tab (a locked space) keeps the tabs where the finger was.
+                anchorTop = profileTabs.isNotEmpty(),
+                onSelectProfile = { kind -> chosenProfile = kind },
+                onUnlockProfile = onUnlockProfile,
+                emptyText = if (filters.isNarrowed) stringResource(R.string.launcher_nothing_filtered) else null,
+            )
+            if (!browseShown) {
                 TypedQueryList(
                     query = query,
                     builtFor = sectionsQuery ?: query,
@@ -548,6 +567,8 @@ private const val RailNearbyItems = 12
  */
 @Composable
 private fun BrowseList(
+    /** False while a query lists matches: the list stays composed with what it last showed, but is not drawn. */
+    shown: Boolean,
     query: String,
     entries: List<BrowseEntry>,
     listState: LazyListState,
@@ -569,17 +590,21 @@ private fun BrowseList(
     emptyText: String? = null,
 ) {
     val shownQuery = remember { QueryMark() }
-    if (shownQuery.value != query) {
+    if (!shown) {
+        // Shown again later, it starts at the top, as a list composed afresh would.
+        shownQuery.value = null
+    } else if (shownQuery.value != query) {
         listState.requestScrollToItem(0)
         shownQuery.value = query
     }
+    val listModifier = Modifier.keptHidden(hidden = !shown).fillMaxSize()
     if (entries.isEmpty() && emptyText != null) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) { FilteredEmptyLine(emptyText) }
+        Box(modifier = listModifier, contentAlignment = Alignment.BottomStart) { FilteredEmptyLine(emptyText) }
         return
     }
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize(),
+        modifier = listModifier,
         verticalArrangement = if (anchorTop) Arrangement.Top else Arrangement.Bottom,
     ) {
         items(
@@ -814,6 +839,37 @@ private class EntriesMark {
 /** Whether a reversed list sits at its anchor, the field: its first row whole at the bottom, and no finger on it. */
 private fun LazyListState.restsAtField(): Boolean =
     !isScrollInProgress && firstVisibleItemScrollOffset == 0 && shouldKeepScrollAnchor(firstVisibleItemIndex, previousAnchor = 0)
+
+/** The browse list's state while a query lists matches; see [BrowseList]'s `shown`. */
+private class KeptBrowse {
+    var entries: List<BrowseEntry> = emptyList()
+    var query: String = ""
+}
+
+/**
+ * While [hidden], keeps the content composed but neither placed nor drawn, out of semantics and
+ * touch, and measured with the constraints it last had while shown, so the field's chip line or
+ * the rail coming and going does not remeasure it.
+ */
+@Composable
+private fun Modifier.keptHidden(hidden: Boolean): Modifier {
+    val shownConstraints = remember { ConstraintsMark() }
+    return this
+        .then(if (hidden) Modifier.clearAndSetSemantics {} else Modifier)
+        .layout { measurable, constraints ->
+            if (!hidden) shownConstraints.value = constraints
+            val placeable = measurable.measure(if (hidden) shownConstraints.value ?: constraints else constraints)
+            if (hidden) {
+                layout(constraints.minWidth, constraints.minHeight) {}
+            } else {
+                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+            }
+        }
+}
+
+private class ConstraintsMark {
+    var value: Constraints? = null
+}
 
 /** The label over one typed-query section: its name, and for the matches how many there are. */
 @Composable
