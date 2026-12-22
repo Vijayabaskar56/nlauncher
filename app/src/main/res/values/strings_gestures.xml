@@ -50,14 +50,12 @@
     <string name="gesture_action_widget_picker">Add a widget</string>
     <string name="gesture_action_launch_named">Open %1$s</string>
     <string name="gesture_action_needs_android_9">Needs Android 9 or later</string>
-    <string name="gesture_action_needs_access">Needs gesture access in Accessibility settings</string>
+    <string name="gesture_action_needs_access">Needs gesture access</string>
     <string name="gesture_action_choose_app">Choose an app or shortcut</string>
-    <string name="gesture_picker_title">%1$s does</string>
     <string name="gesture_app_picker_title">Open which app</string>
-    <string name="gesture_app_picker_filter">Find an app</string>
     <string name="gesture_app_picker_shortcuts">Shortcuts</string>
     <string name="gesture_app_picker_apps">Apps</string>
-    <string name="gesture_app_picker_empty">Nothing matches</string>
+    <string name="gesture_app_picker_empty">No apps to open</string>
     <string name="gesture_target_missing">the chosen app</string>
     <string name="gesture_shade_unavailable">This phone does not let the launcher open notifications</string>
 
