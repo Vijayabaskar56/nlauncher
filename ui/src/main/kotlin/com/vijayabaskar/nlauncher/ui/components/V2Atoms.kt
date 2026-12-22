@@ -120,25 +120,40 @@ fun V2AiMark(
     }
 }
 
+/**
+ * A page's title in dots: drawn in capitals, read in its own case as a heading. [compact] is every
+ * page but the main Settings one.
+ *
+ * [scan] lights it from left to right once, as its page arrives. Pass true only for a page opened
+ * going forward, never on Back. It is read when the title first appears: a later change neither
+ * starts a scan nor cuts one short, and a title restored with its page does not scan again.
+ */
 @Composable
 fun V2PageTitle(
     title: String,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
     color: Color = LauncherTheme.colors.text,
+    scan: Boolean = false,
+    maxLines: Int = 1,
 ) {
     val typography = LauncherTheme.typography
-    // Drawn in capitals like Nothing's dot titles; read in its own case.
+    val style = if (compact) typography.pageTitleCompact else typography.pageTitle
+    val spokenModifier = modifier.clearAndSetSemantics {
+        heading()
+        text = AnnotatedString(title)
+    }
+    if (remember { scan }) {
+        V2ScanningTitle(title.uppercase(), style, color, maxLines, spokenModifier)
+        return
+    }
     Text(
         text = title.uppercase(),
-        style = if (compact) typography.pageTitleCompact else typography.pageTitle,
+        style = style,
         color = color,
-        maxLines = 1,
+        maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
-        modifier = modifier.clearAndSetSemantics {
-            heading()
-            text = AnnotatedString(title)
-        },
+        modifier = spokenModifier,
     )
 }
 

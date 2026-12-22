@@ -19,24 +19,34 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -45,15 +55,18 @@ import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Radii
 import com.vijayabaskar.nlauncher.theme.V2Spacing
+import kotlin.math.floor
 
-/** The page surface's circular back button: 40 dp white tile with a 17 dp arrow, 48 dp touch target. */
+/** The back arrow's visible size inside its 48 dp touch target. */
+private val BackArrow = 24.dp
+
+/** A page's back button: a plain arrow with no plate, in a 48 dp touch target. */
 @Composable
 fun V2BackButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     contentDescription: String = "",
 ) {
-    val colors = LauncherTheme.colors
     val description = contentDescription.ifEmpty { stringResource(R.string.v2_back) }
     Box(
         modifier = modifier
@@ -62,43 +75,126 @@ fun V2BackButton(
             .v2NamedButton(label = description, onClickAction = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .size(V2Spacing.backButton)
-                .clip(LauncherTheme.shapes.pill)
-                .background(colors.tile, LauncherTheme.shapes.pill),
-            contentAlignment = Alignment.Center,
-        ) {
-            V2Icon(V2Glyphs.ArrowLeft, V2Spacing.backGlyph, colors.text)
-        }
+        V2Icon(V2Glyphs.ArrowLeft, BackArrow, LauncherTheme.colors.text)
     }
 }
 
-/** A settings subpage's header: back button, a 10 dp visual gap, then the serif page title. */
+/**
+ * A page's header: the back arrow, the dot title under it, then [V2Spacing.pageTitleBottomGap]
+ * whatever comes first on the page. With no [onBack] it is a main page: no arrow, a larger title.
+ * [scanTitle] is [V2PageTitle]'s `scan`, for a page opened going forward.
+ */
 @Composable
 fun V2PageHeader(
     title: String,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     backDescription: String = "",
+    scanTitle: Boolean = false,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(modifier = modifier.fillMaxWidth().padding(bottom = V2Spacing.pageTitleBottomGap)) {
         if (onBack != null) {
-            val touchOverhang = (V2Spacing.touchTarget - V2Spacing.backButton) / 2
-            Box(Modifier.height(V2Spacing.touchTarget)) {
-                V2BackButton(
-                    onClick = onBack,
-                    contentDescription = backDescription,
-                    modifier = Modifier.offset(x = -touchOverhang, y = -touchOverhang),
-                )
-            }
+            // The arrow, not its touch target, lines up with the title.
+            val touchOverhang = (V2Spacing.touchTarget - BackArrow) / 2
+            V2BackButton(
+                onClick = onBack,
+                contentDescription = backDescription,
+                modifier = Modifier.offset(x = V2Spacing.pageTitleInset - touchOverhang),
+            )
             Spacer(Modifier.height(V2Spacing.backTitleGap))
         }
         V2PageTitle(
             title = title,
+            compact = onBack != null,
+            scan = scanTitle,
+            maxLines = 2,
             modifier = Modifier.padding(horizontal = V2Spacing.pageTitleInset),
         )
     }
+}
+
+/** One column of the dot face, as a share of its font size: every glyph sits on this grid. */
+private const val DotColumnEm = 0.1f
+
+/**
+ * A page title scanning on: the whole title shows in `dotOff` from the first frame, and [color]
+ * fills it column by column from the left, once. A title restored with its page is already lit.
+ */
+@Composable
+internal fun V2ScanningTitle(
+    drawnTitle: String,
+    style: TextStyle,
+    color: Color,
+    maxLines: Int,
+    modifier: Modifier = Modifier,
+) {
+    val hasScanned = rememberSaveable { mutableStateOf(false) }
+    val disabled = rememberAnimationsDisabled()
+    val lit = remember { Animatable(if (hasScanned.value || disabled) 1f else 0f) }
+    LaunchedEffect(disabled) {
+        hasScanned.value = true
+        if (disabled) {
+            lit.snapTo(1f)
+        } else {
+            lit.animateTo(1f, tween(V2Motion.titleScanMs, V2Motion.titleScanDelayMs, V2Motion.titleScanEasing))
+        }
+    }
+    V2TwoInkText(
+        text = drawnTitle,
+        style = style,
+        ink = color,
+        rest = LauncherTheme.colors.dotOff,
+        maxLines = maxLines,
+        modifier = modifier,
+        inkSpan = {
+            val column = style.fontSize.toPx() * DotColumnEm
+            val end = if (lit.value >= 1f) size.width else floor(size.width * lit.value / column) * column
+            0f..end
+        },
+    )
+}
+
+/**
+ * A text in two inks: [ink] across the span of x positions [inkSpan] returns, [rest] either side of
+ * it. The span is read while drawing, so moving it neither recomposes nor lays the text out again.
+ */
+@Composable
+internal fun V2TwoInkText(
+    text: String,
+    style: TextStyle,
+    ink: Color,
+    rest: Color,
+    inkSpan: DrawScope.() -> ClosedFloatingPointRange<Float>,
+    modifier: Modifier = Modifier,
+    maxLines: Int = 1,
+) {
+    val pass = remember { InkPass() }
+    BasicText(
+        text = text,
+        style = style,
+        // Asked again on each drawContent() below, so one text layout draws in either ink.
+        color = { if (pass.isInked) ink else rest },
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+        modifier = modifier.drawWithContent {
+            val span = inkSpan()
+            val start = span.start.coerceIn(0f, size.width)
+            val end = span.endInclusive.coerceIn(0f, size.width)
+            if (start > 0f || end < size.width) {
+                pass.isInked = false
+                clipRect(left = start, right = end, clipOp = ClipOp.Difference) { this@drawWithContent.drawContent() }
+            }
+            if (end > start) {
+                pass.isInked = true
+                clipRect(left = start, right = end) { this@drawWithContent.drawContent() }
+            }
+        },
+    )
+}
+
+/** Which ink [V2TwoInkText] is drawing now; written and read inside one draw, so it is not state. */
+private class InkPass {
+    var isInked = false
 }
 
 /** The 26 dp gesture area the design boards draw at the bottom of a screen. */
@@ -168,16 +264,7 @@ fun V2AccentRow(
 private fun V2AccentSwatch(color: Color, selected: Boolean) {
     val colors = LauncherTheme.colors
     val shape = LauncherTheme.shapes.pill
-    val disabled = rememberAnimationsDisabled()
-    val selection = remember { Animatable(if (selected) 1f else 0f) }
-    LaunchedEffect(selected, disabled) {
-        val target = if (selected) 1f else 0f
-        if (disabled) {
-            selection.snapTo(target)
-        } else {
-            selection.animateTo(target, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
-        }
-    }
+    val selection = rememberV2StateFraction(selected)
     val density = LocalDensity.current
     val hairlinePx = with(density) { V2Spacing.hairline.toPx() }
     val outlinePx = with(density) { V2Spacing.radioOutline.toPx() }
@@ -220,16 +307,7 @@ fun V2FontTile(
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
     val shape = LauncherTheme.shapes.group
-    val disabled = rememberAnimationsDisabled()
-    val selection = remember { Animatable(if (selected) 1f else 0f) }
-    LaunchedEffect(selected, disabled) {
-        val target = if (selected) 1f else 0f
-        if (disabled) {
-            selection.snapTo(target)
-        } else {
-            selection.animateTo(target, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
-        }
-    }
+    val selection = rememberV2StateFraction(selected)
     val density = LocalDensity.current
     val outlinePx = with(density) { V2Spacing.radioOutline.toPx() }
     Column(
@@ -274,13 +352,14 @@ fun V2FontTile(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(
+        BasicText(
             text = name.uppercase(),
             style = typography.section,
-            color = if (selected) colors.text else colors.text3,
+            // Turns with the outline, in the same draw.
+            color = { lerp(colors.text2, colors.text, selection.value) },
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.clearAndSetSemantics { text = androidx.compose.ui.text.AnnotatedString(name) },
+            modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(name) },
         )
     }
 }
@@ -311,13 +390,13 @@ fun V2HomePreviewCard(
 ) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
-    val cardShape = LauncherTheme.shapes.card
+    val cardShape = LauncherTheme.shapes.group
     Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(cardShape)
             .background(colors.tile, cardShape)
-            .padding(horizontal = V2Spacing.previewPaddingHorizontal, vertical = V2Spacing.previewPaddingVertical),
+            .padding(horizontal = V2Spacing.pageRowPadding, vertical = V2Spacing.pageRowVerticalPadding),
         horizontalArrangement = Arrangement.spacedBy(V2Spacing.previewGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -329,9 +408,9 @@ fun V2HomePreviewCard(
             Text(
                 text = kicker.uppercase(),
                 style = typography.section,
-                color = colors.text3,
+                color = colors.text2,
                 maxLines = 1,
-                modifier = Modifier.clearAndSetSemantics { text = androidx.compose.ui.text.AnnotatedString(kicker) },
+                modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(kicker) },
             )
             Text(
                 text = description,
