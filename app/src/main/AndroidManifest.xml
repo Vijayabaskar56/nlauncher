@@ -17,6 +17,10 @@
         <intent>
             <action android:name="com.gau.go.launcherex.theme" />
         </intent>
+        <!-- Apps with their own search, which Settings → Quick actions can add to search inside. -->
+        <intent>
+            <action android:name="android.intent.action.SEARCH" />
+        </intent>
     </queries>
 
     <!-- Lets the launcher ask the system to uninstall an app; the system still asks the user to confirm. -->

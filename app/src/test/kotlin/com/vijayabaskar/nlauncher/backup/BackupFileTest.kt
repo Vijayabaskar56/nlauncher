@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.backup
 
+import com.vijayabaskar.nlauncher.commands.CustomIntentAction
 import com.vijayabaskar.nlauncher.commands.SearchEngine
 import com.vijayabaskar.nlauncher.settings.AppListOrder
 import com.vijayabaskar.nlauncher.settings.AppOverride
@@ -82,6 +83,10 @@ class BackupFileTest {
         searchEngine = SearchEngine.DuckDuckGo,
         appListOrder = AppListOrder.MostUsed,
         learnFromUsage = false,
+        searchInApps = listOf("com.google.android.youtube"),
+        customIntentActions = listOf(
+            CustomIntentAction(id = "c1", label = "DuckDuckGo", uriTemplate = "https://duckduckgo.com/?q={query}", packageName = "com.duckduckgo.mobile.android"),
+        ),
         home = HomeSettings(
             showClock = false,
             showMedia = false,

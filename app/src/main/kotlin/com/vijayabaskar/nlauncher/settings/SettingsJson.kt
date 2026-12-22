@@ -1,6 +1,9 @@
 package com.vijayabaskar.nlauncher.settings
 
+import com.vijayabaskar.nlauncher.commands.CustomIntentAction
 import com.vijayabaskar.nlauncher.commands.SearchEngine
+import com.vijayabaskar.nlauncher.commands.customActionProblems
+import com.vijayabaskar.nlauncher.commands.isPackageName
 import com.vijayabaskar.nlauncher.homegrid.normalized
 import com.vijayabaskar.nlauncher.search.ResultKey
 import com.vijayabaskar.nlauncher.search.ResultKind
@@ -41,6 +44,8 @@ private const val RESULT_TAGS_KEY = "resultTags"
 private const val FAVORITE_RESULTS_KEY = "favoriteResults"
 private const val HIDDEN_RESULTS_KEY = "hiddenResults"
 private const val QUICK_ACTIONS_KEY = "quickActions"
+private const val SEARCH_IN_APPS_KEY = "searchInApps"
+private const val CUSTOM_INTENT_ACTIONS_KEY = "customIntentActions"
 private const val TAG_LIST_KEY = "tagList"
 private const val SAVED_RESULTS_KEY = "savedResults"
 private const val WIKIPEDIA_URL_KEY = "wikipediaUrl"
@@ -149,6 +154,9 @@ object SettingsJson {
         val quickActions = (root[QUICK_ACTIONS_KEY] as? JsonArray)
             ?.mapNotNull { element -> decodeOrNull(QuickActionEntry.serializer(), element) }
             .orEmpty()
+        val customIntentActions = (root[CUSTOM_INTENT_ACTIONS_KEY] as? JsonArray)
+            ?.mapNotNull { element -> decodeOrNull(CustomIntentAction.serializer(), element) }
+            .orEmpty()
         val tagList = (root[TAG_LIST_KEY] as? JsonArray)
             ?.mapNotNull { element -> decodeOrNull(TagEntry.serializer(), element) }
             .orEmpty()
@@ -178,6 +186,8 @@ object SettingsJson {
             favoriteResults = salvageStrings(root[FAVORITE_RESULTS_KEY]),
             hiddenResults = salvageStrings(root[HIDDEN_RESULTS_KEY]).toSet(),
             quickActions = quickActions,
+            searchInApps = salvageStrings(root[SEARCH_IN_APPS_KEY]),
+            customIntentActions = customIntentActions,
             tagList = tagList,
             savedResults = savedResults,
             wikipediaUrl = root[WIKIPEDIA_URL_KEY]?.let { element -> decodeOrNull(String.serializer(), element) }.orEmpty(),
@@ -280,6 +290,11 @@ fun LauncherSettings.sanitized(): LauncherSettings {
             .filter { engine -> engine.id.isNotBlank() && engine.name.isNotBlank() && WebEngine.TERMS_PLACEHOLDER in engine.urlTemplate }
             .distinctBy { engine -> engine.id },
         quickActions = quickActions.distinctBy { entry -> entry.kind },
+        searchInApps = searchInApps.filter(::isPackageName).distinct(),
+        // An id names one action, and one that could never be offered is not kept.
+        customIntentActions = customIntentActions
+            .filter { action -> action.id.isNotBlank() && customActionProblems(action).isEmpty() }
+            .distinctBy { action -> action.id },
         // A tag is one tag whatever its case, as search treats it.
         tagList = tagList
             .map { entry -> entry.copy(name = entry.name.trim()) }

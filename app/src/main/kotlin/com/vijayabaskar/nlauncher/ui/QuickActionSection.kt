@@ -1,8 +1,12 @@
 package com.vijayabaskar.nlauncher.ui
 
+import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.commands.CustomEngine
+import com.vijayabaskar.nlauncher.commands.CustomIntentAction
 import com.vijayabaskar.nlauncher.commands.QuickActionKind
 import com.vijayabaskar.nlauncher.commands.SearchEngine
+import com.vijayabaskar.nlauncher.commands.SearchableApp
+import com.vijayabaskar.nlauncher.apps.ProfileKind
 import com.vijayabaskar.nlauncher.commands.classifyQuery
 import com.vijayabaskar.nlauncher.commands.quickActionsFor
 import com.vijayabaskar.nlauncher.commands.webSearch
@@ -20,6 +24,9 @@ internal data class QuickActionContext(
     val today: LocalDate,
     val zone: ZoneId,
     val dayFirst: Boolean,
+    /** The apps the user added to search inside that are still installed, in their order. */
+    val searchApps: List<SearchableApp> = emptyList(),
+    val customActions: List<CustomIntentAction> = emptyList(),
 )
 
 /**
@@ -31,7 +38,7 @@ internal fun quickActionSection(query: String, context: QuickActionContext): Res
     if (context.order.isEmpty()) return null
     val kind = classifyQuery(query, context.today, context.dayFirst) ?: return null
     val search = webSearch(query, context.engine, context.customEngines)
-    val offered = quickActionsFor(query, kind, context.order, search, context.zone)
+    val offered = quickActionsFor(query, kind, context.order, search, context.zone, context.searchApps, context.customActions)
     if (offered.isEmpty()) return null
     return ResultSection(
         ResultSectionKind.QuickActions,
@@ -50,3 +57,13 @@ internal fun LauncherSettings.offeredQuickActionKinds(): List<QuickActionKind> =
 /** The user's switched-on web engines, as the web search reads them. */
 internal fun LauncherSettings.customSearchEngines(): List<CustomEngine> =
     webEngines.filter { engine -> engine.enabled }.map { engine -> CustomEngine(engine.name, engine.urlTemplate, engine.prefix) }
+
+/**
+ * The apps these settings search inside, named as the app list names them, in the user's order.
+ * An app no longer installed in the personal profile is left out until it comes back.
+ */
+internal fun LauncherSettings.searchableApps(installed: List<InstalledApp>): List<SearchableApp> {
+    if (searchInApps.isEmpty()) return emptyList()
+    val byPackage = installed.filter { app -> app.profile == ProfileKind.Personal }.associateBy { app -> app.component.packageName }
+    return searchInApps.mapNotNull { packageName -> byPackage[packageName]?.let { app -> SearchableApp(packageName, app.label) } }
+}

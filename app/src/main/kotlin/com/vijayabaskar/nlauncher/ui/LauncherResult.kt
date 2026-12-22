@@ -200,12 +200,15 @@ data class QuickActionResult(
     /** Whether Enter may run it from the quick actions section; only the first action of a plain number, address, time, span or place. */
     val takesEnter: Boolean = false,
 ) : ProviderResult {
-    /** One key per kind, not per query, so the row stays the same row while the user types. */
-    override val key: ResultKey get() = ResultKey(ResultKind.QuickAction, action.kind.name)
+    /** One key per kind (per app or custom action for those), not per query, so the row stays the same row while the user types. */
+    override val key: ResultKey get() = ResultKey(ResultKind.QuickAction, action.identity)
     override val title: String get() = display
     override val subtitle: String? get() = null
     override val titleHighlights: List<IntRange> get() = emptyList()
     override val remembersPick: Boolean get() = false
+
+    /** A search inside an app shows that app's icon. */
+    override val hasImage: Boolean get() = action is QuickAction.SearchInApp
     override fun highlighted(highlights: List<IntRange>) = this
 }
 

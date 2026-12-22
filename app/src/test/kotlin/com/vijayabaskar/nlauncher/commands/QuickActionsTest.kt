@@ -140,6 +140,110 @@ class QuickActionsTest {
         }
     }
 
+    // Searching inside an app, and the user's own intents.
+
+    private val youTube = SearchableApp(packageName = "com.google.android.youtube", label = "YouTube")
+    private val play = SearchableApp(packageName = "com.android.vending", label = "Play Store")
+    private val ddg = CustomIntentAction(id = "d", label = "DuckDuckGo", uriTemplate = "https://duckduckgo.com/?q={query}")
+    private val maps = CustomIntentAction(id = "m", label = "Maps", uriTemplate = "geo:0,0?q={query}", packageName = "com.google.android.apps.maps")
+
+    private fun offeredWith(
+        query: String,
+        order: List<QuickActionKind> = defaultQuickActionOrder,
+        apps: List<SearchableApp> = listOf(youTube, play),
+        custom: List<CustomIntentAction> = listOf(ddg, maps),
+    ): List<OfferedQuickAction> {
+        val kind = classifyQuery(query, today) ?: return emptyList()
+        return quickActionsFor(query, kind, order, webSearch(query), ZoneOffset.UTC, apps, custom)
+    }
+
+    @Test
+    fun everyAddedAppOffersASearchInItsOwnOrder() {
+        val searches = offeredWith("lofi beats").map(OfferedQuickAction::action).filterIsInstance<QuickAction.SearchInApp>()
+
+        assertEquals(
+            listOf(
+                QuickAction.SearchInApp(packageName = "com.google.android.youtube", appLabel = "YouTube", query = "lofi beats"),
+                QuickAction.SearchInApp(packageName = "com.android.vending", appLabel = "Play Store", query = "lofi beats"),
+            ),
+            searches,
+        )
+    }
+
+    @Test
+    fun appSearchesAndCustomActionsShowForEveryKindOfQuery() {
+        listOf("lofi beats", "5550142", "7am", "example.com", "maya@example.com").forEach { query ->
+            val kinds = offeredWith(query).map { offer -> offer.action.kind }
+            assertEquals(query, 2, kinds.count { kind -> kind == QuickActionKind.SearchInApp })
+            assertEquals(query, 2, kinds.count { kind -> kind == QuickActionKind.CustomIntent })
+        }
+    }
+
+    @Test
+    fun nothingIsAddedByDefault() {
+        assertTrue(offeredWith("lofi beats", apps = emptyList(), custom = emptyList()).none { offer -> offer.action is QuickAction.SearchInApp || offer.action is QuickAction.CustomIntent })
+    }
+
+    @Test
+    fun customActionsFillTheirTemplatesInTheUsersOrder() {
+        val custom = offeredWith("red panda").map(OfferedQuickAction::action).filterIsInstance<QuickAction.CustomIntent>()
+
+        assertEquals(listOf("https://duckduckgo.com/?q=red%20panda", "geo:0,0?q=red%20panda"), custom.map(QuickAction.CustomIntent::uri))
+        assertEquals(listOf(null, "com.google.android.apps.maps"), custom.map(QuickAction.CustomIntent::packageName))
+    }
+
+    @Test
+    fun anInvalidCustomActionIsSkipped() {
+        val broken = ddg.copy(id = "x", uriTemplate = "no placeholder")
+
+        assertEquals(1, offeredWith("cats", custom = listOf(broken, maps)).count { offer -> offer.action is QuickAction.CustomIntent })
+    }
+
+    @Test
+    fun theNewKindsSitAfterTheWebSearchByDefault() {
+        val kinds = offeredWith("lofi beats").map { offer -> offer.action.kind }.distinct()
+
+        assertEquals(
+            listOf(
+                QuickActionKind.ScheduleEvent,
+                QuickActionKind.SearchWeb,
+                QuickActionKind.SearchInApp,
+                QuickActionKind.CustomIntent,
+                QuickActionKind.ShowOnMap,
+                QuickActionKind.Share,
+            ),
+            kinds,
+        )
+    }
+
+    @Test
+    fun aGroupSwitchedOffOffersNoneOfItsRows() {
+        val order = defaultQuickActionOrder - QuickActionKind.SearchInApp
+
+        assertTrue(offeredWith("lofi beats", order).none { offer -> offer.action.kind == QuickActionKind.SearchInApp })
+    }
+
+    @Test
+    fun appSearchesAndCustomActionsNeverTakeEnter() {
+        val first = listOf(QuickActionKind.SearchInApp, QuickActionKind.CustomIntent)
+        val order = first + (defaultQuickActionOrder - first.toSet())
+
+        val offers = offeredWith("5550142", order)
+
+        assertTrue(offers.filter { offer -> offer.action.kind in first }.none(OfferedQuickAction::takesEnter))
+        // Enter still calls a typed number, even with the app searches moved ahead of Call.
+        assertEquals(listOf(QuickActionKind.Call), offers.filter(OfferedQuickAction::takesEnter).map { offer -> offer.action.kind })
+    }
+
+    @Test
+    fun eachRowHasItsOwnIdentityThatNeverHoldsTheQuery() {
+        val offers = offeredWith("secret words")
+        val identities = offers.map { offer -> offer.action.identity }
+
+        assertEquals(identities.size, identities.distinct().size)
+        assertTrue(identities.none { identity -> "secret" in identity })
+    }
+
     private companion object {
         const val DAY_MS = 86_400_000L
     }

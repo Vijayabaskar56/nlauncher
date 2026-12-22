@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.settings
 
+import com.vijayabaskar.nlauncher.commands.CustomIntentAction
 import com.vijayabaskar.nlauncher.commands.QuickActionKind
 import com.vijayabaskar.nlauncher.commands.defaultQuickActionOrder
 import com.vijayabaskar.nlauncher.commands.SearchEngine
@@ -54,6 +55,10 @@ data class LauncherSettings(
     val hiddenResults: Set<String> = emptySet(),
     /** The user's order and switches for quick actions. Read through [effectiveQuickActions]. */
     val quickActions: List<QuickActionEntry> = emptyList(),
+    /** Packages whose own search a typed query offers as quick actions, in the user's order. None by default. */
+    val searchInApps: List<String> = emptyList(),
+    /** The user's own intents offered as quick actions, in their order. Templates only, never a query. */
+    val customIntentActions: List<CustomIntentAction> = emptyList(),
     /** The user's tags in their order, with which are pinned as chips. Tags only on items are added on read; see `ui/tags/TagRules.kt`. */
     val tagList: List<TagEntry> = emptyList(),
     /** How each tagged, starred or hidden result looked, keyed by `ResultKey.serialized`; entries nothing marks are dropped on write. */

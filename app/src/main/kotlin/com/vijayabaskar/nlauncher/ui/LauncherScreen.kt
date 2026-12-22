@@ -73,6 +73,7 @@ import com.vijayabaskar.nlauncher.commands.Command
 import com.vijayabaskar.nlauncher.commands.Conversion
 import com.vijayabaskar.nlauncher.commands.CurrencyConversion
 import com.vijayabaskar.nlauncher.commands.OpenLink
+import com.vijayabaskar.nlauncher.commands.QuickAction
 import com.vijayabaskar.nlauncher.search.ResultFilter
 import com.vijayabaskar.nlauncher.search.SearchFilters
 import com.vijayabaskar.nlauncher.settings.AllAppsLayout
@@ -437,7 +438,7 @@ fun LauncherScreen(
         aboveField = if (quickActions.isNotEmpty() || showFilterChips) {
             {
                 Column {
-                    if (quickActions.isNotEmpty()) QuickActionPills(actions = quickActions, enterTarget = highlighted, onLaunch = onLaunchRow)
+                    if (quickActions.isNotEmpty()) QuickActionPills(actions = quickActions, enterTarget = highlighted, onLaunch = onLaunchRow, icons = icons)
                     if (showFilterChips && filterActions != null) {
                         FilterChipsLine(
                             filters = filters,
@@ -904,7 +905,7 @@ internal fun ProductionResultRow(
 ) {
     val actionsLabel = stringResource(R.string.launcher_show_actions)
     val openLabel = stringResource(launchVerb(result))
-    val kind = stringResource(kindLabel(result))
+    val kind = if (result is QuickActionResult) quickActionTitle(result.action) else stringResource(kindLabel(result))
     val dragGuard = remember { DragSlopGuard() }
     val liftState = rememberV2LiftState()
     val pressState = rememberV2PressState()
@@ -1106,10 +1107,6 @@ private fun launchDescription(result: LauncherResult): String = when (result) {
 }
 
 @Composable
-private fun quickActionDescription(result: QuickActionResult): String =
-    stringResource(R.string.quick_action_description, stringResource(quickActionLabel(result.action.kind)), result.display)
-
-@Composable
 private fun commandLaunchDescription(result: LauncherResult): String = when (val command = (result as? CommandResult)?.command) {
     is Calculation, is Conversion, is CurrencyConversion -> stringResource(R.string.launcher_copy_answer, result.title)
     is WebSearch -> stringResource(R.string.launcher_search_web_for, command.engineName, command.terms)
@@ -1120,7 +1117,7 @@ private fun commandLaunchDescription(result: LauncherResult): String = when (val
 private fun enterActionLabel(result: LauncherResult?): String? {
     if (result == null) return null
     // The verb alone: the pill row shows the action, and a long number or address would crowd out the typed text.
-    if (result is QuickActionResult) return stringResource(quickActionLabel(result.action.kind))
+    if (result is QuickActionResult) return quickActionTitle(result.action)
     return when (val command = (result as? CommandResult)?.command) {
         is Calculation, is Conversion, is CurrencyConversion -> stringResource(R.string.action_copy)
         is WebSearch -> stringResource(R.string.launcher_search_web)
@@ -1153,7 +1150,11 @@ private fun kindLabel(result: LauncherResult): Int = when (result) {
 }
 
 internal fun launchVerb(result: LauncherResult): Int = when (result) {
-    is QuickActionResult -> quickActionLabel(result.action.kind)
+    is QuickActionResult -> when (result.action) {
+        // The row already names the app or the user's action; the verb is the plain one.
+        is QuickAction.SearchInApp, is QuickAction.CustomIntent -> R.string.launcher_open
+        else -> quickActionLabel(result.action.kind)
+    }
     is AccessResult -> R.string.access_allow
     else -> when ((result as? CommandResult)?.command) {
         is Calculation, is Conversion, is CurrencyConversion -> R.string.launcher_copy

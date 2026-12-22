@@ -1,8 +1,10 @@
 package com.vijayabaskar.nlauncher.settings
 
+import com.vijayabaskar.nlauncher.commands.CustomIntentAction
 import com.vijayabaskar.nlauncher.commands.QuickActionKind
 
-// The edits the Quick actions page makes to the quick-action list and the user's web engines.
+// The edits the Quick actions page makes to the quick-action list, the apps to search in, the
+// user's custom actions and their web engines.
 // Plain Kotlin, so the list rules run in JVM unit tests.
 
 /**
@@ -27,6 +29,31 @@ fun LauncherSettings.withoutWebEngine(id: String): LauncherSettings = copy(webEn
 /** The engine with [id] moved [by] places (negative moves it up); a move past either end changes nothing. */
 fun LauncherSettings.withWebEngineMoved(id: String, by: Int): LauncherSettings =
     copy(webEngines = webEngines.movedBy(by) { engine -> engine.id == id })
+
+/** [packageName] added last to the apps a query searches in; an app already there stays where it is. */
+fun LauncherSettings.withSearchAppAdded(packageName: String): LauncherSettings =
+    if (packageName in searchInApps) this else copy(searchInApps = searchInApps + packageName)
+
+fun LauncherSettings.withoutSearchApp(packageName: String): LauncherSettings = copy(searchInApps = searchInApps - packageName)
+
+/** The app [packageName] moved [by] places (negative moves it up); a move past either end changes nothing. */
+fun LauncherSettings.withSearchAppMoved(packageName: String, by: Int): LauncherSettings =
+    copy(searchInApps = searchInApps.movedBy(by) { name -> name == packageName })
+
+/** [action] saved: in place of the custom action with its id, or added last when it is new. */
+fun LauncherSettings.withCustomActionSaved(action: CustomIntentAction): LauncherSettings {
+    val known = customIntentActions.any { existing -> existing.id == action.id }
+    return copy(
+        customIntentActions = if (known) customIntentActions.map { existing -> if (existing.id == action.id) action else existing } else customIntentActions + action,
+    )
+}
+
+fun LauncherSettings.withoutCustomAction(id: String): LauncherSettings =
+    copy(customIntentActions = customIntentActions.filterNot { action -> action.id == id })
+
+/** The custom action with [id] moved [by] places (negative moves it up); a move past either end changes nothing. */
+fun LauncherSettings.withCustomActionMoved(id: String, by: Int): LauncherSettings =
+    copy(customIntentActions = customIntentActions.movedBy(by) { action -> action.id == id })
 
 private fun <T> List<T>.movedBy(by: Int, isMoved: (T) -> Boolean): List<T> {
     val from = indexOfFirst(isMoved)

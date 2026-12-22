@@ -19,6 +19,12 @@ enum class QuickActionKind {
     Share,
     SearchWeb,
     OpenLink,
+
+    /** One row per app the user added to search inside. */
+    SearchInApp,
+
+    /** One row per intent the user set up. */
+    CustomIntent,
 }
 
 /**
@@ -27,6 +33,12 @@ enum class QuickActionKind {
  */
 sealed interface QuickAction {
     val kind: QuickActionKind
+
+    /**
+     * Tells this row apart from the others a query offers: its kind, and for a kind with several
+     * rows, which app or which of the user's actions. Never holds the query.
+     */
+    val identity: String get() = kind.name
 
     data class Call(val number: String) : QuickAction {
         override val kind: QuickActionKind get() = QuickActionKind.Call
@@ -76,5 +88,23 @@ sealed interface QuickAction {
     /** A typed web address, with its scheme. */
     data class OpenLink(val url: String) : QuickAction {
         override val kind: QuickActionKind get() = QuickActionKind.OpenLink
+    }
+
+    /** [query] handed to the app [packageName] as its own search, the way its search box would. */
+    data class SearchInApp(val packageName: String, val appLabel: String, val query: String) : QuickAction {
+        override val kind: QuickActionKind get() = QuickActionKind.SearchInApp
+        override val identity: String get() = "${kind.name}:$packageName"
+    }
+
+    /** One of the user's custom actions with the query filled in: [intentAction] on [uri], to [packageName] when set. */
+    data class CustomIntent(
+        val actionId: String,
+        val label: String,
+        val intentAction: String,
+        val uri: String,
+        val packageName: String? = null,
+    ) : QuickAction {
+        override val kind: QuickActionKind get() = QuickActionKind.CustomIntent
+        override val identity: String get() = "${kind.name}:$actionId"
     }
 }
