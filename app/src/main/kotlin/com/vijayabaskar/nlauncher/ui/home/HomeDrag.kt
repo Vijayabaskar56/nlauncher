@@ -30,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -77,7 +79,9 @@ import kotlin.math.roundToInt
  * Where an item is drawn right now: its [center] in window pixels, its own unscaled [size], and the
  * [scale] the layers above it give it, such as edit mode's zoom or a press.
  */
-internal data class ItemPlace(val center: Offset, val size: IntSize, val scale: Float = 1f)
+internal data class ItemPlace(val center: Offset, val size: IntSize, val scale: Float = 1f) {
+    val bounds: Rect get() = (size.toSize() * scale).let { drawn -> Rect(center - drawn.center, drawn) }
+}
 
 /** Read live at the long press: edit mode zooms in the draw phase, which bounds saved earlier miss. */
 internal fun LayoutCoordinates.itemPlace(): ItemPlace {

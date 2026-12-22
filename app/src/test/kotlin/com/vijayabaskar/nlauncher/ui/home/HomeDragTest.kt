@@ -592,6 +592,60 @@ class HomeDragTest {
         release()
     }
 
+    /** The Tools folder with a third member, so taking one out leaves a folder, held open. */
+    private fun showOpenFolder() {
+        val base = homeWithEverything()
+        openFolder = "f"
+        showHome(
+            base.copy(
+                tiles = base.tiles.orEmpty().filter { placed -> placed.appId != maps.id }.map { placed ->
+                    placed.folder?.let { folder -> placed.copy(folder = folder.copy(appIds = folder.appIds + maps.id)) } ?: placed
+                },
+            ),
+        )
+        step(800)
+    }
+
+    @Test
+    fun aStillLongPressOnAFolderMemberOpensItsPopupBesideIt() {
+        showOpenFolder()
+        val rest = boundsOf("Mail")
+        press(rest.center)
+        firstLiftedFrame()
+        release()
+        step(600)
+        assertEquals("a long press is not a tap", emptyList<String>(), launched)
+        assertEquals("the folder stays open", "f", openFolder)
+        val popup = rule.onNodeWithTag("home_item_popup").fetchSemanticsNode().boundsInRoot
+        assertTrue("right above the member: $popup over $rest", popup.bottom <= rest.top && rest.top - popup.bottom < 24f)
+        rule.onNodeWithText("App info").assertExists()
+        rule.onNodeWithText("Edit Home").assertDoesNotExist()
+
+        rule.onNodeWithText("Remove from folder").performClick()
+        step(1500)
+        rule.onNodeWithTag("home_item_popup").assertDoesNotExist()
+        val folder = home.tiles.orEmpty().firstNotNullOf { placed -> placed.folder }
+        assertEquals(listOf(notes.id, maps.id), folder.appIds)
+        assertEquals("the folder stays open for the next one", "f", openFolder)
+        rule.onNodeWithContentDescription("Mail").assertDoesNotExist()
+    }
+
+    @Test
+    fun takingTheSecondLastMemberOutClosesTheFolderAndKeepsTheOther() {
+        openFolder = "f"
+        showHome()
+        step(800)
+        press(boundsOf("Mail").center)
+        firstLiftedFrame()
+        release()
+        step(600)
+        rule.onNodeWithText("Remove from folder").performClick()
+        step(1500)
+        assertEquals(null, openFolder)
+        assertTrue("Notes takes the folder's cell", home.tiles.orEmpty().any { placed -> placed.appId == notes.id && placed.x == 2 })
+        rule.onNodeWithTag("home_item_popup").assertDoesNotExist()
+    }
+
     private fun count(kind: HapticFeedbackType): Int = haptics.count { played -> played == kind }
 
     @Test

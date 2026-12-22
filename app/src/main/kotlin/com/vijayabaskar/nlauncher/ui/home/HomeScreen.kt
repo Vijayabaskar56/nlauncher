@@ -144,6 +144,9 @@ private const val MaxPopupShortcuts = 3
 
 private data class PageScrollRequest(val page: Int, val sequence: Int)
 
+/** The open folder whose member the long-press popup is for, and the member's place in the window. */
+private class FolderMemberMenu(val folderId: String, val bounds: Rect)
+
 /** Plain holder for the open folder card's window bounds, read only from drag effects. */
 private class FolderCardBounds {
     var value: Rect? = null
@@ -234,6 +237,8 @@ fun HomeScreen(
     var selectedKey by remember { mutableStateOf<HomeItemKey?>(null) }
     var tileMenuKey by remember { mutableStateOf<HomeItemKey?>(null) }
     var tileMenuLabel by remember { mutableStateOf("") }
+    // Set when the menu is for a member of an open folder: which folder, and where the member sits.
+    var tileMenuMember by remember { mutableStateOf<FolderMemberMenu?>(null) }
     var widgetMenuId by remember { mutableStateOf<Int?>(null) }
     var widgetMenuLabel by remember { mutableStateOf("") }
     var widgetMenuVisible by remember { mutableStateOf(false) }
@@ -463,15 +468,19 @@ fun HomeScreen(
         }
     }
 
-    LaunchedEffect(home.tiles, apps, hiddenApps, tileMenuKey) {
+    LaunchedEffect(home.tiles, apps, hiddenApps, tileMenuKey, openFolderId) {
         val key = tileMenuKey ?: return@LaunchedEffect
+        val member = tileMenuMember
         val exists = home.tiles.orEmpty().any { tile ->
-            tileKey(tile) == key && homeTileView(tile, apps, hiddenApps) != null
+            if (member != null) {
+                val folder = tile.folder?.takeIf { folder -> folder.id == member.folderId && folder.id == openFolderId }
+                folder != null && visibleFolderMembers(folder, apps, hiddenApps).any { app -> HomeItemKey.App(app.id) == key }
+            } else {
+                tileKey(tile) == key && homeTileView(tile, apps, hiddenApps) != null
+            }
         }
-        if (!exists) {
-            tileMenuKey = null
-            tileMenuVisible = false
-        }
+        // Closes as it does for a tap outside; the key goes once it is hidden.
+        if (!exists) tileMenuVisible = false
     }
 
     LaunchedEffect(home.widgets, widgetMenuId) {
@@ -832,6 +841,9 @@ fun HomeScreen(
             if (!editing) {
                 tileMenuKey = replicaAtRelease.key
                 tileMenuLabel = replicaAtRelease.label
+                tileMenuMember = replicaAtRelease.fromFolderId?.let { folderId ->
+                    FolderMemberMenu(folderId, replicaAtRelease.place.bounds)
+                }
                 tileMenuVisible = true
             }
         } else {
@@ -1449,9 +1461,11 @@ fun HomeScreen(
                     val appInfoLabel = stringResource(R.string.home_drag_app_info)
                     val removeLabel = stringResource(R.string.home_drag_remove)
                     val editLabel = stringResource(R.string.home_edit_menu)
+                    val removeMemberLabel = stringResource(R.string.home_folder_remove_member)
+                    val member = tileMenuMember
                     HomeItemPopup(
                         title = tileMenuLabel,
-                        itemBounds = boundsInRoot(menuKey),
+                        itemBounds = member?.bounds?.translate(-rootOrigin.value) ?: boundsInRoot(menuKey),
                         actions = listOfNotNull(
                             menuApp?.let { app ->
                                 HomePopupAction(appInfoLabel, V2Glyphs.Info) {
@@ -1463,10 +1477,14 @@ fun HomeScreen(
                                 tileMenuVisible = false
                                 editing = true
                                 selectedKey = null
-                            },
-                            HomePopupAction(removeLabel, V2Glyphs.CircleMinus) {
+                            }.takeIf { member == null },
+                            HomePopupAction(if (member != null) removeMemberLabel else removeLabel, V2Glyphs.CircleMinus) {
                                 tileMenuVisible = false
-                                removeKey(menuKey)
+                                if (member != null && menuKey is HomeItemKey.App) {
+                                    removeFromFolder(member.folderId, menuKey.appId)
+                                } else {
+                                    removeKey(menuKey)
+                                }
                             },
                         ),
                         shortcuts = menuShortcuts.take(MaxPopupShortcuts).map { shortcut ->

@@ -211,7 +211,7 @@ internal fun HomeTileCell(
     val clickAction: () -> Unit = if (editing) ({ onSelect?.invoke() }) else launchClick
     val coordinates = remember { ItemCoordinates() }
     val tileActions = gestureHandlers.actionsFor(view.tile, view.key)
-    val removeLabel = stringResource(R.string.home_drag_remove)
+    val removeLabel = stringResource(if (onCard) R.string.home_folder_remove_member else R.string.home_drag_remove)
     val appInfoLabel = stringResource(R.string.home_drag_app_info)
     val uninstallLabel = stringResource(R.string.home_drag_uninstall)
     val moveDockLabel = stringResource(R.string.home_tile_move_to_dock)
