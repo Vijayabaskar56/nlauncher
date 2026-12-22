@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -25,6 +26,8 @@ import com.vijayabaskar.nlauncher.apps.shortcutLabel
 import com.vijayabaskar.nlauncher.apps.shortcutTileId
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.system.systemCallOr
+import com.vijayabaskar.nlauncher.ui.components.V2HapticType
+import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
 import com.vijayabaskar.nlauncher.widgets.WidgetAdder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -90,48 +93,55 @@ class PinRequests(
     @Composable
     fun Sheet() {
         val pending = state.pending ?: return
+        val haptics = LocalHapticFeedback.current
         key(pending) {
             PinConfirmSheet(
                 offer = pending.offer,
-                onAdd = { accept(pending) },
+                onAdd = { if (accept(pending)) haptics.performV2Haptic(V2HapticType.Drop) },
                 onDismiss = { if (state.pending === pending) state.pending = null },
             )
         }
     }
 
-    private fun accept(pending: PendingPin) {
-        if (pending.answered) return
+    /** Whether the item is on Home now. A widget never is: its app may still ask for a permission or a setup. */
+    private fun accept(pending: PendingPin): Boolean {
+        if (pending.answered) return false
         pending.answered = true
         val request = pending.request
-        if (!request.isValid) {
-            toast(R.string.pin_failed)
-            return
-        }
-        when (request.requestType) {
+        if (!request.isValid) return failed()
+        return when (request.requestType) {
             LauncherApps.PinItemRequest.REQUEST_TYPE_SHORTCUT -> pinShortcut(request)
-            LauncherApps.PinItemRequest.REQUEST_TYPE_APPWIDGET -> widgetAdder.addPinned(request, currentPage())
+            LauncherApps.PinItemRequest.REQUEST_TYPE_APPWIDGET -> {
+                widgetAdder.addPinned(request, currentPage())
+                false
+            }
+            else -> false
         }
     }
 
-    private fun pinShortcut(request: LauncherApps.PinItemRequest) {
-        val info = request.shortcutInfo ?: return toast(R.string.pin_failed)
+    private fun failed(@StringRes message: Int = R.string.pin_failed): Boolean {
+        notify(message)
+        return false
+    }
+
+    private fun pinShortcut(request: LauncherApps.PinItemRequest): Boolean {
+        val info = request.shortcutInfo ?: return failed()
         val serial = systemCallOr<Long?>(fallback = null) { userManager.getSerialNumberForUser(info.userHandle) }
-            ?: return toast(R.string.pin_failed)
+            ?: return failed()
         val tileId = shortcutTileId(info.`package`, info.id, serial)
         val page = currentPage()
         // Room is checked before accepting: an app told yes would believe the shortcut is on Home.
-        when (planShortcutPin(currentHome(), tileId, page)) {
-            ShortcutPinPlan.NoRoom -> toast(R.string.action_add_to_home_no_room)
-            ShortcutPinPlan.AlreadyThere -> if (acceptRequest(request)) toast(R.string.pin_added) else toast(R.string.pin_failed)
-            is ShortcutPinPlan.Place -> {
-                if (!acceptRequest(request)) return toast(R.string.pin_failed)
-                updateHome { home ->
-                    (planShortcutPin(home, tileId, page) as? ShortcutPinPlan.Place)?.home ?: home
-                }
-                onShortcutPinned()
-                toast(R.string.pin_added)
+        val plan = planShortcutPin(currentHome(), tileId, page)
+        if (plan == ShortcutPinPlan.NoRoom) return failed(R.string.action_add_to_home_no_room)
+        if (!acceptRequest(request)) return failed()
+        if (plan is ShortcutPinPlan.Place) {
+            updateHome { home ->
+                (planShortcutPin(home, tileId, page) as? ShortcutPinPlan.Place)?.home ?: home
             }
+            onShortcutPinned()
         }
+        notify(R.string.pin_added)
+        return true
     }
 
     private fun acceptRequest(request: LauncherApps.PinItemRequest): Boolean =
@@ -191,6 +201,4 @@ class PinRequests(
         val scale = minOf(1f, maxPx / width)
         return drawable.toBitmap((width * scale).toInt().coerceAtLeast(1), (height * scale).toInt().coerceAtLeast(1)).asImageBitmap()
     }
-
-    private fun toast(@StringRes message: Int) = notify(message)
 }

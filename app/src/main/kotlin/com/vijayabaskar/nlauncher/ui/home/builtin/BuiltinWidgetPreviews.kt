@@ -19,6 +19,14 @@ import com.vijayabaskar.nlauncher.notifications.MediaControls
 import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.ui.LocalPinnedNow
+import com.vijayabaskar.nlauncher.weather.WeatherCell
+import com.vijayabaskar.nlauncher.weather.WeatherCondition
+import com.vijayabaskar.nlauncher.weather.WeatherGlyph
+import com.vijayabaskar.nlauncher.weather.WeatherNow
+import com.vijayabaskar.nlauncher.weather.WeatherReport
+import com.vijayabaskar.nlauncher.weather.WeatherSymbol
+import com.vijayabaskar.nlauncher.weather.WeatherWidgetState
+import com.vijayabaskar.nlauncher.weather.temperatureUnitFor
 import com.vijayabaskar.nlauncher.widgets.WidgetCells
 import java.time.Instant
 import java.time.LocalTime
@@ -30,9 +38,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 private const val PREVIEW_PROGRESS = 0.38f
 
 /**
- * A built-in widget as the picker shows it, at [cells]. Music and Calendar draw invented content,
- * so the picker looks the same before any access is given; Favourites shows the user's own,
- * since that is what it will hold; Weather draws whatever its widget draws.
+ * A built-in widget as the picker shows it, at [cells]. Music, Calendar and Weather draw invented
+ * content, so the picker looks the same before any access is given and fetches nothing; Favourites
+ * shows the user's own, since that is what it will hold.
  */
 @Composable
 fun BuiltinWidgetPreview(kind: BuiltinWidgetKind, cells: WidgetCells, modifier: Modifier = Modifier.fillMaxSize()) {
@@ -55,10 +63,35 @@ fun BuiltinWidgetPreview(kind: BuiltinWidgetKind, cells: WidgetCells, modifier: 
             )
         }
         BuiltinWidgetKind.Favorites -> FavoritesWidget(modifier)
-        BuiltinWidgetKind.Weather -> WeatherWidget(modifier, cells.columns, cells.rows)
+        BuiltinWidgetKind.Weather -> {
+            val format = previewFormat()
+            WeatherWidgetContent(
+                state = remember(format.now) { previewWeather(format.now) },
+                unit = temperatureUnitFor(format.locale),
+                spanW = cells.columns,
+                spanH = cells.rows,
+                format = WeatherFormat(format.locale, format.zone, format.is24Hour),
+                actions = WeatherActions(),
+                modifier = modifier,
+            )
+        }
         BuiltinWidgetKind.Notes -> Unit
     }
 }
+
+/** A mild day with some sun. Without hours or days, which the default span has no room for. */
+private fun previewWeather(now: Instant) = WeatherWidgetState.Ready(
+    report = WeatherReport(
+        now = WeatherNow(now, temperatureC = 21.0, symbol = WeatherSymbol(WeatherCondition.PartlyCloudy, WeatherGlyph.PartSun)),
+        todayHighC = 24.0,
+        todayLowC = 16.0,
+        hours = emptyList(),
+        days = emptyList(),
+    ),
+    cell = WeatherCell.of(0.0, 0.0),
+    placeName = null,
+    age = null,
+)
 
 @Composable
 private fun previewTrack() = MusicTrack(

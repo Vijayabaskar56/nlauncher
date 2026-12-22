@@ -6,6 +6,8 @@ import com.vijayabaskar.nlauncher.ui.home.builtin.BuiltinWidgetEnvironment
 import com.vijayabaskar.nlauncher.ui.home.builtin.CalendarAgendaSource
 import com.vijayabaskar.nlauncher.ui.home.builtin.FavoritesSource
 import com.vijayabaskar.nlauncher.ui.home.builtin.LocalBuiltinWidgets
+import com.vijayabaskar.nlauncher.ui.home.builtin.LocalWidgetLanding
+import com.vijayabaskar.nlauncher.ui.home.builtin.WidgetLanding
 import com.vijayabaskar.nlauncher.ui.home.builtin.addBuiltinWidget
 import com.vijayabaskar.nlauncher.ui.home.builtin.builtinWidgetLabel
 import com.vijayabaskar.nlauncher.ui.SettingRowGlyphs
@@ -755,8 +757,9 @@ private fun HomeSurface(
     var pickerPage by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(viewModel.homeResets) { pickerPage = null }
     val homeBackdrop = rememberV2BackdropState()
+    val widgetLanding = remember { WidgetLanding() }
 
-    CompositionLocalProvider(LocalHomeShortcuts provides homeShortcuts) {
+    CompositionLocalProvider(LocalHomeShortcuts provides homeShortcuts, LocalWidgetLanding provides widgetLanding) {
     HomeScreen(
         home = settings.home,
         apps = apps,
@@ -824,17 +827,21 @@ private fun HomeSurface(
                 pageCount = settings.home.pageCount,
                 initialPage = addWidgetPage,
                 onPick = { widget, page ->
-                    pickerPage = null
+                    widgetLanding.expect(settings.home.widgets)
                     adder?.add(widget, page)
                 },
                 onPickBuiltin = { kind, page ->
-                    pickerPage = null
+                    widgetLanding.expect(settings.home.widgets)
                     addBuiltinWidget(
                         kind = kind,
                         page = page,
                         updateHome = { transform -> viewModel.updateSettings { current -> current.copy(home = transform(current.home)) } },
-                        onNoRoom = { notices.show(context.getString(R.string.action_add_to_home_no_room)) },
+                        onNoRoom = {
+                            widgetLanding.cancel()
+                            notices.show(context.getString(R.string.action_add_to_home_no_room))
+                        },
                         onAlreadyThere = {
+                            widgetLanding.cancel()
                             val name = context.getString(builtinWidgetLabel(kind))
                             notices.show(context.getString(R.string.action_add_to_home_already_named, name))
                         },

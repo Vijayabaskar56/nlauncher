@@ -32,9 +32,13 @@
     <!-- Spoken for an event row: "Standup, Today 10:00". -->
     <string name="builtin_calendar_event_spoken">%1$s, %2$s</string>
     <string name="builtin_calendar_untitled">(No title)</string>
+    <!-- What a tap on the date does, for TalkBack. -->
+    <string name="builtin_calendar_open">Open calendar</string>
 
     <!-- Favourites -->
     <string name="builtin_favorites_empty">Nothing starred yet</string>
+    <!-- Where the widget is too small for the hint: how to fill it, in two short lines. -->
+    <string name="builtin_favorites_empty_short">Star things in Search</string>
     <string name="builtin_favorites_empty_hint">Long-press anything in Search and add it to favourites</string>
 
     <!-- The picker -->

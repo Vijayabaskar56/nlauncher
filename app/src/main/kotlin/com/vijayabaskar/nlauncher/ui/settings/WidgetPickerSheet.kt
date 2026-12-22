@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -13,11 +12,11 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,8 +25,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -55,10 +55,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -73,11 +71,16 @@ import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2BottomSheet
 import com.vijayabaskar.nlauncher.ui.components.V2Chip
+import com.vijayabaskar.nlauncher.ui.components.V2FocusRing
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.V2Message
 import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
 import com.vijayabaskar.nlauncher.ui.components.V2SectionTone
+import com.vijayabaskar.nlauncher.ui.components.V2SheetHeader
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
+import com.vijayabaskar.nlauncher.ui.components.rememberV2SheetState
+import com.vijayabaskar.nlauncher.ui.components.rememberV2StateFraction
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 import com.vijayabaskar.nlauncher.ui.home.builtin.BuiltinWidgetPreview
 import com.vijayabaskar.nlauncher.ui.home.builtin.builtinWidgetLabel
@@ -155,32 +158,27 @@ internal fun WidgetPickerSheet(
         groups.isEmpty() -> PickerPhase.Empty
         else -> PickerPhase.Ready
     }
-    var openGroup by rememberSaveable { mutableStateOf<String?>(null) }
+    // Any number at once: closing one as another opens would pull the tapped row from under the finger.
+    var openGroups by rememberSaveable { mutableStateOf(emptyList<String>()) }
     val title = stringResource(R.string.widgets_picker_title)
+    val sheet = rememberV2SheetState()
 
     CompositionLocalProvider(LocalV2Backdrop provides backdrop) {
-        V2BottomSheet(onDismiss = onDismiss, title = title) {
-            Text(
-                text = title,
-                style = LauncherTheme.typography.sheetTitle,
-                color = LauncherTheme.colors.text,
-                modifier = Modifier
-                    .padding(horizontal = V2Spacing.pageMargin * 2)
-                    .semantics { heading() },
-            )
+        V2BottomSheet(onDismiss = onDismiss, state = sheet, title = title) {
+            V2SheetHeader(title)
             if (pageCountSafe > 1) {
                 PageChips(pageCount = pageCountSafe, selected = page, onSelect = { selectedPage = it })
             }
-            LazyColumn(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
+            LazyColumn(modifier = Modifier.fillMaxWidth()) {
                 item(key = "label:builtin") { SectionLabel(stringResource(R.string.widgets_picker_builtin)) }
                 items(items = BuiltinWidgetSpecs.offered, key = { kind -> "builtin:${kind.token}" }) { kind ->
-                    BuiltinCard(kind = kind, page = page, onClick = { onPickBuiltin(kind, page) })
+                    BuiltinCard(kind = kind, page = page, onClick = { sheet.closeThen { onPickBuiltin(kind, page) } })
                 }
                 item(key = "label:apps") { SectionLabel(stringResource(R.string.widgets_picker_apps)) }
                 when (phase) {
-                    PickerPhase.Loading -> item(key = "message") { PickerMessage(stringResource(R.string.widgets_picker_loading)) }
-                    PickerPhase.Empty -> item(key = "message") { PickerMessage(stringResource(R.string.widgets_picker_empty)) }
-                    PickerPhase.Error -> item(key = "message") { PickerMessage(stringResource(R.string.widgets_picker_error)) }
+                    PickerPhase.Loading -> item(key = "message") { V2Message(stringResource(R.string.widgets_picker_loading)) }
+                    PickerPhase.Empty -> item(key = "message") { V2Message(stringResource(R.string.widgets_picker_empty)) }
+                    PickerPhase.Error -> item(key = "message") { V2Message(stringResource(R.string.widgets_picker_error)) }
                     PickerPhase.Ready -> groups.orEmpty().forEach { (group, widgets) ->
                         val groupKey = "${group.packageName}:${group.userSerial}"
                         item(key = "group:$groupKey") {
@@ -190,9 +188,9 @@ internal fun WidgetPickerSheet(
                                 widgets = widgets,
                                 host = host,
                                 page = page,
-                                expanded = openGroup == groupKey,
-                                onToggle = { openGroup = if (openGroup == groupKey) null else groupKey },
-                                onPick = { widget -> onPick(widget, page) },
+                                expanded = groupKey in openGroups,
+                                onToggle = { openGroups = if (groupKey in openGroups) openGroups - groupKey else openGroups + groupKey },
+                                onPick = { widget -> sheet.closeThen { onPick(widget, page) } },
                             )
                         }
                     }
@@ -206,20 +204,24 @@ internal fun WidgetPickerSheet(
 /** The pages as chips: the page an add lands on is one tap away, never behind a dialog. */
 @Composable
 private fun PageChips(pageCount: Int, selected: Int, onSelect: (Int) -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = V2Spacing.pageMargin * 2, vertical = 10.dp),
+    // A far page starts in view, with the chip before it: item 0 is the label, so item N is page N - 1.
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = if (selected < FirstScrolledPage) 0 else selected)
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        state = listState,
+        // Room under the chips too, so a card scrolled up to them does not touch.
+        contentPadding = PaddingValues(start = V2Spacing.sheetPadding, end = V2Spacing.sheetPadding, bottom = V2Spacing.stackGap),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap),
     ) {
-        Text(
-            text = stringResource(R.string.widgets_picker_to_page),
-            style = LauncherTheme.typography.subtitle,
-            color = LauncherTheme.colors.text2,
-        )
-        for (index in 0 until pageCount) {
+        item(key = "label") {
+            Text(
+                text = stringResource(R.string.widgets_picker_to_page),
+                style = LauncherTheme.typography.subtitle,
+                color = LauncherTheme.colors.text2,
+            )
+        }
+        items(pageCount, key = { index -> index }) { index ->
             V2Chip(
                 label = stringResource(R.string.widgets_page_option, index + 1),
                 selected = index == selected,
@@ -229,6 +231,9 @@ private fun PageChips(pageCount: Int, selected: Int, onSelect: (Int) -> Unit) {
     }
 }
 
+/** The label and this many chips fit the narrowest phone without a scroll. */
+private const val FirstScrolledPage = 3
+
 @Composable
 private fun SectionLabel(title: String) {
     V2SectionLabelRow(
@@ -236,7 +241,8 @@ private fun SectionLabel(title: String) {
         tone = V2SectionTone.Page,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = V2Spacing.pageGroupGap),
+            // The row brings a page's inset; the sheet's title and rows start a little further in.
+            .padding(start = V2Spacing.sheetPadding - V2Spacing.pageRowPadding, top = V2Spacing.pageGroupGap),
     )
 }
 
@@ -260,7 +266,7 @@ private fun PickerCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = V2Spacing.pageMargin, vertical = 6.dp)
+            .padding(horizontal = V2Spacing.pageMargin, vertical = V2Spacing.cardGap / 2)
             .v2PressScale(),
     ) {
         Column(
@@ -282,11 +288,11 @@ private fun PickerCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(colors.tile)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    // With the card's own margin, in line with the sheet's title.
+                    .padding(start = V2Spacing.pageRowGap, end = V2Spacing.pageRowGap, bottom = V2Spacing.pageRowGap),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(V2Spacing.hairline)) {
                     Text(
                         text = name,
                         style = LauncherTheme.typography.title,
@@ -304,18 +310,22 @@ private fun PickerCard(
                         )
                     }
                 }
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(V2Spacing.pageRowGap))
                 Text(text = sizeText, style = LauncherTheme.typography.accessory, color = colors.text2)
-                Spacer(Modifier.width(12.dp))
-                V2Icon(V2Glyphs.Plus, 20.dp, colors.text)
+                Spacer(Modifier.width(V2Spacing.pageRowGap))
+                V2Icon(V2Glyphs.Plus, V2Spacing.leadingGlyph, colors.text)
             }
         }
         // On top of the preview, so its buttons never see the tap; a drag still scrolls the list.
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .clip(LauncherTheme.shapes.group)
-                .clickable(role = Role.Button, onClick = onClick)
+                .clickable(
+                    interactionSource = null,
+                    indication = V2FocusRing(LauncherTheme.shapes.group),
+                    role = Role.Button,
+                    onClick = onClick,
+                )
                 .clearAndSetSemantics {
                     contentDescription = spoken
                     role = Role.Button
@@ -387,13 +397,13 @@ private fun AppGroup(
     val disabled = rememberAnimationsDisabled()
     val title = if (isWork) stringResource(R.string.widgets_picker_work, group.appLabel) else group.appLabel
     val count = pluralStringResource(R.plurals.widgets_picker_app_count, widgets.size, widgets.size)
-    val turn by animateFloatAsState(if (expanded) 90f else 0f, tween(if (disabled) 0 else V2Motion.smallStateDurationMs), label = "chevron")
+    val turn = rememberV2StateFraction(expanded)
     val stateText = stringResource(if (expanded) R.string.widgets_picker_open else R.string.widgets_picker_closed)
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp)
+                .heightIn(min = V2Spacing.rowHeightTwoLines)
                 .clickable(role = Role.Button, onClick = onToggle)
                 .clearAndSetSemantics {
                     contentDescription = "$title, $count"
@@ -404,19 +414,34 @@ private fun AppGroup(
                         true
                     }
                 }
-                .padding(horizontal = V2Spacing.pageMargin * 2),
+                .padding(horizontal = V2Spacing.sheetPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(V2Spacing.hairline)) {
                 Text(text = title, style = LauncherTheme.typography.title, color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(text = count, style = LauncherTheme.typography.subtitle, color = colors.text2)
             }
-            V2Icon(V2Glyphs.ChevronRight, 20.dp, colors.text2, modifier = Modifier.graphicsLayer { rotationZ = turn })
+            V2Icon(
+                V2Glyphs.ChevronRight,
+                V2Spacing.leadingGlyph,
+                colors.text2,
+                modifier = Modifier.graphicsLayer { rotationZ = turn.value * ChevronOpenDegrees },
+            )
         }
         AnimatedVisibility(
             visible = expanded,
-            enter = if (disabled) EnterTransition.None else fadeIn(tween(V2Motion.surfaceEnterMs)) + expandVertically(tween(V2Motion.surfaceEnterMs)),
-            exit = if (disabled) ExitTransition.None else fadeOut(tween(V2Motion.menuExitMs)) + shrinkVertically(tween(V2Motion.menuExitMs)),
+            enter = if (disabled) {
+                EnterTransition.None
+            } else {
+                fadeIn(tween(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing)) +
+                    expandVertically(tween(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing))
+            },
+            exit = if (disabled) {
+                ExitTransition.None
+            } else {
+                fadeOut(tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing)) +
+                    shrinkVertically(tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing))
+            },
         ) {
             Column {
                 widgets.forEach { widget ->
@@ -430,6 +455,8 @@ private fun AppGroup(
         }
     }
 }
+
+private const val ChevronOpenDegrees = 90f
 
 /** The provider's own preview image, fitted to the well; drawn off the main thread, since some are large. */
 @Composable
@@ -473,14 +500,4 @@ private fun ProviderPreview(host: WidgetHost, widget: AvailableWidget) {
             )
         }
     }
-}
-
-@Composable
-private fun PickerMessage(text: String) {
-    Text(
-        text = text,
-        style = LauncherTheme.typography.body,
-        color = LauncherTheme.colors.text2,
-        modifier = Modifier.padding(horizontal = V2Spacing.pageMargin * 2, vertical = V2Spacing.cardGap),
-    )
 }
