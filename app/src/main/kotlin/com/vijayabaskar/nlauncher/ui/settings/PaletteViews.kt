@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.ui.SettingRow
 import com.vijayabaskar.nlauncher.settings.CustomPalette
@@ -282,13 +283,19 @@ private fun PaletteThumbnail(colors: PaletteColors, selected: Boolean) {
     }
 }
 
+/** One dot per colour. Three at the default size are wider than a row's icon slot; pass a smaller [dotSize] and [gap] there. */
 @Composable
-internal fun SwatchDots(colors: List<Int>, modifier: Modifier = Modifier) {
-    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(V2Spacing.paletteDotGap)) {
+internal fun SwatchDots(
+    colors: List<Int>,
+    modifier: Modifier = Modifier,
+    dotSize: Dp = V2Spacing.paletteDotSize,
+    gap: Dp = V2Spacing.paletteDotGap,
+) {
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(gap)) {
         colors.forEach { argb ->
             Box(
                 modifier = Modifier
-                    .size(V2Spacing.paletteDotSize)
+                    .size(dotSize)
                     .clip(LauncherTheme.shapes.pill)
                     .background(Color(argb)),
             )

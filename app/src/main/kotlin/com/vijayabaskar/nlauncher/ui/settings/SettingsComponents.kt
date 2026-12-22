@@ -329,7 +329,8 @@ internal fun <T> ChoiceRow(
 
 /**
  * A slider that shows the dragged value at once but reports it only when the drag ends, so a
- * drag is one write to disk instead of one per frame.
+ * drag is one write to disk instead of one per frame. Letting go rests on the nearest of [steps]
+ * stops between the ends of [valueRange].
  */
 @Composable
 internal fun SliderRow(
@@ -363,8 +364,10 @@ internal fun SliderRow(
         },
         onValueChangeFinished = if (enabled) {
             { next ->
-                val finalValue = valueRange.start + next * span
-                draggedValue = null
+                val stepSize = span / (steps + 1)
+                val finalValue = valueRange.start + (next * span / stepSize).roundToInt() * stepSize
+                // Kept on screen until the save comes back as [value], so the thumb never jumps to the old one.
+                draggedValue = finalValue
                 onValueChangeFinished(finalValue)
             }
         } else {
