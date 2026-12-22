@@ -41,16 +41,19 @@ fun LauncherSettings.withNewTag(name: String): LauncherSettings {
     return copy(tagList = tagList + TagEntry(cleaned, pinned = false))
 }
 
+/** The other tag that renaming [from] to [to] would merge it into; null when the name is free or its own. */
+fun List<TagEntry>.mergeTarget(from: String, to: String): TagEntry? = firstOrNull { entry ->
+    entry.name.equals(to.trim(), ignoreCase = true) && !entry.name.equals(from, ignoreCase = true)
+}
+
 /**
  * [from] renamed [to] on every item and in the list, where it keeps its place. A name another tag
- * already has merges the two under that tag's spelling.
+ * already has merges the two under that tag's spelling; see [mergeTarget].
  */
 fun LauncherSettings.withTagRenamed(from: String, to: String): LauncherSettings {
     val cleaned = cleanTags(listOf(to)).firstOrNull() ?: return this
     if (cleaned == from) return this
-    val other = effectiveTags().firstOrNull { entry ->
-        entry.name.equals(cleaned, ignoreCase = true) && !entry.name.equals(from, ignoreCase = true)
-    }
+    val other = effectiveTags().mergeTarget(from, cleaned)
     val newName = other?.name ?: cleaned
     val list = if (other != null) {
         tagList.filterNot { entry -> entry.name.equals(from, ignoreCase = true) }

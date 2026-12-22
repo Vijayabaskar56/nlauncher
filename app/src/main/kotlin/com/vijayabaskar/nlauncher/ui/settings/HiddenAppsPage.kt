@@ -166,10 +166,12 @@ internal fun <T> HiddenAppsList(
     // Lazy, so a phone with many hidden apps loads only the icons on screen. Each row clips its own
     // part of the card, since a lazy list cannot wrap its rows in one clipped column.
     val listState = rememberLazyListState()
+    // The note fades in when the last app is unhidden, not when the page opens on an empty list: the page itself is moving then.
+    val openedEmpty = remember { items.isEmpty() }
     LazyColumn(state = listState, modifier = modifier.fillMaxWidth().settingsFadingEdges(listState)) {
         if (items.isEmpty()) {
             item(key = "empty") {
-                val visible = remember { MutableTransitionState(false).apply { targetState = true } }
+                val visible = remember { MutableTransitionState(openedEmpty).apply { targetState = true } }
                 AnimatedVisibility(
                     visibleState = visible,
                     enter = if (disabled) {

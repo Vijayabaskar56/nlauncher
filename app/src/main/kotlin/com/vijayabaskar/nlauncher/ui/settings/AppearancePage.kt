@@ -135,8 +135,9 @@ internal fun SettingsAppearancePage(
                 leading = { SettingsRowIcon(SettingRow.CornerRadius) },
                 onValueChange = { fraction -> cornerDrag = fraction * fraction * maxCorner },
                 onValueChangeFinished = { fraction ->
-                    cornerDrag = null
                     val next = (fraction * fraction * maxCorner).roundToInt().coerceIn(0, ThemeSettings.MAX_CORNER_RADIUS_DP)
+                    // Here and in the sliders below, the saved value stays up until the store reports it back.
+                    cornerDrag = next.toFloat()
                     onThemeChange { current -> current.copy(cornerRadiusDp = next) }
                 },
                 sliderDescription = stringResource(R.string.settings_corner_radius),
@@ -195,10 +196,10 @@ internal fun SettingsAppearancePage(
                 leading = { SettingsRowIcon(SettingRow.TextSize) },
                 onValueChange = { fraction -> scaleDrag = range.start + fraction * scaleSpan },
                 onValueChangeFinished = { fraction ->
-                    scaleDrag = null
                     val raw = range.start + fraction * scaleSpan
                     val snapped = (range.start + ((raw - range.start) / TextScaleStep).roundToInt() * TextScaleStep)
                         .coerceIn(range.start, range.endInclusive)
+                    scaleDrag = snapped
                     onThemeChange { current -> current.copy(textScale = snapped) }
                 },
                 sliderDescription = stringResource(R.string.settings_text_scale),
@@ -242,7 +243,13 @@ internal fun SettingsAppearancePage(
                         subtitle = stringResource(
                             if (palette.isDark) R.string.settings_custom_palette_for_dark else R.string.settings_custom_palette_for_light,
                         ),
-                        leading = { SwatchDots(colors = listOf(palette.colors.background, palette.colors.text, palette.colors.accent)) },
+                        leading = {
+                            SwatchDots(
+                                colors = listOf(palette.colors.background, palette.colors.text, palette.colors.accent),
+                                dotSize = 6.dp,
+                                gap = 2.dp,
+                            )
+                        },
                         onClick = { onOpenPalette(palette.id) },
                     )
                     SettingsDivider()
@@ -272,9 +279,10 @@ internal fun SettingsAppearancePage(
                 value = shownOpacity.coerceIn(0f, 1f),
                 leading = { SettingsRowIcon(SettingRow.BackgroundOpacity) },
                 onValueChange = { next -> opacityDrag = next },
-                onValueChangeFinished = { next ->
-                    opacityDrag = null
-                    onThemeChange { current -> current.copy(backgroundOpacity = next.toWholePercent()) }
+                onValueChangeFinished = { fraction ->
+                    val next = fraction.toWholePercent()
+                    opacityDrag = next
+                    onThemeChange { current -> current.copy(backgroundOpacity = next) }
                 },
                 sliderDescription = stringResource(R.string.settings_background_opacity),
                 sliderStateDescription = resources.getString(
@@ -305,8 +313,8 @@ internal fun SettingsAppearancePage(
                 },
                 onValueChangeFinished = if (blurSupported) {
                     { fraction ->
-                        blurDrag = null
                         val next = (fraction * maxBlur).roundToInt().coerceIn(0, ThemeSettings.MAX_WALLPAPER_BLUR_DP)
+                        blurDrag = next.toFloat()
                         onThemeChange { current -> current.copy(wallpaperBlurDp = next) }
                     }
                 } else {
@@ -373,8 +381,8 @@ internal fun SettingsAppearancePage(
                 leading = { SettingsRowIcon(SettingRow.LegacyIconInset) },
                 onValueChange = { fraction -> insetDrag = fraction * maxInset },
                 onValueChangeFinished = { fraction ->
-                    insetDrag = null
                     val next = ((fraction * maxInset / LEGACY_INSET_STEP).roundToInt() * LEGACY_INSET_STEP).coerceIn(0, maxInset)
+                    insetDrag = next.toFloat()
                     onIconsChange { current -> current.copy(legacyIconInset = next) }
                 },
                 sliderDescription = stringResource(R.string.settings_legacy_icon_inset),
@@ -452,8 +460,9 @@ private fun WallpaperDimRow(dimPercent: Int, onDimChange: (Int) -> Unit) {
         leading = { SettingsRowIcon(SettingRow.WallpaperDim) },
         onValueChange = { fraction -> dimDrag = fraction * maxDim },
         onValueChangeFinished = { fraction ->
-            dimDrag = null
-            onDimChange((fraction * maxDim).roundToInt().coerceIn(0, ThemeSettings.MAX_WALLPAPER_DIM_PERCENT))
+            val next = (fraction * maxDim).roundToInt().coerceIn(0, ThemeSettings.MAX_WALLPAPER_DIM_PERCENT)
+            dimDrag = next.toFloat()
+            onDimChange(next)
         },
         sliderDescription = stringResource(R.string.settings_wallpaper_dim),
         sliderStateDescription = resources.getString(R.string.settings_value_percent_spoken, shownDim),

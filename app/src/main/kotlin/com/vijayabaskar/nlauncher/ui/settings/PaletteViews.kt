@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.ui.SettingRow
 import com.vijayabaskar.nlauncher.settings.CustomPalette
@@ -54,9 +55,7 @@ import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.resolvePalette
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
-import com.vijayabaskar.nlauncher.ui.components.rememberV2ListEnterIndex
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
-import com.vijayabaskar.nlauncher.ui.components.v2SettingsEnter
 
 /** One palette the user can pick, with its colours already resolved for the appearance. */
 internal data class PaletteChoice(
@@ -126,11 +125,9 @@ internal fun PalettePickerRow(
 ) {
     // An id that no longer exists shows as its appearance's built-in palette, as the theme does.
     val selected = choices.firstOrNull { choice -> choice.id == selectedId } ?: choices.first()
-    val enterIndex = rememberV2ListEnterIndex()
 
     Column(
         modifier = modifier
-            .v2SettingsEnter(enterIndex)
             .fillMaxWidth()
             .padding(top = V2Spacing.pageNotePadding, bottom = V2Spacing.pageNotePadding),
     ) {
@@ -286,13 +283,19 @@ private fun PaletteThumbnail(colors: PaletteColors, selected: Boolean) {
     }
 }
 
+/** One dot per colour. Three at the default size are wider than a row's icon slot; pass a smaller [dotSize] and [gap] there. */
 @Composable
-internal fun SwatchDots(colors: List<Int>, modifier: Modifier = Modifier) {
-    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(V2Spacing.paletteDotGap)) {
+internal fun SwatchDots(
+    colors: List<Int>,
+    modifier: Modifier = Modifier,
+    dotSize: Dp = V2Spacing.paletteDotSize,
+    gap: Dp = V2Spacing.paletteDotGap,
+) {
+    Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(gap)) {
         colors.forEach { argb ->
             Box(
                 modifier = Modifier
-                    .size(V2Spacing.paletteDotSize)
+                    .size(dotSize)
                     .clip(LauncherTheme.shapes.pill)
                     .background(Color(argb)),
             )

@@ -58,6 +58,8 @@
     <string name="weather_city_field">City or coordinates</string>
     <string name="weather_city_hint">A town, or latitude and longitude such as 48.86, 2.35</string>
     <string name="weather_city_search">Search</string>
+    <string name="weather_city_blank">Enter a city or coordinates</string>
+    <string name="weather_city_searching">Searching…</string>
     <string name="weather_city_none">No towns found</string>
     <string name="weather_city_failed">Couldn\'t search. Check the connection, or type coordinates.</string>
     <string name="weather_city_needs_online">Searching for a town needs online results. Coordinates work without them.</string>

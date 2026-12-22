@@ -29,6 +29,9 @@
     <string name="settings_quick_actions_enter_note">The first pill runs on Enter for a number, an address, a time, a timer or a place.</string>
     <string name="settings_quick_actions_move_up">Move %1$s up</string>
     <string name="settings_quick_actions_move_down">Move %1$s down</string>
+    <!-- Asked before deleting a web engine or a custom action, by its name. -->
+    <string name="settings_quick_actions_delete_title">Delete %1$s?</string>
+    <string name="settings_quick_actions_delete_message">To use it again you will have to set it up from the start.</string>
     <string name="quick_action_when_open_link">For a web address</string>
     <string name="quick_action_when_call">For a phone number</string>
     <string name="quick_action_when_message">For a phone number</string>

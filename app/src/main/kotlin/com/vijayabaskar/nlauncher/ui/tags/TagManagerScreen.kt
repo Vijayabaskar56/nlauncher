@@ -71,6 +71,7 @@ import com.vijayabaskar.nlauncher.ui.settings.SettingsCardGap
 import com.vijayabaskar.nlauncher.ui.settings.SettingsDialog
 import com.vijayabaskar.nlauncher.ui.settings.SettingsDivider
 import com.vijayabaskar.nlauncher.ui.settings.SettingsNote
+import com.vijayabaskar.nlauncher.ui.settings.SettingsPageHost
 import com.vijayabaskar.nlauncher.ui.settings.SettingsRowIcon
 import com.vijayabaskar.nlauncher.ui.settings.SettingsScrollPage
 import com.vijayabaskar.nlauncher.ui.settings.SettingsSectionLabel
@@ -100,6 +101,20 @@ private sealed interface TagPage {
 
     data class Pick(val tag: String) : TagPage
 }
+
+/** A page whatever tag it shows, so renaming the open tag is not a move to another page. */
+private enum class TagPageKind(val depth: Int) { List(0), Favourites(1), Tag(1), Pick(2) }
+
+private val TagPage.kind: TagPageKind
+    get() = when (this) {
+        TagPage.List -> TagPageKind.List
+        TagPage.Favourites -> TagPageKind.Favourites
+        is TagPage.Tag -> TagPageKind.Tag
+        is TagPage.Pick -> TagPageKind.Pick
+    }
+
+/** What [SettingsPageHost] draws. It carries [content] so a page on its way out, such as a deleted tag's, keeps its rows. */
+private class TagPageTarget(val page: TagPage, val content: TagManagerContent)
 
 /**
  * The tag manager: Favourites and the user's tags with their counts. A tag opens to rename, pin
@@ -142,55 +157,82 @@ fun TagManagerScreen(
     BackHandler(enabled = shownPage != TagPage.List) { goUp() }
     PageSystemBars()
 
-    Box(
+    SettingsPageHost(
+        page = shownPage.kind,
+        state = TagPageTarget(shownPage, content),
+        pages = TagPageKind.entries,
+        depthOf = { it.depth },
+        label = "tagPage",
         modifier = modifier
             .fillMaxSize()
             .background(LauncherTheme.colors.bg)
             .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.ime)),
-    ) {
-        when (shownPage) {
-            TagPage.List -> TagListPage(
-                content = content,
-                onOpenFavourites = { open(TagPage.Favourites) },
-                onOpenTag = { tag -> open(TagPage.Tag(tag)) },
-                onCreate = { name ->
-                    onEdit { current -> current.withNewTag(name) }
-                    open(TagPage.Tag(name.trim()))
-                },
-                onBack = ::goUp,
-            )
-            TagPage.Favourites -> FavouritesPage(
-                favorites = content.favorites,
-                icons = icons,
-                iconStyleKey = iconStyleKey,
-                onEdit = onEdit,
-                onBack = ::goUp,
-            )
-            is TagPage.Tag -> TagPageContent(
-                // A tag just made or renamed opens before the store reports it back; a new one is unpinned.
-                tag = content.tags.firstOrNull { entry -> entry.name == shownPage.name } ?: TagEntry(shownPage.name, pinned = false),
-                index = content.tags.indexOfFirst { entry -> entry.name == shownPage.name },
-                tagCount = content.tags.size,
-                items = content.itemsByTag[shownPage.name].orEmpty(),
-                icons = icons,
-                iconStyleKey = iconStyleKey,
-                onEdit = onEdit,
-                onRenamed = { newName -> open(TagPage.Tag(newName)) },
-                onAddItems = { open(TagPage.Pick(shownPage.name)) },
-                onBack = ::goUp,
-            )
-            is TagPage.Pick -> PickPage(
-                tag = shownPage.tag,
-                query = content.pickQuery,
-                onQueryChange = onPickQueryChange,
-                pickable = content.pickable,
-                tagged = content.itemsByTag[shownPage.tag].orEmpty().mapTo(HashSet()) { entry -> entry.key.serialized },
-                icons = icons,
-                iconStyleKey = iconStyleKey,
-                onEdit = onEdit,
-                onBack = ::goUp,
-            )
-        }
+    ) { target ->
+        TagPageSlot(
+            page = target.page,
+            content = target.content,
+            icons = icons,
+            iconStyleKey = iconStyleKey,
+            onEdit = onEdit,
+            onPickQueryChange = onPickQueryChange,
+            onOpen = ::open,
+            onBack = ::goUp,
+        )
+    }
+}
+
+@Composable
+private fun TagPageSlot(
+    page: TagPage,
+    content: TagManagerContent,
+    icons: RowIcons,
+    iconStyleKey: Any?,
+    onEdit: ((LauncherSettings) -> LauncherSettings) -> Unit,
+    onPickQueryChange: (String) -> Unit,
+    onOpen: (TagPage) -> Unit,
+    onBack: () -> Unit,
+) {
+    when (page) {
+        TagPage.List -> TagListPage(
+            content = content,
+            onOpenFavourites = { onOpen(TagPage.Favourites) },
+            onOpenTag = { tag -> onOpen(TagPage.Tag(tag)) },
+            onCreate = { name ->
+                onEdit { current -> current.withNewTag(name) }
+                onOpen(TagPage.Tag(name.trim()))
+            },
+            onBack = onBack,
+        )
+        TagPage.Favourites -> FavouritesPage(
+            favorites = content.favorites,
+            icons = icons,
+            iconStyleKey = iconStyleKey,
+            onEdit = onEdit,
+            onBack = onBack,
+        )
+        is TagPage.Tag -> TagPageContent(
+            // A tag just made or renamed opens before the store reports it back; a new one is unpinned.
+            tag = content.tags.firstOrNull { entry -> entry.name == page.name } ?: TagEntry(page.name, pinned = false),
+            tags = content.tags,
+            items = content.itemsByTag[page.name].orEmpty(),
+            icons = icons,
+            iconStyleKey = iconStyleKey,
+            onEdit = onEdit,
+            onRenamed = { newName -> onOpen(TagPage.Tag(newName)) },
+            onAddItems = { onOpen(TagPage.Pick(page.name)) },
+            onBack = onBack,
+        )
+        is TagPage.Pick -> PickPage(
+            tag = page.tag,
+            query = content.pickQuery,
+            onQueryChange = onPickQueryChange,
+            pickable = content.pickable,
+            tagged = content.itemsByTag[page.tag].orEmpty().mapTo(HashSet()) { entry -> entry.key.serialized },
+            icons = icons,
+            iconStyleKey = iconStyleKey,
+            onEdit = onEdit,
+            onBack = onBack,
+        )
     }
 }
 
@@ -301,8 +343,7 @@ private fun TagListPage(
 @Composable
 private fun TagPageContent(
     tag: TagEntry,
-    index: Int,
-    tagCount: Int,
+    tags: List<TagEntry>,
     items: List<MarkedEntry>,
     icons: RowIcons,
     iconStyleKey: Any?,
@@ -311,8 +352,15 @@ private fun TagPageContent(
     onAddItems: () -> Unit,
     onBack: () -> Unit,
 ) {
+    val index = tags.indexOfFirst { entry -> entry.name == tag.name }
     var renaming by rememberSaveable { mutableStateOf(false) }
+    // The tag a rename would merge this one into, while the question is open.
+    var mergingInto by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf(false) }
+    fun rename(newName: String) {
+        onEdit { current -> current.withTagRenamed(tag.name, newName) }
+        onRenamed(newName)
+    }
     SettingsScrollPage(title = tag.name, onBack = onBack) {
         SettingsCard {
             NavigationRow(
@@ -338,7 +386,7 @@ private fun TagPageContent(
                     onClick = { onEdit { current -> current.withTagMoved(tag.name, -1) } },
                 )
             }
-            if (index < tagCount - 1) {
+            if (index < tags.lastIndex) {
                 SettingsDivider()
                 NavigationRow(
                     label = stringResource(R.string.tags_manager_move_down),
@@ -392,10 +440,23 @@ private fun TagPageContent(
             taken = emptyList(),
             onConfirm = { name ->
                 renaming = false
-                onEdit { current -> current.withTagRenamed(tag.name, name) }
-                onRenamed(name.trim())
+                val other = tags.mergeTarget(from = tag.name, to = name)
+                if (other == null) rename(name) else mergingInto = other.name
             },
             onDismiss = { renaming = false },
+        )
+    }
+    mergingInto?.let { other ->
+        ConfirmDialog(
+            title = stringResource(R.string.tags_manager_merge_title, other),
+            message = stringResource(R.string.tags_manager_merge_message, tag.name, other),
+            confirmLabel = stringResource(R.string.tags_manager_merge_confirm),
+            destructive = true,
+            onConfirm = {
+                mergingInto = null
+                rename(other)
+            },
+            onDismiss = { mergingInto = null },
         )
     }
     if (deleting) {
@@ -592,7 +653,7 @@ private fun PlaceholderPlate(glyph: ImageVector) {
     }
 }
 
-/** Asks for a tag's name. Refuses a blank name, and one in [taken] whatever its case. */
+/** Asks for a tag's name. Saving a blank name, or one in [taken] whatever its case, says why it cannot. */
 @Composable
 private fun TagNameDialog(
     title: String,
@@ -604,14 +665,23 @@ private fun TagNameDialog(
 ) {
     var name by rememberSaveable { mutableStateOf(initial) }
     val trimmed = name.trim()
-    val canSave = trimmed.isNotEmpty() && taken.none { existing -> existing.equals(trimmed, ignoreCase = true) }
+    val problem = when {
+        trimmed.isEmpty() -> R.string.tags_manager_name_blank
+        taken.any { existing -> existing.equals(trimmed, ignoreCase = true) } -> R.string.tags_manager_name_taken
+        else -> null
+    }
+    // Set by a refused save and cleared by typing, so nothing is called wrong before it is tried.
+    var triedSave by rememberSaveable { mutableStateOf(false) }
+    fun save() {
+        if (problem == null) onConfirm(trimmed) else triedSave = true
+    }
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
     SettingsDialog(
         onDismissRequest = onDismiss,
         title = title,
         confirmButton = {
-            V2ActionButton(label = confirmLabel, onClick = { if (canSave) onConfirm(trimmed) })
+            V2ActionButton(label = confirmLabel, onClick = ::save)
         },
         dismissButton = {
             V2ActionButton(label = stringResource(R.string.settings_cancel), onClick = onDismiss, style = V2ActionStyle.Secondary)
@@ -619,11 +689,16 @@ private fun TagNameDialog(
     ) {
         V2TextField(
             value = name,
-            onValueChange = { typed -> name = typed.take(MAX_TAG_LENGTH) },
+            onValueChange = { typed ->
+                name = typed.take(MAX_TAG_LENGTH)
+                triedSave = false
+            },
             label = stringResource(R.string.tags_manager_name_label),
             modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
+            isError = triedSave && problem != null,
+            supportingText = problem?.takeIf { triedSave }?.let { message -> stringResource(message) },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { if (canSave) onConfirm(trimmed) }),
+            keyboardActions = KeyboardActions(onDone = { save() }),
         )
     }
 }
