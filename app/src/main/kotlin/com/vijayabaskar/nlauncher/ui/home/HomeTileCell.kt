@@ -3,6 +3,8 @@ package com.vijayabaskar.nlauncher.ui.home
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -11,9 +13,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -23,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -30,11 +36,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
@@ -68,14 +73,15 @@ import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.ui.AsyncIcon
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircle
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
+import com.vijayabaskar.nlauncher.ui.components.V2FocusRing
 import com.vijayabaskar.nlauncher.ui.components.V2FolderSize
 import com.vijayabaskar.nlauncher.ui.components.V2FolderTile
 import com.vijayabaskar.nlauncher.ui.components.folderTileShrink
 import com.vijayabaskar.nlauncher.ui.components.V2HapticType
+import com.vijayabaskar.nlauncher.ui.components.V2LiftState
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
-import com.vijayabaskar.nlauncher.ui.selectionIndication
 
 /** What a stored tile looks like once the live app list and hidden set are applied. */
 internal sealed interface HomeTileView {
@@ -147,7 +153,7 @@ internal fun visibleFolderMembers(
 
 /** Callbacks one tile needs to join the shared home drag. */
 internal class HomeTileGestureHandlers(
-    val onDragStart: (HomeItemKey, String, ImageBitmap?, Offset) -> Boolean,
+    val onDragStart: (DragReplica, windowPosition: Offset) -> Boolean,
     val onDragMove: (Offset) -> Unit,
     val onDragEnd: () -> Unit,
     val onDragCancel: () -> Unit,
@@ -167,7 +173,8 @@ internal class HomeTileActions(
 /**
  * One 1x1 app or folder tile: a glass app circle (or folder tile) at [iconSize], optional label,
  * notification badge, tap and long-press drag. In edit mode it also draws its remove badge and
- * selected frame. The cell fills whatever bounds the page layout gives it.
+ * selected frame. The cell fills whatever bounds the page layout gives it. [onCard] tiles sit in an
+ * open folder's card instead of on the wallpaper.
  */
 @Composable
 internal fun HomeTileCell(
@@ -185,13 +192,10 @@ internal fun HomeTileCell(
     selected: Boolean = false,
     onSelect: (() -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
-    circleSurface: V2AppCircleSurface = V2AppCircleSurface.Glass,
+    onCard: Boolean = false,
     onBounds: (Rect) -> Unit = {},
     dragState: HomeDragState? = null,
 ) {
-    val ink = LauncherTheme.homeInk
-    val typography = LauncherTheme.typography
-    val density = LocalDensity.current
     val folderDefault = stringResource(R.string.home_folder_default)
     val app = (view as? HomeTileView.App)?.app
     val pinnedShortcut = (view as? HomeTileView.App)?.shortcut
@@ -207,11 +211,9 @@ internal fun HomeTileCell(
         is HomeTileView.Folder -> { { onOpenFolder(view.folder) } }
     }
     val clickAction: () -> Unit = if (editing) ({ onSelect?.invoke() }) else launchClick
-    val iconSizePx = with(density) { iconSize.roundToPx() }
-    val currentLabel by rememberUpdatedState(label)
-    val coordinates = remember { TileCoordinates() }
+    val coordinates = remember { ItemCoordinates() }
     val tileActions = gestureHandlers.actionsFor(view.tile, view.key)
-    val removeLabel = stringResource(R.string.home_drag_remove)
+    val removeLabel = stringResource(if (onCard) R.string.home_folder_remove_member else R.string.home_drag_remove)
     val appInfoLabel = stringResource(R.string.home_drag_app_info)
     val uninstallLabel = stringResource(R.string.home_drag_uninstall)
     val moveDockLabel = stringResource(R.string.home_tile_move_to_dock)
@@ -249,15 +251,32 @@ internal fun HomeTileCell(
         },
     )
 
+    // The tap layer fills the whole cell, so the icon shows the focus it takes.
+    val interactions = remember { MutableInteractionSource() }
     val interactionModifier = tileInteraction(
         coordinates = coordinates,
+        interactions = interactions,
         dragKey = view.key,
         enabled = enabled,
         onClick = clickAction,
         onDragStart = { windowPosition ->
-            val bitmap = app?.let { icons.cached(it, iconSizePx) ?: icons.lastShown(it) }
-                ?: pinnedShortcut?.let { shortcut -> homeShortcuts.cached(shortcut, iconSizePx) }
-            gestureHandlers.onDragStart(view.key, currentLabel, bitmap, windowPosition)
+            val place = coordinates.value?.itemPlace()
+            place != null && gestureHandlers.onDragStart(
+                DragReplica(key = view.key, label = label, place = place) { replicaOnCard, lift ->
+                    HomeTileFace(
+                        view = view,
+                        label = label,
+                        icons = icons,
+                        iconStyleKey = iconStyleKey,
+                        badgeCount = badgeCount,
+                        iconSize = iconSize,
+                        showLabels = showLabels,
+                        onCard = replicaOnCard,
+                        lift = lift,
+                    )
+                },
+                windowPosition,
+            )
         },
         onDrag = gestureHandlers.onDragMove,
         onDragEnd = gestureHandlers.onDragEnd,
@@ -291,11 +310,23 @@ internal fun HomeTileCell(
         Modifier
     }
 
-    // While this tile is held the drag overlay draws it under the finger; the cell keeps only a
-    // dotted outline, so there is never a second copy at the origin.
-    val heldReplica = dragState?.replica?.takeIf { replica -> replica.key == view.key && replica.fromFolderId == null }
-    val hiddenForDrag = heldReplica != null && (dragState.isDragging || dragState.settling)
-    val showOrigin = heldReplica != null && dragState.isDragging
+    // Until its copy has landed the drag overlay draws this tile; the cell keeps only a dotted
+    // outline while the finger is down, so there is never a second copy at the origin. Derived, so
+    // a lift recomposes the lifted tile and not every tile on Home.
+    val held by remember(dragState, view.key) { derivedStateOf { dragState?.replica?.key == view.key } }
+    // This tile would take the held app in: a folder's plate grows behind it.
+    val taking by remember(dragState, view.key) {
+        derivedStateOf { (dragState?.outcome as? DropOutcome.Accepted)?.joins == view.key }
+    }
+    val folderIntent = animateFloatAsState(
+        targetValue = if (taking) 1f else 0f,
+        animationSpec = when {
+            animationsDisabled -> snap()
+            taking -> tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing)
+            else -> tween(V2Motion.pressDurationMs, easing = V2Motion.EaseOut)
+        },
+        label = "folderIntent",
+    )
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -310,20 +341,19 @@ internal fun HomeTileCell(
                 .then(interactionModifier)
                 .then(tileSemantics),
         )
-        val shapeSize: Dp = iconSize
-        val folderShape = homeFolderShape()
-        if (showOrigin) {
+        if (held && dragState?.isDragging == true) {
             // Same column as the tile below, so the dotted ring sits exactly where the icon was.
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 OriginPlaceholder(
-                    shape = if (view is HomeTileView.Folder) folderShape else CircleShape,
-                    modifier = Modifier.size(shapeSize),
+                    shape = view.iconShape(),
+                    modifier = Modifier.size(iconSize),
+                    ink = if (onCard) LauncherTheme.colors.text else LauncherTheme.homeInk.ink,
                 )
                 if (showLabels) {
                     Spacer(modifier = Modifier.height(HomeMetrics.labelGap))
                     Text(
                         text = label,
-                        style = typography.iconLabel,
+                        style = LauncherTheme.typography.iconLabel,
                         maxLines = 1,
                         modifier = Modifier
                             .graphicsLayer { alpha = 0f }
@@ -332,14 +362,79 @@ internal fun HomeTileCell(
                 }
             }
         }
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.graphicsLayer { alpha = if (hiddenForDrag) 0f else 1f },
+        HomeTileFace(
+            view = view,
+            label = label,
+            icons = icons,
+            iconStyleKey = iconStyleKey,
+            badgeCount = badgeCount,
+            iconSize = iconSize,
+            showLabels = showLabels,
+            onCard = onCard,
+            modifier = Modifier.graphicsLayer { alpha = if (held) 0f else 1f },
+            iconModifier = Modifier
+                .folderPlate { folderIntent.value }
+                .indication(interactions, V2FocusRing(view.iconShape())),
         ) {
-            Box(contentAlignment = Alignment.Center) {
+            // The lifted copy has no edit chrome, so the chrome fades back in once it has landed.
+            EditChromeVisibility(
+                visible = editing && selected && !held,
+                enter = editEnter,
+                exit = editExit,
+            ) {
+                V2SelectedTileFrame(modifier = Modifier.size(iconSize), shape = view.iconShape())
+            }
+            val badge = tileRemoveBadge(isCircle = view is HomeTileView.App, shapeSize = iconSize)
+            EditChromeVisibility(
+                visible = editing && onRemove != null && !held,
+                enter = editEnter,
+                exit = editExit,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    // offset follows the layout direction, so this mirrors itself in RTL.
+                    .offset(x = badge.offset, y = badge.offset),
+            ) {
+                V2RemoveBadge(onClick = { onRemove?.invoke() }, hitSize = badge.hitSize)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeTileView.iconShape(): Shape = if (this is HomeTileView.Folder) homeFolderShape() else CircleShape
+
+/**
+ * What a tile looks like: its circle or folder, its badge and its label. The page, the dock, an open
+ * folder ([onCard]) and the drag overlay all draw this one face, so lifting a tile only raises it.
+ * [lift] casts the held item's shadow under the icon; [iconModifier] draws behind the icon alone and
+ * [chrome] sits on it in edit mode.
+ */
+@Composable
+private fun HomeTileFace(
+    view: HomeTileView,
+    label: String,
+    icons: HomeIcons,
+    iconStyleKey: Any,
+    badgeCount: (InstalledApp) -> Int,
+    iconSize: Dp,
+    showLabels: Boolean,
+    onCard: Boolean,
+    modifier: Modifier = Modifier,
+    iconModifier: Modifier = Modifier,
+    lift: V2LiftState? = null,
+    chrome: @Composable BoxScope.() -> Unit = {},
+) {
+    val ink = LauncherTheme.homeInk
+    val typography = LauncherTheme.typography
+    val density = LocalDensity.current
+    val homeShortcuts = LocalHomeShortcuts.current
+    val iconShape = view.iconShape()
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
+        Box(modifier = iconModifier, contentAlignment = Alignment.Center) {
+            Box(modifier = if (lift != null) Modifier.liftShadow(lift, iconShape) else Modifier) {
                 when (view) {
                     is HomeTileView.App -> V2AppCircle(
-                        surface = circleSurface,
+                        surface = if (onCard) V2AppCircleSurface.OnGlass else V2AppCircleSurface.Glass,
                         size = iconSize,
                         iconSize = HomeMetrics.appGlyph,
                         icon = { _ ->
@@ -377,63 +472,41 @@ internal fun HomeTileCell(
                         showMore = view.memberApps.size > view.previewMembers.size ||
                             view.previewMembers.any { member -> member == null },
                         tileSize = iconSize,
-                        shape = folderShape,
+                        shape = iconShape,
                     )
                 }
-                EditChromeVisibility(
-                    visible = editing && selected,
-                    enter = editEnter,
-                    exit = editExit,
-                ) {
-                    V2SelectedTileFrame(
-                        modifier = Modifier.size(shapeSize),
-                        shape = if (view is HomeTileView.Folder) folderShape else CircleShape,
-                    )
-                }
-                when (view) {
-                    is HomeTileView.App -> view.app?.let { installed ->
-                        TileAppBadge(
-                            app = installed,
-                            badgeCount = badgeCount,
-                            modifier = Modifier.align(Alignment.TopEnd),
-                        )
-                    }
-                    is HomeTileView.Folder -> TileFolderBadge(
-                        members = view.memberApps,
+            }
+            chrome()
+            when (view) {
+                is HomeTileView.App -> view.app?.let { installed ->
+                    TileAppBadge(
+                        app = installed,
                         badgeCount = badgeCount,
                         modifier = Modifier.align(Alignment.TopEnd),
                     )
                 }
-                val badge = tileRemoveBadge(isCircle = view is HomeTileView.App, shapeSize = shapeSize)
-                EditChromeVisibility(
-                    visible = editing && onRemove != null,
-                    enter = editEnter,
-                    exit = editExit,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        // offset follows the layout direction, so this mirrors itself in RTL.
-                        .offset(x = badge.offset, y = badge.offset),
-                ) {
-                    V2RemoveBadge(onClick = { onRemove?.invoke() }, hitSize = badge.hitSize)
-                }
-            }
-            if (showLabels) {
-                Spacer(modifier = Modifier.height(HomeMetrics.labelGap))
-                // Over the wallpaper a label takes the wallpaper's ink and halo; inside an open
-                // folder it sits on the card and takes the card's ink.
-                val onCard = circleSurface == V2AppCircleSurface.OnGlass
-                Text(
-                    text = label,
-                    style = if (onCard) typography.iconLabel else typography.iconLabel.copy(shadow = ink.halo.toShadow(density)),
-                    color = if (onCard) LauncherTheme.colors.text2 else ink.ink2,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clearAndSetSemantics {},
+                is HomeTileView.Folder -> TileFolderBadge(
+                    members = view.memberApps,
+                    badgeCount = badgeCount,
+                    modifier = Modifier.align(Alignment.TopEnd),
                 )
             }
+        }
+        if (showLabels) {
+            Spacer(modifier = Modifier.height(HomeMetrics.labelGap))
+            // Over the wallpaper a label takes the wallpaper's ink and halo; inside an open
+            // folder it sits on the card and takes the card's ink.
+            Text(
+                text = label,
+                style = if (onCard) typography.iconLabel else typography.iconLabel.copy(shadow = ink.halo.toShadow(density)),
+                color = if (onCard) LauncherTheme.colors.text2 else ink.ink2,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clearAndSetSemantics {},
+            )
         }
     }
 }
@@ -506,14 +579,15 @@ private fun TileFolderBadge(
     IconBadge(count = total, modifier = modifier)
 }
 
-/** Mutable holder for the tile's latest layout coordinates, read only from the drag callbacks. */
-private class TileCoordinates {
+/** Mutable holder for an item's latest layout coordinates, read only from the drag callbacks. */
+internal class ItemCoordinates {
     var value: LayoutCoordinates? = null
 }
 
 @Composable
 private fun tileInteraction(
-    coordinates: TileCoordinates,
+    coordinates: ItemCoordinates,
+    interactions: MutableInteractionSource,
     dragKey: Any,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -581,12 +655,15 @@ private fun tileInteraction(
             )
         }
     val clickModifier = Modifier.clickable(
-        interactionSource = null,
-        indication = selectionIndication(),
+        interactionSource = interactions,
+        // The shrink answers a press; the icon draws the keyboard's focus ring.
+        indication = null,
         role = Role.Button,
         onClick = { currentOnClick() },
     )
-    return dragModifier.then(clickModifier)
+    // The drag is innermost, so it takes the release of a held tile before the click can: a long
+    // press let go without moving would otherwise also open the app.
+    return clickModifier.then(dragModifier)
 }
 
 /**

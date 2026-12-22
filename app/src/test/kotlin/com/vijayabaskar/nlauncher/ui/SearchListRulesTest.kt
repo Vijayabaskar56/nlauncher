@@ -221,7 +221,7 @@ class SearchListRulesTest {
     }
 
     @Test
-    fun pinnedTagsPutTheirChipsAboveTheFavourites() {
+    fun pinnedTagsPutTheirChipsAboveTheFavouritesInPlaceOfTheirLabel() {
         val favourite = setting("fav")
         val sections = listOf(
             ResultSection(ResultSectionKind.Favorites, listOf(favourite)),
@@ -231,8 +231,26 @@ class SearchListRulesTest {
         val entries = browseEntries(sections, tags = listOf("work"))
 
         assertEquals(
-            listOf("chips", "label:Favorites", "Favorites:fav", "label:Applications", "Applications:Chrome"),
+            listOf("chips", "Favorites:fav", "label:Applications", "Applications:Chrome"),
             entries.map { entry -> entry.describe() },
+        )
+        assertEquals(
+            "with no chips to name them, the favourites keep their label",
+            listOf("label:Favorites", "Favorites:fav", "label:Applications", "Applications:Chrome"),
+            browseEntries(sections).map { entry -> entry.describe() },
+        )
+    }
+
+    @Test
+    fun hiddenItemsBetweenTheChipsAndTheFavouritesGiveThemTheirLabelBack() {
+        val sections = listOf(
+            ResultSection(ResultSectionKind.Hidden, listOf(setting("old"))),
+            ResultSection(ResultSectionKind.Favorites, listOf(setting("fav"))),
+        )
+
+        assertEquals(
+            listOf("chips", "label:Hidden", "Hidden:old", "label:Favorites", "Favorites:fav"),
+            browseEntries(sections, tags = listOf("work")).map { entry -> entry.describe() },
         )
     }
 
@@ -248,19 +266,19 @@ class SearchListRulesTest {
         val entries = browseEntries(sections, tags = listOf("work"), shownTag = "work", tagged = listOf(tagged))
 
         assertEquals(
-            listOf("chips", "tag:work", "Tag:tagged", "label:Applications", "Applications:Chrome", "Applications:tagged"),
+            listOf("chips", "Tag:tagged", "label:Applications", "Applications:Chrome", "Applications:tagged"),
             entries.map { entry -> entry.describe() },
         )
         val keys = entries.map(BrowseEntry::key)
         assertEquals(keys.toSet().size, keys.size)
-        assertEquals(5, applicationsEntryIndex(entries, rowIndex = 1))
+        assertEquals(4,applicationsEntryIndex(entries, rowIndex = 1))
     }
 
     @Test
     fun aChosenTagWithNothingTaggedSaysSo() {
         val entries = browseEntries(emptyList(), tags = listOf("work"), shownTag = "work")
 
-        assertEquals(listOf("chips", "tag:work", "empty:work"), entries.map { entry -> entry.describe() })
+        assertEquals(listOf("chips", "empty:work"),entries.map { entry -> entry.describe() })
     }
 
     @Test
@@ -273,7 +291,6 @@ class SearchListRulesTest {
         is BrowseEntry.Row -> "$kind:${result.title}"
         is BrowseEntry.Suggested -> "Suggested"
         BrowseEntry.TagChips -> "chips"
-        is BrowseEntry.TagLabel -> "tag:$tag"
         is BrowseEntry.TagEmpty -> "empty:$tag"
         is BrowseEntry.TagRow -> "Tag:${result.title}"
         is BrowseEntry.GridRow -> "grid:$kind:${results.joinToString { result -> result.title }}"

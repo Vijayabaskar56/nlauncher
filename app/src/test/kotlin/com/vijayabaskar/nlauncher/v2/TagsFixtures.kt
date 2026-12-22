@@ -29,6 +29,7 @@ import com.vijayabaskar.nlauncher.settingsearch.SettingCategory
 import com.vijayabaskar.nlauncher.settingsearch.SettingDestination
 import com.vijayabaskar.nlauncher.settingsearch.SettingTarget
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.NLauncherSearchTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.V2Surface
@@ -134,9 +135,10 @@ private class TagsWorld {
     val favorites: List<LauncherResult> = listOf(phone, maya, itinerary, wifi)
 }
 
+/** Search's own theme, as LauncherActivity gives it: a Launcher-surface NLauncherTheme is always dark. */
 @Composable
 private fun LauncherSurface(mode: ThemeMode, content: @Composable () -> Unit) {
-    NLauncherTheme(ThemeSettings(mode = mode), surface = V2Surface.Launcher, content = content)
+    NLauncherSearchTheme(ThemeSettings(mode = mode), content = content)
 }
 
 /** Tags migrated from an older build start pinned, so a long-time user can have this many chips. */

@@ -6,6 +6,8 @@ import com.vijayabaskar.nlauncher.ui.home.builtin.BuiltinWidgetEnvironment
 import com.vijayabaskar.nlauncher.ui.home.builtin.CalendarAgendaSource
 import com.vijayabaskar.nlauncher.ui.home.builtin.FavoritesSource
 import com.vijayabaskar.nlauncher.ui.home.builtin.LocalBuiltinWidgets
+import com.vijayabaskar.nlauncher.ui.home.builtin.LocalWidgetLanding
+import com.vijayabaskar.nlauncher.ui.home.builtin.WidgetLanding
 import com.vijayabaskar.nlauncher.ui.home.builtin.addBuiltinWidget
 import com.vijayabaskar.nlauncher.ui.home.builtin.builtinWidgetLabel
 import com.vijayabaskar.nlauncher.ui.SettingRowGlyphs
@@ -92,7 +94,10 @@ import com.vijayabaskar.nlauncher.ui.LauncherScreen
 import com.vijayabaskar.nlauncher.ui.LauncherViewModel
 import com.vijayabaskar.nlauncher.ui.ResultActionPanel
 import com.vijayabaskar.nlauncher.ui.RowIcons
+import com.vijayabaskar.nlauncher.ui.isAnswer
+import com.vijayabaskar.nlauncher.ui.rememberSheetKeyboard
 import com.vijayabaskar.nlauncher.system.SystemActions
+import com.vijayabaskar.nlauncher.ui.SearchNotices
 import com.vijayabaskar.nlauncher.ui.SearchPanel
 import com.vijayabaskar.nlauncher.ui.Surface
 import com.vijayabaskar.nlauncher.ui.V2SearchNavState
@@ -270,7 +275,7 @@ class LauncherActivity : ComponentActivity() {
                                 focusManager.clearFocus()
                                 viewModel.closeSearch()
                             } else {
-                                scope.launch { searchNav.resumeAfterBackCancel() }
+                                scope.launch { searchNav.resumeAfterBackCancel(disabled) }
                             }
                         }
                     }
@@ -355,7 +360,7 @@ class LauncherActivity : ComponentActivity() {
                                                 } else {
                                                     val generation = swipeGeneration
                                                     swipeJob = scope.launch {
-                                                        if (generation == swipeGeneration) searchNav.release(commit = false)
+                                                        if (generation == swipeGeneration) searchNav.release(disabled)
                                                     }
                                                 }
                                             },
@@ -755,8 +760,9 @@ private fun HomeSurface(
     var pickerPage by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(viewModel.homeResets) { pickerPage = null }
     val homeBackdrop = rememberV2BackdropState()
+    val widgetLanding = remember { WidgetLanding() }
 
-    CompositionLocalProvider(LocalHomeShortcuts provides homeShortcuts) {
+    CompositionLocalProvider(LocalHomeShortcuts provides homeShortcuts, LocalWidgetLanding provides widgetLanding) {
     HomeScreen(
         home = settings.home,
         apps = apps,
@@ -824,17 +830,21 @@ private fun HomeSurface(
                 pageCount = settings.home.pageCount,
                 initialPage = addWidgetPage,
                 onPick = { widget, page ->
-                    pickerPage = null
+                    widgetLanding.expect(settings.home.widgets)
                     adder?.add(widget, page)
                 },
                 onPickBuiltin = { kind, page ->
-                    pickerPage = null
+                    widgetLanding.expect(settings.home.widgets)
                     addBuiltinWidget(
                         kind = kind,
                         page = page,
                         updateHome = { transform -> viewModel.updateSettings { current -> current.copy(home = transform(current.home)) } },
-                        onNoRoom = { notices.show(context.getString(R.string.action_add_to_home_no_room)) },
+                        onNoRoom = {
+                            widgetLanding.cancel()
+                            notices.show(context.getString(R.string.action_add_to_home_no_room))
+                        },
                         onAlreadyThere = {
+                            widgetLanding.cancel()
                             val name = context.getString(builtinWidgetLabel(kind))
                             notices.show(context.getString(R.string.action_add_to_home_already_named, name))
                         },
@@ -925,7 +935,18 @@ private fun Launcher(
         { result -> if (showBadges) badges.countFor(result) else 0 }
     }
     val launch = remember(viewModel) { viewModel::launch }
-    val showActions = remember(viewModel) { viewModel::showActions }
+    val sheetKeyboard = rememberSheetKeyboard(
+        isSearchReady = { searchNav.focusReady },
+        isCovered = { viewModel.isSettingsOpen },
+    )
+    val showActions: (LauncherResult) -> Unit = remember(viewModel, sheetKeyboard) {
+        { result ->
+            sheetKeyboard.onSheetOpening()
+            viewModel.showActions(result)
+        }
+    }
+    val searchNotices = remember { SearchNotices() }
+    val allAppsNotices = remember { SearchNotices() }
     val settingsLabel = stringResource(R.string.launcher_settings)
     val allAppsLabel = stringResource(R.string.launcher_title_all_apps)
     val wallpaperLabel = stringResource(R.string.home_edit_wallpaper)
@@ -1039,7 +1060,8 @@ private fun Launcher(
                     onOpenWallpaper = viewModel::openWallpaper,
                     onOpenHiddenApps = { viewModel.openSettings(LauncherSettingsSection.Apps) },
                     onOpenTags = viewModel::openTags,
-                    focusReady = searchNav.focusReady && !viewModel.searchKeyboardHidden && settings.searchOpensKeyboard,
+                    focusReady = searchNav.focusReady && !viewModel.searchKeyboardHidden && settings.searchOpensKeyboard &&
+                        !sheetKeyboard.holdsBack(isSheetOpen = viewModel.actionTarget != null || viewModel.customizingApp != null),
                     tagShelf = tagShelf,
                     onManageTags = viewModel::openTags,
                     onDismissAccessRow = { viewModel.updateSettings { current -> current.copy(searchAccessRow = false) } },
@@ -1055,6 +1077,7 @@ private fun Launcher(
                     },
                     profileTabs = searchProfileTabs,
                     onUnlockProfile = unlockProfile,
+                    notices = searchNotices,
                 )
                 }
                 SearchPanel.AllApps -> {
@@ -1077,7 +1100,9 @@ private fun Launcher(
                         onOpenSettings = { viewModel.openSettings() },
                         onOpenSearch = viewModel::closeSearchPanel,
                         layout = settings.allAppsLayout,
+                        gridColumns = settings.appGridColumns,
                         overflowActions = allAppsOverflowActions,
+                        notices = allAppsNotices,
                     )
                 }
                 SearchPanel.Tags -> TagManagerPanel(viewModel, settings, onBack = viewModel::closeSearchPanel)
@@ -1088,6 +1113,7 @@ private fun Launcher(
     viewModel.actionTarget?.let { target ->
         val targetAppId = (target as? AppResult)?.app?.id
         val targetKey = target.resultKey?.serialized
+        val notices = if (viewModel.searchPanel == SearchPanel.AllApps) allAppsNotices else searchNotices
         ResultActionPanel(
             result = target,
             isFavorite = targetKey != null && settings.isFavorite(targetKey),
@@ -1096,14 +1122,24 @@ private fun Launcher(
             loadSystemFlags = viewModel::systemFlags,
             icons = rowIcons,
             iconStyleKey = iconReloadKey,
-            onOpen = viewModel::launch,
+            onOpen = { result ->
+                if (!result.isAnswer) sheetKeyboard.onLeavingSearch()
+                viewModel.launch(result)
+            },
             onSetFavorite = viewModel::setFavorite,
-            onAddToHome = viewModel::addToHome,
+            onAddToHome = { app -> scope.launch { notices.addedToHome(viewModel.addToHome(app), viewModel.query) } },
             onSaveTags = viewModel::setTags,
             onCustomize = viewModel::startCustomizing,
-            onHide = { result -> viewModel.setHidden(result, isHidden = true) },
-            onAppInfo = viewModel::openAppInfo,
-            onUninstall = viewModel::uninstall,
+            onHide = { result ->
+                viewModel.setHidden(result, isHidden = true)
+                notices.hidden(result.title, viewModel.query) { viewModel.setHidden(result, isHidden = false) }
+            },
+            onAppInfo = { app ->
+                if (viewModel.openAppInfo(app)) sheetKeyboard.onLeavingSearch() else notices.failed(R.string.action_app_info_failed, viewModel.query)
+            },
+            onUninstall = { app ->
+                if (viewModel.uninstall(app)) sheetKeyboard.onLeavingSearch() else notices.failed(R.string.action_uninstall_failed, viewModel.query)
+            },
             onDismiss = viewModel::dismissActions,
         )
     }

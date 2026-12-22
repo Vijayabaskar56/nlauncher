@@ -30,6 +30,7 @@ import com.vijayabaskar.nlauncher.search.providerState
 import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.NLauncherSearchTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.ui.AppResult
@@ -140,7 +141,8 @@ private fun conversion(rateDate: LocalDate) = CommandResult(
 private fun OnlineSearch(dark: Boolean, query: String, sections: List<ResultSection>) {
     val mode = if (dark) ThemeMode.Dark else ThemeMode.Light
     CompositionLocalProvider(LocalPinnedNow provides FixtureNow) {
-        NLauncherTheme(ThemeSettings(mode = mode), surface = V2Surface.Launcher) {
+        // Search's own theme, as LauncherActivity gives it: a Launcher-surface NLauncherTheme is always dark.
+        NLauncherSearchTheme(ThemeSettings(mode = mode)) {
             LauncherScreen(
                 query = query,
                 sections = sections,

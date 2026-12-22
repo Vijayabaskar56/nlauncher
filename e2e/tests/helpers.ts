@@ -59,7 +59,7 @@ export async function openSearch(screen: Screen): Promise<void> {
   // The field is drawn before the app list loads, and the screen recomposes
   // when it does; filling before then can lose the field mid-fill.
   await expect(searchField(screen)).toBeVisible({ timeout: 20_000 });
-  await expect(screen.getByRole('heading', 'Applications')).toBeVisible({ timeout: 20_000 });
+  await expect(screen.getByRole('heading', 'Apps')).toBeVisible({ timeout: 20_000 });
 }
 
 /** Opens the pill's three-dot menu and picks Settings. */
@@ -161,7 +161,7 @@ export function launcherWidgetIds(): number {
 
 /**
  * A result row's title. Rows are unnamed buttons holding the label and the
- * kind ("Application", "Shortcut", "Setting"); the web search row also holds
+ * kind ("App", "Shortcut", "Setting"); the web search row also holds
  * the query as its title, so it is left out. Tapping the locator taps the row.
  */
 export function rowTitle(screen: Screen, label: string) {

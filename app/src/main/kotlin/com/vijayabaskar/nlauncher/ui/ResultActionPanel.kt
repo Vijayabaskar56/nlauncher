@@ -1,52 +1,41 @@
 package com.vijayabaskar.nlauncher.ui
 
-import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.AppSystemFlags
@@ -59,28 +48,25 @@ import com.vijayabaskar.nlauncher.commands.WebSearch
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
-import com.vijayabaskar.nlauncher.theme.glass
 import com.vijayabaskar.nlauncher.ui.components.V2BottomSheet
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
-import com.vijayabaskar.nlauncher.ui.components.V2SheetState
+import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
+import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
+import com.vijayabaskar.nlauncher.ui.components.V2SheetHeader
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.rememberV2SheetState
-import com.vijayabaskar.nlauncher.ui.components.v2PressScale
-import kotlinx.coroutines.launch
-
-private val SheetPadding = V2Spacing.pageMargin
-private val HeaderGap = V2Spacing.cardGap
-private val ActionDescriptionGap = V2Spacing.hairline * 2
 
 /**
  * What a long press on a row opens: a sheet headed by the row, listing what can be done with it
  * (see [resultActions]). Back, a tap on the scrim or a swipe down closes it through [onDismiss].
  *
- * An app's install flags decide whether it can be uninstalled. They are read before the sheet is
- * composed, so it opens at its final height instead of growing a row a moment later.
+ * It draws at once. Whether an app can be uninstalled takes a question to the system, so that entry
+ * joins at the end of the list when [loadSystemFlags] answers.
  *
- * Every action runs when tapped. One that leaves the launcher or opens another sheet closes this
- * one at once; one that only changes settings (favourite, hide) slides it away.
+ * An action that only changes settings (favourite, hide, tags) runs on the tap, so nothing can lose
+ * it, and the sheet then closes. One that leads somewhere else runs once the sheet has closed and
+ * [onDismiss] has been called; what came of it is the caller's to say (see [SearchNotices]).
  */
 @Composable
 fun ResultActionPanel(
@@ -94,188 +80,114 @@ fun ResultActionPanel(
     iconStyleKey: Any?,
     onOpen: (LauncherResult) -> Unit,
     onSetFavorite: (LauncherResult, Boolean) -> Unit,
-    onAddToHome: suspend (InstalledApp) -> AddToHomeOutcome,
+    onAddToHome: (InstalledApp) -> Unit,
     onSaveTags: (LauncherResult, List<String>) -> Unit,
     onCustomize: (InstalledApp) -> Unit,
     onHide: (LauncherResult) -> Unit,
-    onAppInfo: (InstalledApp) -> Boolean,
-    onUninstall: (InstalledApp) -> Boolean,
+    onAppInfo: (InstalledApp) -> Unit,
+    onUninstall: (InstalledApp) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val flagsLoad by produceState<FlagsLoad>(initialValue = FlagsLoad.Pending, result.id) {
-        value = FlagsLoad.Done((result as? AppResult)?.let { appResult -> loadSystemFlags(appResult.app) })
-    }
-    val flags = (flagsLoad as? FlagsLoad.Done ?: return).flags
     // Held for this opening: a favourite toggled here slides the sheet away, and the entry must not
     // flip to its opposite while it goes.
-    val actions = remember(result.id, flags) {
-        when (result) {
-            is AppResult -> resultActions(
-                kind = ActionTargetKind.App,
-                isFavorite = isFavorite,
-                isOnHome = isOnHome,
-                // An app whose flags could not be read gets no uninstall entry rather than one that may fail.
-                isSystemApp = flags?.isSystemApp ?: true,
-                isUpdatedSystemApp = flags?.isUpdatedSystemApp ?: false,
-            )
-            is ShortcutResult -> resultActions(ActionTargetKind.Shortcut, isFavorite = isFavorite, hasOwnerApp = result.app != null)
-            is SettingResult -> resultActions(ActionTargetKind.Setting, isFavorite = isFavorite)
-            is CommandResult -> when (result.command) {
-                is Calculation, is Conversion, is CurrencyConversion -> resultActions(ActionTargetKind.Answer)
-                is WebSearch, is OpenLink -> resultActions(ActionTargetKind.Web)
-            }
-            is ContactResult -> contactActions(result.contact, isFavorite = isFavorite)
-            is QuickActionResult, is AccessResult -> resultActions(ActionTargetKind.QuickAction)
-            is ProviderResult -> resultActions(ActionTargetKind.Found, isFavorite = isFavorite)
-        }
+    val actions = remember(result.id) { actionsAtOnce(result, isFavorite = isFavorite, isOnHome = isOnHome) }
+    // An app whose flags could not be read gets no uninstall entry rather than one that may fail.
+    val uninstall by produceState<ResultAction?>(initialValue = null, result.id) {
+        val flags = (result as? AppResult)?.let { appResult -> loadSystemFlags(appResult.app) }
+        value = flags?.let { uninstallAction(it.isSystemApp, it.isUpdatedSystemApp) }
     }
-    ActionSheet(
-        result = result,
-        actions = actions,
-        tags = tags,
-        icons = icons,
-        iconStyleKey = iconStyleKey,
-        onOpen = onOpen,
-        onSetFavorite = onSetFavorite,
-        onAddToHome = onAddToHome,
-        onSaveTags = onSaveTags,
-        onCustomize = onCustomize,
-        onHide = onHide,
-        onAppInfo = onAppInfo,
-        onUninstall = onUninstall,
-        onDismiss = onDismiss,
-    )
-}
-
-/** Whether an app's install flags have been read yet; [Done] holds null when they could not be. */
-private sealed interface FlagsLoad {
-    data object Pending : FlagsLoad
-
-    data class Done(val flags: AppSystemFlags?) : FlagsLoad
-}
-
-@Composable
-private fun ActionSheet(
-    result: LauncherResult,
-    actions: List<ResultAction>,
-    tags: List<String>,
-    icons: RowIcons,
-    iconStyleKey: Any?,
-    onOpen: (LauncherResult) -> Unit,
-    onSetFavorite: (LauncherResult, Boolean) -> Unit,
-    onAddToHome: suspend (InstalledApp) -> AddToHomeOutcome,
-    onSaveTags: (LauncherResult, List<String>) -> Unit,
-    onCustomize: (InstalledApp) -> Unit,
-    onHide: (LauncherResult) -> Unit,
-    onAppInfo: (InstalledApp) -> Boolean,
-    onUninstall: (InstalledApp) -> Boolean,
-    onDismiss: () -> Unit,
-) {
-    val context = LocalContext.current
-    val panelLabel = stringResource(R.string.action_panel_label, result.title)
     val sheetState = rememberV2SheetState()
-    val scope = rememberCoroutineScope()
-    // Back closes the whole sheet, tag editor included, dropping unsaved tags; the editor's Cancel
-    // goes back to the list.
     var isEditingTags by rememberSaveable(result.id) { mutableStateOf(false) }
-
-    fun slideAway() {
-        sheetState.requestClose()
-    }
-
-    fun reportFailure(@StringRes message: Int) {
-        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-    }
+    val tagEditor = rememberSaveable(result.id, saver = TagEditorState.Saver) { TagEditorState(tags) }
 
     fun perform(action: ResultAction) {
         val app = result.ownerApp()
         when (action) {
             // Copying is what opening an answer's row does, so both run the row.
-            ResultAction.Open, ResultAction.Copy -> {
-                onOpen(result)
-                sheetState.requestClose()
-            }
-            ResultAction.Call, ResultAction.Message, ResultAction.Email -> {
+            ResultAction.Open, ResultAction.Copy -> sheetState.closeThen { onOpen(result) }
+            ResultAction.Call, ResultAction.Message, ResultAction.Email -> sheetState.closeThen {
                 // Run like the row's own buttons: as a quick action, which is never remembered as a pick.
                 (result as? ContactResult)?.let { contact -> contactQuickActionResult(contact.contact, action) }?.let(onOpen)
-                sheetState.requestClose()
             }
-            ResultAction.AddToHome -> {
-                scope.launch {
-                    when (app?.let { target -> onAddToHome(target) }) {
-                        AddToHomeOutcome.AlreadyThere -> Toast.makeText(context, R.string.action_add_to_home_already, Toast.LENGTH_SHORT).show()
-                        AddToHomeOutcome.NoRoom -> Toast.makeText(context, R.string.action_add_to_home_no_room, Toast.LENGTH_SHORT).show()
-                        AddToHomeOutcome.Added, null -> Unit
-                    }
-                    slideAway()
-                }
-            }
+            ResultAction.AddToHome -> sheetState.closeThen { app?.let(onAddToHome) }
             ResultAction.AddToFavourites, ResultAction.RemoveFromFavourites -> {
                 onSetFavorite(result, action == ResultAction.AddToFavourites)
-                slideAway()
+                sheetState.requestClose()
             }
             ResultAction.EditTags -> isEditingTags = true
-            ResultAction.Customise -> {
-                app?.let(onCustomize)
-                sheetState.requestClose()
-            }
+            ResultAction.Customise -> sheetState.closeThen { app?.let(onCustomize) }
             ResultAction.Hide -> {
                 onHide(result)
-                slideAway()
-            }
-            ResultAction.AppInfo -> {
-                if (app != null && !onAppInfo(app)) reportFailure(R.string.action_app_info_failed)
                 sheetState.requestClose()
             }
-            ResultAction.Uninstall, ResultAction.UninstallUpdates -> {
-                if (app != null && !onUninstall(app)) reportFailure(R.string.action_uninstall_failed)
-                sheetState.requestClose()
-            }
+            ResultAction.AppInfo -> sheetState.closeThen { app?.let(onAppInfo) }
+            ResultAction.Uninstall, ResultAction.UninstallUpdates -> sheetState.closeThen { app?.let(onUninstall) }
         }
     }
 
     val animationsDisabled = rememberAnimationsDisabled()
-    ActionPanelSheet(sheetState = sheetState, title = panelLabel, onDismiss = onDismiss) {
+    val slidePx = with(LocalDensity.current) { V2Motion.pageSlide.roundToPx() }
+    V2BottomSheet(
+        onDismiss = onDismiss,
+        state = sheetState,
+        title = stringResource(R.string.action_panel_label, result.title),
+    ) {
+        // Inside the sheet, so it comes before the sheet's own Back. The edit stays in [tagEditor]
+        // until the sheet closes; Cancel is the way to drop it.
+        BackHandler(enabled = isEditingTags) { isEditingTags = false }
         AnimatedContent(
             targetState = isEditingTags,
-            transitionSpec = {
-                if (animationsDisabled) {
-                    fadeIn(tween(0)) togetherWith fadeOut(tween(0))
-                } else {
-                    val enter = fadeIn(tween(V2Motion.menuEnterMs, easing = V2Motion.surfaceEasing)) +
-                        slideInVertically(V2Motion.contentSlideSpring) { height -> height / 10 }
-                    val exit = fadeOut(tween(V2Motion.menuExitMs, easing = V2Motion.surfaceEasing)) +
-                        slideOutVertically(V2Motion.contentSlideSpring) { height -> height / 14 }
-                    enter togetherWith exit
-                }
-            },
+            transitionSpec = { tagEditorTransform(toEditor = targetState, slidePx, animationsDisabled) },
             label = "actionPanelBody",
         ) { editingTags ->
             if (editingTags) {
                 TagEditorContent(
                     itemLabel = result.title,
-                    initialTags = tags,
+                    state = tagEditor,
                     onSave = { newTags ->
                         onSaveTags(result, newTags)
-                        slideAway()
+                        sheetState.requestClose()
                     },
-                    onCancel = { isEditingTags = false },
+                    onCancel = {
+                        tagEditor.reset(tags)
+                        isEditingTags = false
+                    },
                 )
             } else {
                 ActionPanelContent(
                     title = result.title,
                     subtitle = result.subtitle,
                     actions = actions,
+                    lateAction = uninstall,
                     onAction = ::perform,
-                    icon = {
-                        val metrics = LauncherTheme.metrics
-                        ResultIcon(result = result, size = metrics.rowIconSize, icons = icons, iconStyleKey = iconStyleKey)
-                    },
+                    icon = { ResultIcon(result = result, size = V2Spacing.leadingPlate, icons = icons, iconStyleKey = iconStyleKey) },
                 )
             }
         }
     }
 }
+
+/** Every action for [result] that needs nothing asked of the system. */
+private fun actionsAtOnce(result: LauncherResult, isFavorite: Boolean, isOnHome: Boolean): List<ResultAction> = when (result) {
+    // As a system app, which leaves the uninstall entry out until the flags say otherwise.
+    is AppResult -> resultActions(ActionTargetKind.App, isFavorite = isFavorite, isOnHome = isOnHome, isSystemApp = true)
+    is ShortcutResult -> resultActions(ActionTargetKind.Shortcut, isFavorite = isFavorite, hasOwnerApp = result.app != null)
+    is SettingResult -> resultActions(ActionTargetKind.Setting, isFavorite = isFavorite)
+    is CommandResult -> resultActions(if (result.isAnswer) ActionTargetKind.Answer else ActionTargetKind.Web)
+    is ContactResult -> contactActions(result.contact, isFavorite = isFavorite)
+    is QuickActionResult, is AccessResult -> resultActions(ActionTargetKind.QuickAction)
+    is ProviderResult -> resultActions(ActionTargetKind.Found, isFavorite = isFavorite)
+}
+
+/** Whether opening this row copies an answer, which leaves the user where they are. */
+internal val LauncherResult.isAnswer: Boolean
+    get() = when (this) {
+        is CommandResult -> when (command) {
+            is Calculation, is Conversion, is CurrencyConversion -> true
+            is WebSearch, is OpenLink -> false
+        }
+        else -> false
+    }
 
 /** The app an action acts on: the row's app, or the app a shortcut belongs to. */
 private fun LauncherResult.ownerApp(): InstalledApp? = when (this) {
@@ -284,27 +196,22 @@ private fun LauncherResult.ownerApp(): InstalledApp? = when (this) {
     is SettingResult, is CommandResult, is ProviderResult, is AccessResult -> null
 }
 
-/**
- * The launcher's bottom sheet: the theme's glass fill and sheet shape, a dimmed scrim and a slim
- * drag handle. It has no half-open stop, so a swipe down closes it in one move.
- */
-@Composable
-private fun ActionPanelSheet(
-    sheetState: V2SheetState,
-    title: String,
-    onDismiss: () -> Unit,
-    content: @Composable () -> Unit,
-) {
-    V2BottomSheet(
-        onDismiss = onDismiss,
-        state = sheetState,
-        title = title,
-    ) {
-        content()
-    }
+/** The list gives way to the tag editor as one page to another, and the same way back in reverse. */
+private fun tagEditorTransform(toEditor: Boolean, slidePx: Int, animationsDisabled: Boolean): ContentTransform {
+    if (animationsDisabled) return ContentTransform(EnterTransition.None, ExitTransition.None, sizeTransform = null)
+    val enterFrom = if (toEditor) slidePx else -slidePx
+    val enter = fadeIn(tween(V2Motion.contentFadeInMs, easing = V2Motion.surfaceEasing)) +
+        slideInVertically(V2Motion.contentSlideSpring) { enterFrom }
+    val exit = fadeOut(tween(V2Motion.contentFadeOutMs, easing = V2Motion.surfaceEasing)) +
+        slideOutVertically(V2Motion.contentSlideSpring) { -enterFrom }
+    // The sheet clips to its own shape; a clip here would cut the page that slides.
+    return ContentTransform(enter, exit, sizeTransform = SizeTransform(clip = false))
 }
 
-/** The panel's list: the row it was opened on, then one entry per action. Stateless, so previews can draw it. */
+/**
+ * The panel's list: the row it was opened on, then one entry per action, and [lateAction] at the end
+ * as soon as it is known. Stateless, so previews can draw it.
+ */
 @Composable
 internal fun ActionPanelContent(
     title: String,
@@ -313,49 +220,40 @@ internal fun ActionPanelContent(
     onAction: (ResultAction) -> Unit,
     icon: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    lateAction: ResultAction? = null,
 ) {
-    val colors = LauncherTheme.colors
     val panelLabel = stringResource(R.string.action_panel_label, title)
+    val animationsDisabled = rememberAnimationsDisabled()
     Column(
         modifier = modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
             .semantics { paneTitle = panelLabel }
-            .padding(horizontal = SheetPadding)
-            .padding(bottom = SheetPadding),
+            .padding(bottom = V2Spacing.pageMargin),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = LauncherTheme.metrics.rowHorizontalPadding)
-                .padding(bottom = HeaderGap),
+            modifier = Modifier.padding(horizontal = V2Spacing.sheetPadding),
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageRowGap),
         ) {
-            icon()
-            Spacer(modifier = Modifier.width(LauncherTheme.metrics.rowIconGap))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = LauncherTheme.typography.cardHeader,
-                    color = colors.text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { heading() },
-                )
-                subtitle?.let { text ->
-                    Text(
-                        text = text,
-                        style = LauncherTheme.typography.subtitle,
-                        color = colors.textSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+            // The header's own space under itself, so the two are centred on each other.
+            Box(modifier = Modifier.padding(bottom = V2Spacing.pageRowGap)) { icon() }
+            V2SheetHeader(title = title, subtitle = subtitle, horizontalPadding = 0.dp, modifier = Modifier.weight(1f))
         }
-        Spacer(modifier = Modifier.height(ActionDescriptionGap))
         actions.forEach { action ->
             ActionRow(action = action, onClick = { onAction(action) })
+        }
+        AnimatedVisibility(
+            visible = lateAction != null,
+            enter = if (animationsDisabled) {
+                EnterTransition.None
+            } else {
+                fadeIn(tween(V2Motion.addMs, easing = V2Motion.smallStateEasing)) +
+                    expandVertically(tween(V2Motion.addMs, easing = V2Motion.smallStateEasing), expandFrom = Alignment.Top)
+            },
+            exit = ExitTransition.None,
+        ) {
+            lateAction?.let { action -> ActionRow(action = action, onClick = { onAction(action) }) }
         }
     }
 }
@@ -363,48 +261,17 @@ internal fun ActionPanelContent(
 @Composable
 private fun ActionRow(action: ResultAction, onClick: () -> Unit) {
     val colors = LauncherTheme.colors
-    val metrics = LauncherTheme.metrics
     val isDestructive = action == ResultAction.Uninstall || action == ResultAction.UninstallUpdates
-    val tint: Color = if (isDestructive) colors.accent else colors.textSecondary
-    val description = if (action == ResultAction.Hide) stringResource(R.string.action_hide_description) else null
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = maxOf(metrics.rowHeight, MinTouchTarget))
-            .clip(LauncherTheme.shapes.row)
-            .v2PressScale()
-            .clickable(
-                interactionSource = null,
-                indication = selectionIndication(),
-                role = Role.Button,
-                onClick = onClick,
-            )
-            .padding(horizontal = metrics.rowHorizontalPadding),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(modifier = Modifier.size(metrics.rowIconSize), contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = action.glyph(),
-                // The label beside it names the action.
-                contentDescription = null,
-                tint = tint,
-                modifier = Modifier.size(GlyphSize),
-            )
-        }
-        Spacer(modifier = Modifier.width(metrics.rowIconGap))
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ActionDescriptionGap)) {
-            Text(
-                text = stringResource(action.label()),
-                style = LauncherTheme.typography.title,
-                color = if (isDestructive) colors.accent else colors.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            description?.let { text ->
-                Text(text = text, style = LauncherTheme.typography.subtitle, color = colors.textSecondary)
-            }
-        }
-    }
+    val ink = if (isDestructive) colors.accent else colors.text
+    V2SettingsRow(
+        title = stringResource(action.label()),
+        subtitle = if (action == ResultAction.Hide) stringResource(R.string.action_hide_description) else null,
+        leading = { V2Icon(action.glyph(), V2Spacing.pageGlyph, ink) },
+        titleColor = ink,
+        trailing = V2SettingsTrailing.None,
+        horizontalPadding = V2Spacing.sheetPadding,
+        onClick = onClick,
+    )
 }
 
 @StringRes
@@ -430,13 +297,13 @@ private fun ResultAction.glyph(): ImageVector = when (this) {
     ResultAction.Call -> V2Glyphs.Phone
     ResultAction.Message -> V2Glyphs.Message
     ResultAction.Email -> V2Glyphs.Mail
-    ResultAction.AddToHome -> ActionGlyphs.Add
-    ResultAction.Copy -> ActionGlyphs.Copy
-    ResultAction.AddToFavourites -> ActionGlyphs.Favourite
+    ResultAction.AddToHome -> V2Glyphs.Plus
+    ResultAction.Copy -> V2Glyphs.Copy
+    ResultAction.AddToFavourites -> V2Glyphs.Star
     ResultAction.RemoveFromFavourites -> ActionGlyphs.Unfavourite
-    ResultAction.EditTags -> ActionGlyphs.Tag
-    ResultAction.Customise -> ActionGlyphs.Customise
+    ResultAction.EditTags -> V2Glyphs.Tag
+    ResultAction.Customise -> V2Glyphs.Edit
     ResultAction.Hide -> ActionGlyphs.Hide
-    ResultAction.AppInfo -> ActionGlyphs.Info
+    ResultAction.AppInfo -> V2Glyphs.Info
     ResultAction.Uninstall, ResultAction.UninstallUpdates -> ActionGlyphs.Uninstall
 }

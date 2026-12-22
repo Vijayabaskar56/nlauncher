@@ -1,5 +1,11 @@
 package com.vijayabaskar.nlauncher.ui.home
 
+import com.vijayabaskar.nlauncher.homegrid.HomeGrid
+import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
+import com.vijayabaskar.nlauncher.homegrid.tileKey
+import com.vijayabaskar.nlauncher.settings.HomeSettings
+import com.vijayabaskar.nlauncher.settings.HomeTile
+import java.util.UUID
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
@@ -88,10 +94,10 @@ internal object DropRules {
      * cell, and outside all of them is [DropTarget.None]. The far edges of each hit area are
      * inclusive.
      */
-    fun targetAt(x: Float, y: Float, layout: DropLayout): DropTarget {
-        layout.barHits
-            .firstOrNull { hit -> x >= hit.left && x <= hit.right && y >= hit.top && y <= hit.bottom }
-            ?.let { hit -> return DropTarget.Bar(hit.action) }
+    fun targetAt(x: Float, y: Float, layout: DropLayout): DropTarget = barAt(x, y, layout) ?: surfaceAt(x, y, layout)
+
+    /** The dock slot or page cell at a point, whatever the drag bar covers. */
+    private fun surfaceAt(x: Float, y: Float, layout: DropLayout): DropTarget {
         dockSlotAt(x, y, layout)?.let { slot -> return DropTarget.Dock(slot) }
         val cell = cellAt(
             x = x,
@@ -108,6 +114,47 @@ internal object DropRules {
         return DropTarget.Cell(layout.page, cell.x, cell.y)
     }
 
+    /**
+     * Where a held item lands. The finger at ([fingerX], [fingerY]) picks a bar action, as for a
+     * button; the item itself, centred at ([centerX], [centerY]), picks the dock slot or the
+     * [spanX] x [spanY] cells it is nearest to, so the preview is always under the item and not
+     * under the finger, which may hold it by a corner.
+     */
+    fun targetFor(
+        fingerX: Float,
+        fingerY: Float,
+        centerX: Float,
+        centerY: Float,
+        spanX: Int,
+        spanY: Int,
+        layout: DropLayout,
+    ): DropTarget {
+        barAt(fingerX, fingerY, layout)?.let { bar -> return bar }
+        return when (val under = surfaceAt(centerX, centerY, layout)) {
+            DropTarget.None, is DropTarget.Bar -> under
+            is DropTarget.Dock -> DropTarget.Dock(
+                nearestIndex(centerX - layout.dockLeft - layout.dockSlotWidth / 2f, layout.dockCellPitch, layout.dockSlots),
+            )
+            is DropTarget.Cell -> {
+                if (spanX > layout.columns || spanY > layout.rows) return DropTarget.None
+                val pitchX = layout.cellWidth + layout.gap
+                val pitchY = layout.cellHeight + layout.gap
+                val firstCellX = centerX - layout.pageLeft - (spanX * pitchX - layout.gap) / 2f
+                val firstCellY = centerY - layout.pageTop - (spanY * pitchY - layout.gap) / 2f
+                val y = nearestIndex(firstCellY, pitchY, layout.rows - spanY + 1)
+                if (layout.page == 0 && y < layout.headerRows) return DropTarget.None
+                DropTarget.Cell(layout.page, nearestIndex(firstCellX, pitchX, layout.columns - spanX + 1), y)
+            }
+        }
+    }
+
+    private fun barAt(x: Float, y: Float, layout: DropLayout): DropTarget.Bar? = layout.barHits
+        .firstOrNull { hit -> x >= hit.left && x <= hit.right && y >= hit.top && y <= hit.bottom }
+        ?.let { hit -> DropTarget.Bar(hit.action) }
+
+    private fun nearestIndex(offset: Float, pitch: Float, count: Int): Int =
+        (offset / pitch).roundToInt().coerceIn(0, count - 1)
+
     private fun dockSlotAt(x: Float, y: Float, layout: DropLayout): Int? {
         if (layout.dockSlots <= 0 || layout.dockCellPitch <= 0f) return null
         if (layout.cellWidth <= 0f || layout.dockHeight <= 0f) return null
@@ -117,6 +164,60 @@ internal object DropRules {
         return floor((x - layout.dockLeft) / layout.dockCellPitch).toInt().coerceIn(0, layout.dockSlots - 1)
     }
 }
+
+/** What letting go would do. The preview, the haptics and the drop itself all ask [dropOutcome]. */
+internal sealed interface DropOutcome {
+    /** The item is over its own place, or over the folder it came from: it only goes back. */
+    data object PutBack : DropOutcome
+
+    /** Nothing here takes the item. */
+    data object Refused : DropOutcome
+
+    /** The drop is written. [joins] is the app it makes a folder with, or the folder it goes into. */
+    data class Accepted(val joins: HomeItemKey? = null) : DropOutcome
+}
+
+/** What a drop of [key], or of a member of folder [fromFolderId], on [target] would do to [home]. */
+internal fun dropOutcome(home: HomeSettings, key: HomeItemKey, fromFolderId: String?, target: DropTarget): DropOutcome {
+    val under = (target as? DropTarget.Cell)?.let(home::tileKeyAt)
+    val ownPlace = if (fromFolderId != null) under == HomeItemKey.Folder(fromFolderId) else isDropOnSource(home, key, target)
+    return when {
+        ownPlace -> DropOutcome.PutBack
+        homeAfterDrop(home, key, fromFolderId, target) == home -> DropOutcome.Refused
+        else -> DropOutcome.Accepted(joins = under)
+    }
+}
+
+/**
+ * [home] after dropping [key] on [target]: on a tile it makes a folder named [newFolderId] or joins
+ * one, on a free cell or dock slot it moves there. Anything else, and any result that would lose an
+ * item, returns [home] itself.
+ */
+internal fun homeAfterDrop(
+    home: HomeSettings,
+    key: HomeItemKey,
+    fromFolderId: String?,
+    target: DropTarget,
+    newFolderId: String = UUID.randomUUID().toString(),
+): HomeSettings {
+    val under = (target as? DropTarget.Cell)?.let(home::tileKeyAt)
+    val after = when {
+        fromFolderId != null -> (key as? HomeItemKey.App)?.let { member ->
+            dropFromFolder(home, fromFolderId, member.appId, target, under)
+        } ?: home
+        isDropOnSource(home, key, target) -> home
+        target is DropTarget.Dock -> HomeGrid.moving(home, key, HomeTile.DOCK_PAGE, target.slot, 0)
+        target is DropTarget.Cell && under != null && key !is HomeItemKey.Widget ->
+            HomeGrid.droppingOnTile(home, key, under, newFolderId)
+        target is DropTarget.Cell -> HomeGrid.moving(home, key, target.page, target.x, target.y)
+        else -> home
+    }
+    return HomeGrid.guardedDrop(home, after)
+}
+
+private fun HomeSettings.tileKeyAt(cell: DropTarget.Cell): HomeItemKey? = tiles.orEmpty()
+    .firstOrNull { tile -> tile.page == cell.page && tile.x == cell.x && tile.y == cell.y }
+    ?.let(::tileKey)
 
 /** A page flip asked for by dwelling in an edge band. */
 internal enum class EdgeFlip { Previous, Next }

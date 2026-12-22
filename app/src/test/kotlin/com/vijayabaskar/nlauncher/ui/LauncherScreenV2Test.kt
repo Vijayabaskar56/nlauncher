@@ -20,6 +20,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
+import com.vijayabaskar.nlauncher.search.ResultFilter
+import com.vijayabaskar.nlauncher.search.SearchFilters
 import com.vijayabaskar.nlauncher.search.WebsiteItem
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.apps.AppShortcut
@@ -89,7 +91,7 @@ class LauncherScreenV2Test {
                 )
             }
         }
-        rule.onNodeWithText("Applications").assertExists()
+        rule.onNodeWithText("Apps").assertExists()
         rule.onAllNodesWithText("Search or ask").assertCountEquals(0)
         rule.onNode(
             SemanticsMatcher("field has a search hint") { node ->
@@ -115,7 +117,7 @@ class LauncherScreenV2Test {
                 )
             }
         }
-        rule.onAllNodesWithText("No apps or commands match “c”").assertCountEquals(0)
+        rule.onAllNodesWithText("Nothing matches “c”").assertCountEquals(0)
         rule.onNodeWithText("Chrome").assertExists()
     }
 
@@ -147,7 +149,7 @@ class LauncherScreenV2Test {
         // heading reach TalkBack or UI tests.
         rule.onAllNodesWithText("Chrome").assertCountEquals(1)
         rule.onAllNodesWithText("Wi-Fi").assertCountEquals(0)
-        rule.onAllNodesWithText("Applications").assertCountEquals(0)
+        rule.onAllNodesWithText("Apps").assertCountEquals(0)
 
         query = ""
         rule.waitForIdle()
@@ -184,6 +186,45 @@ class LauncherScreenV2Test {
         query = ""
         rule.waitForIdle()
         rule.onAllNodesWithText("Online").assertCountEquals(0)
+    }
+
+    @Test
+    fun aListTheFiltersEmptiedOffersToResetThemAndOneTheQueryEmptiedDoesNot() {
+        var query by mutableStateOf("zzz")
+        var filters by mutableStateOf(SearchFilters.fromDefaults(emptySet()).toggled(ResultFilter.Files))
+        var resets = 0
+        rule.setContent {
+            NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+                LauncherScreen(
+                    query = query,
+                    sections = emptyList(),
+                    onQueryChange = { query = it },
+                    onLaunch = {},
+                    icons = emptyIcons,
+                    iconStyleKey = 0,
+                    onOpenSettings = {},
+                    onShowActions = {},
+                    onClose = {},
+                    filters = filters,
+                    filterActions = SearchFilterActions(onToggle = {}, onToggleOnline = {}, onShowHidden = {}, onReset = { resets++ }),
+                )
+            }
+        }
+        rule.onNodeWithText("Nothing matches “zzz” with these filters").assertIsDisplayed()
+        rule.onNodeWithText("Reset filters").performClick()
+        assertEquals(1, resets)
+
+        query = ""
+        rule.waitForIdle()
+        rule.onNodeWithText("Nothing to show with these filters").assertIsDisplayed()
+        rule.onNodeWithText("Reset filters").performClick()
+        assertEquals(2, resets)
+
+        query = "zzz"
+        filters = SearchFilters.fromDefaults(emptySet())
+        rule.waitForIdle()
+        rule.onNodeWithText("Nothing matches “zzz”").assertIsDisplayed()
+        rule.onAllNodesWithText("Reset filters").assertCountEquals(0)
     }
 
     @Test

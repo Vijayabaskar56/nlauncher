@@ -3,11 +3,11 @@
     <!-- Type filters: chips above the keyboard, the filter sheet and the default filters page -->
     <string name="filter_apps">Apps</string>
     <string name="filter_shortcuts">Shortcuts</string>
-    <string name="filter_contacts">People</string>
+    <string name="filter_contacts">Contacts</string>
     <string name="filter_events">Events</string>
     <string name="filter_files">Files</string>
     <string name="filter_settings">Settings</string>
-    <string name="filter_articles">Wikipedia</string>
+    <string name="filter_articles">Articles</string>
     <string name="filter_websites">Websites</string>
     <string name="filter_actions">Actions</string>
     <string name="filter_online">Online</string>
@@ -20,6 +20,7 @@
     <string name="filter_sheet_kinds">Show</string>
     <string name="filter_sheet_hint">Tap a kind to show only that; tap more to add them.</string>
     <string name="filter_sheet_reset">Reset</string>
+    <string name="filter_reset">Reset filters</string>
     <string name="filter_sheet_online_off">Turn on online results in Settings → Search</string>
     <string name="filter_more">More filters</string>
 

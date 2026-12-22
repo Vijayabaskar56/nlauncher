@@ -15,10 +15,10 @@ test('a tag added in the tag editor finds the app', async ({ app, screen }) => {
   await rowTitle(screen, 'Files').longPress();
   await screen.getByText('Edit tags').tap();
 
-  const tagField = screen.getByPlaceholder('New tag. Separate tags with commas.');
+  const tagField = screen.getByLabel('New tag. Separate tags with commas.');
   await tagField.fill('zorbleq');
-  await screen.getByRole('group', 'Add tag').tap();
-  await expect(screen.getByRole('group', 'Remove tag zorbleq')).toBeVisible();
+  await screen.getByLabel('Add tag').tap();
+  await expect(screen.getByLabel('Remove tag zorbleq')).toBeVisible();
   await screen.getByText('Save').tap();
   await expect(tagField).toBeHidden();
 
@@ -54,6 +54,6 @@ test('a tag made in the tag manager filters the empty Search screen to its app',
 
   // The pinned tag's chip sits above the favourites.
   await screen.getByText(TAG).tap();
-  // Files is listed under the tag and again under Applications.
+  // Files is listed under the tag and again under Apps.
   await expect(rowTitle(screen, 'Files')).toHaveCount(2);
 });

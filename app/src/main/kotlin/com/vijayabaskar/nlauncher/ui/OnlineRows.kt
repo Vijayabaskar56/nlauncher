@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -22,22 +21,69 @@ import androidx.compose.ui.unit.Dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
-import com.vijayabaskar.nlauncher.ui.components.V2GlassCard
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.V2KeycapHint
 import java.net.URI
 
 // The two online rows that carry more than a title: an article with its intro, and a site's own
-// preview of itself. Both sit inside ProductionResultRow, which owns the tap, long press and lift.
+// preview of itself. Both sit inside ProductionResultRow, which owns the tap, long press, lift and
+// the top hit's plate; at rest they have none, so only the row Enter opens looks chosen.
 
 /**
  * A Wikipedia article: its lead image on the round plate, the title, the short description after
  * the kind, and two lines of the intro.
  */
 @Composable
-internal fun ArticleRowBody(result: ArticleResult, icons: RowIcons, iconStyleKey: Any?) {
+internal fun ArticleRowBody(result: ArticleResult, topHit: Boolean, icons: RowIcons, iconStyleKey: Any?) {
+    val article = result.article
+    OnlineRowBody(
+        result = result,
+        pictureSize = V2Spacing.leadingPlate,
+        title = article.title,
+        titleLines = 1,
+        kindLine = listOfNotNull(stringResource(R.string.launcher_kind_article), article.description ?: article.source).joinToString(SEPARATOR),
+        about = article.summary,
+        topHit = topHit,
+        icons = icons,
+        iconStyleKey = iconStyleKey,
+    )
+}
+
+/**
+ * The site a typed address names, as it describes itself: its icon and title, the host it opens so
+ * the user sees where a tap goes, and its description.
+ */
+@Composable
+internal fun WebsiteRowBody(result: WebsiteResult, topHit: Boolean, icons: RowIcons, iconStyleKey: Any?) {
+    val website = result.website
+    OnlineRowBody(
+        result = result,
+        pictureSize = V2Spacing.appIcon,
+        title = website.title,
+        titleLines = SITE_TITLE_LINES,
+        kindLine = listOf(stringResource(R.string.launcher_kind_website), hostOf(website.url)).joinToString(SEPARATOR),
+        about = website.description,
+        topHit = topHit,
+        icons = icons,
+        iconStyleKey = iconStyleKey,
+    )
+}
+
+/** What both rows draw: the picture, the title, the kind under it, [about], and the top hit's keycap. */
+@Composable
+private fun OnlineRowBody(
+    result: ProviderResult,
+    pictureSize: Dp,
+    title: String,
+    titleLines: Int,
+    kindLine: String,
+    about: String?,
+    topHit: Boolean,
+    icons: RowIcons,
+    iconStyleKey: Any?,
+) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
-    val article = result.article
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -51,85 +97,36 @@ internal fun ArticleRowBody(result: ArticleResult, icons: RowIcons, iconStyleKey
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(V2Spacing.resultRowGap),
     ) {
-        OnlinePicture(result = result, size = V2Spacing.leadingPlate, icons = icons, iconStyleKey = iconStyleKey)
+        OnlinePicture(result = result, size = pictureSize, icons = icons, iconStyleKey = iconStyleKey)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(V2Spacing.hairline)) {
             Text(
-                text = article.title,
-                style = typography.title,
+                text = title,
+                style = if (topHit) typography.titleStrong else typography.title,
                 color = colors.text,
-                maxLines = 1,
+                maxLines = titleLines,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = listOfNotNull(stringResource(R.string.launcher_kind_article), article.description ?: article.source)
-                    .joinToString(SEPARATOR),
+                text = kindLine,
                 style = typography.subtitle,
                 color = colors.text2,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            article.summary?.let { summary ->
+            if (about != null) {
                 Text(
-                    text = summary,
+                    text = about,
                     style = typography.subtitle,
                     color = colors.text2,
-                    maxLines = EXTRACT_LINES,
+                    maxLines = ABOUT_LINES,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = V2Spacing.hairline * 2),
                 )
             }
         }
-    }
-}
-
-/**
- * The site a typed address names, as it describes itself: its icon, title and description on a
- * glass card, with the host it opens so the user sees where a tap goes.
- */
-@Composable
-internal fun WebsiteCardBody(result: WebsiteResult, icons: RowIcons, iconStyleKey: Any?) {
-    val colors = LauncherTheme.colors
-    val typography = LauncherTheme.typography
-    val website = result.website
-    V2GlassCard(
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(
-            start = V2Spacing.cardGap,
-            end = V2Spacing.resultRowPaddingEnd,
-            top = V2Spacing.cardGap,
-            bottom = V2Spacing.cardGap,
-        ),
-    ) {
-        Row(
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(V2Spacing.resultRowGap),
-        ) {
-            OnlinePicture(result = result, size = V2Spacing.appIcon, icons = icons, iconStyleKey = iconStyleKey)
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(V2Spacing.hairline)) {
-                Text(
-                    text = listOf(stringResource(R.string.launcher_kind_website), hostOf(website.url)).joinToString(SEPARATOR),
-                    style = typography.subtitle,
-                    color = colors.text2,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = website.title,
-                    style = typography.titleStrong,
-                    color = colors.text,
-                    maxLines = TITLE_LINES,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                website.description?.let { description ->
-                    Text(
-                        text = description,
-                        style = typography.subtitle,
-                        color = colors.text2,
-                        maxLines = DESCRIPTION_LINES,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+        // Decorative, as on the plain rows; level with the picture, not the middle of the text.
+        if (topHit) {
+            Box(Modifier.heightIn(min = V2Spacing.leadingPlate), contentAlignment = Alignment.Center) { V2KeycapHint() }
         }
     }
 }
@@ -173,6 +170,5 @@ private fun hostOf(url: String): String = try {
 } ?: url
 
 private const val SEPARATOR = " · "
-private const val EXTRACT_LINES = 2
-private const val TITLE_LINES = 2
-private const val DESCRIPTION_LINES = 2
+private const val ABOUT_LINES = 2
+private const val SITE_TITLE_LINES = 2

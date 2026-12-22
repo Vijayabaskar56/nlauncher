@@ -21,8 +21,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
@@ -31,6 +29,9 @@ import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.V2BottomSheet
+import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
+import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.V2SheetHeader
 import com.vijayabaskar.nlauncher.ui.components.rememberV2SheetState
 
 enum class PinKind { Shortcut, Widget }
@@ -44,16 +45,18 @@ class PinOffer(
     val preview: ImageBitmap? = null,
 )
 
-/** The settings rows' inset: the page margin alone crowds the title against the sheet's corner. */
-private val SheetPadding = V2Spacing.pageRowPadding
 private val SectionGap = V2Spacing.cardGap
+
+/** Around a preview picture, as in the widget picker's wells. */
+private val PreviewPadding = 14.dp
 private val IconPlate = 56.dp
 private val IconGlyph = 40.dp
 private val PreviewMaxHeight = 180.dp
 
 /**
- * Asks whether to put [offer] on Home. Add runs [onAdd] and closes; Cancel, Back, a scrim tap or a
- * pull down close without it, and [onDismiss] runs once the sheet has gone either way.
+ * Asks whether to put [offer] on Home. Add closes and then runs [onAdd], so the item lands in view;
+ * Cancel, Back, a scrim tap or a pull down close without it. [onDismiss] runs once the sheet has
+ * gone either way, before [onAdd].
  *
  * The activity provides the backdrop it covers, so what is behind blurs and dims evenly like the
  * surface under any other sheet; alone, the glass scrim left the white clock a half-dimmed grey.
@@ -64,38 +67,26 @@ fun PinConfirmSheet(offer: PinOffer, onAdd: () -> Unit, onDismiss: () -> Unit) {
     V2BottomSheet(onDismiss = onDismiss, state = state, title = stringResource(titleFor(offer.kind))) {
         PinConfirmContent(
             offer = offer,
-            onAdd = {
-                onAdd()
-                state.requestClose()
-            },
-            onCancel = { state.requestClose() },
+            onAdd = { state.closeThen(onAdd) },
+            onCancel = state::requestClose,
         )
     }
 }
 
-/**
- * The sheet's body, without the sheet, so it renders on its own in screenshots. The item leads:
- * the question is a small mono label above it, so the name the user is deciding on reads first.
- */
+/** The sheet's body, without the sheet, so it renders on its own in screenshots. */
 @Composable
 fun PinConfirmContent(offer: PinOffer, onAdd: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
-    Column(modifier = modifier.fillMaxWidth().padding(horizontal = SheetPadding)) {
-        Text(
-            text = stringResource(titleFor(offer.kind)).uppercase(),
-            style = typography.section,
-            color = colors.text2,
-            modifier = Modifier.semantics { heading() },
-        )
-        Spacer(Modifier.height(SectionGap))
+    Column(modifier = modifier.fillMaxWidth().padding(horizontal = V2Spacing.sheetPadding)) {
+        V2SheetHeader(stringResource(titleFor(offer.kind)), horizontalPadding = 0.dp)
         if (offer.preview != null) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(LauncherTheme.shapes.card)
+                    .clip(LauncherTheme.shapes.group)
                     .background(colors.tile2)
-                    .padding(SectionGap),
+                    .padding(PreviewPadding),
                 contentAlignment = Alignment.Center,
             ) {
                 Image(
@@ -119,8 +110,10 @@ fun PinConfirmContent(offer: PinOffer, onAdd: () -> Unit, onCancel: () -> Unit, 
                     .background(colors.tile2),
                 contentAlignment = Alignment.Center,
             ) {
-                offer.icon?.let { icon ->
-                    Image(bitmap = icon, contentDescription = null, modifier = Modifier.size(IconGlyph))
+                if (offer.icon != null) {
+                    Image(bitmap = offer.icon, contentDescription = null, modifier = Modifier.size(IconGlyph))
+                } else {
+                    V2Icon(V2Glyphs.Widgets, V2Spacing.appIcon, colors.text2)
                 }
             }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(V2Spacing.hairline)) {
@@ -142,7 +135,7 @@ fun PinConfirmContent(offer: PinOffer, onAdd: () -> Unit, onCancel: () -> Unit, 
         }
         Spacer(Modifier.height(SectionGap))
         Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = SheetPadding),
+            modifier = Modifier.fillMaxWidth().padding(bottom = V2Spacing.sheetPadding),
             horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap, Alignment.End),
         ) {
             V2ActionButton(

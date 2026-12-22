@@ -230,9 +230,15 @@ object HomeGrid {
     /**
      * Drops [dragged] on the tile named by [target]: app on app makes a folder in the target's
      * cell, app on folder appends a member, anything else leaves [home] unchanged. A pinned
-     * shortcut never joins or forms a folder: folders draw their members from the app list.
+     * shortcut never joins or forms a folder: folders draw their members from the app list. A new
+     * folder takes [newFolderId], so the caller can know it before it is drawn.
      */
-    fun droppingOnTile(home: HomeSettings, dragged: HomeItemKey, target: HomeItemKey): HomeSettings {
+    fun droppingOnTile(
+        home: HomeSettings,
+        dragged: HomeItemKey,
+        target: HomeItemKey,
+        newFolderId: String = UUID.randomUUID().toString(),
+    ): HomeSettings {
         if (dragged !is HomeItemKey.App) return home
         if (parseShortcutTileId(dragged.appId) != null) return home
         if (target is HomeItemKey.App && parseShortcutTileId(target.appId) != null) return home
@@ -261,7 +267,7 @@ object HomeGrid {
         val targetAppId = targetTile.appId?.takeIf { appId -> appId.isNotBlank() } ?: return home
         if (targetAppId == draggedAppId) return home
         val folder = HomeFolder(
-            id = UUID.randomUUID().toString(),
+            id = newFolderId,
             title = null,
             appIds = listOf(targetAppId, draggedAppId),
         )
@@ -851,7 +857,13 @@ private fun CellRect.overlaps(other: CellRect): Boolean =
         y < other.y + other.spanY &&
         other.y < y + spanY
 
-private fun tileKey(tile: HomeTile): HomeItemKey? = when (tile.kind) {
+/** True while [key] is on a page or in the dock; an app inside a folder is not an item of its own. */
+internal fun HomeSettings.holds(key: HomeItemKey): Boolean = when (key) {
+    is HomeItemKey.Widget -> widgets.any { widget -> widget.appWidgetId == key.appWidgetId }
+    is HomeItemKey.App, is HomeItemKey.Folder -> tiles.orEmpty().any { tile -> tileKey(tile) == key }
+}
+
+internal fun tileKey(tile: HomeTile): HomeItemKey? = when (tile.kind) {
     TileKind.App -> tile.appId?.takeIf { id -> id.isNotBlank() }?.let { id -> HomeItemKey.App(id) }
     TileKind.Folder -> tile.folder?.let { folder -> HomeItemKey.Folder(folder.id) }
 }

@@ -18,7 +18,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -30,21 +29,12 @@ import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
+import com.vijayabaskar.nlauncher.ui.components.V2FocusRing
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
-
-/** The visible pill, inside its taller touch box. */
-private val PillHeight = 34.dp
-private val PillPaddingStart = 12.dp
-private val PillPaddingEnd = 14.dp
-private val PillGlyph = 16.dp
-private val PillAppIcon = 20.dp
-private val PillGlyphGap = 6.dp
-private val PillGap = 8.dp
 
 /**
  * What the typed query can do, as a row of pills right above the search field: Call and Message
@@ -70,7 +60,7 @@ internal fun QuickActionPills(
             }
             .horizontalScroll(rememberScrollState())
             .padding(horizontal = contentPadding),
-        horizontalArrangement = Arrangement.spacedBy(PillGap),
+        horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         actions.forEach { action ->
@@ -80,7 +70,9 @@ internal fun QuickActionPills(
 }
 
 /**
- * One action. TalkBack reads only its name, such as "Call": the Enter button already reads the
+ * One action, sized like a V2Chip but not one: a chip fades its selection and reserves its bold
+ * width, and the pill Enter runs changes as the query is typed, where nothing may animate.
+ * TalkBack reads only its name, such as "Call": the Enter button already reads the
  * action with what it acts on, and the row says the actions are for what was typed.
  */
 @Composable
@@ -99,8 +91,7 @@ private fun QuickActionPill(action: QuickActionResult, isEnterTarget: Boolean, i
         modifier = Modifier
             .heightIn(min = V2Spacing.touchTarget)
             .v2PressScale()
-            .clip(shape)
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = null, indication = V2FocusRing, role = Role.Button, onClick = onClick)
             // Set on the clickable node itself: a name added beside `clickable` lands on a second,
             // unnamed-button node in the accessibility tree.
             .clearAndSetSemantics {
@@ -115,13 +106,13 @@ private fun QuickActionPill(action: QuickActionResult, isEnterTarget: Boolean, i
     ) {
         Row(
             modifier = Modifier
-                .height(PillHeight)
+                .height(V2Spacing.chipHeight)
                 .then(plate)
-                .padding(start = PillPaddingStart, end = PillPaddingEnd),
+                .padding(horizontal = V2Spacing.chipPaddingHorizontal),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             PillIcon(action, icons, content)
-            Spacer(Modifier.width(PillGlyphGap))
+            Spacer(Modifier.width(V2Spacing.chipGap))
             Text(
                 text = label,
                 style = if (isEnterTarget) typography.chipLabelSelected else typography.chipLabel,
@@ -138,14 +129,14 @@ private fun QuickActionPill(action: QuickActionResult, isEnterTarget: Boolean, i
 private fun PillIcon(action: QuickActionResult, icons: RowIcons?, tint: Color) {
     val glyph = quickActionGlyph(action.action.kind)
     if (icons == null || !action.hasImage) {
-        V2Icon(glyph, PillGlyph, tint)
+        V2Icon(glyph, V2Spacing.iconSmall, tint)
         return
     }
     AsyncIcon(
         key = action.id,
-        size = PillAppIcon,
+        size = V2Spacing.leadingGlyph,
         load = { sizePx -> icons.load(action, sizePx) },
         cached = { sizePx -> icons.cached(action, sizePx) },
-        placeholder = { V2Icon(glyph, PillGlyph, tint) },
+        placeholder = { V2Icon(glyph, V2Spacing.iconSmall, tint) },
     )
 }
