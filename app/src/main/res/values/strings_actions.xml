@@ -8,7 +8,7 @@
     <string name="action_edit_tags">Edit tags</string>
     <string name="action_customise">Customise</string>
     <string name="action_hide">Hide</string>
-    <string name="action_hide_description">Find hidden items in Settings › Hidden items</string>
+    <string name="action_hide_description">Find hidden items in Settings → Hidden items</string>
     <string name="action_app_info">App info</string>
     <string name="action_app_unavailable">App isn’t available</string>
     <string name="action_uninstall">Uninstall</string>

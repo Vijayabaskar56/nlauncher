@@ -92,6 +92,8 @@ import com.vijayabaskar.nlauncher.ui.LauncherScreen
 import com.vijayabaskar.nlauncher.ui.LauncherViewModel
 import com.vijayabaskar.nlauncher.ui.ResultActionPanel
 import com.vijayabaskar.nlauncher.ui.RowIcons
+import com.vijayabaskar.nlauncher.ui.ActionMessagePill
+import com.vijayabaskar.nlauncher.ui.ActionMessages
 import com.vijayabaskar.nlauncher.system.SystemActions
 import com.vijayabaskar.nlauncher.ui.SearchPanel
 import com.vijayabaskar.nlauncher.ui.Surface
@@ -926,6 +928,7 @@ private fun Launcher(
     }
     val launch = remember(viewModel) { viewModel::launch }
     val showActions = remember(viewModel) { viewModel::showActions }
+    val actionMessages = remember { ActionMessages() }
     val settingsLabel = stringResource(R.string.launcher_settings)
     val allAppsLabel = stringResource(R.string.launcher_title_all_apps)
     val wallpaperLabel = stringResource(R.string.home_edit_wallpaper)
@@ -1098,15 +1101,20 @@ private fun Launcher(
             iconStyleKey = iconReloadKey,
             onOpen = viewModel::launch,
             onSetFavorite = viewModel::setFavorite,
-            onAddToHome = viewModel::addToHome,
+            onAddToHome = { app -> scope.launch { actionMessages.show(viewModel.addToHome(app)) } },
             onSaveTags = viewModel::setTags,
             onCustomize = viewModel::startCustomizing,
             onHide = { result -> viewModel.setHidden(result, isHidden = true) },
-            onAppInfo = viewModel::openAppInfo,
-            onUninstall = viewModel::uninstall,
+            onAppInfo = { app ->
+                if (!viewModel.openAppInfo(app)) actionMessages.show(R.string.action_app_info_failed)
+            },
+            onUninstall = { app ->
+                if (!viewModel.uninstall(app)) actionMessages.show(R.string.action_uninstall_failed)
+            },
             onDismiss = viewModel::dismissActions,
         )
     }
+    ActionMessagePill(actionMessages)
 
     viewModel.customizingApp?.let { app ->
         val iconPacks by viewModel.iconPacks.collectAsStateWithLifecycle()

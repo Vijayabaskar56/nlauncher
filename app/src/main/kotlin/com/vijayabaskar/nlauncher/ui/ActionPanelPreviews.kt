@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.tooling.preview.Preview
@@ -94,7 +95,7 @@ private fun TagEditorPreview(mode: ThemeMode, tags: List<String>) {
     PreviewSheet(mode) {
         TagEditorContent(
             itemLabel = "Maps",
-            initialTags = tags,
+            state = remember { TagEditorState(tags) },
             onSave = {},
             onCancel = {},
             focusFieldOnOpen = false,
