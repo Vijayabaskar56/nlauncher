@@ -45,6 +45,11 @@ internal class WidgetLanding {
         known = widgets.mapTo(HashSet(), PlacedWidget::appWidgetId)
     }
 
+    /** The pick was refused, so the next new widget is not the one it asked for. */
+    fun cancel() {
+        known = null
+    }
+
     /** Finds the expected widget in [widgets]. Several at once are a restore, not a pick, and just show. */
     fun resolve(widgets: List<PlacedWidget>) {
         val before = known ?: return

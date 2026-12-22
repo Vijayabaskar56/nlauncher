@@ -190,6 +190,17 @@ class WidgetLandingTest {
     }
 
     @Test
+    fun afterARefusedPickTheNextWidgetJustShows() {
+        setHome()
+        landing.expect(widgets)
+        landing.cancel()
+        change { widgets = widgets + widget(2, page = 3) }
+        assertEquals(1f, opacity(2), 0.01f)
+        assertEquals(emptyList<Int>(), shownPages)
+        assertEquals(emptyList<HapticFeedbackType>(), haptics)
+    }
+
+    @Test
     fun aWidgetNobodyPickedOrAWholeRestoreJustShows() {
         setHome()
         change { widgets = widgets + widget(2) }

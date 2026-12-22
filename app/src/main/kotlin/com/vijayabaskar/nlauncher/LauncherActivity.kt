@@ -836,8 +836,12 @@ private fun HomeSurface(
                         kind = kind,
                         page = page,
                         updateHome = { transform -> viewModel.updateSettings { current -> current.copy(home = transform(current.home)) } },
-                        onNoRoom = { notices.show(context.getString(R.string.action_add_to_home_no_room)) },
+                        onNoRoom = {
+                            widgetLanding.cancel()
+                            notices.show(context.getString(R.string.action_add_to_home_no_room))
+                        },
                         onAlreadyThere = {
+                            widgetLanding.cancel()
                             val name = context.getString(builtinWidgetLabel(kind))
                             notices.show(context.getString(R.string.action_add_to_home_already_named, name))
                         },
