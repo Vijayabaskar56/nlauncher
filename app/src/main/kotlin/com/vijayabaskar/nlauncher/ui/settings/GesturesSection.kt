@@ -213,7 +213,7 @@ private fun actionText(home: HomeSettings, gesture: HomeGesture, appChoices: Ges
  * own scrim barely shows on the light page.
  */
 @Composable
-private fun SettingsSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+internal fun SettingsSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     val colors = LauncherTheme.colors
     Dialog(
         onDismissRequest = onDismiss,
