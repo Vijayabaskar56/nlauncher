@@ -6,7 +6,10 @@ import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composer
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.CompositionTracer
+import androidx.compose.runtime.InternalComposeTracingApi
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -91,9 +94,6 @@ class HomeDragTest {
     private var shown by mutableStateOf(true)
     private var wallpaper = Color.White
     private var changes = 0
-
-    /** Badge reads: every composition of a tile's face, on the page or lifted, makes at least one. */
-    private var faceReads = 0
     private lateinit var inputMode: InputModeManager
     private val haptics = mutableListOf<HapticFeedbackType>()
     private val launched = mutableListOf<String>()
@@ -163,10 +163,7 @@ class HomeDragTest {
                             hiddenApps = emptySet(),
                             icons = HomeIcons(cached = { _, _ -> icon }, lastShown = { icon }, load = { _, _ -> icon }),
                             iconStyleKey = 0,
-                            badgeCount = {
-                                faceReads++
-                                0
-                            },
+                            badgeCount = { 0 },
                             initialPage = 0,
                             resets = 0,
                             resetToFirstPage = false,
@@ -589,19 +586,46 @@ class HomeDragTest {
         assertEquals("no settle", null, replica())
     }
 
+    /** The composables of Home that ran, not skipped, during [block]. */
+    @OptIn(InternalComposeTracingApi::class)
+    private fun composedDuring(block: () -> Unit): List<String> {
+        val ran = mutableListOf<String>()
+        Composer.setTracer(
+            object : CompositionTracer {
+                override fun isTraceInProgress(): Boolean = true
+                override fun traceEventEnd() = Unit
+                override fun traceEventStart(key: Int, dirty1: Int, dirty2: Int, info: String) {
+                    ran += info.substringBefore(" (").substringAfterLast('.')
+                }
+            },
+        )
+        try {
+            block()
+        } finally {
+            Composer.setTracer(null)
+        }
+        return ran.filter { name -> name in setOf("HomeScreen", "HomePage", "HomeTileCell", "HomeTileFace", "Dock", "WidgetCell") }
+    }
+
     @Test
-    fun movingAHeldTileRecomposesNoTile() {
+    fun movingAHeldTileRecomposesNeitherHomeNorAnyTile() {
         showHome()
-        assertTrue("the faces read their badges", faceReads > 0)
+        val relabelled = composedDuring {
+            home = home.copy(layout = home.layout.copy(showLabels = false))
+            step(100)
+        }
+        assertTrue("a change that must compose tiles is counted: $relabelled", "HomeTileCell" in relabelled && "HomeScreen" in relabelled)
+
         press(boundsOf("Chrome").center)
         firstLiftedFrame()
         moveTo(emptyCell)
         step(400)
-        val settled = faceReads
-        repeat(10) { i -> moveTo(emptyCell + Offset(i * 2f, i * 2f)) }
-        moveTo(nextCell)
-        step(400)
-        assertEquals("neither a move nor a new cell composes a tile", settled, faceReads)
+        assertEquals(
+            "moves within a cell",
+            emptyList<String>(),
+            composedDuring { repeat(10) { i -> moveTo(emptyCell + Offset(i * 2f, i * 2f)) } },
+        )
+        assertEquals("a new cell", emptyList<String>(), composedDuring { moveTo(nextCell); step(400) })
         release()
     }
 
