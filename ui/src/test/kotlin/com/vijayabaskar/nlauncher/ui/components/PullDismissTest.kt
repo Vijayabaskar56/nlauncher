@@ -55,6 +55,37 @@ class PullDismissTest {
     }
 
     @Test
+    fun goingPastTheDismissDistanceCountsOnceUntilThePullComesBack() {
+        val state = V2PullDismissState().apply { extentPx = extent }
+        fun move(deltaPx: Float): Boolean {
+            state.pull(deltaPx)
+            return state.crossesDismissDistance(200f)
+        }
+        assertFalse("still short of it", move(150f))
+        assertTrue("goes past", move(100f))
+        assertFalse("further down says nothing more", move(100f))
+        assertFalse("coming back says nothing", move(-200f))
+        assertTrue("but going past again does", move(100f))
+        state.reset()
+        assertTrue("and so does a new pull after a close", move(250f))
+    }
+
+    @Test
+    fun anUnmeasuredSurfaceHasNoDistanceToGoPast() {
+        val state = V2PullDismissState()
+        state.pull(400f)
+        assertFalse(state.crossesDismissDistance(0f))
+    }
+
+    @Test
+    fun aClosedSurfaceForgetsTheSpeedItLeftAt() {
+        val state = V2PullDismissState()
+        state.releaseVelocityPx = 1800f
+        state.reset()
+        assertEquals("a later close by Back starts from rest", 0f, state.releaseVelocityPx, 0f)
+    }
+
+    @Test
     fun aPullStartedLowNeedsOnlyHalfTheRoomBelowIt() {
         // Search's field sits 50 px above the bottom of a 1000 px screen: 20% of the screen is out of reach.
         val distance = pullDistanceToDismiss(extentPx = extent, roomBelowPx = 120f, minPullPx = 32f, fraction = 0.2f)

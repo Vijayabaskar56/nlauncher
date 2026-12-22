@@ -7,11 +7,9 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -44,14 +42,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.dialog
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.vijayabaskar.nlauncher.uikit.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2BackdropCover
@@ -63,6 +59,54 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
+ * The close of a sheet or dialog: plays the exit once, tells the owner it has closed, then runs the
+ * action that asked for the close. Closing again while the exit plays does nothing, so two quick
+ * taps run one action. A surface taken out of composition part way through its exit still runs the
+ * action, since the user has already made the choice.
+ */
+@Stable
+internal class V2SurfaceExit {
+    private var playExit: (() -> Unit)? = null
+    private var pendingAction: (() -> Unit)? = null
+
+    /** Whether the exit has started; false again when the surface is next shown. */
+    var closing by mutableStateOf(false)
+        private set
+
+    fun attach(playExit: () -> Unit) {
+        closing = false
+        this.playExit = playExit
+    }
+
+    fun detach() {
+        playExit = null
+        takeAction()?.invoke()
+    }
+
+    fun close(action: (() -> Unit)? = null) {
+        val play = playExit
+        if (play == null) {
+            // Nothing on screen to animate away.
+            action?.invoke()
+            return
+        }
+        if (closing) return
+        closing = true
+        pendingAction = action
+        play()
+    }
+
+    /** The exit has played. The owner hides the surface first, so [close]'s action may open the next one. */
+    fun finish(onDismiss: () -> Unit) {
+        val action = takeAction()
+        onDismiss()
+        action?.invoke()
+    }
+
+    private fun takeAction(): (() -> Unit)? = pendingAction.also { pendingAction = null }
+}
+
+/**
  * State for [V2BottomSheet]: a no-bounce spring rise from the bottom edge, a stiffer close, and a
  * scrim that fades in and out on its own clock. Every animated value is read only in
  * graphics/layout lambdas; a drag or a close during the open continues from the current position.
@@ -70,10 +114,12 @@ import kotlin.math.roundToInt
  */
 @Stable
 class V2SheetState {
-    internal val visible = Animatable(0f)
+    // Bounded at closed: an exit that carries a fling ends as the panel reaches the edge, instead of
+    // swinging past it while the scrim's owner waits.
+    internal val visible = Animatable(0f).apply { updateBounds(lowerBound = 0f) }
     internal val scrim = Animatable(0f)
     internal val pull = V2PullDismissState()
-    internal var closeRequester: (() -> Unit)? = null
+    internal val exit = V2SurfaceExit()
 
     /** Current open fraction (0 hidden, 1 fully shown); for tests and layout offsets. */
     val visibleFraction: Float get() = visible.value
@@ -86,7 +132,17 @@ class V2SheetState {
 
     /** Requests the sheet to play its exit and then call the sheet's dismiss callback. */
     fun requestClose() {
-        closeRequester?.invoke()
+        exit.close()
+    }
+
+    /**
+     * Closes the sheet the way Back does, then runs [action]: for a pick, a confirm or a button that
+     * leads somewhere else. The dismiss callback runs first, so [action] may show the next surface
+     * through the same state. [action] runs once, even if the sheet leaves composition before its exit
+     * ends; at once if the sheet is not showing; and not at all if it is already closing.
+     */
+    fun closeThen(action: () -> Unit) {
+        exit.close(action)
     }
 
     /** Cancels any in-flight drag-settle spring so a new drag or exit owns the drag offset. */
@@ -121,8 +177,12 @@ class V2SheetState {
                 scrim.animateTo(0f, tween(V2Motion.scrimExitMs, easing = V2Motion.surfaceEasing))
             }
             // A pulled-down offset stays during the exit so the panel continues downward from
-            // the finger instead of rising before it leaves.
-            launch { visible.animateTo(0f, V2Motion.sheetExitSpring) }
+            // the finger, and at its speed, instead of rising or stalling before it leaves.
+            launch {
+                val downwardPx = pull.releaseVelocityPx.coerceAtLeast(0f)
+                val perSecond = if (pull.extentPx > 0f) downwardPx / pull.extentPx else 0f
+                visible.animateTo(0f, V2Motion.sheetExitSpring, initialVelocity = -perSecond)
+            }
         }
         pull.reset()
     }
@@ -156,41 +216,36 @@ fun V2BottomSheet(
     dragHandle: (@Composable () -> Unit)? = { V2SheetHandle() },
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val colors = LauncherTheme.colors
     val shape = LauncherTheme.shapes.sheet
     val disabled = rememberAnimationsDisabled()
     val scope = rememberCoroutineScope()
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     val currentDisabled by rememberUpdatedState(disabled)
-    val closing = remember { mutableStateOf(false) }
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
-    val dismissLabel = stringResource(R.string.v2_dismiss)
 
+    DisposableEffect(state) {
+        state.exit.attach {
+            // Drop focus/IME before the panel moves so the keyboard does not resize it mid-exit.
+            focusManager.clearFocus()
+            keyboard?.hide()
+            scope.launch {
+                state.animateOut(currentDisabled)
+                state.exit.finish(currentOnDismiss)
+            }
+        }
+        onDispose { state.exit.detach() }
+    }
+
+    // After the effect above, which clears the last showing's exit from a state that is shown again.
+    // Turning animations off part way through an exit must not bring the sheet back.
     LaunchedEffect(state, currentDisabled) {
-        state.animateIn(currentDisabled)
+        if (!state.exit.closing) state.animateIn(currentDisabled)
     }
 
     LaunchedEffect(focusRequester) {
         runCatching { focusRequester.requestFocus() }
-    }
-
-    DisposableEffect(state) {
-        state.closeRequester = {
-            if (!closing.value) {
-                // Drop focus/IME before the panel moves so the keyboard does not resize it mid-exit.
-                focusManager.clearFocus()
-                keyboard?.hide()
-                state.cancelSettle()
-                closing.value = true
-                scope.launch {
-                    state.animateOut(currentDisabled)
-                    currentOnDismiss()
-                }
-            }
-        }
-        onDispose { state.closeRequester = null }
     }
 
     BackHandler { state.requestClose() }
@@ -201,16 +256,9 @@ fun V2BottomSheet(
     val maxPanelHeight = with(density) { (windowHeight * MaxSheetFraction).toDp() }
 
     Box(modifier = modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = state.scrim.value * (1f - state.pull.fraction) }
-                .background(colors.scrimGlass)
-                .clickable(
-                    interactionSource = null,
-                    indication = null,
-                    onClickLabel = dismissLabel,
-                ) { state.requestClose() },
+        V2Scrim(
+            onDismiss = { state.requestClose() },
+            alpha = { state.scrim.value * (1f - state.pull.fraction) },
         )
         // The panel reaches the bottom edge: the navigation bar inset is padding inside it, so no
         // strip of scrim shows below a square edge. Above the keyboard the IME inset already
@@ -227,7 +275,7 @@ fun V2BottomSheet(
                     // A cap from the window, not the parent: a sheet opened inside a scrolling
                     // page gets unbounded height, and a lazy list in it would crash measuring.
                     .heightIn(max = maxPanelHeight)
-                    .onSizeChanged { if (!closing.value) state.pull.extentPx = it.height.toFloat() }
+                    .onSizeChanged { if (!state.exit.closing) state.pull.extentPx = it.height.toFloat() }
                     .offset {
                         val heightPx = state.pull.extentPx
                         val hidden = (1f - state.visible.value).coerceIn(0f, 1f)
@@ -244,7 +292,7 @@ fun V2BottomSheet(
                     .v2PullToDismiss(
                         state = state.pull,
                         onDismiss = { state.requestClose() },
-                        enabled = !closing.value,
+                        enabled = !state.exit.closing,
                     ),
             ) {
                 Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
@@ -281,7 +329,7 @@ fun V2SheetHandle(modifier: Modifier = Modifier) {
 class V2DialogState {
     internal val scaleProgress = Animatable(0f)
     internal val scrim = Animatable(0f)
-    internal var closeRequester: (() -> Unit)? = null
+    internal val exit = V2SurfaceExit()
 
     /** Current enter fraction (0 hidden, 1 shown); for tests and draw lambdas. */
     val progressFraction: Float get() = scaleProgress.value
@@ -294,7 +342,17 @@ class V2DialogState {
 
     /** Requests the dialog to play its exit and then call its dismiss callback. */
     fun requestClose() {
-        closeRequester?.invoke()
+        exit.close()
+    }
+
+    /**
+     * Closes the dialog the way Back does, then runs [action]: for a pick, a confirm or a button that
+     * leads somewhere else. The dismiss callback runs first, so [action] may show the next surface
+     * through the same state. [action] runs once, even if the dialog leaves composition before its exit
+     * ends; at once if the dialog is not showing; and not at all if it is already closing.
+     */
+    fun closeThen(action: () -> Unit) {
+        exit.close(action)
     }
 
     internal suspend fun animateIn(disabled: Boolean) {
@@ -334,11 +392,12 @@ class V2DialogState {
 fun rememberV2DialogState(): V2DialogState = remember { V2DialogState() }
 
 /**
- * The shared v2 dialog: a glass-scrim scrim, and a v2-tile panel that scales in from 0.95 and
+ * The shared v2 dialog: a scrim, and an opaque hairlined panel that scales in from 0.95 and
  * fades, leaving faster ([V2Motion.menuExitMs] against [V2Motion.menuEnterMs]). The panel caps its
  * height to the space on screen and scrolls, so long messages and buttons stay reachable in
  * landscape and at large font scales. Back, a tap on the scrim and [V2DialogState.requestClose]
- * all close it; [onDismiss] runs after the exit.
+ * all close it; [onDismiss] runs after the exit, and [V2DialogState.closeThen] runs an action
+ * after that.
  */
 @Composable
 fun V2Dialog(
@@ -348,35 +407,30 @@ fun V2Dialog(
     title: String? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val colors = LauncherTheme.colors
-    val shape = LauncherTheme.shapes.group
+    val shape = LauncherTheme.shapes.dialog
     val disabled = rememberAnimationsDisabled()
     val scope = rememberCoroutineScope()
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     val currentDisabled by rememberUpdatedState(disabled)
-    val closing = remember { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
-    val dismissLabel = stringResource(R.string.v2_dismiss)
 
+    DisposableEffect(state) {
+        state.exit.attach {
+            scope.launch {
+                state.animateOut(currentDisabled)
+                state.exit.finish(currentOnDismiss)
+            }
+        }
+        onDispose { state.exit.detach() }
+    }
+
+    // In this order for the reason given in [V2BottomSheet].
     LaunchedEffect(state, currentDisabled) {
-        state.animateIn(currentDisabled)
+        if (!state.exit.closing) state.animateIn(currentDisabled)
     }
 
     LaunchedEffect(focusRequester) {
         runCatching { focusRequester.requestFocus() }
-    }
-
-    DisposableEffect(state) {
-        state.closeRequester = {
-            if (!closing.value) {
-                closing.value = true
-                scope.launch {
-                    state.animateOut(currentDisabled)
-                    currentOnDismiss()
-                }
-            }
-        }
-        onDispose { state.closeRequester = null }
     }
 
     BackHandler { state.requestClose() }
@@ -395,17 +449,7 @@ fun V2Dialog(
             .fillMaxSize()
             .imePadding(),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer { alpha = state.scrim.value }
-                .background(colors.scrimGlass)
-                .clickable(
-                    interactionSource = null,
-                    indication = null,
-                    onClickLabel = dismissLabel,
-                ) { state.requestClose() },
-        )
+        V2Scrim(onDismiss = { state.requestClose() }, alpha = { state.scrim.value })
         Column(
             modifier = Modifier
                 .align(Alignment.Center)
@@ -429,7 +473,7 @@ fun V2Dialog(
                     }
                 }
                 .clip(shape)
-                .background(colors.tile)
+                .glass(shape, solid = true)
                 .semantics {
                     dialog()
                     if (title != null) paneTitle = title

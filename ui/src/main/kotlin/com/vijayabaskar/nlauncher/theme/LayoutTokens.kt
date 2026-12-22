@@ -215,6 +215,7 @@ internal fun shapesFor(cornerRadiusDp: Int): LauncherShapes {
         field = pill,
         chip = pill,
         sheet = RoundedCornerShape(topStart = sheet, topEnd = sheet),
+        dialog = RoundedCornerShape(sheet),
         pill = pill,
         badge = RoundedCornerShape(key),
     )

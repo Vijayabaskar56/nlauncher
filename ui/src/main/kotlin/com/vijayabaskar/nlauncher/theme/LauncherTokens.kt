@@ -163,6 +163,8 @@ data class LauncherShapes(
     val chip: CornerBasedShape,
     /** Bottom sheets and the open folder, rounded 24 dp at the top only. */
     val sheet: CornerBasedShape,
+    /** Dialogs: the sheet's 24 dp on all four corners, since a dialog floats clear of the edges. */
+    val dialog: CornerBasedShape,
     /** Fully rounded ends: bars, chips, 2x1 widgets, switches. Square when corners are 0. */
     val pill: CornerBasedShape,
     /** Unit-symbol badges and keycaps. */

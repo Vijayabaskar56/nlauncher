@@ -93,7 +93,6 @@ fun V2OverflowMenuOverlay(
     var everOpened by remember { mutableStateOf(open) }
     SideEffect { if (open) everOpened = true }
     if (!open && !everOpened) return
-    val colors = LauncherTheme.colors
     val density = LocalDensity.current
     val disabled = rememberAnimationsDisabled()
     val currentOnDismiss by rememberUpdatedState(onDismiss)
@@ -110,7 +109,12 @@ fun V2OverflowMenuOverlay(
     LaunchedEffect(open, disabled) {
         if (open) pull.reset()
         val target = if (open) 1f else 0f
-        if (disabled) presence.snapTo(target) else presence.animateTo(target, V2Motion.backdropSpring)
+        if (disabled) {
+            presence.snapTo(target)
+        } else {
+            // The blur leaves with the menu, not after it.
+            presence.animateTo(target, if (open) V2Motion.backdropSpring else V2Motion.sheetExitSpring)
+        }
     }
     V2BackdropCover { presence.value * (1f - pull.fraction) }
     LaunchedEffect(menuHeightPx) { pull.extentPx = menuHeightPx.toFloat() }
@@ -138,7 +142,6 @@ fun V2OverflowMenuOverlay(
         ) {
             // Only the open scrim takes taps; while it fades out the surface below stays reachable.
             V2Scrim(
-                color = if (LauncherTheme.isLauncher) null else colors.scrim,
                 onDismiss = if (open) onDismiss else null,
                 alpha = { 1f - pull.fraction },
             )

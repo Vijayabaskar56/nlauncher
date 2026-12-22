@@ -18,6 +18,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.theme.V2Motion
@@ -77,6 +78,7 @@ internal val MinDismissPull = 32.dp
 class V2PullDismissState {
     private val offset = mutableFloatStateOf(0f)
     private var settleJob: Job? = null
+    private var pastDismissDistance = false
 
     /** The current downward pull in pixels, never negative. */
     val offsetPx: Float get() = offset.floatValue
@@ -86,9 +88,17 @@ class V2PullDismissState {
 
     /**
      * How much room the finger had below where the current direct drag went down; unbounded for
-     * a pull handed over by a scrolling child. Read only when the pull is released.
+     * a pull handed over by a scrolling child. Never read in composition.
      */
     var roomBelowPx: Float = Float.POSITIVE_INFINITY
+
+    /**
+     * How fast the finger was moving, in pixels a second (positive is down), when it let go of the
+     * pull that is closing the surface, so the exit can carry on at that speed. 0 for a close that
+     * no pull started, and again once the pull is [reset] or springs back.
+     */
+    var releaseVelocityPx: Float = 0f
+        internal set
 
     /** The pull as a share of [extentPx], 0 at rest and 1 at a full pull. */
     val fraction: Float get() = if (extentPx <= 0f) 0f else (offsetPx / extentPx).coerceIn(0f, 1f)
@@ -101,6 +111,16 @@ class V2PullDismissState {
         return after - before
     }
 
+    /**
+     * Whether the last move took the pull past [distancePx], where letting go starts to close. True
+     * once per crossing; coming back under the distance arms it again.
+     */
+    internal fun crossesDismissDistance(distancePx: Float): Boolean {
+        val wasPast = pastDismissDistance
+        pastDismissDistance = extentPx > 0f && offset.floatValue > distancePx
+        return pastDismissDistance && !wasPast
+    }
+
     /** Stops a running return spring so a new drag or a close owns the offset. */
     fun cancelSettle() {
         settleJob?.cancel()
@@ -110,6 +130,7 @@ class V2PullDismissState {
     /** Springs the pull back to rest; snaps when [disabled]. Cancelled by the next drag. */
     fun settle(scope: CoroutineScope, disabled: Boolean) {
         cancelSettle()
+        releaseVelocityPx = 0f
         val start = offset.floatValue
         if (disabled || start == 0f) {
             offset.floatValue = 0f
@@ -125,6 +146,8 @@ class V2PullDismissState {
     /** Drops the pull without animating, for a surface that has closed. */
     fun reset() {
         cancelSettle()
+        releaseVelocityPx = 0f
+        pastDismissDistance = false
         offset.floatValue = 0f
     }
 }
@@ -139,13 +162,16 @@ class V2PullDismissState {
 internal class V2PullDismissConnection(
     private val state: V2PullDismissState,
     private val isEnabled: () -> Boolean,
+    private val onPulled: () -> Unit,
     private val onRelease: (velocityPxPerSecond: Float) -> Unit,
 ) : NestedScrollConnection {
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
         if (!isEnabled() || source != NestedScrollSource.UserInput) return Offset.Zero
         if (available.y >= 0f || state.offsetPx <= 0f) return Offset.Zero
         state.cancelSettle()
-        return Offset(0f, state.pull(available.y))
+        val used = state.pull(available.y)
+        onPulled()
+        return Offset(0f, used)
     }
 
     override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
@@ -153,6 +179,7 @@ internal class V2PullDismissConnection(
         state.cancelSettle()
         if (state.offsetPx <= 0f) state.roomBelowPx = Float.POSITIVE_INFINITY
         state.pull(available.y)
+        onPulled()
         return Offset(0f, available.y)
     }
 
@@ -167,7 +194,9 @@ internal class V2PullDismissConnection(
  * Lets the user close a surface by pulling it down from anywhere on it. Scrolling children hand
  * over through nested scroll once they are at their top; areas that do not scroll are dragged
  * directly. The caller draws the pull from [state] (an offset, a scrim fade) and closes in
- * [onDismiss]; a pull that does not pass [shouldDismissPull] springs back. [canPull] is asked
+ * [onDismiss], where [V2PullDismissState.releaseVelocityPx] is the speed to leave at; a pull that
+ * does not pass [shouldDismissPull] springs back. One haptic tells the finger that letting go now
+ * closes, each time the pull goes past that distance. [canPull] is asked
  * outside composition, for conditions that change every frame (a surface still animating in).
  * With [shortPullNearBottom], a direct drag that starts near the bottom edge closes on a shorter
  * pull ([pullDistanceToDismiss]); the fling speed that closes stays the same.
@@ -191,28 +220,44 @@ fun Modifier.v2PullToDismiss(
     val flingThresholdPx = with(LocalDensity.current) { V2Motion.sheetDismissVelocityDpPerSecond.dp.toPx() }
     val minPullPx = with(LocalDensity.current) { MinDismissPull.toPx() }
     val currentShortPull by rememberUpdatedState(shortPullNearBottom)
-    val release = remember(state, scope, flingThresholdPx, minPullPx) {
+    val haptics = LocalHapticFeedback.current
+    val dismissDistance = remember(state, minPullPx) {
+        {
+            val roomBelow = if (currentShortPull) state.roomBelowPx else Float.POSITIVE_INFINITY
+            pullDistanceToDismiss(state.extentPx, roomBelow, minPullPx)
+        }
+    }
+    val pulled = remember(state, dismissDistance, haptics) {
+        {
+            if (state.crossesDismissDistance(dismissDistance())) haptics.performV2Haptic(V2HapticType.Threshold)
+        }
+    }
+    val release = remember(state, scope, flingThresholdPx, dismissDistance) {
         { velocity: Float ->
             state.cancelSettle()
-            val roomBelow = if (currentShortPull) state.roomBelowPx else Float.POSITIVE_INFINITY
+            val distance = dismissDistance()
             state.roomBelowPx = Float.POSITIVE_INFINITY
-            val distance = pullDistanceToDismiss(state.extentPx, roomBelow, minPullPx)
             if (shouldDismissPull(state.offsetPx, state.extentPx, velocity, flingThresholdPx, distancePx = distance)) {
+                state.releaseVelocityPx = velocity
                 currentOnDismiss()
             } else {
                 state.settle(scope, currentDisabled)
             }
         }
     }
-    val connection = remember(state, release) {
+    val connection = remember(state, pulled, release) {
         V2PullDismissConnection(
             state = state,
             isEnabled = { currentEnabled && (state.offsetPx > 0f || currentCanPull()) },
+            onPulled = pulled,
             onRelease = release,
         )
     }
     val dragState = rememberDraggableState { delta ->
-        if (currentEnabled && (state.offsetPx > 0f || currentCanPull())) state.pull(delta)
+        if (currentEnabled && (state.offsetPx > 0f || currentCanPull())) {
+            state.pull(delta)
+            pulled()
+        }
     }
     return this
         .nestedScroll(connection)
