@@ -9,9 +9,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Paint
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -32,14 +39,17 @@ import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** Picking up, moving and dropping real items on the whole Home screen, with a real finger. */
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp-mdpi")
 class HomeDragTest {
     @get:Rule
@@ -50,6 +60,10 @@ class HomeDragTest {
     private val files = app("Files")
     private val mail = app("Mail")
     private val notes = app("Notes")
+
+    private val icon = ImageBitmap(24, 24).also { bitmap ->
+        Canvas(bitmap).drawRect(0f, 0f, 24f, 24f, Paint().apply { color = Color.Magenta })
+    }
 
     private var home by mutableStateOf(HomeSettings())
     private var openFolder by mutableStateOf<String?>(null)
@@ -116,7 +130,7 @@ class HomeDragTest {
                             home = home,
                             apps = listOf(chrome, maps, files, mail, notes).associateBy { app -> app.id },
                             hiddenApps = emptySet(),
-                            icons = HomeIcons(cached = { _, _ -> null }, lastShown = { null }, load = { _, _ -> null }),
+                            icons = HomeIcons(cached = { _, _ -> icon }, lastShown = { icon }, load = { _, _ -> icon }),
                             iconStyleKey = 0,
                             badgeCount = { 0 },
                             initialPage = 0,
@@ -312,6 +326,72 @@ class HomeDragTest {
         assertSamePlace("the member goes home", rest, lastReplica())
         assertEquals(before, home)
         assertEquals("f", openFolder)
+    }
+
+    /** How many pixels in [area] show an app's icon, which this test draws in plain magenta. */
+    private fun iconPixels(area: Rect): Int = countPixels(area) { color ->
+        color.red > 0.9f && color.blue > 0.9f && color.green < 0.1f
+    }
+
+    private fun countPixels(area: Rect, matches: (Color) -> Boolean): Int {
+        val pixels = rule.onRoot().captureToImage().toPixelMap()
+        var count = 0
+        for (y in area.top.toInt().coerceAtLeast(0) until area.bottom.toInt().coerceAtMost(pixels.height)) {
+            for (x in area.left.toInt().coerceAtLeast(0) until area.right.toInt().coerceAtMost(pixels.width)) {
+                if (matches(pixels[x, y])) count++
+            }
+        }
+        return count
+    }
+
+    /** Lifts the item called [name], holds it over the page's empty middle and returns its copy's bounds. */
+    private fun holdInTheMiddle(name: String): Rect {
+        press(boundsOf(name).center)
+        firstLiftedFrame()
+        moveTo(Offset(320f, 400f))
+        step(400)
+        return checkNotNull(replica())
+    }
+
+    @Test
+    fun aLiftedFolderStillShowsItsApps() {
+        showHome()
+        val rest = boundsOf("Tools")
+        val atRest = iconPixels(rest)
+        assertTrue("the folder shows its apps at rest", atRest > 50)
+        val held = holdInTheMiddle("Tools")
+        val lifted = iconPixels(held)
+        assertTrue("the held folder shows them too: $lifted of $atRest", lifted >= atRest)
+        assertEquals("and its place on the page is empty", 0, iconPixels(rest))
+        release()
+    }
+
+    @Test
+    fun aHeldFolderMemberIsDrawnOnce() {
+        openFolder = "f"
+        showHome()
+        step(800)
+        val rest = boundsOf("Mail")
+        val whole = Rect(0f, 0f, 412f, 915f)
+        val before = iconPixels(whole)
+        press(rest.center)
+        firstLiftedFrame()
+        moveTo(rest.center - Offset(0f, 90f))
+        step(100)
+        assertEquals("no second copy stays in the card", 0, iconPixels(rest))
+        val during = iconPixels(whole)
+        assertTrue("$during icon pixels while held, $before at rest", during > before * 0.8f && during < before * 1.2f)
+        release()
+    }
+
+    @Test
+    fun aDockItemKeepsItsLabelWhenThePagesLabelsAreOff() {
+        val labelled = homeWithEverything()
+        showHome(labelled.copy(layout = labelled.layout.copy(showLabels = false)))
+        val held = holdInTheMiddle("Maps")
+        val label = held.copy(top = held.bottom - held.height * 0.2f)
+        assertTrue("the label is drawn under the held icon", countPixels(label) { color -> color.luminance() > 0.4f } > 20)
+        release()
     }
 
     @Test

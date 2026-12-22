@@ -1458,6 +1458,7 @@ fun HomeScreen(
                             onMemberDragMove = ::handleDragMove,
                             onMemberDragEnd = finishDrag,
                             onMemberDragCancel = { cancelDrag() },
+                            dragState = dragState,
                             onCardBounds = { bounds -> folderBounds.value = bounds },
                             memberActionsFor = { _, key -> actionsForFolderMember(renderedFolder.id, key) },
                             motionProgress = { folderMotion.fraction },
@@ -1527,8 +1528,7 @@ fun HomeScreen(
 
                 HomeDragOverlay(
                     state = dragState,
-                    metrics = metrics,
-                    showLabels = showLabels,
+                    onCard = openFolderId != null && !folderHiddenForDrag,
                 )
 
                 val undoMessage = pendingUndo?.takeUnless { dragState.isDragging }?.let { pending ->

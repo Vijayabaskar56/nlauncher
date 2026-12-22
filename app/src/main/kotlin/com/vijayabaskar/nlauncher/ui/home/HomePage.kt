@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -199,8 +200,7 @@ internal fun HomePage(
                     rect = CellRect(x = widget.x, y = widget.y, spanX = widget.spanX, spanY = widget.spanY),
                 ) {
                     val widgetKey = HomeItemKey.Widget(widget.appWidgetId)
-                    val heldWidget = dragState != null && dragState.replica?.key == widgetKey
-                    val hiddenForDrag = heldWidget && (dragState.isDragging || dragState.settling)
+                    val heldWidget by remember(dragState, widgetKey) { derivedStateOf { dragState?.replica?.key == widgetKey } }
                     val coordinates = remember { ItemCoordinates() }
                     // The long press answers before the drag does: a widget's drag waits for the first
                     // movement, and until then the widget itself rises. The replica takes over its size.
@@ -208,7 +208,7 @@ internal fun HomePage(
                     val lift = rememberV2LiftState()
                     LaunchedEffect(pressed, animationsDisabled) { lift.animateLifted(pressed, animationsDisabled) }
                     Box(modifier = Modifier.fillMaxSize().removalLayer { removalProgress(widgetKey) }) {
-                        if (heldWidget && dragState.isDragging) {
+                        if (heldWidget && dragState?.isDragging == true) {
                             OriginPlaceholder(shape = LauncherTheme.shapes.widget, modifier = Modifier.matchParentSize())
                         }
                         WidgetCell(
@@ -216,7 +216,7 @@ internal fun HomePage(
                             metrics = metrics,
                             modifier = Modifier
                                 .graphicsLayer {
-                                    alpha = if (hiddenForDrag) 0f else 1f
+                                    alpha = if (heldWidget) 0f else 1f
                                     scaleX = lift.scale
                                     scaleY = lift.scale
                                 }
@@ -230,7 +230,6 @@ internal fun HomePage(
                                     DragReplica(
                                         key = widgetKey,
                                         label = label,
-                                        bitmap = null,
                                         place = place,
                                         spanX = widget.spanX,
                                         spanY = widget.spanY,
@@ -263,7 +262,7 @@ internal fun HomePage(
                             fadeOut(tween(V2Motion.pressDurationMs, easing = V2Motion.EaseOut))
                         }
                         AnimatedVisibility(
-                            visible = editing && selectedKey == widgetKey,
+                            visible = editing && selectedKey == widgetKey && !heldWidget,
                             enter = enter,
                             exit = exit,
                             modifier = Modifier.matchParentSize(),
@@ -271,7 +270,7 @@ internal fun HomePage(
                             V2SelectedTileFrame(Modifier.matchParentSize())
                         }
                         AnimatedVisibility(
-                            visible = editing && selectedKey != widgetKey,
+                            visible = editing && selectedKey != widgetKey && !heldWidget,
                             enter = enter,
                             exit = exit,
                             modifier = Modifier.matchParentSize(),
@@ -283,7 +282,7 @@ internal fun HomePage(
                             height = metrics.widgetHeight(widget.spanY).dp,
                         )
                         AnimatedVisibility(
-                            visible = editing,
+                            visible = editing && !heldWidget,
                             enter = enter,
                             exit = exit,
                             modifier = Modifier

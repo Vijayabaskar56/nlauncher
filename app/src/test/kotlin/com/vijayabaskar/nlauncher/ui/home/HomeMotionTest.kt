@@ -121,7 +121,7 @@ class HomeMotionTest {
             onCounter?.invoke()
             NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
                 Box(modifier = Modifier.fillMaxSize()) {
-                    HomeDragOverlay(state = dragState, metrics = metrics, showLabels = false)
+                    HomeDragOverlay(state = dragState)
                 }
             }
         }
@@ -132,7 +132,6 @@ class HomeMotionTest {
     private fun replicaAt(center: Offset, scale: Float = 1f): DragReplica = DragReplica(
         key = HomeItemKey.App("a"),
         label = "App",
-        bitmap = null,
         place = ItemPlace(center = center, size = IntSize(90, 100), scale = scale),
     )
 

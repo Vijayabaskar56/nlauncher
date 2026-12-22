@@ -39,9 +39,12 @@ internal fun DropCellPreview(shape: Shape, modifier: Modifier = Modifier) {
 
 /** The faint dotted outline a held item leaves at the cell it came from. */
 @Composable
-internal fun OriginPlaceholder(shape: Shape, modifier: Modifier = Modifier) {
-    val ink = LauncherTheme.homeInk.ink.copy(alpha = PlaceholderAlpha)
-    Box(modifier = modifier.dottedOutline(shape, ink))
+internal fun OriginPlaceholder(
+    shape: Shape,
+    modifier: Modifier = Modifier,
+    ink: Color = LauncherTheme.homeInk.ink,
+) {
+    Box(modifier = modifier.dottedOutline(shape, ink.copy(alpha = PlaceholderAlpha)))
 }
 
 private fun Modifier.dotMatrix(shape: Shape, fill: Color, dot: Color): Modifier = drawBehind {

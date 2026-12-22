@@ -5,15 +5,10 @@ import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -58,7 +53,6 @@ import androidx.compose.ui.unit.round
 import androidx.compose.ui.unit.toOffset
 import androidx.compose.ui.unit.toSize
 import com.vijayabaskar.nlauncher.R
-import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
@@ -67,10 +61,6 @@ import com.vijayabaskar.nlauncher.theme.glass
 import com.vijayabaskar.nlauncher.ui.ResultAction
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
-import com.vijayabaskar.nlauncher.ui.components.V2AppCircle
-import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
-import com.vijayabaskar.nlauncher.ui.components.V2FolderSize
-import com.vijayabaskar.nlauncher.ui.components.V2FolderTile
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2LiftState
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
@@ -99,20 +89,23 @@ internal fun LayoutCoordinates.itemPlace(): ItemPlace {
 }
 
 /**
- * What the drag overlay draws: the item's identity, its label, its cached icon if it has one, and
- * the [place] it was lifted from, which is where a drag that lands nowhere puts it back.
+ * What the drag overlay draws: the item's identity, its label, and the [place] it was lifted from,
+ * which is where a drag that lands nowhere puts it back. A tile brings its own [face], drawn with
+ * the ink of an open folder's card or of the wallpaper; a widget, whose view cannot be drawn twice,
+ * brings a [bitmap] of it.
  */
 internal data class DragReplica(
     val key: HomeItemKey,
     val label: String,
-    val bitmap: ImageBitmap?,
     val place: ItemPlace,
+    val bitmap: ImageBitmap? = null,
     val spanX: Int = 1,
     val spanY: Int = 1,
     /** The open folder a member was dragged out of; null for items already on Home. */
     val fromFolderId: String? = null,
     /** The middle of that folder's tile, where the member goes back once the card has closed. */
     val folderCenter: Offset? = null,
+    val face: @Composable (onCard: Boolean, V2LiftState) -> Unit = { _, _ -> },
 )
 
 /**
@@ -552,17 +545,14 @@ internal class HomeDragState {
     }
 }
 
-/** Drawn above the pager: the hover cell, the dragged replica and the remove target. */
+/**
+ * Drawn above the pager: the hover cell, the dragged replica and the remove target. [onCard] while
+ * the replica is over the open folder it came from.
+ */
 @Composable
-internal fun HomeDragOverlay(
-    state: HomeDragState,
-    metrics: HomeCellMetrics,
-    showLabels: Boolean,
-    modifier: Modifier = Modifier,
-) {
+internal fun HomeDragOverlay(state: HomeDragState, modifier: Modifier = Modifier, onCard: Boolean = false) {
     val lift = rememberV2LiftState()
     val disabled = rememberAnimationsDisabled()
-    val overlayActive = state.isDragging || state.settling || state.vanishing
     LaunchedEffect(lift, state.isDragging, disabled) {
         lift.animateLifted(state.isDragging, animationsDisabled = disabled)
     }
@@ -577,33 +567,18 @@ internal fun HomeDragOverlay(
             .fillMaxSize()
             .onGloballyPositioned { coordinates -> state.overlayOriginInWindow = coordinates.positionInWindow() },
     ) {
-        if (overlayActive) {
-            if (state.isDragging) DropTargetHighlight(state = state)
-            DragReplicaLayer(state = state, metrics = metrics, showLabels = showLabels, lift = lift)
-        }
+        if (state.isDragging) DropTargetHighlight(state = state)
+        DragReplicaLayer(state = state, onCard = onCard, lift = lift)
         // Kept composed outside the overlay gate so its slide-out can finish after a cancel/drop.
         DropBar(state = state)
     }
 }
 
 @Composable
-private fun DragReplicaLayer(
-    state: HomeDragState,
-    metrics: HomeCellMetrics,
-    showLabels: Boolean,
-    lift: V2LiftState,
-) {
+private fun DragReplicaLayer(state: HomeDragState, onCard: Boolean, lift: V2LiftState) {
     val replica = state.replica ?: return
     val density = LocalDensity.current
-    val colors = LauncherTheme.colors
-    val typography = LauncherTheme.typography
-    val ink = LauncherTheme.homeInk
-    val labelStyle = typography.iconLabel.copy(
-        shadow = ink.halo.toShadow(density),
-    )
-    val isWidget = replica.key is HomeItemKey.Widget
     val itemSize = replica.place.size
-    val panelShape = LauncherTheme.shapes.widget
 
     Box(
         modifier = Modifier
@@ -633,86 +608,42 @@ private fun DragReplicaLayer(
             .size(with(density) { itemSize.toSize().toDpSize() }),
         contentAlignment = Alignment.Center,
     ) {
-        if (isWidget) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .liftShadow(lift, panelShape)
-                    .clip(panelShape)
-                    .background(colors.tile),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (replica.bitmap != null) {
-                    Image(
-                        bitmap = replica.bitmap,
-                        contentDescription = null,
-                        contentScale = ContentScale.FillBounds,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
-                    Text(
-                        text = replica.label,
-                        style = typography.title,
-                        color = colors.text,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(HomeMetrics.labelGap),
-                    )
-                }
-            }
-        } else {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                // The same glass circle and glyph the tile draws at rest, so lifting it only
-                // raises it: no bare icon at full circle size, no square box behind it.
-                val iconSize = metrics.iconSize.dp
-                val isFolder = replica.key is HomeItemKey.Folder
-                val folderShape = homeFolderShape()
-                Box(modifier = Modifier.liftShadow(lift, if (isFolder) folderShape else CircleShape)) {
-                    when {
-                        isFolder -> V2FolderTile(
-                            apps = emptyList(),
-                            size = V2FolderSize.OneByOne,
-                            tileSize = iconSize,
-                            shape = folderShape,
-                        )
-                        else -> V2AppCircle(
-                            surface = V2AppCircleSurface.Glass,
-                            size = iconSize,
-                            iconSize = HomeMetrics.appGlyph,
-                            icon = { _ ->
-                                if (replica.bitmap != null) {
-                                    Image(
-                                        bitmap = replica.bitmap,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(HomeMetrics.appGlyph),
-                                    )
-                                }
-                            },
-                        )
-                    }
-                }
-                if (showLabels) {
-                    Spacer(modifier = Modifier.height(HomeMetrics.labelGap))
-                    Text(
-                        text = replica.label,
-                        style = labelStyle,
-                        color = ink.ink2,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
+        if (replica.key is HomeItemKey.Widget) WidgetReplica(replica, lift) else replica.face(onCard, lift)
+    }
+}
+
+/** A held widget as it looks on the page: its own picture, which may be see-through, or a named plate without one. */
+@Composable
+private fun WidgetReplica(replica: DragReplica, lift: V2LiftState) {
+    val shape = LauncherTheme.shapes.widget
+    val panel = Modifier
+        .fillMaxSize()
+        .liftShadow(lift, shape)
+        .clip(shape)
+    if (replica.bitmap != null) {
+        Image(
+            bitmap = replica.bitmap,
+            contentDescription = null,
+            contentScale = ContentScale.FillBounds,
+            modifier = panel,
+        )
+    } else {
+        Box(modifier = panel.background(LauncherTheme.colors.tile), contentAlignment = Alignment.Center) {
+            Text(
+                text = replica.label,
+                style = LauncherTheme.typography.title,
+                color = LauncherTheme.colors.text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(HomeMetrics.labelGap),
+            )
         }
     }
 }
 
 /** A soft shadow under [shape] that grows with the lift; drawn in the layer, never recomposed. */
-private fun Modifier.liftShadow(lift: V2LiftState, shape: androidx.compose.ui.graphics.Shape): Modifier =
+internal fun Modifier.liftShadow(lift: V2LiftState, shape: androidx.compose.ui.graphics.Shape): Modifier =
     graphicsLayer {
         shadowElevation = V2Motion.dragLiftElevation.toPx() * lift.fraction
         this.shape = shape
