@@ -113,8 +113,8 @@ fun V2IconButton(
     Box(
         modifier = modifier
             .size(maxOf(V2Spacing.touchTarget, plateSize))
-            .v2ControlPress(enabled)
-            .v2LabelledButton(label, enabled, V2FocusRing, onClick),
+            .v2PressScale(enabled = enabled)
+            .v2NamedButton(label, onClick, enabled = enabled),
         contentAlignment = Alignment.Center,
     ) {
         Box(

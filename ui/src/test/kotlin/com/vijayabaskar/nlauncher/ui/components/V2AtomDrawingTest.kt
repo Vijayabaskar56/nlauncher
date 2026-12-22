@@ -135,4 +135,14 @@ class V2AtomDrawingTest {
         rule.mainClock.advanceTimeBy(1000)
         assertEquals(inverse, plate())
     }
+
+    @Test
+    fun aSlidersOuterDotsReachItsEdges() {
+        show { V2DotSlider(value = 1f, modifier = Modifier.width(300.dp).testTag("slider"), onValueChange = {}) }
+        val origin = rule.onNodeWithTag("slider").fetchSemanticsNode().positionInWindow
+        val bitmap = picture()
+        val lit = (0 until 300).filter { x -> bitmap.getPixel(origin.x.toInt() + x, origin.y.toInt() + 24) != nothing }
+        assertTrue("starts at the edge, was ${lit.first()}", lit.first() <= 1)
+        assertTrue("ends at the edge, was ${lit.last()}", lit.last() >= 298)
+    }
 }

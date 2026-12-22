@@ -239,8 +239,14 @@ fun Modifier.v2PressScale(
     state: V2PressState,
     enabled: Boolean = true,
 ): Modifier {
-    if (!enabled) return this
-    return this.v2PressLayer(state).v2PressTracking(state, rememberAnimationsDisabled())
+    val animationsDisabled = rememberAnimationsDisabled()
+    if (!enabled) {
+        // A button that disables itself on its own tap (Save) loses its touches while the release is
+        // still playing, which would leave it shrunk for good.
+        LaunchedEffect(state, animationsDisabled) { state.release(animationsDisabled) }
+        return v2PressLayer(state)
+    }
+    return this.v2PressLayer(state).v2PressTracking(state, animationsDisabled)
 }
 
 /** The visual half of [v2PressScale]: scale and fade from [state], applied in the draw phase. */

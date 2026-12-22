@@ -68,7 +68,7 @@ fun V2MessagePill(
     val shape = LauncherTheme.shapes.pill
     val animationsDisabled = rememberAnimationsDisabled()
     // A plain holder, not state: it only follows [message], whose change recomposes this anyway.
-    val last = remember { LastMessage() }
+    val last = remember { LastPillMessage() }
     if (message != null) {
         last.text = message
         last.action = actionLabel
@@ -136,7 +136,7 @@ fun V2MessagePill(
     }
 }
 
-private class LastMessage(var text: String? = null, var action: String? = null, var success: Boolean = false)
+private class LastPillMessage(var text: String? = null, var action: String? = null, var success: Boolean = false)
 
 /** Room for a sentence that says what to do; wider than this it wraps, then ellipsizes. */
 private val MessageMaxWidth = 340.dp

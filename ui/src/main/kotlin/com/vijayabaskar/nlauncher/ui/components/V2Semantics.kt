@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 
@@ -26,13 +27,18 @@ fun Modifier.v2NamedButton(
     onClickAction: () -> Unit,
     role: Role = Role.Button,
     indication: Indication? = V2FocusRing,
+    enabled: Boolean = true,
 ): Modifier = this
-    .clickable(interactionSource = null, indication = indication, role = role, onClick = onClickAction)
+    .clickable(interactionSource = null, indication = indication, enabled = enabled, role = role, onClick = onClickAction)
     .clearAndSetSemantics {
         contentDescription = label
         this.role = role
-        onClick {
-            onClickAction()
-            true
+        if (enabled) {
+            onClick {
+                onClickAction()
+                true
+            }
+        } else {
+            disabled()
         }
     }

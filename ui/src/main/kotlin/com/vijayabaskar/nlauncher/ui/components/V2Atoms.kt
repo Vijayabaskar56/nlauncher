@@ -5,7 +5,6 @@ import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Indication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -33,9 +31,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.CornerRadius
@@ -417,19 +415,6 @@ internal fun v2DisabledInk(color: Color, enabled: Float): Color =
     }
 
 /**
- * [v2PressScale] for a control with an `enabled` parameter. A button that disables itself on its
- * own tap (Save) loses its touch handling while the release is still playing, which would leave it
- * shrunk for good; this lets go of it instead.
- */
-@Composable
-internal fun Modifier.v2ControlPress(enabled: Boolean, state: V2PressState = rememberV2PressState()): Modifier {
-    if (enabled) return v2PressScale(state)
-    val animationsDisabled = rememberAnimationsDisabled()
-    LaunchedEffect(state, animationsDisabled) { state.release(animationsDisabled) }
-    return v2PressLayer(state)
-}
-
-/**
  * Dims a disabled control's slot, whose glyph the caller has already coloured. [tint] recolours it
  * too, for a glyph in the ink of a plate that a disabled control does not have. Nothing is added
  * while the control is enabled.
@@ -730,9 +715,10 @@ fun V2DotSlider(
                 .matchParentSize()
                 .padding(vertical = (V2Spacing.touchTarget - V2Spacing.sliderDotHeight) / 2),
         ) {
-            val cell = size.width / steps.coerceAtLeast(1)
-            val diameter = minOf(cell, size.height) * V2Spacing.sliderDotScale
+            val diameter = minOf(size.width / steps.coerceAtLeast(1), size.height) * V2Spacing.sliderDotScale
             val radius = diameter / 2f
+            // The outer dots touch the slider's edges, so it lines up with the title above it.
+            val pitch = (size.width - diameter) / (steps - 1).coerceAtLeast(1)
             val litDots = sliderState.shown * steps
             val ink = v2DisabledInk(colors.text, enabledFraction.value)
             val off = v2DisabledInk(colors.dotOff, enabledFraction.value)
@@ -741,7 +727,7 @@ fun V2DotSlider(
                 drawCircle(
                     color = lerp(off, ink, local),
                     radius = radius * sliderState.dotScale(index, steps),
-                    center = Offset(cell * (index + 0.5f), size.height / 2f),
+                    center = Offset(radius + pitch * index, size.height / 2f),
                 )
             }
         }
@@ -972,7 +958,7 @@ fun V2Chip(
     }
     val isPressable = onClick != null || onRemove != null
     var outer = modifier
-    if (isPressable) outer = outer.heightIn(min = V2Spacing.touchTarget).v2ControlPress(enabled)
+    if (isPressable) outer = outer.heightIn(min = V2Spacing.touchTarget).v2PressScale(enabled = enabled)
     if (onClick != null) {
         outer = outer.selectable(
             selected = selected,
@@ -997,7 +983,7 @@ fun V2Chip(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .size(V2Spacing.touchTarget)
-                    .v2LabelledButton(removeLabel, enabled, V2FocusRing, onRemove),
+                    .v2NamedButton(removeLabel, onRemove, enabled = enabled),
                 contentAlignment = Alignment.Center,
             ) {
                 V2Icon(
@@ -1016,26 +1002,6 @@ private val ChipRingShape = V2PlateRingShape(V2Spacing.chipHeight)
 /** The X's target sits flush with the chip's end; the label stops a chip gap short of its glyph. */
 private val ChipRemoveInset = (V2Spacing.touchTarget + V2Spacing.iconSmall) / 2 + V2Spacing.chipGap
 
-/** [v2NamedButton] with an `enabled`: one node, named [label], that says when it is off. */
-internal fun Modifier.v2LabelledButton(
-    label: String,
-    enabled: Boolean,
-    indication: Indication,
-    onClickAction: () -> Unit,
-): Modifier = this
-    .clickable(interactionSource = null, indication = indication, enabled = enabled, role = Role.Button, onClick = onClickAction)
-    .clearAndSetSemantics {
-        contentDescription = label
-        role = Role.Button
-        if (enabled) {
-            onClick {
-                onClickAction()
-                true
-            }
-        } else {
-            disabled()
-        }
-    }
 
 /** How loud a [V2ActionButton] is: filled, or an outline. */
 enum class V2ActionStyle { Primary, Secondary }
@@ -1086,7 +1052,7 @@ fun V2ActionButton(
     Box(
         modifier = modifier
             .heightIn(min = V2Spacing.touchTarget)
-            .v2ControlPress(enabled)
+            .v2PressScale(enabled = enabled)
             .clickable(
                 interactionSource = null,
                 indication = V2FocusRing(V2PlateRingShape(height)),

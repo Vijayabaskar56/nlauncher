@@ -1,10 +1,13 @@
 package com.vijayabaskar.nlauncher.v2
 
 import com.vijayabaskar.nlauncher.ui.components.samples.V2AZRailSample
+import com.vijayabaskar.nlauncher.ui.components.samples.V2AtomStatesSample
 import com.vijayabaskar.nlauncher.ui.components.samples.V2ComponentSheet
 import com.vijayabaskar.nlauncher.ui.components.samples.V2HomeTilesSample
 import com.vijayabaskar.nlauncher.ui.components.samples.V2LauncherComponentsSample
 import com.vijayabaskar.nlauncher.ui.components.samples.V2PageComponentsSample
+import com.vijayabaskar.nlauncher.ui.components.samples.V2RowStatesSample
+import com.vijayabaskar.nlauncher.ui.components.samples.V2SheetPartsSample
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -286,6 +289,36 @@ class V2ScreenshotTest {
         V2Screenshot.capture(rule = composeRule, screen = "v2-page-components") {
             V2PageComponentsSample()
         }
+    }
+
+    @Test
+    fun atomStates() {
+        V2Screenshot.capture(rule = composeRule, screen = "v2-atom-states") { V2AtomStatesSample(ThemeMode.Dark) }
+    }
+
+    @Test
+    fun atomStatesLight() {
+        V2Screenshot.capture(rule = composeRule, screen = "v2-atom-states-light") { V2AtomStatesSample(ThemeMode.Light) }
+    }
+
+    @Test
+    fun rowStates() {
+        V2Screenshot.capture(rule = composeRule, screen = "v2-row-states") { V2RowStatesSample(ThemeMode.Dark) }
+    }
+
+    @Test
+    fun rowStatesLight() {
+        V2Screenshot.capture(rule = composeRule, screen = "v2-row-states-light") { V2RowStatesSample(ThemeMode.Light) }
+    }
+
+    @Test
+    fun sheetParts() {
+        V2Screenshot.capture(rule = composeRule, screen = "v2-sheet-parts") { V2SheetPartsSample(ThemeMode.Dark) }
+    }
+
+    @Test
+    fun sheetPartsLight() {
+        V2Screenshot.capture(rule = composeRule, screen = "v2-sheet-parts-light") { V2SheetPartsSample(ThemeMode.Light) }
     }
 
     @Test

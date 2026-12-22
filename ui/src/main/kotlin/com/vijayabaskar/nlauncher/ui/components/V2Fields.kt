@@ -186,7 +186,7 @@ private fun FieldMessage(text: String?, isError: Boolean) {
     val error = rememberV2StateFraction(isError)
     val disabled = rememberAnimationsDisabled()
     // What it said last, still readable on its way out.
-    val shown = remember { LastMessage() }
+    val shown = remember { LastFieldMessage() }
     if (text != null) shown.text = text
     AnimatedVisibility(
         visible = text != null,
@@ -214,6 +214,6 @@ private fun FieldMessage(text: String?, isError: Boolean) {
     }
 }
 
-private class LastMessage {
+private class LastFieldMessage {
     var text = ""
 }

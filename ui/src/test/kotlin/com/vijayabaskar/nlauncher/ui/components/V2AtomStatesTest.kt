@@ -132,7 +132,7 @@ class V2AtomStatesTest {
         lateinit var state: V2PressState
         rule.setContent {
             state = rememberV2PressState()
-            Box(Modifier.size(100.dp).testTag("save").v2ControlPress(enabled.value, state))
+            Box(Modifier.size(100.dp).testTag("save").v2PressScale(state, enabled = enabled.value))
         }
         rule.mainClock.advanceTimeByFrame()
         rule.onNodeWithTag("save").performTouchInput { down(center) }
