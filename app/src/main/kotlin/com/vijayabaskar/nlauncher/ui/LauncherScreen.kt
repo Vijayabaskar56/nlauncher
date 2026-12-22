@@ -105,18 +105,15 @@ import com.vijayabaskar.nlauncher.ui.components.V2EnterOnce
 import com.vijayabaskar.nlauncher.ui.components.V2LiftState
 import com.vijayabaskar.nlauncher.ui.components.LocalV2TextLayouts
 import com.vijayabaskar.nlauncher.ui.components.rememberV2TextLayouts
-import com.vijayabaskar.nlauncher.ui.components.V2HighlightState
 import com.vijayabaskar.nlauncher.ui.components.awaitV2PressEnd
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.rememberV2EnterOnce
 import com.vijayabaskar.nlauncher.ui.components.rememberV2LiftState
-import com.vijayabaskar.nlauncher.ui.components.rememberV2PressState
-import com.vijayabaskar.nlauncher.ui.components.V2PressState
 import com.vijayabaskar.nlauncher.ui.components.v2ListEnter
 import com.vijayabaskar.nlauncher.ui.home.IconBadge
 import com.vijayabaskar.nlauncher.ui.tags.TagChipsLine
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.LazyColumn
@@ -139,41 +136,51 @@ private class DragSlopGuard {
 }
 
 /**
- * A row's long-press lift, press scale and rounded clip on one layer, and its drag-slop guard and
- * press tracking in one pointer handler. Split, they cost each new row three layers and two
- * handlers. Reads its states only in the draw and pointer phases, so it never recomposes the row.
+ * A row's long-press lift and rounded clip on one layer, and its drag-slop guard. The press itself
+ * is the `clickable`'s fill: a row is as wide as its list, so it never shrinks. Reads the lift only
+ * in the draw phase, so it never recomposes the row.
  */
-private fun Modifier.resultRowFeedback(
-    lift: V2LiftState,
-    press: V2PressState,
-    dragGuard: DragSlopGuard,
-    shape: Shape,
-    animationsDisabled: Boolean,
-): Modifier = this
-    .pointerInput(press, animationsDisabled) {
-        coroutineScope {
-            awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false)
-                dragGuard.dragged = false
-                launch { press.press(animationsDisabled) }
-                try {
-                    dragGuard.dragged = awaitV2PressEnd(down)
-                } finally {
-                    launch { press.release(animationsDisabled) }
-                }
-            }
+private fun Modifier.resultRowFeedback(lift: V2LiftState, dragGuard: DragSlopGuard, shape: Shape): Modifier = this
+    .pointerInput(dragGuard) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            dragGuard.dragged = false
+            dragGuard.dragged = awaitV2PressEnd(down)
         }
     }
     .graphicsLayer {
-        val scale = lift.scale * press.scaleFor(size, this)
-        scaleX = scale
-        scaleY = scale
-        alpha = press.alpha
+        scaleX = lift.scale
+        scaleY = lift.scale
         shadowElevation = V2Motion.dragLiftElevation.toPx() * lift.fraction
         this.shape = shape
         // The pressed fill follows the row's rounded shape, never a square edge.
         clip = true
     }
+
+/**
+ * The answer a row or tile gives a long press: it lifts and settles straight back while its sheet
+ * is already on the way up. The sheet never waits for it, and a second press picks the lift up from
+ * where it is. At rest it runs nothing and draws nothing of its own.
+ */
+internal class LongPressLift(val state: V2LiftState, private val scope: CoroutineScope) {
+    private var job: Job? = null
+
+    fun play(animationsDisabled: Boolean) {
+        if (animationsDisabled) return
+        job?.cancel()
+        job = scope.launch {
+            state.animateLifted(true)
+            state.animateLifted(false)
+        }
+    }
+}
+
+@Composable
+internal fun rememberLongPressLift(): LongPressLift {
+    val state = rememberV2LiftState()
+    val scope = rememberCoroutineScope()
+    return remember(state, scope) { LongPressLift(state, scope) }
+}
 
 /** Holds the result a typed row last drew; a plain holder, since swapping it must not recompose. */
 private class RowResult(var value: LauncherResult)
@@ -640,8 +647,8 @@ private fun BrowseList(
                         icons = icons,
                         iconStyleKey = iconStyleKey,
                         onLaunch = onLaunch,
+                        onShowActions = onShowActions,
                         enter = enter,
-                        enterNamespace = "Suggested",
                     )
                 }
                 is BrowseEntry.Row -> BrowseRow(entry.result, entry.key.toString(), icons, iconStyleKey, badgeCount, onLaunch, onShowActions, enter)
@@ -872,7 +879,8 @@ private fun TypedSectionLabel(section: ResultSection) {
         ResultSectionKind.Results -> V2SectionLabelRow(
             title = stringResource(R.string.launcher_section_results),
             meta = pluralStringResource(R.plurals.launcher_section_results_count, section.results.size, section.results.size),
-            metaDetail = stringResource(R.string.launcher_section_results_detail),
+            // One match has no order to explain.
+            metaDetail = if (section.results.size > 1) stringResource(R.string.launcher_section_results_detail) else null,
             modifier = Modifier
                 .fillMaxWidth()
                 .semantics { liveRegion = LiveRegionMode.Polite },
@@ -897,8 +905,8 @@ private fun ProductionSuggestedRow(
     icons: RowIcons,
     iconStyleKey: Any?,
     onLaunch: (LauncherResult) -> Unit,
-    enter: V2EnterOnce? = null,
-    enterNamespace: String = "Suggested",
+    onShowActions: (LauncherResult) -> Unit,
+    enter: V2EnterOnce,
 ) {
     val colors = LauncherTheme.colors
     Row(
@@ -908,30 +916,27 @@ private fun ProductionSuggestedRow(
             .padding(horizontal = V2Spacing.quickActionInset),
     ) {
         apps.take(SuggestedColumns).forEach { appResult ->
-            val enterModifier = if (enter != null) {
-                val enterKey = "$enterNamespace-${appResult.id}"
-                Modifier.v2ListEnter(index = enter.indexFor(enterKey), state = enter.stateFor(enterKey))
-            } else {
-                Modifier
-            }
+            val enterKey = "Suggested-${appResult.id}"
+            val enterModifier = Modifier.v2ListEnter(index = enter.indexFor(enterKey), state = enter.stateFor(enterKey))
             Box(modifier = Modifier.weight(1f).then(enterModifier), contentAlignment = Alignment.TopCenter) {
-                V2AppCircle(
-                    label = appResult.app.label,
-                    surface = V2AppCircleSurface.Glass,
-                    size = SuggestionIconSize,
-                    iconSize = SuggestionIconSize,
-                    icon = {
-                        AsyncIcon(
-                            key = Pair(appResult.id, iconStyleKey),
-                            size = SuggestionIconSize,
-                            load = { sizePx -> icons.load(appResult, sizePx) },
-                            cached = { sizePx -> icons.cached(appResult, sizePx) },
-                            lastShown = { icons.lastShown(appResult) },
-                            placeholder = { V2Icon(V2Glyphs.Grid, V2Spacing.leadingGlyph, colors.text) },
-                        )
-                    },
-                    onClick = { onLaunch(appResult) },
-                )
+                ResultTile(result = appResult, onLaunch = onLaunch, onShowActions = onShowActions) {
+                    V2AppCircle(
+                        label = appResult.app.label,
+                        surface = V2AppCircleSurface.Glass,
+                        size = SuggestionIconSize,
+                        iconSize = SuggestionIconSize,
+                        icon = {
+                            AsyncIcon(
+                                key = Pair(appResult.id, iconStyleKey),
+                                size = SuggestionIconSize,
+                                load = { sizePx -> icons.load(appResult, sizePx) },
+                                cached = { sizePx -> icons.cached(appResult, sizePx) },
+                                lastShown = { icons.lastShown(appResult) },
+                                placeholder = { V2Icon(V2Glyphs.Grid, V2Spacing.leadingGlyph, colors.text) },
+                            )
+                        },
+                    )
+                }
             }
         }
         repeat(SuggestedColumns - apps.size.coerceAtMost(SuggestedColumns)) {
@@ -957,16 +962,13 @@ internal fun ProductionResultRow(
     val openLabel = stringResource(launchVerb(result))
     val kind = if (result is QuickActionResult) quickActionTitle(result.action) else stringResource(kindLabel(result))
     val dragGuard = remember { DragSlopGuard() }
-    val liftState = rememberV2LiftState()
-    val pressState = rememberV2PressState()
-    val scope = rememberCoroutineScope()
+    val lift = rememberLongPressLift()
     val animationsDisabled = rememberAnimationsDisabled()
-    var liftJob by remember { mutableStateOf<Job?>(null) }
-    val shape = if (result is WebsiteResult) LauncherTheme.shapes.card else LauncherTheme.shapes.row
+    val shape = LauncherTheme.shapes.row
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .resultRowFeedback(liftState, pressState, dragGuard, shape, animationsDisabled)
+            .resultRowFeedback(lift.state, dragGuard, shape)
             // V2ResultRow paints its own top-hit plate; the online bodies have none, so the row does.
             .then(if (highlight && (result is ArticleResult || result is WebsiteResult)) Modifier.topHitPlate(shape) else Modifier)
             .combinedClickable(
@@ -976,12 +978,8 @@ internal fun ProductionResultRow(
                 onClickLabel = openLabel,
                 onLongClickLabel = actionsLabel,
                 onLongClick = {
-                    liftJob?.cancel()
-                    liftJob = scope.launch {
-                        liftState.animateLifted(true, animationsDisabled)
-                        onShowActions(result)
-                        liftState.animateLifted(false, animationsDisabled)
-                    }
+                    onShowActions(result)
+                    lift.play(animationsDisabled)
                 },
                 onClick = { if (!dragGuard.dragged) onLaunch(result) },
             )
@@ -996,8 +994,8 @@ internal fun ProductionResultRow(
             },
     ) {
         when (result) {
-            is ArticleResult -> ArticleRowBody(result = result, icons = icons, iconStyleKey = iconStyleKey)
-            is WebsiteResult -> WebsiteCardBody(result = result, icons = icons, iconStyleKey = iconStyleKey)
+            is ArticleResult -> ArticleRowBody(result = result, topHit = topHit, icons = icons, iconStyleKey = iconStyleKey)
+            is WebsiteResult -> WebsiteRowBody(result = result, topHit = topHit, icons = icons, iconStyleKey = iconStyleKey)
             else -> SearchResultRowBody(
                 title = result.title,
                 subtitle = result.subtitle,
@@ -1081,11 +1079,8 @@ private fun ProductionAnswerCard(
     val actionsLabel = stringResource(R.string.launcher_show_actions)
     val openLabel = stringResource(launchVerb(result))
     val dragGuard = remember { DragSlopGuard() }
-    val liftState = rememberV2LiftState()
-    val pressState = rememberV2PressState()
-    val scope = rememberCoroutineScope()
+    val lift = rememberLongPressLift()
     val animationsDisabled = rememberAnimationsDisabled()
-    var liftJob by remember { mutableStateOf<Job?>(null) }
     val shape = LauncherTheme.shapes.card
     val expression = when (command) {
         is Calculation -> command.expression
@@ -1102,7 +1097,7 @@ private fun ProductionAnswerCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .resultRowFeedback(liftState, pressState, dragGuard, shape, animationsDisabled)
+            .resultRowFeedback(lift.state, dragGuard, shape)
             .combinedClickable(
                 interactionSource = null,
                 indication = selectionIndication(),
@@ -1110,12 +1105,8 @@ private fun ProductionAnswerCard(
                 onClickLabel = openLabel,
                 onLongClickLabel = actionsLabel,
                 onLongClick = {
-                    liftJob?.cancel()
-                    liftJob = scope.launch {
-                        liftState.animateLifted(true, animationsDisabled)
-                        onShowActions(result)
-                        liftState.animateLifted(false, animationsDisabled)
-                    }
+                    onShowActions(result)
+                    lift.play(animationsDisabled)
                 },
                 onClick = { if (!dragGuard.dragged) onLaunch(result) },
             )

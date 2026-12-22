@@ -1,6 +1,7 @@
 package com.vijayabaskar.nlauncher.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -23,22 +23,15 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.search.RequiredAccess
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
+import com.vijayabaskar.nlauncher.ui.components.V2FocusRing
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
-
-private val AccessRowHeight = 52.dp
-private val AccessRowGap = 10.dp
-private val AccessRowPaddingStart = 16.dp
-private val AccessRowPaddingEnd = 2.dp
-private val DismissWidth = 40.dp
-private val DismissGlyph = 16.dp
 
 /**
  * The one row Search shows while sources still wait for access: "Find contacts, events and
@@ -58,21 +51,20 @@ internal fun ProductionAccessRow(
     val title = accessRowTitle(result.accesses)
     val allow = stringResource(R.string.access_allow)
     val dismiss = stringResource(R.string.access_row_dismiss)
+    val shape = LauncherTheme.shapes.row
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = AccessRowHeight)
-            .clip(LauncherTheme.shapes.row)
+            .clip(shape)
             .background(colors.glass)
-            .padding(start = AccessRowPaddingStart, end = AccessRowPaddingEnd),
+            .border(V2Spacing.hairline, colors.glassLine, shape),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(AccessRowGap),
     ) {
         Row(
             modifier = Modifier
                 .weight(1f)
-                .heightIn(min = AccessRowHeight)
-                .v2PressScale()
+                .heightIn(min = V2Spacing.resultRowHeight)
+                // A row, so its press is the default fill, which reaches the row's own edge.
                 .clickable(role = Role.Button, onClickLabel = allow, onClick = onAllow)
                 // Set on the clickable node itself: a name added beside `clickable` lands on a
                 // second node, leaving the button unnamed in the accessibility tree.
@@ -83,9 +75,10 @@ internal fun ProductionAccessRow(
                         onAllow()
                         true
                     }
-                },
+                }
+                .padding(start = V2Spacing.sectionPadding),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(AccessRowGap),
+            horizontalArrangement = Arrangement.spacedBy(V2Spacing.searchGap),
         ) {
             Text(
                 text = title,
@@ -100,13 +93,13 @@ internal fun ProductionAccessRow(
         }
         Box(
             modifier = Modifier
-                .size(width = DismissWidth, height = V2Spacing.touchTarget)
-                .clip(CircleShape)
-                .clickable(role = Role.Button, onClick = onDismiss)
+                .size(V2Spacing.touchTarget)
+                .v2PressScale()
+                .clickable(interactionSource = null, indication = V2FocusRing, role = Role.Button, onClick = onDismiss)
                 .semantics { contentDescription = dismiss },
             contentAlignment = Alignment.Center,
         ) {
-            V2Icon(V2Glyphs.Close, DismissGlyph, colors.text2)
+            V2Icon(V2Glyphs.Close, V2Spacing.iconSmall, colors.text2)
         }
     }
 }

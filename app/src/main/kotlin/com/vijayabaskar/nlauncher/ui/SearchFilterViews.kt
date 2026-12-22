@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,11 +26,6 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,7 +39,6 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.ProfileKind
@@ -57,17 +52,15 @@ import com.vijayabaskar.nlauncher.ui.components.V2AppCircle
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
 import com.vijayabaskar.nlauncher.ui.components.V2BottomSheet
 import com.vijayabaskar.nlauncher.ui.components.V2Chip
+import com.vijayabaskar.nlauncher.ui.components.V2FocusRing
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2SegmentedControl
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
-import com.vijayabaskar.nlauncher.ui.components.rememberV2LiftState
 import com.vijayabaskar.nlauncher.ui.components.v2Lift
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 import com.vijayabaskar.nlauncher.ui.home.IconBadge
 import com.vijayabaskar.nlauncher.ui.tags.horizontalFadingEdges
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 
 /** The kinds the chip line above the keyboard offers, most asked for first. The sheet lists them all. */
 private val QuickFilterKinds = listOf(
@@ -453,43 +446,39 @@ internal fun SearchGridLine(
     }
 }
 
-private val GridLineGap: Dp = 10.dp
+private val GridLineGap = V2Spacing.searchGap
+private val GridTilePadding = PaddingValues(horizontal = V2Spacing.hairline * 2, vertical = V2Spacing.stackGap / 2)
 
+/**
+ * A result drawn as an icon with its name under it: a tap opens it, a long press opens its actions
+ * at once while the tile lifts and settles. The whole tile is one button; [content] only draws.
+ */
 @Composable
-private fun SearchGridTile(
+internal fun ResultTile(
     result: LauncherResult,
-    icons: RowIcons,
-    iconStyleKey: Any?,
-    badgeCount: Int,
     onLaunch: (LauncherResult) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(),
+    content: @Composable () -> Unit,
 ) {
-    val colors = LauncherTheme.colors
+    val shape = LauncherTheme.shapes.card
     val actionsLabel = stringResource(R.string.launcher_show_actions)
-    val openLabel = stringResource(launchVerb(result))
-    val liftState = rememberV2LiftState()
-    val scope = rememberCoroutineScope()
+    val lift = rememberLongPressLift()
     val animationsDisabled = rememberAnimationsDisabled()
-    var liftJob by remember { mutableStateOf<Job?>(null) }
-    val fillsCircle = result is AppResult || result is ShortcutResult
     Box(
-        modifier = Modifier
-            .v2Lift(liftState, LauncherTheme.shapes.card)
+        modifier = modifier
+            .v2Lift(lift.state, shape)
             .v2PressScale()
-            .clip(LauncherTheme.shapes.card)
             .combinedClickable(
                 interactionSource = null,
-                indication = selectionIndication(),
+                indication = V2FocusRing(shape),
                 role = Role.Button,
-                onClickLabel = openLabel,
+                onClickLabel = stringResource(launchVerb(result)),
                 onLongClickLabel = actionsLabel,
                 onLongClick = {
-                    liftJob?.cancel()
-                    liftJob = scope.launch {
-                        liftState.animateLifted(true, animationsDisabled)
-                        onShowActions(result)
-                        liftState.animateLifted(false, animationsDisabled)
-                    }
+                    onShowActions(result)
+                    lift.play(animationsDisabled)
                 },
                 onClick = { onLaunch(result) },
             )
@@ -501,15 +490,29 @@ private fun SearchGridTile(
                     },
                 )
             }
-            .padding(horizontal = 2.dp, vertical = 4.dp),
-    ) {
+            .padding(contentPadding),
+    ) { content() }
+}
+
+@Composable
+private fun SearchGridTile(
+    result: LauncherResult,
+    icons: RowIcons,
+    iconStyleKey: Any?,
+    badgeCount: Int,
+    onLaunch: (LauncherResult) -> Unit,
+    onShowActions: (LauncherResult) -> Unit,
+) {
+    val colors = LauncherTheme.colors
+    val fillsCircle = result is AppResult || result is ShortcutResult
+    ResultTile(result = result, onLaunch = onLaunch, onShowActions = onShowActions, contentPadding = GridTilePadding) {
         V2AppCircle(
             label = result.title,
             surface = V2AppCircleSurface.Glass,
             size = TileCircle,
             iconSize = if (fillsCircle) TileCircle else V2Spacing.leadingGlyph,
             compactLabel = true,
-            labelGap = 6.dp,
+            labelGap = V2Spacing.overviewLabelGap,
             badge = if (badgeCount > 0) {
                 { IconBadge(count = badgeCount) }
             } else {
