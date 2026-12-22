@@ -203,7 +203,7 @@ internal fun homeAfterDrop(
     val under = (target as? DropTarget.Cell)?.let(home::tileKeyAt)
     val after = when {
         fromFolderId != null -> (key as? HomeItemKey.App)?.let { member ->
-            dropFromFolder(home, fromFolderId, member.appId, target, under)
+            dropFromFolder(home, fromFolderId, member.appId, target, under, newFolderId)
         } ?: home
         isDropOnSource(home, key, target) -> home
         target is DropTarget.Dock -> HomeGrid.moving(home, key, HomeTile.DOCK_PAGE, target.slot, 0)

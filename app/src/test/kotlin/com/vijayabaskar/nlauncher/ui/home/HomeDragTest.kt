@@ -971,6 +971,45 @@ class HomeDragTest {
         rule.onNodeWithContentDescription("Mail").assertDoesNotExist()
     }
 
+    @Test
+    fun undoPutsAMemberBackIntoItsOpenFolder() {
+        showOpenFolder()
+        val before = home
+        val rest = boundsOf("Mail")
+        removeFromPopup("Mail", action = "Remove from folder")
+        rule.onNodeWithText("Removed Mail").assertExists()
+        step(1000)
+        assertTrue("it left", home != before)
+        tapUndo()
+        frame()
+        val first = boundsOf("Mail")
+        assertTrue("it grows back, was ${first.width}", first.width < rest.width * 0.85f)
+        assertEquals("it landed", 1, count(HapticFeedbackType.Confirm))
+        step(1500)
+        assertEquals(before.tiles.orEmpty().toSet(), home.tiles.orEmpty().toSet())
+        assertEquals(rest, boundsOf("Mail"))
+        assertTrue("and shows its icon", iconPixels(rest) > 0)
+    }
+
+    @Test
+    fun undoMakesAFolderThatDissolvedAgain() {
+        openFolder = "f"
+        showHome()
+        step(800)
+        val before = home
+        removeFromPopup("Mail", action = "Remove from folder")
+        step(1000)
+        assertEquals("one app is no folder", null, openFolder)
+        assertTrue(home.tiles.orEmpty().none { placed -> placed.folder != null })
+        tapUndo()
+        step(48)
+        val midway = boundsOf("Tools").width
+        step(1500)
+        assertEquals(before.tiles.orEmpty().toSet(), home.tiles.orEmpty().toSet())
+        assertTrue("the folder pops back up: $midway", midway < boundsOf("Tools").width)
+        rule.onNodeWithContentDescription("Notes").assertDoesNotExist()
+    }
+
     /** Opens the Home menu over an empty cell and picks [action]. */
     private fun pickFromHomeMenu(action: String) {
         press(nextCell)

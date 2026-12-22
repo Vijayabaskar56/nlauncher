@@ -193,6 +193,70 @@ class HomeDropRulesTest {
         assertEquals(3, moved.y)
     }
 
+    /** Every cell of every page taken: folder f at (0, 0), folder g and app x beside it, the rest apps. */
+    private fun fullHome(): HomeSettings {
+        val named = listOf(
+            folderTile("f", listOf("a", "b", "c"), x = 0),
+            folderTile("g", listOf("y", "z"), x = 1),
+            appTile("x", x = 2),
+        )
+        val fill = (0 until HomeSettings.MAX_PAGES).flatMap { page ->
+            (0 until 5).flatMap { y -> (0 until 4).map { x -> appTile("fill-$page-$x-$y", page, x, y) } }
+        }.filterNot { tile -> tile.page == 0 && tile.y == 0 && tile.x < 3 }
+        return home(pageCount = HomeSettings.MAX_PAGES, tiles = named + fill)
+    }
+
+    @Test
+    fun `with every cell taken a member still moves into another folder`() {
+        val home = fullHome()
+
+        val result = dropFromFolder(home, "f", "b", DropTarget.Cell(0, 1, 0), targetTileKey = HomeItemKey.Folder("g"))
+
+        val tiles = result.tiles!!
+        assertEquals(listOf("a", "c"), tiles.single { it.folder?.id == "f" }.folder!!.appIds)
+        assertEquals(listOf("y", "z", "b"), tiles.single { it.folder?.id == "g" }.folder!!.appIds)
+        assertEquals(home.tiles!!.size, tiles.size)
+    }
+
+    @Test
+    fun `with every cell taken a member still makes a folder with an app, under the id it is given`() {
+        val result = dropFromFolder(
+            fullHome(),
+            "f",
+            "b",
+            DropTarget.Cell(0, 2, 0),
+            targetTileKey = HomeItemKey.App("x"),
+            newFolderId = "new",
+        )
+
+        val made = result.tiles!!.single { it.folder?.id == "new" }
+        assertEquals(listOf("x", "b"), made.folder!!.appIds)
+        assertEquals(2, made.x)
+    }
+
+    @Test
+    fun `with every page full a member still moves to a free dock slot`() {
+        val home = fullHome()
+
+        val moved = dropFromFolder(home, "f", "b", DropTarget.Dock(1), targetTileKey = null).tiles!!.single { it.appId == "b" }
+
+        assertEquals(HomeTile.DOCK_PAGE, moved.page)
+        assertEquals(1, moved.x)
+        val taken = home.copy(tiles = home.tiles!! + appTile("d", HomeTile.DOCK_PAGE, x = 1))
+        assertEquals(taken, dropFromFolder(taken, "f", "b", DropTarget.Dock(1), targetTileKey = null))
+    }
+
+    @Test
+    fun `joining a tile on a full page adds no page`() {
+        val full = fullHome()
+        val home = full.copy(pageCount = 1, tiles = full.tiles!!.filter { it.page == 0 })
+
+        val result = dropFromFolder(home, "f", "b", DropTarget.Cell(0, 1, 0), targetTileKey = HomeItemKey.Folder("g"))
+
+        assertEquals(listOf("y", "z", "b"), result.tiles!!.single { it.folder?.id == "g" }.folder!!.appIds)
+        assertEquals(1, result.pageCount)
+    }
+
     @Test
     fun `a target off any handled area is refused`() {
         val home = home(tiles = listOf(folderTile("f", listOf("a", "b", "c"))))

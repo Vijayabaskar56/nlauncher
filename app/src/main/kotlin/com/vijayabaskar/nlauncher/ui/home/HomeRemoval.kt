@@ -13,6 +13,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import com.vijayabaskar.nlauncher.homegrid.HomeGrid
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
+import com.vijayabaskar.nlauncher.homegrid.holds
+import com.vijayabaskar.nlauncher.homegrid.shows
 import com.vijayabaskar.nlauncher.homegrid.tileKey
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.HomeTile
@@ -39,39 +41,50 @@ internal enum class UndoOutcome { Restore, NoRoom }
  * that is [UndoOutcome.Restore] too. Freeing the widget's id there would leave it dead.
  */
 internal fun undoOutcome(latest: HomeSettings, pending: PendingUndo): UndoOutcome {
-    val tile = pending.tile
-    val widget = pending.widget
-    val stillThere = when {
-        tile != null -> latest.tiles.orEmpty().any { placed ->
-            placed.kind == tile.kind && placed.appId == tile.appId && placed.folder?.id == tile.folder?.id
-        }
-        widget != null -> latest.widgets.any { placed -> placed.appWidgetId == widget.appWidgetId }
-        else -> return UndoOutcome.NoRoom
-    }
-    if (stillThere) return UndoOutcome.Restore
-    val restored = when {
-        tile != null -> HomeGrid.restoringTile(latest, tile)
-        widget != null -> HomeGrid.restoringWidget(latest, widget)
-        else -> latest
-    }
-    return if (restored == latest) UndoOutcome.NoRoom else UndoOutcome.Restore
+    val key = pending.key ?: return UndoOutcome.NoRoom
+    val stillThere = if (pending.member != null) latest.shows(key) else latest.holds(key)
+    return if (stillThere || pending.restoredTo(latest) != latest) UndoOutcome.Restore else UndoOutcome.NoRoom
 }
 
+/** An app taken out of a folder, with the [folder] tile as it was: without it the folder may dissolve. */
+internal data class RemovedMember(val folder: HomeTile, val appId: String)
+
 /**
- * A removal the pill can still undo. The pill shows while the item is on its way out, so the write
- * may not have been made yet; Undo then only has to cancel it.
+ * A removal the pill can still undo: of a [tile], a [widget] or a folder's [member]. The pill shows
+ * while the item is on its way out, so the write may not have been made yet; Undo then only has to
+ * cancel it.
  */
 internal class PendingUndo(
     val label: String,
     val tile: HomeTile?,
     val widget: PlacedWidget?,
     val sequence: Int,
+    val member: RemovedMember? = null,
 ) {
     enum class Stage { Leaving, Written, Undone }
 
     var stage = Stage.Leaving
 
-    val key: HomeItemKey? = tile?.let(::tileKey) ?: widget?.let { placed -> HomeItemKey.Widget(placed.appWidgetId) }
+    val key: HomeItemKey? = when {
+        tile != null -> tileKey(tile)
+        widget != null -> HomeItemKey.Widget(widget.appWidgetId)
+        else -> member?.let { removed -> HomeItemKey.App(removed.appId) }
+    }
+
+    /** [home] without the item. */
+    fun removedFrom(home: HomeSettings): HomeSettings = when {
+        member != null -> member.folder.folder?.let { folder -> HomeGrid.removingFromFolder(home, folder.id, member.appId) } ?: home
+        key != null -> HomeGrid.removing(home, key)
+        else -> home
+    }
+
+    /** [home] with the item back, or [home] itself when nothing has room. */
+    fun restoredTo(home: HomeSettings): HomeSettings = when {
+        tile != null -> HomeGrid.restoringTile(home, tile)
+        widget != null -> HomeGrid.restoringWidget(home, widget)
+        member != null -> HomeGrid.restoringToFolder(home, member.folder, member.appId)
+        else -> home
+    }
 }
 
 /** The size a new folder pops up from, over the plate that announced it. */

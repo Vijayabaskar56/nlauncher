@@ -104,6 +104,8 @@ class DropOutcomeTest {
         val merged = homeAfterDrop(home, app("a"), null, cell(1, 1), newFolderId = "new")
         val made = merged.tiles.orEmpty().single { tile -> tile.folder?.id == "new" }
         assertEquals(listOf("b", "a"), made.folder?.appIds)
+        val fromFolder = homeAfterDrop(home, app("m1"), "f", cell(1, 1), newFolderId = "new")
+        assertEquals("a member's new folder is named by the caller too", 1, fromFolder.tiles.orEmpty().count { it.folder?.id == "new" })
         assertEquals(home, homeAfterDrop(home, app("a"), null, cell(3, 1), newFolderId = "new"))
         assertEquals(home, homeAfterDrop(home, app("a"), null, cell(0, 1), newFolderId = "new"))
         assertEquals(home, homeAfterDrop(home, app("a"), null, DropTarget.Bar(DragBarAction.Remove), newFolderId = "new"))

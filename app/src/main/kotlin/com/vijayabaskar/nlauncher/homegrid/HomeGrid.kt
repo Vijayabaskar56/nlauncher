@@ -553,6 +553,32 @@ object HomeGrid {
     }
 
     /**
+     * Puts [appId] back into [source], the folder tile as it was before the app was taken out: after
+     * the members it used to follow. A folder that dissolved into its last app is made again around
+     * that app, and with nothing left of it the app comes back as a tile of its own. Unchanged when
+     * the app is already on Home or nothing has room.
+     */
+    fun restoringToFolder(home: HomeSettings, source: HomeTile, appId: String): HomeSettings {
+        val folder = source.folder ?: return home
+        if (findAppPage(home, appId) != null) return home
+        val tiles = home.tiles.orEmpty()
+        val folderIndex = findTileIndex(tiles, HomeItemKey.Folder(folder.id))
+        val index = if (folderIndex >= 0) {
+            folderIndex
+        } else {
+            tiles.indexOfFirst { tile -> tile.kind == TileKind.App && tile.appId in folder.appIds }
+        }
+        if (index < 0) return restoringTile(home, source.copy(kind = TileKind.App, appId = appId, folder = null))
+        val tile = tiles[index]
+        val current = tile.folder ?: folder.copy(appIds = listOfNotNull(tile.appId))
+        val before = folder.appIds.takeWhile { member -> member != appId }
+        val position = current.appIds.indexOfLast { member -> member in before } + 1
+        val members = current.appIds.take(position) + appId + current.appIds.drop(position)
+        val restored = tile.copy(kind = TileKind.Folder, appId = null, folder = current.copy(appIds = members))
+        return home.copy(tiles = tiles.toMutableList().also { list -> list[index] = restored })
+    }
+
+    /**
      * Adds a built-in widget of [kind] with a fresh negative id: at its default span where one is
      * free, trying [preferredPage] then the other pages; on each page it shrinks toward the kind's
      * minimum before moving on; a new page takes it at its default when no page has room.
@@ -862,6 +888,10 @@ internal fun HomeSettings.holds(key: HomeItemKey): Boolean = when (key) {
     is HomeItemKey.Widget -> widgets.any { widget -> widget.appWidgetId == key.appWidgetId }
     is HomeItemKey.App, is HomeItemKey.Folder -> tiles.orEmpty().any { tile -> tileKey(tile) == key }
 }
+
+/** True while [key] is on Home in any way: [holds] it, or it is an app inside a folder. */
+internal fun HomeSettings.shows(key: HomeItemKey): Boolean =
+    holds(key) || (key is HomeItemKey.App && findAppPage(this, key.appId) != null)
 
 internal fun tileKey(tile: HomeTile): HomeItemKey? = when (tile.kind) {
     TileKind.App -> tile.appId?.takeIf { id -> id.isNotBlank() }?.let { id -> HomeItemKey.App(id) }

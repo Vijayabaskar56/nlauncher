@@ -100,6 +100,7 @@ import com.vijayabaskar.nlauncher.homegrid.HomeGrid
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
 import com.vijayabaskar.nlauncher.homegrid.holds
 import com.vijayabaskar.nlauncher.homegrid.measureHomeMetrics
+import com.vijayabaskar.nlauncher.homegrid.shows
 import com.vijayabaskar.nlauncher.homegrid.tileKey
 import com.vijayabaskar.nlauncher.settings.GestureAction
 import com.vijayabaskar.nlauncher.settings.HomeFolder
@@ -281,7 +282,7 @@ fun HomeScreen(
     val itemMotions = remember { HomeItemMotions() }
     LaunchedEffect(home, itemMotions.expected) {
         // In the screen's scope: the next change to Home must not cut the arrival short.
-        if (itemMotions.expected?.let(home::holds) == true) scope.launch { itemMotions.arrive(!animationsDisabled) }
+        if (itemMotions.expected?.let(home::shows) == true) scope.launch { itemMotions.arrive(!animationsDisabled) }
     }
     val ownNotices = remember { HomeNotices() }
     val shownNotices = notices ?: ownNotices
@@ -301,10 +302,9 @@ fun HomeScreen(
 
     /** Takes the removed item out of the stored layout, once, unless Undo got there first. */
     fun writeRemoval(removal: PendingUndo) {
-        val key = removal.key
-        if (key == null || removal.stage != PendingUndo.Stage.Leaving) return
+        if (removal.stage != PendingUndo.Stage.Leaving) return
         removal.stage = PendingUndo.Stage.Written
-        currentOnHomeChange { current -> HomeGrid.removing(current, key) }
+        currentOnHomeChange(removal::removedFrom)
     }
 
     /**
@@ -615,19 +615,25 @@ fun HomeScreen(
             return
         }
         haptics.performV2Haptic(V2HapticType.Drop)
-        // A new built-in widget may have taken this one's id meanwhile: that one stays as it is.
-        if (itemMotions.isLeaving(key) || !latestHome.holds(key)) itemMotions.expectBack(key)
+        val dissolved = pending.member?.folder?.let(::tileKey)?.takeUnless(latestHome::holds)
+        if (dissolved != null && pending.restoredTo(latestHome).holds(dissolved)) {
+            // The member comes back inside a closed folder: the folder is what is seen to return.
+            itemMotions.expect(dissolved, fromScale = NewFolderScale)
+        } else if (itemMotions.isLeaving(key) || !latestHome.shows(key)) {
+            // A new built-in widget may have taken this one's id meanwhile: that one stays as it is.
+            itemMotions.expectBack(key)
+        }
         if (pending.stage == PendingUndo.Stage.Leaving) {
             pending.stage = PendingUndo.Stage.Undone
             return
         }
-        currentOnHomeChange { current ->
-            when {
-                pending.tile != null -> HomeGrid.restoringTile(current, pending.tile)
-                pending.widget != null -> HomeGrid.restoringWidget(current, pending.widget)
-                else -> current
-            }
-        }
+        currentOnHomeChange(pending::restoredTo)
+    }
+
+    /** Offers Undo for [removal] at once and takes [key] off Home, shrinking it first when [animate]. */
+    fun startRemoval(key: HomeItemKey, removal: PendingUndo, animate: Boolean) {
+        pendingUndo = removal
+        itemMotions.leave(key, scope, animated = animate && !animationsDisabled) { writeRemoval(removal) }
     }
 
     /**
@@ -650,8 +656,7 @@ fun HomeScreen(
         )
         // Reconciling must not free the id while Undo can still bring the widget back.
         removal.widget?.let { placed -> widgetHost?.hold(placed.appWidgetId) }
-        pendingUndo = removal
-        itemMotions.leave(key, scope, animated = animate && !animationsDisabled) { writeRemoval(removal) }
+        startRemoval(key, removal, animate)
     }
 
     fun performBarAction(key: HomeItemKey, action: DragBarAction) {
@@ -698,17 +703,24 @@ fun HomeScreen(
         )
     }
 
-    /** Takes a member out of its folder and off Home, with the motion every removal has. */
+    /** Takes a member out of its folder and off Home, with the motion and the Undo every removal has. */
     fun removeFromFolder(folderId: String, appId: String, animate: Boolean = true) {
         val key = HomeItemKey.App(appId)
         if (itemMotions.isLeaving(key)) return
-        if (HomeGrid.removingFromFolder(home, folderId, appId) == home) {
+        val folder = latestHome.tiles.orEmpty().firstOrNull { tile -> tile.folder?.id == folderId }
+        if (folder == null || appId !in folder.folder?.appIds.orEmpty()) {
             haptics.performV2Haptic(V2HapticType.Reject)
             return
         }
-        itemMotions.leave(key, scope, animated = animate && !animationsDisabled) {
-            currentOnHomeChange { current -> HomeGrid.removingFromFolder(current, folderId, appId) }
-        }
+        flushUndo()
+        val removal = PendingUndo(
+            label = labelFor(key),
+            tile = null,
+            widget = null,
+            sequence = ++undoSequence[0],
+            member = RemovedMember(folder, appId),
+        )
+        startRemoval(key, removal, animate)
     }
 
     fun actionsForFolderMember(folderId: String, key: HomeItemKey): HomeTileActions {
@@ -765,13 +777,10 @@ fun HomeScreen(
             }
     }
 
-    /**
-     * Writes an accepted drop. A folder it makes is announced first, so it can pop up over its plate;
-     * the rule for a member dragged out of another folder names its new folder itself.
-     */
+    /** Writes an accepted drop. A folder it makes is announced first, so it can pop up over its plate. */
     fun commitDrop(dropped: DragReplica, target: DropTarget, joins: HomeItemKey?) {
         val newFolderId = UUID.randomUUID().toString()
-        if (joins is HomeItemKey.App && dropped.fromFolderId == null) {
+        if (joins is HomeItemKey.App) {
             itemMotions.expect(HomeItemKey.Folder(newFolderId), fromScale = NewFolderScale)
         }
         onHomeChange { current -> homeAfterDrop(current, dropped.key, dropped.fromFolderId, target, newFolderId) }
