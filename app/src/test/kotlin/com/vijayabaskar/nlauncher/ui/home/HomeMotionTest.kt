@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.dp as unitDp
 import com.vijayabaskar.nlauncher.apps.InstalledApp
-import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
 import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeLayout
@@ -73,15 +72,6 @@ class HomeMotionTest {
         cached = { _, _ -> null },
         lastShown = { null },
         load = { _, _ -> null },
-    )
-
-    private val metrics = HomeCellMetrics(
-        cellWidth = 90f,
-        cellHeight = 100f,
-        iconSize = 56f,
-        labelBlock = 30f,
-        dockHeight = 70f,
-        gap = 10f,
     )
 
     private fun app(label: String): InstalledApp = InstalledApp(

@@ -394,6 +394,99 @@ class HomeDragTest {
         release()
     }
 
+    /** Home with Maps on the page too, in the second row, clear of the drop bar. */
+    private fun homeWithTwoApps(): HomeSettings {
+        val base = homeWithEverything()
+        return base.copy(
+            tiles = base.tiles.orEmpty().filter { placed -> placed.appId != maps.id } + tile(maps, x = 1, y = 1),
+        )
+    }
+
+    /** Where a folder's corner would show on the app at [tile]: just past its circle, at the top left. */
+    private fun plateCorner(tile: Rect): Offset {
+        val pixels = rule.onRoot().captureToImage().toPixelMap()
+        val middle = tile.center.x.toInt()
+        val top = (tile.top.toInt()..tile.bottom.toInt()).first { y -> pixels[middle, y].luminance() < 0.5f }
+        return Offset(tile.center.x - 25f, top + 6f)
+    }
+
+    private fun brightness(at: Offset): Float = rule.onRoot().captureToImage().toPixelMap()[at.x.toInt(), at.y.toInt()].luminance()
+
+    private fun hasPreview(): Boolean =
+        rule.onAllNodesWithTag("home_drop_preview", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()
+
+    @Test
+    fun aTileUnderAHeldAppStaysPutAndShowsTheFolderItWouldBecome() {
+        showHome(homeWithTwoApps())
+        val rest = boundsOf("Maps")
+        press(boundsOf("Chrome").center)
+        firstLiftedFrame()
+        moveTo(Offset(320f, 400f))
+        step(300)
+        assertTrue("an empty cell lights up", hasPreview())
+        val corner = plateCorner(rest)
+        val before = brightness(corner)
+
+        // Held low on the tile, so the copy leaves the plate's corner in view.
+        moveTo(rest.center + Offset(28f, 40f))
+        step(64)
+        val midway = brightness(corner)
+        step(400)
+        val shown = brightness(corner)
+        assertTrue("the plate fades in: $before, $midway, $shown", before > midway && midway > shown)
+        assertEquals("the tile makes no room", rest, boundsOf("Maps"))
+        assertTrue("a tile is not an empty cell", !hasPreview())
+
+        moveTo(Offset(320f, 400f))
+        step(400)
+        assertEquals("and the plate goes when the finger leaves", before, brightness(corner), 0.005f)
+        release()
+    }
+
+    @Test
+    fun droppingAnAppOnAnAppMakesOneFolderThatPopsUpInPlace() {
+        showHome(homeWithTwoApps())
+        val rest = boundsOf("Maps")
+        press(boundsOf("Chrome").center)
+        firstLiftedFrame()
+        moveTo(rest.center + Offset(0f, 10f))
+        step(200)
+        release()
+        frame()
+        frame()
+        val first = boundsOf("Folder")
+        assertEquals("starts a little small", rest.width * NewFolderScale, first.width, 2.5f)
+        step(64)
+        assertTrue("grows from there", boundsOf("Folder").width > first.width)
+        step(1500)
+        assertSamePlace("in the cell of the app it was dropped on", rest, boundsOf("Folder"))
+        assertEquals(rest.width, boundsOf("Folder").width, 0.5f)
+        assertEquals("one write per drop", 1, changes)
+        val made = home.tiles.orEmpty().mapNotNull { placed -> placed.folder }.single { folder -> folder.id != "f" }
+        assertEquals(listOf(maps.id, chrome.id), made.appIds)
+        assertEquals("the copy went into the folder", null, replica())
+    }
+
+    @Test
+    fun aFolderHeldOverAnAppPromisesNothingAndGoesHome() {
+        showHome(homeWithTwoApps())
+        val before = home
+        val rest = boundsOf("Maps")
+        val from = boundsOf("Tools")
+        val corner = plateCorner(rest)
+        val bare = brightness(corner)
+        press(from.center)
+        firstLiftedFrame()
+        moveTo(rest.center + Offset(28f, 40f))
+        step(400)
+        assertEquals("no folder plate", bare, brightness(corner), 0.005f)
+        assertTrue("no lit cell", !hasPreview())
+        assertEquals("no swap", rest, boundsOf("Maps"))
+        release()
+        assertSamePlace("the folder goes home", from, lastReplica())
+        assertEquals(before, home)
+    }
+
     @Test
     fun nothingIsWrittenDuringADragAndLeavingHomeMidDragLosesNothing() {
         showHome()

@@ -99,7 +99,9 @@ import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
 import com.vijayabaskar.nlauncher.homegrid.HomeGrid
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
+import com.vijayabaskar.nlauncher.homegrid.holds
 import com.vijayabaskar.nlauncher.homegrid.measureHomeMetrics
+import com.vijayabaskar.nlauncher.homegrid.tileKey
 import com.vijayabaskar.nlauncher.settings.GestureAction
 import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeGesture
@@ -132,6 +134,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.layout.layout
+import java.util.UUID
 import kotlin.math.roundToInt
 
 private const val FolderDragOutPollMs = 16L
@@ -269,7 +272,11 @@ fun HomeScreen(
         V2OverflowAction(stringResource(R.string.launcher_tags), V2Glyphs.Tag, onOpenTags),
     )
     val dragSlop = LocalViewConfiguration.current.touchSlop
-    val removals = remember { HomeRemovals() }
+    val itemMotions = remember { HomeItemMotions() }
+    LaunchedEffect(home, itemMotions.expected) {
+        // In the screen's scope: the next change to Home must not cut the arrival short.
+        if (itemMotions.expected?.let(home::holds) == true) scope.launch { itemMotions.arrive() }
+    }
     var pendingUndo by remember { mutableStateOf<PendingUndo?>(null) }
     val undoSequence = remember { intArrayOf(0) }
     val latestHome by rememberUpdatedState(home)
@@ -458,11 +465,7 @@ fun HomeScreen(
     LaunchedEffect(home.tiles, apps, hiddenApps, tileMenuKey) {
         val key = tileMenuKey ?: return@LaunchedEffect
         val exists = home.tiles.orEmpty().any { tile ->
-            val k = when (tile.kind) {
-                TileKind.App -> tile.appId?.let { HomeItemKey.App(it) }
-                TileKind.Folder -> tile.folder?.let { HomeItemKey.Folder(it.id) }
-            }
-            k == key && homeTileView(tile, apps, hiddenApps) != null
+            tileKey(tile) == key && homeTileView(tile, apps, hiddenApps) != null
         }
         if (!exists) {
             tileMenuKey = null
@@ -516,13 +519,7 @@ fun HomeScreen(
 
     fun startDrag(replica: DragReplica, windowPosition: Offset, page: Int): Boolean {
         val key = replica.key
-        val originPage = when (key) {
-            is HomeItemKey.App -> home.tiles.orEmpty()
-                .firstOrNull { tile -> tile.kind == TileKind.App && tile.appId == key.appId }?.page
-            is HomeItemKey.Folder -> home.tiles.orEmpty()
-                .firstOrNull { tile -> tile.kind == TileKind.Folder && tile.folder?.id == key.folderId }?.page
-            is HomeItemKey.Widget -> null
-        }
+        val originPage = home.tiles.orEmpty().firstOrNull { tile -> tileKey(tile) == key }?.page
         val sourceCell = if (replica.fromFolderId == null && originPage != HomeTile.DOCK_PAGE) {
             itemOriginCell(home, key)
         } else {
@@ -554,11 +551,6 @@ fun HomeScreen(
             }
         }
         return true
-    }
-
-    fun tileKey(tile: HomeTile): HomeItemKey? = when (tile.kind) {
-        TileKind.App -> tile.appId?.let { id -> HomeItemKey.App(id) }
-        TileKind.Folder -> tile.folder?.let { folder -> HomeItemKey.Folder(folder.id) }
     }
 
     fun labelFor(key: HomeItemKey): String = when (key) {
@@ -613,7 +605,7 @@ fun HomeScreen(
      * on the Remove target commits at once, since its replica already vanished into the target.
      */
     fun removeKey(key: HomeItemKey, animate: Boolean = true) {
-        if (key in removals) return
+        if (key in itemMotions) return
         val predicted = HomeGrid.removing(home, key)
         if (predicted == home) {
             haptics.performHapticFeedback(HapticFeedbackType.Reject)
@@ -625,7 +617,7 @@ fun HomeScreen(
         }
         scope.launch {
             try {
-                removals.animateOut(key)
+                itemMotions.leave(key)
             } finally {
                 commitRemoval(key)
             }
@@ -645,11 +637,6 @@ fun HomeScreen(
             }
         }
     }
-
-    fun tileKeyAt(source: HomeSettings, page: Int, x: Int, y: Int): HomeItemKey? =
-        source.tiles.orEmpty()
-            .firstOrNull { tile -> tile.page == page && tile.x == x && tile.y == y }
-            ?.let(::tileKey)
 
     fun actionsForTile(tile: HomeTile, key: HomeItemKey): HomeTileActions {
         val canDock = tile.page != HomeTile.DOCK_PAGE && HomeTileMoves.firstFreeDockSlot(home, key) != null
@@ -725,86 +712,33 @@ fun HomeScreen(
         )
     }
 
-    fun applyFolderDrop(dropped: DragReplica, folderId: String, target: DropTarget): Boolean {
-        val appId = (dropped.key as? HomeItemKey.App)?.appId ?: return false
-        if (target is DropTarget.Bar) {
-            when (target.action) {
-                DragBarAction.Remove -> removeFromFolder(folderId, appId)
-                DragBarAction.AppInfo -> apps?.get(appId)?.let(onAppInfo)
-                DragBarAction.Uninstall -> apps?.get(appId)?.let(onUninstall)
-            }
-            return false
-        }
-        if (target == DropTarget.None) return false
+    /** What dropping [held] on [target] would do to the Home that shows now. */
+    fun judgeDrop(held: DragReplica, target: DropTarget): DropOutcome {
         // The page under an open card is not a drop surface: the card must have closed after the
         // dwell outside it before a member can land on the grid or the dock.
-        if (currentOpenFolderId.value != null && !folderHiddenForDrag) return false
-        val targetTileKey = (target as? DropTarget.Cell)?.let { cell ->
-            tileKeyAt(home, cell.page, cell.x, cell.y)
+        val cardOpen = held.fromFolderId != null && currentOpenFolderId.value != null && !folderHiddenForDrag
+        return if (cardOpen) DropOutcome.PutBack else dropOutcome(home, held.key, held.fromFolderId, target)
+    }
+    dragState.judge = ::judgeDrop
+
+    /**
+     * Writes an accepted drop. A folder it makes is announced first, so it can pop up over its plate;
+     * the rule for a member dragged out of another folder names its new folder itself.
+     */
+    fun commitDrop(dropped: DragReplica, target: DropTarget, joins: HomeItemKey?) {
+        val newFolderId = UUID.randomUUID().toString()
+        if (joins is HomeItemKey.App && dropped.fromFolderId == null && !animationsDisabled) {
+            itemMotions.expect(HomeItemKey.Folder(newFolderId), fromScale = NewFolderScale)
         }
-        val predicted = dropFromFolder(home, folderId, appId, target, targetTileKey)
-        if (predicted == home) return false
-        onHomeChange { current ->
-            val currentTargetTileKey = (target as? DropTarget.Cell)?.let { cell ->
-                tileKeyAt(current, cell.page, cell.x, cell.y)
-            }
-            HomeGrid.guardedDrop(current, dropFromFolder(current, folderId, appId, target, currentTargetTileKey))
-        }
-        return true
+        onHomeChange { current -> homeAfterDrop(current, dropped.key, dropped.fromFolderId, target, newFolderId) }
     }
 
-    fun applyDrop(dropped: DragReplica, target: DropTarget): Boolean {
-        val fromFolderId = dropped.fromFolderId
-        if (fromFolderId != null) return applyFolderDrop(dropped, fromFolderId, target)
-        val key = dropped.key
-        if (isDropOnSource(home, key, target)) return false
-        return when (target) {
-            DropTarget.None -> false
-            is DropTarget.Bar -> {
-                performBarAction(key, target.action)
-                false
-            }
-            is DropTarget.Dock -> {
-                if (key is HomeItemKey.Widget) return false
-                val predicted = HomeGrid.moving(home, key, HomeTile.DOCK_PAGE, target.slot, 0)
-                if (predicted == home) {
-                    false
-                } else {
-                    onHomeChange { current ->
-                        HomeGrid.guardedDrop(current, HomeGrid.moving(current, key, HomeTile.DOCK_PAGE, target.slot, 0))
-                    }
-                    true
-                }
-            }
-            is DropTarget.Cell -> {
-                val targetKey = tileKeyAt(home, target.page, target.x, target.y)
-                val droppingOnTile = (key is HomeItemKey.App || key is HomeItemKey.Folder) && targetKey != null
-                val predicted = HomeGrid.guardedDrop(
-                    home,
-                    if (droppingOnTile) {
-                        HomeGrid.droppingOnTile(home, key, targetKey)
-                    } else {
-                        HomeGrid.moving(home, key, target.page, target.x, target.y)
-                    },
-                )
-                if (predicted == home) {
-                    false
-                } else {
-                    onHomeChange { current ->
-                        val currentTargetKey = tileKeyAt(current, target.page, target.x, target.y)
-                        val dropped = if (
-                            (key is HomeItemKey.App || key is HomeItemKey.Folder) &&
-                            currentTargetKey != null
-                        ) {
-                            HomeGrid.droppingOnTile(current, key, currentTargetKey)
-                        } else {
-                            HomeGrid.moving(current, key, target.page, target.x, target.y)
-                        }
-                        HomeGrid.guardedDrop(current, dropped)
-                    }
-                    true
-                }
-            }
+    fun performDropBarAction(dropped: DragReplica, action: DragBarAction) {
+        val appId = (dropped.key as? HomeItemKey.App)?.appId
+        if (action == DragBarAction.Remove && dropped.fromFolderId != null && appId != null) {
+            removeFromFolder(dropped.fromFolderId, appId)
+        } else {
+            performBarAction(dropped.key, action)
         }
     }
 
@@ -896,8 +830,10 @@ fun HomeScreen(
         } else {
             dragState.finishDrop { dropped, target ->
                 val landedOnPending = hadPendingPage && target is DropTarget.Cell && target.page == pending
-                val committed = applyDrop(dropped, target)
-                if (hadPendingPage && landedOnPending && committed) {
+                val outcome = judgeDrop(dropped, target)
+                if (outcome is DropOutcome.Accepted) commitDrop(dropped, target, outcome.joins)
+                if (target is DropTarget.Bar) performDropBarAction(dropped, target.action)
+                if (landedOnPending && outcome is DropOutcome.Accepted) {
                     pendingPageCommitted = true
                 } else if (hadPendingPage) {
                     pendingPageIndex = null
@@ -914,10 +850,14 @@ fun HomeScreen(
                         )
                         dragState.beginVanish(center, scope, animationsDisabled)
                     }
-                    committed -> {
+                    outcome is DropOutcome.Accepted -> {
                         haptics.performV2Haptic(V2HapticType.Drop)
                         targetCenter(target, dropped.spanX, dropped.spanY)?.let { center ->
-                            dragState.beginSettle(center, scope, animationsDisabled, onPage = target is DropTarget.Cell)
+                            if (outcome.joins != null) {
+                                dragState.beginVanish(center, scope, animationsDisabled, intoBar = false)
+                            } else {
+                                dragState.beginSettle(center, scope, animationsDisabled, onPage = target is DropTarget.Cell)
+                            }
                         }
                     }
                     else -> settleHome(dropped)
@@ -968,12 +908,12 @@ fun HomeScreen(
                     folderHiddenForDrag = true
                     onOpenFolder(null)
                 }
+                // The page under the card takes drops from now on, even if the finger stays still.
+                dragState.refreshTarget()
                 break
             }
         }
     }
-
-    dragState.tileAt = { targetPage, x, y -> tileKeyAt(home, targetPage, x, y) }
 
     val pagerRoom: () -> PagerRoom = {
         PagerRoom(back = pagerState.canScrollBackward, forward = pagerState.canScrollForward)
@@ -1230,7 +1170,7 @@ fun HomeScreen(
                                 },
                                 dragState = dragState,
                                 onTileBounds = { key, rect -> tileBounds[key] = rect },
-                                removalProgress = removals::fraction,
+                                itemMotions = itemMotions,
                             )
                         }
                     }
@@ -1317,7 +1257,7 @@ fun HomeScreen(
                         },
                         onTileBounds = { key, rect -> tileBounds[key] = rect },
                         dragState = dragState,
-                        removalProgress = removals::fraction,
+                        itemMotions = itemMotions,
                     )
                     Spacer(Modifier.height(HomeMetrics.bottomBand))
                     Box(modifier = Modifier.fillMaxWidth()) {

@@ -14,10 +14,13 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Motion
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 
 private val DotPitch = 7.dp
 private val DotRadius = 1.1.dp
@@ -45,6 +48,26 @@ internal fun OriginPlaceholder(
     ink: Color = LauncherTheme.homeInk.ink,
 ) {
     Box(modifier = modifier.dottedOutline(shape, ink.copy(alpha = PlaceholderAlpha)))
+}
+
+/**
+ * The folder a drop here would make or fill, as a plate behind the icon that fades in and grows past
+ * it with [shown]. It has a folder tile's own fill and edge, so the new folder takes over from it.
+ */
+@Composable
+internal fun Modifier.folderPlate(shown: () -> Float): Modifier {
+    val shape = homeFolderShape()
+    val fill = LauncherTheme.colors.glass
+    val edge = LauncherTheme.colors.glassLine
+    return drawBehind {
+        val fraction = shown()
+        if (fraction <= 0f) return@drawBehind
+        val outline = shape.createOutline(size, layoutDirection, this)
+        scale(1f + V2Motion.dragHoverScale * fraction) {
+            drawOutline(outline, fill, alpha = fraction)
+            drawOutline(outline, edge, alpha = fraction, style = Stroke(V2Spacing.hairline.toPx()))
+        }
+    }
 }
 
 private fun Modifier.dotMatrix(shape: Shape, fill: Color, dot: Color): Modifier = drawBehind {

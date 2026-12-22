@@ -148,21 +148,21 @@ internal class HomeDragState {
     var hover by mutableStateOf<DropTarget>(DropTarget.None)
         private set
 
-    /**
-     * A tile whose cell the drag currently hovers and which should slide over to the drag's
-     * source cell to make room. Only changes when the hovered target changes.
-     */
-    var displacedKey by mutableStateOf<HomeItemKey?>(null)
+    /** What letting go now would do; follows [hover], so it changes only when the target does. */
+    var outcome by mutableStateOf<DropOutcome>(DropOutcome.PutBack)
         private set
+
+    /** Judges a drop against the layout Home shows, which only the screen knows. */
+    var judge: (DragReplica, DropTarget) -> DropOutcome = { _, _ -> DropOutcome.Refused }
+
+    /** An edge flip is bringing in the page the drag is now over. */
+    private var pageMoving = false
 
     /** The source cell of the dragged item, on [sourcePage]; null from the dock or out of a folder. */
     var sourceCell: GridCell? = null
         private set
     var sourcePage: Int = 0
         private set
-
-    /** Looks up the tile living at a cell, assigned by the page so hover rules stay in the state. */
-    var tileAt: ((page: Int, x: Int, y: Int) -> HomeItemKey?)? = null
 
     /** True while the replica springs from where it was let go into a cell. */
     val settling: Boolean get() = replica != null && settleHolder != null
@@ -255,9 +255,23 @@ internal class HomeDragState {
         barHits = emptyMap()
         edgeFlipRules?.onEnd()
         dropLayout = dropLayout.copy(page = page, barHits = emptyList())
-        hover = targetUnder(windowPosition)
-        refreshDisplaced()
+        refreshTarget()
         return true
+    }
+
+    /**
+     * Looks again at what is under the held item. Moving does this by itself; it is also needed when
+     * the surface changes under a still finger: a page flip that ended, or a folder that closed.
+     */
+    fun refreshTarget() {
+        val held = replica ?: return
+        if (!lifecycle.isDragging) return
+        hover = targetUnder(position)
+        // A page on its way in shows no target: its cells are not yet where they will be.
+        outcome = if (pageMoving) DropOutcome.PutBack else judge(held, hover)
+        // Between the page and the dock, or over the bar, it keeps the size it has.
+        if (hover is DropTarget.Cell) overPage = true
+        if (hover is DropTarget.Dock) overPage = false
     }
 
     /** Uses the page's zoom over the dock too, so the size change between them cannot flip the target back. */
@@ -279,14 +293,7 @@ internal class HomeDragState {
         if (!lifecycle.isDragging) return null
         position = windowPosition
         if (!moved && (windowPosition - startPosition).getDistance() > moveSlopPx) moved = true
-        val next = targetUnder(windowPosition)
-        if (next != hover) {
-            hover = next
-            // Between the page and the dock, or over the bar, it keeps the size it has.
-            if (next is DropTarget.Cell) overPage = true
-            if (next is DropTarget.Dock) overPage = false
-            refreshDisplaced()
-        }
+        if (targetUnder(windowPosition) != hover) refreshTarget()
         return edgeFlipRules?.onDrag(windowPosition.x, dropLayout.page, pageCount, hasPendingPage, nowMs)
     }
 
@@ -310,7 +317,8 @@ internal class HomeDragState {
         isDragging = false
         moved = false
         hover = DropTarget.None
-        displacedKey = null
+        outcome = DropOutcome.PutBack
+        pageMoving = false
         barUninstall = null
         barHits = emptyMap()
         edgeFlipRules?.onEnd()
@@ -434,16 +442,20 @@ internal class HomeDragState {
             Offset((hit.left + hit.right) / 2f, (hit.top + hit.bottom) / 2f)
         }
 
-    /** Switches the page the drag is over, after an edge flip moved the pager. */
+    /** Switches the page the drag is over, as an edge flip starts to move the pager. */
     fun setPage(page: Int) {
         dropLayout = dropLayout.copy(page = page)
+        pageMoving = true
+        refreshTarget()
     }
 
     val page: Int get() = dropLayout.page
 
-    /** The flip animation finished or was cancelled, so the edge bands can arm again. */
+    /** The flip finished: the edge bands can arm again and the page under the item takes drops. */
     fun edgeFlipEnded() {
         edgeFlipRules?.onFlipEnded()
+        pageMoving = false
+        refreshTarget()
     }
 
     /** Keeps the edge bands measured against the surface the drag position lives in. */
@@ -526,22 +538,6 @@ internal class HomeDragState {
         if (action == DragBarAction.Remove) lastRemoveHit = hit
         barHits = barHits + (action to hit)
         dropLayout = dropLayout.copy(barHits = barHits.values.toList())
-    }
-
-    private fun refreshDisplaced() {
-        val cell = hover as? DropTarget.Cell
-        val source = sourceCell
-        val lookup = tileAt
-        val next: HomeItemKey? = if (
-            cell != null && source != null && lookup != null &&
-            cell.page == sourcePage && !(cell.x == source.x && cell.y == source.y)
-        ) {
-            lookup(cell.page, cell.x, cell.y)
-                ?.takeIf { key -> key != replica?.key && key !is HomeItemKey.Widget }
-        } else {
-            null
-        }
-        if (next != displacedKey) displacedKey = next
     }
 }
 
@@ -805,7 +801,8 @@ private fun DropBarPill(
 
 @Composable
 private fun DropTargetHighlight(state: HomeDragState) {
-    val hover = state.hover
+    // Only cells that would take the item light up. A tile that would take it shows a folder plate.
+    if (state.outcome != DropOutcome.Accepted()) return
     val layout = state.dropLayout
     val replica = state.replica ?: return
     if (layout.cellWidth <= 0f || layout.cellHeight <= 0f) return
@@ -813,14 +810,9 @@ private fun DropTargetHighlight(state: HomeDragState) {
     val density = LocalDensity.current
     val spanX = replica.spanX.coerceAtLeast(1)
     val spanY = replica.spanY.coerceAtLeast(1)
-    val bounds: Pair<Offset, Pair<Int, Int>> = when (val target = hover) {
+    val bounds: Pair<Offset, Pair<Int, Int>> = when (val target = state.hover) {
         is DropTarget.Cell -> {
             if (target.page != layout.page) return
-            if (target.x < 0 || target.y < 0) return
-            if (target.x + spanX > layout.columns || target.y + spanY > layout.rows) return
-            if (target.page == 0 && target.y < layout.headerRows) return
-            // The source cell already shows its own dotted placeholder.
-            if (target.page == state.sourcePage && state.sourceCell == GridCell(target.x, target.y)) return
             val left = layout.pageLeft + target.x * (layout.cellWidth + layout.gap) - origin.x
             val top = layout.pageTop + target.y * (layout.cellHeight + layout.gap) - origin.y
             val width = spanX * layout.cellWidth + (spanX - 1) * layout.gap

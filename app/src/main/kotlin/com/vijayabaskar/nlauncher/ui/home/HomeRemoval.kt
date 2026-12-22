@@ -2,7 +2,6 @@ package com.vijayabaskar.nlauncher.ui.home
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -20,8 +19,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +46,8 @@ import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.glass
 import com.vijayabaskar.nlauncher.ui.selectionIndication
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 
 /** How long the Undo pill stays after a removal. */
 internal const val UndoWindowMs = 4_000L
@@ -86,41 +90,78 @@ internal class PendingUndo(
     val sequence: Int,
 )
 
+/** The size a new folder pops up from, over the plate that announced it. */
+internal const val NewFolderScale = 0.9f
+
 /**
- * Items on their way out after a remove badge or menu tap: each springs smaller and fades before
- * the grid drops it. The grid is fixed, so nothing reflows into the freed cell. Progress is read
- * only in graphics layers.
+ * Items coming to or leaving Home. One that leaves springs smaller and fades before the grid drops
+ * it; the grid is fixed, so nothing reflows into the freed cell. One that is [expected] pops up once
+ * the write that adds it has reached Home. Values are read only in graphics layers.
  */
 @Stable
-internal class HomeRemovals {
-    private val progress = mutableStateMapOf<HomeItemKey, Animatable<Float, AnimationVector1D>>()
+internal class HomeItemMotions {
+    private class Motion(scale: Float, alpha: Float) {
+        val scale = Animatable(scale)
+        val alpha = Animatable(alpha)
+    }
 
-    operator fun contains(key: HomeItemKey): Boolean = key in progress
+    private val motions = mutableStateMapOf<HomeItemKey, Motion>()
 
-    /** 0f in place, 1f gone. */
-    fun fraction(key: HomeItemKey): Float = progress[key]?.value ?: 0f
+    /** An item that is being written to Home, held at its first frame until it is there. */
+    var expected by mutableStateOf<HomeItemKey?>(null)
+        private set
 
-    suspend fun animateOut(key: HomeItemKey) {
-        val animatable = Animatable(0f)
-        progress[key] = animatable
+    operator fun contains(key: HomeItemKey): Boolean = key in motions
+
+    fun scale(key: HomeItemKey): Float = motions[key]?.scale?.value ?: 1f
+
+    fun alpha(key: HomeItemKey): Float = motions[key]?.alpha?.value ?: 1f
+
+    suspend fun leave(key: HomeItemKey) {
+        val motion = Motion(scale = 1f, alpha = 1f)
+        motions[key] = motion
         try {
-            animatable.animateTo(1f, spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow))
+            coroutineScope {
+                val spec = spring<Float>(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow)
+                launch { motion.scale.animateTo(RemovedScale, spec) }
+                launch { motion.alpha.animateTo(0f, spec) }
+            }
         } finally {
-            progress.remove(key)
+            motions.remove(key)
+        }
+    }
+
+    /** Call before the write that adds [key]; an item that never comes leaves nothing behind on screen. */
+    fun expect(key: HomeItemKey, fromScale: Float) {
+        expected?.let(motions::remove)
+        motions[key] = Motion(scale = fromScale, alpha = 1f)
+        expected = key
+    }
+
+    /** Plays the arrival of the [expected] item, now that Home shows it. */
+    suspend fun arrive() {
+        val key = expected ?: return
+        expected = null
+        val motion = motions[key] ?: return
+        try {
+            motion.scale.animateTo(1f, V2Motion.menuScaleSpring)
+        } finally {
+            if (motions[key] === motion) motions.remove(key)
         }
     }
 }
 
-/** Shrinks and fades an item by its removal progress. */
-internal fun Modifier.removalLayer(fraction: () -> Float): Modifier = graphicsLayer {
-    val f = fraction().coerceIn(0f, 1f)
-    if (f > 0f) {
-        val scale = 1f - (1f - RemovedScale) * f
-        scaleX = scale
-        scaleY = scale
-        alpha = 1f - f
+/** Draws an item at the size and opacity its coming or going gives it. */
+internal fun Modifier.itemMotion(motions: HomeItemMotions?, key: HomeItemKey): Modifier =
+    if (motions == null) {
+        this
+    } else {
+        graphicsLayer {
+            scaleX = motions.scale(key)
+            scaleY = motions.scale(key)
+            alpha = motions.alpha(key)
+        }
     }
-}
 
 /**
  * Home's message pill, opaque so it reads on any wallpaper: "Removed Chrome · Undo" with its

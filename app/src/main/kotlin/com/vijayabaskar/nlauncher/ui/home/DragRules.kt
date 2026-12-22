@@ -1,5 +1,11 @@
 package com.vijayabaskar.nlauncher.ui.home
 
+import com.vijayabaskar.nlauncher.homegrid.HomeGrid
+import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
+import com.vijayabaskar.nlauncher.homegrid.tileKey
+import com.vijayabaskar.nlauncher.settings.HomeSettings
+import com.vijayabaskar.nlauncher.settings.HomeTile
+import java.util.UUID
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
@@ -158,6 +164,60 @@ internal object DropRules {
         return floor((x - layout.dockLeft) / layout.dockCellPitch).toInt().coerceIn(0, layout.dockSlots - 1)
     }
 }
+
+/** What letting go would do. The preview, the haptics and the drop itself all ask [dropOutcome]. */
+internal sealed interface DropOutcome {
+    /** The item is over its own place, or over the folder it came from: it only goes back. */
+    data object PutBack : DropOutcome
+
+    /** Nothing here takes the item. */
+    data object Refused : DropOutcome
+
+    /** The drop is written. [joins] is the app it makes a folder with, or the folder it goes into. */
+    data class Accepted(val joins: HomeItemKey? = null) : DropOutcome
+}
+
+/** What a drop of [key], or of a member of folder [fromFolderId], on [target] would do to [home]. */
+internal fun dropOutcome(home: HomeSettings, key: HomeItemKey, fromFolderId: String?, target: DropTarget): DropOutcome {
+    val under = (target as? DropTarget.Cell)?.let(home::tileKeyAt)
+    val ownPlace = if (fromFolderId != null) under == HomeItemKey.Folder(fromFolderId) else isDropOnSource(home, key, target)
+    return when {
+        ownPlace -> DropOutcome.PutBack
+        homeAfterDrop(home, key, fromFolderId, target) == home -> DropOutcome.Refused
+        else -> DropOutcome.Accepted(joins = under)
+    }
+}
+
+/**
+ * [home] after dropping [key] on [target]: on a tile it makes a folder named [newFolderId] or joins
+ * one, on a free cell or dock slot it moves there. Anything else, and any result that would lose an
+ * item, returns [home] itself.
+ */
+internal fun homeAfterDrop(
+    home: HomeSettings,
+    key: HomeItemKey,
+    fromFolderId: String?,
+    target: DropTarget,
+    newFolderId: String = UUID.randomUUID().toString(),
+): HomeSettings {
+    val under = (target as? DropTarget.Cell)?.let(home::tileKeyAt)
+    val after = when {
+        fromFolderId != null -> (key as? HomeItemKey.App)?.let { member ->
+            dropFromFolder(home, fromFolderId, member.appId, target, under)
+        } ?: home
+        isDropOnSource(home, key, target) -> home
+        target is DropTarget.Dock -> HomeGrid.moving(home, key, HomeTile.DOCK_PAGE, target.slot, 0)
+        target is DropTarget.Cell && under != null && key !is HomeItemKey.Widget ->
+            HomeGrid.droppingOnTile(home, key, under, newFolderId)
+        target is DropTarget.Cell -> HomeGrid.moving(home, key, target.page, target.x, target.y)
+        else -> home
+    }
+    return HomeGrid.guardedDrop(home, after)
+}
+
+private fun HomeSettings.tileKeyAt(cell: DropTarget.Cell): HomeItemKey? = tiles.orEmpty()
+    .firstOrNull { tile -> tile.page == cell.page && tile.x == cell.x && tile.y == cell.y }
+    ?.let(::tileKey)
 
 /** A page flip asked for by dwelling in an edge band. */
 internal enum class EdgeFlip { Previous, Next }

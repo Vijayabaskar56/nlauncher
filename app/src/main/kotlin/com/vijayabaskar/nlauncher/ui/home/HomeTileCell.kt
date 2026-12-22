@@ -3,6 +3,8 @@ package com.vijayabaskar.nlauncher.ui.home
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -307,6 +309,19 @@ internal fun HomeTileCell(
     // outline while the finger is down, so there is never a second copy at the origin. Derived, so
     // a lift recomposes the lifted tile and not every tile on Home.
     val held by remember(dragState, view.key) { derivedStateOf { dragState?.replica?.key == view.key } }
+    // This tile would take the held app in: a folder's plate grows behind it.
+    val taking by remember(dragState, view.key) {
+        derivedStateOf { (dragState?.outcome as? DropOutcome.Accepted)?.joins == view.key }
+    }
+    val folderIntent = animateFloatAsState(
+        targetValue = if (taking) 1f else 0f,
+        animationSpec = when {
+            animationsDisabled -> snap()
+            taking -> tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing)
+            else -> tween(V2Motion.pressDurationMs, easing = V2Motion.EaseOut)
+        },
+        label = "folderIntent",
+    )
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -352,6 +367,7 @@ internal fun HomeTileCell(
             showLabels = showLabels,
             onCard = onCard,
             modifier = Modifier.graphicsLayer { alpha = if (held) 0f else 1f },
+            iconModifier = Modifier.folderPlate { folderIntent.value },
         ) {
             // The lifted copy has no edit chrome, so the chrome fades back in once it has landed.
             EditChromeVisibility(
@@ -383,7 +399,8 @@ private fun HomeTileView.iconShape(): Shape = if (this is HomeTileView.Folder) h
 /**
  * What a tile looks like: its circle or folder, its badge and its label. The page, the dock, an open
  * folder ([onCard]) and the drag overlay all draw this one face, so lifting a tile only raises it.
- * [lift] casts the held item's shadow under the icon; [chrome] sits on the icon in edit mode.
+ * [lift] casts the held item's shadow under the icon; [iconModifier] draws behind the icon alone and
+ * [chrome] sits on it in edit mode.
  */
 @Composable
 private fun HomeTileFace(
@@ -396,6 +413,7 @@ private fun HomeTileFace(
     showLabels: Boolean,
     onCard: Boolean,
     modifier: Modifier = Modifier,
+    iconModifier: Modifier = Modifier,
     lift: V2LiftState? = null,
     chrome: @Composable BoxScope.() -> Unit = {},
 ) {
@@ -405,7 +423,7 @@ private fun HomeTileFace(
     val homeShortcuts = LocalHomeShortcuts.current
     val iconShape = view.iconShape()
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = modifier) {
-        Box(contentAlignment = Alignment.Center) {
+        Box(modifier = iconModifier, contentAlignment = Alignment.Center) {
             Box(modifier = if (lift != null) Modifier.liftShadow(lift, iconShape) else Modifier) {
                 when (view) {
                     is HomeTileView.App -> V2AppCircle(
