@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -15,17 +14,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.ClockFace
 import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.settings.HomeSettings
-import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.SettingRow
-import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
+import com.vijayabaskar.nlauncher.ui.components.V2HapticType
 import com.vijayabaskar.nlauncher.ui.components.V2HomePreviewCard
+import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
 import kotlin.math.roundToInt
 
 /** Changes the home settings through a transform, like every other settings section. */
@@ -52,13 +52,13 @@ internal fun SettingsHomeScreenPage(
     initialScrollToClock: Boolean = false,
     onlineResults: Boolean = false,
 ) {
-    val colors = LauncherTheme.colors
+    val messages = LocalSettingsMessages.current
+    val haptic = LocalHapticFeedback.current
     val resources = LocalResources.current
     val scrollState = rememberScrollState()
     val layout = home.layout
     var clockAnchor by remember { mutableStateOf<Int?>(null) }
     var didScroll by rememberSaveable { mutableStateOf(false) }
-    var showNoRoom by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(clockAnchor) {
         val target = clockAnchor
         if (initialScrollToClock && !didScroll && target != null) {
@@ -68,11 +68,13 @@ internal fun SettingsHomeScreenPage(
     }
 
     fun changeGrid(change: GridChange) {
-        onHomeChange { current ->
-            val next = applyGridChange(current, change)
-            showNoRoom = next == null
-            next ?: current
+        if (applyGridChange(home, change) == null) {
+            haptic.performV2Haptic(V2HapticType.Reject)
+            messages.show(resources.getString(R.string.settings_home_grid_no_room, HomeSettings.MAX_PAGES))
+            return
         }
+        // Worked out again on the stored settings, which may be newer than the ones on screen.
+        onHomeChange { current -> applyGridChange(current, change) ?: current }
     }
 
     SettingsScrollPage(
@@ -147,7 +149,7 @@ internal fun SettingsHomeScreenPage(
                 onCheckedChange = { isOn -> onHomeChange { current -> current.copy(showClock = isOn) } },
                 leading = { SettingsRowIcon(SettingRow.Clock) },
             )
-            if (home.showClock) {
+            DependentRows(visible = home.showClock) {
                 SettingsDivider()
                 ChoiceRow(
                     label = stringResource(R.string.settings_home_clock_face),
@@ -169,24 +171,5 @@ internal fun SettingsHomeScreenPage(
         }
         WeatherSettingsSection(home = home, onlineResults = onlineResults, onHomeChange = onHomeChange)
         Spacer(Modifier.height(V2Spacing.pageTailHome))
-    }
-
-    if (showNoRoom) {
-        SettingsDialog(
-            onDismissRequest = { showNoRoom = false },
-            title = stringResource(R.string.settings_home_grid_no_room_title),
-            confirmButton = {
-                V2ActionButton(
-                    label = stringResource(R.string.settings_ok),
-                    onClick = { showNoRoom = false },
-                )
-            },
-            text = {
-                Text(
-                    text = stringResource(R.string.settings_home_grid_no_room_message, HomeSettings.MAX_PAGES),
-                    style = LauncherTheme.typography.body,
-                )
-            },
-        )
     }
 }

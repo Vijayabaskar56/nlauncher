@@ -7,6 +7,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -14,6 +15,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import com.vijayabaskar.nlauncher.R
@@ -21,7 +25,6 @@ import com.vijayabaskar.nlauncher.settings.WeatherPlace
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
-import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.V2TextField
 import com.vijayabaskar.nlauncher.weather.PlaceMatch
 import com.vijayabaskar.nlauncher.weather.typedCoordinates
@@ -41,7 +44,8 @@ private sealed interface CitySearch {
 /**
  * Picks the weather's place: typed coordinates are used as they are, with nothing sent; a town
  * name is looked up once per tap on Search, and only while online results are on ([searchReady]).
- * [search] returns null when the lookup could not be made.
+ * [search] returns null when the lookup could not be made. A place closes the dialog: [onDismiss]
+ * runs, then [onUse].
  */
 @Composable
 internal fun WeatherCityDialog(
@@ -54,21 +58,21 @@ internal fun WeatherCityDialog(
     var state by remember { mutableStateOf<CitySearch>(CitySearch.Idle) }
     var running by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
-    val submit = submit@{
+    fun SettingsDialogScope.submit() {
         val coordinates = typedCoordinates(text)
         if (coordinates != null) {
-            onUse(coordinates)
-            return@submit
+            closeThen { onUse(coordinates) }
+            return
         }
         // A new search, or none, replaces the one still running, whose answer would be for older text.
         running?.cancel()
         if (text.isBlank()) {
             state = CitySearch.Blank
-            return@submit
+            return
         }
         if (!searchReady) {
             state = CitySearch.NeedsOnline
-            return@submit
+            return
         }
         state = CitySearch.Searching
         val query = text
@@ -83,14 +87,10 @@ internal fun WeatherCityDialog(
         confirmButton = {
             V2ActionButton(label = stringResource(R.string.weather_city_search), onClick = { submit() })
         },
-        dismissButton = {
-            V2ActionButton(
-                label = stringResource(R.string.settings_cancel),
-                onClick = onDismiss,
-                style = V2ActionStyle.Secondary,
-            )
-        },
+        dismissButton = { CancelButton() },
         text = {
+            val focusRequester = remember { FocusRequester() }
+            LaunchedEffect(Unit) { focusRequester.requestFocus() }
             Column(verticalArrangement = Arrangement.spacedBy(V2Spacing.stackGap)) {
                 V2TextField(
                     value = text,
@@ -101,11 +101,12 @@ internal fun WeatherCityDialog(
                     label = stringResource(R.string.weather_city_field),
                     supportingText = stringResource(if (state == CitySearch.Blank) R.string.weather_city_blank else R.string.weather_city_hint),
                     isError = state == CitySearch.Blank,
+                    onTile = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { submit() }),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
                 )
-                CityResults(state, onUse)
+                CityResults(state, onUse = { place -> closeThen { onUse(place) } })
             }
         },
     )
@@ -126,17 +127,18 @@ private fun CityResults(state: CitySearch, onUse: (WeatherPlace) -> Unit) {
         Text(text = stringResource(note), style = LauncherTheme.typography.subtitle, color = colors.text2)
     }
     if (state is CitySearch.Found && state.matches.isNotEmpty()) {
-        RadioGroup {
+        // Results to act on, not a choice already made, so no row carries a mark.
+        Column(modifier = Modifier.clip(LauncherTheme.shapes.row)) {
             state.matches.forEach { match ->
-                RadioRow(
+                NavigationRow(
                     label = match.title,
                     description = match.detail.ifEmpty { null },
-                    selected = false,
                     onClick = { onUse(match.place) },
+                    showChevron = false,
                 )
             }
         }
-        Text(text = stringResource(R.string.weather_city_source), style = LauncherTheme.typography.smallLabel, color = colors.text3)
+        Text(text = stringResource(R.string.weather_city_source), style = LauncherTheme.typography.smallLabel, color = colors.text2)
     }
 }
 

@@ -7,11 +7,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.disabled
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.backup.Backup
@@ -30,7 +27,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-private const val DISABLED_ALPHA = 0.38f
 private const val PREVIEW_WIDTH_DP = 411
 private const val PREVIEW_HEIGHT_DP = 640
 private const val PREVIEW_CREATED_AT_MS = 1797250800000L
@@ -39,24 +35,25 @@ private const val PREVIEW_CREATED_AT_MS = 1797250800000L
 @Composable
 internal fun BackupSection(backup: BackupUi, showTitle: Boolean = true) {
     SettingsSection(title = stringResource(R.string.settings_section_backup), showTitle = showTitle) {
-        BackupActionRow(
+        NavigationRow(
             label = stringResource(R.string.backup_save),
             description = stringResource(R.string.backup_save_description),
             enabled = !backup.isBusy,
             onClick = backup.onSave,
+            showChevron = false,
             leading = { SettingsRowIcon(SettingRow.SaveBackup) },
         )
         SettingsDivider()
-        BackupActionRow(
+        NavigationRow(
             label = stringResource(R.string.backup_restore),
             description = stringResource(R.string.backup_restore_description),
             enabled = !backup.isBusy,
             onClick = backup.onRestore,
+            showChevron = false,
             leading = { SettingsRowIcon(SettingRow.RestoreBackup) },
         )
-        SettingsDivider()
-        SettingsNote(stringResource(R.string.backup_not_saved_note))
     }
+    SettingsNote(stringResource(R.string.backup_not_saved_note))
     backup.pending?.let { preview ->
         RestoreConfirmDialog(
             preview = preview,
@@ -64,33 +61,6 @@ internal fun BackupSection(backup: BackupUi, showTitle: Boolean = true) {
             onDismiss = backup.onCancelRestore,
         )
     }
-}
-
-/**
- * NavigationRow has no disabled state, so a busy backup row dims and ignores taps without
- * changing the shared row component.
- */
-@Composable
-private fun BackupActionRow(
-    label: String,
-    description: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    leading: (@Composable () -> Unit)? = null,
-) {
-    val disabledModifier = if (enabled) {
-        Modifier
-    } else {
-        Modifier.alpha(DISABLED_ALPHA).semantics { disabled() }
-    }
-    NavigationRow(
-        label = label,
-        description = description,
-        onClick = { if (enabled) onClick() },
-        showChevron = false,
-        modifier = disabledModifier,
-        leading = leading,
-    )
 }
 
 @Composable

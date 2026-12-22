@@ -111,7 +111,8 @@
     <string name="settings_density_compact">Compact</string>
     <string name="settings_density_comfortable">Comfortable</string>
     <string name="settings_density_spacious">Spacious</string>
-    <string name="settings_font">Font</string>
+    <!-- Drawn in each font on its tile. Its narrow letters tell the fonts apart: only Monospace spreads them out. -->
+    <string name="settings_font_sample">Tilt</string>
     <string name="settings_font_system">System</string>
     <string name="settings_font_monospace">Monospace</string>
     <string name="settings_font_serif">Serif</string>
@@ -151,9 +152,7 @@
     <string name="settings_home_columns">Columns</string>
     <string name="settings_home_rows">Rows</string>
     <string name="settings_home_icon_size">Icon size</string>
-    <string name="settings_home_grid_no_room_title">Grid not changed</string>
-    <string name="settings_home_grid_no_room_message">There isn\'t room on %1$d pages for everything at that grid size. Your current grid is kept.</string>
-    <string name="settings_ok">OK</string>
+    <string name="settings_home_grid_no_room">Not enough room on %1$d pages. The grid stays as it is.</string>
 
     <!-- Reset -->
     <string name="settings_reset_appearance">Reset appearance</string>
@@ -169,6 +168,7 @@
     <!-- v2 page surfaces -->
     <string name="settings_title_home_screen">Home screen</string>
     <string name="settings_title_about">About</string>
+    <string name="settings_about_version">Version</string>
     <string name="settings_subtitle_appearance">Theme, type, icon shape</string>
     <string name="settings_subtitle_home_screen">Grid, labels, folders</string>
     <string name="settings_subtitle_search">Sources, ranking, web</string>
@@ -179,11 +179,9 @@
     <string name="settings_subtitle_backup">Save or restore a copy</string>
     <string name="settings_subtitle_about">Version and reset</string>
     <string name="settings_subtitle_app_labels">Names under the icons on Home</string>
-    <string name="settings_subtitle_icon_shape">The mask every app icon is cut to</string>
     <string name="settings_search_placeholder">Search settings</string>
     <string name="settings_page_theme">Theme</string>
     <string name="settings_page_shape">Shape</string>
-    <string name="settings_page_type">Type</string>
     <string name="settings_page_layout">Layout</string>
     <string name="settings_themed_icons_v2">Monochrome icons</string>
     <string name="settings_themed_icons_description_v2">One-tone icons where the app offers them</string>
@@ -196,9 +194,6 @@
     <string name="settings_legacy_icon_inset_description">Older icons on a white plate</string>
     <string name="settings_search_opens_keyboard">Keyboard opens with Search</string>
     <string name="settings_search_opens_keyboard_description">When off, tap the search field to type</string>
-    <string name="settings_font_space_grotesk">Space Grotesk</string>
-    <string name="settings_font_geist">Geist</string>
-    <string name="settings_value_scale">%1$s×</string>
     <plurals name="settings_widgets_summary">
         <item quantity="one">%1$d active on 1 page</item>
         <item quantity="other">%1$d active on %2$d pages</item>
