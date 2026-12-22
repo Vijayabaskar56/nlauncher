@@ -218,6 +218,21 @@ class V2SheetExitTest {
     }
 
     @Test
+    fun aCloseMidOpenTurnsTheSheetAroundInsteadOfStoppingItDead() {
+        setThemed {
+            V2BottomSheet(onDismiss = ::dismiss, state = sheet) { Box(Modifier.fillMaxWidth().height(400.dp)) }
+        }
+        rule.mainClock.advanceTimeBy(64)
+        val caught = sheet.visibleFraction
+        assertTrue("mid-open, was $caught", caught in 0.1f..0.6f)
+        onUi { sheet.requestClose() }
+        rule.mainClock.advanceTimeByFrame()
+        assertTrue("still rising as it slows, was ${sheet.visibleFraction} from $caught", sheet.visibleFraction > caught)
+        rule.mainClock.advanceTimeBy(600)
+        assertEquals(listOf("dismissed"), events)
+    }
+
+    @Test
     fun aFlingLeavesTheSheetAtTheEdgeNotPastIt() {
         showSheet()
         onUi {

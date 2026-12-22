@@ -181,7 +181,8 @@ class V2SheetState {
             launch {
                 val downwardPx = pull.releaseVelocityPx.coerceAtLeast(0f)
                 val perSecond = if (pull.extentPx > 0f) downwardPx / pull.extentPx else 0f
-                visible.animateTo(0f, V2Motion.sheetExitSpring, initialVelocity = -perSecond)
+                // On top of the panel's own speed, so a close part way through the open turns it around.
+                visible.animateTo(0f, V2Motion.sheetExitSpring, initialVelocity = visible.velocity - perSecond)
             }
         }
         pull.reset()
