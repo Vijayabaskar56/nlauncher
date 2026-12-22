@@ -7,6 +7,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -420,6 +421,11 @@ fun LauncherScreen(
         filterSheetOpen = true
     }
     val showFilterChips = filterActions != null && query.isNotBlank()
+    val chipsScroll = rememberScrollState()
+    LaunchedEffect(showFilterChips) {
+        // Shown again, the chips start at the first one, as a line composed afresh would.
+        if (!showFilterChips) chipsScroll.scrollTo(0)
+    }
 
     val textLayouts = rememberV2TextLayouts()
     CompositionLocalProvider(LocalV2TextLayouts provides textLayouts) {
@@ -444,17 +450,21 @@ fun LauncherScreen(
         horizontalInset = sideInset,
         railWidth = if (railContent != null) V2Spacing.alphabetRailWidth else 0.dp,
         rail = railContent,
-        aboveField = if (quickActions.isNotEmpty() || showFilterChips) {
+        aboveField = if (quickActions.isNotEmpty() || filterActions != null) {
             {
                 Column {
                     if (quickActions.isNotEmpty()) QuickActionPills(actions = quickActions, enterTarget = highlighted, onLaunch = onLaunchRow)
-                    if (showFilterChips && filterActions != null) {
+                    if (filterActions != null) {
+                        // Kept composed while nothing is typed, so the first letter places the
+                        // chips instead of composing them; hidden, the line takes no height.
                         FilterChipsLine(
                             filters = filters,
                             onlineAvailable = onlineAvailable,
                             onToggle = filterActions.onToggle,
                             onToggleOnline = filterActions.onToggleOnline,
                             onOpenSheet = openFilterSheet,
+                            scroll = chipsScroll,
+                            modifier = Modifier.keptHidden(hidden = !showFilterChips),
                         )
                     }
                 }

@@ -149,6 +149,37 @@ class LauncherScreenV2Test {
     }
 
     @Test
+    fun theFilterChipsShowOnlyWhileSomethingIsTyped() {
+        var query by mutableStateOf("")
+        rule.setContent {
+            NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+                LauncherScreen(
+                    query = query,
+                    sections = listOf(ResultSection(ResultSectionKind.Applications, listOf(chromeSetting))),
+                    onQueryChange = { query = it },
+                    onLaunch = {},
+                    icons = emptyIcons,
+                    iconStyleKey = 0,
+                    onOpenSettings = {},
+                    onShowActions = {},
+                    onClose = {},
+                    filterActions = SearchFilterActions(onToggle = {}, onToggleOnline = {}, onShowHidden = {}, onReset = {}),
+                    onlineAvailable = true,
+                )
+            }
+        }
+        rule.onAllNodesWithText("Online").assertCountEquals(0)
+
+        query = "c"
+        rule.waitForIdle()
+        rule.onNodeWithText("Online").assertIsDisplayed()
+
+        query = ""
+        rule.waitForIdle()
+        rule.onAllNodesWithText("Online").assertCountEquals(0)
+    }
+
+    @Test
     fun theOverflowMenuOffersSettingsAndAllAppsAndTheLeadingMarkIsDecorative() {
         var settingsOpened = false
         var allAppsOpened = false
