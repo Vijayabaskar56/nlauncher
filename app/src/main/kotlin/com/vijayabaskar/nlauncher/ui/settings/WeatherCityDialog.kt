@@ -31,6 +31,7 @@ import kotlinx.coroutines.launch
 /** Where a town search stands in the dialog. */
 private sealed interface CitySearch {
     data object Idle : CitySearch
+    data object Blank : CitySearch
     data object Searching : CitySearch
     data object NeedsOnline : CitySearch
     data object Failed : CitySearch
@@ -59,12 +60,16 @@ internal fun WeatherCityDialog(
             onUse(coordinates)
             return@submit
         }
-        if (text.isBlank()) return@submit
+        // A new search, or none, replaces the one still running, whose answer would be for older text.
+        running?.cancel()
+        if (text.isBlank()) {
+            state = CitySearch.Blank
+            return@submit
+        }
         if (!searchReady) {
             state = CitySearch.NeedsOnline
             return@submit
         }
-        running?.cancel()
         state = CitySearch.Searching
         val query = text
         running = scope.launch {
@@ -91,10 +96,11 @@ internal fun WeatherCityDialog(
                     value = text,
                     onValueChange = { typed ->
                         text = typed.take(MAX_CITY_QUERY_LENGTH)
-                        if (state !is CitySearch.Found) state = CitySearch.Idle
+                        if (state !is CitySearch.Found && state != CitySearch.Searching) state = CitySearch.Idle
                     },
                     label = stringResource(R.string.weather_city_field),
-                    supportingText = stringResource(R.string.weather_city_hint),
+                    supportingText = stringResource(if (state == CitySearch.Blank) R.string.weather_city_blank else R.string.weather_city_hint),
+                    isError = state == CitySearch.Blank,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { submit() }),
                     modifier = Modifier.fillMaxWidth(),
@@ -112,7 +118,9 @@ private fun CityResults(state: CitySearch, onUse: (WeatherPlace) -> Unit) {
         CitySearch.NeedsOnline -> R.string.weather_city_needs_online
         CitySearch.Failed -> R.string.weather_city_failed
         is CitySearch.Found -> if (state.matches.isEmpty()) R.string.weather_city_none else null
-        CitySearch.Idle, CitySearch.Searching -> null
+        CitySearch.Searching -> R.string.weather_city_searching
+        // The field says so itself.
+        CitySearch.Idle, CitySearch.Blank -> null
     }
     if (note != null) {
         Text(text = stringResource(note), style = LauncherTheme.typography.subtitle, color = colors.text2)

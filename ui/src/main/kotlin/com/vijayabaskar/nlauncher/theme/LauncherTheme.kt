@@ -2,6 +2,7 @@ package com.vijayabaskar.nlauncher.theme
 
 import android.content.Context
 import android.os.Build
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
@@ -18,11 +19,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
+import com.vijayabaskar.nlauncher.ui.components.V2FillIndication
 import kotlin.math.pow
 
-private val LocalLauncherTokens = staticCompositionLocalOf<LauncherTokens> {
+internal val LocalLauncherTokens = staticCompositionLocalOf<LauncherTokens> {
     error("LauncherTheme was read outside NLauncherTheme")
 }
+
+/** What a `clickable` that names no indication draws; one instance, since a static local compares it. */
+private val RowPress = V2FillIndication()
 
 /** Reads the current design tokens. */
 object LauncherTheme {
@@ -232,10 +237,12 @@ private fun ProvideLauncherTheme(
     }
 
     MaterialTheme(colorScheme = materialColors, typography = materialTypography) {
-        // MaterialTheme leaves content colour at its black default; only Surface sets it.
+        // MaterialTheme leaves content colour at its black default; only Surface sets it. It also
+        // provides its ripple as the indication, so ours has to come after it.
         CompositionLocalProvider(
             LocalLauncherTokens provides tokens,
             LocalContentColor provides tokens.colors.text,
+            LocalIndication provides RowPress,
             content = content,
         )
     }

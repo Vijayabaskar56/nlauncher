@@ -99,6 +99,15 @@ class TagRulesTest {
     }
 
     @Test
+    fun aRenameMergesOnlyWithAnotherTagsName() {
+        val tags = listOf(TagEntry("Work"), TagEntry("Home"))
+
+        assertEquals(TagEntry("Home"), tags.mergeTarget(from = "Work", to = " home "))
+        assertEquals("its own name in another case", null, tags.mergeTarget(from = "Work", to = "WORK"))
+        assertEquals(null, tags.mergeTarget(from = "Work", to = "Office"))
+    }
+
+    @Test
     fun deletingATagUntagsItsItems() {
         val settings = LauncherSettings(
             tagList = listOf(TagEntry("Work")),

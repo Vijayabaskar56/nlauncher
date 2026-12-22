@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Spoken label of a chip's X, when the caller gives none. %1$s is the chip's label. -->
+    <string name="v2_remove_named">Remove %1$s</string>
+</resources>

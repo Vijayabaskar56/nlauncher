@@ -10,10 +10,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -41,7 +38,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -97,7 +93,6 @@ fun V2OverflowMenuOverlay(
     var everOpened by remember { mutableStateOf(open) }
     SideEffect { if (open) everOpened = true }
     if (!open && !everOpened) return
-    val colors = LauncherTheme.colors
     val density = LocalDensity.current
     val disabled = rememberAnimationsDisabled()
     val currentOnDismiss by rememberUpdatedState(onDismiss)
@@ -114,7 +109,12 @@ fun V2OverflowMenuOverlay(
     LaunchedEffect(open, disabled) {
         if (open) pull.reset()
         val target = if (open) 1f else 0f
-        if (disabled) presence.snapTo(target) else presence.animateTo(target, V2Motion.backdropSpring)
+        if (disabled) {
+            presence.snapTo(target)
+        } else {
+            // The blur leaves with the menu, not after it.
+            presence.animateTo(target, if (open) V2Motion.backdropSpring else V2Motion.sheetExitSpring)
+        }
     }
     V2BackdropCover { presence.value * (1f - pull.fraction) }
     LaunchedEffect(menuHeightPx) { pull.extentPx = menuHeightPx.toFloat() }
@@ -142,7 +142,6 @@ fun V2OverflowMenuOverlay(
         ) {
             // Only the open scrim takes taps; while it fades out the surface below stays reachable.
             V2Scrim(
-                color = if (LauncherTheme.isLauncher) null else colors.scrim,
                 onDismiss = if (open) onDismiss else null,
                 alpha = { 1f - pull.fraction },
             )
@@ -273,21 +272,11 @@ fun V2PopupMenuItem(
 ) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
-    val shape = LauncherTheme.shapes.row
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
     Row(
         modifier = modifier
             .height(V2Spacing.popupMenuItemHeight)
-            .clip(shape)
-            .background(if (pressed) colors.tile2 else Color.Transparent, shape)
-            .clickable(
-                interactionSource = interaction,
-                indication = null,
-                enabled = enabled,
-                role = Role.Button,
-                onClick = onClick,
-            )
+            .clip(LauncherTheme.shapes.row)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .then(if (semanticsOverride != null) Modifier.clearAndSetSemantics(semanticsOverride) else Modifier)
             .padding(horizontal = V2Spacing.popupMenuItemPaddingHorizontal),
         verticalAlignment = Alignment.CenterVertically,

@@ -26,8 +26,9 @@ private val GlassHairline = 1.dp
 
 /**
  * How much of [LauncherColors.scrim] a fully covered layer takes, on top of the overlay's own
- * glass scrim. Together they read as one even dark tint (about 70% in dark mode), so a white
- * field under a menu blurs to a dark grey instead of a mid-grey smear.
+ * scrim. Together they read as one even dark tint (in dark mode about 70% under the glass scrim,
+ * 88% under a page's), so a white field under a menu blurs to a dark grey instead of a mid-grey
+ * smear.
  */
 private const val BackdropDimShare = 0.6f
 

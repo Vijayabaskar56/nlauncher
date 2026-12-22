@@ -2,10 +2,12 @@ package com.vijayabaskar.nlauncher.theme
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 
@@ -47,11 +49,24 @@ object V2Motion {
     /** Duration for a press-down scale/alpha feedback: 120 ms (emil: 100–160 ms). */
     const val pressDurationMs = 120
 
-    /** Pressed scale: 0.97 (emil: 0.95–0.98, never scale(0)). */
-    const val pressScale = 0.97f
+    /** How much a press takes off a control's longest side: 4 dp, so big and small ones move alike. */
+    val pressTravel = 4.dp
 
-    /** Pressed alpha: 0.9, paired with [pressScale] in the same graphics layer. */
+    /** The most a press shrinks a small control: 0.95 (emil: 0.95–0.98, never scale(0)). */
+    const val pressScaleMin = 0.95f
+
+    /** The least a press shrinks a wide control: 0.98, so a full-width card still visibly moves. */
+    const val pressScaleMax = 0.98f
+
+    /** Pressed scale of a control whose longest side is [longestSide]: [pressTravel] off it, within bounds. */
+    fun pressScaleFor(longestSide: Dp): Float =
+        (1f - pressTravel / longestSide).coerceIn(pressScaleMin, pressScaleMax)
+
+    /** Pressed alpha: 0.9, paired with [pressScaleFor] in the same graphics layer. */
     const val pressAlpha = 0.9f
+
+    /** A pressed row's fill fading out: 120 ms. It comes in at once, so a quick tap still shows. */
+    const val pressFillOutMs = 120
 
     /** Press-down easing: strong ease-out (direct feedback responds immediately). */
     val pressEasing: Easing = EaseOut
@@ -120,7 +135,8 @@ object V2Motion {
 
     /**
      * Popup menu scale: a little bounce as it lands (damping 0.8), the one place a non-gesture
-     * spring may overshoot, because the menu grows out of the button that opened it.
+     * spring may overshoot, because the menu grows out of the button that opened it. The A-Z
+     * rail's letter bubble, which grows out of the finger, lands the same way.
      */
     val menuScaleSpring: SpringSpec<Float> = spring(dampingRatio = 0.8f, stiffness = 900f)
 
@@ -287,4 +303,87 @@ object V2Motion {
 
     /** Stagger delay for a list item at [index], capped at [listStaggerCap]. */
     fun listStaggerDelayMs(index: Int): Int = index.coerceIn(0, listStaggerCap) * listStaggerMs
+
+    // Pages. A page slides as well as fading, mirrored on Back; its contents do not stagger inside it.
+    /** How far a settings page travels as it comes in: 28 dp. */
+    val pageSlide = 28.dp
+
+    // Swaps in place. The old thing leaves first and faster, so two glyphs are never both readable.
+    /** A glyph on its way out of a button that changes it (play to pause): 80 ms. */
+    const val glyphSwapOutMs = 80
+
+    /** The glyph that takes its place: 120 ms. */
+    const val glyphSwapInMs = 120
+
+    /** Scale the new glyph grows from: 0.9, more than a menu's because a glyph is small. */
+    const val glyphSwapScale = 0.9f
+
+    /** Content that replaces other content in the same place, coming in: 180 ms. */
+    const val contentFadeInMs = 180
+
+    /** The content it replaces: 120 ms, faster than [contentFadeInMs]. */
+    const val contentFadeOutMs = 120
+
+    /** Scale swapped content grows from: 0.98, since a whole panel at 0.95 would lurch. */
+    const val contentFadeScale = 0.98f
+
+    // Add and remove. In a list the neighbours close the gap on [itemPlacementSpring] as the item
+    // leaves; Home's grid is fixed, so there an item may shrink further on its way out.
+    /** An item added to a list or to Home, fading and growing in: 160 ms. */
+    const val addMs = 160
+
+    /** Scale an added item grows from: 0.95. */
+    const val addInitialScale = 0.95f
+
+    /** An item removed: 140 ms, faster than [addMs]. */
+    const val removeMs = 140
+
+    /** Scale a tile or widget removed from Home shrinks to: 0.65, as when dropped on the remove target. */
+    const val removeHomeScale = dragVanishScale
+
+    /** Scale an item removed from a list shrinks to: 0.95. */
+    const val removeListScale = 0.95f
+
+    // The signature moments of docs/DESIGN.md, where a dot says that a value changed.
+    /** The clock's minute turning: a dot that goes out, 100 ms. */
+    const val clockDotOutMs = 100
+
+    /** The clock's minute turning: a dot that lights, 160 ms. */
+    const val clockDotInMs = 160
+
+    /** Each of the clock's rows starts this long after the row above: seven rows turn in 238 ms. */
+    const val clockRowDelayMs = 13
+
+    /** The slider dot under the finger: 1.6 times its size, so it shows around a fingertip. */
+    const val sliderHeldScale = 1.6f
+
+    /** The dots either side of it: 1.2. Between two dots both are 1.4, so neighbours never touch. */
+    const val sliderNeighbourScale = 1.2f
+
+    /** Rings of dots a drop cell lights in, from the middle out. */
+    const val dropCellRings = 5
+
+    /** One ring of the drop cell lighting: 120 ms. */
+    const val dropCellRingMs = 120
+
+    /** Each ring starts this long after the one inside it: five rings light in 200 ms. */
+    const val dropCellRingDelayMs = 20
+
+    /** The message pill's dot check waits this long, until the pill has mostly arrived. */
+    const val dotCheckDelayMs = 80
+
+    /** One dot of the check lighting: 100 ms. */
+    const val dotCheckDotMs = 100
+
+    /** Each dot of the check starts this long after the one before: seven dots end at 252 ms. */
+    const val dotCheckDotDelayMs = 12
+
+    /** A page title's scan waits this long, until its page is mostly in place. */
+    const val titleScanDelayMs = 80
+
+    /** The scan itself: 160 ms, at one speed, as a scan moves. */
+    const val titleScanMs = 160
+
+    /** The scan's curve: none. */
+    val titleScanEasing: Easing = LinearEasing
 }

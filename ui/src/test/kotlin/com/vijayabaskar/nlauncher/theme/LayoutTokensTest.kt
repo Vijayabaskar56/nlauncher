@@ -50,6 +50,7 @@ class LayoutTokensTest {
         assertEquals(RoundedCornerShape(8.dp), shapes.key)
         assertEquals(RoundedCornerShape(6.dp), shapes.hint)
         assertEquals(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), shapes.sheet)
+        assertEquals(RoundedCornerShape(24.dp), shapes.dialog)
     }
 
     @Test
@@ -62,6 +63,7 @@ class LayoutTokensTest {
         assertEquals(RoundedCornerShape(4.dp), shapes.key)
         assertEquals(RoundedCornerShape(3.dp), shapes.hint)
         assertEquals(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp), shapes.sheet)
+        assertEquals(RoundedCornerShape(12.dp), shapes.dialog)
     }
 
     @Test
@@ -145,12 +147,12 @@ class LayoutTokensTest {
             assertEquals(LauncherFonts.mono, typography.caption.fontFamily)
             assertEquals(LauncherFonts.mono, typography.railLetter.fontFamily)
             assertEquals(LauncherFonts.mono, typography.eventTime.fontFamily)
-            assertEquals(LauncherFonts.dot, typography.clock.fontFamily)
-            assertEquals(LauncherFonts.dot, typography.answerValue.fontFamily)
-            assertEquals(LauncherFonts.dot, typography.answerFigure.fontFamily)
-            assertEquals(LauncherFonts.dot, typography.statusValue.fontFamily)
-            assertEquals(LauncherFonts.dot, typography.widgetFigure.fontFamily)
-            assertEquals(LauncherFonts.dot, typography.clockPage.fontFamily)
+            assertEquals(LauncherFonts.dotRound, typography.clock.fontFamily)
+            assertEquals(LauncherFonts.dotRound, typography.answerValue.fontFamily)
+            assertEquals(LauncherFonts.dotRound, typography.answerFigure.fontFamily)
+            assertEquals(LauncherFonts.dotRound, typography.statusValue.fontFamily)
+            assertEquals(LauncherFonts.dotRound, typography.widgetFigure.fontFamily)
+            assertEquals(LauncherFonts.dotRound, typography.clockPage.fontFamily)
             assertEquals(LauncherFonts.dotRound, typography.pageTitle.fontFamily)
             assertEquals(LauncherFonts.dotRound, typography.pageTitleCompact.fontFamily)
             assertEquals(LauncherFonts.ui, typography.folderTitle.fontFamily)
@@ -173,8 +175,8 @@ class LayoutTokensTest {
             typography.clock, typography.clockPage, typography.answerValue, typography.answerFigure,
             typography.statusValue, typography.widgetFigure, typography.compactFigure, typography.miniFigure,
         )) {
-            assertEquals(FontWeight.ExtraBold, figure.fontWeight)
-            assertEquals(LauncherFonts.dot, figure.fontFamily)
+            assertEquals(FontWeight.Black, figure.fontWeight)
+            assertEquals(LauncherFonts.dotRound, figure.fontFamily)
         }
         assertEquals("tnum", typography.data.fontFeatureSettings)
     }
@@ -227,7 +229,7 @@ class LayoutTokensTest {
         assertEquals(FontWeight.Normal, typography.iconLabel.fontWeight)
         assertEquals(112f, typography.clock.fontSize.value, 0.001f)
         assertEquals(117.6f, typography.clock.lineHeight.value, 0.01f)
-        assertEquals(FontWeight.ExtraBold, typography.clock.fontWeight)
+        assertEquals(FontWeight.Black, typography.clock.fontWeight)
         assertEquals(60f, typography.answerValue.fontSize.value, 0.001f)
         assertEquals(36f, typography.pageTitle.fontSize.value, 0.001f)
         assertEquals(10f, typography.badge.fontSize.value, 0.001f)

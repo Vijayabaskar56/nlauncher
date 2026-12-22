@@ -1,54 +1,72 @@
 package com.vijayabaskar.nlauncher.ui.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -59,18 +77,23 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.text
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.selection.toggleable
 import com.vijayabaskar.nlauncher.uikit.R
@@ -81,6 +104,7 @@ import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Surface
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -120,25 +144,40 @@ fun V2AiMark(
     }
 }
 
+/**
+ * A page's title in dots: drawn in capitals, read in its own case as a heading. [compact] is every
+ * page but the main Settings one.
+ *
+ * [scan] lights it from left to right once, as its page arrives. Pass true only for a page opened
+ * going forward, never on Back. It is read when the title first appears: a later change neither
+ * starts a scan nor cuts one short, and a title restored with its page does not scan again.
+ */
 @Composable
 fun V2PageTitle(
     title: String,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
     color: Color = LauncherTheme.colors.text,
+    scan: Boolean = false,
+    maxLines: Int = 1,
 ) {
     val typography = LauncherTheme.typography
-    // Drawn in capitals like Nothing's dot titles; read in its own case.
+    val style = if (compact) typography.pageTitleCompact else typography.pageTitle
+    val spokenModifier = modifier.clearAndSetSemantics {
+        heading()
+        text = AnnotatedString(title)
+    }
+    if (remember { scan }) {
+        V2ScanningTitle(title.uppercase(), style, color, maxLines, spokenModifier)
+        return
+    }
     Text(
         text = title.uppercase(),
-        style = if (compact) typography.pageTitleCompact else typography.pageTitle,
+        style = style,
         color = color,
-        maxLines = 1,
+        maxLines = maxLines,
         overflow = TextOverflow.Ellipsis,
-        modifier = modifier.clearAndSetSemantics {
-            heading()
-            text = AnnotatedString(title)
-        },
+        modifier = spokenModifier,
     )
 }
 
@@ -146,8 +185,8 @@ fun V2PageTitle(
 enum class V2SectionTone { Launcher, Page }
 
 /**
- * A section label row: tracked uppercase mono at the start, optional meta at the end. The meta
- * (a count, say) is never cut. [metaDetail] follows it after a dot only while the whole row fits,
+ * The label over a group, the same on every surface: sans in sentence case at the start, optional
+ * mono meta in capitals at the end, on one baseline. The meta (a count, say) is never cut. [metaDetail] follows it after a dot only while the whole row fits,
  * and the title gives way last. Screen readers always hear the meta and its detail in full.
  */
 @Composable
@@ -162,7 +201,7 @@ fun V2SectionLabelRow(
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
     val isPage = tone == V2SectionTone.Page
-    val color = if (isPage) colors.text3 else colors.text2
+    val color = colors.text2
     val height = if (isPage) V2Spacing.sectionRowHeightPage else V2Spacing.sectionRowHeight
     val padding = if (isPage) V2Spacing.pageRowPadding else V2Spacing.sectionPadding
     val spokenMeta = listOfNotNull(meta, metaDetail).joinToString(SectionMetaSeparator)
@@ -172,8 +211,8 @@ fun V2SectionLabelRow(
             .padding(horizontal = padding, vertical = V2Spacing.sectionVerticalPadding),
         content = {
             Text(
-                text = drawnTitle.uppercase(),
-                style = typography.section,
+                text = drawnTitle,
+                style = typography.subtitle,
                 color = color,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -228,14 +267,16 @@ fun V2SectionLabelRow(
         // Like a Row: as wide as its content unless the caller asks for more, then meta at the end.
         val rowWidth = (titlePlaceable.width + gap + endWidth).coerceIn(constraints.minWidth, constraints.maxWidth)
         layout(rowWidth, rowHeight) {
-            titlePlaceable.placeRelative(0, (rowHeight - titlePlaceable.height) / 2)
+            val titleTop = (rowHeight - titlePlaceable.height) / 2
+            val baseline = titleTop + titlePlaceable[FirstBaseline]
+            titlePlaceable.placeRelative(0, titleTop)
             var x = rowWidth - endWidth
             if (metaPlaceable != null) {
-                metaPlaceable.placeRelative(x, (rowHeight - metaPlaceable.height) / 2)
+                metaPlaceable.placeRelative(x, baseline - metaPlaceable[FirstBaseline])
                 x += metaPlaceable.width
             }
             if (showDetail && detailPlaceable != null) {
-                detailPlaceable.placeRelative(x, (rowHeight - detailPlaceable.height) / 2)
+                detailPlaceable.placeRelative(x, baseline - detailPlaceable[FirstBaseline])
             }
         }
     }
@@ -316,7 +357,76 @@ private fun V2PageDot(
     )
 }
 
-private val launcherPill = RoundedCornerShape(50)
+// ---------------------------------------------------------------------------------------------
+// Shared by the atoms: a control's rare states, and its disabled look
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * [rememberV2StateFraction] for a state most controls never change (enabled, or an app circle's
+ * selection): it costs one object until the first change, so a grid of circles or an answer card
+ * drawn while typing pays for no animation. Same duration, easing and rules.
+ */
+@Stable
+internal class V2RareFraction(private val initial: Boolean) {
+    /** Set on the first change; state, so a draw lambda that read [value] before it is told. */
+    private val animation = mutableStateOf<Animatable<Float, AnimationVector1D>?>(null)
+
+    /** 0f off, 1f on; read only in draw or layout lambdas. */
+    val value: Float get() = animation.value?.value ?: if (initial) 1f else 0f
+
+    /** Whether [value] has crossed half way, for what can only flip (a slot's tint); safe in composition. */
+    val isMostlyOn: Boolean get() = if (animation.value == null) initial else pastHalf.value
+
+    private val pastHalf by lazy(LazyThreadSafetyMode.NONE) { derivedStateOf { value >= 0.5f } }
+
+    /** A plain field: only composition asks, and it has just been told the new state. */
+    private var hasChanged = false
+
+    @Composable
+    fun Follow(on: Boolean) {
+        if (on != initial) hasChanged = true
+        if (!hasChanged) return
+        val animationsDisabled = rememberAnimationsDisabled()
+        LaunchedEffect(on, animationsDisabled) {
+            val target = if (on) 1f else 0f
+            val fraction = animation.value ?: Animatable(if (initial) 1f else 0f).also { animation.value = it }
+            if (animationsDisabled) {
+                fraction.snapTo(target)
+            } else {
+                fraction.animateTo(target, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
+            }
+        }
+    }
+}
+
+@Composable
+internal fun rememberV2RareFraction(on: Boolean): V2RareFraction {
+    val fraction = remember { V2RareFraction(on) }
+    fraction.Follow(on)
+    return fraction
+}
+
+/** [color] on a control that is [enabled] of the way on: at [V2Spacing.disabledAlpha] when it is off. */
+internal fun v2DisabledInk(color: Color, enabled: Float): Color =
+    if (enabled >= 1f) {
+        color
+    } else {
+        color.copy(alpha = color.alpha * (V2Spacing.disabledAlpha + (1f - V2Spacing.disabledAlpha) * enabled))
+    }
+
+/**
+ * Dims a disabled control's slot, whose glyph the caller has already coloured. [tint] recolours it
+ * too, for a glyph in the ink of a plate that a disabled control does not have. Nothing is added
+ * while the control is enabled.
+ */
+private fun Modifier.v2DisabledSlot(enabled: Boolean, tint: Color? = null): Modifier = when {
+    enabled -> this
+    tint == null -> graphicsLayer { alpha = V2Spacing.disabledAlpha }
+    else -> graphicsLayer {
+        alpha = V2Spacing.disabledAlpha
+        colorFilter = ColorFilter.tint(tint)
+    }
+}
 
 /** A single row of dots filled from the left: a level, a battery, or a progress line. */
 @Composable
@@ -386,7 +496,111 @@ fun V2DotChart(
     }
 }
 
-/** A setting slider drawn as [steps] circles spread over its width, lit up to [value]. */
+/**
+ * What a [V2DotSlider] draws: how far it is lit, and how swollen the dots under a dragging finger
+ * are. Everything but [isDragging] is read only in a draw lambda, so a drag never recomposes the
+ * slider itself.
+ */
+@Stable
+class V2DotSliderState(initialValue: Float) {
+    private val shownValue = mutableFloatStateOf(initialValue)
+    private val fingerValue = mutableFloatStateOf(initialValue)
+    private val dragging = mutableStateOf(false)
+    private val heldProgress = Animatable(0f)
+
+    /** Whether a finger has claimed the slider; a tap never does. */
+    val isDragging: Boolean get() = dragging.value
+
+    /** How far the dots are lit, 0 to 1; read only in draw lambdas or tests. */
+    val shown: Float get() = shownValue.floatValue
+
+    /** How swollen the dots under the finger are, 0 to 1; read only in draw lambdas or tests. */
+    val held: Float get() = heldProgress.value
+
+    /** The size of dot [index] of [steps] while the finger is where it last was. */
+    fun dotScale(index: Int, steps: Int): Float {
+        // The outer halves of the end cells belong to the end dots.
+        val finger = (fingerValue.floatValue * steps - 0.5f).coerceIn(0f, (steps - 1).coerceAtLeast(0).toFloat())
+        return sliderDotSwell(abs(index - finger), held)
+    }
+
+    internal fun follow(fraction: Float) {
+        dragging.value = true
+        fingerValue.floatValue = fraction
+        shownValue.floatValue = fraction
+    }
+
+    internal fun letGo() {
+        dragging.value = false
+    }
+
+    /** Moves the lit dots to a value that did not come from a finger on the slider. */
+    internal suspend fun settle(value: Float, animationsDisabled: Boolean) {
+        if (animationsDisabled) {
+            shownValue.floatValue = value
+            return
+        }
+        animate(
+            initialValue = shownValue.floatValue,
+            targetValue = value,
+            animationSpec = tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing),
+        ) { next, _ ->
+            // A finger may take over before the drag's own recomposition cancels this.
+            if (!isDragging) shownValue.floatValue = next
+        }
+    }
+
+    internal suspend fun swell(animationsDisabled: Boolean) {
+        when {
+            animationsDisabled -> heldProgress.snapTo(0f)
+            isDragging -> heldProgress.animateTo(1f, tween(V2Motion.pressDurationMs, easing = V2Motion.pressEasing))
+            else -> heldProgress.animateTo(0f, V2Motion.pressReleaseSpring)
+        }
+    }
+}
+
+@Composable
+fun rememberV2DotSliderState(value: Float): V2DotSliderState =
+    remember { V2DotSliderState(value.coerceIn(0f, 1f)) }
+
+/**
+ * The size of a slider dot whose centre is [distance] dots from the finger, [held] of the way
+ * swollen: [V2Motion.sliderHeldScale] under it, [V2Motion.sliderNeighbourScale] one dot away.
+ */
+internal fun sliderDotSwell(distance: Float, held: Float): Float {
+    val underFinger = V2Motion.sliderHeldScale - 1f
+    val falloff = V2Motion.sliderHeldScale - V2Motion.sliderNeighbourScale
+    return 1f + held * (underFinger - falloff * distance).coerceAtLeast(0f)
+}
+
+/**
+ * Waits for the gesture that began with [down] to become the slider's: a move past horizontal
+ * slop, or a lift that never left the spot (its change is no longer pressed). Null means it
+ * belongs to the page: it went vertical, or something else took it.
+ */
+private suspend fun AwaitPointerEventScope.awaitV2SliderClaim(down: PointerInputChange): PointerInputChange? {
+    val slop = viewConfiguration.touchSlop
+    while (true) {
+        val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return null
+        if (change.isConsumed) return null
+        val across = abs(change.position.x - down.position.x)
+        val along = abs(change.position.y - down.position.y)
+        val isPastSlop = across > slop || along > slop
+        if (isPastSlop && along >= across) return null
+        if (isPastSlop || !change.pressed) return change
+    }
+}
+
+/**
+ * A setting slider drawn as [steps] circles spread over its width, lit up to [value].
+ *
+ * A tap sets the value when the finger lifts. A drag is claimed once it passes horizontal slop and
+ * then follows that finger exactly, with the dot under it swollen; a vertical drag is left to the
+ * page. [onValueChangeFinished] follows every change that was reported, so save there. With
+ * keyboard focus, left and right move it one step.
+ *
+ * Without [onValueChange] it only shows a value. [enabled] false also dims it.
+ */
 @Composable
 fun V2DotSlider(
     value: Float,
@@ -396,6 +610,8 @@ fun V2DotSlider(
     onValueChangeFinished: ((Float) -> Unit)? = null,
     sliderDescription: String? = null,
     sliderStateDescription: String? = null,
+    enabled: Boolean = true,
+    state: V2DotSliderState? = null,
 ) {
     val colors = LauncherTheme.colors
     val clamped = value.coerceIn(0f, 1f)
@@ -404,31 +620,50 @@ fun V2DotSlider(
     val latestOnValueChange by rememberUpdatedState(onValueChange)
     val latestOnValueChangeFinished by rememberUpdatedState(onValueChangeFinished)
     val latestValue by rememberUpdatedState(clamped)
-    val lit = remember { Animatable(clamped) }
-    LaunchedEffect(clamped, animationsOff) {
-        if (animationsOff) {
-            lit.snapTo(clamped)
-        } else {
-            lit.animateTo(clamped, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
-        }
+    val sliderState = state ?: rememberV2DotSliderState(clamped)
+    val enabledFraction = rememberV2RareFraction(enabled)
+    LaunchedEffect(sliderState, clamped, sliderState.isDragging, animationsOff) {
+        if (!sliderState.isDragging) sliderState.settle(clamped, animationsOff)
     }
+    LaunchedEffect(sliderState, sliderState.isDragging, animationsOff) { sliderState.swell(animationsOff) }
     val percent = (clamped * 100).roundToInt()
     val description = sliderDescription ?: stringResource(R.string.v2_slider_percent, percent)
-    val sliderModifier = if (onValueChange != null) {
+    val isAdjustable = onValueChange != null && enabled
+    val inputModeManager = LocalInputModeManager.current
+    val focusSource = remember { MutableInteractionSource() }
+    val sliderModifier = if (isAdjustable) {
+        fun set(next: Float) {
+            latestOnValueChange?.invoke(next)
+            latestOnValueChangeFinished?.invoke(next)
+        }
         modifier
             .semantics {
-                progressBarRangeInfo = ProgressBarRangeInfo(current = clamped, range = 0f..1f)
                 setProgress { target ->
-                    val next = target.coerceIn(0f, 1f)
-                    onValueChange(next)
-                    onValueChangeFinished?.invoke(next)
+                    set(target.coerceIn(0f, 1f))
                     true
                 }
             }
-            .pointerInput(steps) {
+            .onKeyEvent { event ->
+                val direction = when (event.key) {
+                    Key.DirectionLeft -> -1
+                    Key.DirectionRight -> 1
+                    else -> return@onKeyEvent false
+                }
+                if (event.type == KeyEventType.KeyDown) {
+                    val step = (latestValue * steps).roundToInt() + direction
+                    set((step.toFloat() / steps).coerceIn(0f, 1f))
+                }
+                true
+            }
+            // Like `clickable`: a finger never focuses it, a keyboard can.
+            .focusProperties { canFocus = inputModeManager.inputMode != InputMode.Touch }
+            .focusable(interactionSource = focusSource)
+            .indication(focusSource, V2FocusRing)
+            .pointerInput(steps, sliderState) {
                 awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val down = awaitFirstDown()
                     val width = size.width.toFloat().coerceAtLeast(1f)
+                    fun fractionAt(change: PointerInputChange) = (change.position.x / width).coerceIn(0f, 1f)
                     var lastStep = (latestValue * steps).roundToInt()
                     fun report(fraction: Float) {
                         latestOnValueChange?.invoke(fraction)
@@ -438,17 +673,24 @@ fun V2DotSlider(
                             haptic.performV2Haptic(V2HapticType.Tick)
                         }
                     }
-                    var latest = (down.position.x / width).coerceIn(0f, 1f)
+                    var change = awaitV2SliderClaim(down) ?: return@awaitEachGesture
+                    var latest = fractionAt(change)
                     report(latest)
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull() ?: break
-                        if (!change.pressed) break
-                        latest = (change.position.x / width).coerceIn(0f, 1f)
-                        report(latest)
-                        change.consume()
+                    change.consume()
+                    try {
+                        while (change.pressed) {
+                            sliderState.follow(latest)
+                            change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            latest = fractionAt(change)
+                            report(latest)
+                            change.consume()
+                        }
+                    } finally {
+                        // Also when the gesture is cancelled: what was reported must still be saved.
+                        sliderState.letGo()
+                        latestOnValueChangeFinished?.invoke(latest)
                     }
-                    latestOnValueChangeFinished?.invoke(latest)
                 }
             }
     } else {
@@ -459,7 +701,11 @@ fun V2DotSlider(
             .heightIn(min = V2Spacing.touchTarget)
             .semantics {
                 contentDescription = description
-                if (onValueChange == null) disabled()
+                // A disabled slider is still a slider, and still says where it stands.
+                if (onValueChange != null) {
+                    progressBarRangeInfo = ProgressBarRangeInfo(current = clamped, range = 0f..1f)
+                }
+                if (!isAdjustable) disabled()
                 if (sliderStateDescription != null) stateDescription = sliderStateDescription
             },
         contentAlignment = Alignment.CenterStart,
@@ -469,16 +715,19 @@ fun V2DotSlider(
                 .matchParentSize()
                 .padding(vertical = (V2Spacing.touchTarget - V2Spacing.sliderDotHeight) / 2),
         ) {
-            val cell = size.width / steps.coerceAtLeast(1)
-            val diameter = minOf(cell, size.height) * V2Spacing.sliderDotScale
+            val diameter = minOf(size.width / steps.coerceAtLeast(1), size.height) * V2Spacing.sliderDotScale
             val radius = diameter / 2f
-            val litDots = lit.value * steps
+            // The outer dots touch the slider's edges, so it lines up with the title above it.
+            val pitch = (size.width - diameter) / (steps - 1).coerceAtLeast(1)
+            val litDots = sliderState.shown * steps
+            val ink = v2DisabledInk(colors.text, enabledFraction.value)
+            val off = v2DisabledInk(colors.dotOff, enabledFraction.value)
             for (index in 0 until steps) {
                 val local = (litDots - index).coerceIn(0f, 1f)
                 drawCircle(
-                    color = lerp(colors.dotOff, colors.text, local),
-                    radius = radius,
-                    center = Offset(cell * (index + 0.5f), size.height / 2f),
+                    color = lerp(off, ink, local),
+                    radius = radius * sliderState.dotScale(index, steps),
+                    center = Offset(radius + pitch * index, size.height / 2f),
                 )
             }
         }
@@ -513,31 +762,75 @@ class V2SwitchState(initialChecked: Boolean) {
 fun rememberV2SwitchState(checked: Boolean): V2SwitchState =
     remember { V2SwitchState(checked) }
 
-/** Nothing OS pill switch: 40 x 28 with a 24 dp thumb in on-inverse, inside a 48 dp touch target. */
+/**
+ * The focus ring of a pill as wide as its control but lower than its touch target: it runs a ring's
+ * width clear of a plate [plateHeight] high, so it never crosses the plate's ends, and it shows
+ * around a filled one, whose colour it shares. It reaches a little past the control's sides.
+ */
+internal data class V2PlateRingShape(private val plateHeight: Dp) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline = with(density) {
+        // [size] is the line's own box, half a line in from the control on every side.
+        val line = V2Spacing.focusRing.toPx()
+        val control = size.height + line
+        // Large text grows the plate past the target, and then the plate is the whole control.
+        val plate = if (control > V2Spacing.touchTarget.toPx()) control else plateHeight.toPx()
+        val ringHeight = plate + line * 3
+        val top = (size.height - ringHeight) / 2f
+        Outline.Rounded(RoundRect(-line * 2, top, size.width + line * 2, top + ringHeight, CornerRadius(ringHeight / 2f)))
+    }
+}
+
+/** The switch's focus ring: a pill just clear of the track, not one as tall as the touch target. */
+internal object SwitchRingShape : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val ringHeight = with(density) { (V2Spacing.switchHeight + V2Spacing.focusRing * 4).toPx() }
+        val top = ((size.height - ringHeight) / 2f).coerceAtLeast(0f)
+        return Outline.Rounded(RoundRect(0f, top, size.width, size.height - top, CornerRadius(ringHeight / 2f)))
+    }
+}
+
+/**
+ * Nothing OS pill switch: 40 x 28 with a 24 dp thumb in on-inverse. With [onCheckedChange] it is a
+ * control of its own: a 48 dp target that plays [V2HapticType.ToggleOn] or [V2HapticType.ToggleOff]
+ * when it is flipped, never when [checked] changes from outside. Without it, it only draws the
+ * state of the row that holds it, and that row takes the tap and plays the haptic.
+ */
 @Composable
 fun V2Switch(
     checked: Boolean,
     onCheckedChange: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
     state: V2SwitchState? = null,
+    enabled: Boolean = true,
 ) {
     val colors = LauncherTheme.colors
     val disabled = rememberAnimationsDisabled()
     val switchState = state ?: rememberV2SwitchState(checked)
     LaunchedEffect(checked, disabled) { switchState.animateTo(checked, disabled) }
+    val enabledFraction = rememberV2RareFraction(enabled)
+    val haptic = LocalHapticFeedback.current
     val stateText = stringResource(if (checked) R.string.v2_on else R.string.v2_off)
     val toggleModifier = if (onCheckedChange == null) {
         Modifier.clearAndSetSemantics {}
     } else {
         Modifier
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+            .toggleable(
+                value = checked,
+                interactionSource = null,
+                indication = V2FocusRing(SwitchRingShape),
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = { next ->
+                    haptic.performV2Haptic(if (next) V2HapticType.ToggleOn else V2HapticType.ToggleOff)
+                    onCheckedChange(next)
+                },
+            )
             .semantics { stateDescription = stateText }
     }
-    val shape = LauncherTheme.shapes.pill
+    val targetWidth = if (onCheckedChange == null) V2Spacing.switchWidth else V2Spacing.touchTarget
     Box(
         modifier = modifier
-            .size(V2Spacing.switchWidth, V2Spacing.touchTarget)
-            .clip(shape)
+            .size(targetWidth, V2Spacing.touchTarget)
             .then(toggleModifier),
         contentAlignment = Alignment.Center,
     ) {
@@ -547,8 +840,9 @@ fun V2Switch(
                 .clearAndSetSemantics {}
                 .drawBehind {
                     val fraction = switchState.fraction
+                    // The thumb keeps its ink, so a disabled switch still says which way it is set.
                     drawRoundRect(
-                        color = lerp(colors.controlOff, colors.inverse, fraction),
+                        color = v2DisabledInk(lerp(colors.controlOff, colors.inverse, fraction), enabledFraction.value),
                         size = size,
                         cornerRadius = CornerRadius(size.height / 2f),
                     )
@@ -566,7 +860,26 @@ fun V2Switch(
     }
 }
 
-/** A filter or tag chip, 36 high: selected fills inverse, unselected is an outlined pill. */
+/**
+ * Gives a label the width of [label] in [widest], centred, whatever weight it is drawn in now, so
+ * a chip that turns bold when it is selected never moves its neighbours. The other weight is laid
+ * out once and kept, and only in the layout phase.
+ */
+private fun Modifier.v2ReserveLabelWidth(label: String, widest: TextStyle, layouts: TextMeasurer): Modifier =
+    layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        val reserved = layouts.measure(label, widest, maxLines = 1, softWrap = false, density = this).size.width
+        val width = maxOf(placeable.width, reserved).coerceAtMost(constraints.maxWidth)
+        layout(width, placeable.height) { placeable.placeRelative((width - placeable.width) / 2, 0) }
+    }
+
+/**
+ * A filter or tag chip, 36 high in a 48 dp target: selected fills inverse, unselected is an
+ * outlined pill. A selected chip that is not [enabled] keeps a quiet `tile2` fill.
+ *
+ * With [onRemove] it ends in an X that is a 48 dp button of its own, read as [removeDescription]
+ * ("Remove" and the label, unless you say otherwise). [leading] draws in `LocalContentColor`.
+ */
 @Composable
 fun V2Chip(
     label: String,
@@ -574,28 +887,24 @@ fun V2Chip(
     selected: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null,
+    enabled: Boolean = true,
+    onRemove: (() -> Unit)? = null,
+    removeDescription: String? = null,
 ) {
     val colors = LauncherTheme.colors
     val shapes = LauncherTheme.shapes
     val typography = LauncherTheme.typography
     val shape = shapes.pill
-    val disabled = rememberAnimationsDisabled()
     val density = LocalDensity.current
     val hairlinePx = with(density) { V2Spacing.hairline.toPx() }
     val stroke = remember(hairlinePx) { Stroke(width = hairlinePx) }
-    val fill = remember { Animatable(if (selected) 1f else 0f) }
-    LaunchedEffect(selected, disabled) {
-        val target = if (selected) 1f else 0f
-        if (disabled) {
-            fill.snapTo(target)
-        } else {
-            fill.animateTo(target, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
-        }
-    }
-    // Cross the label colour once mid-tween instead of snapping at the start of the fill.
-    val reversed by androidx.compose.runtime.derivedStateOf { fill.value >= 0.5f }
-    val contentColor = if (reversed) colors.onInverse else colors.text2
+    val fill = rememberV2RareFraction(selected)
+    val enabledFraction = rememberV2RareFraction(enabled)
+    // The ink flips once, half way: a blend of the two is as grey as the half-filled plate under it.
+    val reversed = fill.isMostlyOn
+    val contentColor = if (reversed && enabled) colors.onInverse else colors.text2
     val contentStyle = if (reversed) typography.chipLabelSelected else typography.chipLabel
+    val layouts = currentV2TextLayouts(cacheSize = 1)
     val chipModifier = Modifier
         .heightIn(min = V2Spacing.chipHeight)
         .clip(shape)
@@ -604,8 +913,8 @@ fun V2Chip(
             val radius = CornerRadius(size.height / 2f)
             if (progress > 0f) {
                 drawRoundRect(
-                    color = colors.inverse,
-                    topLeft = androidx.compose.ui.geometry.Offset.Zero,
+                    color = lerp(colors.tile2, colors.inverse, enabledFraction.value),
+                    topLeft = Offset.Zero,
                     size = Size(size.width, size.height),
                     cornerRadius = radius,
                     alpha = progress,
@@ -614,7 +923,7 @@ fun V2Chip(
             if (progress < 1f) {
                 drawRoundRect(
                     color = colors.line,
-                    topLeft = androidx.compose.ui.geometry.Offset(hairlinePx / 2f, hairlinePx / 2f),
+                    topLeft = Offset(hairlinePx / 2f, hairlinePx / 2f),
                     size = Size(size.width - hairlinePx, size.height - hairlinePx),
                     cornerRadius = radius,
                     alpha = 1f - progress,
@@ -622,43 +931,86 @@ fun V2Chip(
                 )
             }
         }
+    val endPadding = if (onRemove == null) V2Spacing.chipPaddingHorizontal else ChipRemoveInset
     val content: @Composable () -> Unit = {
         Row(
-            modifier = chipModifier.padding(horizontal = V2Spacing.chipPaddingHorizontal),
+            modifier = chipModifier.padding(start = V2Spacing.chipPaddingHorizontal, end = endPadding),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(V2Spacing.chipGap),
         ) {
-            CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides contentColor) {
+            CompositionLocalProvider(LocalContentColor provides contentColor) {
                 if (leading != null) {
-                    Box(Modifier.size(V2Spacing.iconSmall), contentAlignment = Alignment.Center) { leading() }
+                    Box(
+                        Modifier.size(V2Spacing.iconSmall).v2DisabledSlot(enabled),
+                        contentAlignment = Alignment.Center,
+                    ) { leading() }
                 }
-                Text(
+                BasicText(
                     text = label,
                     style = contentStyle,
-                    color = contentColor,
+                    color = { lerp(v2DisabledInk(colors.text, 0f), contentColor, enabledFraction.value) },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.v2ReserveLabelWidth(label, typography.chipLabelSelected, layouts),
                 )
             }
         }
     }
+    val isPressable = onClick != null || onRemove != null
+    var outer = modifier
+    if (isPressable) outer = outer.heightIn(min = V2Spacing.touchTarget).v2PressScale(enabled = enabled)
     if (onClick != null) {
-        Box(
-            modifier = modifier
-                .heightIn(min = V2Spacing.touchTarget)
-                .v2PressScale()
-                .selectable(selected = selected, role = Role.Button, onClick = onClick),
-            contentAlignment = Alignment.Center,
-        ) { content() }
-    } else {
-        val staticModifier = if (selected) modifier.semantics { this.selected = true } else modifier
-        Box(modifier = staticModifier, contentAlignment = Alignment.Center) { content() }
+        outer = outer.selectable(
+            selected = selected,
+            interactionSource = null,
+            indication = V2FocusRing(ChipRingShape),
+            enabled = enabled,
+            role = Role.Button,
+            onClick = onClick,
+        )
+    } else if (selected || !enabled) {
+        outer = outer.semantics {
+            if (selected) this.selected = true
+            if (!enabled) disabled()
+        }
+    }
+    Box(modifier = outer, contentAlignment = Alignment.Center) {
+        content()
+        if (onRemove != null) {
+            val removeLabel = removeDescription ?: stringResource(R.string.v2_remove_named, label)
+            // It has no press of its own: the chip is the thing that stands alone, and it answers.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .size(V2Spacing.touchTarget)
+                    .v2NamedButton(removeLabel, onRemove, enabled = enabled),
+                contentAlignment = Alignment.Center,
+            ) {
+                V2Icon(
+                    vector = V2Glyphs.Close,
+                    size = V2Spacing.iconSmall,
+                    tint = if (enabled) contentColor else v2DisabledInk(colors.text, 0f),
+                )
+            }
+        }
     }
 }
 
-/** A pill action button: 44 high for Done, or compact 36 high with an icon for Copy/Send actions. */
+/** One for every chip, so the chip line makes none as it composes. */
+private val ChipRingShape = V2PlateRingShape(V2Spacing.chipHeight)
+
+/** The X's target sits flush with the chip's end; the label stops a chip gap short of its glyph. */
+private val ChipRemoveInset = (V2Spacing.touchTarget + V2Spacing.iconSmall) / 2 + V2Spacing.chipGap
+
+
+/** How loud a [V2ActionButton] is: filled, or an outline. */
 enum class V2ActionStyle { Primary, Secondary }
 
+/**
+ * A pill action button: 44 high in sheets and dialogs, or [compact] 36 high in rows and cards, in
+ * a 48 dp target. When it is not [enabled] a filled button becomes a quiet `tile2` pill and an
+ * outlined one keeps its hairline, both with their label at [V2Spacing.disabledAlpha].
+ */
 @Composable
 fun V2ActionButton(
     label: String,
@@ -668,6 +1020,7 @@ fun V2ActionButton(
     style: V2ActionStyle = V2ActionStyle.Primary,
     destructive: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
 ) {
     val colors = LauncherTheme.colors
     val shapes = LauncherTheme.shapes
@@ -685,16 +1038,28 @@ fun V2ActionButton(
     } else {
         V2Spacing.actionButtonPaddingHorizontal
     }
+    val enabledFraction = rememberV2RareFraction(enabled)
+    // Red stays on an outlined destructive button; a filled one gives it up with its plate.
+    val disabledBase = if (destructive && style == V2ActionStyle.Secondary) colors.accent else colors.text
     var buttonModifier = Modifier.heightIn(min = height).clip(shape)
     buttonModifier = when (style) {
-        V2ActionStyle.Primary -> buttonModifier.background(if (destructive) colors.accent else colors.inverse)
+        V2ActionStyle.Primary -> {
+            val plate = if (destructive) colors.accent else colors.inverse
+            buttonModifier.drawBehind { drawRect(lerp(colors.tile2, plate, enabledFraction.value)) }
+        }
         V2ActionStyle.Secondary -> buttonModifier.border(V2Spacing.hairline, colors.line, shape)
     }
     Box(
         modifier = modifier
             .heightIn(min = V2Spacing.touchTarget)
-            .v2PressScale()
-            .clickable(role = Role.Button, onClick = onClick),
+            .v2PressScale(enabled = enabled)
+            .clickable(
+                interactionSource = null,
+                indication = V2FocusRing(V2PlateRingShape(height)),
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Row(
@@ -702,18 +1067,21 @@ fun V2ActionButton(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(V2Spacing.actionButtonGap),
         ) {
-            CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides contentColor) {
+            CompositionLocalProvider(LocalContentColor provides contentColor) {
                 if (leading != null) {
-                    Box(Modifier.size(V2Spacing.iconSmall), contentAlignment = Alignment.Center) { leading() }
+                    Box(
+                        Modifier.size(V2Spacing.iconSmall).v2DisabledSlot(enabled, tint = disabledBase),
+                        contentAlignment = Alignment.Center,
+                    ) { leading() }
                 }
-                Text(
+                BasicText(
                     text = label,
                     style = when {
                         compact && style == V2ActionStyle.Primary -> typography.chipLabelSelected
                         compact -> typography.chipLabel
                         else -> typography.button
                     },
-                    color = contentColor,
+                    color = { lerp(v2DisabledInk(disabledBase, 0f), contentColor, enabledFraction.value) },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -740,7 +1108,10 @@ fun V2KeycapHint(
     }
 }
 
-/** The head of an answer or action card: glyph, tracked kicker and an optional end meta. */
+/**
+ * The head of an answer or action card: a glyph, the card's label in the type of every other label
+ * ([V2SectionLabelRow]), and optional mono metadata on the label's baseline.
+ */
 @Composable
 fun V2CardHead(
     kicker: String,
@@ -759,13 +1130,14 @@ fun V2CardHead(
     ) {
         Box(Modifier.size(V2Spacing.markSize), contentAlignment = Alignment.Center) { glyph() }
         Text(
-            text = kicker.uppercase(),
-            style = LauncherTheme.typography.section,
+            text = kicker,
+            style = LauncherTheme.typography.subtitle,
             color = colors.text2,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .weight(1f, fill = false)
+                .alignByBaseline()
                 .clearAndSetSemantics {
                     if (heading) heading()
                     text = AnnotatedString(kicker)
@@ -780,6 +1152,7 @@ fun V2CardHead(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f, fill = false)
+                    .alignByBaseline()
                     .clearAndSetSemantics { text = AnnotatedString(trailing) },
             )
         }
@@ -809,7 +1182,6 @@ fun V2StatusBar(
     }
 }
 
-/** A settings-style row with a leading glyph, title, optional subtitle and trailing control. */
 @Preview(name = "Atoms / dark", widthDp = 412, heightDp = 520)
 @Composable
 private fun AtomsPreview() {

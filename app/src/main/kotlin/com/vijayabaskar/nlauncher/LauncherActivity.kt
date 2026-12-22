@@ -124,6 +124,7 @@ import com.vijayabaskar.nlauncher.ui.home.activeGestureActions
 import com.vijayabaskar.nlauncher.ui.settings.HiddenApps
 import com.vijayabaskar.nlauncher.ui.settings.HiddenResult
 import com.vijayabaskar.nlauncher.ui.ResultIcon
+import com.vijayabaskar.nlauncher.ui.settings.SettingsOverlayPage
 import com.vijayabaskar.nlauncher.ui.settings.SettingsScreen
 import com.vijayabaskar.nlauncher.ui.settings.GestureAppChoices
 import com.vijayabaskar.nlauncher.ui.settings.SearchAppChoices
@@ -410,6 +411,8 @@ class LauncherActivity : ComponentActivity() {
                                 // Over Settings, which stays composed beneath it, so Back lands on the page it left.
                                 if (viewModel.isTagManagerOverSettings) {
                                     BackHandler { viewModel.closeTagManagerOverSettings() }
+                                }
+                                SettingsOverlayPage(visible = viewModel.isTagManagerOverSettings) {
                                     TagManagerPanel(viewModel, settings, onBack = viewModel::closeTagManagerOverSettings)
                                 }
                             }
@@ -947,7 +950,7 @@ private fun Launcher(
         var completed = false
         try {
             backProgress.collect { event ->
-                panelBack.snapTo((1f - event.progress).coerceIn(0f, 1f))
+                panelBack.snapTo(event.progress.coerceIn(0f, 1f))
             }
             completed = true
         } finally {

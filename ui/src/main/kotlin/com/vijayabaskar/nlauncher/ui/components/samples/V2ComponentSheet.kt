@@ -31,6 +31,8 @@ import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2Keyboard
 import com.vijayabaskar.nlauncher.ui.components.V2ResultRow
 import com.vijayabaskar.nlauncher.ui.components.V2ResultSurface
+import com.vijayabaskar.nlauncher.ui.components.V2SettingsDivider
+import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupCard
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.V2StatusBar
@@ -118,29 +120,28 @@ fun V2ComponentSheet() {
                     V2Switch(checked = false, onCheckedChange = {})
                     V2Switch(checked = true, onCheckedChange = {})
                 }
-                Column(Modifier.width(380.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                V2SettingsGroupCard(Modifier.width(380.dp)) {
                     V2SettingsRow(
                         title = "Appearance",
                         subtitle = "Palette, type, icon shape",
                         leading = { V2Icon(V2Glyphs.Palette, 22.dp, colors.text) },
-                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {},
                     )
+                    V2SettingsDivider()
                     V2SettingsRow(
-                        title = "Appearance",
-                        subtitle = "Palette, type, icon shape",
+                        title = "Monochrome icons",
+                        subtitle = "One colour for every icon",
                         trailing = V2SettingsTrailing.Switch,
                         checked = true,
                         onCheckedChange = {},
                         leading = { V2Icon(V2Glyphs.Palette, 22.dp, colors.text) },
-                        modifier = Modifier.fillMaxWidth(),
                     )
+                    V2SettingsDivider()
                     V2SettingsRow(
-                        title = "Appearance",
-                        subtitle = "Palette, type, icon shape",
-                        trailing = V2SettingsTrailing.Value,
-                        value = "Dark",
-                        leading = { V2Icon(V2Glyphs.Palette, 22.dp, colors.text) },
-                        modifier = Modifier.fillMaxWidth(),
+                        title = "Version",
+                        trailing = V2SettingsTrailing.ValueOnly,
+                        value = "1.4.0",
+                        leading = { V2Icon(V2Glyphs.Info, 22.dp, colors.text) },
                     )
                 }
                 V2DotBar(filled = 17, modifier = Modifier.width(200.dp))

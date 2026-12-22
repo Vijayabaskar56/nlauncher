@@ -31,14 +31,19 @@ import com.vijayabaskar.nlauncher.theme.ThemeSpec
 import com.vijayabaskar.nlauncher.ui.components.V2PageTitle
 import com.vijayabaskar.nlauncher.ui.components.V2SegmentedControl
 import com.vijayabaskar.nlauncher.ui.components.samples.V2AZRailSample
+import com.vijayabaskar.nlauncher.ui.components.samples.V2AtomStatesSample
 import com.vijayabaskar.nlauncher.ui.components.samples.V2ComponentSheet
 import com.vijayabaskar.nlauncher.ui.components.samples.V2HomeTilesSample
 import com.vijayabaskar.nlauncher.ui.components.samples.V2LauncherComponentsSample
 import com.vijayabaskar.nlauncher.ui.components.samples.V2PageComponentsSample
+import com.vijayabaskar.nlauncher.ui.components.samples.V2RowStatesSample
+import com.vijayabaskar.nlauncher.ui.components.samples.V2SheetPartsSample
 
 /** The design board's size; it is laid out at fixed coordinates. */
 private val ComponentSheetWidth = 1700.dp
 private val ComponentSheetHeight = 937.dp
+
+private val ScreenSampleHeight = 915.dp
 
 private val Modes = listOf(ThemeMode.Dark, ThemeMode.Light)
 
@@ -72,6 +77,9 @@ private fun Catalog() {
                 onSelect = { index -> modeIndex = index },
             )
             Section("Page components") { V2PageComponentsSample() }
+            Section("Atom states") { Screen { V2AtomStatesSample(Modes[modeIndex]) } }
+            Section("Row states") { Screen { V2RowStatesSample(Modes[modeIndex]) } }
+            Section("Sheet parts") { Screen { V2SheetPartsSample(Modes[modeIndex]) } }
             Section("Launcher components") { V2LauncherComponentsSample() }
             Section("Home tiles") { V2HomeTilesSample() }
             Section("A–Z rail") { V2AZRailSample() }
@@ -83,6 +91,12 @@ private fun Catalog() {
             Box(Modifier.height(24.dp))
         }
     }
+}
+
+/** A sample that fills a whole screen, given a phone's height inside the scrolling page. */
+@Composable
+private fun Screen(content: @Composable () -> Unit) {
+    Box(Modifier.height(ScreenSampleHeight)) { content() }
 }
 
 @Composable

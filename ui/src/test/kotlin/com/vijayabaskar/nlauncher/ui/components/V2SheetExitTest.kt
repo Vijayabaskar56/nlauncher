@@ -1,0 +1,370 @@
+package com.vijayabaskar.nlauncher.ui.components
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
+import com.vijayabaskar.nlauncher.theme.LocalV2Backdrop
+import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.NLauncherTheme
+import com.vijayabaskar.nlauncher.theme.ThemeMode
+import com.vijayabaskar.nlauncher.theme.ThemeSpec
+import com.vijayabaskar.nlauncher.theme.V2BackdropState
+import com.vijayabaskar.nlauncher.theme.V2Surface
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** How sheets, dialogs and the overflow menu leave. 1 dp is 1 px here. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w412dp-h915dp-mdpi")
+class V2SheetExitTest {
+    @get:Rule
+    val rule = createAndroidComposeRule<ComponentActivity>()
+
+    private val shown = mutableStateOf(true)
+    private val events = mutableListOf<String>()
+    private val sheet = V2SheetState()
+    private val dialog = V2DialogState()
+
+    @Before
+    fun stepTheClockByHand() {
+        rule.mainClock.autoAdvance = false
+    }
+
+    private fun setThemed(mode: ThemeMode = ThemeMode.Dark, surface: V2Surface = V2Surface.Page, content: @Composable () -> Unit) {
+        rule.setContent { NLauncherTheme(ThemeSpec(mode = mode), surface = surface) { content() } }
+        rule.mainClock.advanceTimeByFrame()
+    }
+
+    private fun showSheet() {
+        setThemed {
+            if (shown.value) {
+                V2BottomSheet(onDismiss = ::dismiss, state = sheet) {
+                    Box(Modifier.fillMaxWidth().height(400.dp).testTag("content"))
+                }
+            }
+        }
+        rule.mainClock.advanceTimeBy(1000)
+    }
+
+    private fun showDialog() {
+        setThemed {
+            if (shown.value) V2Dialog(onDismiss = ::dismiss, state = dialog) { Box(Modifier.size(120.dp)) }
+        }
+        rule.mainClock.advanceTimeBy(1000)
+    }
+
+    private fun dismiss() {
+        events += "dismissed"
+        shown.value = false
+    }
+
+    private fun setShown(value: Boolean) {
+        rule.runOnUiThread { shown.value = value }
+        Snapshot.sendApplyNotifications()
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+    }
+
+    private fun onUi(block: () -> Unit) = rule.runOnUiThread(block)
+
+    private fun withAnimationsDisabled(block: () -> Unit) {
+        val resolver = RuntimeEnvironment.getApplication().contentResolver
+        val before = Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        try {
+            block()
+        } finally {
+            Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, before)
+        }
+    }
+
+    @Test
+    fun aPickPlaysTheSheetsExitThenDismissesThenActs() {
+        showSheet()
+        onUi { sheet.closeThen { events += "picked" } }
+        rule.mainClock.advanceTimeBy(64)
+        assertTrue("part way out, was ${sheet.visibleFraction}", sheet.visibleFraction in 0.01f..0.99f)
+        assertEquals("nothing runs until the exit has played", emptyList<String>(), events)
+
+        rule.mainClock.advanceTimeBy(600)
+        assertEquals(listOf("dismissed", "picked"), events)
+    }
+
+    @Test
+    fun onlyTheFirstOfTwoQuickPicksActs() {
+        showSheet()
+        onUi { sheet.closeThen { events += "first" } }
+        rule.mainClock.advanceTimeBy(48)
+        onUi { sheet.closeThen { events += "second" } }
+        rule.mainClock.advanceTimeBy(600)
+        assertEquals(listOf("dismissed", "first"), events)
+    }
+
+    @Test
+    fun aSheetRemovedPartWayOutStillActsOnce() {
+        showSheet()
+        onUi { sheet.closeThen { events += "picked" } }
+        rule.mainClock.advanceTimeBy(48)
+        setShown(false)
+        assertEquals("the owner already hid it, so only the action is left", listOf("picked"), events)
+        rule.mainClock.advanceTimeBy(600)
+        assertEquals(listOf("picked"), events)
+    }
+
+    @Test
+    fun aSheetThatIsNotShowingActsAtOnce() {
+        sheet.closeThen { events += "picked" }
+        assertEquals(listOf("picked"), events)
+    }
+
+    @Test
+    fun aStateShownAgainOpensAndClosesAgain() {
+        showSheet()
+        onUi { sheet.requestClose() }
+        rule.mainClock.advanceTimeBy(600)
+        setShown(true)
+        rule.mainClock.advanceTimeBy(1000)
+        assertEquals("opens again", 1f, sheet.visibleFraction, 0.001f)
+
+        onUi { sheet.closeThen { events += "picked" } }
+        rule.mainClock.advanceTimeBy(600)
+        assertEquals(listOf("dismissed", "dismissed", "picked"), events)
+    }
+
+    @Test
+    fun aDialogPlaysItsExitBeforeItActs() {
+        showDialog()
+        onUi { dialog.closeThen { events += "confirmed" } }
+        rule.mainClock.advanceTimeBy(48)
+        assertTrue("part way out, was ${dialog.progressFraction}", dialog.progressFraction in 0.01f..0.99f)
+        assertEquals(emptyList<String>(), events)
+        rule.mainClock.advanceTimeBy(400)
+        assertEquals(listOf("dismissed", "confirmed"), events)
+    }
+
+    @Test
+    fun aDialogRemovedPartWayOutStillActsOnce() {
+        showDialog()
+        onUi { dialog.closeThen { events += "confirmed" } }
+        rule.mainClock.advanceTimeBy(48)
+        setShown(false)
+        rule.mainClock.advanceTimeBy(400)
+        assertEquals(listOf("confirmed"), events)
+    }
+
+    @Test
+    fun withAnimationsDisabledTheActionRunsWithoutAWait() = withAnimationsDisabled {
+        showSheet()
+        onUi { sheet.closeThen { events += "picked" } }
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+        assertEquals(0f, sheet.visibleFraction, 0f)
+        assertEquals(listOf("dismissed", "picked"), events)
+    }
+
+    /** How far the sheet has left [ms] after a close that starts with the finger at [velocityPx]. */
+    private fun leftAfter(ms: Long, velocityPx: Float): Float {
+        onUi {
+            sheet.pull.releaseVelocityPx = velocityPx
+            sheet.requestClose()
+        }
+        rule.mainClock.advanceTimeBy(ms)
+        val left = 1f - sheet.visibleFraction
+        rule.mainClock.advanceTimeBy(600)
+        setShown(true)
+        rule.mainClock.advanceTimeBy(1000)
+        return left
+    }
+
+    @Test
+    fun theExitCarriesTheFingersSpeed() {
+        showSheet()
+        val fromRest = leftAfter(48, velocityPx = 0f)
+        val flung = leftAfter(48, velocityPx = 4000f)
+        assertTrue("a flung sheet leaves sooner (rest $fromRest, flung $flung)", flung > fromRest + 0.05f)
+        assertEquals("a finger on its way up does not hold it back", fromRest, leftAfter(48, velocityPx = -4000f), 0.001f)
+    }
+
+    @Test
+    fun aCloseMidOpenTurnsTheSheetAroundInsteadOfStoppingItDead() {
+        setThemed {
+            V2BottomSheet(onDismiss = ::dismiss, state = sheet) { Box(Modifier.fillMaxWidth().height(400.dp)) }
+        }
+        rule.mainClock.advanceTimeBy(64)
+        val caught = sheet.visibleFraction
+        assertTrue("mid-open, was $caught", caught in 0.1f..0.6f)
+        onUi { sheet.requestClose() }
+        rule.mainClock.advanceTimeByFrame()
+        assertTrue("still rising as it slows, was ${sheet.visibleFraction} from $caught", sheet.visibleFraction > caught)
+        rule.mainClock.advanceTimeBy(600)
+        assertEquals(listOf("dismissed"), events)
+    }
+
+    @Test
+    fun aFlingLeavesTheSheetAtTheEdgeNotPastIt() {
+        showSheet()
+        onUi {
+            sheet.pull.releaseVelocityPx = 20_000f
+            sheet.requestClose()
+        }
+        repeat(20) {
+            rule.mainClock.advanceTimeByFrame()
+            assertTrue("never past the edge, was ${sheet.visibleFraction}", sheet.visibleFraction >= 0f)
+        }
+        rule.mainClock.advanceTimeBy(200)
+        assertEquals(listOf("dismissed"), events)
+    }
+
+    @Test
+    fun aReleasedPullHandsItsSpeedToTheClose() {
+        val pull = V2PullDismissState()
+        var speed = 0f
+        setThemed {
+            Box(
+                Modifier.fillMaxSize().testTag("surface").v2PullToDismiss(pull, onDismiss = { speed = pull.releaseVelocityPx }),
+            )
+        }
+        pull.extentPx = 800f
+        rule.onNodeWithTag("surface").performTouchInput {
+            down(topCenter)
+            repeat(8) { moveBy(Offset(0f, 40f), delayMillis = 16) }
+            up()
+        }
+        rule.mainClock.advanceTimeBy(64)
+        assertTrue("about 2500 px a second, was $speed", speed in 1500f..3500f)
+    }
+
+    @Test
+    fun aPullPastTheDismissDistanceIsFeltOncePerCrossing() {
+        val felt = mutableListOf<HapticFeedbackType>()
+        val haptics = object : HapticFeedback {
+            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                felt += hapticFeedbackType
+            }
+        }
+        setThemed {
+            CompositionLocalProvider(LocalHapticFeedback provides haptics) {
+                V2BottomSheet(onDismiss = ::dismiss, state = sheet) {
+                    Box(Modifier.fillMaxWidth().height(400.dp).testTag("content"))
+                }
+            }
+        }
+        rule.mainClock.advanceTimeBy(1000)
+        fun move(dy: Float) {
+            rule.onNodeWithTag("content").performTouchInput { moveBy(Offset(0f, dy), delayMillis = 100) }
+            rule.mainClock.advanceTimeByFrame()
+        }
+        rule.onNodeWithTag("content").performTouchInput { down(topCenter) }
+        move(40f)
+        assertEquals("a short pull is silent", 0, felt.size)
+        move(160f)
+        assertEquals(listOf(HapticFeedbackType.GestureThresholdActivate), felt)
+        move(40f)
+        assertEquals("still past it", 1, felt.size)
+        move(-220f)
+        assertEquals("coming back is silent", 1, felt.size)
+        move(200f)
+        assertEquals("past it again", 2, felt.size)
+        rule.onNodeWithTag("content").performTouchInput { up() }
+        rule.mainClock.advanceTimeBy(600)
+        assertEquals("the exit itself is silent", 2, felt.size)
+        assertEquals(listOf("dismissed"), events)
+    }
+
+    @Test
+    fun theMenusBlurLeavesWithTheMenu() {
+        val backdrop = V2BackdropState()
+        val open = mutableStateOf(true)
+        setThemed(surface = V2Surface.Launcher) {
+            CompositionLocalProvider(LocalV2Backdrop provides backdrop) {
+                V2OverflowMenuOverlay(
+                    open = open.value,
+                    anchor = Rect(336f, 837f, 384f, 885f),
+                    actions = listOf(V2OverflowAction("Settings", V2Glyphs.Settings) {}),
+                    onDismiss = {},
+                )
+            }
+        }
+        rule.mainClock.advanceTimeBy(1000)
+        assertEquals(1f, backdrop.fraction, 0.01f)
+        onUi { open.value = false }
+        Snapshot.sendApplyNotifications()
+        rule.mainClock.advanceTimeBy(128)
+        assertTrue("the blur is all but gone with the menu, was ${backdrop.fraction}", backdrop.fraction < 0.15f)
+    }
+
+    @Test
+    fun aLightPageIsDimmedByTheScrimAndTheWallpaperByTheGlassOne() {
+        val surface = mutableStateOf(V2Surface.Page)
+        var page = Color.Unspecified
+        var glass = Color.Unspecified
+        rule.setContent {
+            NLauncherTheme(ThemeSpec(mode = ThemeMode.Light), surface = surface.value) {
+                page = LauncherTheme.colors.scrim.copy(alpha = 0.32f)
+                glass = LauncherTheme.colors.scrimGlass
+                Box(Modifier.fillMaxSize().background(Color.Gray)) { V2Scrim() }
+            }
+        }
+        rule.mainClock.advanceTimeByFrame()
+        assertNear(page.compositeOver(Color.Gray), pixel())
+        onUi { surface.value = V2Surface.Launcher }
+        Snapshot.sendApplyNotifications()
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+        assertNear(glass.compositeOver(Color.Gray), pixel())
+    }
+
+    @Test
+    fun aDarkPageKeepsTheGlassScrimSinceItsBackdropDimsToo() {
+        var glass = Color.Unspecified
+        rule.setContent {
+            NLauncherTheme(ThemeSpec(mode = ThemeMode.Dark), surface = V2Surface.Page) {
+                glass = LauncherTheme.colors.scrimGlass
+                Box(Modifier.fillMaxSize().background(Color.Gray)) { V2Scrim() }
+            }
+        }
+        rule.mainClock.advanceTimeByFrame()
+        assertNear(glass.compositeOver(Color.Gray), pixel())
+    }
+
+    private fun pixel(): Int = rule.runOnUiThread {
+        val view = rule.activity.window.decorView
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        bitmap.getPixel(view.width / 2, view.height / 2)
+    }
+
+    private fun assertNear(expected: Color, actual: Int) =
+        assertEquals(android.graphics.Color.red(expected.toArgb()).toFloat(), android.graphics.Color.red(actual).toFloat(), 2f)
+}

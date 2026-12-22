@@ -1,20 +1,31 @@
 package com.vijayabaskar.nlauncher.ui.components
 
 import android.provider.Settings
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.State
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.theme.V2Motion
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -30,6 +41,10 @@ import org.robolectric.annotation.Config
 class V2MotionTest {
     @get:Rule
     val rule = createComposeRule()
+
+    /** The press scale of the 100 dp boxes these tests press, at 1 px to the dp. */
+    private val pressedScale = V2Motion.pressScaleFor(100.dp)
+    private val V2PressState.scale: Float get() = scaleFor(Size(100f, 100f), Density(1f))
 
     private fun withAnimatorScale(scale: Float, block: () -> Unit) {
         val context = RuntimeEnvironment.getApplication()
@@ -63,17 +78,17 @@ class V2MotionTest {
         rule.onNodeWithTag("press").performTouchInput { down(center) }
         rule.mainClock.advanceTimeBy(60)
         val midDown = state.scale
-        assertTrue("press should be partway down, was $midDown", midDown < 1f && midDown > V2Motion.pressScale)
+        assertTrue("press should be partway down, was $midDown", midDown < 1f && midDown > pressedScale)
         assertTrue(state.alpha < 1f && state.alpha > V2Motion.pressAlpha)
 
         rule.mainClock.advanceTimeBy(200)
-        assertEquals(V2Motion.pressScale, state.scale, 0.001f)
+        assertEquals(pressedScale, state.scale, 0.001f)
         assertEquals(V2Motion.pressAlpha, state.alpha, 0.001f)
 
         rule.onNodeWithTag("press").performTouchInput { up() }
         rule.mainClock.advanceTimeBy(30)
         val midUp = state.scale
-        assertTrue("press should spring back, was $midUp", midUp > V2Motion.pressScale && midUp < 1f)
+        assertTrue("press should spring back, was $midUp", midUp > pressedScale && midUp < 1f)
 
         rule.mainClock.advanceTimeBy(1500)
         assertEquals(1f, state.scale, 0.001f)
@@ -107,7 +122,54 @@ class V2MotionTest {
         assertEquals("new press must not jump", releasing, state.scale, 0.02f)
 
         rule.mainClock.advanceTimeBy(32)
-        assertTrue("second press continues from current value", state.scale < releasing && state.scale > V2Motion.pressScale)
+        assertTrue("second press continues from current value", state.scale < releasing && state.scale > pressedScale)
+    }
+
+    @Test
+    fun aPressLetsGoOnceTheFingerSetsOffToScroll() {
+        rule.mainClock.autoAdvance = false
+        lateinit var state: V2PressState
+        rule.setContent {
+            state = rememberV2PressState()
+            Column(Modifier.size(100.dp, 200.dp).verticalScroll(rememberScrollState())) {
+                Box(Modifier.size(100.dp).testTag("press").v2PressScale(state).clickable {})
+                Box(Modifier.height(1000.dp))
+            }
+        }
+        rule.mainClock.advanceTimeByFrame()
+
+        rule.onNodeWithTag("press").performTouchInput { down(center) }
+        rule.mainClock.advanceTimeBy(200)
+        assertEquals("the consumed down does not end the press", pressedScale, state.scale, 0.001f)
+
+        rule.onNodeWithTag("press").performTouchInput { moveBy(Offset(0f, -(viewConfiguration.touchSlop / 2f))) }
+        rule.mainClock.advanceTimeBy(200)
+        assertEquals("a wobble inside touch slop is still a press", pressedScale, state.scale, 0.001f)
+
+        rule.onNodeWithTag("press").performTouchInput { moveBy(Offset(0f, -viewConfiguration.touchSlop)) }
+        rule.mainClock.advanceTimeBy(1000)
+        assertEquals("released with the finger still down", 1f, state.scale, 0.001f)
+
+        rule.onNodeWithTag("press").performTouchInput { moveBy(Offset(0f, viewConfiguration.touchSlop * 1.5f)) }
+        rule.mainClock.advanceTimeBy(200)
+        assertEquals("coming back does not press it again", 1f, state.scale, 0.001f)
+    }
+
+    @Test
+    fun aPressSnapsBothWaysWhenAnimationsAreDisabled() = withAnimatorScale(0f) {
+        rule.mainClock.autoAdvance = false
+        lateinit var state: V2PressState
+        rule.setContent {
+            state = rememberV2PressState()
+            Box(Modifier.size(100.dp).testTag("press").v2PressScale(state))
+        }
+        rule.mainClock.advanceTimeByFrame()
+        rule.onNodeWithTag("press").performTouchInput { down(center) }
+        rule.mainClock.advanceTimeByFrame()
+        assertEquals(pressedScale, state.scale, 0.0001f)
+        rule.onNodeWithTag("press").performTouchInput { up() }
+        rule.mainClock.advanceTimeByFrame()
+        assertEquals(1f, state.scale, 0.0001f)
     }
 
     @Test
@@ -278,6 +340,65 @@ class V2MotionTest {
         states.forEach { assertEquals(1f, it.fraction, 0.001f) }
     }
 
+    /** A list whose rows enter through [enter]; keys added to [keys] appear as new rows. */
+    private fun setEnteringRows(enter: V2EnterOnce, keys: MutableState<List<String>>) {
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            Column {
+                keys.value.forEach { key ->
+                    key(key) { Box(Modifier.size(20.dp).v2ListEnter(enter.indexFor(key), state = enter.stateFor(key))) }
+                }
+            }
+        }
+        rule.mainClock.advanceTimeByFrame()
+    }
+
+    private fun MutableState<List<String>>.show(vararg shown: String) {
+        value = shown.toList()
+        Snapshot.sendApplyNotifications()
+        rule.mainClock.advanceTimeByFrame()
+    }
+
+    @Test
+    fun aRowFirstSeenAfterTheEntranceHasSettledStartsInPlace() {
+        val enter = V2EnterOnce()
+        val keys = mutableStateOf(listOf("a", "b"))
+        setEnteringRows(enter, keys)
+        rule.mainClock.advanceTimeBy(48)
+        assertTrue("the first rows enter, was ${enter.fractionOf("a")}", enter.fractionOf("a") in 0.01f..0.99f)
+        rule.mainClock.advanceTimeBy(1000)
+
+        keys.show("a", "b", "late")
+        assertEquals("a late row does not fade in", 1f, enter.fractionOf("late"), 0f)
+        keys.show("b", "late")
+        keys.show("a", "b", "late")
+        assertEquals("nor does one that comes back", 1f, enter.fractionOf("a"), 0f)
+    }
+
+    @Test
+    fun aRowFirstSeenDuringTheEntranceStillEnters() {
+        val enter = V2EnterOnce()
+        val keys = mutableStateOf(listOf("a"))
+        setEnteringRows(enter, keys)
+        rule.mainClock.advanceTimeBy(48)
+        keys.show("a", "b")
+        assertEquals("it joins the entrance", 0f, enter.fractionOf("b"), 0.01f)
+        rule.mainClock.advanceTimeBy(1000)
+        assertEquals("and finishes it, though the first row settled before it", 1f, enter.fractionOf("b"), 0f)
+    }
+
+    @Test
+    fun aRowRemovedMidEntranceDoesNotKeepTheEntranceOpen() {
+        val enter = V2EnterOnce()
+        val keys = mutableStateOf(listOf("a", "b"))
+        setEnteringRows(enter, keys)
+        rule.mainClock.advanceTimeBy(48)
+        keys.show("b")
+        rule.mainClock.advanceTimeBy(1000)
+        keys.show("b", "late")
+        assertEquals(1f, enter.fractionOf("late"), 0f)
+    }
+
     @Test
     fun listEnterIsSkippedWhenAnimationsAreDisabled() = withAnimatorScale(0f) {
         rule.mainClock.autoAdvance = false
@@ -349,6 +470,57 @@ class V2MotionTest {
         assertEquals(HapticFeedbackType.Confirm, V2HapticType.Drop.platformType)
         assertEquals(HapticFeedbackType.GestureThresholdActivate, V2HapticType.Threshold.platformType)
         assertEquals(HapticFeedbackType.SegmentTick, V2HapticType.Tick.platformType)
+        assertEquals(HapticFeedbackType.ToggleOn, V2HapticType.ToggleOn.platformType)
+        assertEquals(HapticFeedbackType.ToggleOff, V2HapticType.ToggleOff.platformType)
+        assertEquals(HapticFeedbackType.Reject, V2HapticType.Reject.platformType)
+    }
+
+    @Test
+    fun aStateFractionStartsInPlaceAndTurnsBackFromWhereItIs() {
+        rule.mainClock.autoAdvance = false
+        val on = mutableStateOf(true)
+        lateinit var fraction: State<Float>
+        var compositions = 0
+        rule.setContent {
+            compositions++
+            fraction = rememberV2StateFraction(on.value)
+        }
+        rule.mainClock.advanceTimeByFrame()
+        assertEquals("no entrance", 1f, fraction.value, 0f)
+
+        on.value = false
+        Snapshot.sendApplyNotifications()
+        rule.mainClock.advanceTimeBy(48)
+        val falling = fraction.value
+        assertTrue("partway off, was $falling", falling > 0f && falling < 1f)
+        val afterToggle = compositions
+
+        on.value = true
+        Snapshot.sendApplyNotifications()
+        // The fade still runs for the frame in which the new target is composed, then turns back.
+        val turning = listOf(falling) + List(4) {
+            rule.mainClock.advanceTimeByFrame()
+            fraction.value
+        }
+        assertTrue("never starts over from off, was $turning", turning.all { it > 0f })
+        assertTrue("no frame jumps, was $turning", turning.zipWithNext().all { (a, b) -> abs(b - a) < 0.4f })
+        assertTrue("on its way back on, was $turning", turning.last() > turning.min())
+        rule.mainClock.advanceTimeBy(400)
+        assertEquals(1f, fraction.value, 0f)
+        assertEquals("one more composition for the second toggle, none per frame", afterToggle + 1, compositions)
+    }
+
+    @Test
+    fun aStateFractionSnapsWhenAnimationsAreDisabled() = withAnimatorScale(0f) {
+        rule.mainClock.autoAdvance = false
+        val on = mutableStateOf(false)
+        lateinit var fraction: State<Float>
+        rule.setContent { fraction = rememberV2StateFraction(on.value) }
+        rule.mainClock.advanceTimeByFrame()
+        on.value = true
+        Snapshot.sendApplyNotifications()
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+        assertEquals(1f, fraction.value, 0f)
     }
 
     @Test

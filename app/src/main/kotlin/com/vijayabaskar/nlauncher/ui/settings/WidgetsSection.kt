@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
+import android.content.Context
 import android.widget.Toast
 import com.vijayabaskar.nlauncher.ui.home.builtin.addBuiltinWidget
 import com.vijayabaskar.nlauncher.ui.home.builtin.builtinSpanRanges
@@ -37,6 +38,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -74,11 +76,9 @@ import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2PlacementState
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
-import com.vijayabaskar.nlauncher.ui.components.rememberV2ListEnterIndex
 import com.vijayabaskar.nlauncher.ui.components.rememberV2PlacementState
 import com.vijayabaskar.nlauncher.ui.components.v2AnimatePlacement
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
-import com.vijayabaskar.nlauncher.ui.components.v2SettingsEnter
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetAdder
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
 import com.vijayabaskar.nlauncher.widgets.cellsFor
@@ -118,31 +118,37 @@ internal fun WidgetsSection(home: HomeSettings, onHomeChange: HomeChange, showTi
                 AddWidgetRow(onClick = { isPickerOpen = true })
             }
         } else {
+            // Keyed, so a row or page that takes over a removed one's place never takes its faded-out state.
             pages.forEach { (page, widgets) ->
-                SettingsSectionLabel(title = stringResource(R.string.widgets_page_heading, page + 1))
-                SettingsCard {
-                    widgets.forEachIndexed { index, widget ->
-                        if (index > 0) SettingsDivider()
-                        val id = widget.appWidgetId
-                        PlacedWidgetRow(
-                            widget = widget,
-                            placement = placement,
-                            label = labels[id] ?: missingLabel,
-                            pageCount = home.pageCount,
-                            maxColumns = home.layout.columns,
-                            maxRows = home.layout.rows,
-                            providerInfo = providerInfos[id],
-                            onMoveToPage = { targetPage ->
-                                onHomeChange { current -> moveWidgetToPage(current, id, targetPage) }
-                            },
-                            onResize = { spanX, spanY ->
-                                onHomeChange { current -> HomeGrid.resizingWidget(current, id, spanX, spanY) }
-                            },
-                            onRemove = {
-                                onHomeChange { current -> HomeGrid.removing(current, HomeItemKey.Widget(id)) }
-                                host?.deleteWidget(id)
-                            },
-                        )
+                key(page) {
+                    SettingsSectionLabel(title = stringResource(R.string.widgets_page_heading, page + 1))
+                    SettingsCard {
+                        widgets.forEachIndexed { index, widget ->
+                            val id = widget.appWidgetId
+                            key(id) {
+                                if (index > 0) SettingsDivider()
+                                PlacedWidgetRow(
+                                    widget = widget,
+                                    placement = placement,
+                                    label = labels[id] ?: missingLabel,
+                                    pageCount = home.pageCount,
+                                    maxColumns = home.layout.columns,
+                                    maxRows = home.layout.rows,
+                                    providerInfo = providerInfos[id],
+                                    hasRoomOn = { targetPage -> moveWidgetToPage(home, id, targetPage) != home },
+                                    onMoveToPage = { targetPage ->
+                                        onHomeChange { current -> moveWidgetToPage(current, id, targetPage) }
+                                    },
+                                    onResize = { spanX, spanY ->
+                                        onHomeChange { current -> HomeGrid.resizingWidget(current, id, spanX, spanY) }
+                                    },
+                                    onRemove = {
+                                        onHomeChange { current -> HomeGrid.removing(current, HomeItemKey.Widget(id)) }
+                                        host?.deleteWidget(id)
+                                    },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -155,34 +161,40 @@ internal fun WidgetsSection(home: HomeSettings, onHomeChange: HomeChange, showTi
 
     if (isPickerOpen) {
         val context = LocalContext.current
-        WidgetPickerSheet(
-            host = host,
-            pageCount = home.pageCount,
-            initialPage = 0,
-            onPick = { widget, page ->
-                isPickerOpen = false
-                adder?.add(widget, page)
-            },
-            onPickBuiltin = { kind, page ->
-                isPickerOpen = false
-                addBuiltinWidget(
-                    kind = kind,
-                    page = page,
-                    updateHome = onHomeChange,
-                    onNoRoom = { Toast.makeText(context, R.string.action_add_to_home_no_room, Toast.LENGTH_SHORT).show() },
-                    onAlreadyThere = {
-                        val name = context.getString(builtinWidgetLabel(kind))
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.action_add_to_home_already_named, name),
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                    },
-                )
-            },
-            onDismiss = { isPickerOpen = false },
-        )
+        SettingsSheet(onDismiss = { isPickerOpen = false }) {
+            WidgetPickerSheet(
+                host = host,
+                pageCount = home.pageCount,
+                initialPage = 0,
+                onPick = { widget, page ->
+                    isPickerOpen = false
+                    adder?.add(widget, page)
+                },
+                onPickBuiltin = { kind, page ->
+                    isPickerOpen = false
+                    addBuiltinWidget(
+                        kind = kind,
+                        page = page,
+                        updateHome = onHomeChange,
+                        onNoRoom = { showNoRoom(context) },
+                        onAlreadyThere = {
+                            val name = context.getString(builtinWidgetLabel(kind))
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.action_add_to_home_already_named, name),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        },
+                    )
+                },
+                onDismiss = { isPickerOpen = false },
+            )
+        }
     }
+}
+
+private fun showNoRoom(context: Context) {
+    Toast.makeText(context, R.string.action_add_to_home_no_room, Toast.LENGTH_SHORT).show()
 }
 
 @Composable
@@ -216,6 +228,7 @@ private fun PlacedWidgetRow(
     maxColumns: Int,
     maxRows: Int,
     providerInfo: AppWidgetProviderInfo?,
+    hasRoomOn: (page: Int) -> Boolean,
     onMoveToPage: (Int) -> Unit,
     onResize: (spanX: Int, spanY: Int) -> Unit,
     onRemove: () -> Unit,
@@ -231,7 +244,6 @@ private fun PlacedWidgetRow(
     val heightRange = remember(providerInfo, maxRows, density, builtinRanges) {
         builtinRanges?.second ?: spanRange(maxRows, providerInfo?.minResizeHeight ?: 0, providerInfo?.maxResizeHeight ?: 0, density)
     }
-    val enterIndex = rememberV2ListEnterIndex()
     val disabled = rememberAnimationsDisabled()
     val scope = rememberCoroutineScope()
     val exit = remember { Animatable(0f) }
@@ -256,7 +268,6 @@ private fun PlacedWidgetRow(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .v2SettingsEnter(enterIndex)
             .v2AnimatePlacement(widget.appWidgetId, placement)
             .graphicsLayer {
                 val p = exit.value
@@ -348,13 +359,19 @@ private fun PlacedWidgetRow(
     }
 
     if (isChoosingPage) {
+        val context = LocalContext.current
         MovePageDialog(
             widgetLabel = label,
             pageCount = pageCount,
             currentPage = widget.page,
             onSelect = { page ->
                 isChoosingPage = false
-                leave { onMoveToPage(page) }
+                // The row fades out only for a move that will happen; nothing would bring it back.
+                when {
+                    page == widget.page -> Unit
+                    hasRoomOn(page) -> leave { onMoveToPage(page) }
+                    else -> showNoRoom(context)
+                }
             },
             onDismiss = { isChoosingPage = false },
         )

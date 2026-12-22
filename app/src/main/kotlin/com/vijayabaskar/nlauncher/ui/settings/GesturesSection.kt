@@ -209,12 +209,10 @@ private fun actionText(home: HomeSettings, gesture: HomeGesture, appChoices: Ges
 
 /**
  * A bottom sheet in its own window, so it covers the whole Settings page rather than landing at
- * the end of its scrolling column. The window adds a dim in light theme only, where the sheet's
- * own scrim barely shows on the light page.
+ * the end of its scrolling column. The window adds no dim, since the sheet draws its own scrim.
  */
 @Composable
-private fun SettingsSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    val colors = LauncherTheme.colors
+internal fun SettingsSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -225,13 +223,10 @@ private fun SettingsSheet(onDismiss: () -> Unit, content: @Composable () -> Unit
         ),
     ) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        val dimAmount = if (colors.isDark) 0f else LIGHT_SHEET_DIM
-        SideEffect { window?.setDimAmount(dimAmount) }
+        SideEffect { window?.setDimAmount(0f) }
         content()
     }
 }
-
-private const val LIGHT_SHEET_DIM = 0.32f
 
 /** Every action for [gesture], each with its own glyph; the unavailable ones greyed with the reason. */
 @Composable

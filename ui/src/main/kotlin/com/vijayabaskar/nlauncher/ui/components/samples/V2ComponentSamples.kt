@@ -1,22 +1,34 @@
 package com.vijayabaskar.nlauncher.ui.components.samples
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.FocusInteraction
+import androidx.compose.foundation.interaction.Interaction
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.theme.ThemeSpec
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.ui.components.V2AZRail
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
@@ -29,6 +41,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2AskPillMode
 import com.vijayabaskar.nlauncher.ui.components.V2BatteryPill
 import com.vijayabaskar.nlauncher.ui.components.V2BriefCard
 import com.vijayabaskar.nlauncher.ui.components.V2Chip
+import com.vijayabaskar.nlauncher.ui.components.V2ChoiceRow
 import com.vijayabaskar.nlauncher.ui.components.V2DotSliderRow
 import com.vijayabaskar.nlauncher.ui.components.V2EditBar
 import com.vijayabaskar.nlauncher.ui.components.V2EditBarAction
@@ -38,9 +51,10 @@ import com.vijayabaskar.nlauncher.ui.components.V2FolderTile
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2MenuItemPill
+import com.vijayabaskar.nlauncher.ui.components.V2Message
 import com.vijayabaskar.nlauncher.ui.components.V2PageCard
 import com.vijayabaskar.nlauncher.ui.components.V2PageDots
-import com.vijayabaskar.nlauncher.ui.components.V2PageTitle
+import com.vijayabaskar.nlauncher.ui.components.V2PageHeader
 import com.vijayabaskar.nlauncher.ui.components.V2ResultRow
 import com.vijayabaskar.nlauncher.ui.components.V2ResultSurface
 import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
@@ -50,7 +64,10 @@ import com.vijayabaskar.nlauncher.ui.components.V2SettingsDivider
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupCard
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
+import com.vijayabaskar.nlauncher.ui.components.V2SheetHeader
+import com.vijayabaskar.nlauncher.ui.components.V2Stepper
 import com.vijayabaskar.nlauncher.ui.components.V2Switch
+import com.vijayabaskar.nlauncher.ui.components.V2TextField
 
 /** Fixture covering the launcher components that are not on the component sheet. */
 @Composable
@@ -211,16 +228,19 @@ fun V2HomeTilesSample() {
     }
 }
 
-/** Fixture covering the page components: title, group card, segmented controls, dot slider. */
+/** Fixture covering the page components: header, group card, segmented controls, dot slider. */
 @Composable
 fun V2PageComponentsSample() {
     NLauncherTheme(ThemeSpec(mode = ThemeMode.Light), surface = V2Surface.Page) {
         val colors = LauncherTheme.colors
         Column(
-            modifier = Modifier.fillMaxSize().background(colors.bg).padding(top = 8.dp, start = 16.dp, end = 16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .background(colors.bg)
+                .padding(top = V2Spacing.pageTopPadding, start = V2Spacing.pageMargin, end = V2Spacing.pageMargin),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            V2PageTitle("Appearance", modifier = Modifier.padding(horizontal = 8.dp))
+            V2PageHeader("Appearance", onBack = {})
             V2SectionLabelRow("Theme", tone = V2SectionTone.Page, modifier = Modifier.fillMaxWidth())
             V2SegmentedControl(
                 options = listOf("Light", "Dark", "System"),
@@ -233,23 +253,31 @@ fun V2PageComponentsSample() {
                     title = "Appearance",
                     subtitle = "Theme, type, icon shape",
                     leading = { V2Icon(V2Glyphs.Palette, 22.dp, colors.text) },
+                    onClick = {},
                 )
                 V2SettingsDivider()
                 V2SettingsRow(
                     title = "Monochrome icons",
-                    subtitle = "Palette, type, icon shape",
+                    subtitle = "One colour for every icon",
                     trailing = V2SettingsTrailing.Switch,
                     checked = true,
                     onCheckedChange = {},
                     leading = { V2Icon(V2Glyphs.Palette, 22.dp, colors.text) },
                 )
                 V2SettingsDivider()
+                // A chosen value is the second line; the trailing one is for figures and versions.
                 V2SettingsRow(
                     title = "Icon shape",
-                    subtitle = "Palette, type, icon shape",
-                    trailing = V2SettingsTrailing.Value,
-                    value = "Circle",
+                    subtitle = "Circle",
                     leading = { V2Icon(V2Glyphs.Settings, 22.dp, colors.text) },
+                    onClick = {},
+                )
+                V2SettingsDivider()
+                V2SettingsRow(
+                    title = "Version",
+                    trailing = V2SettingsTrailing.ValueOnly,
+                    value = "1.4.0",
+                    leading = { V2Icon(V2Glyphs.Info, 22.dp, colors.text) },
                 )
             }
             V2SectionLabelRow("Shape", tone = V2SectionTone.Page, modifier = Modifier.fillMaxWidth())
@@ -283,6 +311,144 @@ fun V2PageComponentsSample() {
             }
         }
     }
+}
+
+/** Rows, segments, sliders, choices and the stepper at rest, pressed, focused and disabled. */
+@Composable
+fun V2RowStatesSample(mode: ThemeMode = ThemeMode.Dark) {
+    NLauncherTheme(ThemeSpec(mode = mode), surface = V2Surface.Page) {
+        val glyph: @Composable () -> Unit = { V2Icon(V2Glyphs.Palette, 22.dp, LauncherTheme.colors.text) }
+        Column(
+            modifier = Modifier.fillMaxSize().background(LauncherTheme.colors.bg).padding(V2Spacing.pageMargin),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            V2SettingsGroupCard {
+                V2SettingsRow("Pressed", leading = glyph, onClick = {}, interactionSource = remember { pressedSource() })
+                V2SettingsDivider()
+                V2SettingsRow("Focused", leading = glyph, onClick = {}, interactionSource = remember { focusedSource() })
+                V2SettingsDivider()
+                V2SettingsRow(
+                    title = "Disabled",
+                    subtitle = "Turn on monochrome icons first",
+                    trailing = V2SettingsTrailing.Switch,
+                    checked = true,
+                    leading = glyph,
+                    enabled = false,
+                )
+                V2SettingsDivider()
+                SampleStepperRow("Columns", value = 4)
+                V2SettingsDivider()
+                SampleStepperRow("Columns, at the end", value = 6)
+            }
+            V2SettingsGroupCard {
+                V2ChoiceRow("Chosen", selected = true, onClick = {}, leading = glyph)
+                V2SettingsDivider()
+                V2ChoiceRow("Pressed", selected = false, onClick = {}, leading = glyph, interactionSource = remember { pressedSource() })
+                V2SettingsDivider()
+                V2ChoiceRow("Disabled", selected = true, onClick = {}, subtitle = "Needs access", leading = glyph, enabled = false)
+            }
+            V2SettingsGroupCard {
+                V2DotSliderRow("Blur", valueLabel = "12 dp", value = 0.5f, leading = glyph, onValueChange = {})
+                V2SettingsDivider()
+                V2DotSliderRow(
+                    title = "Blur",
+                    valueLabel = "Off",
+                    value = 0.3f,
+                    subtitle = "This phone cannot blur the wallpaper",
+                    leading = glyph,
+                    onValueChange = {},
+                    enabled = false,
+                )
+                V2SettingsDivider()
+                Column(Modifier.padding(horizontal = V2Spacing.pageRowPadding, vertical = V2Spacing.choiceRowPadding)) {
+                    V2SegmentedControl(listOf("Digital", "Analog", "Dot"), selectedIndex = 0, onSelect = {}, onCard = true)
+                    V2SegmentedControl(
+                        options = listOf("Digital", "Analog", "Dot"),
+                        selectedIndex = 1,
+                        onSelect = {},
+                        onCard = true,
+                        enabled = false,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** A sheet's parts: its header, a field in every state, choices led by icons, and the empty message. */
+@Composable
+fun V2SheetPartsSample(mode: ThemeMode = ThemeMode.Dark) {
+    NLauncherTheme(ThemeSpec(mode = mode), surface = V2Surface.Page) {
+        val colors = LauncherTheme.colors
+        val person: @Composable () -> Unit = {
+            Box(
+                Modifier.size(V2Spacing.leadingPlate).background(colors.tile3, LauncherTheme.shapes.pill),
+                contentAlignment = Alignment.Center,
+            ) { V2Icon(V2Glyphs.Mail, V2Spacing.leadingGlyph, colors.text) }
+        }
+        Column(Modifier.fillMaxSize().background(colors.tile).padding(top = V2Spacing.sheetPadding)) {
+            V2SheetHeader(
+                title = "Pick an app",
+                subtitle = "It opens when you swipe up",
+                action = { V2ActionButton("Clear", onClick = {}, compact = true, style = V2ActionStyle.Secondary) },
+            )
+            Column(
+                modifier = Modifier.padding(horizontal = V2Spacing.sheetPadding),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                V2TextField(
+                    value = "",
+                    onValueChange = {},
+                    placeholder = "Filter apps",
+                    onTile = true,
+                    leading = { V2Icon(V2Glyphs.Search, V2Spacing.leadingGlyph, colors.text2) },
+                )
+                V2TextField("Mail", {}, label = "Focused", onTile = true, interactionSource = remember { focusedSource() })
+                V2TextField("Mail", {}, label = "Name", supportingText = "You already have this tag", isError = true, onTile = true)
+                V2TextField("Mail", {}, label = "Disabled", supportingText = "Turn on web search first", enabled = false, onTile = true)
+            }
+            Column(Modifier.padding(top = V2Spacing.pageRowGap).selectableGroup()) {
+                V2ChoiceRow(
+                    title = "Mail",
+                    selected = true,
+                    onClick = {},
+                    leading = person,
+                    leadingSize = V2Spacing.leadingPlate,
+                    horizontalPadding = V2Spacing.sheetPadding,
+                )
+                V2ChoiceRow(
+                    title = "Messages",
+                    selected = false,
+                    onClick = {},
+                    subtitle = "Work profile",
+                    leading = person,
+                    leadingSize = V2Spacing.leadingPlate,
+                    horizontalPadding = V2Spacing.sheetPadding,
+                )
+            }
+            V2Message("No apps match. Try fewer letters.", actionLabel = "Clear filter", onAction = {})
+        }
+    }
+}
+
+@Composable
+private fun SampleStepperRow(title: String, value: Int) {
+    V2SettingsRow(
+        title = title,
+        trailing = V2SettingsTrailing.None,
+        action = { V2Stepper(value, {}, range = 3..6, decreaseLabel = "Fewer columns", increaseLabel = "More columns") },
+    )
+}
+
+private fun pressedSource(): MutableInteractionSource = HeldInteraction(PressInteraction.Press(Offset.Zero))
+
+private fun focusedSource(): MutableInteractionSource = HeldInteraction(FocusInteraction.Focus())
+
+/** An interaction that is always under way, to draw a control pressed or focused with nobody touching it. */
+private class HeldInteraction(held: Interaction) : MutableInteractionSource {
+    override val interactions: Flow<Interaction> = MutableStateFlow(held)
+    override suspend fun emit(interaction: Interaction) = Unit
+    override fun tryEmit(interaction: Interaction): Boolean = true
 }
 
 @Composable

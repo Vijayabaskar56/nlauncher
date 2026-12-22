@@ -11,7 +11,9 @@ import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 
 private const val VIEWPORT = 24f
-private const val STROKE_WIDTH = 2f
+
+/** The kit's glyph weight (`V2Glyphs`), so the two sets read as one beside each other. */
+private const val STROKE_WIDTH = 1.5f
 
 private val GlyphViewportSize = V2Spacing.appIcon
 

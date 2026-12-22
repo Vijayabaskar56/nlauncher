@@ -36,9 +36,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.translate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -53,7 +61,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -105,7 +115,7 @@ fun V2PageCard(
     )
 }
 
-/** An answer card: glass, corner 28, 18/20 padding, a card head, content and action chips. */
+/** An answer card: glass, corner 18, 18/20 padding, a card head, content and action buttons. */
 @Composable
 fun V2AnswerCard(
     modifier: Modifier = Modifier,
@@ -194,41 +204,58 @@ enum class V2AppCircleSurface {
     OnGlass,
 }
 
-/** A 64 dp app circle with its 12 sp label below, or a circle-only icon button. */
+/**
+ * A 64 dp app circle with its 12 sp label below, or a circle on its own. A change of [selected]
+ * fades the plate and label over; [icon]'s tint can only be told once, so it flips half way. A
+ * circle whose selection never changes pays for none of it.
+ */
 @Composable
 fun V2AppCircle(
     modifier: Modifier = Modifier,
     label: String? = null,
     surface: V2AppCircleSurface = V2AppCircleSurface.Solid,
     size: Dp = V2Spacing.appCircle,
-    iconSize: Dp = 24.dp,
+    iconSize: Dp = V2Spacing.appIcon,
     selected: Boolean = false,
     showLabel: Boolean = label != null,
     compactLabel: Boolean = false,
-    labelGap: Dp = 8.dp,
+    labelGap: Dp = V2Spacing.stackGap,
     onClick: (() -> Unit)? = null,
     badge: (@Composable () -> Unit)? = null,
     icon: @Composable (Color) -> Unit,
 ) {
     val colors = LauncherTheme.colors
     val shape = LauncherTheme.shapes.pill
-    val fill = when {
-        selected -> colors.inverse
-        surface == V2AppCircleSurface.Solid -> colors.tile
-        surface == V2AppCircleSurface.Glass -> colors.glass
-        else -> colors.glass2
+    val plate = when (surface) {
+        V2AppCircleSurface.Solid -> colors.tile
+        V2AppCircleSurface.Glass -> colors.glass
+        V2AppCircleSurface.OnGlass -> colors.glass2
     }
-    val glyphTint = if (selected) colors.onInverse else colors.text
+    val selection = rememberV2RareFraction(selected)
+    val glyphTint = if (selection.isMostlyOn) colors.onInverse else colors.text
     var columnModifier = modifier.width(if (showLabel) size + V2Spacing.stackGap else size)
     if (onClick != null) {
         columnModifier = columnModifier
             .v2PressScale()
-            .selectable(selected = selected, role = Role.Button, onClick = onClick)
+            .selectable(
+                selected = selected,
+                interactionSource = null,
+                // With a label the control is a column, which a pill would cut across.
+                indication = if (showLabel) V2FocusRing(LabelledRingShape(LauncherTheme.shapes.row)) else V2FocusRing,
+                role = Role.Button,
+                onClick = onClick,
+            )
     } else if (selected) {
         columnModifier = columnModifier.semantics { this.selected = true }
     }
     Column(modifier = columnModifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        var circleModifier = Modifier.size(size).clip(shape).background(fill, shape)
+        var circleModifier = Modifier
+            .size(size)
+            .clip(shape)
+            .drawBehind {
+                // The same outline the clip cuts to, so its edge is smoothed once more, as a background's is.
+                drawOutline(shape.createOutline(this.size, layoutDirection, this), lerp(plate, colors.inverse, selection.value))
+            }
         if (!selected && surface == V2AppCircleSurface.Glass) {
             circleModifier = circleModifier.border(V2Spacing.hairline, colors.glassLine, shape)
         }
@@ -242,14 +269,31 @@ fun V2AppCircle(
         }
         if (showLabel && label != null) {
             Spacer(Modifier.height(labelGap))
-            Text(
+            val labelStyle = if (compactLabel) LauncherTheme.typography.smallLabel else LauncherTheme.typography.iconLabel
+            BasicText(
                 text = label,
-                style = if (compactLabel) LauncherTheme.typography.smallLabel else LauncherTheme.typography.iconLabel,
-                color = if (selected) colors.text else colors.text2,
+                style = remember(labelStyle) { labelStyle.copy(textAlign = TextAlign.Center) },
+                color = { lerp(colors.text2, colors.text, selection.value) },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
             )
+        }
+    }
+}
+
+/**
+ * [shape] a little larger than the control on every side, for a ring around a circle and its label:
+ * the two fill the control to its edges, so a ring inside it would run through the label.
+ */
+internal data class LabelledRingShape(private val shape: Shape) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val outset = with(density) { (V2Spacing.focusRing * 2).toPx() }
+        val shift = Offset(-outset, -outset)
+        val larger = Size(size.width + outset * 2, size.height + outset * 2)
+        return when (val outline = shape.createOutline(larger, layoutDirection, density)) {
+            is Outline.Rounded -> Outline.Rounded(outline.roundRect.translate(shift))
+            is Outline.Rectangle -> Outline.Rectangle(outline.rect.translate(shift))
+            is Outline.Generic -> Outline.Generic(Path().apply { addPath(outline.path, shift) })
         }
     }
 }
@@ -281,10 +325,18 @@ fun V2FolderTile(
     val iconSize = if (size == V2FolderSize.TwoByTwo) V2Spacing.folderGridIconLarge else V2Spacing.folderGridIconSmall * shrink
     var tileModifier = modifier
         .size(tileSize)
+        .v2PressScale(enabled = onClick != null)
         .clip(shape)
         .background(colors.glass, shape)
         .border(V2Spacing.hairline, colors.glassLine, shape)
-    if (onClick != null) tileModifier = tileModifier.clickable(role = Role.Button, onClick = onClick)
+    if (onClick != null) {
+        tileModifier = tileModifier.clickable(
+            interactionSource = null,
+            indication = V2FocusRing(shape),
+            role = Role.Button,
+            onClick = onClick,
+        )
+    }
     Column(
         modifier = tileModifier.padding(padding),
         verticalArrangement = Arrangement.spacedBy(gap),
@@ -319,7 +371,7 @@ fun V2FolderTile(
 /** How much a 1x1 folder's mini grid shrinks at [tileSize]: 1 at the app circle's size and above. */
 fun folderTileShrink(tileSize: Dp): Float = (tileSize / V2Spacing.appCircle).coerceAtMost(1f)
 
-/** The brief card: glass, corner 24, a mark, a title with detail and a 48 dp inner action target. */
+/** The brief card: glass, corner 16, a mark, a title with detail and a 48 dp inner action target. */
 @Composable
 fun V2BriefCard(
     title: String,
@@ -366,7 +418,6 @@ fun V2BriefCard(
             Box(
                 modifier = Modifier
                     .size(V2Spacing.touchTarget)
-                    .clip(LauncherTheme.shapes.pill)
                     .v2PressScale()
                     .v2NamedButton(label = description, onClickAction = onActionClick),
                 contentAlignment = Alignment.Center,
@@ -383,7 +434,7 @@ fun V2BriefCard(
     }
 }
 
-/** The Focus tile: glass, corner 32, title with play circle, dot figure and caption. */
+/** The Focus tile: glass, corner 18, title with play circle, dot figure and caption. */
 @Composable
 fun V2FocusTile(
     title: String,
@@ -420,22 +471,14 @@ fun V2FocusTile(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                Box(
-                    modifier = Modifier
-                        .size(V2Spacing.touchTarget)
-                        .clip(LauncherTheme.shapes.pill)
-                        .v2PressScale()
-                        .v2NamedButton(label = description, onClickAction = onPlayClick),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(V2Spacing.focusPlaySize)
-                            .clip(LauncherTheme.shapes.pill)
-                            .background(colors.glass2),
-                        contentAlignment = Alignment.Center,
-                    ) { V2Icon(V2Glyphs.Play, V2Spacing.focusPlayGlyph, colors.text) }
-                }
+                V2IconButton(
+                    glyph = V2Glyphs.Play,
+                    label = description,
+                    onClick = onPlayClick,
+                    plate = V2IconPlate.OnGlass,
+                    plateSize = V2Spacing.focusPlaySize,
+                    glyphSize = V2Spacing.focusPlayGlyph,
+                )
             }
             Column(verticalArrangement = Arrangement.spacedBy(V2Spacing.stackGap)) {
                 Text(time, style = typography.widgetFigure, color = colors.text, maxLines = 1)
@@ -524,8 +567,8 @@ fun V2EditBar(
 private val EditBarLabelMinSize = 8.sp
 
 /**
- * One edit bar action: its glyph over its capitalised label. The press shape is a rounded row
- * with padding inside it, so the label never runs into curved ends and gets cut; a label wider
+ * One edit bar action: its glyph over its capitalised label. Its focus ring is a rounded row with
+ * padding inside it, so the label never runs into curved ends; a label wider
  * than its share steps down in size, to [EditBarLabelMinSize], instead of clipping.
  */
 @Composable
@@ -535,9 +578,8 @@ private fun EditBarAction(action: V2EditBarAction, onClick: () -> Unit, modifier
     Column(
         modifier = modifier
             .heightIn(min = V2Spacing.touchTarget)
-            .clip(LauncherTheme.shapes.row)
             .v2PressScale()
-            .v2NamedButton(label = action.label, onClickAction = onClick)
+            .v2NamedButton(label = action.label, onClickAction = onClick, indication = V2FocusRing(LauncherTheme.shapes.row))
             .padding(horizontal = V2Spacing.editBarIconGap),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(V2Spacing.editBarIconGap, Alignment.CenterVertically),
@@ -627,9 +669,15 @@ private fun RailPreview() {
     }
 }
 
+/** How much an overlay darkens a light page behind it. */
+private const val LightPageScrimAlpha = 0.32f
+
 /**
- * The shared v2 overlay scrim: v2-scrim-glass over the whole surface, optionally dismissing on
- * tap. [alpha] is read only inside a graphics layer so fading a scrim never recomposes.
+ * The shared v2 overlay scrim, optionally dismissing on tap. Unless [color] says otherwise it is
+ * the glass scrim, except on a light page, where that faint white would not show and a light black
+ * takes its place. Neither is the full page scrim: the backdrop behind already dims itself with
+ * that, and both together leave it nearly black. [alpha] is read only inside a graphics layer so
+ * fading a scrim never recomposes.
  */
 @Composable
 fun V2Scrim(
@@ -641,7 +689,8 @@ fun V2Scrim(
 ) {
     val colors = LauncherTheme.colors
     val label = dismissLabel ?: stringResource(R.string.v2_dismiss)
-    val scrimColor = color ?: colors.scrimGlass
+    val onLightPage = !LauncherTheme.isLauncher && !colors.isDark
+    val scrimColor = color ?: if (onLightPage) colors.scrim.copy(alpha = LightPageScrimAlpha) else colors.scrimGlass
     var scrimModifier = modifier
         .fillMaxSize()
         .graphicsLayer { this.alpha = alpha() }

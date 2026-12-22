@@ -213,6 +213,23 @@ object V2Spacing {
     val switchThumb = 24.dp
     val iconSmall = 16.dp
     val touchTarget = 48.dp
+    val focusRing = 2.dp
+
+    /** The glyph, title and control of a disabled component; a line saying why stays at full text2. */
+    const val disabledAlpha = 0.38f
+
+    /** Inset of a sheet's contents from its sides. */
+    val sheetPadding = 24.dp
+
+    /** Under a page title, whatever comes first. */
+    val pageTitleBottomGap = 24.dp
+
+    /** Page rows by their content; one line is [settingsRowHeight]. */
+    val rowHeightTwoLines = 71.dp
+    val rowHeightThreeLines = 90.dp
+
+    /** A row led by a real app or person icon of [leadingPlate] size. */
+    val rowHeightWithIcon = 60.dp
     val hintWidth = 30.dp
     val hintHeight = 24.dp
     val hintGlyph = 14.dp

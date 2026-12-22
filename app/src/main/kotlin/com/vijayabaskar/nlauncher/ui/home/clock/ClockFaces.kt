@@ -16,15 +16,23 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
@@ -41,10 +49,12 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.vijayabaskar.nlauncher.settings.ClockFace
+import com.vijayabaskar.nlauncher.theme.HomeInk
 import com.vijayabaskar.nlauncher.theme.LauncherFonts
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import kotlin.math.roundToInt
 
 /**
@@ -108,6 +118,9 @@ private const val MinorDotAlpha = 0.3f
  * sits in, so it never reaches the tiles below and never clips. While Home is arranged
  * ([editFraction] towards 1) the face dims slightly and keeps its date and alarm; it reads
  * [editFraction] only while drawing, so entering edit mode never recomposes the face.
+ *
+ * [turnedTo] is the minute whose tick brought [model], or null when it must show at once. Only the
+ * dot digits turn, and only while [motionAllowed] holds; the other faces always snap.
  */
 @Composable
 fun HomeClockFace(
@@ -116,6 +129,8 @@ fun HomeClockFace(
     rowHeight: Dp,
     modifier: Modifier = Modifier,
     editFraction: () -> Float = { 0f },
+    turnedTo: Long? = null,
+    motionAllowed: () -> Boolean = { true },
 ) {
     val faceModifier = modifier
         .fillMaxWidth()
@@ -128,7 +143,7 @@ fun HomeClockFace(
             compositingStrategy = CompositingStrategy.ModulateAlpha
         }
     when (face) {
-        ClockFace.DotDigital -> DotDigitalFace(model, faceModifier)
+        ClockFace.DotDigital -> DotDigitalFace(model, turnedTo, motionAllowed, faceModifier)
         ClockFace.DotAnalog -> DotAnalogFace(model, rowHeight, faceModifier)
         ClockFace.Minimal -> MinimalFace(model, rowHeight, faceModifier)
     }
@@ -190,11 +205,11 @@ private fun HaloedGlyph(glyph: ImageVector, size: Dp, tint: Color) {
  * date line leaves, at a pitch that fits the width too, so it never clips at any time of day.
  */
 @Composable
-private fun DotDigitalFace(model: ClockModel, modifier: Modifier) {
+private fun DotDigitalFace(model: ClockModel, turnedTo: Long?, motionAllowed: () -> Boolean, modifier: Modifier) {
     StackedFace(
         modifier = modifier,
         header = { DateLine(model) },
-        figure = { DotFigure(model.time) },
+        figure = { DotFigure(model.time, turnedTo = turnedTo, motionAllowed = motionAllowed) },
     )
 }
 
@@ -229,11 +244,29 @@ private fun StackedFace(
  * faintly behind them, like a display panel. Each lit dot sits on a soft disc of the halo colour,
  * drawn first so it never covers a neighbouring dot. It sizes itself to the largest pitch its
  * constraints allow (at most [MaxDotPitch]) and draws only inside that size.
+ *
+ * When the tick of minute [turnedTo] brought [time], the dots that differ change one row after
+ * another while [motionAllowed] holds; any other change snaps. Dots that stay are recorded once.
  */
 @Composable
-private fun DotFigure(time: String, modifier: Modifier = Modifier) {
+internal fun DotFigure(
+    time: String,
+    modifier: Modifier = Modifier,
+    turnedTo: Long? = null,
+    motionAllowed: () -> Boolean = { true },
+) {
     val ink = LauncherTheme.homeInk
     val grid = remember(time) { dotTimeGrid(dotTimeText(time)) }
+    val animationsDisabled = rememberAnimationsDisabled()
+    val shown = remember { arrayOfNulls<DotTurn>(1) }
+    val turn = remember(grid) {
+        // Reads how far an interrupted turn got, which must not make this composition follow it.
+        Snapshot.withoutReadObservation {
+            nextDotTurn(shown[0], grid, turnedTo.takeUnless { animationsDisabled })
+        }
+    }
+    SideEffect { shown[0] = turn }
+    LaunchedEffect(turn) { turn.run(motionAllowed) }
     Spacer(
         modifier = modifier
             .layout { measurable, constraints ->
@@ -245,36 +278,65 @@ private fun DotFigure(time: String, modifier: Modifier = Modifier) {
                 val placeable = measurable.measure(Constraints.fixed(width, height))
                 layout(width, height) { placeable.place(0, 0) }
             }
-            .drawBehind {
-                if (grid.columns == 0) return@drawBehind
-                val pitch = size.width / grid.columns
-                val radius = pitch * DOT_FILL / 2f
-                val haloRadius = radius + pitch * DotHaloSpread
-                val haloStops = arrayOf(
-                    0f to ink.halo.color,
-                    radius / haloRadius to ink.halo.color.copy(alpha = ink.halo.color.alpha * 0.6f),
-                    1f to Color.Transparent,
-                )
-                for (cell in grid.cells) {
-                    if (!cell.lit) continue
-                    val center = Offset((cell.column + 0.5f) * pitch, (cell.row + 0.5f) * pitch)
-                    drawCircle(
-                        brush = Brush.radialGradient(*haloStops, center = center, radius = haloRadius),
-                        radius = haloRadius,
-                        center = center,
-                    )
+            .drawWithCache {
+                if (grid.columns == 0) return@drawWithCache onDrawBehind {}
+                val brushes = DotBrushes(pitch = size.width / grid.columns, ink = ink)
+                val still = grid.cells.filterIndexed { index, cell -> cell.inGlyph && index !in turn.moving }
+                val halos = obtainGraphicsLayer().apply {
+                    record {
+                        for (cell in still) if (cell.lit) drawHalo(cell, brushes)
+                    }
                 }
-                for (cell in grid.cells) {
-                    if (!cell.lit && !cell.inGlyph) continue
-                    drawCircle(
-                        color = if (cell.lit) ink.ink else ink.dotOff,
-                        radius = radius,
-                        center = Offset((cell.column + 0.5f) * pitch, (cell.row + 0.5f) * pitch),
-                    )
+                val dots = obtainGraphicsLayer().apply {
+                    record {
+                        for (cell in still) drawDot(cell, brushes, if (cell.lit) ink.ink else ink.dotOff)
+                    }
+                }
+                onDrawBehind {
+                    drawLayer(halos)
+                    for (index in turn.moving) drawHalo(grid.cells[index], brushes, alpha = turn.level(index))
+                    drawLayer(dots)
+                    for (index in turn.moving) drawDot(grid.cells[index], brushes, ink.dotColor(turn.level(index)))
                 }
             },
     )
 }
+
+/**
+ * The sizes and the one halo gradient every dot of a figure shares. The gradient is centred on zero
+ * and moved to each dot, since building one per dot is most of what drawing the figure costs.
+ */
+private class DotBrushes(val pitch: Float, ink: HomeInk) {
+    val radius = pitch * DOT_FILL / 2f
+    val haloRadius = radius + pitch * DotHaloSpread
+    val halo = Brush.radialGradient(
+        0f to ink.halo.color,
+        radius / haloRadius to ink.halo.color.copy(alpha = ink.halo.color.alpha * 0.6f),
+        1f to Color.Transparent,
+        center = Offset.Zero,
+        radius = haloRadius,
+    )
+
+    fun centerOf(cell: DotCell) = Offset((cell.column + 0.5f) * pitch, (cell.row + 0.5f) * pitch)
+}
+
+/** A dot's colour at [level], 0 unlit to 1 lit. The ends are the exact tokens, not a blend. */
+private fun HomeInk.dotColor(level: Float): Color = when {
+    level <= 0f -> dotOff
+    level >= 1f -> ink
+    else -> lerp(dotOff, ink, level)
+}
+
+private fun DrawScope.drawHalo(cell: DotCell, brushes: DotBrushes, alpha: Float = 1f) {
+    if (alpha <= 0f) return
+    val center = brushes.centerOf(cell)
+    translate(center.x, center.y) {
+        drawCircle(brush = brushes.halo, radius = brushes.haloRadius, center = Offset.Zero, alpha = alpha)
+    }
+}
+
+private fun DrawScope.drawDot(cell: DotCell, brushes: DotBrushes, color: Color) =
+    drawCircle(color = color, radius = brushes.radius, center = brushes.centerOf(cell))
 
 /**
  * A round plate holding the dot dial, with the day and date beside it. The plate follows the app
