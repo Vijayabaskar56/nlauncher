@@ -10,6 +10,8 @@ import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -393,6 +395,23 @@ class V2RowsTest {
         assertEquals("133 less 3 either side, halved", 63.5f, width("Personal").toFloat(), 0.51f)
         assertEquals(63.5f, width("Work").toFloat(), 0.51f)
         assertEquals("both as wide as the longer one", width("A").toFloat(), width("Longest").toFloat(), 1f)
+    }
+
+    @Test
+    fun aCompactTrackStaysAroundItsPillInALowRow() {
+        setContent {
+            Box(Modifier.padding(top = 40.dp).height(32.dp).testTag("row")) {
+                V2SegmentedControl(listOf("A", "B"), 0, {}, Modifier.width(133.dp), compact = true)
+            }
+        }
+        val row = rule.onNodeWithTag("row").fetchSemanticsNode().boundsInWindow
+        val shot = screen()
+        // Straight above the second option, where no pill covers the track.
+        val x = row.left.toInt() + 90
+        fun red(y: Float) = android.graphics.Color.red(shot.getPixel(x, y.toInt()))
+        assertTrue("the track reaches the row's top", red(row.top + 1f) > 0)
+        assertTrue("and its bottom", red(row.bottom - 2f) > 0)
+        assertEquals("and no further", 0, red(row.top - 2f))
     }
 
     // Stepper

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -656,7 +657,9 @@ fun V2SegmentedControl(
         Box(
             Modifier
                 .matchParentSize()
-                .padding(vertical = (V2Spacing.touchTarget - visualHeight) / 2)
+                // Its own height even in a row lower than the touch target.
+                .wrapContentHeight(unbounded = true)
+                .height(visualHeight)
                 .clip(shape)
                 .background(trackColor, shape),
         )
