@@ -1,10 +1,11 @@
 package com.vijayabaskar.nlauncher.ui.components
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -75,10 +76,14 @@ enum class V2AskPillMode {
     /** Keyboard up with nothing to run: solid inverse pill, muted placeholder, overflow dots. */
     Idle,
 
-    /** Typing: inverse pill, active query and red cursor, optional action hint and red Enter. */
+    /** Typing: inverse pill, active query and ink cursor, optional action hint and red Enter. */
     Typing,
 }
 
+/**
+ * The search pill. It carries one red at a time: the mark's centre, until a red Enter shows and
+ * the centre turns grey. The change is a cut, since red never animates.
+ */
 @Composable
 fun V2AskPill(
     modifier: Modifier = Modifier,
@@ -134,10 +139,16 @@ fun V2AskPill(
             )
         }
     }
-    val borderStroke = remember(density) { Stroke(width = with(density) { 1.dp.toPx() }) }
-    val contentStart = if (compact) V2Spacing.askPillCompactPaddingStart else 22.dp
+    val borderStroke = remember(density) { Stroke(width = with(density) { V2Spacing.hairline.toPx() }) }
+    val contentStart = if (compact) V2Spacing.askPillCompactPaddingStart else ContentStart
+    val pressState = rememberV2PressState()
+    val pillClick = onPillClick
     var pillModifier = modifier
         .height(if (compact) V2Spacing.askPillCompactHeight else V2Spacing.askPillHeight)
+    // Before the plate, so the plate shrinks with its contents. Search's own field takes no tap,
+    // and pays for no layer.
+    if (pillClick != null) pillModifier = pillModifier.v2PressLayer(pressState)
+    pillModifier = pillModifier
         .clip(shape)
         .drawBehind {
             val fraction = modeFraction.value.coerceIn(0f, 1f)
@@ -150,7 +161,7 @@ fun V2AskPill(
                     cornerRadius = radius,
                     alpha = 1f - fraction,
                 )
-                val inset = 0.5.dp.toPx()
+                val inset = borderStroke.width / 2f
                 drawRoundRect(
                     color = colors.glassLine,
                     topLeft = Offset(inset, inset),
@@ -169,7 +180,7 @@ fun V2AskPill(
                     alpha = fraction,
                 )
                 if (!active.inverse) {
-                    val inset = 0.5.dp.toPx()
+                    val inset = borderStroke.width / 2f
                     drawRoundRect(
                         color = colors.line,
                         topLeft = Offset(inset, inset),
@@ -184,12 +195,9 @@ fun V2AskPill(
     // A labelled pill takes its tap on a layer behind the content: clickable plus
     // clearAndSetSemantics there makes one button named by the label, while the overflow button
     // drawn on top stays its own button.
-    val pressState = rememberV2PressState()
-    val pillClick = onPillClick
     val pillLabel = contentDescription
     val labelledClick = pillClick != null && pillLabel != null
     if (pillClick != null) {
-        pillModifier = pillModifier.v2PressLayer(pressState)
         if (!labelledClick) {
             pillModifier = pillModifier
                 .v2PressTracking(pressState, disabled)
@@ -218,9 +226,9 @@ fun V2AskPill(
             )
         }
         Row(
-            modifier = Modifier.fillMaxSize().padding(start = contentStart, end = if (compact) 2.dp else 6.dp),
+            modifier = Modifier.fillMaxSize().padding(start = contentStart, end = if (compact) CompactContentEnd else ContentEnd),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (compact) V2Spacing.askPillCompactContentGap else 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) V2Spacing.askPillCompactContentGap else ContentGap),
         ) {
             Spacer(Modifier.size(V2Spacing.markSize))
             if (onQueryChange != null) {
@@ -237,7 +245,7 @@ fun V2AskPill(
                 Row(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(CursorWidth),
                 ) {
                     if (mode == V2AskPillMode.Typing) {
                         Text(
@@ -250,8 +258,8 @@ fun V2AskPill(
                         )
                         Box(
                             Modifier
-                                .size(width = 2.dp, height = 22.dp)
-                                .background(colors.accent),
+                                .size(width = CursorWidth, height = CursorHeight)
+                                .background(active.ink),
                         )
                     } else {
                         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
@@ -299,20 +307,16 @@ fun V2AskPill(
             AnimatedContent(
                 targetState = showEnterButton,
                 transitionSpec = {
+                    // The glyph swap of docs/DESIGN.md, but overlapping: Enter must not wait for ⋯ to go.
                     if (disabled) {
-                        fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                        EnterTransition.None togetherWith ExitTransition.None
                     } else {
-                        val enter = fadeIn(tween(V2Motion.menuEnterMs, easing = V2Motion.menuEasing)) +
+                        val enter = fadeIn(tween(V2Motion.glyphSwapInMs, easing = V2Motion.EaseOut)) +
                             scaleIn(
-                                animationSpec = tween(V2Motion.menuEnterMs, easing = V2Motion.menuEasing),
-                                initialScale = 0.9f,
+                                animationSpec = tween(V2Motion.glyphSwapInMs, easing = V2Motion.EaseOut),
+                                initialScale = V2Motion.glyphSwapScale,
                             )
-                        val exit = fadeOut(tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing)) +
-                            scaleOut(
-                                animationSpec = tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing),
-                                targetScale = 0.9f,
-                            )
-                        enter togetherWith exit
+                        enter togetherWith fadeOut(tween(V2Motion.glyphSwapOutMs, easing = V2Motion.EaseOut))
                     }
                 },
                 label = "askPillTrailing",
@@ -347,14 +351,12 @@ fun V2AskPill(
                                 .background(colors.accent),
                             contentAlignment = Alignment.Center,
                         ) {
-                            V2Icon(V2Glyphs.Return, 20.dp, colors.onAccent)
+                            V2Icon(V2Glyphs.Return, V2Spacing.leadingGlyph, colors.onAccent)
                         }
                     }
                 } else {
                     val overflowClick = onOverflowClick
-                    var overflowModifier = Modifier
-                        .size(V2Spacing.touchTarget)
-                        .clip(trailingShape)
+                    var overflowModifier: Modifier = Modifier.size(V2Spacing.touchTarget)
                     if (overflowClick != null) {
                         overflowModifier = overflowModifier
                             .v2PressScale()
@@ -391,7 +393,7 @@ fun V2AskPill(
                                     .then(if (resting) Modifier.background(colors.inverse) else Modifier),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                V2Icon(V2Glyphs.MoreDots, 22.dp, if (resting) colors.onInverse else active.ink)
+                                V2Icon(V2Glyphs.MoreDots, V2Spacing.pageGlyph, if (resting) colors.onInverse else active.ink)
                             }
                         }
                     }
@@ -406,7 +408,8 @@ fun V2AskPill(
                 .clearAndSetSemantics {},
             contentAlignment = Alignment.Center,
         ) {
-            V2AiMark(onInverse = onInverse, centre = markCentre)
+            val enterHoldsTheRed = mode == V2AskPillMode.Typing && showEnter
+            V2AiMark(onInverse = onInverse, centre = if (enterHoldsTheRed) active.ink2 else markCentre)
         }
     }
 }
@@ -436,7 +439,7 @@ private fun AskPillField(
         modifier = modifier,
         singleLine = true,
         textStyle = textStyle,
-        cursorBrush = SolidColor(colors.accent),
+        cursorBrush = SolidColor(active.ink),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
         keyboardActions = keyboardActions,
         decorationBox = { innerTextField ->
@@ -600,3 +603,13 @@ private fun KeyboardPreview() {
 }
 
 private val MaxActionLabelWidth = 160.dp
+
+// The pill over the launcher; Search's denser one takes its insets from V2Spacing.askPillCompact*.
+private val ContentStart = 22.dp
+private val ContentEnd = 6.dp
+private val CompactContentEnd = 2.dp
+private val ContentGap = 14.dp
+
+/** The cursor of a pill that only shows a query; a live field draws its own. */
+private val CursorWidth = 2.dp
+private val CursorHeight = 22.dp
