@@ -141,6 +141,7 @@ import kotlin.math.roundToInt
 private const val FolderDragOutPollMs = 16L
 private const val EdgeDwellPollMs = 50L
 private const val MaxPopupShortcuts = 3
+private const val NoPage = -1
 
 private data class PageScrollRequest(val page: Int, val sequence: Int)
 
@@ -418,10 +419,22 @@ fun HomeScreen(
         held?.let(::settleHome)
     }
 
+    /** Every page change Home makes itself, at one pace; a swipe keeps the pager's own fling. */
+    suspend fun showPage(page: Int) {
+        val target = page.coerceIn(0, (pagerState.pageCount - 1).coerceAtLeast(0))
+        if (animationsDisabled) {
+            pagerState.scrollToPage(target)
+        } else {
+            pagerState.animateScrollToPage(
+                target,
+                animationSpec = tween(V2Motion.pageChangeMs, easing = V2Motion.pageChangeEasing),
+            )
+        }
+    }
+
     LaunchedEffect(pageScroll) {
         val request = pageScroll ?: return@LaunchedEffect
-        val lastPage = (pagerState.pageCount - 1).coerceAtLeast(0)
-        pagerState.animateScrollToPage(request.page.coerceIn(0, lastPage))
+        showPage(request.page)
         dragState.edgeFlipEnded()
     }
 
@@ -431,8 +444,15 @@ fun HomeScreen(
             .collect { page -> currentOnPageSettled(page) }
     }
 
+    // The page "Add page" asked for, shown once the write has made it.
+    val addedPage = remember { intArrayOf(NoPage) }
     LaunchedEffect(pageCount) {
         if (pagerState.currentPage > pageCount - 1) pagerState.scrollToPage(pageCount - 1)
+        val added = addedPage[0]
+        if (added in 0 until pageCount) {
+            addedPage[0] = NoPage
+            requestPageScroll(added)
+        }
     }
 
     LaunchedEffect(pageCount, pendingPageIndex) {
@@ -1560,11 +1580,19 @@ fun HomeScreen(
                         },
                         onAddPage = {
                             menuVisible = false
+                            if (pageCount < HomeSettings.MAX_PAGES) addedPage[0] = pageCount
                             onHomeChange { current -> HomeGrid.addingPage(current) }
                         },
                         onRemoveEmptyPage = {
                             menuVisible = false
-                            onHomeChange { current -> HomeGrid.removingEmptyPage(current, currentMenuPage) }
+                            scope.launch {
+                                try {
+                                    // Off the page first, so it does not vanish from under the finger.
+                                    showPage(currentMenuPage - 1)
+                                } finally {
+                                    currentOnHomeChange { current -> HomeGrid.removingEmptyPage(current, currentMenuPage) }
+                                }
+                            }
                         },
                         onOpenSettings = {
                             menuVisible = false

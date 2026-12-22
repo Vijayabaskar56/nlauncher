@@ -34,8 +34,11 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import com.vijayabaskar.nlauncher.apps.InstalledApp
+import com.vijayabaskar.nlauncher.settings.GestureAction
 import com.vijayabaskar.nlauncher.settings.HomeFolder
+import com.vijayabaskar.nlauncher.settings.HomeGesture
 import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.HomeTile
@@ -154,7 +157,7 @@ class HomeDragTest {
                             resets = 0,
                             resetToFirstPage = false,
                             openFolderId = openFolder,
-                            gestureActions = emptyMap(),
+                            gestureActions = mapOf(HomeGesture.LongPress to GestureAction.HomeMenu),
                             onGesture = { _, _ -> },
                             onPageSettled = {},
                             onOpenFolder = { id -> openFolder = id },
@@ -899,6 +902,89 @@ class HomeDragTest {
         step(200)
         assertEquals(1, changes)
         rule.onNodeWithContentDescription("Mail").assertDoesNotExist()
+    }
+
+    /** Opens the Home menu over an empty cell and picks [action]. */
+    private fun pickFromHomeMenu(action: String) {
+        press(nextCell)
+        step(700)
+        release()
+        step(600)
+        rule.onNodeWithText(action).performClick()
+        frame()
+    }
+
+    private fun assertOnPage(page: Int, of: Int) {
+        rule.onNodeWithContentDescription("Page $page of $of").assertExists()
+    }
+
+    @Test
+    fun addPageScrollsToTheNewPage() {
+        showHome()
+        val rest = boundsOf("Chrome")
+        pickFromHomeMenu("Add page")
+        assertEquals(2, home.pageCount)
+        step(V2Motion.pageChangeMs / 2L)
+        val midway = rule.onNodeWithContentDescription("Chrome", useUnmergedTree = true).fetchSemanticsNode().positionInRoot.x
+        assertTrue("page 1 is sliding out, at $midway", midway < rest.left - 20f && midway > rest.left - 392f)
+        step(400)
+        assertOnPage(2, of = 2)
+    }
+
+    @Test
+    fun withAnimationsOffAddPageShowsItAtOnce() {
+        turnAnimationsOff()
+        showHome()
+        pickFromHomeMenu("Add page")
+        frame()
+        frame()
+        assertOnPage(2, of = 2)
+    }
+
+    /** Three pages with Maps on the second, showing the empty third. */
+    private fun showEmptyLastPage() {
+        val base = homeWithEverything()
+        showHome(
+            base.copy(
+                pageCount = 2,
+                tiles = base.tiles.orEmpty().filter { placed -> placed.appId != maps.id } + tile(maps, x = 1, page = 1),
+            ),
+        )
+        rule.onRoot().performTouchInput { swipe(Offset(330f, 600f), Offset(60f, 600f), durationMillis = 100) }
+        step(1200)
+        assertOnPage(2, of = 2)
+        pickFromHomeMenu("Add page")
+        step(1200)
+        assertOnPage(3, of = 3)
+        changes = 0
+    }
+
+    @Test
+    fun removingAnEmptyPageMovesToItsNeighbourFirst() {
+        showEmptyLastPage()
+        pickFromHomeMenu("Remove empty page")
+        step(V2Motion.pageChangeMs / 2L)
+        assertEquals("still there while it slides out", 0, changes)
+        rule.onNodeWithContentDescription("Maps").assertExists()
+        step(400)
+        assertEquals(2, home.pageCount)
+        assertOnPage(2, of = 2)
+        rule.onNodeWithContentDescription("Maps").assertExists()
+    }
+
+    @Test
+    fun aFingerOnThePageMidSlideStillRemovesItAndLosesNothing() {
+        showEmptyLastPage()
+        val before = home
+        pickFromHomeMenu("Remove empty page")
+        step(V2Motion.pageChangeMs / 2L)
+        press(Offset(200f, 600f))
+        moveTo(Offset(150f, 600f))
+        moveTo(Offset(100f, 600f))
+        release()
+        step(1500)
+        assertEquals(before.copy(pageCount = 2), home)
+        assertOnPage(2, of = 2)
     }
 
     @Test

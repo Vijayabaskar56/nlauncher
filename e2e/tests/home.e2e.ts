@@ -38,10 +38,12 @@ async function openHomeMenu(screen: Screen): Promise<void> {
   await screen.swipe({ from: point, to: point, duration: 900 });
 }
 
-/** Adds a second Home page from the Home menu and waits for the indicator to show it. */
+/** Adds a second Home page from the Home menu, which Home then shows, and swipes back to page 1. */
 async function addPage(screen: Screen): Promise<void> {
   await openHomeMenu(screen);
   await screen.getByText('Add page').tap();
+  await expect(screen.getByLabel('Page 2 of 2')).toBeVisible();
+  await screen.swipe({ from: { x: '20%', y: '40%' }, to: { x: '80%', y: '40%' }, duration: 250 });
   await expect(screen.getByLabel('Page 1 of 2')).toBeVisible();
 }
 
