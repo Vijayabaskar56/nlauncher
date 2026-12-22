@@ -2,6 +2,7 @@ package com.vijayabaskar.nlauncher.theme
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.SpringSpec
@@ -301,4 +302,87 @@ object V2Motion {
 
     /** Stagger delay for a list item at [index], capped at [listStaggerCap]. */
     fun listStaggerDelayMs(index: Int): Int = index.coerceIn(0, listStaggerCap) * listStaggerMs
+
+    // Pages. A page slides as well as fading, mirrored on Back; its contents do not stagger inside it.
+    /** How far a settings page travels as it comes in: 28 dp. */
+    val pageSlide = 28.dp
+
+    // Swaps in place. The old thing leaves first and faster, so two glyphs are never both readable.
+    /** A glyph on its way out of a button that changes it (play to pause): 80 ms. */
+    const val glyphSwapOutMs = 80
+
+    /** The glyph that takes its place: 120 ms. */
+    const val glyphSwapInMs = 120
+
+    /** Scale the new glyph grows from: 0.9, more than a menu's because a glyph is small. */
+    const val glyphSwapScale = 0.9f
+
+    /** Content that replaces other content in the same place, coming in: 180 ms. */
+    const val contentFadeInMs = 180
+
+    /** The content it replaces: 120 ms, faster than [contentFadeInMs]. */
+    const val contentFadeOutMs = 120
+
+    /** Scale swapped content grows from: 0.98, since a whole panel at 0.95 would lurch. */
+    const val contentFadeScale = 0.98f
+
+    // Add and remove. In a list the neighbours close the gap on [itemPlacementSpring] as the item
+    // leaves; Home's grid is fixed, so there an item may shrink further on its way out.
+    /** An item added to a list or to Home, fading and growing in: 160 ms. */
+    const val addMs = 160
+
+    /** Scale an added item grows from: 0.95. */
+    const val addInitialScale = 0.95f
+
+    /** An item removed: 140 ms, faster than [addMs]. */
+    const val removeMs = 140
+
+    /** Scale a tile or widget removed from Home shrinks to: 0.65, as when dropped on the remove target. */
+    const val removeHomeScale = dragVanishScale
+
+    /** Scale an item removed from a list shrinks to: 0.95. */
+    const val removeListScale = 0.95f
+
+    // The signature moments of docs/DESIGN.md, where a dot says that a value changed.
+    /** The clock's minute turning: a dot that goes out, 100 ms. */
+    const val clockDotOutMs = 100
+
+    /** The clock's minute turning: a dot that lights, 160 ms. */
+    const val clockDotInMs = 160
+
+    /** Each of the clock's rows starts this long after the row above: seven rows turn in 238 ms. */
+    const val clockRowDelayMs = 13
+
+    /** The slider dot under the finger: 1.6 times its size, so it shows around a fingertip. */
+    const val sliderHeldScale = 1.6f
+
+    /** The dots either side of it: 1.2. Between two dots both are 1.4, so neighbours never touch. */
+    const val sliderNeighbourScale = 1.2f
+
+    /** Rings of dots a drop cell lights in, from the middle out. */
+    const val dropCellRings = 5
+
+    /** One ring of the drop cell lighting: 120 ms. */
+    const val dropCellRingMs = 120
+
+    /** Each ring starts this long after the one inside it: five rings light in 200 ms. */
+    const val dropCellRingDelayMs = 20
+
+    /** The message pill's dot check waits this long, until the pill has mostly arrived. */
+    const val dotCheckDelayMs = 80
+
+    /** One dot of the check lighting: 100 ms. */
+    const val dotCheckDotMs = 100
+
+    /** Each dot of the check starts this long after the one before: seven dots end at 252 ms. */
+    const val dotCheckDotDelayMs = 12
+
+    /** A page title's scan waits this long, until its page is mostly in place. */
+    const val titleScanDelayMs = 80
+
+    /** The scan itself: 160 ms, at one speed, as a scan moves. */
+    const val titleScanMs = 160
+
+    /** The scan's curve: none. */
+    val titleScanEasing: Easing = LinearEasing
 }

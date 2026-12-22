@@ -9,6 +9,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.TargetBasedAnimation
 import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -17,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
@@ -135,6 +137,28 @@ object V2SurfaceSpecs {
     fun slide(animationsDisabled: Boolean): FiniteAnimationSpec<IntOffset> =
         if (animationsDisabled) snap() else V2Motion.contentSlideSpring
 }
+
+// ---------------------------------------------------------------------------------------------
+// Small state changes
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * How far a small state (selected, focused, enabled, in error) has turned on: 0f off, 1f on, over
+ * [V2Motion.smallStateDurationMs] with [V2Motion.smallStateEasing]. It starts at [on] without
+ * animating, a change part way carries on from where it is, and it snaps with animations disabled.
+ * Keep the [State] and read its value only in a draw or layout lambda, so a change never
+ * recomposes per frame.
+ */
+@Composable
+fun rememberV2StateFraction(on: Boolean): State<Float> = animateFloatAsState(
+    targetValue = if (on) 1f else 0f,
+    animationSpec = if (rememberAnimationsDisabled()) {
+        snap()
+    } else {
+        tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing)
+    },
+    label = "v2StateFraction",
+)
 
 // ---------------------------------------------------------------------------------------------
 // Press feedback
@@ -426,12 +450,18 @@ fun Modifier.v2ListEnter(
  *   ([HapticFeedbackType.GestureThresholdActivate]).
  * - [Tick]: a step change such as the A-Z rail letter changing
  *   ([HapticFeedbackType.SegmentTick]).
+ * - [ToggleOn], [ToggleOff]: the user flips a switch, never a value that changes from outside
+ *   ([HapticFeedbackType.ToggleOn], [HapticFeedbackType.ToggleOff]).
+ * - [Reject]: the action was refused, such as a drop with no room ([HapticFeedbackType.Reject]).
  */
 enum class V2HapticType(val platformType: HapticFeedbackType) {
     Lift(HapticFeedbackType.LongPress),
     Drop(HapticFeedbackType.Confirm),
     Threshold(HapticFeedbackType.GestureThresholdActivate),
     Tick(HapticFeedbackType.SegmentTick),
+    ToggleOn(HapticFeedbackType.ToggleOn),
+    ToggleOff(HapticFeedbackType.ToggleOff),
+    Reject(HapticFeedbackType.Reject),
 }
 
 /** Performs the platform haptic for [kind]; call sparingly for meaningful moments only. */

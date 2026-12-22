@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
@@ -22,6 +23,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.theme.V2Motion
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -407,6 +409,57 @@ class V2MotionTest {
         assertEquals(HapticFeedbackType.Confirm, V2HapticType.Drop.platformType)
         assertEquals(HapticFeedbackType.GestureThresholdActivate, V2HapticType.Threshold.platformType)
         assertEquals(HapticFeedbackType.SegmentTick, V2HapticType.Tick.platformType)
+        assertEquals(HapticFeedbackType.ToggleOn, V2HapticType.ToggleOn.platformType)
+        assertEquals(HapticFeedbackType.ToggleOff, V2HapticType.ToggleOff.platformType)
+        assertEquals(HapticFeedbackType.Reject, V2HapticType.Reject.platformType)
+    }
+
+    @Test
+    fun aStateFractionStartsInPlaceAndTurnsBackFromWhereItIs() {
+        rule.mainClock.autoAdvance = false
+        val on = mutableStateOf(true)
+        lateinit var fraction: State<Float>
+        var compositions = 0
+        rule.setContent {
+            compositions++
+            fraction = rememberV2StateFraction(on.value)
+        }
+        rule.mainClock.advanceTimeByFrame()
+        assertEquals("no entrance", 1f, fraction.value, 0f)
+
+        on.value = false
+        Snapshot.sendApplyNotifications()
+        rule.mainClock.advanceTimeBy(48)
+        val falling = fraction.value
+        assertTrue("partway off, was $falling", falling > 0f && falling < 1f)
+        val afterToggle = compositions
+
+        on.value = true
+        Snapshot.sendApplyNotifications()
+        // The fade still runs for the frame in which the new target is composed, then turns back.
+        val turning = listOf(falling) + List(4) {
+            rule.mainClock.advanceTimeByFrame()
+            fraction.value
+        }
+        assertTrue("never starts over from off, was $turning", turning.all { it > 0f })
+        assertTrue("no frame jumps, was $turning", turning.zipWithNext().all { (a, b) -> abs(b - a) < 0.4f })
+        assertTrue("on its way back on, was $turning", turning.last() > turning.min())
+        rule.mainClock.advanceTimeBy(400)
+        assertEquals(1f, fraction.value, 0f)
+        assertEquals("one more composition for the second toggle, none per frame", afterToggle + 1, compositions)
+    }
+
+    @Test
+    fun aStateFractionSnapsWhenAnimationsAreDisabled() = withAnimatorScale(0f) {
+        rule.mainClock.autoAdvance = false
+        val on = mutableStateOf(false)
+        lateinit var fraction: State<Float>
+        rule.setContent { fraction = rememberV2StateFraction(on.value) }
+        rule.mainClock.advanceTimeByFrame()
+        on.value = true
+        Snapshot.sendApplyNotifications()
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+        assertEquals(1f, fraction.value, 0f)
     }
 
     @Test

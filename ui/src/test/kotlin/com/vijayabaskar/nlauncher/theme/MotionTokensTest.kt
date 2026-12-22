@@ -134,6 +134,25 @@ class MotionTokensTest {
     }
 
     @Test
+    fun swapsAddsAndRemovesLeaveFasterThanTheyArrive() {
+        assertTrue(V2Motion.glyphSwapOutMs < V2Motion.glyphSwapInMs)
+        assertTrue(V2Motion.contentFadeOutMs < V2Motion.contentFadeInMs)
+        assertTrue(V2Motion.removeMs < V2Motion.addMs)
+    }
+
+    @Test
+    fun theSignatureMomentsLastWhatTheDesignSays() {
+        val clockRows = 7
+        val checkDots = 7
+        assertEquals(238, (clockRows - 1) * V2Motion.clockRowDelayMs + V2Motion.clockDotInMs)
+        assertEquals(200, (V2Motion.dropCellRings - 1) * V2Motion.dropCellRingDelayMs + V2Motion.dropCellRingMs)
+        assertEquals(
+            252,
+            V2Motion.dotCheckDelayMs + (checkDots - 1) * V2Motion.dotCheckDotDelayMs + V2Motion.dotCheckDotMs,
+        )
+    }
+
+    @Test
     fun legacyLauncherMotionStillMatchesTheV2Tokens() {
         assertEquals(V2Motion.surfaceEnterMs, LauncherMotion.searchEnterMs)
         assertEquals(V2Motion.surfaceExitMs, LauncherMotion.searchExitMs)
