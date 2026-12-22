@@ -40,6 +40,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
@@ -63,9 +64,12 @@ import com.vijayabaskar.nlauncher.ui.components.rememberV2SheetState
 import com.vijayabaskar.nlauncher.ui.components.rememberV2StateFraction
 import kotlin.math.roundToInt
 
-/** Names a whole clickable surface as one accessibility node, with its action and role restated. */
+/**
+ * Names a whole clickable surface as one accessibility node, with its action and role restated. It
+ * stays a node of its own inside a row that is read as one.
+ */
 internal fun Modifier.settingsNamedClickable(label: String, role: Role = Role.Button, onClick: () -> Unit): Modifier =
-    clearAndSetSemantics {
+    semantics(mergeDescendants = true) {}.clearAndSetSemantics {
         contentDescription = label
         this.role = role
         onClick {

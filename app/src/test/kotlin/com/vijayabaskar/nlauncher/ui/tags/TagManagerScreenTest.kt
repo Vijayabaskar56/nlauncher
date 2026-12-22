@@ -297,12 +297,15 @@ class TagManagerScreenTest {
         assertEquals(listOf(TagEntry("Home")), settings.value.tagList)
     }
 
-    /** How far [leaving] is from its place at 48 ms and again two frames on, with [midway] run between, once [move] is made. */
-    private fun leavingOffsets(leaving: String, move: () -> Unit, midway: () -> Unit = {}): List<Float> {
+    /**
+     * How far [leaving] is from its place [afterMs] after [move] is made and again two frames on, with
+     * [midway] run between.
+     */
+    private fun leavingOffsets(leaving: String, move: () -> Unit, midway: () -> Unit = {}, afterMs: Long = 48): List<Float> {
         val rest = topOf(leaving).value
         rule.mainClock.autoAdvance = false
         move()
-        rule.mainClock.advanceTimeBy(48)
+        rule.mainClock.advanceTimeBy(afterMs)
         val before = topOf(leaving).value - rest
         midway()
         repeat(2) { rule.mainClock.advanceTimeByFrame() }
@@ -342,7 +345,16 @@ class TagManagerScreenTest {
         rule.waitForIdle()
         holdEdits = true
 
-        val stored = leavingOffsets("Item chat", move = { rule.onNodeWithText("Delete").performClick() }, midway = ::answerEdits)
+        val stored = leavingOffsets(
+            "Item chat",
+            move = {
+                rule.onNodeWithText("Delete").performClick()
+                // The dialog leaves first; the delete, and the move with it, starts in the frame it is gone.
+                rule.mainClock.advanceTimeUntil { rule.onAllNodesWithText("Delete Work?").fetchSemanticsNodes().isEmpty() }
+            },
+            midway = ::answerEdits,
+            afterMs = 32,
+        )
 
         assertSameMotion(plain, stored)
         assertEquals(listOf(TagEntry("Home")), settings.value.tagList)
