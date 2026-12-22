@@ -45,6 +45,8 @@ async function addPage(screen: Screen): Promise<void> {
   await expect(screen.getByLabel('Page 2 of 2')).toBeVisible();
   await screen.swipe({ from: { x: '20%', y: '40%' }, to: { x: '80%', y: '40%' }, duration: 250 });
   await expect(screen.getByLabel('Page 1 of 2')).toBeVisible();
+  // The indicator turns before the fling ends, and a running fling eats the next touch.
+  await new Promise((resolve) => setTimeout(resolve, 300));
 }
 
 test('the launcher opens on Home with no search field or keyboard', async ({ app, device, screen }) => {
