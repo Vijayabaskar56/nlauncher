@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -31,6 +32,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.settings.HomeFolder
@@ -57,7 +59,7 @@ import org.robolectric.shadows.ShadowSystemClock
 import java.time.Duration
 import kotlin.math.abs
 
-/** Picking up, moving and dropping real items on the whole Home screen, with a real finger. */
+/** Picking up, moving, dropping and removing real items on the whole Home screen, with a real finger. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp-mdpi")
@@ -82,6 +84,9 @@ class HomeDragTest {
     private var changes = 0
     private val haptics = mutableListOf<HapticFeedbackType>()
     private val launched = mutableListOf<String>()
+
+    /** Every widget id given back to the system, and whether Home still kept the widget then. */
+    private val freed = mutableListOf<Pair<Int, Boolean>>()
 
     private fun app(label: String): InstalledApp = InstalledApp(
         component = ComponentName("com.example." + label.lowercase(), "com.example." + label.lowercase() + ".Main"),
@@ -164,7 +169,7 @@ class HomeDragTest {
                             loadSystemFlags = { null },
                             onAddWidget = {},
                             onOpenSettings = {},
-                            onDeleteWidget = {},
+                            onDeleteWidget = { id -> freed += id to home.widgets.any { placed -> placed.appWidgetId == id } },
                         )
                     }
                 }
@@ -737,6 +742,163 @@ class HomeDragTest {
         rule.onNodeWithContentDescription("Page 2 of 2").assertExists()
         assertEquals(before + 1, count(HapticFeedbackType.GestureThresholdActivate))
         release()
+    }
+
+    /** Opens [name]'s popup with a still long press and picks [action], leaving the removal at its first frame. */
+    private fun removeFromPopup(name: String, action: String = "Remove") {
+        // Near the corner: the middle of a widget is its own content's to press.
+        press(boundsOf(name).topLeft + Offset(20f, 20f))
+        step(700)
+        release()
+        step(600)
+        haptics.clear()
+        rule.onNodeWithText(action).performClick()
+        frame()
+    }
+
+    private fun tapUndo() {
+        rule.onNodeWithText("Undo").performSemanticsAction(SemanticsActions.OnClick)
+    }
+
+    private fun onHome(app: InstalledApp): Boolean = home.tiles.orEmpty().any { placed -> placed.appId == app.id }
+
+    @Test
+    fun aRemovedTileShrinksAwayWithUndoAlreadyOffered() {
+        showHome()
+        val rest = boundsOf("Chrome")
+        removeFromPopup("Chrome")
+        rule.onNodeWithText("Removed Chrome").assertExists()
+        step(48)
+        val midway = boundsOf("Chrome").width / rest.width
+        assertTrue("shrinking, was $midway", midway < 0.95f && midway > V2Motion.dragVanishScale)
+        assertEquals("nothing is written before it has gone", 0, changes)
+        step(120)
+        assertEquals(1, changes)
+        assertTrue(!onHome(chrome))
+        step(1000)
+        rule.onNodeWithContentDescription("Chrome").assertDoesNotExist()
+        rule.onNodeWithText("Undo").assertExists()
+        step(4000)
+        rule.onNodeWithText("Undo").assertDoesNotExist()
+    }
+
+    @Test
+    fun undoDuringTheShrinkWritesNothingAndSpringsBackFromThere() {
+        showHome()
+        val before = home
+        val rest = boundsOf("Chrome")
+        removeFromPopup("Chrome")
+        step(48)
+        val caught = boundsOf("Chrome").width
+        tapUndo()
+        frame()
+        val next = boundsOf("Chrome").width
+        assertTrue("from its size now, not from the start: $caught then $next", next > caught - 1f && next < rest.width - 1f)
+        assertEquals(1, count(HapticFeedbackType.Confirm))
+        step(1500)
+        assertEquals(rest, boundsOf("Chrome"))
+        assertEquals(0, changes)
+        assertEquals(before, home)
+    }
+
+    @Test
+    fun undoPopsTheItemBackInItsPlace() {
+        showHome()
+        val before = home
+        val rest = boundsOf("Chrome")
+        removeFromPopup("Chrome")
+        step(1000)
+        tapUndo()
+        frame()
+        val first = boundsOf("Chrome")
+        assertTrue("starts small, was ${first.width}", first.width < rest.width * 0.85f)
+        assertEquals("in its own place", rest.center.x, first.center.x, 1f)
+        assertEquals("it landed", 1, count(HapticFeedbackType.Confirm))
+        step(1500)
+        assertEquals(rest, boundsOf("Chrome"))
+        assertEquals(before.tiles.orEmpty().toSet(), home.tiles.orEmpty().toSet())
+    }
+
+    @Test
+    fun aSecondRemovalFinishesTheFirstBeforeItsWidgetIdIsFreed() {
+        showHome()
+        removeFromPopup("Widget")
+        step(1000)
+        assertEquals("Undo can still bring it back", emptyList<Pair<Int, Boolean>>(), freed)
+        removeFromPopup("Chrome")
+        assertEquals("freed once, and only after Home let go of it", listOf(7 to false), freed)
+        step(48)
+        tapUndo()
+        step(1500)
+        assertTrue("Undo is for the last one", onHome(chrome))
+        assertEquals(emptyList<PlacedWidget>(), home.widgets)
+    }
+
+    @Test
+    fun leavingHomeMidShrinkStillRemovesTheItemAndFreesItsId() {
+        showHome()
+        removeFromPopup("Widget")
+        step(48)
+        assertEquals(0, changes)
+        shown = false
+        step(200)
+        assertEquals(1, changes)
+        assertEquals(emptyList<PlacedWidget>(), home.widgets)
+        assertEquals(listOf(7 to false), freed)
+    }
+
+    @Test
+    fun undoWithNoRoomLeftSaysSo() {
+        showHome()
+        removeFromPopup("Chrome")
+        step(1000)
+        // Something else took every cell meanwhile.
+        home = home.copy(
+            pageCount = HomeSettings.MAX_PAGES,
+            tiles = emptyList(),
+            widgets = List(HomeSettings.MAX_PAGES) { page ->
+                home.widgets.first().copy(appWidgetId = 100 + page, page = page, x = 0, y = 0, spanX = 4, spanY = 5)
+            },
+        )
+        val full = home
+        step(100)
+        tapUndo()
+        step(400)
+        rule.onNodeWithText("No room on Home").assertExists()
+        rule.onNodeWithText("Undo").assertDoesNotExist()
+        assertEquals(1, count(HapticFeedbackType.Reject))
+        assertEquals(full, home)
+        step(4000)
+        rule.onNodeWithText("No room on Home").assertDoesNotExist()
+    }
+
+    @Test
+    fun withAnimationsOffARemovalAndItsUndoAreInstant() {
+        turnAnimationsOff()
+        showHome()
+        val rest = boundsOf("Chrome")
+        removeFromPopup("Chrome")
+        assertEquals(1, changes)
+        rule.onNodeWithContentDescription("Chrome").assertDoesNotExist()
+        tapUndo()
+        frame()
+        frame()
+        assertEquals(rest, boundsOf("Chrome"))
+        rule.onNodeWithText("Undo").assertDoesNotExist()
+    }
+
+    @Test
+    fun aMemberTakenOutOfItsFolderShrinksAwayToo() {
+        showOpenFolder()
+        val rest = boundsOf("Mail")
+        removeFromPopup("Mail", action = "Remove from folder")
+        step(48)
+        val midway = boundsOf("Mail").width / rest.width
+        assertTrue("shrinking, was $midway", midway < 0.95f && midway > V2Motion.dragVanishScale)
+        assertEquals(0, changes)
+        step(200)
+        assertEquals(1, changes)
+        rule.onNodeWithContentDescription("Mail").assertDoesNotExist()
     }
 
     @Test

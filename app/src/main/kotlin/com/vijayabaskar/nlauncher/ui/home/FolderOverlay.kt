@@ -118,6 +118,7 @@ internal fun FolderCard(
     onMemberDragCancel: () -> Unit,
     onCardBounds: (Rect?) -> Unit,
     dragState: HomeDragState,
+    itemMotions: HomeItemMotions? = null,
     memberActionsFor: (HomeTile, HomeItemKey) -> HomeTileActions = { _, _ -> HomeTileActions() },
     modifier: Modifier = Modifier,
     motionProgress: () -> Float = { 1f },
@@ -390,6 +391,7 @@ internal fun FolderCard(
                                                 onLaunch = onLaunch,
                                                 gestureHandlers = memberGestureHandlers,
                                                 dragState = dragState,
+                                                modifier = Modifier.itemMotion(itemMotions, HomeItemKey.App(app.id)),
                                             )
                                         }
                                     }
@@ -439,6 +441,7 @@ private fun FolderMemberTile(
     onLaunch: (InstalledApp) -> Unit,
     gestureHandlers: HomeTileGestureHandlers,
     dragState: HomeDragState,
+    modifier: Modifier = Modifier,
 ) {
     val tile = remember(app.id) {
         HomeTile(
@@ -459,6 +462,7 @@ private fun FolderMemberTile(
         onLaunch = onLaunch,
         onOpenFolder = {},
         gestureHandlers = gestureHandlers,
+        modifier = modifier,
         onCard = true,
         dragState = dragState,
     )

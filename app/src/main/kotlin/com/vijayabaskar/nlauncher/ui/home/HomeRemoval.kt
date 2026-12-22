@@ -1,9 +1,9 @@
 package com.vijayabaskar.nlauncher.ui.home
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.homegrid.HomeGrid
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
+import com.vijayabaskar.nlauncher.homegrid.tileKey
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
@@ -45,8 +46,12 @@ import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.glass
-import com.vijayabaskar.nlauncher.ui.selectionIndication
+import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
+import com.vijayabaskar.nlauncher.ui.components.v2PressScale
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** How long the Undo pill stays after a removal. */
@@ -79,30 +84,41 @@ internal fun undoOutcome(latest: HomeSettings, pending: PendingUndo): UndoOutcom
     return if (restored == latest) UndoOutcome.NoRoom else UndoOutcome.Restore
 }
 
-/** How small a removed item shrinks to while it fades out. */
-private const val RemovedScale = 0.6f
-
-/** What a removal took off Home, kept for Undo until the window closes. */
+/**
+ * A removal the pill can still undo. The pill shows while the item is on its way out, so the write
+ * may not have been made yet; Undo then only has to cancel it.
+ */
 internal class PendingUndo(
     val label: String,
     val tile: HomeTile?,
     val widget: PlacedWidget?,
     val sequence: Int,
-)
+) {
+    enum class Stage { Leaving, Written, Undone }
+
+    var stage = Stage.Leaving
+
+    val key: HomeItemKey? = tile?.let(::tileKey) ?: widget?.let { placed -> HomeItemKey.Widget(placed.appWidgetId) }
+}
 
 /** The size a new folder pops up from, over the plate that announced it. */
 internal const val NewFolderScale = 0.9f
 
+/** How long an item that has left stays hidden, for the write that takes it off Home to land. */
+private const val WriteGraceMs = 600L
+
 /**
- * Items coming to or leaving Home. One that leaves springs smaller and fades before the grid drops
- * it; the grid is fixed, so nothing reflows into the freed cell. One that is [expected] pops up once
- * the write that adds it has reached Home. Values are read only in graphics layers.
+ * Items coming to or leaving Home. One that leaves shrinks and fades before the grid drops it; the
+ * grid is fixed, so nothing reflows into the freed cell. One that is [expected] pops up once the
+ * write that adds it has reached Home. Values are read only in graphics layers, and no item stays
+ * hidden: every motion ends by handing the item back at full size.
  */
 @Stable
 internal class HomeItemMotions {
     private class Motion(scale: Float, alpha: Float) {
         val scale = Animatable(scale)
         val alpha = Animatable(alpha)
+        var leaving = false
     }
 
     private val motions = mutableStateMapOf<HomeItemKey, Motion>()
@@ -111,43 +127,73 @@ internal class HomeItemMotions {
     var expected by mutableStateOf<HomeItemKey?>(null)
         private set
 
-    operator fun contains(key: HomeItemKey): Boolean = key in motions
+    fun isLeaving(key: HomeItemKey): Boolean = motions[key]?.leaving == true
 
     fun scale(key: HomeItemKey): Float = motions[key]?.scale?.value ?: 1f
 
     fun alpha(key: HomeItemKey): Float = motions[key]?.alpha?.value ?: 1f
 
-    suspend fun leave(key: HomeItemKey) {
-        val motion = Motion(scale = 1f, alpha = 1f)
+    /**
+     * Shrinks [key] away from wherever it is now, or hides it at once when not [animated], as when
+     * its lifted copy went instead. [onGone] writes the removal: at once when nothing animates, and
+     * even if [scope] ends half way.
+     */
+    fun leave(key: HomeItemKey, scope: CoroutineScope, animated: Boolean, onGone: () -> Unit) {
+        val motion = if (animated) Motion(scale(key), alpha(key)) else Motion(V2Motion.dragVanishScale, alpha = 0f)
+        motion.leaving = true
         motions[key] = motion
-        try {
-            coroutineScope {
-                val spec = spring<Float>(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow)
-                launch { motion.scale.animateTo(RemovedScale, spec) }
-                launch { motion.alpha.animateTo(0f, spec) }
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                if (animated) {
+                    coroutineScope {
+                        val spec = tween<Float>(V2Motion.dragVanishMs, easing = V2Motion.dragVanishEasing)
+                        launch { motion.scale.animateTo(V2Motion.dragVanishScale, spec) }
+                        launch { motion.alpha.animateTo(0f, spec) }
+                    }
+                }
+            } finally {
+                onGone()
             }
-        } finally {
-            motions.remove(key)
+            delay(WriteGraceMs)
+            release(key, motion)
         }
     }
 
-    /** Call before the write that adds [key]; an item that never comes leaves nothing behind on screen. */
-    fun expect(key: HomeItemKey, fromScale: Float) {
+    /** Announces an item before the write that adds it: a new folder, already whole, a little small. */
+    fun expect(key: HomeItemKey, fromScale: Float) = expect(key, Motion(fromScale, alpha = 1f))
+
+    /** Announces a removed item that comes back, from where its way out had got to. */
+    fun expectBack(key: HomeItemKey) = expect(
+        key,
+        if (isLeaving(key)) Motion(scale(key), alpha(key)) else Motion(V2Motion.dragVanishScale, alpha = 0f),
+    )
+
+    private fun expect(key: HomeItemKey, motion: Motion) {
         expected?.let(motions::remove)
-        motions[key] = Motion(scale = fromScale, alpha = 1f)
+        motions[key] = motion
         expected = key
     }
 
     /** Plays the arrival of the [expected] item, now that Home shows it. */
-    suspend fun arrive() {
+    suspend fun arrive(animated: Boolean) {
         val key = expected ?: return
         expected = null
         val motion = motions[key] ?: return
         try {
-            motion.scale.animateTo(1f, V2Motion.menuScaleSpring)
+            if (animated) {
+                coroutineScope {
+                    launch { motion.scale.animateTo(1f, V2Motion.menuScaleSpring) }
+                    launch { motion.alpha.animateTo(1f, tween(V2Motion.menuFadeInMs, easing = V2Motion.EaseOut)) }
+                }
+            }
         } finally {
-            if (motions[key] === motion) motions.remove(key)
+            release(key, motion)
         }
+    }
+
+    /** Ends [motion] unless a newer one has taken [key] over. */
+    private fun release(key: HomeItemKey, motion: Motion) {
+        if (motions[key] === motion) motions.remove(key)
     }
 }
 
@@ -177,6 +223,7 @@ internal fun HomeMessagePill(
 ) {
     val colors = LauncherTheme.colors
     val shape = LauncherTheme.shapes.pill
+    val disabled = rememberAnimationsDisabled()
     // A plain holder, not state: it only follows [message], whose change recomposes this anyway.
     val last = remember { LastMessage() }
     if (message != null) {
@@ -186,10 +233,18 @@ internal fun HomeMessagePill(
     val action = last.action
     AnimatedVisibility(
         visible = message != null,
-        enter = fadeIn(tween(V2Motion.menuEnterMs, easing = V2Motion.menuEasing)) +
-            slideInVertically(tween(V2Motion.menuEnterMs, easing = V2Motion.menuEasing)) { height -> height / 4 },
-        exit = fadeOut(tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing)) +
-            slideOutVertically(tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing)) { height -> height / 4 },
+        enter = if (disabled) {
+            EnterTransition.None
+        } else {
+            fadeIn(tween(V2Motion.menuEnterMs, easing = V2Motion.menuEasing)) +
+                slideInVertically(tween(V2Motion.menuEnterMs, easing = V2Motion.menuEasing)) { height -> height / 4 }
+        },
+        exit = if (disabled) {
+            ExitTransition.None
+        } else {
+            fadeOut(tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing)) +
+                slideOutVertically(tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing)) { height -> height / 4 }
+        },
         modifier = modifier,
     ) {
         Row(
@@ -216,10 +271,11 @@ internal fun HomeMessagePill(
                 Box(
                     modifier = Modifier
                         .heightIn(min = V2Spacing.touchTarget)
+                        .v2PressScale()
                         .clip(shape)
                         .clickable(
                             interactionSource = null,
-                            indication = selectionIndication(),
+                            indication = null,
                             role = Role.Button,
                             onClick = onAction,
                         )

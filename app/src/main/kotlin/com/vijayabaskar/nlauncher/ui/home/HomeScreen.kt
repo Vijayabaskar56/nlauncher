@@ -281,8 +281,10 @@ fun HomeScreen(
     val itemMotions = remember { HomeItemMotions() }
     LaunchedEffect(home, itemMotions.expected) {
         // In the screen's scope: the next change to Home must not cut the arrival short.
-        if (itemMotions.expected?.let(home::holds) == true) scope.launch { itemMotions.arrive() }
+        if (itemMotions.expected?.let(home::holds) == true) scope.launch { itemMotions.arrive(!animationsDisabled) }
     }
+    val ownNotices = remember { HomeNotices() }
+    val shownNotices = notices ?: ownNotices
     var pendingUndo by remember { mutableStateOf<PendingUndo?>(null) }
     val undoSequence = remember { intArrayOf(0) }
     val latestHome by rememberUpdatedState(home)
@@ -296,19 +298,32 @@ fun HomeScreen(
     val currentOnHomeChange by rememberUpdatedState(onHomeChange)
     val currentOnDeleteWidget by rememberUpdatedState(onDeleteWidget)
     val folderDefaultLabel = stringResource(R.string.home_folder_default)
+
+    /** Takes the removed item out of the stored layout, once, unless Undo got there first. */
+    fun writeRemoval(removal: PendingUndo) {
+        val key = removal.key
+        if (key == null || removal.stage != PendingUndo.Stage.Leaving) return
+        removal.stage = PendingUndo.Stage.Written
+        currentOnHomeChange { current -> HomeGrid.removing(current, key) }
+    }
+
+    /**
+     * Closes the Undo window. The item may still be shrinking, so its removal is written first: a
+     * widget's id is freed only once Home no longer keeps the widget and Undo cannot bring it back.
+     */
+    fun flushUndo() {
+        val pending = pendingUndo ?: return
+        pendingUndo = null
+        writeRemoval(pending)
+        pending.widget?.let { widget -> currentOnDeleteWidget(widget.appWidgetId) }
+    }
     LaunchedEffect(pendingUndo?.sequence) {
         val sequence = pendingUndo?.sequence ?: return@LaunchedEffect
         delay(UndoWindowMs)
-        if (pendingUndo?.sequence == sequence) {
-            val widget = pendingUndo?.widget
-            pendingUndo = null
-            widget?.let { placed -> currentOnDeleteWidget(placed.appWidgetId) }
-        }
+        if (pendingUndo?.sequence == sequence) flushUndo()
     }
     DisposableEffect(Unit) {
-        onDispose {
-            pendingUndo?.widget?.let { placed -> currentOnDeleteWidget(placed.appWidgetId) }
-        }
+        onDispose { flushUndo() }
     }
     // Read from gesture callbacks, so they see the live state without restarting their detectors.
     val interaction: () -> HomeInteraction = {
@@ -515,8 +530,7 @@ fun HomeScreen(
         tileMenuVisible = false
         overflowOpen = false
         overflowAnchor = null
-        pendingUndo?.widget?.let { placed -> currentOnDeleteWidget(placed.appWidgetId) }
-        pendingUndo = null
+        flushUndo()
         if (currentResetToFirstPage) {
             folderCloseInstantly = true
             requestPageScroll(0)
@@ -571,34 +585,21 @@ fun HomeScreen(
         is HomeItemKey.Widget -> widgetLabel(key.appWidgetId)
     }
 
-    /** Frees the widget id a closed Undo window was holding back. */
-    fun flushUndo() {
-        val pending = pendingUndo ?: return
-        pendingUndo = null
-        pending.widget?.let { widget -> currentOnDeleteWidget(widget.appWidgetId) }
-    }
-
-    fun commitRemoval(key: HomeItemKey) {
-        val before = latestHome
-        val tile = before.tiles.orEmpty().firstOrNull { tile -> tileKey(tile) == key }
-        val widget = (key as? HomeItemKey.Widget)?.let { widgetKey ->
-            before.widgets.firstOrNull { placed -> placed.appWidgetId == widgetKey.appWidgetId }
-        }
-        val label = labelFor(key)
-        flushUndo()
-        // Reconciling must not free the id while Undo can still bring the widget back.
-        widget?.let { placed -> widgetHost?.hold(placed.appWidgetId) }
-        currentOnHomeChange { current -> HomeGrid.removing(current, key) }
-        // A removed widget keeps its id until Undo can no longer bring it back.
-        pendingUndo = PendingUndo(label = label, tile = tile, widget = widget, sequence = ++undoSequence[0])
-    }
-
     fun undoRemoval() {
         val pending = pendingUndo ?: return
+        val key = pending.key ?: return
         pendingUndo = null
         if (undoOutcome(latestHome, pending) == UndoOutcome.NoRoom) {
             haptics.performHapticFeedback(HapticFeedbackType.Reject)
+            shownNotices.show(resources.getString(R.string.action_add_to_home_no_room))
             pending.widget?.let { widget -> currentOnDeleteWidget(widget.appWidgetId) }
+            return
+        }
+        haptics.performV2Haptic(V2HapticType.Drop)
+        // A new built-in widget may have taken this one's id meanwhile: that one stays as it is.
+        if (itemMotions.isLeaving(key) || !latestHome.holds(key)) itemMotions.expectBack(key)
+        if (pending.stage == PendingUndo.Stage.Leaving) {
+            pending.stage = PendingUndo.Stage.Undone
             return
         }
         currentOnHomeChange { current ->
@@ -611,27 +612,27 @@ fun HomeScreen(
     }
 
     /**
-     * Takes [key] off Home. From a badge or menu the item springs smaller and fades first; a drop
-     * on the Remove target commits at once, since its replica already vanished into the target.
+     * Takes [key] off Home and offers Undo at once. From a badge or menu the item shrinks and fades
+     * first; dropped on the Remove target its lifted copy does that, so the write is made at once.
      */
     fun removeKey(key: HomeItemKey, animate: Boolean = true) {
-        if (key in itemMotions) return
-        val predicted = HomeGrid.removing(home, key)
-        if (predicted == home) {
+        if (itemMotions.isLeaving(key)) return
+        val before = latestHome
+        if (!before.holds(key)) {
             haptics.performHapticFeedback(HapticFeedbackType.Reject)
             return
         }
-        if (!animate || animationsDisabled) {
-            commitRemoval(key)
-            return
-        }
-        scope.launch {
-            try {
-                itemMotions.leave(key)
-            } finally {
-                commitRemoval(key)
-            }
-        }
+        flushUndo()
+        val removal = PendingUndo(
+            label = labelFor(key),
+            tile = before.tiles.orEmpty().firstOrNull { tile -> tileKey(tile) == key },
+            widget = before.widgets.firstOrNull { placed -> HomeItemKey.Widget(placed.appWidgetId) == key },
+            sequence = ++undoSequence[0],
+        )
+        // Reconciling must not free the id while Undo can still bring the widget back.
+        removal.widget?.let { placed -> widgetHost?.hold(placed.appWidgetId) }
+        pendingUndo = removal
+        itemMotions.leave(key, scope, animated = animate && !animationsDisabled) { writeRemoval(removal) }
     }
 
     fun performBarAction(key: HomeItemKey, action: DragBarAction) {
@@ -678,12 +679,16 @@ fun HomeScreen(
         )
     }
 
-    fun removeFromFolder(folderId: String, appId: String) {
-        val predicted = HomeGrid.removingFromFolder(home, folderId, appId)
-        if (predicted == home) {
+    /** Takes a member out of its folder and off Home, with the motion every removal has. */
+    fun removeFromFolder(folderId: String, appId: String, animate: Boolean = true) {
+        val key = HomeItemKey.App(appId)
+        if (itemMotions.isLeaving(key)) return
+        if (HomeGrid.removingFromFolder(home, folderId, appId) == home) {
             haptics.performHapticFeedback(HapticFeedbackType.Reject)
-        } else {
-            onHomeChange { current -> HomeGrid.removingFromFolder(current, folderId, appId) }
+            return
+        }
+        itemMotions.leave(key, scope, animated = animate && !animationsDisabled) {
+            currentOnHomeChange { current -> HomeGrid.removingFromFolder(current, folderId, appId) }
         }
     }
 
@@ -747,7 +752,7 @@ fun HomeScreen(
      */
     fun commitDrop(dropped: DragReplica, target: DropTarget, joins: HomeItemKey?) {
         val newFolderId = UUID.randomUUID().toString()
-        if (joins is HomeItemKey.App && dropped.fromFolderId == null && !animationsDisabled) {
+        if (joins is HomeItemKey.App && dropped.fromFolderId == null) {
             itemMotions.expect(HomeItemKey.Folder(newFolderId), fromScale = NewFolderScale)
         }
         onHomeChange { current -> homeAfterDrop(current, dropped.key, dropped.fromFolderId, target, newFolderId) }
@@ -756,7 +761,7 @@ fun HomeScreen(
     fun performDropBarAction(dropped: DragReplica, action: DragBarAction) {
         val appId = (dropped.key as? HomeItemKey.App)?.appId
         if (action == DragBarAction.Remove && dropped.fromFolderId != null && appId != null) {
-            removeFromFolder(dropped.fromFolderId, appId)
+            removeFromFolder(dropped.fromFolderId, appId, animate = false)
         } else {
             performBarAction(dropped.key, action)
         }
@@ -1426,6 +1431,7 @@ fun HomeScreen(
                             onMemberDragEnd = finishDrag,
                             onMemberDragCancel = { cancelDrag() },
                             dragState = dragState,
+                            itemMotions = itemMotions,
                             onCardBounds = { bounds -> folderBounds.value = bounds },
                             memberActionsFor = { _, key -> actionsForFolderMember(renderedFolder.id, key) },
                             motionProgress = { folderMotion.fraction },
@@ -1507,11 +1513,11 @@ fun HomeScreen(
                 val undoMessage = pendingUndo?.takeUnless { dragState.isDragging }?.let { pending ->
                     stringResource(R.string.home_removed, pending.label)
                 }
-                val notice = notices?.current
+                val notice = shownNotices.current
                 if (notice != null) {
                     LaunchedEffect(notice) {
                         delay(HomeNoticeMs)
-                        notices.expire(notice)
+                        shownNotices.expire(notice)
                     }
                 }
                 // One slot: Undo, which can still be acted on, wins over a notice.
