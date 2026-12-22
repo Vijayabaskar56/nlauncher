@@ -881,6 +881,7 @@ private fun Modifier.v2ReserveLabelWidth(label: String, widest: TextStyle, layou
  *
  * With [onRemove] it ends in an X that is a 48 dp button of its own, read as [removeDescription]
  * ("Remove" and the label, unless you say otherwise). [leading] draws in `LocalContentColor`.
+ * [isCheckbox] is for a set where any number can be on: a screen reader then says "checked".
  */
 @Composable
 fun V2Chip(
@@ -892,6 +893,7 @@ fun V2Chip(
     enabled: Boolean = true,
     onRemove: (() -> Unit)? = null,
     removeDescription: String? = null,
+    isCheckbox: Boolean = false,
 ) {
     val colors = LauncherTheme.colors
     val shapes = LauncherTheme.shapes
@@ -961,7 +963,16 @@ fun V2Chip(
     val isPressable = onClick != null || onRemove != null
     var outer = modifier
     if (isPressable) outer = outer.heightIn(min = V2Spacing.touchTarget).v2PressScale(enabled = enabled)
-    if (onClick != null) {
+    if (onClick != null && isCheckbox) {
+        outer = outer.toggleable(
+            value = selected,
+            interactionSource = null,
+            indication = V2FocusRing(ChipRingShape),
+            enabled = enabled,
+            role = Role.Checkbox,
+            onValueChange = { onClick() },
+        )
+    } else if (onClick != null) {
         outer = outer.selectable(
             selected = selected,
             interactionSource = null,

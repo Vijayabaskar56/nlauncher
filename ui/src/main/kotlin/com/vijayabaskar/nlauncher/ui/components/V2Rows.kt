@@ -34,7 +34,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -231,25 +230,6 @@ private fun ResultSecondLine(kind: String?, subtitle: String?) {
 
 /** What sits at the end of a settings row. */
 enum class V2SettingsTrailing { None, Chevron, Switch, Value, ValueOnly }
-
-/**
- * Kept so callers still compile, and does nothing: a page's contents no longer stagger inside it.
- * It goes when the last caller does, with [LocalV2ListEnterGroup], [rememberV2ListEnterIndex] and
- * [v2SettingsEnter].
- */
-@Stable
-class V2ListEnterGroup
-
-/** Nothing reads it; see [V2ListEnterGroup]. */
-val LocalV2ListEnterGroup = staticCompositionLocalOf<V2ListEnterGroup?> { null }
-
-/** Always -1; see [V2ListEnterGroup]. */
-@Composable
-fun rememberV2ListEnterIndex(): Int = -1
-
-/** Returns the modifier unchanged; see [V2ListEnterGroup]. */
-@Composable
-fun Modifier.v2SettingsEnter(@Suppress("UNUSED_PARAMETER") index: Int): Modifier = this
 
 /**
  * Draws a disabled component's glyph, title or control at [V2Spacing.disabledAlpha], fading with

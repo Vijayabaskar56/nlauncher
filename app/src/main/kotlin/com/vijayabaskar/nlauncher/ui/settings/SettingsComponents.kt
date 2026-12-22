@@ -3,8 +3,6 @@ package com.vijayabaskar.nlauncher.ui.settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.VisibilityThreshold
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -41,7 +39,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
@@ -312,13 +309,13 @@ internal fun ColumnScope.DependentRows(visible: Boolean, content: @Composable Co
         enter = if (animationsDisabled) {
             EnterTransition.None
         } else {
-            expandVertically(DependentRowsSpring) +
+            expandVertically(V2Motion.contentSizeSpring) +
                 fadeIn(tween(V2Motion.contentFadeInMs, easing = V2Motion.smallStateEasing))
         },
         exit = if (animationsDisabled) {
             ExitTransition.None
         } else {
-            shrinkVertically(DependentRowsSpring) +
+            shrinkVertically(V2Motion.contentSizeSpring) +
                 fadeOut(tween(V2Motion.removeMs, easing = V2Motion.smallStateEasing))
         },
         label = "dependentRows",
@@ -326,13 +323,6 @@ internal fun ColumnScope.DependentRows(visible: Boolean, content: @Composable Co
         Column(content = content)
     }
 }
-
-/** The kit's content slide, for a size instead of an offset. */
-private val DependentRowsSpring = spring(
-    dampingRatio = V2Motion.contentSlideSpring.dampingRatio,
-    stiffness = V2Motion.contentSlideSpring.stiffness,
-    visibilityThreshold = IntSize.VisibilityThreshold,
-)
 
 /** Lets a dialog's own buttons close it the way Back does. */
 @Stable
@@ -469,10 +459,4 @@ internal fun SettingsPickerSheet(title: String, choices: List<SettingsChoice>, o
             }
         }
     }
-}
-
-/** Groups radio rows so accessibility services announce them as one set of choices. */
-@Composable
-internal fun RadioGroup(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier = modifier.selectableGroup(), content = content)
 }

@@ -336,6 +336,7 @@ private fun DefaultFiltersCard(filtersOff: Set<String>, onChange: (Set<String>) 
                         label = stringResource(filterLabel(filter)),
                         selected = on,
                         leading = { V2Icon(FilterGlyphs.of(filter), V2Spacing.iconSmall, LocalContentColor.current) },
+                        isCheckbox = true,
                         onClick = {
                             val next = if (on) filtersOff + filter.token else filtersOff - filter.token
                             val leavesAKind = ResultFilter.entries.any { kind -> kind.token !in next }

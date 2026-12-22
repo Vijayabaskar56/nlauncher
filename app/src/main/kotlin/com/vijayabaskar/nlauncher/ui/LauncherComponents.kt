@@ -17,7 +17,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
@@ -35,7 +34,6 @@ import kotlin.math.abs
 
 /** The smallest size a tappable control may have, per the Android accessibility guidelines. */
 internal val MinTouchTarget = V2Spacing.touchTarget
-internal val SeparatorThickness = V2Spacing.hairline
 internal val GlyphSize = V2Spacing.leadingGlyph
 
 /**
@@ -143,9 +141,6 @@ internal fun rememberRailJumpState(): RailJumpState {
 /** How many rows away a rail jump may be and still scroll there smoothly instead of at once. */
 private const val RailNearbyItems = 12
 private const val RailLetterVisibleMs = 600L
-
-/** The kit's fill in a [color] of the caller's own, for the sheet buttons that have not moved to V2ActionButton. */
-internal fun FillIndication(color: Color): V2FillIndication = V2FillIndication(color)
 
 /** The kit's row press, spelled out. It is also what a `clickable` that names no indication draws. */
 internal fun selectionIndication(): V2FillIndication = V2FillIndication()

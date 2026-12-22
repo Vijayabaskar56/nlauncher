@@ -959,7 +959,6 @@ private fun Launcher(
         viewModel.openSettings(LauncherSettingsSection.Apps)
     }
     val tagsAction = V2OverflowAction(tagsLabel, V2Glyphs.Tag) { viewModel.openTags() }
-    val searchOverflowActions = listOf(settingsAction, allAppsAction, wallpaperAction, hiddenAppsAction, tagsAction)
     val allAppsOverflowActions = listOf(settingsAction, wallpaperAction, hiddenAppsAction, tagsAction)
 
     val scope = rememberCoroutineScope()

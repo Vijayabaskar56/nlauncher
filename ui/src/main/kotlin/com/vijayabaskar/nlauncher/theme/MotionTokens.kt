@@ -4,11 +4,12 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 
 /**
@@ -196,9 +197,6 @@ object V2Motion {
     /** Page indicator move: 150 ms, a small state change under 200 ms. */
     const val indicatorMs = 150
 
-    /** A-Z rail bubble enter: 180 ms, same tier as a menu popover. */
-    const val railBubbleEnterMs = menuEnterMs
-
     // Drag lift/settle. Lifting is press-like feedback (100–160 ms, ease-out) with a small scale
     // increase and a shadow/elevation so the held item sits above the page. Settling is fast and
     // no-bounce; the spring variants below are used when a finger can interrupt the motion.
@@ -274,8 +272,16 @@ object V2Motion {
     val contentSlideSpring: SpringSpec<IntOffset> =
         spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium, visibilityThreshold = IntOffset.VisibilityThreshold)
 
+    /** [contentSlideSpring] for a size: rows that open their space as a setting turns on. */
+    val contentSizeSpring: SpringSpec<IntSize> =
+        spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium, visibilityThreshold = IntSize.VisibilityThreshold)
+
     /** Lazy-list item placement (animateItem) spring: same gentle non-bouncy spec as [placementSpring]. */
     val itemPlacementSpring: SpringSpec<IntOffset> = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow)
+
+    /** [itemPlacementSpring] for a size: a list or a flow of chips closing round an item that leaves. */
+    val itemSizeSpring: SpringSpec<IntSize> =
+        spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntSize.VisibilityThreshold)
 
     // Staggered list appearance (choreograph/emil): fade + small translate, stagger 30–80 ms
     // between items, native direction from the top, total under ~300 ms. Cap the stagger so a
@@ -345,9 +351,6 @@ object V2Motion {
     const val removeListScale = 0.95f
 
     // The signature moments of docs/DESIGN.md, where a dot says that a value changed.
-    /** The clock's minute turning: a dot that goes out, 100 ms. */
-    const val clockDotOutMs = 100
-
     /** The clock's minute turning: a dot that lights, 160 ms. */
     const val clockDotInMs = 160
 

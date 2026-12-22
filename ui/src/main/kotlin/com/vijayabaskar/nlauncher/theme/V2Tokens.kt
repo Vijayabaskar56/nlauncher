@@ -48,30 +48,19 @@ object V2Spacing {
     val pageTopPadding = 8.dp
     val pageMargin = 12.dp
     val pageTitleInset = 8.dp
-    val pageTitleGap = 10.dp
-    val pageMainTitleGap = 14.dp
     val pageGroupGap = 14.dp
     val pageRowPadding = 18.dp
     val pageRowGap = 12.dp
-    val settingsDividerInset = 54.dp
     val pageGlyph = 22.dp
-    val backButton = 40.dp
-    val backGlyph = 20.dp
     val backTitleGap = 2.dp
     val accentSwatch = 32.dp
     val accentSwatchInner = 22.dp
-    val accentSwatchGap = 4.dp
-    val accentSwatchesWidth = 140.dp
-    val sliderWidth = 104.dp
-    val sliderValueWidth = 44.dp
     val fontTileHeight = 92.dp
     val fontTileGap = 12.dp
     val fontTilePaddingVertical = 14.dp
     val fontTilePaddingHorizontal = 18.dp
     val previewPhoneWidth = 84.dp
     val previewPhoneHeight = 150.dp
-    val previewPaddingVertical = 16.dp
-    val previewPaddingHorizontal = 20.dp
     val previewGap = 20.dp
     val pageTailMain = 99.dp
     val pageTailHome = 55.dp
@@ -110,8 +99,6 @@ object V2Spacing {
     val menuItemPaddingHorizontal = 18.dp
     val menuItemGap = 12.dp
     val menuItemNoteMaxWidth = 140.dp
-    val overflowMenuWidth = 300.dp
-    val overflowMenuGap = 6.dp
     val overflowMenuAnchorGap = 8.dp
     val overflowMenuMargin = 16.dp
 
@@ -126,7 +113,6 @@ object V2Spacing {
     val sectionPadding = 14.dp
     val sectionLabelGap = 8.dp
     val sectionMetaMaxWidth = 140.dp
-    val sectionPageEndPadding = 14.dp
     val sectionVerticalPadding = 4.dp
 
     // Sheet and dialog chrome.
@@ -226,7 +212,6 @@ object V2Spacing {
 
     /** Page rows by their content; one line is [settingsRowHeight]. */
     val rowHeightTwoLines = 71.dp
-    val rowHeightThreeLines = 90.dp
 
     /** A row led by a real app or person icon of [leadingPlate] size. */
     val rowHeightWithIcon = 60.dp
@@ -263,7 +248,6 @@ object V2Spacing {
     val pageDotSize = HomeMetrics.pageDotSize
     val pageActiveDotWidth = HomeMetrics.pageActiveDotWidth
     val pageDotGap = HomeMetrics.pageDotGap
-    val radioDot = 18.dp
     val radioDotInner = 6.dp
     val radioOutline = 1.5.dp
     val markSize = 18.dp
@@ -291,12 +275,9 @@ object V2Spacing {
     val actionGlyph = 16.dp
     val editGlyph = 15.dp
     val suggestedGap = 4.dp
-    val widgetPreviewWidth = 96.dp
-    val widgetPreviewHeight = 64.dp
     val sheetGridMaxHeight = 320.dp
     val chipAreaMaxHeight = 168.dp
     val iconBadge = 12.dp
-    val railNearThreshold = 600.dp
 }
 
 /** The exact light and dark values of every v2-* colour token. */

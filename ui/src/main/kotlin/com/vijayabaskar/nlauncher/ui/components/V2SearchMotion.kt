@@ -5,12 +5,10 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -73,37 +71,6 @@ fun rememberV2EnterOnce(): V2EnterOnce = remember { V2EnterOnce() }
 // ---------------------------------------------------------------------------------------------
 // Pop on change (keycap, Enter button)
 // ---------------------------------------------------------------------------------------------
-
-/**
- * Pops the element once when it first appears with a non-null [key] (null -> non-null), never on
- * every label change: keyboard-driven labels change on almost every keystroke, so they get no
- * per-key pop. The scale is read only in the graphics layer, and a disabled animation or a key
- * becoming null snaps straight to rest. Retargeting mid-pop continues from the current value.
- */
-@Composable
-fun Modifier.v2PopOnChange(
-    key: Any?,
-    enabled: Boolean = true,
-): Modifier {
-    val disabled = rememberAnimationsDisabled()
-    val active = enabled && !disabled
-    val present = key != null
-    val scale = remember { Animatable(1f) }
-    LaunchedEffect(present, active) {
-        if (!active || !present) {
-            scale.snapTo(1f)
-            return@LaunchedEffect
-        }
-        scale.animateTo(0.9f, tween(60, easing = V2Motion.smallStateEasing))
-        scale.animateTo(1f, V2Motion.pressReleaseSpring)
-    }
-    return graphicsLayer {
-        if (active && present) {
-            scaleX = scale.value
-            scaleY = scale.value
-        }
-    }
-}
 
 // ---------------------------------------------------------------------------------------------
 // Moving highlight plate
@@ -246,47 +213,9 @@ fun Modifier.v2AnswerSettle(enabled: Boolean = true): Modifier {
     }
 }
 
-/** Wraps content in a box that carries a moving highlight plate; used by tests and screens. */
-@Composable
-fun V2HighlightPlateBox(
-    state: V2HighlightState,
-    modifier: Modifier = Modifier,
-    cornerRadius: Dp = V2Radii.row,
-    content: @Composable () -> Unit,
-) {
-    Box(modifier = modifier.v2HighlightPlate(state, cornerRadius), content = { content() })
-}
-
 // ---------------------------------------------------------------------------------------------
 // Rise in (sheet content such as the tag editor)
 // ---------------------------------------------------------------------------------------------
-
-/**
- * Springs content up into place from [distance] below with a fast fade. Used for content that
- * replaces the inside of a sheet (the tag editor), so the switch reads as coming from below.
- */
-@Composable
-fun Modifier.v2RiseIn(
-    enabled: Boolean = true,
-    distance: Dp = 24.dp,
-    springSpec: SpringSpec<Float> = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMediumLow),
-): Modifier {
-    val disabled = rememberAnimationsDisabled()
-    val active = enabled && !disabled
-    val progress = remember { Animatable(if (active) 0f else 1f) }
-    LaunchedEffect(Unit) {
-        if (!active) {
-            progress.snapTo(1f)
-            return@LaunchedEffect
-        }
-        progress.animateTo(1f, springSpec)
-    }
-    return graphicsLayer {
-        val p = if (active) progress.value else 1f
-        alpha = p.coerceIn(0f, 1f)
-        translationY = (1f - p) * distance.toPx()
-    }
-}
 
 // ---------------------------------------------------------------------------------------------
 // Re-rank placement (non-lazy results column)

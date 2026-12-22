@@ -214,40 +214,6 @@ fun V2GestureBar(modifier: Modifier = Modifier) {
     }
 }
 
-@Composable
-private fun V2AccentSwatch(color: Color, selected: Boolean) {
-    val colors = LauncherTheme.colors
-    val shape = LauncherTheme.shapes.pill
-    val selection = rememberV2StateFraction(selected)
-    val density = LocalDensity.current
-    val hairlinePx = with(density) { V2Spacing.hairline.toPx() }
-    val outlinePx = with(density) { V2Spacing.radioOutline.toPx() }
-    Box(
-        modifier = Modifier
-            .size(V2Spacing.accentSwatch)
-            .clip(shape)
-            .drawBehind {
-                val progress = selection.value
-                if (progress > 0f) {
-                    val strokeWidth = hairlinePx + (outlinePx - hairlinePx) * progress
-                    drawCircle(
-                        color = colors.text,
-                        alpha = progress,
-                        radius = (size.minDimension - strokeWidth) / 2f,
-                        style = Stroke(width = strokeWidth),
-                    )
-                }
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            Modifier
-                .size(V2Spacing.accentSwatchInner)
-                .background(color, shape),
-        )
-    }
-}
-
 /** One font preview tile, 92 high with a selected outline and a tracked uppercase name. */
 @Composable
 fun V2FontTile(

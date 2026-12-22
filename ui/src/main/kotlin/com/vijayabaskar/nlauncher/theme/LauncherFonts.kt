@@ -13,9 +13,6 @@ private const val DOT_ROUNDNESS = 0f
 /** Round dots, like an LED matrix and like every dot the launcher draws itself (clock, sliders). */
 private const val DOT_ROUNDNESS_ROUND = 100f
 
-/** Doto's natural line height: hhea ascent 950 + descent 250 over a 1000 unit em. */
-internal const val DOT_LINE_HEIGHT_EM = 1.2f
-
 /**
  * The four bundled families, all under the SIL Open Font License 1.1 (licences in
  * `assets/licenses`). Each role keeps its family whatever the Font setting says, except [ui], which

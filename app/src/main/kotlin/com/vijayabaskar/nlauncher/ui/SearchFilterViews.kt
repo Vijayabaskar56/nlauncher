@@ -205,6 +205,7 @@ internal fun FilterChipsLine(
                     selected = filters.picksOnline,
                     leading = { V2Icon(V2Glyphs.Globe, V2Spacing.iconSmall, androidx.compose.material3.LocalContentColor.current) },
                     onClick = onToggleOnline,
+                    isCheckbox = true,
                 )
                 Box(Modifier.width(V2Spacing.hairline).height(V2Spacing.askPillCompactGlyph).background(colors.line))
             }
@@ -213,6 +214,7 @@ internal fun FilterChipsLine(
                     label = stringResource(filterLabel(filter)),
                     selected = filters.picks(filter),
                     onClick = { onToggle(filter) },
+                    isCheckbox = true,
                 )
             }
         }
@@ -350,6 +352,7 @@ private fun FilterChip(label: String, glyph: androidx.compose.ui.graphics.vector
         selected = selected,
         leading = { V2Icon(glyph, V2Spacing.iconSmall, androidx.compose.material3.LocalContentColor.current) },
         onClick = onClick,
+        isCheckbox = true,
     )
 }
 

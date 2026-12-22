@@ -116,11 +116,3 @@ internal fun accessTitle(access: RequiredAccess): Int = when (access) {
     RequiredAccess.Media -> R.string.access_media_title
     RequiredAccess.Location -> R.string.access_location_title
 }
-
-@StringRes
-internal fun accessReason(access: RequiredAccess): Int = when (access) {
-    RequiredAccess.Contacts -> R.string.access_contacts_reason
-    RequiredAccess.Calendar -> R.string.access_calendar_reason
-    RequiredAccess.Media -> R.string.access_media_reason
-    RequiredAccess.Location -> R.string.access_location_reason
-}

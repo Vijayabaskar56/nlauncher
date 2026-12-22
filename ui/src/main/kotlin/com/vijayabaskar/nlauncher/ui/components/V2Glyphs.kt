@@ -61,6 +61,18 @@ object V2Glyphs {
         lineTo(11f, 16f)
     }
 
+    /** Six dots, the matrix's own way to say "grip here". */
+    val DragHandle: ImageVector = v2Glyph("drag-handle") {
+        val reach = 0.4f
+        for (x in listOf(9f, 15f)) {
+            for (y in listOf(6f, 12f, 18f)) {
+                moveTo(x - reach, y)
+                arcToRelative(reach, reach, 0f, true, true, reach * 2, 0f)
+                arcToRelative(reach, reach, 0f, true, true, -reach * 2, 0f)
+            }
+        }
+    }
+
     val ArrowLeft: ImageVector = v2Glyph("arrow-left", autoMirror = true) {
         moveTo(19f, 12f); lineTo(5f, 12f)
         moveTo(11f, 6f); lineTo(5f, 12f); lineTo(11f, 18f)
@@ -382,29 +394,6 @@ object V2Glyphs {
         moveTo(14.8f, 5f); lineTo(14.8f, 19.5f)
         moveTo(2.5f, 10.5f); lineTo(9.5f, 10.5f)
         moveTo(6.5f, 10.5f); lineTo(6.5f, 19.5f)
-    }
-
-    val Labels: ImageVector = v2Glyph("labels") {
-        moveTo(3.2f, 5.4f); lineTo(13.8f, 5.4f); lineTo(20.2f, 12f); lineTo(13.8f, 18.6f); lineTo(3.2f, 18.6f); close()
-    }
-
-    val BriefLines: ImageVector = v2Glyph("brief-lines") {
-        moveTo(5f, 9.2f); lineTo(18f, 9.2f)
-        moveTo(5f, 13.6f); lineTo(11.5f, 13.6f)
-    }
-
-    val StackedRows: ImageVector = v2Glyph("stacked-rows") {
-        moveTo(3f, 14f); lineTo(3f, 3f); lineTo(13f, 3f)
-        moveTo(7.2f, 18.6f); lineTo(7.2f, 7f); lineTo(16.2f, 7f)
-        moveTo(10.2f, 13.2f); lineTo(10.2f, 12.7f)
-        curveTo(10.2f, 11.3f, 11.3f, 10.2f, 12.7f, 10.2f)
-        lineTo(18.3f, 10.2f)
-        curveTo(19.7f, 10.2f, 20.8f, 11.3f, 20.8f, 12.7f)
-        lineTo(20.8f, 18.3f)
-        curveTo(20.8f, 19.7f, 19.7f, 20.8f, 18.3f, 20.8f)
-        lineTo(12.7f, 20.8f)
-        curveTo(11.3f, 20.8f, 10.2f, 19.7f, 10.2f, 18.3f)
-        close()
     }
 
     val Map: ImageVector = v2Glyph("map") {

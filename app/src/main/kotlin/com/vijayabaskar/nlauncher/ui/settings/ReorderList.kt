@@ -3,9 +3,6 @@ package com.vijayabaskar.nlauncher.ui.settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.SpringSpec
-import androidx.compose.animation.core.VisibilityThreshold
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -60,19 +57,18 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
+import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2Message
 import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.rememberV2LiftState
-import com.vijayabaskar.nlauncher.ui.components.v2Glyph
 import com.vijayabaskar.nlauncher.ui.components.v2Lift
 import kotlinx.coroutines.flow.first
 
@@ -236,7 +232,7 @@ internal class ListRowScope(
                 .then(if (isEnabled) Modifier.dragsRow(state, row, onMoved) else Modifier),
             contentAlignment = Alignment.Center,
         ) {
-            V2Icon(DragHandleGlyph, V2Spacing.leadingGlyph, LauncherTheme.colors.text2)
+            V2Icon(V2Glyphs.DragHandle, V2Spacing.leadingGlyph, LauncherTheme.colors.text2)
         }
     }
 }
@@ -352,29 +348,12 @@ private fun Modifier.outOfReach(): Modifier = this
         }
     }
 
-/** [V2Motion.itemPlacementSpring] for a height: the neighbours close the gap as the row leaves. */
-private val RowHeightSpring: SpringSpec<IntSize> = V2Motion.itemPlacementSpring.run {
-    spring(dampingRatio = dampingRatio, stiffness = stiffness, visibilityThreshold = IntSize.VisibilityThreshold)
-}
-
 private val RowEnter: EnterTransition =
-    expandVertically(RowHeightSpring, expandFrom = Alignment.Top) +
+    expandVertically(V2Motion.itemSizeSpring, expandFrom = Alignment.Top) +
         fadeIn(tween(V2Motion.addMs, easing = V2Motion.EaseOut)) +
         scaleIn(tween(V2Motion.addMs, easing = V2Motion.EaseOut), initialScale = V2Motion.addInitialScale)
 
 private val RowExit: ExitTransition =
-    shrinkVertically(RowHeightSpring, shrinkTowards = Alignment.Top) +
+    shrinkVertically(V2Motion.itemSizeSpring, shrinkTowards = Alignment.Top) +
         fadeOut(tween(V2Motion.removeMs, easing = V2Motion.EaseOut)) +
         scaleOut(tween(V2Motion.removeMs, easing = V2Motion.EaseOut), targetScale = V2Motion.removeListScale)
-
-/** Six dots, the matrix's own way to say "grip here". */
-private val DragHandleGlyph = v2Glyph("drag-handle") {
-    for (x in listOf(9f, 15f)) {
-        for (y in listOf(6f, 12f, 18f)) {
-            moveTo(x - DOT_REACH, y)
-            arcToRelative(DOT_REACH, DOT_REACH, 0f, true, true, DOT_REACH * 2, 0f)
-            arcToRelative(DOT_REACH, DOT_REACH, 0f, true, true, -DOT_REACH * 2, 0f)
-        }
-    }
-}
-private const val DOT_REACH = 0.4f
