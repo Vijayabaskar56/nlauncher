@@ -195,6 +195,7 @@ internal fun CustomActionsSection(
 ) {
     // The action being edited by id, or NEW_ACTION for one being added; null while no dialog shows.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    var confirmingDelete by rememberSaveable { mutableStateOf(false) }
 
     SettingsSectionLabel(title = stringResource(R.string.settings_custom_actions))
     SettingsCard {
@@ -229,20 +230,27 @@ internal fun CustomActionsSection(
     val editingId = editing
     if (editingId != null) {
         val existing = actions.firstOrNull { action -> action.id == editingId }
-        CustomActionDialog(
-            action = existing,
-            onSave = { action ->
-                onSave(action)
-                editing = null
-            },
-            onDelete = existing?.let { action ->
-                {
-                    onDelete(action.id)
+        if (confirmingDelete && existing != null) {
+            ConfirmDeleteDialog(
+                name = existing.label,
+                onConfirm = {
+                    onDelete(existing.id)
+                    confirmingDelete = false
                     editing = null
-                }
-            },
-            onDismiss = { editing = null },
-        )
+                },
+                onDismiss = { confirmingDelete = false },
+            )
+        } else {
+            CustomActionDialog(
+                action = existing,
+                onSave = { action ->
+                    onSave(action)
+                    editing = null
+                },
+                onDelete = existing?.let { { confirmingDelete = true } },
+                onDismiss = { editing = null },
+            )
+        }
     }
 }
 

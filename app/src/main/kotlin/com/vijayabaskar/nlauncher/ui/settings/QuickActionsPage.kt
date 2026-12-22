@@ -114,6 +114,7 @@ internal fun QuickActionsPage(
 ) {
     // The engine being edited by id, or NEW_ENGINE for one being added; null while no dialog shows.
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
+    var confirmingDelete by rememberSaveable { mutableStateOf(false) }
 
     SettingsCard {
         SwitchRow(
@@ -184,22 +185,42 @@ internal fun QuickActionsPage(
     val editingId = editing
     if (editingId != null) {
         val existing = engines.firstOrNull { engine -> engine.id == editingId }
-        WebEngineDialog(
-            engine = existing,
-            otherPrefixes = engines.filter { engine -> engine.id != editingId }.map { engine -> engine.prefix }.filter(String::isNotBlank).toSet(),
-            onSave = { engine ->
-                onEngineSave(engine)
-                editing = null
-            },
-            onDelete = existing?.let { engine ->
-                {
-                    onEngineDelete(engine.id)
+        if (confirmingDelete && existing != null) {
+            ConfirmDeleteDialog(
+                name = existing.name,
+                onConfirm = {
+                    onEngineDelete(existing.id)
+                    confirmingDelete = false
                     editing = null
-                }
-            },
-            onDismiss = { editing = null },
-        )
+                },
+                onDismiss = { confirmingDelete = false },
+            )
+        } else {
+            WebEngineDialog(
+                engine = existing,
+                otherPrefixes = engines.filter { engine -> engine.id != editingId }.map { engine -> engine.prefix }.filter(String::isNotBlank).toSet(),
+                onSave = { engine ->
+                    onEngineSave(engine)
+                    editing = null
+                },
+                onDelete = existing?.let { { confirmingDelete = true } },
+                onDismiss = { editing = null },
+            )
+        }
     }
+}
+
+/** Asks before deleting an engine or a custom action called [name]; it was typed in, so it cannot be picked again. */
+@Composable
+internal fun ConfirmDeleteDialog(name: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    ConfirmDialog(
+        title = stringResource(R.string.settings_quick_actions_delete_title, name),
+        message = stringResource(R.string.settings_quick_actions_delete_message),
+        confirmLabel = stringResource(R.string.settings_delete_confirm),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        destructive = true,
+    )
 }
 
 private const val NEW_ENGINE = "new"
