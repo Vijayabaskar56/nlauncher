@@ -48,18 +48,32 @@ internal class SheetKeyboard(private val isKeyboardUp: () -> Boolean) {
     fun holdsBack(isSheetOpen: Boolean): Boolean = isLeaving || (wasUp && isSheetOpen)
 }
 
-/** A [SheetKeyboard] that arrives when the launcher resumes, or when [isSearchReady] ends. */
+/** The window's [SheetKeyboard]; see [SheetKeyboardArrivals] for the two questions. */
 @Composable
-internal fun rememberSheetKeyboard(isSearchReady: () -> Boolean): SheetKeyboard {
+internal fun rememberSheetKeyboard(isSearchReady: () -> Boolean, isCovered: () -> Boolean): SheetKeyboard {
     val view = LocalView.current
     val sheetKeyboard = remember(view) {
         // Asked on the long press, not observed: the keyboard moving must not recompose Search.
         SheetKeyboard { ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true }
     }
+    SheetKeyboardArrivals(sheetKeyboard, isSearchReady, isCovered)
+    return sheetKeyboard
+}
+
+/**
+ * Tells [sheetKeyboard] it has arrived when the launcher resumes, when [isSearchReady] ends, or when
+ * [isCovered] does: the launcher's own settings open over Search without pausing the activity.
+ */
+@Composable
+internal fun SheetKeyboardArrivals(sheetKeyboard: SheetKeyboard, isSearchReady: () -> Boolean, isCovered: () -> Boolean) {
     val currentIsSearchReady by rememberUpdatedState(isSearchReady)
+    val currentIsCovered by rememberUpdatedState(isCovered)
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { sheetKeyboard.onArrived() }
     LaunchedEffect(sheetKeyboard) {
         snapshotFlow { currentIsSearchReady() }.collect { isReady -> if (!isReady) sheetKeyboard.onArrived() }
     }
-    return sheetKeyboard
+    LaunchedEffect(sheetKeyboard) {
+        // On the way out from under it only: arriving as it opens would raise the keyboard beneath it.
+        snapshotFlow { currentIsCovered() }.collect { covered -> if (!covered) sheetKeyboard.onArrived() }
+    }
 }

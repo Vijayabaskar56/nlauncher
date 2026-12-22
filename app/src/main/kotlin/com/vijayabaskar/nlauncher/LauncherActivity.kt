@@ -929,7 +929,10 @@ private fun Launcher(
         { result -> if (showBadges) badges.countFor(result) else 0 }
     }
     val launch = remember(viewModel) { viewModel::launch }
-    val sheetKeyboard = rememberSheetKeyboard(isSearchReady = { searchNav.focusReady })
+    val sheetKeyboard = rememberSheetKeyboard(
+        isSearchReady = { searchNav.focusReady },
+        isCovered = { viewModel.isSettingsOpen },
+    )
     val showActions: (LauncherResult) -> Unit = remember(viewModel, sheetKeyboard) {
         { result ->
             sheetKeyboard.onSheetOpening()

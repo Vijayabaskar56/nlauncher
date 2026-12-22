@@ -82,6 +82,22 @@ class SheetKeyboardTest {
         assertTrue(sheetKeyboard.holdsBack(isSheetOpen = true))
     }
 
+    /** The launcher's own settings pages open inside the activity, so no resume says they closed. */
+    @Test
+    fun staysDownUnderTheLaunchersOwnSettings_andReturnsAsTheyClose() {
+        var isSettingsOpen by mutableStateOf(false)
+        val sheetKeyboard = SheetKeyboard { true }
+        rule.setContent { SheetKeyboardArrivals(sheetKeyboard, isSearchReady = { true }, isCovered = { isSettingsOpen }) }
+        rule.runOnIdle {
+            sheetKeyboard.onSheetOpening()
+            sheetKeyboard.onLeavingSearch()
+            isSettingsOpen = true
+        }
+        rule.runOnIdle { assertTrue(sheetKeyboard.holdsBack(isSheetOpen = false)) }
+        isSettingsOpen = false
+        rule.runOnIdle { assertFalse(sheetKeyboard.holdsBack(isSheetOpen = false)) }
+    }
+
     @Test
     fun theSearchFieldTakesTheFocusBackAfterTheSheet_ifItHadTheKeyboard() {
         showSearchWithPanel(SheetKeyboard { true })

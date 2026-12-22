@@ -3,7 +3,6 @@ package com.vijayabaskar.nlauncher.ui
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector2D
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.snap
@@ -204,7 +203,7 @@ private fun TagChip(tag: String, isLeaving: Boolean, entersOnShow: Boolean, onGo
 
 /** [V2Motion.itemPlacementSpring] for a size, so the area grows and shrinks with the chips it holds. */
 private val ChipAreaSpring = spring(
-    dampingRatio = 0.9f,
-    stiffness = Spring.StiffnessMediumLow,
+    dampingRatio = V2Motion.itemPlacementSpring.dampingRatio,
+    stiffness = V2Motion.itemPlacementSpring.stiffness,
     visibilityThreshold = IntSize.VisibilityThreshold,
 )
