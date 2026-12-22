@@ -188,7 +188,13 @@ internal fun HomePage(
                     var pressed by remember { mutableStateOf(false) }
                     val lift = rememberV2LiftState()
                     LaunchedEffect(pressed, animationsDisabled) { lift.animateLifted(pressed, animationsDisabled) }
-                    Box(modifier = Modifier.fillMaxSize().itemMotion(itemMotions, widgetKey)) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            // The place it rests in: its menu must not sit off a widget that has risen.
+                            .onGloballyPositioned { layout -> onTileBounds(widgetKey, layout.boundsInWindow()) }
+                            .itemMotion(itemMotions, widgetKey),
+                    ) {
                         if (heldWidget && dragState?.isDragging == true) {
                             OriginPlaceholder(shape = LauncherTheme.shapes.widget, modifier = Modifier.matchParentSize())
                         }
@@ -201,10 +207,7 @@ internal fun HomePage(
                                     scaleX = lift.scale
                                     scaleY = lift.scale
                                 }
-                                .onGloballyPositioned { layout ->
-                                    coordinates.value = layout
-                                    onTileBounds(widgetKey, layout.boundsInWindow())
-                                },
+                                .onGloballyPositioned { layout -> coordinates.value = layout },
                             onDragStart = { label, position ->
                                 val place = coordinates.value?.itemPlace()
                                 place != null && widgetGestureHandlers.onDragStart(

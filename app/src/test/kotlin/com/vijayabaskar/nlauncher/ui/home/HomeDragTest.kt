@@ -662,6 +662,19 @@ class HomeDragTest {
         rule.onNodeWithTag("home_item_popup").assertDoesNotExist()
     }
 
+    @Test
+    fun aHeldWidgetsMenuSitsOffItsPlaceAndNotItsRisenSize() {
+        showHome()
+        val rest = boundsOf("Widget")
+        press(rest.topLeft + Offset(20f, 20f))
+        step(700)
+        release()
+        step(600)
+        val popup = rule.onNodeWithTag("home_item_popup").fetchSemanticsNode().boundsInRoot
+        // The tag sits inside the popup's 6 dp padding, and the popup 8 dp off its item.
+        assertEquals("one gap above the widget", 14f, rest.top - popup.bottom, 1f)
+    }
+
     private fun count(kind: HapticFeedbackType): Int = haptics.count { played -> played == kind }
 
     @Test
