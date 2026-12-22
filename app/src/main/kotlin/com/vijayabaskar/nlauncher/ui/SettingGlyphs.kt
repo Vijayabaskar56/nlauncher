@@ -178,6 +178,7 @@ internal enum class SettingRow(val page: SettingsGlyphPage) {
     ImportPalette(SettingsGlyphPage.Appearance),
     BackgroundOpacity(SettingsGlyphPage.Appearance),
     WallpaperBlur(SettingsGlyphPage.Appearance),
+    WallpaperDim(SettingsGlyphPage.Appearance),
     Density(SettingsGlyphPage.Appearance),
     Font(SettingsGlyphPage.Appearance),
     IconPack(SettingsGlyphPage.Appearance),
@@ -344,6 +345,18 @@ internal object SettingRowGlyphs {
             val y = 12f + BLUR_RING_RADIUS * sin(angle).toFloat()
             dot(x, y)
         }
+    }
+
+    /** A picture of hills with the light going down behind them: the wallpaper turned darker. */
+    val Dim: ImageVector = v2Glyph("setting_dim") {
+        roundedRect(left = 3.5f, top = 5f, width = 17f, height = 14f, radius = 2f)
+        moveTo(3.5f, 16f)
+        lineTo(9f, 11f)
+        lineTo(13f, 15f)
+        lineTo(15.5f, 12.5f)
+        lineTo(20.5f, 17f)
+        moveTo(14f, 9.5f)
+        arcToRelative(2f, 2f, 0f, false, true, 4f, 0f)
     }
 
     /** Two rules with a double arrow between them: the space between rows. */
@@ -654,6 +667,7 @@ internal object SettingRowGlyphs {
         SettingRow.ImportPalette -> Paste
         SettingRow.BackgroundOpacity -> Opacity
         SettingRow.WallpaperBlur -> Blur
+        SettingRow.WallpaperDim -> Dim
         SettingRow.Density -> Density
         SettingRow.Font -> Font
         SettingRow.IconPack -> IconPack

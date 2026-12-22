@@ -48,6 +48,7 @@ object ThemeLimits {
     const val DEFAULT_CORNER_RADIUS_DP = 16
     const val MAX_CORNER_RADIUS_DP = 28
     const val MAX_WALLPAPER_BLUR_DP = 40
+    const val MAX_WALLPAPER_DIM_PERCENT = 80
     const val DEFAULT_TEXT_SCALE = 1f
     const val MIN_TEXT_SCALE = 0.7f
     const val MAX_TEXT_SCALE = 1.3f

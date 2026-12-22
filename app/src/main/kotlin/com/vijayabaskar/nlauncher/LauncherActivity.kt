@@ -118,6 +118,7 @@ import com.vijayabaskar.nlauncher.ui.home.HomeIcons
 import com.vijayabaskar.nlauncher.ui.home.HomeNotices
 import com.vijayabaskar.nlauncher.ui.home.HomeScreen
 import com.vijayabaskar.nlauncher.ui.home.HomeSystemBarsEffect
+import com.vijayabaskar.nlauncher.ui.home.WallpaperDimLayer
 import com.vijayabaskar.nlauncher.ui.home.rememberWallpaperTone
 import com.vijayabaskar.nlauncher.ui.home.activeGestureActions
 import com.vijayabaskar.nlauncher.ui.settings.HiddenApps
@@ -301,6 +302,8 @@ class LauncherActivity : ComponentActivity() {
                     val pinBackdrop = rememberV2BackdropState()
                     Box(modifier = Modifier.fillMaxSize()) {
                         V2BackdropLayer(state = pinBackdrop, modifier = Modifier.fillMaxSize()) {
+                        // Outside the Box that shrinks under Settings, so the dim always reaches the screen's edges.
+                        WallpaperDimLayer(settings.theme.wallpaperDimPercent)
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -318,7 +321,7 @@ class LauncherActivity : ComponentActivity() {
                                 modifier = Modifier.fillMaxSize(),
                                 onPullDismiss = viewModel::closeSearch,
                                 home = {
-                                    NLauncherHomeTheme(settings.theme, rememberWallpaperTone()) {
+                                    NLauncherHomeTheme(settings.theme, rememberWallpaperTone(settings.theme.wallpaperDimPercent)) {
                                         // Search and Settings set the bars for themselves while they show.
                                         if (viewModel.surface == Surface.Home && !viewModel.isSettingsOpen) {
                                             HomeSystemBarsEffect()

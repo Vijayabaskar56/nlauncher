@@ -316,6 +316,11 @@ internal fun SettingsAppearancePage(
                 sliderStateDescription = resources.getString(R.string.settings_value_dp_spoken, shownBlur.roundToInt()),
                 modifier = Modifier.fillMaxWidth(),
             )
+            SettingsDivider()
+            WallpaperDimRow(
+                dimPercent = theme.wallpaperDimPercent,
+                onDimChange = { next -> onThemeChange { current -> current.copy(wallpaperDimPercent = next) } },
+            )
         }
         SettingsSectionLabel(
             title = stringResource(R.string.settings_section_text),
@@ -426,6 +431,34 @@ internal fun SettingsAppearancePage(
             onDismiss = { chooseShape = false },
         )
     }
+}
+
+/** "Dim wallpaper": 0 (off) to [ThemeSettings.MAX_WALLPAPER_DIM_PERCENT], saved when the drag ends. */
+@Composable
+private fun WallpaperDimRow(dimPercent: Int, onDimChange: (Int) -> Unit) {
+    val resources = LocalResources.current
+    val maxDim = ThemeSettings.MAX_WALLPAPER_DIM_PERCENT.toFloat()
+    var dimDrag by remember(dimPercent) { mutableStateOf<Float?>(null) }
+    val shownDim = (dimDrag ?: dimPercent.toFloat()).roundToInt()
+    V2DotSliderRow(
+        title = stringResource(R.string.settings_wallpaper_dim),
+        subtitle = stringResource(R.string.settings_wallpaper_dim_description),
+        valueLabel = if (shownDim == 0) {
+            stringResource(R.string.settings_value_off)
+        } else {
+            resources.getString(R.string.settings_value_percent, shownDim)
+        },
+        value = (shownDim / maxDim).coerceIn(0f, 1f),
+        leading = { SettingsRowIcon(SettingRow.WallpaperDim) },
+        onValueChange = { fraction -> dimDrag = fraction * maxDim },
+        onValueChangeFinished = { fraction ->
+            dimDrag = null
+            onDimChange((fraction * maxDim).roundToInt().coerceIn(0, ThemeSettings.MAX_WALLPAPER_DIM_PERCENT))
+        },
+        sliderDescription = stringResource(R.string.settings_wallpaper_dim),
+        sliderStateDescription = resources.getString(R.string.settings_value_percent_spoken, shownDim),
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 @Composable

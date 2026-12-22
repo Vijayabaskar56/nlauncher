@@ -70,6 +70,7 @@ class BackupFileTest {
             customPalettes = listOf(samplePalette),
             backgroundOpacity = 0.5f,
             wallpaperBlurDp = 12,
+            wallpaperDimPercent = 35,
             cornerRadiusDp = 20,
             density = LayoutDensity.Compact,
             font = FontChoice.Monospace,

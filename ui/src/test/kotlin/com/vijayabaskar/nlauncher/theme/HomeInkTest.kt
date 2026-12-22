@@ -2,6 +2,7 @@ package com.vijayabaskar.nlauncher.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -32,6 +33,54 @@ class HomeInkTest {
     fun `an unknown wallpaper counts as dark`() {
         assertEquals(WallpaperTone.Dark, wallpaperToneFor(null, primaryLuminance = null))
         assertEquals(WallpaperTone.Dark, wallpaperToneFor(null, primaryLuminance = Float.NaN))
+    }
+
+    @Test
+    fun `with no dim the verdict is the plain one`() {
+        assertEquals(WallpaperTone.Light, wallpaperToneFor(WALLPAPER_HINT_SUPPORTS_DARK_TEXT, primaryLuminance = 0.05f, dim = 0f))
+        assertEquals(WallpaperTone.Light, wallpaperToneFor(null, primaryLuminance = 0.8f, dim = 0f))
+        assertEquals(WallpaperTone.Dark, wallpaperToneFor(null, primaryLuminance = 0.2f, dim = 0f))
+    }
+
+    @Test
+    fun `a light dim leaves a white wallpaper light`() {
+        assertEquals(WallpaperTone.Light, wallpaperToneFor(null, primaryLuminance = 1f, dim = 0.2f))
+        assertEquals(WallpaperTone.Light, wallpaperToneFor(WALLPAPER_HINT_SUPPORTS_DARK_TEXT, primaryLuminance = 1f, dim = 0.2f))
+    }
+
+    @Test
+    fun `half a dim turns a white wallpaper mid grey, which takes light ink`() {
+        // Black at 50% over white composites in sRGB to #808080, whose luminance is about 0.21, not 0.5.
+        assertEquals(WallpaperTone.Dark, wallpaperToneFor(null, primaryLuminance = 1f, dim = 0.5f))
+        assertEquals(WallpaperTone.Dark, wallpaperToneFor(WALLPAPER_HINT_SUPPORTS_DARK_TEXT, primaryLuminance = 1f, dim = 0.5f))
+    }
+
+    @Test
+    fun `the system's light verdict does not outlast a strong dim`() {
+        // Hinted light though its primary colour is dark: the hint vouches for a bright image overall.
+        assertEquals(WallpaperTone.Dark, wallpaperToneFor(WALLPAPER_HINT_SUPPORTS_DARK_TEXT, primaryLuminance = 0.05f, dim = 0.6f))
+        assertEquals(WallpaperTone.Dark, wallpaperToneFor(WALLPAPER_HINT_SUPPORTS_DARK_TEXT, primaryLuminance = null, dim = 0.6f))
+        assertEquals(WallpaperTone.Light, wallpaperToneFor(WALLPAPER_HINT_SUPPORTS_DARK_TEXT, primaryLuminance = 0.05f, dim = 0.1f))
+    }
+
+    @Test
+    fun `a dim never makes a dark wallpaper light`() {
+        assertEquals(WallpaperTone.Dark, wallpaperToneFor(WALLPAPER_HINT_SUPPORTS_DARK_THEME, primaryLuminance = 0.9f, dim = 0.8f))
+        assertEquals(WallpaperTone.Dark, wallpaperToneFor(null, primaryLuminance = 0.1f, dim = 0.3f))
+        assertEquals(WallpaperTone.Dark, wallpaperToneFor(null, primaryLuminance = null, dim = 0.3f))
+    }
+
+    @Test
+    fun `the dim's flip point matches the luminance of the composited colour`() {
+        // Only a luminance is known, so the rule dims the grey of that luminance, as the black layer would.
+        for (grey in listOf(Color.White, Color(0xFFF2F2F2), Color(0xFFC8C8C8))) {
+            for (percent in 0..80) {
+                val dim = percent / 100f
+                val composited = Color.Black.copy(alpha = dim).compositeOver(grey)
+                val expected = if (composited.luminance() > LIGHT_WALLPAPER_LUMINANCE) WallpaperTone.Light else WallpaperTone.Dark
+                assertEquals("$grey at $percent%", expected, wallpaperToneFor(null, primaryLuminance = grey.luminance(), dim = dim))
+            }
+        }
     }
 
     @Test
