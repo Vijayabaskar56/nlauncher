@@ -7,29 +7,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -38,13 +21,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.notifications.MediaCommand
@@ -55,21 +34,19 @@ import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
-import com.vijayabaskar.nlauncher.ui.MinTouchTarget
-import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
-import com.vijayabaskar.nlauncher.ui.components.v2PressScale
+import com.vijayabaskar.nlauncher.theme.glass
+import com.vijayabaskar.nlauncher.ui.home.builtin.CompactWidgetPlatePadding
+import com.vijayabaskar.nlauncher.ui.home.builtin.SkipOverhangRow
+import com.vijayabaskar.nlauncher.ui.home.builtin.TrackArtwork
+import com.vijayabaskar.nlauncher.ui.home.builtin.TrackControls
+import com.vijayabaskar.nlauncher.ui.home.builtin.WidgetGap
+import com.vijayabaskar.nlauncher.ui.home.builtin.WidgetStateFade
+import com.vijayabaskar.nlauncher.ui.home.builtin.WidgetText
+import com.vijayabaskar.nlauncher.ui.home.builtin.widgetOverhang
 
 const val HOME_MEDIA_KEY = "home:media"
 
 private val CardVerticalMargin = HomeMetrics.labelGap
-private val CardVerticalPadding = HomeMetrics.gap
-
-/** The controls bring their own 48dp targets, so the card's end needs only a little room. */
-private val CardEndPadding = HomeMetrics.labelGap
-private val ArtworkSize = HomeMetrics.baseIcon
-private val ControlTargetSize = MinTouchTarget
-private val ControlGlyphSize = V2Spacing.appIcon
-private val NoteGlyphSize = V2Spacing.appIcon
 
 /**
  * The card for what is playing. The session is read here, inside the card, so a track change
@@ -96,7 +73,10 @@ internal fun NowPlayingCard() {
     )
 }
 
-/** Artwork, title and subtitle, then the controls the session supports. A tap elsewhere opens the player. */
+/**
+ * Artwork, title and subtitle, then the controls the session supports. A tap elsewhere opens the
+ * player. It is built from the Music widget's parts, since both can sit on one page.
+ */
 @Composable
 internal fun MediaCard(
     title: String,
@@ -109,71 +89,39 @@ internal fun MediaCard(
     onCommand: (MediaCommand) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = LauncherTheme.colors
-    val metrics = LauncherTheme.metrics
-    val disabled = rememberAnimationsDisabled()
-    val content = MediaCardContent(title = title, subtitle = subtitle, artwork = artwork)
+    val shape = LauncherTheme.shapes.widget
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(vertical = CardVerticalMargin)
-            .clip(LauncherTheme.shapes.panel)
-            .background(colors.tile)
+            .clip(shape)
+            .glass(shape)
             .clickable(role = Role.Button, onClickLabel = openLabel, onClick = onOpen)
-            .padding(start = metrics.rowHorizontalPadding, end = CardEndPadding)
-            .padding(vertical = CardVerticalPadding),
+            .padding(CompactWidgetPlatePadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AnimatedContent(
-            targetState = content,
+        WidgetStateFade(
+            state = MediaCardContent(title = title, subtitle = subtitle, artwork = artwork),
+            // Not the artwork: each report from the player brings the same picture as a new bitmap,
+            // so the card would fade again on every pause and seek.
+            kind = { content -> content.title to content.subtitle },
             modifier = Modifier.weight(1f),
-            transitionSpec = {
-                if (disabled) {
-                    EnterTransition.None togetherWith ExitTransition.None
-                } else {
-                    ((fadeIn(tween(180, easing = V2Motion.EaseOut)) +
-                        scaleIn(initialScale = 0.98f, animationSpec = tween(180, easing = V2Motion.EaseOut))) togetherWith
-                        fadeOut(tween(120, easing = V2Motion.EaseOut)))
-                        .using(SizeTransform(clip = false))
-                }
-            },
-            label = "mediaTrack",
+            initialScale = V2Motion.contentFadeScale,
         ) { shown ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Artwork(shown.artwork)
-                Spacer(modifier = Modifier.width(metrics.rowIconGap))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = shown.title,
-                        style = LauncherTheme.typography.title,
-                        color = colors.text,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (shown.subtitle != null) {
-                        Text(
-                            text = shown.subtitle,
-                            style = LauncherTheme.typography.subtitle,
-                            color = colors.text2,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
+                TrackArtwork(shown.artwork, size = HomeMetrics.baseIcon)
+                Spacer(modifier = Modifier.width(WidgetGap))
+                WidgetText(shown.title, shown.subtitle, titleLines = 2, modifier = Modifier.weight(1f))
             }
         }
-        if (controls.previous) {
-            ControlButton(MediaGlyphs.Previous, stringResource(R.string.media_previous)) { onCommand(MediaCommand.Previous) }
-        }
-        if (controls.playPause) {
-            val glyph = if (isPlaying) MediaGlyphs.Pause else MediaGlyphs.Play
-            val label = stringResource(if (isPlaying) R.string.media_pause else R.string.media_play)
-            ControlButton(glyph, label) { onCommand(MediaCommand.PlayPause) }
-        }
-        if (controls.next) {
-            ControlButton(MediaGlyphs.Next, stringResource(R.string.media_next)) { onCommand(MediaCommand.Next) }
-        }
+        Spacer(modifier = Modifier.width(V2Spacing.suggestedGap))
+        TrackControls(
+            controls = controls,
+            isPlaying = isPlaying,
+            onCommand = onCommand,
+            modifier = if (controls.next) Modifier.widgetOverhang(end = SkipOverhangRow) else Modifier,
+        )
     }
 }
 
@@ -182,42 +130,6 @@ private data class MediaCardContent(
     val subtitle: String?,
     val artwork: ImageBitmap?,
 )
-
-@Composable
-private fun Artwork(artwork: ImageBitmap?) {
-    val modifier = Modifier.size(ArtworkSize).clip(LauncherTheme.shapes.row)
-    if (artwork != null) {
-        Image(bitmap = artwork, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier)
-        return
-    }
-    Box(modifier = modifier.background(LauncherTheme.colors.tile2), contentAlignment = Alignment.Center) {
-        Icon(
-            imageVector = MediaGlyphs.Note,
-            contentDescription = null,
-            tint = LauncherTheme.colors.text2,
-            modifier = Modifier.size(NoteGlyphSize),
-        )
-    }
-}
-
-@Composable
-private fun ControlButton(glyph: ImageVector, label: String, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .size(ControlTargetSize)
-            .v2PressScale()
-            .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = glyph,
-            contentDescription = label,
-            tint = LauncherTheme.colors.text,
-            modifier = Modifier.size(ControlGlyphSize),
-        )
-    }
-}
 
 internal fun appLabel(packageManager: PackageManager, packageName: String): String? = try {
     packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString()
