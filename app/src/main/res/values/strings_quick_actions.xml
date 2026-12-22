@@ -27,8 +27,9 @@
     <string name="settings_quick_actions_show_description">Pills above the search field, such as Call for a number</string>
     <string name="settings_quick_actions_actions">Actions</string>
     <string name="settings_quick_actions_enter_note">The first pill runs on Enter for a number, an address, a time, a timer or a place.</string>
-    <string name="settings_quick_actions_move_up">Move %1$s up</string>
-    <string name="settings_quick_actions_move_down">Move %1$s down</string>
+    <!-- Spoken actions on a row that can be put in another place. -->
+    <string name="settings_list_move_up">Move up</string>
+    <string name="settings_list_move_down">Move down</string>
     <!-- Asked before deleting a web engine or a custom action, by its name. -->
     <string name="settings_quick_actions_delete_title">Delete %1$s?</string>
     <string name="settings_quick_actions_delete_message">To use it again you will have to set it up from the start.</string>
@@ -75,14 +76,17 @@
 
     <!-- Settings → Search → Quick actions → Search in apps. -->
     <string name="settings_search_apps">Search in apps</string>
+    <string name="settings_search_apps_none">No apps yet. Add one to search inside it.</string>
     <string name="settings_search_apps_add">Add app</string>
     <string name="settings_search_apps_note">Each app shows a pill that opens its own search with what you typed.</string>
     <string name="settings_search_apps_picker_title">Apps with their own search</string>
-    <string name="settings_search_apps_picker_loading">Looking for apps…</string>
     <string name="settings_search_apps_picker_empty">No other app here takes a search.</string>
     <string name="settings_search_apps_remove">Remove %1$s</string>
-    <string name="settings_search_apps_remove_body">Its pill stops showing in Search. You can add it again later.</string>
-    <string name="settings_search_apps_remove_confirm">Remove</string>
+
+    <!-- The sheet that picks one app, for Search in apps and for a gesture. -->
+    <string name="app_picker_filter">Find an app</string>
+    <string name="app_picker_loading">Looking for apps…</string>
+    <string name="app_picker_no_match">Nothing matches</string>
 
     <!-- Settings → Search → Quick actions → Custom actions. -->
     <string name="settings_custom_actions">Custom actions</string>
