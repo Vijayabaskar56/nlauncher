@@ -79,6 +79,10 @@
     <string name="settings_color_hex">Hex colour</string>
     <string name="settings_color_hex_hint">#RRGGBB</string>
     <string name="settings_color_hex_invalid">Use six hex digits, like #FF6363</string>
+    <!-- The two halves of the swatch above the picker. -->
+    <string name="settings_color_before">Before</string>
+    <string name="settings_color_now">Now</string>
+    <string name="settings_color_go_back">Go back to %1$s</string>
     <string name="settings_color_square">Saturation and brightness</string>
     <string name="settings_color_square_state">Saturation %1$d percent, brightness %2$d percent</string>
     <string name="settings_color_more_saturation">More saturated</string>

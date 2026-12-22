@@ -2,8 +2,6 @@ package com.vijayabaskar.nlauncher.ui.settings
 
 import android.content.Context
 import android.os.Build
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -23,7 +21,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,11 +47,11 @@ import com.vijayabaskar.nlauncher.theme.PaletteIds
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.BuiltInPalettes
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
-import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.resolvePalette
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
-import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
+import com.vijayabaskar.nlauncher.ui.components.V2FocusRing
+import com.vijayabaskar.nlauncher.ui.components.rememberV2StateFraction
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 
 /** One palette the user can pick, with its colours already resolved for the appearance. */
@@ -185,9 +182,15 @@ private fun PaletteCard(choice: PaletteChoice, selected: Boolean, onClick: () ->
     Column(
         modifier = Modifier
             .width(V2Spacing.paletteCardWidth)
-            .clip(LauncherTheme.shapes.row)
             .v2PressScale()
-            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
+            .clip(LauncherTheme.shapes.row)
+            .selectable(
+                selected = selected,
+                interactionSource = null,
+                indication = V2FocusRing(LauncherTheme.shapes.row),
+                role = Role.RadioButton,
+                onClick = onClick,
+            )
             .semantics(mergeDescendants = true) {}
             .padding(V2Spacing.paletteCardLabelSpacing / 2f),
         verticalArrangement = Arrangement.spacedBy(V2Spacing.paletteCardLabelSpacing),
@@ -205,7 +208,7 @@ private fun PaletteCard(choice: PaletteChoice, selected: Boolean, onClick: () ->
                 Text(
                     text = choice.note,
                     style = LauncherTheme.typography.subtitle,
-                    color = colors.text3,
+                    color = colors.text2,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -216,7 +219,7 @@ private fun PaletteCard(choice: PaletteChoice, selected: Boolean, onClick: () ->
 
 /**
  * Animates a selection ring's colour and width in the draw phase: the ring grows and brightens
- * when [selected] changes, using the shared small-state spring/tween tokens.
+ * when [selected] changes, as every small state does.
  */
 @Composable
 internal fun Modifier.v2SelectionRing(
@@ -225,16 +228,7 @@ internal fun Modifier.v2SelectionRing(
     selectedColor: Color = LauncherTheme.colors.inverse,
     unselectedColor: Color = LauncherTheme.colors.line,
 ): Modifier {
-    val disabled = rememberAnimationsDisabled()
-    val progress = remember { Animatable(if (selected) 1f else 0f) }
-    LaunchedEffect(selected, disabled) {
-        val target = if (selected) 1f else 0f
-        if (disabled) {
-            progress.snapTo(target)
-        } else {
-            progress.animateTo(target, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
-        }
-    }
+    val progress = rememberV2StateFraction(selected)
     return this.drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
         val minWidth = V2Spacing.hairline.toPx()

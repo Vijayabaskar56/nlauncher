@@ -1,25 +1,31 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -28,6 +34,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -44,13 +51,13 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.Hsv
 import com.vijayabaskar.nlauncher.settings.MAX_HUE_DEGREES
+import com.vijayabaskar.nlauncher.settings.formatHexColor
 import com.vijayabaskar.nlauncher.settings.hsvToArgb
 import com.vijayabaskar.nlauncher.settings.parseHexColor
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
-import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2TextField
-import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
+import com.vijayabaskar.nlauncher.ui.components.rememberV2StateFraction
 import kotlin.math.roundToInt
 
 private const val PERCENT = 100
@@ -59,6 +66,67 @@ private const val HEX_PREFIX = "#"
 private const val HEX_DIGITS = 6
 private const val HEX_RADIX = 16
 private const val HEX_FIELD_MAX_LENGTH = HEX_PREFIX.length + HEX_DIGITS
+
+/** Wider than tall: the square takes every drag, so the page needs room beside it to be scrolled by. */
+private const val SQUARE_ASPECT_RATIO = 1.4f
+
+/** WCAG adds this to both luminances of a contrast ratio. */
+private const val CONTRAST_FLARE = 0.05f
+
+/** Whichever of the theme's two inks reads better on [fill], which can be any colour. */
+@Composable
+private fun inkOn(fill: Color): Color {
+    val colors = LauncherTheme.colors
+    fun contrast(ink: Color): Float {
+        val lighter = maxOf(ink.luminance(), fill.luminance())
+        val darker = minOf(ink.luminance(), fill.luminance())
+        return (lighter + CONTRAST_FLARE) / (darker + CONTRAST_FLARE)
+    }
+    return if (contrast(colors.text) >= contrast(colors.bg)) colors.text else colors.bg
+}
+
+/** The colour the page opened with beside the one being picked. Tapping the first goes back to it. */
+@Composable
+internal fun BeforeAndNowSwatch(before: Int, now: Int, onGoBack: () -> Unit, modifier: Modifier = Modifier) {
+    val shape = LauncherTheme.shapes.row
+    val goBack = stringResource(R.string.settings_color_go_back, formatHexColor(before))
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(V2Spacing.touchTarget)
+            .clip(shape)
+            .border(V2Spacing.hairline, LauncherTheme.colors.line, shape),
+    ) {
+        SwatchHalf(
+            label = stringResource(R.string.settings_color_before),
+            fill = Color(before),
+            modifier = Modifier
+                .weight(1f)
+                .settingsNamedClickable(goBack, onClick = onGoBack)
+                .clickable(onClick = onGoBack),
+        )
+        SwatchHalf(
+            label = stringResource(R.string.settings_color_now),
+            fill = Color(now),
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+@Composable
+private fun SwatchHalf(label: String, fill: Color, modifier: Modifier) {
+    Box(
+        // The fill goes under what [modifier] draws, so a press shows on it.
+        modifier = Modifier
+            .background(fill)
+            .then(modifier)
+            .fillMaxHeight()
+            .padding(horizontal = V2Spacing.pageRowPadding),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Text(text = label, style = LauncherTheme.typography.subtitle, color = inkOn(fill), maxLines = 1)
+    }
+}
 
 /**
  * The square where x is saturation and y is brightness, at the current hue. A drag reports each
@@ -96,18 +164,13 @@ internal fun SaturationValueSquare(
     }
     val thumbColor = LauncherTheme.colors.text
     val thumbOutline = LauncherTheme.colors.bg
-    val disabled = rememberAnimationsDisabled()
     var touching by remember { mutableStateOf(false) }
-    val ring = remember { Animatable(0f) }
-    LaunchedEffect(touching, disabled) {
-        val target = if (touching) 1f else 0f
-        if (disabled) ring.snapTo(target) else ring.animateTo(target, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
-    }
+    val ring = rememberV2StateFraction(touching)
 
     Canvas(
         modifier = modifier
             .fillMaxWidth()
-            .aspectRatio(1f)
+            .aspectRatio(SQUARE_ASPECT_RATIO)
             .clip(LauncherTheme.shapes.group)
             .semantics {
                 contentDescription = label
@@ -179,13 +242,8 @@ internal fun HueSlider(
     val thumbFill = Color(hsvToArgb(Hsv(hue, 1f, 1f)))
     val thumbBorder = LauncherTheme.colors.text
     val hueRange = 0f..MAX_HUE_DEGREES
-    val disabled = rememberAnimationsDisabled()
     var touching by remember { mutableStateOf(false) }
-    val ring = remember { Animatable(0f) }
-    LaunchedEffect(touching, disabled) {
-        val target = if (touching) 1f else 0f
-        if (disabled) ring.snapTo(target) else ring.animateTo(target, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
-    }
+    val ring = rememberV2StateFraction(touching)
 
     Canvas(
         modifier = modifier
