@@ -46,6 +46,7 @@ import com.vijayabaskar.nlauncher.ui.home.builtin.LocalBuiltinWidgets
 import com.vijayabaskar.nlauncher.ui.home.builtin.MusicTrack
 import com.vijayabaskar.nlauncher.ui.home.builtin.MusicWidgetContent
 import com.vijayabaskar.nlauncher.ui.home.builtin.MusicWidgetState
+import com.vijayabaskar.nlauncher.ui.home.MediaCard
 import com.vijayabaskar.nlauncher.ui.settings.WidgetPickerSheet
 import java.time.LocalDate
 import java.time.LocalTime
@@ -128,6 +129,39 @@ class BuiltinWidgetScreenshotTest(private val theme: ThemeMode, private val ligh
                     Cells(Dense, 2, 1) { MusicWidgetContent(MusicWidgetState.Idle, {}, {}, {}) }
                 }
             }
+        }
+    }
+
+    /**
+     * Playing at the tall, narrow spans: artwork, words and controls one under the other. Then Home's
+     * media card over the one-row widget, which must read as the same thing.
+     */
+    @Test
+    fun musicTall() = shot("music-tall", heightDp = SheetHeight) {
+        WidgetSheet {
+            Labelled("2 × 2") {
+                Row(horizontalArrangement = Arrangement.spacedBy(Grid4.gap)) {
+                    Cells(Grid4, 2, 2) { MusicWidgetContent(MusicWidgetState.Playing(track(artwork = artwork())), {}, {}, {}) }
+                    Cells(Grid4, 2, 2) { MusicWidgetContent(MusicWidgetState.Playing(track(artwork = null, long = true)), {}, {}, {}) }
+                }
+            }
+            Labelled("2 × 3") {
+                Row(horizontalArrangement = Arrangement.spacedBy(Grid4.gap)) {
+                    Cells(Grid4, 2, 3) { MusicWidgetContent(MusicWidgetState.Playing(track(artwork = artwork())), {}, {}, {}) }
+                    Cells(Grid4, 2, 3) { MusicWidgetContent(MusicWidgetState.Playing(track(artwork = null, long = true)), {}, {}, {}) }
+                }
+            }
+            Labelled("6 × 7 grid, 2 × 2 · 2 × 3") {
+                Row(horizontalArrangement = Arrangement.spacedBy(Dense.gap)) {
+                    Cells(Dense, 2, 2) { MusicWidgetContent(MusicWidgetState.Playing(track(artwork = artwork())), {}, {}, {}) }
+                    Cells(Dense, 2, 3) { MusicWidgetContent(MusicWidgetState.Playing(track(artwork = null)), {}, {}, {}) }
+                }
+            }
+            Labelled("Media card · 4 × 1") {
+                val playing = track(artwork = artwork())
+                MediaCard(playing.title, playing.subtitle, playing.artwork, playing.isPlaying, playing.controls, "Open Player", {}, {})
+            }
+            Cells(Grid4, 4, 1) { MusicWidgetContent(MusicWidgetState.Playing(track(artwork = artwork())), {}, {}, {}) }
         }
     }
 
