@@ -282,7 +282,6 @@ object V2Spacing {
     val alphabetRailWidth = 20.dp
     val quickActionsHeight = 87.dp
     val letterHeaderHeight = 28.dp
-    val letterHeaderStart = 22.dp
     val overviewGap = 14.dp
     val overviewHeadHeight = 32.dp
     val overviewIcon = 20.dp

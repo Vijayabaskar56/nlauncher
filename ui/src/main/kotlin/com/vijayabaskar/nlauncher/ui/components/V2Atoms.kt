@@ -203,12 +203,14 @@ fun V2SectionLabelRow(
     val isPage = tone == V2SectionTone.Page
     val color = colors.text2
     val height = if (isPage) V2Spacing.sectionRowHeightPage else V2Spacing.sectionRowHeight
-    val padding = if (isPage) V2Spacing.pageRowPadding else V2Spacing.sectionPadding
+    // In line with the icons of the rows under it.
+    val start = if (isPage) V2Spacing.pageRowPadding else V2Spacing.resultRowPaddingStart
+    val end = if (isPage) V2Spacing.pageRowPadding else V2Spacing.resultRowPaddingEnd
     val spokenMeta = listOfNotNull(meta, metaDetail).joinToString(SectionMetaSeparator)
     Layout(
         modifier = modifier
             .heightIn(min = height)
-            .padding(horizontal = padding, vertical = V2Spacing.sectionVerticalPadding),
+            .padding(start = start, end = end, top = V2Spacing.sectionVerticalPadding, bottom = V2Spacing.sectionVerticalPadding),
         content = {
             Text(
                 text = drawnTitle,
