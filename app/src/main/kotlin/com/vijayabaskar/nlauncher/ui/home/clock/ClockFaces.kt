@@ -20,11 +20,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
@@ -41,6 +45,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
 import com.vijayabaskar.nlauncher.settings.ClockFace
+import com.vijayabaskar.nlauncher.theme.HomeInk
 import com.vijayabaskar.nlauncher.theme.LauncherFonts
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
@@ -245,36 +250,54 @@ private fun DotFigure(time: String, modifier: Modifier = Modifier) {
                 val placeable = measurable.measure(Constraints.fixed(width, height))
                 layout(width, height) { placeable.place(0, 0) }
             }
-            .drawBehind {
-                if (grid.columns == 0) return@drawBehind
-                val pitch = size.width / grid.columns
-                val radius = pitch * DOT_FILL / 2f
-                val haloRadius = radius + pitch * DotHaloSpread
-                val haloStops = arrayOf(
-                    0f to ink.halo.color,
-                    radius / haloRadius to ink.halo.color.copy(alpha = ink.halo.color.alpha * 0.6f),
-                    1f to Color.Transparent,
-                )
-                for (cell in grid.cells) {
-                    if (!cell.lit) continue
-                    val center = Offset((cell.column + 0.5f) * pitch, (cell.row + 0.5f) * pitch)
-                    drawCircle(
-                        brush = Brush.radialGradient(*haloStops, center = center, radius = haloRadius),
-                        radius = haloRadius,
-                        center = center,
-                    )
+            .drawWithCache {
+                if (grid.columns == 0) return@drawWithCache onDrawBehind {}
+                val brushes = DotBrushes(pitch = size.width / grid.columns, ink = ink)
+                val halos = obtainGraphicsLayer().apply {
+                    record {
+                        for (cell in grid.cells) if (cell.lit) drawHalo(cell, brushes)
+                    }
                 }
-                for (cell in grid.cells) {
-                    if (!cell.lit && !cell.inGlyph) continue
-                    drawCircle(
-                        color = if (cell.lit) ink.ink else ink.dotOff,
-                        radius = radius,
-                        center = Offset((cell.column + 0.5f) * pitch, (cell.row + 0.5f) * pitch),
-                    )
+                val dots = obtainGraphicsLayer().apply {
+                    record {
+                        for (cell in grid.cells) if (cell.inGlyph) drawDot(cell, brushes, if (cell.lit) ink.ink else ink.dotOff)
+                    }
+                }
+                onDrawBehind {
+                    drawLayer(halos)
+                    drawLayer(dots)
                 }
             },
     )
 }
+
+/**
+ * The sizes and the one halo gradient every dot of a figure shares. The gradient is centred on zero
+ * and moved to each dot, since building one per dot is most of what drawing the figure costs.
+ */
+private class DotBrushes(val pitch: Float, ink: HomeInk) {
+    val radius = pitch * DOT_FILL / 2f
+    val haloRadius = radius + pitch * DotHaloSpread
+    val halo = Brush.radialGradient(
+        0f to ink.halo.color,
+        radius / haloRadius to ink.halo.color.copy(alpha = ink.halo.color.alpha * 0.6f),
+        1f to Color.Transparent,
+        center = Offset.Zero,
+        radius = haloRadius,
+    )
+
+    fun centerOf(cell: DotCell) = Offset((cell.column + 0.5f) * pitch, (cell.row + 0.5f) * pitch)
+}
+
+private fun DrawScope.drawHalo(cell: DotCell, brushes: DotBrushes) {
+    val center = brushes.centerOf(cell)
+    translate(center.x, center.y) {
+        drawCircle(brush = brushes.halo, radius = brushes.haloRadius, center = Offset.Zero)
+    }
+}
+
+private fun DrawScope.drawDot(cell: DotCell, brushes: DotBrushes, color: Color) =
+    drawCircle(color = color, radius = brushes.radius, center = brushes.centerOf(cell))
 
 /**
  * A round plate holding the dot dial, with the day and date beside it. The plate follows the app
