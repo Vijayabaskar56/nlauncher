@@ -33,12 +33,10 @@ private const val PlaceholderAlpha = 0.32f
 
 /** How a drop cell lights up: its dots in [Rings] rings, one after the other from the middle out. */
 internal object DropLight {
-    const val Rings = 5
-    private const val RingMs = 120
-    private const val RingDelayMs = 20
+    const val Rings = V2Motion.dropCellRings
 
     /** When the last ring is lit. */
-    const val TotalMs = RingMs + (Rings - 1) * RingDelayMs
+    const val TotalMs = V2Motion.dropCellRingMs + (Rings - 1) * V2Motion.dropCellRingDelayMs
 
     /** The ring of a dot in a matrix of [columns] x [rows]: 0 in the middle, the last along the edge. */
     fun ringOf(column: Int, row: Int, columns: Int, rows: Int): Int {
@@ -49,7 +47,9 @@ internal object DropLight {
 
     /** How lit [ring] is, 0f..1f, [elapsedMs] after the drag reached the cell. */
     fun ringLight(ring: Int, elapsedMs: Float): Float =
-        V2Motion.EaseOut.transform(((elapsedMs - ring * RingDelayMs) / RingMs).coerceIn(0f, 1f))
+        V2Motion.EaseOut.transform(
+            ((elapsedMs - ring * V2Motion.dropCellRingDelayMs) / V2Motion.dropCellRingMs).coerceIn(0f, 1f),
+        )
 }
 
 /**

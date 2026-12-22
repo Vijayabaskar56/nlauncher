@@ -1,40 +1,16 @@
 package com.vijayabaskar.nlauncher.ui.home
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.homegrid.HomeGrid
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
 import com.vijayabaskar.nlauncher.homegrid.tileKey
@@ -42,12 +18,9 @@ import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
-import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
-import com.vijayabaskar.nlauncher.theme.V2Spacing
-import com.vijayabaskar.nlauncher.theme.glass
-import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
-import com.vijayabaskar.nlauncher.ui.components.v2PressScale
+import com.vijayabaskar.nlauncher.ui.components.V2MessagePill
+import com.vijayabaskar.nlauncher.ui.components.V2MessageWindowMs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
@@ -55,7 +28,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** How long the Undo pill stays after a removal. */
-internal const val UndoWindowMs = 4_000L
+internal const val UndoWindowMs = V2MessageWindowMs
 
 /** What Undo can do with a removal. */
 internal enum class UndoOutcome { Restore, NoRoom }
@@ -139,15 +112,15 @@ internal class HomeItemMotions {
      * even if [scope] ends half way.
      */
     fun leave(key: HomeItemKey, scope: CoroutineScope, animated: Boolean, onGone: () -> Unit) {
-        val motion = if (animated) Motion(scale(key), alpha(key)) else Motion(V2Motion.dragVanishScale, alpha = 0f)
+        val motion = if (animated) Motion(scale(key), alpha(key)) else Motion(V2Motion.removeHomeScale, alpha = 0f)
         motion.leaving = true
         motions[key] = motion
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 if (animated) {
                     coroutineScope {
-                        val spec = tween<Float>(V2Motion.dragVanishMs, easing = V2Motion.dragVanishEasing)
-                        launch { motion.scale.animateTo(V2Motion.dragVanishScale, spec) }
+                        val spec = tween<Float>(V2Motion.removeMs, easing = V2Motion.dragVanishEasing)
+                        launch { motion.scale.animateTo(V2Motion.removeHomeScale, spec) }
                         launch { motion.alpha.animateTo(0f, spec) }
                     }
                 }
@@ -165,7 +138,7 @@ internal class HomeItemMotions {
     /** Announces a removed item that comes back, from where its way out had got to. */
     fun expectBack(key: HomeItemKey) = expect(
         key,
-        if (isLeaving(key)) Motion(scale(key), alpha(key)) else Motion(V2Motion.dragVanishScale, alpha = 0f),
+        if (isLeaving(key)) Motion(scale(key), alpha(key)) else Motion(V2Motion.removeHomeScale, alpha = 0f),
     )
 
     private fun expect(key: HomeItemKey, motion: Motion) {
@@ -210,9 +183,8 @@ internal fun Modifier.itemMotion(motions: HomeItemMotions?, key: HomeItemKey): M
     }
 
 /**
- * Home's message pill, opaque so it reads on any wallpaper: "Removed Chrome · Undo" with its
- * [actionLabel], or a notice such as "Added to Home" with none. HomeScreen places it. While it
- * leaves it keeps showing the last message, so the text does not vanish before the pill.
+ * The kit's message pill with Home's margins: "Removed Chrome" with "Undo" as its [actionLabel], or
+ * a notice such as "Added to Home" with none. HomeScreen places it.
  */
 @Composable
 internal fun HomeMessagePill(
@@ -220,84 +192,9 @@ internal fun HomeMessagePill(
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: () -> Unit = {},
-) {
-    val colors = LauncherTheme.colors
-    val shape = LauncherTheme.shapes.pill
-    val disabled = rememberAnimationsDisabled()
-    // A plain holder, not state: it only follows [message], whose change recomposes this anyway.
-    val last = remember { LastMessage() }
-    if (message != null) {
-        last.text = message
-        last.action = actionLabel
-    }
-    val action = last.action
-    AnimatedVisibility(
-        visible = message != null,
-        enter = if (disabled) {
-            EnterTransition.None
-        } else {
-            fadeIn(tween(V2Motion.menuEnterMs, easing = V2Motion.menuEasing)) +
-                slideInVertically(tween(V2Motion.menuEnterMs, easing = V2Motion.menuEasing)) { height -> height / 4 }
-        },
-        exit = if (disabled) {
-            ExitTransition.None
-        } else {
-            fadeOut(tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing)) +
-                slideOutVertically(tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing)) { height -> height / 4 }
-        },
-        modifier = modifier,
-    ) {
-        Row(
-            modifier = Modifier
-                .padding(horizontal = HomeMetrics.padH, vertical = HomeMetrics.gap)
-                .heightIn(min = V2Spacing.menuItemHeight)
-                .clip(shape)
-                .glass(shape, solid = true)
-                .padding(start = PillTextInset, end = if (action != null) PillActionInset else PillTextInset)
-                .semantics { liveRegion = LiveRegionMode.Polite }
-                .testTag(if (action != null) "home_undo" else "home_notice"),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(
-                text = last.text.orEmpty(),
-                style = LauncherTheme.typography.menuItem,
-                color = colors.text,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 220.dp),
-            )
-            if (action != null) {
-                Box(
-                    modifier = Modifier
-                        .heightIn(min = V2Spacing.touchTarget)
-                        .v2PressScale()
-                        .clip(shape)
-                        .clickable(
-                            interactionSource = null,
-                            indication = null,
-                            role = Role.Button,
-                            onClick = onAction,
-                        )
-                        .padding(horizontal = 14.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = action,
-                        style = LauncherTheme.typography.menuItem,
-                        color = colors.text,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-    }
-}
-
-private class LastMessage(var text: String? = null, var action: String? = null)
-
-/** The pill's text inset from its rounded ends. */
-private val PillTextInset = 18.dp
-
-/** The end inset beside the action, which carries its own padding. */
-private val PillActionInset = 6.dp
+) = V2MessagePill(
+    message = message,
+    modifier = modifier.padding(horizontal = HomeMetrics.padH, vertical = HomeMetrics.gap),
+    actionLabel = actionLabel,
+    onAction = onAction,
+)

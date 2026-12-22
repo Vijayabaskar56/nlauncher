@@ -55,7 +55,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -610,7 +609,7 @@ fun HomeScreen(
         val key = pending.key ?: return
         pendingUndo = null
         if (undoOutcome(latestHome, pending) == UndoOutcome.NoRoom) {
-            haptics.performHapticFeedback(HapticFeedbackType.Reject)
+            haptics.performV2Haptic(V2HapticType.Reject)
             shownNotices.show(resources.getString(R.string.action_add_to_home_no_room))
             pending.widget?.let { widget -> currentOnDeleteWidget(widget.appWidgetId) }
             return
@@ -639,7 +638,7 @@ fun HomeScreen(
         if (itemMotions.isLeaving(key)) return
         val before = latestHome
         if (!before.holds(key)) {
-            haptics.performHapticFeedback(HapticFeedbackType.Reject)
+            haptics.performV2Haptic(V2HapticType.Reject)
             return
         }
         flushUndo()
@@ -704,7 +703,7 @@ fun HomeScreen(
         val key = HomeItemKey.App(appId)
         if (itemMotions.isLeaving(key)) return
         if (HomeGrid.removingFromFolder(home, folderId, appId) == home) {
-            haptics.performHapticFeedback(HapticFeedbackType.Reject)
+            haptics.performV2Haptic(V2HapticType.Reject)
             return
         }
         itemMotions.leave(key, scope, animated = animate && !animationsDisabled) {
@@ -909,7 +908,7 @@ fun HomeScreen(
                         if (outcome == DropOutcome.PutBack) {
                             haptics.performV2Haptic(V2HapticType.Drop)
                         } else if (target !is DropTarget.Bar) {
-                            haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                            haptics.performV2Haptic(V2HapticType.Reject)
                         }
                         settleHome(dropped)
                     }
