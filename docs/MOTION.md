@@ -1,5 +1,7 @@
 # Motion and animation rules
 
+This page is how to build motion. What moves, when, and with which values is in [DESIGN.md](DESIGN.md).
+
 How animation is done in this codebase. Copied from the v2 motion round's brief
 (`~/work/design/v2-spec/MOTION.md`), keeping only the rules that hold for any change here. The
 target is 120 fps on the owner's 120 Hz phone.

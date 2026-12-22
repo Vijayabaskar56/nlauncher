@@ -9,6 +9,9 @@ Files, Clock, Dialer, Messages and more), and it will host user-installed JS ext
 [docs/ECOSYSTEM.md](docs/ECOSYSTEM.md) holds that vision, its principles and the target layout.
 Read it before changing `sdk`, adding a sibling app or working on extensions.
 
+[docs/DESIGN.md](docs/DESIGN.md) says which component, size, colour and motion to use for each thing the UI
+repeats. Read it before changing any screen, and add what is missing to `:ui` instead of the screen.
+
 ## Gate
 
 Agents run the gate, and every other Gradle build, through `scripts/gate.sh` (it takes the same
