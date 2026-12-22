@@ -270,7 +270,7 @@ class LauncherActivity : ComponentActivity() {
                                 focusManager.clearFocus()
                                 viewModel.closeSearch()
                             } else {
-                                scope.launch { searchNav.resumeAfterBackCancel() }
+                                scope.launch { searchNav.resumeAfterBackCancel(disabled) }
                             }
                         }
                     }
@@ -355,7 +355,7 @@ class LauncherActivity : ComponentActivity() {
                                                 } else {
                                                     val generation = swipeGeneration
                                                     swipeJob = scope.launch {
-                                                        if (generation == swipeGeneration) searchNav.release(commit = false)
+                                                        if (generation == swipeGeneration) searchNav.release(disabled)
                                                     }
                                                 }
                                             },

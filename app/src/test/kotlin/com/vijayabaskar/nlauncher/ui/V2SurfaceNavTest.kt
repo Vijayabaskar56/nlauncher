@@ -104,37 +104,37 @@ class V2SurfaceNavTest {
     }
 
     @Test
-    fun swipeUpCommitSpringsToSearchAndReadiesFocusOnlyAfterSettling() {
-        val (state, scope) = setStack()
-        follow(scope, state, 0.45f)
-        rule.mainClock.advanceTimeByFrame()
-        rule.runOnIdle { scope.launch { state.release(commit = true) } }
-        rule.mainClock.advanceTimeBy(32)
-        val mid = state.progress.value
-        assertTrue("commit springs toward 1 from $mid", mid > 0.45f && mid < 1f)
-        assertFalse("no focus during the settle", state.focusReady)
-
-        rule.mainClock.advanceTimeBy(1500)
-        assertEquals(1f, state.progress.value, 0.001f)
-        assertTrue("focus and keyboard after the commit settles", state.focusReady)
-        assertTrue(state.searchComposed)
-    }
-
-    @Test
-    fun swipeUpCancelSpringsBackToHomeAndDropsSearch() {
+    fun swipeUpCancelSettlesBackToHomeWithinAMomentAndDropsSearch() {
         val (state, scope) = setStack()
         follow(scope, state, 0.4f)
         rule.mainClock.advanceTimeByFrame()
-        rule.runOnIdle { scope.launch { state.release(commit = false) } }
-        rule.mainClock.advanceTimeBy(32)
+        rule.runOnIdle { scope.launch { state.release(animationsDisabled = false) } }
+        rule.mainClock.advanceTimeBy(48)
         val mid = state.progress.value
-        assertTrue("cancel springs back from $mid", mid < 0.4f && mid >= 0f)
+        assertTrue("cancel springs back from $mid", mid < 0.4f && mid > 0f)
         assertFalse(state.focusReady)
 
-        rule.mainClock.advanceTimeBy(2500)
+        // The slow rubber band kept Search composed for most of a second after the finger left.
+        rule.mainClock.advanceTimeBy(500)
         assertEquals(0f, state.progress.value, 0.001f)
         assertFalse(state.focusReady)
         assertFalse("Search layer is dropped after cancel", state.searchComposed)
+    }
+
+    @Test
+    fun aSwipeCaughtWhileItSettlesBackGoesOnFromWhereItIs() {
+        val (state, scope) = setStack()
+        follow(scope, state, 0.4f)
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnIdle { scope.launch { state.release(animationsDisabled = false) } }
+        rule.mainClock.advanceTimeBy(48)
+        val caught = state.progress.value
+        rule.runOnIdle { scope.launch { state.open(animationsDisabled = false) } }
+        rule.mainClock.advanceTimeByFrame()
+        assertEquals("opening must not jump", caught, state.progress.value, 0.08f)
+        rule.mainClock.advanceTimeBy(1500)
+        assertEquals(1f, state.progress.value, 0.001f)
+        assertTrue(state.searchComposed)
     }
 
     @Test
@@ -167,14 +167,66 @@ class V2SurfaceNavTest {
         follow(scope, state, 0.45f)
         rule.mainClock.advanceTimeByFrame()
         assertFalse(state.focusReady)
-        rule.runOnIdle { scope.launch { state.resumeAfterBackCancel() } }
+        rule.runOnIdle { scope.launch { state.resumeAfterBackCancel(animationsDisabled = false) } }
         rule.mainClock.advanceTimeBy(32)
         val mid = state.progress.value
         assertTrue("cancelled back springs toward Search from $mid", mid > 0.45f && mid < 1f)
         assertFalse("focus returns only when the spring settles", state.focusReady)
-        rule.mainClock.advanceTimeBy(1500)
+        var peak = mid
+        repeat(90) {
+            rule.mainClock.advanceTimeByFrame()
+            peak = maxOf(peak, state.progress.value)
+        }
+        assertTrue("a cancelled back must not bounce Search past its place, peaked at $peak", peak <= 1.0001f)
         assertEquals(1f, state.progress.value, 0.001f)
         assertTrue("focus and keyboard return after cancel", state.focusReady)
+    }
+
+    @Test
+    fun withReducedMotionACancelledSwipeAndACancelledBackSnap() {
+        val (state, scope) = setStack()
+        follow(scope, state, 0.4f)
+        rule.runOnIdle { scope.launch(start = CoroutineStart.UNDISPATCHED) { state.release(animationsDisabled = true) } }
+        assertEquals(0f, state.progress.value, 0f)
+        assertFalse(state.searchComposed)
+
+        follow(scope, state, 0.6f)
+        rule.runOnIdle { scope.launch(start = CoroutineStart.UNDISPATCHED) { state.resumeAfterBackCancel(animationsDisabled = true) } }
+        assertEquals(1f, state.progress.value, 0f)
+        assertTrue(state.focusReady)
+    }
+
+    /** Progress [frames] frames after Search is let go at 0.6, falling at [speed]. */
+    private fun V2SearchNavState.closeAt(speed: Float, frames: Int): Float {
+        rule.runOnIdle {
+            openStackScope.launch(start = CoroutineStart.UNDISPATCHED) {
+                searchComposed = true
+                snapProgress(0.6f)
+                leaveByPull(speed)
+                close(animationsDisabled = false)
+            }
+        }
+        repeat(frames) { rule.mainClock.advanceTimeByFrame() }
+        return progress.value
+    }
+
+    @Test
+    fun aFlickClosesSearchAtTheFingersSpeedAndStopsAtHome() {
+        val state = setOpenStack {}
+        val still = state.closeAt(speed = 0f, frames = 3)
+        rule.mainClock.advanceTimeBy(1000)
+        val flicked = state.closeAt(speed = 4f, frames = 3)
+        assertTrue("a flick must leave faster than a pull let go at rest, $flicked vs $still", flicked < still)
+
+        rule.mainClock.advanceTimeBy(1000)
+        var lowest = 1f
+        state.closeAt(speed = 30f, frames = 0)
+        repeat(30) {
+            rule.mainClock.advanceTimeByFrame()
+            lowest = minOf(lowest, state.progress.value)
+        }
+        assertEquals("Search must not fly past Home", 0f, lowest, 0.0001f)
+        assertFalse(state.searchComposed)
     }
 
     @Test
