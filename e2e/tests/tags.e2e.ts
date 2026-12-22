@@ -54,6 +54,6 @@ test('a tag made in the tag manager filters the empty Search screen to its app',
 
   // The pinned tag's chip sits above the favourites.
   await screen.getByText(TAG).tap();
-  // Files is listed under the tag and again under Applications.
+  // Files is listed under the tag and again under Apps.
   await expect(rowTitle(screen, 'Files')).toHaveCount(2);
 });

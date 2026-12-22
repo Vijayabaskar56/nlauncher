@@ -180,7 +180,7 @@ test('a restore asks first, then replaces the settings', async ({ app, device, s
   await expect(openSearchButton(screen)).toBeVisible({ timeout: 20_000 });
   await expect(homeClock).toBeVisible();
   await openSearch(screen);
-  await expect(screen.getByRole('heading', 'Applications')).toBeVisible();
+  await expect(screen.getByRole('heading', 'Apps')).toBeVisible();
 
   await openBackupSection(screen);
   await openBackupFile(screen, device, RESTORE_FILE);
@@ -192,14 +192,14 @@ test('a restore asks first, then replaces the settings', async ({ app, device, s
   await expect(openSearchButton(screen)).toBeVisible({ timeout: 20_000 });
   await expect(homeClock).toHaveCount(0);
   await openSearch(screen);
-  await expect(screen.getByRole('heading', 'Applications')).toBeVisible();
+  await expect(screen.getByRole('heading', 'Apps')).toBeVisible();
   await expect(homeClock).toHaveCount(0);
 
   await app.restart();
   await expect(openSearchButton(screen)).toBeVisible({ timeout: 20_000 });
   await expect(homeClock).toHaveCount(0);
   await openSearch(screen);
-  await expect(screen.getByRole('heading', 'Applications')).toBeVisible();
+  await expect(screen.getByRole('heading', 'Apps')).toBeVisible();
   await expect(homeClock).toHaveCount(0);
 });
 
@@ -219,7 +219,7 @@ test('a bare settings document is refused and changes nothing', async ({ app, de
   await expect(openSearchButton(screen)).toBeVisible({ timeout: 20_000 });
   await expect(homeClock).toBeVisible();
   await openSearch(screen);
-  await expect(screen.getByRole('heading', 'Applications')).toBeVisible();
+  await expect(screen.getByRole('heading', 'Apps')).toBeVisible();
   await goHome(app, screen);
   await expect(homeClock).toBeVisible();
 });

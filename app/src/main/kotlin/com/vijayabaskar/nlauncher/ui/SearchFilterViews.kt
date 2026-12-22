@@ -43,7 +43,6 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
@@ -531,18 +530,4 @@ private fun SearchGridTile(
             }
         }
     }
-}
-
-/** The empty line a filtered list shows in place of rows. */
-@Composable
-internal fun FilteredEmptyLine(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text = text,
-        style = LauncherTheme.typography.body,
-        color = LauncherTheme.colors.text2,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = V2Spacing.cardGap, vertical = V2Spacing.cardGap)
-            .semantics { stateDescription = text },
-    )
 }

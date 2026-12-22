@@ -103,6 +103,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2Chip
 import com.vijayabaskar.nlauncher.ui.components.V2GlassCard
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.V2Message
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowAction
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowMenuOverlay
 import com.vijayabaskar.nlauncher.ui.components.V2PageTitle
@@ -805,13 +806,7 @@ internal fun AllAppsScreenV2(
         lazyContent = {
             if (visibleApps.isEmpty()) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(
-                        text = stringResource(
-                            if (selectedIndex == 0) R.string.launcher_all_apps_none else R.string.launcher_all_apps_empty,
-                        ),
-                        style = LauncherTheme.typography.body,
-                        color = LauncherTheme.colors.text2,
-                    )
+                    V2Message(stringResource(if (selectedIndex == 0) R.string.launcher_all_apps_none else R.string.launcher_tag_empty))
                 }
             } else {
             Crossfade(

@@ -65,16 +65,16 @@ test('the menu switches the app list to a grid of tiles and back', async ({ app,
   await startHome(app, device, screen);
   await openSearch(screen);
   // A list row names its kind under the title; a tile shows the label alone.
-  await expect(screen.getByText('Application').first()).toBeVisible({ timeout: 10_000 });
+  await expect(screen.getByText('App', { exact: true }).first()).toBeVisible({ timeout: 10_000 });
 
   await screen.getByLabel('More options').tap();
   await screen.getByRole('button', 'Show apps as grid').tap();
-  await expect(screen.getByText('Application')).toHaveCount(0, { timeout: 10_000 });
+  await expect(screen.getByText('App', { exact: true })).toHaveCount(0, { timeout: 10_000 });
   await expect(screen.getByText('Chrome').first()).toBeVisible();
 
   await screen.getByLabel('More options').tap();
   await screen.getByRole('button', 'Show apps as list').tap();
-  await expect(screen.getByText('Application').first()).toBeVisible({ timeout: 10_000 });
+  await expect(screen.getByText('App', { exact: true }).first()).toBeVisible({ timeout: 10_000 });
 });
 
 test('the filter button opens the sheet, which closes on Back', async ({ app, device, screen }) => {
@@ -83,7 +83,7 @@ test('the filter button opens the sheet, which closes on Back', async ({ app, de
 
   await screen.getByLabel('Filters').tap();
   await expect(screen.getByText('Tap a kind to show only that; tap more to add them.')).toBeVisible({ timeout: 10_000 });
-  await screen.getByText('People', { exact: true }).tap();
+  await screen.getByText('Events', { exact: true }).tap();
   await expect(screen.getByText('Reset', { exact: true })).toBeVisible();
 
   await app.back();

@@ -97,6 +97,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
 import com.vijayabaskar.nlauncher.ui.components.V2AskPillMode
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.V2Message
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowAction
 import com.vijayabaskar.nlauncher.ui.components.V2ResultRow
 import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
@@ -501,7 +502,8 @@ fun LauncherScreen(
                 anchorTop = profileTabs.isNotEmpty(),
                 onSelectProfile = { kind -> chosenProfile = kind },
                 onUnlockProfile = onUnlockProfile,
-                emptyText = if (filters.isNarrowed) stringResource(R.string.launcher_nothing_filtered) else null,
+                filtered = filters.isNarrowed,
+                onResetFilters = filterActions?.onReset,
             )
             if (!browseShown) {
                 TypedQueryList(
@@ -516,6 +518,7 @@ fun LauncherScreen(
                     onShowActions = onShowActions,
                     onDismissAccessRow = onDismissAccessRow,
                     filtered = filters.isNarrowed,
+                    onResetFilters = filterActions?.onReset,
                 )
             }
         },
@@ -582,8 +585,9 @@ private fun BrowseList(
     anchorTop: Boolean = false,
     onSelectProfile: (ProfileKind) -> Unit = {},
     onUnlockProfile: (ProfileKind) -> Unit = {},
-    /** Shown in place of an empty list, such as when the filters leave nothing. */
-    emptyText: String? = null,
+    /** Whether the filters are narrowed, so an empty list is their doing and says so. */
+    filtered: Boolean = false,
+    onResetFilters: (() -> Unit)? = null,
 ) {
     val shownQuery = remember { QueryMark() }
     if (!shown) {
@@ -594,8 +598,14 @@ private fun BrowseList(
         shownQuery.value = query
     }
     val listModifier = Modifier.keptHidden(hidden = !shown).fillMaxSize()
-    if (entries.isEmpty() && emptyText != null) {
-        Box(modifier = listModifier, contentAlignment = Alignment.BottomStart) { FilteredEmptyLine(emptyText) }
+    if (entries.isEmpty() && filtered) {
+        Box(modifier = listModifier, contentAlignment = Alignment.BottomCenter) {
+            V2Message(
+                text = stringResource(R.string.launcher_nothing_filtered),
+                actionLabel = stringResource(R.string.filter_reset),
+                onAction = onResetFilters,
+            )
+        }
         return
     }
     LazyColumn(
@@ -622,12 +632,7 @@ private fun BrowseList(
             when (val entry = entries[index]) {
                 is BrowseEntry.Label -> BrowseSectionLabel(entry.kind)
                 BrowseEntry.TagChips -> TagChipsRow(tags = tags, selected = shownTag, onSelect = onSelectTag, onManageTags = onManageTags)
-                is BrowseEntry.TagEmpty -> Text(
-                    text = stringResource(R.string.launcher_tag_empty),
-                    style = LauncherTheme.typography.subtitle,
-                    color = LauncherTheme.colors.text2,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = V2Spacing.sectionPadding, vertical = V2Spacing.stackGap),
-                )
+                is BrowseEntry.TagEmpty -> V2Message(stringResource(R.string.launcher_tag_empty))
                 is BrowseEntry.Suggested -> Column {
                     Spacer(Modifier.height(SuggestedGap))
                     ProductionSuggestedRow(
@@ -687,11 +692,7 @@ private fun BrowseSectionLabel(kind: ResultSectionKind) {
     val modifier = Modifier.fillMaxWidth()
     when (kind) {
         ResultSectionKind.Favorites -> V2SectionLabelRow(title = stringResource(R.string.launcher_section_favorites), modifier = modifier)
-        ResultSectionKind.Recent -> V2SectionLabelRow(
-            title = stringResource(R.string.launcher_section_recent),
-            drawnTitle = stringResource(R.string.launcher_section_continue),
-            modifier = modifier,
-        )
+        ResultSectionKind.Recent -> V2SectionLabelRow(title = stringResource(R.string.launcher_section_recent), modifier = modifier)
         ResultSectionKind.Suggested -> V2SectionLabelRow(
             title = stringResource(R.string.launcher_section_suggested),
             drawnTitle = stringResource(R.string.launcher_section_suggested_now),
@@ -721,6 +722,7 @@ private fun TypedQueryList(
     onShowActions: (LauncherResult) -> Unit,
     onDismissAccessRow: () -> Unit,
     filtered: Boolean = false,
+    onResetFilters: (() -> Unit)? = null,
 ) {
     val entries = remember(sections) { typedEntries(sections) }
     val listState = rememberLazyListState()
@@ -739,14 +741,11 @@ private fun TypedQueryList(
     shownEntries.value = entries
     val animationsOff = rememberAnimationsDisabled()
     if (entries.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
-            Text(
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            V2Message(
                 text = stringResource(if (filtered) R.string.launcher_no_results_filtered else R.string.launcher_no_results, query),
-                style = LauncherTheme.typography.body,
-                color = LauncherTheme.colors.text2,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = V2Spacing.cardGap, vertical = V2Spacing.cardGap),
+                actionLabel = if (filtered) stringResource(R.string.filter_reset) else null,
+                onAction = onResetFilters,
             )
         }
         return

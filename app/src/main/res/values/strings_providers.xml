@@ -24,7 +24,7 @@
 
     <string name="launcher_section_actions">Actions</string>
     <string name="launcher_section_contacts">Contacts</string>
-    <string name="launcher_section_events">Calendar</string>
+    <string name="launcher_section_events">Events</string>
     <string name="launcher_section_files">Files</string>
     <string name="launcher_section_articles">Articles</string>
     <string name="launcher_section_websites">Websites</string>
