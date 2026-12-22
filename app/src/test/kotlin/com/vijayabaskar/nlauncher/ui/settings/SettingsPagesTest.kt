@@ -27,11 +27,14 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.TextLayoutResult
+import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.LauncherProfile
 import com.vijayabaskar.nlauncher.apps.ProfileKind
 import com.vijayabaskar.nlauncher.backup.Backup
 import com.vijayabaskar.nlauncher.backup.BackupCounts
 import com.vijayabaskar.nlauncher.backup.BackupMessage
+import com.vijayabaskar.nlauncher.backup.BackupRefusal
 import com.vijayabaskar.nlauncher.backup.BackupUi
 import com.vijayabaskar.nlauncher.backup.RestorePreview
 import com.vijayabaskar.nlauncher.homegrid.HomeGrid
@@ -63,9 +66,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** What the settings pages do with a tap: what they save, what they refuse and what they say. */
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp-mdpi")
 class SettingsPagesTest {
     @get:Rule
@@ -364,6 +369,37 @@ class SettingsPagesTest {
         rule.onNodeWithText("Not enough room on ${HomeSettings.MAX_PAGES} pages. The grid stays as it is.").assertExists()
     }
 
+    /** The weather widget opens this dialog too, and hides it in both callbacks. */
+    @Test
+    fun aCityIsUsedOnceItsDialogHasLeft() {
+        val calls = mutableListOf<String>()
+        val open = mutableStateOf(true)
+        setPage {
+            if (open.value) {
+                WeatherCityDialog(
+                    searchReady = true,
+                    search = { emptyList() },
+                    onUse = { place -> calls += "use ${place.latitude}" },
+                    onDismiss = {
+                        calls += "dismiss"
+                        open.value = false
+                    },
+                )
+            }
+        }
+        rule.onNode(hasSetTextAction()).performTextReplacement("48.86, 2.35")
+        rule.waitForIdle()
+
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithText("Search").performClick()
+        rule.mainClock.advanceTimeBy(48)
+        assertEquals("nothing runs while the dialog is leaving", emptyList<String>(), calls)
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+
+        assertEquals(listOf("dismiss", "use 48.86"), calls)
+    }
+
     @Test
     fun theWeatherWidgetWaitsForOnlineResults() {
         val online = mutableStateOf(false)
@@ -417,6 +453,37 @@ class SettingsPagesTest {
 
         rule.onNodeWithText("Settings restored. Add 3 widgets again. 1 widget is not on this phone").assertExists()
         assertEquals(null, message.value)
+    }
+
+    /** The pill holds two lines, so the longest things the pages say must fit in them. */
+    @Test
+    fun theLongestMessagesAreNotCutOff() {
+        val resources = rule.activity.resources
+        val texts = listOf(
+            backupMessageText(resources, BackupMessage.Restored(widgetsBack = 0, widgetsNotInstalled = 12, widgetsToAddAgain = 12)),
+            backupMessageText(resources, BackupMessage.Saved("nlauncher-backup-2026-12-23-2359.json")),
+            backupMessageText(resources, BackupMessage.SaveFailed),
+            backupMessageText(resources, BackupMessage.ReadFailed),
+            *BackupRefusal.entries.map { reason -> backupMessageText(resources, BackupMessage.Refused(reason)) }.toTypedArray(),
+            resources.getString(R.string.settings_home_grid_no_room, HomeSettings.MAX_PAGES),
+            resources.getString(R.string.profiles_refused),
+            resources.getString(R.string.search_tile_already_added),
+        )
+        val messages = SettingsMessages()
+        setPage { SettingsMessageHost(modifier = Modifier.fillMaxSize(), messages = messages) {} }
+
+        // Shows that the check below can fail.
+        val tooLong = List(40) { "word" }.joinToString(" ")
+        val cutOff = (texts + tooLong).filter { text ->
+            rule.runOnUiThread { messages.show(text) }
+            rule.waitForIdle()
+            val layouts = mutableListOf<TextLayoutResult>()
+            rule.onNodeWithText(text, useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { read -> read(layouts) }
+            val layout = layouts.single()
+            layout.isLineEllipsized(layout.lineCount - 1)
+        }
+        assertEquals("cut off", listOf(tooLong), cutOff)
     }
 
     @Test

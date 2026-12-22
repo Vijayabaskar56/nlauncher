@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -56,8 +55,10 @@ import com.vijayabaskar.nlauncher.settings.hsvToArgb
 import com.vijayabaskar.nlauncher.settings.parseHexColor
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
+import com.vijayabaskar.nlauncher.ui.components.V2FocusRing
 import com.vijayabaskar.nlauncher.ui.components.V2TextField
 import com.vijayabaskar.nlauncher.ui.components.rememberV2StateFraction
+import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 import kotlin.math.roundToInt
 
 private const val PERCENT = 100
@@ -88,24 +89,19 @@ private fun inkOn(fill: Color): Color {
 /** The colour the page opened with beside the one being picked. Tapping the first goes back to it. */
 @Composable
 internal fun BeforeAndNowSwatch(before: Int, now: Int, onGoBack: () -> Unit, modifier: Modifier = Modifier) {
-    val shape = LauncherTheme.shapes.row
     val goBack = stringResource(R.string.settings_color_go_back, formatHexColor(before))
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(V2Spacing.touchTarget)
-            .clip(shape)
-            .border(V2Spacing.hairline, LauncherTheme.colors.line, shape),
-    ) {
-        SwatchHalf(
+    Row(modifier = modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap)) {
+        LabelledSwatch(
             label = stringResource(R.string.settings_color_before),
             fill = Color(before),
+            // A press shrinks it: a fill would hide the colour it is there to show.
             modifier = Modifier
                 .weight(1f)
+                .v2PressScale()
                 .settingsNamedClickable(goBack, onClick = onGoBack)
-                .clickable(onClick = onGoBack),
+                .clickable(interactionSource = null, indication = V2FocusRing(LauncherTheme.shapes.row), onClick = onGoBack),
         )
-        SwatchHalf(
+        LabelledSwatch(
             label = stringResource(R.string.settings_color_now),
             fill = Color(now),
             modifier = Modifier.weight(1f),
@@ -114,13 +110,14 @@ internal fun BeforeAndNowSwatch(before: Int, now: Int, onGoBack: () -> Unit, mod
 }
 
 @Composable
-private fun SwatchHalf(label: String, fill: Color, modifier: Modifier) {
+private fun LabelledSwatch(label: String, fill: Color, modifier: Modifier) {
+    val shape = LauncherTheme.shapes.row
     Box(
-        // The fill goes under what [modifier] draws, so a press shows on it.
-        modifier = Modifier
+        modifier = modifier
+            .height(V2Spacing.touchTarget)
+            .clip(shape)
             .background(fill)
-            .then(modifier)
-            .fillMaxHeight()
+            .border(V2Spacing.hairline, LauncherTheme.colors.line, shape)
             .padding(horizontal = V2Spacing.pageRowPadding),
         contentAlignment = Alignment.CenterStart,
     ) {
