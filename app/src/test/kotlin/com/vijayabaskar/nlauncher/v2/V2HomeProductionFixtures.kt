@@ -59,6 +59,7 @@ import com.vijayabaskar.nlauncher.ui.home.HomeIcons
 import com.vijayabaskar.nlauncher.ui.home.HomeNotices
 import com.vijayabaskar.nlauncher.ui.home.HomeScreen
 import com.vijayabaskar.nlauncher.ui.home.LocalPinnedClock
+import com.vijayabaskar.nlauncher.ui.home.WallpaperDimLayer
 import com.vijayabaskar.nlauncher.ui.home.clock.ClockModel
 import com.vijayabaskar.nlauncher.ui.home.activeGestureActions
 import java.time.Instant
@@ -242,15 +243,17 @@ private val AnalogClock = WidestClock.copy(time = "10:10", hour = 10, minute = 1
 
 @Composable
 private fun ProductionLauncherFrame(clock: ClockModel, content: @Composable () -> Unit) {
-    val tone = fixtureTone(LocalLightWallpaper.current, LocalMixedWallpaper.current)
-    CompositionLocalProvider(LocalPinnedClock provides clock) { HomeFrame(tone, content) }
+    val dimPercent = LocalFixtureWallpaperDim.current
+    val tone = fixtureTone(LocalLightWallpaper.current, LocalMixedWallpaper.current, dimPercent)
+    CompositionLocalProvider(LocalPinnedClock provides clock) { HomeFrame(tone, dimPercent, content) }
 }
 
 @Composable
-private fun HomeFrame(tone: WallpaperTone, content: @Composable () -> Unit) {
+private fun HomeFrame(tone: WallpaperTone, dimPercent: Int, content: @Composable () -> Unit) {
     NLauncherHomeTheme(ThemeSettings(mode = LocalFixtureThemeMode.current), tone) {
         Box(Modifier.fillMaxSize()) {
             FixtureWallpaper()
+            WallpaperDimLayer(dimPercent)
             Column(Modifier.fillMaxSize()) {
                 V2StatusBar(modifier = Modifier.fillMaxWidth())
                 Box(Modifier.weight(1f).fillMaxWidth()) { content() }

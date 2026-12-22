@@ -15,8 +15,10 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
+import kotlin.math.pow
 
 private val LocalLauncherTokens = staticCompositionLocalOf<LauncherTokens> {
     error("LauncherTheme was read outside NLauncherTheme")
@@ -68,18 +70,53 @@ const val WALLPAPER_HINT_SUPPORTS_DARK_THEME: Int = 2
 internal const val LIGHT_WALLPAPER_LUMINANCE = 0.3f
 
 /**
+ * The least luminance a wallpaper the system calls light ([WALLPAPER_HINT_SUPPORTS_DARK_TEXT])
+ * is taken to have, whatever its primary colour: Android gives that verdict only to a bright image
+ * as a whole, a mean luminance around 0.7.
+ */
+internal const val HINTED_LIGHT_WALLPAPER_LUMINANCE = 0.7f
+
+/**
  * The wallpaper's tone from what `WallpaperColors` reports. Either of the system's verdicts in
  * [colorHints] (Android 12 and later) decides. A wallpaper it calls neither, and every wallpaper
  * before Android 12, goes by the [primaryLuminance] of its primary colour; with no colours at all
  * the wallpaper counts as dark, which is what Home was drawn for.
+ *
+ * [dim] is the alpha of the black layer the launcher draws over the wallpaper, 0 to 1. It can only
+ * darken: a light wallpaper turns dark once the grey of its luminance, dimmed by that layer, is
+ * no longer above [LIGHT_WALLPAPER_LUMINANCE].
  */
-fun wallpaperToneFor(colorHints: Int?, primaryLuminance: Float?): WallpaperTone = when {
-    colorHints != null && colorHints and WALLPAPER_HINT_SUPPORTS_DARK_TEXT != 0 -> WallpaperTone.Light
-    colorHints != null && colorHints and WALLPAPER_HINT_SUPPORTS_DARK_THEME != 0 -> WallpaperTone.Dark
-    primaryLuminance != null && !primaryLuminance.isNaN() ->
-        if (primaryLuminance > LIGHT_WALLPAPER_LUMINANCE) WallpaperTone.Light else WallpaperTone.Dark
-    else -> WallpaperTone.Dark
+fun wallpaperToneFor(colorHints: Int?, primaryLuminance: Float?, dim: Float = 0f): WallpaperTone {
+    val knownLuminance = primaryLuminance?.takeUnless(Float::isNaN)
+    val hintedLight = colorHints != null && colorHints and WALLPAPER_HINT_SUPPORTS_DARK_TEXT != 0
+    val hintedDark = colorHints != null && colorHints and WALLPAPER_HINT_SUPPORTS_DARK_THEME != 0
+    val luminance = when {
+        hintedLight -> maxOf(knownLuminance ?: 0f, HINTED_LIGHT_WALLPAPER_LUMINANCE)
+        hintedDark || knownLuminance == null -> return WallpaperTone.Dark
+        knownLuminance <= LIGHT_WALLPAPER_LUMINANCE -> return WallpaperTone.Dark
+        else -> knownLuminance
+    }
+    if (dim <= 0f) return WallpaperTone.Light
+    return if (dimmedLuminance(luminance, dim) > LIGHT_WALLPAPER_LUMINANCE) WallpaperTone.Light else WallpaperTone.Dark
 }
+
+/**
+ * The luminance of the grey of [luminance] under black at [dim] alpha. Compose blends in sRGB's
+ * encoded values, so half a dim over white is #808080 (luminance 0.21), not a luminance of 0.5.
+ */
+private fun dimmedLuminance(luminance: Float, dim: Float): Float {
+    val encoded = srgbEncode(luminance.coerceIn(0f, 1f)) * (1f - dim.coerceIn(0f, 1f))
+    return Color(encoded, encoded, encoded).luminance()
+}
+
+private fun srgbEncode(linear: Float): Float =
+    if (linear <= SRGB_LINEAR_CUTOFF) linear * SRGB_LINEAR_SLOPE else SRGB_SCALE * linear.pow(1f / SRGB_GAMMA) - SRGB_OFFSET
+
+private const val SRGB_LINEAR_CUTOFF = 0.0031308f
+private const val SRGB_LINEAR_SLOPE = 12.92f
+private const val SRGB_SCALE = 1.055f
+private const val SRGB_OFFSET = 0.055f
+private const val SRGB_GAMMA = 2.4f
 
 /**
  * Home's on-wallpaper roles. [ink] is the clock figure and the active page dot, [ink2] labels and

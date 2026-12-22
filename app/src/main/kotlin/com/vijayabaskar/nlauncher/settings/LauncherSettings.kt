@@ -148,6 +148,8 @@ data class ThemeSettings(
     val backgroundOpacity: Float = DEFAULT_BACKGROUND_OPACITY,
     /** Blur applied to the wallpaper behind the panel: 0 uses the launcher's default search backdrop blur, a positive value sets the strength. */
     val wallpaperBlurDp: Int = 0,
+    /** How dark a black layer makes the wallpaper behind Home and Search, 0 (off) to [MAX_WALLPAPER_DIM_PERCENT]. */
+    val wallpaperDimPercent: Int = 0,
     /** Base corner radius. Rows, fields and panels scale from it. */
     val cornerRadiusDp: Int = DEFAULT_CORNER_RADIUS_DP,
     val density: LayoutDensity = LayoutDensity.Comfortable,
@@ -159,6 +161,7 @@ data class ThemeSettings(
         const val DEFAULT_CORNER_RADIUS_DP = ThemeLimits.DEFAULT_CORNER_RADIUS_DP
         const val MAX_CORNER_RADIUS_DP = ThemeLimits.MAX_CORNER_RADIUS_DP
         const val MAX_WALLPAPER_BLUR_DP = ThemeLimits.MAX_WALLPAPER_BLUR_DP
+        const val MAX_WALLPAPER_DIM_PERCENT = ThemeLimits.MAX_WALLPAPER_DIM_PERCENT
         const val MIN_TEXT_SCALE = ThemeLimits.MIN_TEXT_SCALE
         const val MAX_TEXT_SCALE = ThemeLimits.MAX_TEXT_SCALE
     }

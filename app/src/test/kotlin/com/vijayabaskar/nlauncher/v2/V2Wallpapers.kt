@@ -8,7 +8,11 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Shader
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.vijayabaskar.nlauncher.theme.WallpaperTone
+import com.vijayabaskar.nlauncher.theme.wallpaperToneFor
+import com.vijayabaskar.nlauncher.ui.home.wallpaperDimAlpha
 
 /**
  * Whether fixtures draw the light wallpaper instead of the dark red one, so a screenshot can
@@ -47,6 +51,22 @@ internal fun fixtureWallpaper(light: Boolean, mixed: MixedWallpaper? = null): Bi
 /** The tone Home's fixtures give their ink: a mixed wallpaper's verdict, else the plain fixture's. */
 internal fun fixtureTone(light: Boolean, mixed: MixedWallpaper?): WallpaperTone =
     mixed?.tone ?: if (light) WallpaperTone.Light else WallpaperTone.Dark
+
+/** The "Dim wallpaper" percent Home's fixtures draw over their wallpaper; 0 draws none. */
+internal val LocalFixtureWallpaperDim = staticCompositionLocalOf { 0 }
+
+/** The light fixture's palest stop, standing in for the primary colour `WallpaperColors` would report. */
+private val LightFixturePrimary = Color(0xFFF6F1E7)
+
+/**
+ * [fixtureTone] under a dim of [dimPercent], through the production rule. A plain light fixture
+ * reports [LightFixturePrimary]'s luminance, as the system would report its primary colour.
+ */
+internal fun fixtureTone(light: Boolean, mixed: MixedWallpaper?, dimPercent: Int): WallpaperTone {
+    val plain = fixtureTone(light, mixed)
+    if (dimPercent == 0 || plain == WallpaperTone.Dark) return plain
+    return wallpaperToneFor(colorHints = null, primaryLuminance = LightFixturePrimary.luminance(), dim = wallpaperDimAlpha(dimPercent))
+}
 
 private fun lightWallpaper(): Bitmap {
     val width = LightWallpaperWidth.toFloat()

@@ -26,37 +26,42 @@ import com.vijayabaskar.nlauncher.theme.wallpaperToneFor
  * The home wallpaper's tone, renewed when the system reports new wallpaper colours. Reads only
  * the colours Android publishes for the wallpaper, never the wallpaper itself, so it needs no
  * permission. Before Android 8.1 there are no colours, and the wallpaper counts as dark.
+ *
+ * [dimPercent] is the "Dim wallpaper" setting: a strong enough dim makes a light wallpaper dark.
  */
 @Composable
-fun rememberWallpaperTone(): WallpaperTone {
+fun rememberWallpaperTone(dimPercent: Int): WallpaperTone {
     val context = LocalContext.current
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O_MR1) return WallpaperTone.Dark
-    val tone = remember(context) { mutableStateOf(readWallpaperTone(context)) }
+    val reading = remember(context) { mutableStateOf(readWallpaperColors(context)) }
     DisposableEffect(context) {
         val manager = WallpaperManager.getInstance(context)
         val listener = WallpaperManager.OnColorsChangedListener { colors, which ->
-            if (which and WallpaperManager.FLAG_SYSTEM != 0) tone.value = toneOf(colors)
+            if (which and WallpaperManager.FLAG_SYSTEM != 0) reading.value = colorsReadingOf(colors)
         }
         val registered = runCatching { manager.addOnColorsChangedListener(listener, Handler(Looper.getMainLooper())) }.isSuccess
         // The wallpaper may have changed while Home was away.
-        tone.value = readWallpaperTone(context)
+        reading.value = readWallpaperColors(context)
         onDispose { if (registered) runCatching { manager.removeOnColorsChangedListener(listener) } }
     }
-    return tone.value
+    val colors = reading.value ?: return WallpaperTone.Dark
+    return wallpaperToneFor(colors.hints, colors.primaryLuminance, wallpaperDimAlpha(dimPercent))
 }
 
+/** What the tone is worked out from, kept so a change of dim needs no new read. */
+private data class WallpaperColorsReading(val hints: Int?, val primaryLuminance: Float)
+
 @RequiresApi(Build.VERSION_CODES.O_MR1)
-private fun readWallpaperTone(context: Context): WallpaperTone {
+private fun readWallpaperColors(context: Context): WallpaperColorsReading? {
     val colors = runCatching { WallpaperManager.getInstance(context).getWallpaperColors(WallpaperManager.FLAG_SYSTEM) }.getOrNull()
-    return toneOf(colors)
+    return colorsReadingOf(colors)
 }
 
 @RequiresApi(Build.VERSION_CODES.O_MR1)
-private fun toneOf(colors: WallpaperColors?): WallpaperTone {
-    if (colors == null) return WallpaperTone.Dark
+private fun colorsReadingOf(colors: WallpaperColors?): WallpaperColorsReading? {
+    if (colors == null) return null
     val hints = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) colors.colorHints else null
-    val primary = Color(colors.primaryColor.toArgb()).luminance()
-    return wallpaperToneFor(hints, primary)
+    return WallpaperColorsReading(hints, Color(colors.primaryColor.toArgb()).luminance())
 }
 
 /**

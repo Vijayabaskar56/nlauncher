@@ -329,6 +329,7 @@ private fun HomeLayout.sanitized(): HomeLayout = copy(
 private fun ThemeSettings.sanitized(): ThemeSettings = copy(
     backgroundOpacity = backgroundOpacity.finiteOr(ThemeSettings.DEFAULT_BACKGROUND_OPACITY).coerceIn(0f, 1f),
     wallpaperBlurDp = wallpaperBlurDp.coerceIn(0, ThemeSettings.MAX_WALLPAPER_BLUR_DP),
+    wallpaperDimPercent = wallpaperDimPercent.coerceIn(0, ThemeSettings.MAX_WALLPAPER_DIM_PERCENT),
     cornerRadiusDp = cornerRadiusDp.coerceIn(0, ThemeSettings.MAX_CORNER_RADIUS_DP),
     textScale = textScale.finiteOr(1f).coerceIn(ThemeSettings.MIN_TEXT_SCALE, ThemeSettings.MAX_TEXT_SCALE),
 )

@@ -85,11 +85,18 @@ class AppearancePolishScreenshotTest(private val theme: ThemeMode) {
         }
     }
 
+    @Test
+    fun wallpaperDimRow() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-appearance-dim-$suffix") {
+            Appearance(IconSettings(), anchor = LauncherSettingsSection.Panel, wallpaperDimPercent = 45)
+        }
+    }
+
     @Composable
-    private fun Appearance(icons: IconSettings, anchor: LauncherSettingsSection? = null) {
+    private fun Appearance(icons: IconSettings, anchor: LauncherSettingsSection? = null, wallpaperDimPercent: Int = 0) {
         Page {
             SettingsAppearancePage(
-                settings = LauncherSettings(theme = ThemeSettings(mode = theme), icons = icons),
+                settings = LauncherSettings(theme = ThemeSettings(mode = theme, wallpaperDimPercent = wallpaperDimPercent), icons = icons),
                 iconPacks = emptyList(),
                 onThemeChange = {},
                 onIconsChange = {},

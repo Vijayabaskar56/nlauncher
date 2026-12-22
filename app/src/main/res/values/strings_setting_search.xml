@@ -147,7 +147,7 @@
     <string name="setting_search_launcher_appearance">Launcher appearance</string>
     <string name="setting_search_launcher_appearance_keywords">theme, mode, dark mode, light mode, palette, custom palettes, colours, colors</string>
     <string name="setting_search_launcher_panel">Launcher panel</string>
-    <string name="setting_search_launcher_panel_keywords">panel, background opacity, opacity, transparency, wallpaper blur, blur, corner radius, corners</string>
+    <string name="setting_search_launcher_panel_keywords">panel, background opacity, opacity, transparency, wallpaper blur, blur, dim wallpaper, dim, darken, corner radius, corners</string>
     <string name="setting_search_launcher_text">Launcher text and layout</string>
     <string name="setting_search_launcher_text_keywords">font, text size, font size, density, compact, comfortable, spacious, monospace, serif</string>
     <string name="setting_search_launcher_icons">Launcher icons</string>

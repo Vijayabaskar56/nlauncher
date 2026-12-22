@@ -31,6 +31,7 @@ class LauncherSettingsSerializerTest {
             customPalettes = listOf(samplePalette),
             backgroundOpacity = 0.5f,
             wallpaperBlurDp = 12,
+            wallpaperDimPercent = 35,
             cornerRadiusDp = 20,
             density = LayoutDensity.Compact,
             font = FontChoice.Monospace,
@@ -440,10 +441,12 @@ class LauncherSettingsSerializerTest {
 
     @Test
     fun outOfRangeNumbersAreClamped() {
-        val settings = read("""{"theme":{"backgroundOpacity":4,"wallpaperBlurDp":-3,"cornerRadiusDp":500,"textScale":0.1}}""")
+        val settings = read("""{"theme":{"backgroundOpacity":4,"wallpaperBlurDp":-3,"wallpaperDimPercent":95,"cornerRadiusDp":500,"textScale":0.1}}""")
 
         assertEquals(1f, settings.theme.backgroundOpacity)
         assertEquals(0, settings.theme.wallpaperBlurDp)
+        assertEquals(ThemeSettings.MAX_WALLPAPER_DIM_PERCENT, settings.theme.wallpaperDimPercent)
+        assertEquals(0, read("""{"theme":{"wallpaperDimPercent":-10}}""").theme.wallpaperDimPercent)
         assertEquals(ThemeSettings.MAX_CORNER_RADIUS_DP, settings.theme.cornerRadiusDp)
         assertEquals(ThemeSettings.MIN_TEXT_SCALE, settings.theme.textScale)
     }

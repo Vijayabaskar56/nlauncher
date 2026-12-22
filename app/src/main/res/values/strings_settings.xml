@@ -94,6 +94,8 @@
     <string name="settings_background_opacity_description">How much of the wallpaper the panel hides</string>
     <string name="settings_wallpaper_blur">Wallpaper blur</string>
     <string name="settings_wallpaper_blur_unsupported">Needs Android 12 or later</string>
+    <string name="settings_wallpaper_dim">Dim wallpaper</string>
+    <string name="settings_wallpaper_dim_description">Darkens the wallpaper behind Home and Search</string>
     <string name="settings_corner_radius">Corner radius</string>
     <string name="settings_value_percent">%1$d%%</string>
     <string name="settings_value_percent_spoken">%1$d percent</string>
@@ -155,7 +157,7 @@
     <!-- Reset -->
     <string name="settings_reset_appearance">Reset appearance</string>
     <string name="settings_reset_appearance_title">Reset appearance?</string>
-    <string name="settings_reset_appearance_message">Palettes, opacity, blur, corners, density, font and text size go back to their defaults. Your custom palettes are kept.</string>
+    <string name="settings_reset_appearance_message">Palettes, opacity, blur, dim, corners, density, font and text size go back to their defaults. Your custom palettes are kept.</string>
     <string name="settings_reset_icons">Reset icons</string>
     <string name="settings_reset_icons_title">Reset icons?</string>
     <string name="settings_reset_icons_message">Icon pack, themed icons and icon shape go back to their defaults. Icons you set for single apps are kept.</string>

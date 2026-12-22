@@ -82,6 +82,22 @@ class V2ScreenshotTest {
         V2Screenshot.capture(rule = composeRule, screen = "home-prod", lightWallpaper = true) { ProductionHomeFixture() }
     }
 
+    /** A light dim: the pale wallpaper still reads light, so Home keeps its dark ink. */
+    @Test
+    fun productionHomeLightDimLightWallpaper() {
+        V2Screenshot.capture(rule = composeRule, screen = "home-prod-dim-25", lightWallpaper = true) {
+            CompositionLocalProvider(LocalFixtureWallpaperDim provides 25) { ProductionHomeFixture() }
+        }
+    }
+
+    /** A strong dim turns the pale wallpaper dark, so Home switches to its light ink. */
+    @Test
+    fun productionHomeStrongDimLightWallpaper() {
+        V2Screenshot.capture(rule = composeRule, screen = "home-prod-dim-60", lightWallpaper = true) {
+            CompositionLocalProvider(LocalFixtureWallpaperDim provides 60) { ProductionHomeFixture() }
+        }
+    }
+
     @Test
     fun productionHomeEditLightWallpaper() {
         V2Screenshot.capture(
