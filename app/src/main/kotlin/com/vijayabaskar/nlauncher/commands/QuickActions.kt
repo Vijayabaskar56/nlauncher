@@ -17,14 +17,17 @@ val defaultQuickActionOrder: List<QuickActionKind> = listOf(
     QuickActionKind.StartTimer,
     QuickActionKind.ScheduleEvent,
     QuickActionKind.SearchWeb,
+    QuickActionKind.SearchInApp,
+    QuickActionKind.CustomIntent,
     QuickActionKind.ShowOnMap,
     QuickActionKind.Share,
 )
 
 /**
  * One action a query offers. [display] is what it acts on, as typed. [takesEnter] marks the one
- * action Enter may run: the first, and only for a query that is plainly a number, an address, a
- * time, a span or a place, so Enter on plain text, a link or a day still runs the web rows.
+ * action Enter may run: the first that reads the query itself, and only for a query that is
+ * plainly a number, an address, a time, a span or a place, so Enter on plain text, a link or a day
+ * still runs the web rows. An app search or a custom action never takes Enter.
  */
 data class OfferedQuickAction(
     val action: QuickAction,
@@ -35,7 +38,9 @@ data class OfferedQuickAction(
 /**
  * The actions [query], read as [kind], offers, in [order]: the user's enabled kinds, first to
  * last. A kind missing from [order] is not offered. [webSearch] is the search the query asks for,
- * on the user's engine; [zone] places a typed day on the calendar.
+ * on the user's engine; [zone] places a typed day on the calendar. Any query also offers a search
+ * in each of [searchApps] and each valid one of [customActions], in their order, where their kind
+ * sits in [order].
  */
 fun quickActionsFor(
     query: String,
@@ -43,17 +48,26 @@ fun quickActionsFor(
     order: List<QuickActionKind>,
     webSearch: WebSearch?,
     zone: ZoneId,
+    searchApps: List<SearchableApp> = emptyList(),
+    customActions: List<CustomIntentAction> = emptyList(),
 ): List<OfferedQuickAction> {
     val display = query.trim()
-    val offered = actionsFor(kind, display, webSearch, zone).associateBy(QuickAction::kind)
-    val ordered = order.distinct().mapNotNull(offered::get)
-    val entersFirst = kind.isSpecific()
-    return ordered.mapIndexed { index, action -> OfferedQuickAction(action, display, takesEnter = entersFirst && index == 0) }
+    val offered: Map<QuickActionKind, List<QuickAction>> = actionsFor(kind, display, webSearch, zone).groupBy(QuickAction::kind) +
+        mapOf(
+            QuickActionKind.SearchInApp to searchApps.map { app -> QuickAction.SearchInApp(app.packageName, app.label, display) },
+            QuickActionKind.CustomIntent to customActions.mapNotNull { action -> action.actionFor(display) },
+        )
+    val ordered = order.distinct().flatMap { orderedKind -> offered[orderedKind].orEmpty() }
+    val enterTarget = if (kind.isSpecific()) ordered.firstOrNull { action -> action.kind !in NEVER_ENTER } else null
+    return ordered.map { action -> OfferedQuickAction(action, display, takesEnter = action === enterTarget) }
 }
+
+/** Kinds that act on any text, so a query that plainly means one thing keeps Enter for that. */
+private val NEVER_ENTER = setOf(QuickActionKind.SearchInApp, QuickActionKind.CustomIntent)
 
 private const val DAY_MS = 86_400_000L
 
-/** Every action [kind] can offer, in no order; at most one per kind. */
+/** Every built-in action [kind] can offer, in no order; at most one per kind. */
 private fun actionsFor(kind: QueryKind, display: String, webSearch: WebSearch?, zone: ZoneId): List<QuickAction> {
     val searchWeb = webSearch?.let { search -> QuickAction.SearchWeb(url = search.url, engineName = search.engineName) }
     return when (kind) {

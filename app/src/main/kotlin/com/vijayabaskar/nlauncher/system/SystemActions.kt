@@ -1,6 +1,7 @@
 package com.vijayabaskar.nlauncher.system
 
 import android.annotation.SuppressLint
+import android.app.SearchManager
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -158,6 +159,25 @@ class SystemActions(context: Context) {
     /** Shows a place in the maps app: a pin at the point when there is one, otherwise a search for [label]. */
     fun showOnMap(label: String, latitude: Double? = null, longitude: Double? = null): Boolean =
         start(Intent(Intent.ACTION_VIEW, Uri.parse(geoUri(label, latitude, longitude))))
+
+    /** Hands [query] to [packageName]'s own search, as its search box would. */
+    fun searchInApp(packageName: String, query: String): Boolean {
+        val intent = Intent(Intent.ACTION_SEARCH)
+            .setPackage(packageName)
+            .putExtra(SearchManager.QUERY, query)
+            .putExtra(SearchManager.USER_QUERY, query)
+        return start(intent)
+    }
+
+    /**
+     * One of the user's custom actions: [action] on [uri], sent to [packageName] when set. It
+     * grants no access to anything, so the receiving app sees only the address.
+     */
+    fun startCustomIntent(action: String, uri: String, packageName: String?): Boolean {
+        val intent = Intent(action, Uri.parse(uri))
+        packageName?.let(intent::setPackage)
+        return start(intent)
+    }
 
     /** The system share sheet for [text]. */
     fun share(text: String): Boolean {

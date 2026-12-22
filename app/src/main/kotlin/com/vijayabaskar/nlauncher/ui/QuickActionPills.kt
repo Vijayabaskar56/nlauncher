@@ -19,6 +19,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -41,6 +42,7 @@ private val PillHeight = 34.dp
 private val PillPaddingStart = 12.dp
 private val PillPaddingEnd = 14.dp
 private val PillGlyph = 16.dp
+private val PillAppIcon = 20.dp
 private val PillGlyphGap = 6.dp
 private val PillGap = 8.dp
 
@@ -56,6 +58,7 @@ internal fun QuickActionPills(
     onLaunch: (LauncherResult) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: Dp = V2Spacing.searchMargin,
+    icons: RowIcons? = null,
 ) {
     val spokenRow = stringResource(R.string.quick_actions_row_description)
     Row(
@@ -71,7 +74,7 @@ internal fun QuickActionPills(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         actions.forEach { action ->
-            QuickActionPill(action = action, isEnterTarget = action == enterTarget, onClick = { onLaunch(action) })
+            QuickActionPill(action = action, isEnterTarget = action == enterTarget, icons = icons, onClick = { onLaunch(action) })
         }
     }
 }
@@ -81,11 +84,11 @@ internal fun QuickActionPills(
  * action with what it acts on, and the row says the actions are for what was typed.
  */
 @Composable
-private fun QuickActionPill(action: QuickActionResult, isEnterTarget: Boolean, onClick: () -> Unit) {
+private fun QuickActionPill(action: QuickActionResult, isEnterTarget: Boolean, icons: RowIcons?, onClick: () -> Unit) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
     val shape = LauncherTheme.shapes.pill
-    val label = stringResource(quickActionLabel(action.action.kind))
+    val label = quickActionTitle(action.action)
     val content = if (isEnterTarget) colors.onInverse else colors.text
     val plate = if (isEnterTarget) {
         Modifier.background(colors.inverse, shape)
@@ -117,7 +120,7 @@ private fun QuickActionPill(action: QuickActionResult, isEnterTarget: Boolean, o
                 .padding(start = PillPaddingStart, end = PillPaddingEnd),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            V2Icon(quickActionGlyph(action.action.kind), PillGlyph, content)
+            PillIcon(action, icons, content)
             Spacer(Modifier.width(PillGlyphGap))
             Text(
                 text = label,
@@ -128,4 +131,21 @@ private fun QuickActionPill(action: QuickActionResult, isEnterTarget: Boolean, o
             )
         }
     }
+}
+
+/** The kind's glyph, or for a search inside an app, that app's icon once it loads. */
+@Composable
+private fun PillIcon(action: QuickActionResult, icons: RowIcons?, tint: Color) {
+    val glyph = quickActionGlyph(action.action.kind)
+    if (icons == null || !action.hasImage) {
+        V2Icon(glyph, PillGlyph, tint)
+        return
+    }
+    AsyncIcon(
+        key = action.id,
+        size = PillAppIcon,
+        load = { sizePx -> icons.load(action, sizePx) },
+        cached = { sizePx -> icons.cached(action, sizePx) },
+        placeholder = { V2Icon(glyph, PillGlyph, tint) },
+    )
 }

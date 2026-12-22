@@ -37,10 +37,16 @@ import com.vijayabaskar.nlauncher.search.SearchProviderId
 import com.vijayabaskar.nlauncher.settings.LauncherSettings
 import com.vijayabaskar.nlauncher.settings.QuickActionEntry
 import com.vijayabaskar.nlauncher.settings.WebEngine
+import com.vijayabaskar.nlauncher.settings.withCustomActionMoved
+import com.vijayabaskar.nlauncher.settings.withCustomActionSaved
 import com.vijayabaskar.nlauncher.settings.withQuickActionEnabled
 import com.vijayabaskar.nlauncher.settings.withQuickActionMoved
 import com.vijayabaskar.nlauncher.settings.withWebEngineMoved
 import com.vijayabaskar.nlauncher.settings.withWebEngineSaved
+import com.vijayabaskar.nlauncher.settings.withSearchAppAdded
+import com.vijayabaskar.nlauncher.settings.withSearchAppMoved
+import com.vijayabaskar.nlauncher.settings.withoutCustomAction
+import com.vijayabaskar.nlauncher.settings.withoutSearchApp
 import com.vijayabaskar.nlauncher.settings.withoutWebEngine
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
@@ -61,6 +67,7 @@ import java.util.UUID
 internal fun QuickActionsSettingsContent(
     settings: LauncherSettings,
     onSettingsChange: (transform: (LauncherSettings) -> LauncherSettings) -> Unit,
+    searchApps: SearchAppChoices = SearchAppChoices.None,
 ) {
     QuickActionsPage(
         enabled = settings.isProviderEnabled(SearchProviderId.QuickActions),
@@ -72,6 +79,19 @@ internal fun QuickActionsSettingsContent(
         onEngineSave = { engine -> onSettingsChange { current -> current.withWebEngineSaved(engine) } },
         onEngineDelete = { id -> onSettingsChange { current -> current.withoutWebEngine(id) } },
         onEngineMove = { id, by -> onSettingsChange { current -> current.withWebEngineMoved(id, by) } },
+    )
+    SearchAppsSection(
+        packages = settings.searchInApps,
+        choices = searchApps,
+        onAdd = { packageName -> onSettingsChange { current -> current.withSearchAppAdded(packageName) } },
+        onRemove = { packageName -> onSettingsChange { current -> current.withoutSearchApp(packageName) } },
+        onMove = { packageName, by -> onSettingsChange { current -> current.withSearchAppMoved(packageName, by) } },
+    )
+    CustomActionsSection(
+        actions = settings.customIntentActions,
+        onSave = { action -> onSettingsChange { current -> current.withCustomActionSaved(action) } },
+        onDelete = { id -> onSettingsChange { current -> current.withoutCustomAction(id) } },
+        onMove = { id, by -> onSettingsChange { current -> current.withCustomActionMoved(id, by) } },
     )
 }
 
@@ -196,7 +216,7 @@ private val ArrowGlyph = 16.dp
  * TalkBack reads them as actions on the row, so moving a row is one gesture away and adds no stops.
  */
 @Composable
-private fun ReorderableRow(
+internal fun ReorderableRow(
     label: String,
     canMoveUp: Boolean,
     canMoveDown: Boolean,
@@ -361,4 +381,6 @@ private fun quickActionWhen(kind: QuickActionKind): Int = when (kind) {
     QuickActionKind.SearchWeb -> R.string.quick_action_when_search_web
     QuickActionKind.ShowOnMap -> R.string.quick_action_when_show_on_map
     QuickActionKind.Share -> R.string.quick_action_when_share
+    QuickActionKind.SearchInApp -> R.string.quick_action_when_search_in_app
+    QuickActionKind.CustomIntent -> R.string.quick_action_when_custom_intent
 }

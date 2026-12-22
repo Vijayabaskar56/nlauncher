@@ -1,7 +1,9 @@
 package com.vijayabaskar.nlauncher.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.commands.QuickAction
 import com.vijayabaskar.nlauncher.commands.QuickActionKind
@@ -33,6 +35,8 @@ internal fun quickActionGlyph(kind: QuickActionKind): ImageVector = when (kind) 
     QuickActionKind.Share -> V2Glyphs.Send
     QuickActionKind.SearchWeb -> CommandGlyphs.Web
     QuickActionKind.OpenLink -> CommandGlyphs.Link
+    QuickActionKind.SearchInApp -> V2Glyphs.Search
+    QuickActionKind.CustomIntent -> V2Glyphs.Bulb
 }
 
 /** [action] for [contact] as a row to launch, or null when the contact has nothing to act on. */
@@ -71,6 +75,23 @@ internal fun quickActionLabel(kind: QuickActionKind): Int = when (kind) {
     QuickActionKind.Share -> R.string.quick_action_share
     QuickActionKind.SearchWeb -> R.string.quick_action_search_web
     QuickActionKind.OpenLink -> R.string.quick_action_open_link
+    QuickActionKind.SearchInApp -> R.string.quick_action_search_in_apps
+    QuickActionKind.CustomIntent -> R.string.quick_action_custom_actions
+}
+
+/** What a quick action's pill and row call it: the app searched in, the user's own label, or the kind's verb. */
+@Composable
+internal fun quickActionTitle(action: QuickAction): String = when (action) {
+    is QuickAction.SearchInApp -> stringResource(R.string.quick_action_search_in_app, action.appLabel)
+    is QuickAction.CustomIntent -> action.label
+    else -> stringResource(quickActionLabel(action.kind))
+}
+
+/** What TalkBack and the Enter button read for [result]: the action with what it acts on, such as "Search “cats” in YouTube". */
+@Composable
+internal fun quickActionDescription(result: QuickActionResult): String = when (val action = result.action) {
+    is QuickAction.SearchInApp -> stringResource(R.string.quick_action_search_in_app_description, result.display, action.appLabel)
+    else -> stringResource(R.string.quick_action_description, quickActionTitle(action), result.display)
 }
 
 /** The label above a provider section. */

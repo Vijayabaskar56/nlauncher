@@ -59,4 +59,45 @@
     <string name="settings_web_engine_error_prefix_taken">Another of your engines uses this prefix</string>
     <string name="settings_web_engine_save">Save</string>
     <string name="settings_web_engine_delete">Delete</string>
+
+    <!-- Searching inside an app the user added, and the user's own custom actions. -->
+    <string name="quick_action_search_in_apps">Search in apps</string>
+    <string name="quick_action_custom_actions">Custom actions</string>
+    <!-- A pill or row that hands the query to one app's own search, such as "Search in YouTube". -->
+    <string name="quick_action_search_in_app">Search in %1$s</string>
+    <!-- Spoken, and on the Enter button's description: "Search “lofi beats” in YouTube". -->
+    <string name="quick_action_search_in_app_description">Search “%1$s” in %2$s</string>
+    <string name="quick_action_when_search_in_app">For anything you type, in the apps below</string>
+    <string name="quick_action_when_custom_intent">For anything you type, with your actions below</string>
+
+    <!-- Settings → Search → Quick actions → Search in apps. -->
+    <string name="settings_search_apps">Search in apps</string>
+    <string name="settings_search_apps_add">Add app</string>
+    <string name="settings_search_apps_note">Each app shows a pill that opens its own search with what you typed.</string>
+    <string name="settings_search_apps_picker_title">Apps with their own search</string>
+    <string name="settings_search_apps_picker_loading">Looking for apps…</string>
+    <string name="settings_search_apps_picker_empty">No other app here takes a search.</string>
+    <string name="settings_search_apps_remove">Remove %1$s</string>
+    <string name="settings_search_apps_remove_body">Its pill stops showing in Search. You can add it again later.</string>
+    <string name="settings_search_apps_remove_confirm">Remove</string>
+
+    <!-- Settings → Search → Quick actions → Custom actions. -->
+    <string name="settings_custom_actions">Custom actions</string>
+    <string name="settings_custom_actions_add">Add custom action</string>
+    <string name="settings_custom_actions_edit">Edit custom action</string>
+    <string name="settings_custom_actions_note">An intent sent with what you typed. {query} in the address takes the query, encoded.</string>
+    <string name="settings_custom_action_label">Label</string>
+    <string name="settings_custom_action_label_hint">DuckDuckGo</string>
+    <string name="settings_custom_action_intent">Intent action</string>
+    <string name="settings_custom_action_address">Data address</string>
+    <string name="settings_custom_action_address_hint">https://duckduckgo.com/?q={query}</string>
+    <string name="settings_custom_action_address_help">{query} marks where the search goes</string>
+    <string name="settings_custom_action_package">Package (optional)</string>
+    <string name="settings_custom_action_package_hint">com.example.app</string>
+    <string name="settings_custom_action_package_help">Leave empty to let Android choose the app</string>
+    <string name="settings_custom_action_error_label">Give the action a label</string>
+    <string name="settings_custom_action_error_intent">One word, such as android.intent.action.VIEW</string>
+    <string name="settings_custom_action_error_placeholder">Put {query} in the address</string>
+    <string name="settings_custom_action_error_address">Use a full address with a scheme, such as https:</string>
+    <string name="settings_custom_action_error_package">A package name, such as com.example.app</string>
 </resources>

@@ -125,6 +125,7 @@ import com.vijayabaskar.nlauncher.ui.settings.HiddenResult
 import com.vijayabaskar.nlauncher.ui.ResultIcon
 import com.vijayabaskar.nlauncher.ui.settings.SettingsScreen
 import com.vijayabaskar.nlauncher.ui.settings.GestureAppChoices
+import com.vijayabaskar.nlauncher.ui.settings.SearchAppChoices
 import com.vijayabaskar.nlauncher.ui.settings.WidgetPickerSheet
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetAdder
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
@@ -400,6 +401,7 @@ class LauncherActivity : ComponentActivity() {
                                         onAtRootChanged = { atRoot -> settingsAtRoot = atRoot },
                                         profiles = rememberProfilesUi(viewModel),
                                         gestureApps = rememberGestureAppChoices(viewModel, settings),
+                                        searchApps = rememberSearchAppChoices(viewModel, settings),
                                     )
                                 }
                                 // Over Settings, which stays composed beneath it, so Back lands on the page it left.
@@ -596,6 +598,21 @@ private fun rememberGestureAppChoices(viewModel: LauncherViewModel, settings: La
             cachedAppIcon = { app, sizePx -> viewModel.cachedIcon(app, sizePx, iconStyle) },
             loadShortcutIcon = viewModel::loadShortcutIcon,
             cachedShortcutIcon = viewModel::cachedShortcutIcon,
+        )
+    }
+}
+
+/** The apps Settings → Quick actions can search inside, with their icons. */
+@Composable
+private fun rememberSearchAppChoices(viewModel: LauncherViewModel, settings: LauncherSettings): SearchAppChoices {
+    val allApps by viewModel.allApps.collectAsStateWithLifecycle()
+    val iconStyle = rememberIconStyle(settings)
+    return remember(allApps, iconStyle) {
+        SearchAppChoices(
+            installed = allApps,
+            loadSearchable = viewModel::searchableApps,
+            loadIcon = { app, sizePx -> viewModel.loadIcon(app, sizePx, iconStyle) },
+            cachedIcon = { app, sizePx -> viewModel.cachedIcon(app, sizePx, iconStyle) },
         )
     }
 }

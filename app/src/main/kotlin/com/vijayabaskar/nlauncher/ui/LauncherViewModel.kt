@@ -30,6 +30,7 @@ import com.vijayabaskar.nlauncher.commands.commandsFor
 import com.vijayabaskar.nlauncher.commands.defaultCurrencyFor
 import com.vijayabaskar.nlauncher.apps.LauncherProfile
 import com.vijayabaskar.nlauncher.apps.ProfileRepository
+import com.vijayabaskar.nlauncher.apps.ProfileKind
 import com.vijayabaskar.nlauncher.apps.ProfileRules
 import com.vijayabaskar.nlauncher.homegrid.HomeGrid
 import com.vijayabaskar.nlauncher.homegrid.HomeResult
@@ -110,7 +111,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 import com.vijayabaskar.nlauncher.commands.CustomEngine
+import com.vijayabaskar.nlauncher.commands.CustomIntentAction
+import com.vijayabaskar.nlauncher.commands.QuickAction
 import com.vijayabaskar.nlauncher.commands.QuickActionKind
+import com.vijayabaskar.nlauncher.commands.SearchableApp
+import com.vijayabaskar.nlauncher.apps.searchActivityPackages
 import com.vijayabaskar.nlauncher.commands.readsDayFirst
 import java.time.ZoneId
 
@@ -379,17 +384,18 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), TagShelf())
 
-    private val searchPreferences = settings
-        .map { currentSettings ->
-            val current = currentSettings ?: LauncherSettings()
-            SearchPreferences(
-                engine = current.searchEngine,
-                appListOrder = current.appListOrder,
-                learnFromUsage = current.learnFromUsage,
-                quickActionKinds = current.offeredQuickActionKinds(),
-                customEngines = current.customSearchEngines(),
-            )
-        }
+    private val searchPreferences = combine(settings, allApps) { currentSettings, installed ->
+        val current = currentSettings ?: LauncherSettings()
+        SearchPreferences(
+            engine = current.searchEngine,
+            appListOrder = current.appListOrder,
+            learnFromUsage = current.learnFromUsage,
+            quickActionKinds = current.offeredQuickActionKinds(),
+            customEngines = current.customSearchEngines(),
+            searchApps = current.searchableApps(installed),
+            customActions = current.customIntentActions,
+        )
+    }
         .distinctUntilChanged()
 
     /** Null until the stored history is read, so the list is never built without it and then reordered. */
@@ -1090,6 +1096,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** The icon a row shows. A setting's row draws a glyph instead, so it has none. */
     suspend fun loadRowIcon(result: LauncherResult, sizePx: Int, style: IconStyle): ImageBitmap? = when (result) {
         is AppResult -> loadIcon(result.app, sizePx, style)
+        is QuickActionResult -> searchedApp(result)?.let { app -> loadIcon(app, sizePx, style) }
         is ShortcutResult -> shortcutRepository.loadIcon(result.shortcut, sizePx)
         is ProviderResult -> resultImages[result.key.kind]?.load(result, sizePx)
         is SettingResult, is CommandResult, is AccessResult -> null
@@ -1098,9 +1105,27 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** [loadRowIcon]'s result if it is in memory; cheap enough to call while composing. */
     fun cachedRowIcon(result: LauncherResult, sizePx: Int, style: IconStyle): ImageBitmap? = when (result) {
         is AppResult -> cachedIcon(result.app, sizePx, style)
+        is QuickActionResult -> searchedApp(result)?.let { app -> cachedIcon(app, sizePx, style) }
         is ShortcutResult -> shortcutRepository.cachedIcon(result.shortcut, sizePx)
         is ProviderResult -> resultImages[result.key.kind]?.cached(result, sizePx)
         is SettingResult, is CommandResult, is AccessResult -> null
+    }
+
+    /** The app a search-in-app row searches, whose icon it shows; null for any other quick action. */
+    private fun searchedApp(result: QuickActionResult): InstalledApp? {
+        val packageName = (result.action as? QuickAction.SearchInApp)?.packageName ?: return null
+        return allApps.value.firstOrNull { app -> app.profile == ProfileKind.Personal && app.component.packageName == packageName }
+    }
+
+    /**
+     * The installed apps whose own search a quick action can open: an exported activity that takes
+     * a search the way `startActivity` sends one, with the default category. Read off the main thread.
+     */
+    suspend fun searchableApps(): List<InstalledApp> {
+        val packages = withContext(Dispatchers.IO) { searchActivityPackages(getApplication()) }
+        return allApps.value.filter { app -> app.profile == ProfileKind.Personal && app.component.packageName in packages }
+            .distinctBy { app -> app.component.packageName }
+            .sortedBy { app -> app.label.lowercase() }
     }
 
     /** What a row shows while its own icon loads. A shortcut borrows its app's icon, so its row is never blank. */
@@ -1256,6 +1281,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 today = LocalDate.now(),
                 zone = ZoneId.systemDefault(),
                 dayFirst = readsDayFirst(Locale.getDefault()),
+                searchApps = preferences.searchApps,
+                customActions = preferences.customActions,
             ),
         )
         return listOfNotNull(
@@ -1300,6 +1327,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val learnFromUsage: Boolean,
         val quickActionKinds: List<QuickActionKind>,
         val customEngines: List<CustomEngine>,
+        val searchApps: List<SearchableApp>,
+        val customActions: List<CustomIntentAction>,
     )
 
     override fun onCleared() {

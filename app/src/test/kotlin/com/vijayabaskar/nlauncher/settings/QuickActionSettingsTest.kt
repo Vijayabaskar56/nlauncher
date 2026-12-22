@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.settings
 
+import com.vijayabaskar.nlauncher.commands.CustomIntentAction
 import com.vijayabaskar.nlauncher.commands.QuickActionKind
 import com.vijayabaskar.nlauncher.commands.defaultQuickActionOrder
 import org.junit.Assert.assertEquals
@@ -64,5 +65,50 @@ class QuickActionSettingsTest {
 
         assertEquals(listOf(mdn, kagi), settings.withWebEngineMoved("b", by = -1).webEngines)
         assertEquals(listOf(kagi, mdn), settings.withWebEngineMoved("a", by = -1).webEngines)
+    }
+
+    // Apps to search in.
+
+    @Test
+    fun addingAnAppPutsItLastOnce() {
+        val settings = LauncherSettings().withSearchAppAdded("com.a").withSearchAppAdded("com.b").withSearchAppAdded("com.a")
+
+        assertEquals(listOf("com.a", "com.b"), settings.searchInApps)
+    }
+
+    @Test
+    fun removingAnAppDropsOnlyIt() {
+        val settings = LauncherSettings(searchInApps = listOf("com.a", "com.b")).withoutSearchApp("com.a")
+
+        assertEquals(listOf("com.b"), settings.searchInApps)
+    }
+
+    @Test
+    fun movingAnAppSwapsItWithItsNeighbour() {
+        val settings = LauncherSettings(searchInApps = listOf("com.a", "com.b"))
+
+        assertEquals(listOf("com.b", "com.a"), settings.withSearchAppMoved("com.b", by = -1).searchInApps)
+        assertEquals(listOf("com.a", "com.b"), settings.withSearchAppMoved("com.b", by = 1).searchInApps)
+    }
+
+    // Custom actions.
+
+    private val ddg = CustomIntentAction(id = "d", label = "DuckDuckGo", uriTemplate = "https://duckduckgo.com/?q={query}")
+    private val maps = CustomIntentAction(id = "m", label = "Maps", uriTemplate = "geo:0,0?q={query}")
+
+    @Test
+    fun savingACustomActionAddsOrReplacesIt() {
+        val renamed = ddg.copy(label = "Duck")
+        val settings = LauncherSettings().withCustomActionSaved(ddg).withCustomActionSaved(maps).withCustomActionSaved(renamed)
+
+        assertEquals(listOf(renamed, maps), settings.customIntentActions)
+    }
+
+    @Test
+    fun deletingAndMovingCustomActions() {
+        val settings = LauncherSettings(customIntentActions = listOf(ddg, maps))
+
+        assertEquals(listOf(maps, ddg), settings.withCustomActionMoved("m", by = -1).customIntentActions)
+        assertEquals(listOf(maps), settings.withoutCustomAction("d").customIntentActions)
     }
 }

@@ -28,4 +28,6 @@ internal fun SystemActions.run(action: QuickAction): Boolean = when (action) {
     is QuickAction.Share -> share(action.text)
     is QuickAction.SearchWeb -> openLink(action.url)
     is QuickAction.OpenLink -> openLink(action.url)
+    is QuickAction.SearchInApp -> searchInApp(action.packageName, action.query)
+    is QuickAction.CustomIntent -> startCustomIntent(action.intentAction, action.uri, action.packageName)
 }

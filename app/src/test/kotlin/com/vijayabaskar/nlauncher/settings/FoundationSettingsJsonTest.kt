@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.settings
 
+import com.vijayabaskar.nlauncher.commands.CustomIntentAction
 import com.vijayabaskar.nlauncher.commands.QuickActionKind
 import com.vijayabaskar.nlauncher.commands.defaultQuickActionOrder
 import com.vijayabaskar.nlauncher.search.SearchProviderId
@@ -37,6 +38,11 @@ class FoundationSettingsJsonTest {
         favoriteResults = listOf("1:file:content://media/1", "1:contact:abc"),
         hiddenResults = setOf("1:setting:wifi"),
         quickActions = listOf(QuickActionEntry(QuickActionKind.Email, enabled = false), QuickActionEntry(QuickActionKind.Call)),
+        searchInApps = listOf("com.google.android.youtube", "com.android.vending"),
+        customIntentActions = listOf(
+            CustomIntentAction(id = "c1", label = "DuckDuckGo", uriTemplate = "https://duckduckgo.com/?q={query}"),
+            CustomIntentAction(id = "c2", label = "Maps", intentAction = "android.intent.action.VIEW", uriTemplate = "geo:0,0?q={query}", packageName = "com.google.android.apps.maps"),
+        ),
     )
 
     private fun read(text: String): LauncherSettings = SettingsJson.decode(text)
@@ -58,6 +64,33 @@ class FoundationSettingsJsonTest {
         assertTrue(settings.favoriteResults.isEmpty())
         assertTrue(settings.hiddenResults.isEmpty())
         assertEquals(defaultQuickActionOrder, settings.effectiveQuickActions().map { entry -> entry.kind })
+        assertTrue(settings.searchInApps.isEmpty())
+        assertTrue(settings.customIntentActions.isEmpty())
+    }
+
+    @Test
+    fun appSearchesAndCustomActionsKeepEveryReadableEntryAndSkipTheRest() {
+        val text = """
+            {
+              "theme": "not an object",
+              "searchInApps": ["com.google.android.youtube", 4, "not a package", "com.android.vending", "com.google.android.youtube"],
+              "customIntentActions": [
+                {"id": "c1", "label": "DuckDuckGo", "uriTemplate": "https://duckduckgo.com/?q={query}"},
+                {"id": "c2", "label": "", "uriTemplate": "https://x.com/{query}"},
+                {"id": "c3", "label": "No placeholder", "uriTemplate": "https://x.com/"},
+                {"label": "No id", "uriTemplate": "https://x.com/{query}"},
+                "not an object",
+                {"id": "c1", "label": "Same id", "uriTemplate": "https://y.com/{query}"},
+                {"id": "c4", "label": "Maps", "intentAction": "android.intent.action.VIEW", "uriTemplate": "geo:0,0?q={query}", "packageName": "com.google.android.apps.maps", "fromTheFuture": 1}
+              ]
+            }
+        """.trimIndent()
+
+        val settings = read(text)
+
+        assertEquals(listOf("com.google.android.youtube", "com.android.vending"), settings.searchInApps)
+        assertEquals(listOf("c1", "c4"), settings.customIntentActions.map { action -> action.id })
+        assertEquals("DuckDuckGo", settings.customIntentActions.first().label)
     }
 
     /** One bad entry in each new field, beside good ones, and a broken field elsewhere that forces salvage. */
