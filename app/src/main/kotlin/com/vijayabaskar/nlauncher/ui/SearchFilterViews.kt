@@ -1,6 +1,9 @@
 package com.vijayabaskar.nlauncher.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -22,14 +25,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -55,7 +57,10 @@ import com.vijayabaskar.nlauncher.ui.components.V2Chip
 import com.vijayabaskar.nlauncher.ui.components.V2FocusRing
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.V2IconButton
 import com.vijayabaskar.nlauncher.ui.components.V2SegmentedControl
+import com.vijayabaskar.nlauncher.ui.components.V2SheetHeader
+import com.vijayabaskar.nlauncher.ui.components.V2SurfaceSpecs
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.v2Lift
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
@@ -77,10 +82,9 @@ private val QuickFilterKinds = listOf(
 private val LocalFilterKinds = ResultFilter.entries.filterNot(ResultFilter::online)
 private val OnlineFilterKinds = ResultFilter.entries.filter(ResultFilter::online)
 
-/** How far the filter button's dot sits from the funnel's centre. */
+/** The funnel's dot, where V2IconButton draws its own: this far from the glyph's centre. */
 private val FilterDotOffset = 7.dp
 private val FilterDotSize = 6.dp
-private val SheetHorizontalPadding = 20.dp
 private val TileCircle = V2Spacing.folderCircle
 
 @StringRes
@@ -97,24 +101,17 @@ internal fun filterLabel(filter: ResultFilter): Int = when (filter) {
 }
 
 /**
- * One glyph button on the search pill, such as the eye or the filter button: a 44 dp target with
- * the glyph in [tint], and a dot when [active] says it changes what Search shows.
+ * The funnel after the typed chips, which opens the sheet. Drawn here and not by V2IconButton: that
+ * one fades its dot, and this one stands in the typed chip line, where nothing may animate.
  */
 @Composable
-internal fun PillGlyphButton(
-    glyph: androidx.compose.ui.graphics.vector.ImageVector,
-    description: String,
-    tint: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    active: Boolean = false,
-) {
+private fun ChipLineFunnel(narrowed: Boolean, description: String, onClick: () -> Unit) {
+    val tint = LauncherTheme.colors.text
     Box(
-        modifier = modifier
-            .size(V2Spacing.touchTarget - 4.dp)
-            .clip(CircleShape)
+        modifier = Modifier
+            .size(V2Spacing.touchTarget)
             .v2PressScale()
-            .clickable(role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = null, indication = V2FocusRing, role = Role.Button, onClick = onClick)
             .clearAndSetSemantics {
                 contentDescription = description
                 role = Role.Button
@@ -125,8 +122,8 @@ internal fun PillGlyphButton(
             },
         contentAlignment = Alignment.Center,
     ) {
-        V2Icon(glyph, V2Spacing.askPillCompactGlyph, tint)
-        if (active) {
+        V2Icon(FilterGlyphs.Filter, V2Spacing.askPillCompactGlyph, tint)
+        if (narrowed) {
             Box(
                 Modifier
                     .offset(x = FilterDotOffset, y = FilterDotOffset)
@@ -137,7 +134,10 @@ internal fun PillGlyphButton(
     }
 }
 
-/** The eye and filter buttons the pill shows beside ⋯ while nothing is typed. */
+/**
+ * The eye and filter buttons the pill shows beside ⋯ while nothing is typed. The pill leaves its
+ * content gap before ⋯; the row gives that gap up, so the three glyphs stand evenly apart.
+ */
 @Composable
 internal fun SearchPillFilterButtons(
     filters: SearchFilters,
@@ -145,19 +145,25 @@ internal fun SearchPillFilterButtons(
     onShowHidden: (Boolean) -> Unit,
     onOpenFilters: () -> Unit,
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        PillGlyphButton(
+    Row(
+        modifier = Modifier.layout { measurable, constraints ->
+            val row = measurable.measure(constraints)
+            layout(row.width - V2Spacing.askPillCompactContentGap.roundToPx(), row.height) { row.placeRelative(0, 0) }
+        },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        V2IconButton(
             glyph = if (filters.showHidden) FilterGlyphs.Eye else FilterGlyphs.EyeOff,
-            description = stringResource(if (filters.showHidden) R.string.filter_hide_hidden else R.string.filter_show_hidden),
+            label = stringResource(if (filters.showHidden) R.string.filter_hide_hidden else R.string.filter_show_hidden),
             tint = tint,
-            active = filters.showHidden,
+            dot = filters.showHidden,
             onClick = { onShowHidden(!filters.showHidden) },
         )
-        PillGlyphButton(
+        V2IconButton(
             glyph = FilterGlyphs.Filter,
-            description = stringResource(if (filters.isNarrowed) R.string.filter_button_narrowed else R.string.filter_button),
+            label = stringResource(if (filters.isNarrowed) R.string.filter_button_narrowed else R.string.filter_button),
             tint = tint,
-            active = filters.isNarrowed,
+            dot = filters.isNarrowed,
             onClick = onOpenFilters,
         )
     }
@@ -182,15 +188,14 @@ internal fun FilterChipsLine(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = V2Spacing.searchMargin, end = V2Spacing.searchMargin - 4.dp),
+            .padding(start = V2Spacing.searchMargin, end = V2Spacing.searchMargin / 2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(
             modifier = Modifier
                 .weight(1f)
                 .horizontalFadingEdges(scroll, ChipLineFade)
-                .horizontalScroll(scroll)
-                .selectableGroup(),
+                .horizontalScroll(scroll),
             horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -201,7 +206,7 @@ internal fun FilterChipsLine(
                     leading = { V2Icon(V2Glyphs.Globe, V2Spacing.iconSmall, androidx.compose.material3.LocalContentColor.current) },
                     onClick = onToggleOnline,
                 )
-                Box(Modifier.width(V2Spacing.hairline).height(20.dp).background(colors.line))
+                Box(Modifier.width(V2Spacing.hairline).height(V2Spacing.askPillCompactGlyph).background(colors.line))
             }
             QuickFilterKinds.forEach { filter ->
                 V2Chip(
@@ -211,17 +216,12 @@ internal fun FilterChipsLine(
                 )
             }
         }
-        PillGlyphButton(
-            glyph = FilterGlyphs.Filter,
-            description = stringResource(R.string.filter_more),
-            tint = colors.text,
-            active = filters.isNarrowed,
-            onClick = onOpenSheet,
-        )
+        ChipLineFunnel(narrowed = filters.isNarrowed, description = stringResource(R.string.filter_more), onClick = onOpenSheet)
     }
 }
 
-private val ChipLineFade = 24.dp
+/** The line fades over twice its margin, about half a short chip. */
+private val ChipLineFade = V2Spacing.searchMargin * 2
 
 /**
  * The filter sheet: an opaque panel that closes with a pull down, Back or a tap outside. Online
@@ -257,31 +257,33 @@ internal fun FilterSheetContent(
 ) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
+    val animationsDisabled = rememberAnimationsDisabled()
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = SheetHorizontalPadding, end = SheetHorizontalPadding, bottom = V2Spacing.cardGap),
+            .padding(start = V2Spacing.sheetPadding, end = V2Spacing.sheetPadding, bottom = V2Spacing.cardGap),
         verticalArrangement = Arrangement.spacedBy(V2Spacing.cardGap),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = V2Spacing.touchTarget),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = stringResource(R.string.filter_sheet_title),
-                style = typography.sheetTitle,
-                color = colors.text,
-                modifier = Modifier.weight(1f),
-            )
-            if (filters.isNarrowed || filters.showHidden) {
-                V2ActionButton(
-                    label = stringResource(R.string.filter_sheet_reset),
-                    onClick = onReset,
-                    compact = true,
-                    style = V2ActionStyle.Secondary,
-                )
-            }
-        }
+        V2SheetHeader(
+            title = stringResource(R.string.filter_sheet_title),
+            horizontalPadding = 0.dp,
+            // As high as Reset makes it, so the chips stay put when Reset comes and goes.
+            modifier = Modifier.heightIn(min = V2Spacing.touchTarget + V2Spacing.pageRowGap),
+            action = {
+                AnimatedVisibility(
+                    visible = filters.isNarrowed || filters.showHidden,
+                    enter = fadeIn(V2SurfaceSpecs.enter(animationsDisabled)),
+                    exit = fadeOut(V2SurfaceSpecs.exit(animationsDisabled)),
+                ) {
+                    V2ActionButton(
+                        label = stringResource(R.string.filter_sheet_reset),
+                        onClick = onReset,
+                        compact = true,
+                        style = V2ActionStyle.Secondary,
+                    )
+                }
+            },
+        )
         FilterGroup {
             if (onlineAvailable) {
                 FilterChip(
@@ -324,10 +326,10 @@ internal fun FilterSheetContent(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FilterGroup(content: @Composable () -> Unit) {
+    // Not a selectable group: that is one choice of many, and any number of these can be on.
     FlowRow(
-        modifier = Modifier.fillMaxWidth().selectableGroup(),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap),
-        verticalArrangement = Arrangement.spacedBy(0.dp),
     ) { content() }
 }
 
