@@ -215,7 +215,7 @@ class V2TokensTest {
         assertEquals(20.sp, t.widgetTitle.fontSize)
         assertEquals(18.sp, t.smallTitle.fontSize)
 
-        assertEquals(LauncherFonts.dot, t.clock.fontFamily)
+        assertEquals(LauncherFonts.dotRound, t.clock.fontFamily)
         assertEquals(800, t.clock.fontWeight!!.weight)
         assertEquals(112.sp, t.clock.fontSize)
         assertEquals((-2f).sp, t.clock.letterSpacing)

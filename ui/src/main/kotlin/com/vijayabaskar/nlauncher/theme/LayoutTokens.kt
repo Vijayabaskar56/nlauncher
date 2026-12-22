@@ -263,7 +263,7 @@ internal fun typographyFor(font: FontChoice, textScale: Float): LauncherTypograp
         style(sizeSp, FontWeight.Black, lineHeightSp, LauncherFonts.dotRound)
 
     fun figure(sizeSp: Float, lineHeightSp: Float? = null, trackingSp: Float? = null) =
-        style(sizeSp, FontWeight.ExtraBold, lineHeightSp, LauncherFonts.dot, trackingSp)
+        style(sizeSp, FontWeight.ExtraBold, lineHeightSp, LauncherFonts.dotRound, trackingSp)
 
     return LauncherTypography(
         query = style(QUERY_TEXT_SP, FontWeight.Normal, QUERY_LINE_HEIGHT_SP),

@@ -7,10 +7,10 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import com.vijayabaskar.nlauncher.uikit.R
 
-/** Doto's roundness axis: 0 draws square dots, 100 round ones. The v2 screens draw square dots. */
+/** Doto's roundness axis: 0 draws square dots, 100 round ones. */
 private const val DOT_ROUNDNESS = 0f
 
-/** Round dots, like an LED matrix: the settings page titles. */
+/** Round dots, like an LED matrix and like every dot the launcher draws itself (clock, sliders). */
 private const val DOT_ROUNDNESS_ROUND = 100f
 
 /** Doto's natural line height: hhea ascent 950 + descent 250 over a 1000 unit em. */
@@ -23,8 +23,9 @@ internal const val DOT_LINE_HEIGHT_EM = 1.2f
  *
  * - [ui]: Space Grotesk, for everything read in a list: rows, buttons, body, the query.
  * - [serif]: Instrument Serif. No style draws it since the Nothing OS retune; titles use [dotRound].
- * - [dot]: Doto, a dot-matrix face for figures only at weight 800: the clock, an answer's value.
- * - [dotRound]: the same Doto file with round dots, for page titles.
+ * - [dotRound]: Doto, a dot-matrix face, with round dots: page titles at weight 900 and figures at
+ *   weight 800 (an answer's value, a date).
+ * - [dot]: the same Doto file with square dots. No style draws it since every dot became round.
  * - [mono]: Geist Mono, for labels, metadata, units, expressions and captions.
  */
 object LauncherFonts {
