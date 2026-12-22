@@ -47,39 +47,44 @@ private fun settingsPageTransform(forward: Boolean, slidePx: Int, animationsDisa
 }
 
 /**
- * Shows the page [target] is on, out of [pages], moving forward to a page as deep or deeper by
- * [depthOf] and back to a shallower one. Back finds the page beneath as it was left; a page that
- * was itself left by Back opens fresh next time. A page on its way out keeps drawing the last
- * target it had, so [target] carries whatever the page must not lose meanwhile.
+ * Shows [page], one of [pages], moving forward to a page as deep or deeper by [depthOf] and back to
+ * a shallower one. Back finds the page beneath as it was left; a page that was itself left by Back
+ * opens fresh next time. [content] draws [state], and a page on its way out keeps the last state it
+ * was shown with, so [state] carries whatever the page must not lose meanwhile.
  */
 @Composable
-internal fun <T, P : Enum<P>> SettingsPageHost(
-    target: T,
-    pageOf: (T) -> P,
+internal fun <P : Enum<P>, S> SettingsPageHost(
+    page: P,
+    state: S,
     pages: List<P>,
     depthOf: (P) -> Int,
     label: String,
     modifier: Modifier = Modifier,
-    content: @Composable (T) -> Unit,
+    content: @Composable (S) -> Unit,
 ) {
     val pageTransform = rememberSettingsPageTransform()
     val savedPages = rememberSaveableStateHolder()
-    val page = pageOf(target)
     LaunchedEffect(page) {
         pages
             .filter { other -> other != page && depthOf(other) >= depthOf(page) }
             .forEach { other -> savedPages.removeState(other.name) }
     }
+    // The page alone is the target: a new target for the same page, such as a save answering part way
+    // through a move, makes AnimatedContent drop the page on its way out.
     AnimatedContent(
-        targetState = target,
+        targetState = page,
         modifier = modifier,
-        contentKey = pageOf,
-        transitionSpec = { pageTransform(depthOf(pageOf(targetState)) >= depthOf(pageOf(initialState))) },
+        transitionSpec = { pageTransform(depthOf(targetState) >= depthOf(initialState)) },
         label = label,
     ) { shown ->
-        savedPages.SaveableStateProvider(pageOf(shown).name) { content(shown) }
+        val last = remember { LastState(state) }
+        if (shown == page) last.state = state
+        savedPages.SaveableStateProvider(shown.name) { content(last.state) }
     }
 }
+
+/** What a page was last shown with. Not snapshot state: only the page's own composition writes and reads it. */
+private class LastState<S>(var state: S)
 
 /**
  * A page drawn over Settings, which stays composed beneath it so Back lands on the page it left.

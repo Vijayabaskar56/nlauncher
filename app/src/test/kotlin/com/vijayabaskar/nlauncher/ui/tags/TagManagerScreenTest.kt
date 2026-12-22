@@ -56,6 +56,15 @@ class TagManagerScreenTest {
     private val settings = mutableStateOf(workAndHome)
     private var leftManager = 0
 
+    /** While set, edits wait in [heldEdits] for [answerEdits], as the real store answers a few frames late. */
+    private var holdEdits = false
+    private val heldEdits = mutableListOf<(LauncherSettings) -> LauncherSettings>()
+
+    private fun answerEdits() {
+        rule.runOnUiThread { heldEdits.forEach { transform -> settings.value = transform(settings.value) } }
+        rule.waitForIdle()
+    }
+
     @Before
     fun enableAnimations() {
         resolver = RuntimeEnvironment.getApplication().contentResolver
@@ -91,7 +100,7 @@ class TagManagerScreenTest {
                     content = content,
                     icons = RowIcons(cached = { _, _ -> null }, lastShown = { null }, load = { _, _ -> null }),
                     iconStyleKey = 0,
-                    onEdit = { transform -> settings.value = transform(settings.value) },
+                    onEdit = { transform -> if (holdEdits) heldEdits += transform else settings.value = transform(settings.value) },
                     onBack = { leftManager++ },
                     initialTag = initialTag,
                 )
@@ -283,6 +292,57 @@ class TagManagerScreenTest {
         rule.onNodeWithText("Item chat").assertExists()
         rule.mainClock.advanceTimeBy(2_000)
         rule.onNodeWithText("Item chat").assertDoesNotExist()
+        assertEquals(listOf(TagEntry("Home")), settings.value.tagList)
+    }
+
+    /** How far [leaving] is from its place at 48 ms and again two frames on, with [midway] run between, once [move] is made. */
+    private fun leavingOffsets(leaving: String, move: () -> Unit, midway: () -> Unit = {}): List<Float> {
+        val rest = topOf(leaving).value
+        rule.mainClock.autoAdvance = false
+        move()
+        rule.mainClock.advanceTimeBy(48)
+        val before = topOf(leaving).value - rest
+        midway()
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+        val after = topOf(leaving).value - rest
+        rule.mainClock.advanceTimeBy(2_000)
+        rule.onNodeWithText(leaving).assertDoesNotExist()
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        return listOf(before, after)
+    }
+
+    private fun assertSameMotion(expected: List<Float>, actual: List<Float>) =
+        expected.zip(actual).forEach { (plain, stored) -> assertEquals("plain $expected, stored midway $actual", plain, stored, 1f) }
+
+    @Test
+    fun aNewTagStoredMidwayLeavesTheMoveAsItWas() {
+        setManager()
+        val plain = leavingOffsets("Tags", move = { rule.onNodeWithText("Work").performClick() })
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.onNodeWithText("New tag").performClick()
+        rule.onNode(hasSetTextAction()).performTextInput("Trip")
+        rule.waitForIdle()
+        holdEdits = true
+
+        val stored = leavingOffsets("Tags", move = { rule.onNodeWithText("Create").performClick() }, midway = ::answerEdits)
+
+        assertSameMotion(plain, stored)
+        assertEquals(listOf(TagEntry("Work"), TagEntry("Home"), TagEntry("Trip", pinned = false)), settings.value.tagList)
+    }
+
+    @Test
+    fun aDeleteStoredMidwayLeavesTheMoveAsItWas() {
+        setManager(initialTag = "Work")
+        val plain = leavingOffsets("Item chat", move = { rule.onNodeWithContentDescription("Back").performClick() })
+        rule.onNodeWithText("Work").performClick()
+        rule.onNodeWithText("Delete tag").performScrollTo().performClick()
+        rule.waitForIdle()
+        holdEdits = true
+
+        val stored = leavingOffsets("Item chat", move = { rule.onNodeWithText("Delete").performClick() }, midway = ::answerEdits)
+
+        assertSameMotion(plain, stored)
         assertEquals(listOf(TagEntry("Home")), settings.value.tagList)
     }
 

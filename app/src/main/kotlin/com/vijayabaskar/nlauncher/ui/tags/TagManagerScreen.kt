@@ -158,10 +158,10 @@ fun TagManagerScreen(
     PageSystemBars()
 
     SettingsPageHost(
-        target = TagPageTarget(shownPage, content),
-        pageOf = { target -> target.page.kind },
+        page = shownPage.kind,
+        state = TagPageTarget(shownPage, content),
         pages = TagPageKind.entries,
-        depthOf = { kind -> kind.depth },
+        depthOf = { it.depth },
         label = "tagPage",
         modifier = modifier
             .fillMaxSize()

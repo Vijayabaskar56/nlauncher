@@ -104,7 +104,7 @@ private val SettingsPage.depth: Int
     }
 
 /**
- * The page an AnimatedContent slot draws, with the editor's palette and role carried on it.
+ * What [SettingsPageHost] draws: the page, with the editor's palette and role carried on it.
  * An outgoing editor keeps rendering its last content while the ids that opened it are cleared.
  */
 private data class SettingsPageTarget(
@@ -307,10 +307,10 @@ fun SettingsScreen(
             .consumeWindowInsets(innerPadding)
             .imePadding()
         SettingsPageHost(
-            target = pageTarget,
-            pageOf = { target -> target.page },
+            page = page,
+            state = pageTarget,
             pages = SettingsPage.entries,
-            depthOf = { page -> page.depth },
+            depthOf = { it.depth },
             label = "settingsPage",
             modifier = pageModifier.fillMaxSize(),
         ) { target ->
