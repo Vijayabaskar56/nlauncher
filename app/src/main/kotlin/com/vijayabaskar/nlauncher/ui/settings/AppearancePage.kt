@@ -96,8 +96,6 @@ internal fun SettingsAppearancePage(
         )
         SettingsCardGap()
         SettingsCard {
-            AccentRow(title = stringResource(R.string.settings_appearance_accent))
-            SettingsDivider()
             SwitchRow(
                 label = stringResource(R.string.settings_themed_icons_v2),
                 description = stringResource(R.string.settings_themed_icons_description_v2),

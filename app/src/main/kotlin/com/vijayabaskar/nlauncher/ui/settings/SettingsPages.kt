@@ -51,7 +51,6 @@ internal fun SettingsDetailPage(
                 top = V2Spacing.pageTopPadding,
             ),
         )
-        SettingsTitleGap()
         content()
     }
 }

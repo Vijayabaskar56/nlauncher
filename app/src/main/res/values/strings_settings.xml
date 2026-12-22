@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="settings_title">Settings</string>
-    <string name="settings_back">Back</string>
 
     <!-- Sections -->
     <string name="settings_section_appearance">Appearance</string>
@@ -102,8 +101,6 @@
     <string name="settings_value_dp">%1$d dp</string>
     <string name="settings_value_dp_spoken">%1$d density pixels</string>
     <string name="settings_value_off">Off</string>
-    <string name="settings_state_on">On</string>
-    <string name="settings_state_off">Off</string>
 
     <!-- Text and layout -->
     <string name="settings_density">Density</string>
@@ -184,7 +181,6 @@
     <string name="settings_page_shape">Shape</string>
     <string name="settings_page_type">Type</string>
     <string name="settings_page_layout">Layout</string>
-    <string name="settings_appearance_accent">Accent</string>
     <string name="settings_themed_icons_v2">Monochrome icons</string>
     <string name="settings_themed_icons_description_v2">One-tone icons where the app offers them</string>
     <string name="settings_force_themed_icons">Themed icons for every app</string>
