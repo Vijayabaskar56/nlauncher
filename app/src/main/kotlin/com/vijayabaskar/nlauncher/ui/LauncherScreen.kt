@@ -37,6 +37,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -703,11 +704,18 @@ private fun TypedQueryList(
     val entries = remember(sections) { typedEntries(sections) }
     val listState = rememberLazyListState()
     val shownQuery = remember { QueryMark() }
+    val shownEntries = remember { EntriesMark() }
     if (shownQuery.value != builtFor) {
         // Before the measure that sees the new rows, so the list does not keep the old top row in view.
         listState.requestScrollToItem(0)
         shownQuery.value = builtFor
+    } else if (shownEntries.value !== entries && Snapshot.withoutReadObservation { listState.restsAtField() }) {
+        // A section that lands late (rates, an article, a site's card) joins below the rows in view; a
+        // keyed list would keep following the old bottom row and leave it under the fold. Only while
+        // the list still rests at the field: one the user scrolled stays where they left it.
+        listState.requestScrollToItem(0)
     }
+    shownEntries.value = entries
     val animationsOff = rememberAnimationsDisabled()
     if (entries.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
@@ -796,6 +804,15 @@ private fun Modifier.topHitPlate(shape: Shape): Modifier {
 private class QueryMark {
     var value: String? = null
 }
+
+/** The entries a typed list last drew, held the same way as [QueryMark]. */
+private class EntriesMark {
+    var value: List<TypedEntry>? = null
+}
+
+/** Whether a reversed list sits at its anchor, the field: its first row whole at the bottom, and no finger on it. */
+private fun LazyListState.restsAtField(): Boolean =
+    !isScrollInProgress && firstVisibleItemScrollOffset == 0 && shouldKeepScrollAnchor(firstVisibleItemIndex, previousAnchor = 0)
 
 /** The label over one typed-query section: its name, and for the matches how many there are. */
 @Composable

@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import android.content.ComponentName
 import android.os.UserHandle
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -17,10 +18,16 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import com.vijayabaskar.nlauncher.search.WebsiteItem
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.apps.AppShortcut
 import com.vijayabaskar.nlauncher.apps.InstalledApp
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import com.vijayabaskar.nlauncher.commands.CurrencyConversion
+import java.time.LocalDate
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.settingsearch.SettingCategory
@@ -202,5 +209,131 @@ class LauncherScreenV2Test {
         rule.onNodeWithText("Chrome").assertExists()
         // The best match draws a keycap instead of its kind, but still says it to screen readers.
         rule.onAllNodesWithText("Setting").assertCountEquals(2)
+    }
+
+    private val currencyAnswer = ResultSection(
+        ResultSectionKind.Answer,
+        listOf(CommandResult(CurrencyConversion("100 USD", "93.42 EUR", "1 USD = 0.9342 EUR", LocalDate.of(2026, 12, 21)))),
+    )
+
+    private fun settingRows(count: Int): List<LauncherResult> = List(count) { index ->
+        SettingResult(
+            SettingDestination(
+                id = "setting:row$index",
+                title = "Setting row $index",
+                keywords = emptyList(),
+                target = SettingTarget.Launcher(LauncherSettingsSection.Search),
+                category = SettingCategory.System,
+            ),
+        )
+    }
+
+    private fun showTypedQuery(sections: () -> List<ResultSection>) {
+        rule.setContent {
+            NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+                LauncherScreen(
+                    query = "100 usd in eur",
+                    sections = sections(),
+                    onQueryChange = {},
+                    onLaunch = {},
+                    icons = emptyIcons,
+                    iconStyleKey = 0,
+                    onOpenSettings = {},
+                    onShowActions = {},
+                    onClose = {},
+                )
+            }
+        }
+    }
+
+    private fun assertFullyShown(text: String) {
+        val node = rule.onNodeWithText(text)
+        node.assertIsDisplayed()
+        val shown = node.fetchSemanticsNode().boundsInRoot
+        val whole = node.getUnclippedBoundsInRoot()
+        with(rule.density) {
+            assertEquals("$text is cut off: shown $shown of $whole", (whole.bottom - whole.top).toPx(), shown.height, 1f)
+        }
+    }
+
+    @Test
+    fun anAnswerThatArrivesAfterTheListSettledShowsWholeAboveTheField() {
+        var sections by mutableStateOf(listOf(ResultSection(ResultSectionKind.Results, settingRows(3))))
+        showTypedQuery { sections }
+        rule.waitForIdle()
+
+        sections = listOf(currencyAnswer) + sections
+        rule.waitForIdle()
+
+        assertFullyShown("93.42 EUR")
+    }
+
+    @Test
+    fun anAnswerThatArrivesAfterALongListSettledShowsWholeAboveTheField() {
+        var sections by mutableStateOf(listOf(ResultSection(ResultSectionKind.Results, settingRows(30))))
+        showTypedQuery { sections }
+        rule.waitForIdle()
+
+        sections = listOf(currencyAnswer) + sections
+        rule.waitForIdle()
+
+        assertFullyShown("93.42 EUR")
+    }
+
+    @Test
+    fun anAnswerThatTipsAFullListOverTheFoldShowsWholeAboveTheField() {
+        // Grow the rows (they join at the top) until the list scrolls, then take one off: the rows
+        // just fit, so the list could not scroll before the answer came.
+        val rows = settingRows(40)
+        var count by mutableStateOf(1)
+        var withAnswer by mutableStateOf(false)
+        showTypedQuery {
+            val matches = ResultSection(ResultSectionKind.Results, rows.take(count))
+            if (withAnswer) listOf(currencyAnswer, matches) else listOf(matches)
+        }
+        val scrollable = SemanticsMatcher("scrolls") { node ->
+            node.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.let { range -> range.maxValue() > 0f } == true
+        }
+        while (rule.onAllNodes(scrollable).fetchSemanticsNodes().isEmpty()) {
+            count++
+            rule.waitForIdle()
+        }
+        count--
+        rule.waitForIdle()
+        rule.onAllNodes(scrollable).assertCountEquals(0)
+
+        withAnswer = true
+        rule.waitForIdle()
+
+        assertFullyShown("93.42 EUR")
+    }
+
+    @Test
+    fun aCardThatArrivesLateUnderTheRowsShowsWhole() {
+        val card = ResultSection(ResultSectionKind.Websites, listOf(WebsiteResult(WebsiteItem("https://example.com", "Example site"))))
+        var sections by mutableStateOf(listOf(ResultSection(ResultSectionKind.Web, settingRows(30))))
+        showTypedQuery { sections }
+        rule.waitForIdle()
+
+        sections = listOf(card) + sections
+        rule.waitForIdle()
+
+        assertFullyShown("Example site")
+    }
+
+    @Test
+    fun aListTheUserScrolledAwayFromStaysPutWhenAnAnswerArrives() {
+        var sections by mutableStateOf(listOf(ResultSection(ResultSectionKind.Results, settingRows(30))))
+        showTypedQuery { sections }
+        rule.waitForIdle()
+        rule.onNodeWithText("Setting row 3").performTouchInput { swipeDown() }
+        rule.waitForIdle()
+        val before = rule.onNodeWithText("Setting row 12").getUnclippedBoundsInRoot()
+
+        sections = listOf(currencyAnswer) + sections
+        rule.waitForIdle()
+
+        rule.onAllNodesWithText("93.42 EUR").assertCountEquals(0)
+        assertEquals(before, rule.onNodeWithText("Setting row 12").getUnclippedBoundsInRoot())
     }
 }
