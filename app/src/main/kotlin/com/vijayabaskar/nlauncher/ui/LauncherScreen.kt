@@ -944,7 +944,8 @@ internal fun ProductionResultRow(
                         badgeCount = badgeCount,
                     )
                 },
-                trailing = if (result is ContactResult) {
+                // A contact with no number or email has no buttons, so a top hit shows its Enter hint.
+                trailing = if (result is ContactResult && contactRowButtons(result.contact).isNotEmpty()) {
                     { ContactRowActions(result = result, onLaunch = onLaunch) }
                 } else {
                     null

@@ -98,12 +98,17 @@ internal fun SearchResultRowBody(
                 kind != null -> RowText(kind, typography.subtitle, colors.text2, ellipsis = true, measurer)
                 subtitle != null -> RowText(subtitle, typography.subtitle, colors.text2, ellipsis = true, measurer)
             }
-            when {
-                // Buttons take the hint's place: beside them it would squeeze the subtitle, and the
-                // search pill already names what Enter opens.
-                trailing != null -> trailing()
-                // Decorative: its glyph carries no description and the row's second line speaks kind.
-                topHit -> V2KeycapHint()
+            // One node whatever the slot emits, so the policy's child count always holds.
+            if (hasTrailing) {
+                Box {
+                    when {
+                        // Buttons take the hint's place: beside them it would squeeze the subtitle, and the
+                        // search pill already names what Enter opens.
+                        trailing != null -> trailing()
+                        // Decorative: its glyph carries no description and the row's second line speaks kind.
+                        else -> V2KeycapHint()
+                    }
+                }
             }
         },
     )
