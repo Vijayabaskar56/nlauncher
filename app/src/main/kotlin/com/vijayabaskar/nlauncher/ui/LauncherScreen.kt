@@ -17,14 +17,11 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -51,7 +48,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -86,8 +82,6 @@ import com.vijayabaskar.nlauncher.commands.WebSearch
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
-import com.vijayabaskar.nlauncher.theme.metricsFor
-import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.ui.components.V2AZRail
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2AnswerCard
@@ -114,14 +108,12 @@ import com.vijayabaskar.nlauncher.ui.home.IconBadge
 import com.vijayabaskar.nlauncher.ui.tags.TagChipsLine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListState
 
-private const val AlphabetHintVisibleMs = 600L
 private val SuggestedGap = V2Spacing.suggestedGap
 private val AppIconSize = V2Spacing.appIcon
 /** Suggested icons fill their circle; at the 24 dp glyph size they read as empty circles. */
@@ -371,46 +363,27 @@ fun LauncherScreen(
     val railDescriptions = railJumps.map { jump ->
         jump.letter.first() to stringResource(R.string.launcher_alphabet_rail_description, jump.letter)
     }.toMap()
-    var railHint by remember { mutableStateOf<String?>(null) }
-    var railTouching by remember { mutableStateOf(false) }
-    LaunchedEffect(railTouching, railHint) {
-        if (!railTouching && railHint != null) {
-            delay(AlphabetHintVisibleMs)
-            railHint = null
-        }
-    }
-    val scope = rememberCoroutineScope()
     val animationsOff = rememberAnimationsDisabled()
     val browseState = rememberLazyListState()
-    val railScrollJob = remember { mutableStateOf<Job?>(null) }
+    val railJump = rememberRailJumpState()
 
     fun selectRail(letter: Char) {
-        railHint = letter.toString()
         val jump = railJumps.firstOrNull { jump ->
             jump.letter.firstOrNull()?.uppercaseChar() == letter.uppercaseChar()
-        } ?: return
-        val index = applicationsEntryIndex(browse, jump.rowIndex)
-        if (index < 0) return
-        railScrollJob.value?.cancel()
-        railScrollJob.value = scope.launch {
-            val nearby = kotlin.math.abs(index - browseState.firstVisibleItemIndex) <= RailNearbyItems
-            if (nearby && !animationsOff) {
-                browseState.animateScrollToItem(index)
-            } else {
-                browseState.scrollToItem(index)
-            }
         }
+        val index = if (jump == null) -1 else applicationsEntryIndex(browse, jump.rowIndex)
+        railJump.jump(letter, browseState, index, animationsOff)
     }
 
     val railContent: (@Composable () -> Unit)? = if (railJumps.isNotEmpty()) {
         {
             V2AZRail(
-                activeLetter = railHint?.firstOrNull(),
-                showBubble = railTouching,
+                activeLetter = railJump.letter,
+                showBubble = railJump.touching,
                 letters = railJumps.map { jump -> jump.letter.first() },
                 letterDescription = { letter -> railDescriptions[letter].orEmpty() },
                 onSelect = ::selectRail,
-                onTouchChange = { touching -> railTouching = touching },
+                onTouchChange = { touching -> railJump.touching = touching },
             )
         }
     } else {
@@ -563,9 +536,6 @@ class SearchFilterActions(
     val onShowHidden: (Boolean) -> Unit,
     val onReset: () -> Unit,
 )
-
-/** How many rows away a rail jump may be and still scroll there smoothly instead of at once. */
-private const val RailNearbyItems = 12
 
 /**
  * The browse view: favourites, recents, suggestions and every app, top down and lazily, so
@@ -1220,6 +1190,5 @@ private fun TagChipsRow(
         onEdit = { onManageTags?.invoke() },
         editDescription = stringResource(R.string.tags_chips_manage),
         showEdit = onManageTags != null,
-        modifier = Modifier.padding(horizontal = V2Spacing.sectionPadding),
     )
 }

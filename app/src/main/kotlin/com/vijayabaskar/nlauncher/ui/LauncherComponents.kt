@@ -1,19 +1,19 @@
 package com.vijayabaskar.nlauncher.ui
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -26,7 +26,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -34,7 +33,11 @@ import com.vijayabaskar.nlauncher.icons.LiveIconExpiry
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2FillIndication
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 /** The smallest size a tappable control may have, per the Android accessibility guidelines. */
 internal val MinTouchTarget = V2Spacing.touchTarget
@@ -98,6 +101,54 @@ private fun RefreshWhenStale(icon: ImageBitmap?, refresh: () -> Unit) {
         }
     }
 }
+
+/**
+ * What the A-Z rail beside an app list is doing: the [letter] it marks, whether a finger is on it,
+ * and the scroll its last letter started. Search and All apps share it, so both jump alike.
+ */
+@Stable
+internal class RailJumpState(private val scope: CoroutineScope) {
+    var letter by mutableStateOf<Char?>(null)
+        private set
+    var touching by mutableStateOf(false)
+    private var job: Job? = null
+
+    /**
+     * Marks [letter] and takes [list] to its [index]; a letter with no apps (a negative index) moves
+     * nothing. A near jump scrolls there, so the eye can follow; a far one lands at once.
+     */
+    fun jump(letter: Char, list: LazyListState, index: Int, animationsDisabled: Boolean) {
+        this.letter = letter
+        if (index < 0) return
+        job?.cancel()
+        job = scope.launch {
+            val nearby = abs(index - list.firstVisibleItemIndex) <= RailNearbyItems
+            if (nearby && !animationsDisabled) list.animateScrollToItem(index) else list.scrollToItem(index)
+        }
+    }
+
+    fun clearLetter() {
+        letter = null
+    }
+}
+
+/** The rail's state, whose letter fades a moment after the finger lifts. */
+@Composable
+internal fun rememberRailJumpState(): RailJumpState {
+    val scope = rememberCoroutineScope()
+    val state = remember(scope) { RailJumpState(scope) }
+    LaunchedEffect(state.touching, state.letter) {
+        if (!state.touching && state.letter != null) {
+            delay(RailLetterVisibleMs)
+            state.clearLetter()
+        }
+    }
+    return state
+}
+
+/** How many rows away a rail jump may be and still scroll there smoothly instead of at once. */
+private const val RailNearbyItems = 12
+private const val RailLetterVisibleMs = 600L
 
 /** The kit's fill in a [color] of the caller's own, for the sheet buttons that have not moved to V2ActionButton. */
 internal fun FillIndication(color: Color): V2FillIndication = V2FillIndication(color)

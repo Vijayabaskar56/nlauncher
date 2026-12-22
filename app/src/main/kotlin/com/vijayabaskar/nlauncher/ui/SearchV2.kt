@@ -2,12 +2,8 @@ package com.vijayabaskar.nlauncher.ui
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -19,8 +15,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.Spacer
@@ -33,15 +27,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.semantics.Role
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.activity.compose.LocalActivity
@@ -52,41 +43,29 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.boundsInParent
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
-import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.AllAppsLayout
+import com.vijayabaskar.nlauncher.settings.LauncherSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.LocalV2Backdrop
 import com.vijayabaskar.nlauncher.theme.V2BackdropLayer
@@ -103,24 +82,19 @@ import com.vijayabaskar.nlauncher.ui.components.V2Chip
 import com.vijayabaskar.nlauncher.ui.components.V2GlassCard
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.V2IconButton
+import com.vijayabaskar.nlauncher.ui.components.V2IconPlate
 import com.vijayabaskar.nlauncher.ui.components.V2Message
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowAction
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowMenuOverlay
 import com.vijayabaskar.nlauncher.ui.components.V2PageTitle
 import com.vijayabaskar.nlauncher.ui.components.V2SegmentedControl
 import com.vijayabaskar.nlauncher.ui.components.V2EnterOnce
-import com.vijayabaskar.nlauncher.ui.components.V2LiftState
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.rememberV2EnterOnce
-import com.vijayabaskar.nlauncher.ui.components.rememberV2LiftState
-import com.vijayabaskar.nlauncher.ui.components.v2Lift
 import com.vijayabaskar.nlauncher.ui.components.v2ListEnter
-import com.vijayabaskar.nlauncher.ui.components.v2PressScale
-import com.vijayabaskar.nlauncher.ui.home.IconBadge
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
+import com.vijayabaskar.nlauncher.ui.tags.TagChipsLine
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.launch
 
 private val ListMargin = V2Spacing.searchMargin
 private val StatusInsetDefault = V2Spacing.statusBarHeight
@@ -432,8 +406,6 @@ data class V2GridApp(
 )
 
 private const val GridColumns = 5
-private const val AllAppsGridColumns = 4
-private val GridCellWidth = V2Spacing.appCircle + V2Spacing.stackGap
 private val ProfileSwitchWidth = 133.dp
 
 @Composable
@@ -546,41 +518,22 @@ internal fun V2FavouritesCard(
     }
 }
 
-/** The 36 dp glass circle holding the pencil that edits tags; one named button node. */
+/** The pencil that edits tags, in a ring as high as the chips it follows. */
 @Composable
 internal fun V2EditTagsButton(
     onClick: () -> Unit,
     description: String,
     modifier: Modifier = Modifier,
 ) {
-    val colors = LauncherTheme.colors
-    val shape = LauncherTheme.shapes.pill
-    var editModifier = modifier
-        .height(V2Spacing.touchTarget)
-        .v2PressScale()
-        .clickable(role = Role.Button, onClick = onClick)
-    if (description.isNotBlank()) {
-        editModifier = editModifier.clearAndSetSemantics {
-            contentDescription = description
-            role = Role.Button
-            onClick(label = description) {
-                onClick()
-                true
-            }
-        }
-    }
-    Box(modifier = editModifier, contentAlignment = Alignment.Center) {
-        Row(
-            modifier = Modifier
-                .height(V2Spacing.chipHeight)
-                .clip(shape)
-                .border(1.dp, colors.line, shape)
-                .padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            V2Icon(V2Glyphs.Edit, V2Spacing.editGlyph, colors.text)
-        }
-    }
+    V2IconButton(
+        glyph = V2Glyphs.Edit,
+        label = description,
+        onClick = onClick,
+        modifier = modifier,
+        plate = V2IconPlate.Outline,
+        plateSize = V2Spacing.chipHeight,
+        glyphSize = V2Spacing.editGlyph,
+    )
 }
 
 /** The filter chips row: pills followed by the square edit button. */
@@ -643,17 +596,12 @@ internal fun V2LetterHeader(letter: String, modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * The real All apps surface: the apps in the Applications section grouped under A-Z letter
- * headings, filterable by the user's tags, with the A-Z rail jumping to each present letter.
- */
+/** One item of the All apps list: a letter heading, an app's row, or a line of the grid. */
 private sealed interface AllAppsEntry {
     data class Letter(val letter: String) : AllAppsEntry
     data class App(val result: LauncherResult) : AllAppsEntry
     data class Row(val results: List<LauncherResult>) : AllAppsEntry
 }
-
-private const val AllAppsRailNearbyItems = 12
 
 private fun listEntriesFor(apps: List<LauncherResult>): List<AllAppsEntry> {
     val entries = mutableListOf<AllAppsEntry>()
@@ -669,14 +617,14 @@ private fun listEntriesFor(apps: List<LauncherResult>): List<AllAppsEntry> {
     return entries
 }
 
-private fun gridEntriesFor(apps: List<LauncherResult>): List<AllAppsEntry> {
+private fun gridEntriesFor(apps: List<LauncherResult>, columns: Int): List<AllAppsEntry> {
     val entries = mutableListOf<AllAppsEntry>()
     var current: String? = null
     var bucket = mutableListOf<LauncherResult>()
     fun flush() {
         val letter = current ?: return
         entries += AllAppsEntry.Letter(letter)
-        bucket.chunked(AllAppsGridColumns).forEach { row -> entries += AllAppsEntry.Row(row) }
+        bucket.chunked(columns.coerceAtLeast(1)).forEach { row -> entries += AllAppsEntry.Row(row) }
         bucket = mutableListOf()
     }
     apps.forEach { result ->
@@ -712,6 +660,8 @@ internal fun AllAppsScreenV2(
     statusBarInset: Dp? = null,
     navigationBarInset: Dp? = null,
     layout: AllAppsLayout = AllAppsLayout.List,
+    /** Tiles to a line of the grid: the same setting Search's own grid follows. */
+    gridColumns: Int = LauncherSettings.DEFAULT_APP_GRID_COLUMNS,
     overflowActions: List<V2OverflowAction> = emptyList(),
     enter: V2EnterOnce = rememberV2EnterOnce(),
 ) {
@@ -741,38 +691,17 @@ internal fun AllAppsScreenV2(
     }.toMap()
     // Built on first use for the layout showing, so switching or filtering never pays for both.
     val listEntries by remember(visibleApps) { derivedStateOf { listEntriesFor(visibleApps) } }
-    val gridEntries by remember(visibleApps) { derivedStateOf { gridEntriesFor(visibleApps) } }
+    val gridEntries by remember(visibleApps, gridColumns) { derivedStateOf { gridEntriesFor(visibleApps, gridColumns) } }
     val listState = rememberLazyListState()
     val gridState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
-    val railScrollJob = remember { mutableStateOf<Job?>(null) }
     val animationsOff = rememberAnimationsDisabled()
-    var railHint by remember { mutableStateOf<String?>(null) }
-    var railTouching by remember { mutableStateOf(false) }
-    LaunchedEffect(railTouching, railHint) {
-        if (!railTouching && railHint != null) {
-            delay(600L)
-            railHint = null
-        }
-    }
+    val railJump = rememberRailJumpState()
     fun selectRail(letter: Char) {
-        railHint = letter.toString()
-        val letterText = letter.toString()
         val entries = if (layout == AllAppsLayout.Grid) gridEntries else listEntries
         val index = entries.indexOfFirst { entry ->
-            entry is AllAppsEntry.Letter && entry.letter.equals(letterText, ignoreCase = true)
+            entry is AllAppsEntry.Letter && entry.letter.equals(letter.toString(), ignoreCase = true)
         }
-        if (index < 0) return
-        val targetState = if (layout == AllAppsLayout.Grid) gridState else listState
-        railScrollJob.value?.cancel()
-        railScrollJob.value = scope.launch {
-            val nearby = kotlin.math.abs(index - targetState.firstVisibleItemIndex) <= AllAppsRailNearbyItems
-            if (nearby && !animationsOff) {
-                targetState.animateScrollToItem(index)
-            } else {
-                targetState.scrollToItem(index)
-            }
-        }
+        railJump.jump(letter, if (layout == AllAppsLayout.Grid) gridState else listState, index, animationsOff)
     }
     val placementSpec = V2Motion.itemPlacementSpring
     AllAppsSurfaceV2(
@@ -785,7 +714,7 @@ internal fun AllAppsScreenV2(
         overflowActions = overflowActions,
         onPillClick = onOpenSearch,
         chips = {
-            V2FilterChipsRow(
+            TagChipsLine(
                 labels = labels,
                 selectedIndex = selectedIndex,
                 onSelect = { index -> selectedIndex = index },
@@ -795,12 +724,12 @@ internal fun AllAppsScreenV2(
         },
         rail = {
             V2AZRail(
-                activeLetter = railHint?.firstOrNull(),
-                showBubble = railTouching,
+                activeLetter = railJump.letter,
+                showBubble = railJump.touching,
                 letters = railJumps.map { jump -> jump.letter.first() },
                 letterDescription = { letter -> descriptions[letter].orEmpty() },
                 onSelect = ::selectRail,
-                onTouchChange = { touching -> railTouching = touching },
+                onTouchChange = { touching -> railJump.touching = touching },
             )
         },
         lazyContent = {
@@ -867,38 +796,23 @@ internal fun AllAppsScreenV2(
                                         ),
                                 )
                             }
-                            is AllAppsEntry.Row -> Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = V2Spacing.gridGap)
-                                    .animateItem(placementSpec = placementSpec),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.Top,
-                            ) {
-                                entry.results.forEach { result ->
-                                    val enterKey = result.id
-                                    Box(
-                                        modifier = Modifier
-                                            .width(GridCellWidth)
-                                            .v2ListEnter(
-                                                index = enter.indexFor(enterKey),
-                                                state = enter.stateFor(enterKey),
-                                            ),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        AllAppsGridCell(
-                                            result = result,
-                                            icons = icons,
-                                            iconStyleKey = iconStyleKey,
-                                            badgeCount = badgeCount(result),
-                                            onLaunch = onLaunch,
-                                            onShowActions = onShowActions,
-                                        )
-                                    }
-                                }
-                                repeat(AllAppsGridColumns - entry.results.size) {
-                                    Spacer(Modifier.width(GridCellWidth))
-                                }
+                            is AllAppsEntry.Row -> {
+                                val enterKey = "grid-row-${entry.results.first().id}"
+                                SearchGridLine(
+                                    results = entry.results,
+                                    columns = gridColumns,
+                                    icons = icons,
+                                    iconStyleKey = iconStyleKey,
+                                    badgeCount = badgeCount,
+                                    onLaunch = onLaunch,
+                                    onShowActions = onShowActions,
+                                    modifier = Modifier
+                                        .animateItem(placementSpec = placementSpec)
+                                        .v2ListEnter(
+                                            index = enter.indexFor(enterKey),
+                                            state = enter.stateFor(enterKey),
+                                        ),
+                                )
                             }
                         }
                     }
@@ -907,74 +821,6 @@ internal fun AllAppsScreenV2(
             }
         },
     ) {}
-}
-
-/** One app circle in the All apps grid: tap launches, long press opens the actions sheet. */
-@Composable
-private fun AllAppsGridCell(
-    result: LauncherResult,
-    icons: RowIcons,
-    iconStyleKey: Any?,
-    badgeCount: Int,
-    onLaunch: (LauncherResult) -> Unit,
-    onShowActions: (LauncherResult) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val actionsLabel = stringResource(R.string.launcher_show_actions)
-    val openLabel = stringResource(launchVerb(result))
-    val liftState = rememberV2LiftState()
-    val scope = rememberCoroutineScope()
-    val animationsDisabled = rememberAnimationsDisabled()
-    var liftJob by remember { mutableStateOf<Job?>(null) }
-    Box(
-        modifier = modifier
-            .v2Lift(liftState, LauncherTheme.shapes.card)
-            .v2PressScale()
-            .clip(LauncherTheme.shapes.card)
-            .combinedClickable(
-                interactionSource = null,
-                indication = selectionIndication(),
-                role = Role.Button,
-                onClickLabel = openLabel,
-                onLongClickLabel = actionsLabel,
-                onLongClick = {
-                    liftJob?.cancel()
-                    liftJob = scope.launch {
-                        liftState.animateLifted(true, animationsDisabled)
-                        onShowActions(result)
-                        liftState.animateLifted(false, animationsDisabled)
-                    }
-                },
-                onClick = { onLaunch(result) },
-            )
-            .semantics {
-                customActions = listOf(
-                    CustomAccessibilityAction(actionsLabel) {
-                        onShowActions(result)
-                        true
-                    },
-                )
-            },
-    ) {
-        V2AppCircle(
-            label = result.title,
-            surface = V2AppCircleSurface.Glass,
-            size = V2Spacing.appCircle,
-            iconSize = V2Spacing.appIcon,
-            badge = if (badgeCount > 0) {
-                { IconBadge(count = badgeCount) }
-            } else {
-                null
-            },
-        ) { _ ->
-            ProductionRowIcon(
-                result = result,
-                icons = icons,
-                iconStyleKey = iconStyleKey,
-                badgeCount = 0,
-            )
-        }
-    }
 }
 
 /**

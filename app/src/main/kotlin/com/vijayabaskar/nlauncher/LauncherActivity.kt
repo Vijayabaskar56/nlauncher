@@ -1077,6 +1077,7 @@ private fun Launcher(
                         onOpenSettings = { viewModel.openSettings() },
                         onOpenSearch = viewModel::closeSearchPanel,
                         layout = settings.allAppsLayout,
+                        gridColumns = settings.appGridColumns,
                         overflowActions = allAppsOverflowActions,
                     )
                 }
