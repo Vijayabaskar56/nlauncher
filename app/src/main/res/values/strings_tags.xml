@@ -13,6 +13,12 @@
     <string name="tags_manager_none">No tags yet. Make one here, or long-press anything in search and choose Edit tags.</string>
     <string name="tags_manager_new">New tag</string>
     <string name="tags_manager_name_label">Tag name</string>
+    <string name="tags_manager_name_blank">Enter a name</string>
+    <string name="tags_manager_name_taken">You already have this tag</string>
+    <!-- Asked when a tag is renamed to another tag's name: "Merge with Home?". -->
+    <string name="tags_manager_merge_title">Merge with %1$s?</string>
+    <string name="tags_manager_merge_message">Everything tagged %1$s will be tagged %2$s instead. You cannot split them again.</string>
+    <string name="tags_manager_merge_confirm">Merge</string>
     <string name="tags_manager_create">Create</string>
     <string name="tags_manager_save">Save</string>
     <string name="tags_manager_rename">Rename</string>
