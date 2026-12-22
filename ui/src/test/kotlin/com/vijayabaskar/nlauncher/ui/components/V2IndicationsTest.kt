@@ -140,15 +140,16 @@ class V2IndicationsTest {
     }
 
     @Test
-    fun theFillLeavesInOneStepWhenAnimationsAreDisabled() = withReducedMotion {
+    fun aQuickTapStillShowsWithAnimationsOffAndTheFillLeavesInOneStep() = withReducedMotion {
         val source = MutableInteractionSource()
         setContent { Box(Modifier.size(100.dp, 50.dp).testTag("control").clickable(source, V2FillIndication()) {}) }
         val press = PressInteraction.Press(Offset.Zero)
         source.tryEmit(press)
-        rule.mainClock.advanceTimeByFrame()
-        assertEquals(fill, pixel(middle))
+        // Within the press's own frame, as a tap in a scrolling list is.
         source.tryEmit(PressInteraction.Release(press))
-        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeBy(64)
+        assertEquals(fill, pixel(middle))
+        rule.mainClock.advanceTimeBy(V2Motion.pressFillOutMs.toLong())
         assertEquals(nothing, pixel(middle))
     }
 

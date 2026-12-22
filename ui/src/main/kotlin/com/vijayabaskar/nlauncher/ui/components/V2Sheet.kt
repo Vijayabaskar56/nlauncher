@@ -137,8 +137,8 @@ class V2SheetState {
 
     /**
      * Closes the sheet the way Back does, then runs [action]: for a pick, a confirm or a button that
-     * leads somewhere else. The dismiss callback runs first, so [action] may show the next surface
-     * through the same state. [action] runs once, even if the sheet leaves composition before its exit
+     * leads somewhere else. The dismiss callback runs first, so [action] may show the next surface,
+     * with a state of its own. [action] runs once, even if the sheet leaves composition before its exit
      * ends; at once if the sheet is not showing; and not at all if it is already closing.
      */
     fun closeThen(action: () -> Unit) {
@@ -348,8 +348,8 @@ class V2DialogState {
 
     /**
      * Closes the dialog the way Back does, then runs [action]: for a pick, a confirm or a button that
-     * leads somewhere else. The dismiss callback runs first, so [action] may show the next surface
-     * through the same state. [action] runs once, even if the dialog leaves composition before its exit
+     * leads somewhere else. The dismiss callback runs first, so [action] may show the next surface,
+     * with a state of its own. [action] runs once, even if the dialog leaves composition before its exit
      * ends; at once if the dialog is not showing; and not at all if it is already closing.
      */
     fun closeThen(action: () -> Unit) {

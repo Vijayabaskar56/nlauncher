@@ -265,10 +265,8 @@ private fun GestureActionSheet(
                         onClick = {
                             sheet.closeThen { if (action == GestureAction.LaunchResult) onChooseApp() else onSelect(action) }
                         },
-                        leading = {
-                            val tint = if (isEnabled) LauncherTheme.colors.text else LauncherTheme.colors.text3
-                            V2Icon(gestureActionGlyph(action), V2Spacing.pageGlyph, tint)
-                        },
+                        // The row dims it when the action is blocked.
+                        leading = { V2Icon(gestureActionGlyph(action), V2Spacing.pageGlyph, LauncherTheme.colors.text) },
                         horizontalPadding = V2Spacing.sheetPadding,
                     )
                 }

@@ -123,8 +123,11 @@ internal fun WidgetsSection(
                         onMoveToPage = { targetPage ->
                             onHomeChange { current -> moveWidgetToPage(current, id, targetPage) }
                         },
-                        onResize = { spanX, spanY ->
-                            onHomeChange { current -> HomeGrid.resizingWidget(current, id, spanX, spanY) }
+                        onResizeBy = { columns, rows ->
+                            onHomeChange { current ->
+                                val stored = current.widgets.firstOrNull { placed -> placed.appWidgetId == id }
+                                if (stored == null) current else HomeGrid.resizingWidget(current, id, stored.spanX + columns, stored.spanY + rows)
+                            }
                         },
                         onRemove = {
                             onHomeChange { current -> HomeGrid.removing(current, HomeItemKey.Widget(id)) }
@@ -209,7 +212,8 @@ private fun PlacedWidgetRow(
     providerInfo: AppWidgetProviderInfo?,
     hasRoomOn: (page: Int) -> Boolean,
     onMoveToPage: (Int) -> Unit,
-    onResize: (spanX: Int, spanY: Int) -> Unit,
+    // By how much, not to what: a second tap can come before the first is stored.
+    onResizeBy: (columns: Int, rows: Int) -> Unit,
     onRemove: () -> Unit,
 ) {
     var isChoosingPage by rememberSaveable(widget.appWidgetId) { mutableStateOf(false) }
@@ -265,7 +269,7 @@ private fun PlacedWidgetRow(
             range = widthRange,
             spokenDecrease = stringResource(R.string.widgets_width_decrease_spoken, label),
             spokenIncrease = stringResource(R.string.widgets_width_increase_spoken, label),
-            onChange = { spanX -> onResize(spanX, widget.spanY) },
+            onChange = { spanX -> onResizeBy(spanX - widget.spanX, 0) },
         )
         SpanRow(
             label = stringResource(R.string.widgets_height),
@@ -273,7 +277,7 @@ private fun PlacedWidgetRow(
             range = heightRange,
             spokenDecrease = stringResource(R.string.widgets_height_decrease_spoken, label),
             spokenIncrease = stringResource(R.string.widgets_height_increase_spoken, label),
-            onChange = { spanY -> onResize(widget.spanX, spanY) },
+            onChange = { spanY -> onResizeBy(0, spanY - widget.spanY) },
         )
     }
 

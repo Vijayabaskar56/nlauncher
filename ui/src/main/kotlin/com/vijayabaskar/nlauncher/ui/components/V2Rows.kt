@@ -789,12 +789,12 @@ fun V2DotSliderRow(
             V2DotSlider(
                 value = value,
                 steps = steps,
-                // With no callback the slider takes no touches and reads as disabled.
-                onValueChange = onValueChange.takeIf { enabled },
-                onValueChangeFinished = onValueChangeFinished.takeIf { enabled },
+                onValueChange = onValueChange,
+                onValueChangeFinished = onValueChangeFinished,
                 sliderDescription = sliderDescription ?: title,
                 sliderStateDescription = sliderStateDescription,
-                modifier = Modifier.fillMaxWidth().v2DisabledAlpha(enabledFraction),
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }
