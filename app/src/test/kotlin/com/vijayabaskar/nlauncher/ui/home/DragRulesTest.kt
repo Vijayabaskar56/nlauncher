@@ -146,7 +146,78 @@ class DragRulesTest {
         assertEquals(DropTarget.Cell(page = 1, x = 0, y = 0), DropRules.targetAt(50f, 50f, layout.copy(page = 1)))
     }
 
-    private fun edgeRules() = EdgeFlipRules(bandWidth = 32f, dwellMs = 500L, rearmDistance = 8f, width = 1000f)
+    /** A 4 x 5 page of 100 px cells, a dock of four 80 px slots under it, and one bar action. */
+    private val heldLayout = DropLayout(
+        barHits = listOf(BarHit(DragBarAction.Remove, left = 0f, top = 0f, right = 100f, bottom = 40f)),
+        dockLeft = 0f,
+        dockTop = 550f,
+        dockCellPitch = 110f,
+        dockSlots = 4,
+        dockHeight = 90f,
+        dockSlotWidth = 80f,
+        page = 1,
+        pageLeft = 0f,
+        pageTop = 0f,
+        cellWidth = 100f,
+        cellHeight = 100f,
+        gap = 10f,
+        columns = 4,
+        rows = 5,
+        headerRows = 2,
+    )
+
+    private fun held(
+        center: Pair<Float, Float>,
+        finger: Pair<Float, Float> = center,
+        spanX: Int = 1,
+        spanY: Int = 1,
+        layout: DropLayout = heldLayout,
+    ): DropTarget = DropRules.targetFor(finger.first, finger.second, center.first, center.second, spanX, spanY, layout)
+
+    @Test
+    fun `a held item lands on the cell its own centre is over, wherever the finger holds it`() {
+        assertEquals(DropTarget.Cell(1, 1, 2), held(center = 160f to 270f))
+        assertEquals(DropTarget.Cell(1, 1, 2), held(center = 160f to 270f, finger = 205f to 315f))
+    }
+
+    @Test
+    fun `a wide item lands on the cells it is nearest to`() {
+        // 2 x 2 over cells (1,1)..(2,2): its middle is the corner they share.
+        assertEquals(DropTarget.Cell(1, 1, 1), held(center = 215f to 215f, spanX = 2, spanY = 2))
+        assertEquals(DropTarget.Cell(1, 1, 1), held(center = 265f to 170f, spanX = 2, spanY = 2))
+        assertEquals(DropTarget.Cell(1, 2, 1), held(center = 275f to 215f, spanX = 2, spanY = 2))
+    }
+
+    @Test
+    fun `a wide item held near an edge stays inside the grid`() {
+        assertEquals(DropTarget.Cell(1, 0, 0), held(center = 20f to 60f, spanX = 2, spanY = 2))
+        assertEquals(DropTarget.Cell(1, 2, 3), held(center = 430f to 535f, spanX = 2, spanY = 2))
+        assertEquals(DropTarget.None, held(center = 215f to 215f, spanX = 5))
+    }
+
+    @Test
+    fun `the finger picks a bar action even when the item hangs below it`() {
+        assertEquals(DropTarget.Bar(DragBarAction.Remove), held(center = 60f to 160f, finger = 50f to 20f))
+        // The item under the bar without the finger on it is still over the page.
+        assertEquals(DropTarget.Cell(1, 0, 0), held(center = 50f to 20f, finger = 50f to 60f))
+    }
+
+    @Test
+    fun `an item over the dock takes the slot nearest its centre`() {
+        assertEquals(DropTarget.Dock(0), held(center = 40f to 600f))
+        assertEquals(DropTarget.Dock(0), held(center = 90f to 600f))
+        assertEquals(DropTarget.Dock(1), held(center = 100f to 600f))
+        assertEquals(DropTarget.Dock(3), held(center = 409f to 600f))
+    }
+
+    @Test
+    fun `an item whose top row would cover the header has no target`() {
+        val first = heldLayout.copy(page = 0)
+        assertEquals(DropTarget.None, held(center = 215f to 230f, spanX = 2, spanY = 2, layout = first))
+        assertEquals(DropTarget.Cell(0, 1, 2), held(center = 215f to 325f, spanX = 2, spanY = 2, layout = first))
+    }
+
+    private fun edgeRules() =EdgeFlipRules(bandWidth = 32f, dwellMs = 500L, rearmDistance = 8f, width = 1000f)
 
     private fun EdgeFlipRules.at(
         x: Float,

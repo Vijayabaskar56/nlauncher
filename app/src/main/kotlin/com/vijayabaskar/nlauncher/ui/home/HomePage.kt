@@ -18,8 +18,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -46,11 +49,13 @@ import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
+import com.vijayabaskar.nlauncher.ui.components.rememberV2LiftState
 import kotlin.math.roundToInt
 
 /** Callbacks the widget cells use to join the shared home drag. */
 internal class HomeWidgetGestureHandlers(
-    val onDragStart: (PlacedWidget, String, Offset) -> Boolean,
+    /** The replica comes without a picture of the widget, which only the widget host can take. */
+    val onDragStart: (DragReplica, windowPosition: Offset) -> Boolean,
     val onDragMove: (Offset) -> Unit,
     val onDragEnd: () -> Unit,
     val onDragCancel: () -> Unit,
@@ -194,25 +199,54 @@ internal fun HomePage(
                     rect = CellRect(x = widget.x, y = widget.y, spanX = widget.spanX, spanY = widget.spanY),
                 ) {
                     val widgetKey = HomeItemKey.Widget(widget.appWidgetId)
-                    val heldWidget = dragState?.replica?.key == widgetKey
-                    val hiddenForDrag = heldWidget && (dragState?.isDragging == true || dragState?.settling == true)
+                    val heldWidget = dragState != null && dragState.replica?.key == widgetKey
+                    val hiddenForDrag = heldWidget && (dragState.isDragging || dragState.settling)
+                    val coordinates = remember { ItemCoordinates() }
+                    // The long press answers before the drag does: a widget's drag waits for the first
+                    // movement, and until then the widget itself rises. The replica takes over its size.
+                    var pressed by remember { mutableStateOf(false) }
+                    val lift = rememberV2LiftState()
+                    LaunchedEffect(pressed, animationsDisabled) { lift.animateLifted(pressed, animationsDisabled) }
                     Box(modifier = Modifier.fillMaxSize().removalLayer { removalProgress(widgetKey) }) {
-                        if (heldWidget && dragState?.isDragging == true) {
+                        if (heldWidget && dragState.isDragging) {
                             OriginPlaceholder(shape = LauncherTheme.shapes.widget, modifier = Modifier.matchParentSize())
                         }
                         WidgetCell(
                             widget = widget,
                             metrics = metrics,
                             modifier = Modifier
-                                .graphicsLayer { alpha = if (hiddenForDrag) 0f else 1f }
-                                .onGloballyPositioned { layout -> onTileBounds(widgetKey, layout.boundsInWindow()) },
-                            onDragStart = { label, position -> widgetGestureHandlers.onDragStart(widget, label, position) },
+                                .graphicsLayer {
+                                    alpha = if (hiddenForDrag) 0f else 1f
+                                    scaleX = lift.scale
+                                    scaleY = lift.scale
+                                }
+                                .onGloballyPositioned { layout ->
+                                    coordinates.value = layout
+                                    onTileBounds(widgetKey, layout.boundsInWindow())
+                                },
+                            onDragStart = { label, position ->
+                                val place = coordinates.value?.itemPlace()
+                                place != null && widgetGestureHandlers.onDragStart(
+                                    DragReplica(
+                                        key = widgetKey,
+                                        label = label,
+                                        bitmap = null,
+                                        place = place,
+                                        spanX = widget.spanX,
+                                        spanY = widget.spanY,
+                                    ),
+                                    position,
+                                )
+                            },
                             onDragMove = widgetGestureHandlers.onDragMove,
                             onDragEnd = widgetGestureHandlers.onDragEnd,
                             onDragCancel = widgetGestureHandlers.onDragCancel,
                             onMenuRequested = { onWidgetMenuRequested(widget.appWidgetId) },
                             canStartDrag = widgetGestureHandlers.canStartDrag,
-                            onHeld = widgetGestureHandlers.onHeld,
+                            onHeld = { held ->
+                                pressed = held
+                                widgetGestureHandlers.onHeld(held)
+                            },
                         )
                         val enter = if (animationsDisabled) {
                             EnterTransition.None

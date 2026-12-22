@@ -20,12 +20,17 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
 import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
+
+/** How wide one of the dock's [columns] slots is; the drop rules measure the dock with it too. */
+internal fun dockSlotWidth(rowWidth: Dp, columns: Int): Dp =
+    if (columns <= 4) HomeMetrics.dockSlotWidth else rowWidth / columns - HomeMetrics.dockSlotInset
 
 /**
  * The dock: one row of `columns` slots spread across the grid width, with the same tile cells as
@@ -77,7 +82,7 @@ internal fun Dock(
                     },
                 ),
         ) {
-            val slotWidth = if (columns <= 4) HomeMetrics.dockSlotWidth else (maxWidth / columns) - HomeMetrics.dockSlotInset
+            val slotWidth = dockSlotWidth(maxWidth, columns)
             Row(
                 modifier = Modifier.fillMaxWidth().height(dockHeightDp.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,

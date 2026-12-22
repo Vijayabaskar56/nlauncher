@@ -1,11 +1,7 @@
 package com.vijayabaskar.nlauncher.ui.home
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.AnimationVector2D
-import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -16,31 +12,36 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -50,7 +51,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.center
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
+import androidx.compose.ui.unit.toOffset
+import androidx.compose.ui.unit.toSize
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
@@ -71,18 +77,42 @@ import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.rememberV2LiftState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
-/** What the drag overlay draws: the item's identity, its label and its cached icon if it has one. */
+/**
+ * Where an item is drawn right now: its [center] in window pixels, its own unscaled [size], and the
+ * [scale] the layers above it give it, such as edit mode's zoom or a press.
+ */
+internal data class ItemPlace(val center: Offset, val size: IntSize, val scale: Float = 1f)
+
+/** Read live at the long press: edit mode zooms in the draw phase, which bounds saved earlier miss. */
+internal fun LayoutCoordinates.itemPlace(): ItemPlace {
+    val start = localToWindow(Offset.Zero)
+    val end = localToWindow(Offset(size.width.toFloat(), size.height.toFloat()))
+    return ItemPlace(
+        center = (start + end) / 2f,
+        size = size,
+        scale = if (size.width > 0) (end.x - start.x) / size.width else 1f,
+    )
+}
+
+/**
+ * What the drag overlay draws: the item's identity, its label, its cached icon if it has one, and
+ * the [place] it was lifted from, which is where a drag that lands nowhere puts it back.
+ */
 internal data class DragReplica(
     val key: HomeItemKey,
     val label: String,
     val bitmap: ImageBitmap?,
+    val place: ItemPlace,
     val spanX: Int = 1,
     val spanY: Int = 1,
     /** The open folder a member was dragged out of; null for items already on Home. */
     val fromFolderId: String? = null,
+    /** The middle of that folder's tile, where the member goes back once the card has closed. */
+    val folderCenter: Offset? = null,
 )
 
 /**
@@ -116,8 +146,7 @@ internal class HomeDragState {
         private set
 
     /** The folder a dragged member came from, while that drag is active; null for other drags. */
-    var folderDragId by mutableStateOf<String?>(null)
-        private set
+    val folderDragId: String? get() = if (isDragging) replica?.fromFolderId else null
 
     /** Finger position in window pixels; read only inside the replica's offset/transform lambdas. */
     var position by mutableStateOf(Offset.Zero)
@@ -133,7 +162,7 @@ internal class HomeDragState {
     var displacedKey by mutableStateOf<HomeItemKey?>(null)
         private set
 
-    /** The source cell of the dragged item, on [sourcePage]; null for a folder member. */
+    /** The source cell of the dragged item, on [sourcePage]; null from the dock or out of a folder. */
     var sourceCell: GridCell? = null
         private set
     var sourcePage: Int = 0
@@ -143,19 +172,44 @@ internal class HomeDragState {
     var tileAt: ((page: Int, x: Int, y: Int) -> HomeItemKey?)? = null
 
     /** True while the replica springs from where it was let go into a cell. */
-    var settling by mutableStateOf(false)
+    val settling: Boolean get() = replica != null && settleHolder != null
+
+    /** True while the replica shrinks and fades into the drag bar or a folder. */
+    val vanishing: Boolean get() = replica != null && vanishHolder != null
+
+    /**
+     * From the item's centre to the finger, in the item's own unscaled pixels. The replica is placed
+     * and scaled about this point, so the finger keeps the spot it took hold of at any size.
+     */
+    var grab by mutableStateOf(Offset.Zero)
         private set
 
-    /** True while the replica shrinks and fades into the remove target. */
-    var vanishing by mutableStateOf(false)
+    /** The replica follows the page's zoom while it is over the page, and has none over the dock. */
+    private var overPage by mutableStateOf(true)
+    private var pageZoom by mutableFloatStateOf(1f)
+
+    /** The size of whatever the replica is over; [surfaceScale] springs to it. */
+    val surfaceScaleTarget: Float get() = if (overPage) pageZoom else 1f
+
+    /** Starts at the size the item had when lifted; a new one per lift. Read its value in draw only. */
+    var surfaceScale by mutableStateOf(Animatable(1f))
         private set
 
-    private var settleHolder: Animatable<Offset, AnimationVector2D>? = null
+    // State, so the replica's layout and draw notice a settle or vanish that starts under them. A
+    // finished one keeps its end value until the next lift: the overlay can draw once more before it
+    // is recomposed away, and must not show the item back where the finger let go of it.
+    private var settleHolder by mutableStateOf<Animatable<Float, AnimationVector1D>?>(null)
+    private var settleFrom = Offset.Zero
     private var settleTarget = Offset.Zero
     private var settleJob: Job? = null
-    private var vanishHolder: Animatable<Float, AnimationVector1D>? = null
+    private var vanishHolder by mutableStateOf<Animatable<Float, AnimationVector1D>?>(null)
     private var vanishTarget = Offset.Zero
     private var vanishJob: Job? = null
+
+    private var vanishIntoBar = false
+
+    /** True while the replica is on its way into the drag bar, which waits for it. */
+    val vanishingIntoBar: Boolean get() = vanishing && vanishIntoBar
 
     /** The drop bar's Uninstall entry when the dragged app offers one, else null. */
     var barUninstall by mutableStateOf<ResultAction?>(null)
@@ -177,22 +231,20 @@ internal class HomeDragState {
     private var edgeBandWidthPx = 0f
     private var edgeRearmPx = 0f
     private var edgeFlipRules: EdgeFlipRules? = null
-    private var grabOffset = GridCell(0, 0)
 
     fun start(
         replica: DragReplica,
         windowPosition: Offset,
         page: Int,
-        fromFolderId: String? = null,
-        grabOffset: GridCell = GridCell(0, 0),
         sourceCell: GridCell? = null,
         slopPx: Float = 8f,
     ): Boolean {
         if (!lifecycle.onDown(dragPointer)) return false
-        // Re-grabbing the same item while it is still settling continues from where the settle
+        // Re-grabbing the same item while it is still settling takes hold of it where the settle
         // currently is, instead of jumping back to the finger or to the cell.
-        val continuing = settling && settleHolder != null && this.replica?.key == replica.key
-        val continuedPosition = if (continuing) settleHolder?.value else null
+        val continuing = settling && this.replica?.key == replica.key
+        val shownCenter = if (continuing) replicaCenter else replica.place.center
+        val shownScale = if (continuing) surfaceScale.value else replica.place.scale
         cancelSettle()
         cancelVanish()
         isDragging = true
@@ -200,18 +252,33 @@ internal class HomeDragState {
         startPosition = windowPosition
         moveSlopPx = slopPx
         this.replica = replica
-        this.grabOffset = grabOffset
-        folderDragId = fromFolderId
-        this.sourceCell = if (fromFolderId == null) sourceCell else null
+        this.sourceCell = sourceCell
         this.sourcePage = page
-        position = continuedPosition ?: windowPosition
+        overPage = sourceCell != null
+        grab = (windowPosition - shownCenter) / shownScale
+        surfaceScale = Animatable(shownScale)
+        position = windowPosition
         barUninstall = null
         barHits = emptyMap()
         edgeFlipRules?.onEnd()
         dropLayout = dropLayout.copy(page = page, barHits = emptyList())
-        hover = dropTargetAt(windowPosition.x, windowPosition.y, dropLayout, grabOffset)
+        hover = targetUnder(windowPosition)
         refreshDisplaced()
         return true
+    }
+
+    /** Uses the page's zoom over the dock too, so the size change between them cannot flip the target back. */
+    private fun targetUnder(finger: Offset): DropTarget {
+        val center = finger - grab * pageZoom
+        return DropRules.targetFor(
+            fingerX = finger.x,
+            fingerY = finger.y,
+            centerX = center.x,
+            centerY = center.y,
+            spanX = replica?.spanX ?: 1,
+            spanY = replica?.spanY ?: 1,
+            layout = dropLayout,
+        )
     }
 
     /** Moves the drag; returns the edge flip the dwell asked for, if any. */
@@ -219,9 +286,12 @@ internal class HomeDragState {
         if (!lifecycle.isDragging) return null
         position = windowPosition
         if (!moved && (windowPosition - startPosition).getDistance() > moveSlopPx) moved = true
-        val next = dropTargetAt(windowPosition.x, windowPosition.y, dropLayout, grabOffset)
+        val next = targetUnder(windowPosition)
         if (next != hover) {
             hover = next
+            // Between the page and the dock, or over the bar, it keeps the size it has.
+            if (next is DropTarget.Cell) overPage = true
+            if (next is DropTarget.Dock) overPage = false
             refreshDisplaced()
         }
         return edgeFlipRules?.onDrag(windowPosition.x, dropLayout.page, pageCount, hasPendingPage, nowMs)
@@ -236,7 +306,7 @@ internal class HomeDragState {
     fun finishDrop(onDrop: (DragReplica, DropTarget) -> Unit) {
         lifecycle.onDrop(dragPointer) {
             val dropped = replica
-            val target = dropTargetAt(position.x, position.y, dropLayout, grabOffset)
+            val target = targetUnder(position)
             clearDragFields()
             if (dropped != null) onDrop(dropped, target)
             if (!settling && !vanishing) replica = null
@@ -246,12 +316,10 @@ internal class HomeDragState {
     private fun clearDragFields() {
         isDragging = false
         moved = false
-        folderDragId = null
         hover = DropTarget.None
         displacedKey = null
         barUninstall = null
         barHits = emptyMap()
-        grabOffset = GridCell(0, 0)
         edgeFlipRules?.onEnd()
         dropLayout = dropLayout.copy(barHits = emptyList())
     }
@@ -276,57 +344,67 @@ internal class HomeDragState {
         position = Offset.Zero
     }
 
-    /** Starts the spring from the release point into [target], in window coordinates. */
-    fun beginSettle(target: Offset, scope: CoroutineScope, animationsDisabled: Boolean = false) {
+    /**
+     * Springs the item's centre from where it was let go to [target], in window coordinates, and its
+     * size to the page's when it lands [onPage], else to full size. It runs a share of the way rather
+     * than the distance, so an item let go right on its place still comes down instead of cutting.
+     */
+    fun beginSettle(target: Offset, scope: CoroutineScope, animationsDisabled: Boolean = false, onPage: Boolean = true) {
         if (replica == null || isDragging) return
+        cancelSettle()
+        cancelVanish()
+        overPage = onPage
         if (animationsDisabled) {
-            position = target
-            cancelSettle()
-            cancelVanish()
-            settleHolder = null
-            vanishHolder = null
             replica = null
             return
         }
-        settleTarget = target
-        settleHolder = Animatable(position, Offset.VectorConverter)
-        settling = true
-        settleJob?.cancel()
+        val holder = Animatable(0f)
+        settleFrom = position
+        settleTarget = target + grab * surfaceScaleTarget
+        settleHolder = holder
         settleJob = scope.launch {
-            val holder = settleHolder ?: return@launch
-            holder.animateTo(
-                settleTarget,
-                spring(dampingRatio = V2Motion.dragSettleDamping, stiffness = Spring.StiffnessMedium),
-            )
-            if (settleHolder === holder) {
-                settleHolder = null
-                settling = false
-                settleJob = null
-                if (!vanishing) replica = null
-            }
+            holder.animateTo(1f, V2Motion.dragSettleSpring)
+            if (settleHolder === holder) replica = null
         }
     }
 
-    /** Starts the shrink-and-fade into the remove target at [target], in window coordinates. */
-    fun beginVanish(target: Offset, scope: CoroutineScope, animationsDisabled: Boolean = false) {
+    /** Settles the item back to the place it was lifted from. */
+    fun beginSettleHome(scope: CoroutineScope, animationsDisabled: Boolean = false) {
+        val home = replica?.place ?: return
+        beginSettle(home.center, scope, animationsDisabled, onPage = sourceCell != null)
+    }
+
+    /**
+     * Shrinks and fades the item into [target], in window coordinates: the drag bar's Remove when
+     * [intoBar], else a folder, which takes it in on the settle spring.
+     */
+    fun beginVanish(
+        target: Offset,
+        scope: CoroutineScope,
+        animationsDisabled: Boolean = false,
+        intoBar: Boolean = true,
+    ) {
         if (replica == null || isDragging) return
+        cancelSettle()
+        cancelVanish()
         if (animationsDisabled) {
             replica = null
             return
         }
+        val holder = Animatable(0f)
         vanishTarget = target
-        vanishHolder = Animatable(0f)
-        vanishing = true
-        vanishJob?.cancel()
+        vanishIntoBar = intoBar
+        vanishHolder = holder
         vanishJob = scope.launch {
-            val holder = vanishHolder ?: return@launch
-            holder.animateTo(1f, tween(durationMillis = V2Motion.menuExitMs, easing = V2Motion.menuEasing))
-            if (vanishHolder === holder) {
-                vanishHolder = null
-                vanishing = false
-                vanishJob = null
-                if (!settling) replica = null
-            }
+            holder.animateTo(
+                targetValue = 1f,
+                animationSpec = if (intoBar) {
+                    tween(durationMillis = V2Motion.dragVanishMs, easing = V2Motion.dragVanishEasing)
+                } else {
+                    V2Motion.dragSettleSpring
+                },
+            )
+            if (vanishHolder === holder) replica = null
         }
     }
 
@@ -334,27 +412,28 @@ internal class HomeDragState {
         settleJob?.cancel()
         settleJob = null
         settleHolder = null
-        settling = false
     }
 
     private fun cancelVanish() {
         vanishJob?.cancel()
         vanishJob = null
         vanishHolder = null
-        vanishing = false
     }
 
-    /** Where the replica is drawn right now, in window coordinates; for layout and tests. */
-    val replicaCenter: Offset
-        get() = when {
-            settling -> settleHolder?.value ?: position
-            vanishing -> position
-            else -> position
-        }
+    /** The point the replica hangs from, in window coordinates: the finger, or its way home. */
+    val holdPoint: Offset
+        get() = settleHolder?.let { holder -> lerp(settleFrom, settleTarget, holder.value) } ?: position
 
-    /** The current shrink-and-fade progress of a remove drop, 0f..1f. */
+    /** The item's centre in window coordinates before the small lift; for re-grabbing and tests. */
+    val replicaCenter: Offset get() = holdPoint - grab * surfaceScale.value
+
+    /** The current shrink-and-fade progress into the bar or a folder, 0f..1f. */
     val vanishFraction: Float
         get() = vanishHolder?.value ?: 0f
+
+    /** How far [holdPoint] moves by the end of a vanish, for the item's centre to reach its target. */
+    val vanishTravel: Offset
+        get() = vanishTarget + grab * (surfaceScaleTarget * V2Motion.dragVanishScale) - position
 
     /** The remove target's center in window coordinates, when it has been measured. */
     val removeTargetCenter: Offset?
@@ -395,7 +474,6 @@ internal class HomeDragState {
 
     private var pageFrame = PageFrame()
     private var pageCells = PageCells()
-    private var pageScale = 1f
 
     /** The page area's unscaled window bounds and the grid's side inset, in pixels. */
     fun updatePageFrame(left: Float, top: Float, width: Float, height: Float, padH: Float) {
@@ -419,15 +497,15 @@ internal class HomeDragState {
         rebuildPageLayout()
     }
 
-    /** The zoom edit mode applies to the page, about its centre; set when a drag starts. */
+    /** The zoom edit mode applies to the page, about its centre; read when a drag starts and moves. */
     fun setPageScale(scale: Float) {
-        if (scale == pageScale) return
-        pageScale = scale
+        if (scale == pageZoom) return
+        pageZoom = scale
         rebuildPageLayout()
     }
 
     private fun rebuildPageLayout() {
-        val scaled = scaledPageGrid(pageFrame, pageCells, pageScale)
+        val scaled = scaledPageGrid(pageFrame, pageCells, pageZoom)
         dropLayout = dropLayout.copy(
             pageLeft = scaled.left,
             pageTop = scaled.top,
@@ -488,6 +566,11 @@ internal fun HomeDragOverlay(
     LaunchedEffect(lift, state.isDragging, disabled) {
         lift.animateLifted(state.isDragging, animationsDisabled = disabled)
     }
+    LaunchedEffect(state, state.surfaceScale, disabled) {
+        snapshotFlow { state.surfaceScaleTarget }.collectLatest { target ->
+            if (disabled) state.surfaceScale.snapTo(target) else state.surfaceScale.animateTo(target, V2Motion.dragSettleSpring)
+        }
+    }
 
     Box(
         modifier = modifier
@@ -518,44 +601,36 @@ private fun DragReplicaLayer(
     val labelStyle = typography.iconLabel.copy(
         shadow = ink.halo.toShadow(density),
     )
-    val spanX = replica.spanX.coerceAtLeast(1)
-    val spanY = replica.spanY.coerceAtLeast(1)
     val isWidget = replica.key is HomeItemKey.Widget
-    val width = if (isWidget) metrics.widgetWidth(spanX).dp else metrics.cellWidth.dp
-    val height = if (isWidget) metrics.widgetHeight(spanY).dp else (metrics.iconSize + metrics.labelBlock).dp
-    val widthPx = with(density) { width.toPx() }
-    val heightPx = with(density) { height.toPx() }
+    val itemSize = replica.place.size
     val panelShape = LauncherTheme.shapes.widget
 
     Box(
         modifier = Modifier
             .offset {
-                val center = state.replicaCenter
-                val origin = state.overlayOriginInWindow
-                IntOffset(
-                    (center.x - origin.x - widthPx / 2f).roundToInt(),
-                    (center.y - origin.y - heightPx / 2f).roundToInt(),
-                )
+                // Unscaled, so it lies with the grabbed point on the hold point; the layer scales about it.
+                val topLeft = state.holdPoint - state.overlayOriginInWindow - state.grab - itemSize.center.toOffset()
+                topLeft.round()
             }
             .graphicsLayer {
-                val liftScale = 1f + (HomeLiftScale - 1f) * lift.fraction
                 val fraction = state.vanishFraction
-                var scale = liftScale
+                var scale = state.surfaceScale.value * lift.scale
                 if (fraction > 0f) {
-                    val target = state.removeTargetCenter
-                    if (target != null) {
-                        translationX = (target.x - state.position.x) * fraction
-                        translationY = (target.y - state.position.y) * fraction
-                    }
+                    val travel = state.vanishTravel
+                    translationX = travel.x * fraction
+                    translationY = travel.y * fraction
                     scale *= 1f - (1f - V2Motion.dragVanishScale) * fraction
                     alpha = 1f - fraction
                 }
                 scaleX = scale
                 scaleY = scale
+                transformOrigin = TransformOrigin(
+                    pivotFractionX = 0.5f + state.grab.x / itemSize.width.coerceAtLeast(1),
+                    pivotFractionY = 0.5f + state.grab.y / itemSize.height.coerceAtLeast(1),
+                )
             }
             .testTag("home_drag_replica")
-            .width(width)
-            .height(height),
+            .size(with(density) { itemSize.toSize().toDpSize() }),
         contentAlignment = Alignment.Center,
     ) {
         if (isWidget) {
@@ -589,8 +664,6 @@ private fun DragReplicaLayer(
         } else {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Top,
-                modifier = Modifier.fillMaxSize(),
             ) {
                 // The same glass circle and glyph the tile draws at rest, so lifting it only
                 // raises it: no bare icon at full circle size, no square box behind it.
@@ -630,7 +703,7 @@ private fun DragReplicaLayer(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.width(width),
+                        modifier = Modifier.fillMaxWidth(),
                     )
                 }
             }
@@ -641,7 +714,7 @@ private fun DragReplicaLayer(
 /** A soft shadow under [shape] that grows with the lift; drawn in the layer, never recomposed. */
 private fun Modifier.liftShadow(lift: V2LiftState, shape: androidx.compose.ui.graphics.Shape): Modifier =
     graphicsLayer {
-        shadowElevation = HomeLiftElevation.toPx() * lift.fraction
+        shadowElevation = V2Motion.dragLiftElevation.toPx() * lift.fraction
         this.shape = shape
         clip = false
     }
@@ -668,7 +741,7 @@ private fun DropBar(state: HomeDragState) {
     val shape = LauncherTheme.shapes.pill
     val slide = remember { Animatable(0f) }
     val disabled = rememberAnimationsDisabled()
-    val barVisible = state.isDragging || state.vanishing
+    val barVisible = state.isDragging || state.vanishingIntoBar
     var shown by remember { mutableStateOf(barVisible) }
     LaunchedEffect(barVisible, disabled) {
         if (barVisible) shown = true

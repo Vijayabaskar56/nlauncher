@@ -50,7 +50,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -114,7 +113,7 @@ internal fun FolderCard(
     showLabels: Boolean,
     onLaunch: (InstalledApp) -> Unit,
     onRename: (String?) -> Unit,
-    onMemberDragStart: (HomeItemKey, String, ImageBitmap?, Offset) -> Boolean,
+    onMemberDragStart: (DragReplica, windowPosition: Offset) -> Boolean,
     onMemberDragMove: (Offset) -> Unit,
     onMemberDragEnd: () -> Unit,
     onMemberDragCancel: () -> Unit,

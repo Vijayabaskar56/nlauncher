@@ -351,36 +351,43 @@ fun HomeScreen(
         pageScroll = PageScrollRequest(page = page.coerceAtLeast(0), sequence = scrollSequence[0])
     }
 
-    fun cancelDrag(scrollBack: Boolean = true) {
+    /**
+     * Puts the item of a refused or cancelled drag back where it was lifted from, on the page it
+     * came from. A folder member goes back to its place in the card, or into the folder's tile once
+     * the card has closed under the drag.
+     */
+    fun settleHome(held: DragReplica) {
+        val folderId = held.fromFolderId
+        if (folderId == null) {
+            if (dragState.sourceCell != null && dragState.page != dragState.sourcePage) {
+                requestPageScroll(dragState.sourcePage)
+            }
+            dragState.beginSettleHome(scope, animationsDisabled)
+        } else if (currentOpenFolderId.value == folderId && !folderHiddenForDrag) {
+            // Let go while the card was on its way out: it comes back for its member.
+            scope.launch {
+                if (animationsDisabled) folderMotion.snapTo(1f) else folderMotion.animateTo(1f, V2Motion.folderOpenMs)
+            }
+            dragState.beginSettleHome(scope, animationsDisabled)
+        } else {
+            if (dragState.page != dragState.sourcePage) requestPageScroll(dragState.sourcePage)
+            held.folderCenter?.let { center ->
+                dragState.beginVanish(center, scope, animationsDisabled, intoBar = false)
+            } ?: dragState.reset()
+        }
+    }
+
+    fun cancelDrag() {
         val pending = pendingPageIndex
         val hadPendingPage = pending != null && pending == pageCount && !pendingPageCommitted
-        val wasDragging = dragState.isDragging
-        val source = dragState.sourceCell
-        val layout = dragState.dropLayout
-        val sourceCenter = if (
-            source != null && layout.page == dragState.sourcePage &&
-            layout.cellWidth > 0f && layout.cellHeight > 0f
-        ) {
-            Offset(
-                layout.pageLeft + source.x * (layout.cellWidth + layout.gap) + layout.cellWidth / 2f,
-                layout.pageTop + source.y * (layout.cellHeight + layout.gap) + layout.cellHeight / 2f,
-            )
-        } else {
-            null
-        }
+        val held = dragState.replica.takeIf { dragState.isDragging }
         dragState.cancel()
-        if (wasDragging) {
-            val settleTarget = sourceCenter ?: folderBounds.value?.center
-            if (settleTarget != null) {
-                dragState.beginSettle(settleTarget, scope, animationsDisabled)
-            } else {
-                dragState.reset()
-            }
+        if (hadPendingPage) {
+            pendingPageIndex = null
+            pendingPageCommitted = false
+            requestPageScroll(pending - 1)
         }
-        if (!hadPendingPage) return
-        pendingPageIndex = null
-        pendingPageCommitted = false
-        if (scrollBack) requestPageScroll(pending - 1)
+        held?.let(::settleHome)
     }
 
     LaunchedEffect(pageScroll) {
@@ -507,16 +514,8 @@ fun HomeScreen(
 
     val dragSequence = remember { intArrayOf(0) }
 
-    fun startDrag(
-        key: HomeItemKey,
-        label: String,
-        bitmap: ImageBitmap?,
-        windowPosition: Offset,
-        page: Int,
-        spanX: Int = 1,
-        spanY: Int = 1,
-        fromFolderId: String? = null,
-    ): Boolean {
+    fun startDrag(replica: DragReplica, windowPosition: Offset, page: Int): Boolean {
+        val key = replica.key
         val originPage = when (key) {
             is HomeItemKey.App -> home.tiles.orEmpty()
                 .firstOrNull { tile -> tile.kind == TileKind.App && tile.appId == key.appId }?.page
@@ -524,31 +523,16 @@ fun HomeScreen(
                 .firstOrNull { tile -> tile.kind == TileKind.Folder && tile.folder?.id == key.folderId }?.page
             is HomeItemKey.Widget -> null
         }
-        val sourceCell = if (fromFolderId == null && originPage != HomeTile.DOCK_PAGE) {
+        val sourceCell = if (replica.fromFolderId == null && originPage != HomeTile.DOCK_PAGE) {
             itemOriginCell(home, key)
         } else {
             null
         }
         dragState.setPageScale(editCardScale(editMotion.fraction))
-        val fingerCell = dragState.dropLayout.fingerCellAt(windowPosition.x, windowPosition.y)
-        val grabOffset = if (sourceCell != null) {
-            grabCellOffset(fingerCell, sourceCell.x, sourceCell.y)
-        } else {
-            GridCell(0, 0)
-        }
         val started = dragState.start(
-            replica = DragReplica(
-                key = key,
-                label = label,
-                bitmap = bitmap,
-                spanX = spanX,
-                spanY = spanY,
-                fromFolderId = fromFolderId,
-            ),
+            replica = replica,
             windowPosition = windowPosition,
             page = page,
-            fromFolderId = fromFolderId,
-            grabOffset = grabOffset,
             sourceCell = sourceCell,
             slopPx = dragSlop,
         )
@@ -859,6 +843,8 @@ fun HomeScreen(
 
     fun handleDragMove(windowPosition: Offset) {
         val before = dragState.hover
+        // Edit mode may still be zooming the page when the drag starts.
+        dragState.setPageScale(editCardScale(editMotion.fraction))
         val flip = dragState.move(
             windowPosition = windowPosition,
             pageCount = pageCount,
@@ -895,24 +881,13 @@ fun HomeScreen(
         }
     }
 
-    fun sourceCenter(): Offset? {
-        val source = dragState.sourceCell ?: return null
-        val layout = dragState.dropLayout
-        if (layout.page != dragState.sourcePage) return null
-        if (layout.cellWidth <= 0f || layout.cellHeight <= 0f) return null
-        return Offset(
-            layout.pageLeft + source.x * (layout.cellWidth + layout.gap) + layout.cellWidth / 2f,
-            layout.pageTop + source.y * (layout.cellHeight + layout.gap) + layout.cellHeight / 2f,
-        )
-    }
-
     val finishDrag: () -> Unit = {
         val pending = pendingPageIndex
         val hadPendingPage = pending != null && pending == pageCount
         val replicaAtRelease = dragState.replica
         val releasedWithoutMoving = dragState.isDragging && !dragState.moved && pending == null
         if (releasedWithoutMoving && replicaAtRelease != null && replicaAtRelease.key !is HomeItemKey.Widget) {
-            dragState.cancel()
+            cancelDrag()
             if (!editing) {
                 tileMenuKey = replicaAtRelease.key
                 tileMenuLabel = replicaAtRelease.label
@@ -942,20 +917,10 @@ fun HomeScreen(
                     committed -> {
                         haptics.performV2Haptic(V2HapticType.Drop)
                         targetCenter(target, dropped.spanX, dropped.spanY)?.let { center ->
-                            dragState.beginSettle(center, scope, animationsDisabled)
+                            dragState.beginSettle(center, scope, animationsDisabled, onPage = target is DropTarget.Cell)
                         }
                     }
-                    dropped.fromFolderId == null -> {
-                        sourceCenter()?.let { center -> dragState.beginSettle(center, scope, animationsDisabled) }
-                    }
-                    else -> {
-                        val center = folderBounds.value?.center
-                        if (center != null) {
-                            dragState.beginSettle(center, scope, animationsDisabled)
-                        } else {
-                            dragState.reset()
-                        }
-                    }
+                    else -> settleHome(dropped)
                 }
             }
         }
@@ -1182,25 +1147,18 @@ fun HomeScreen(
                         userScrollEnabled = HomeGestureArbiter.pageSwipeAllowed(interaction()),
                     ) { page ->
                         val tileHandlers = HomeTileGestureHandlers(
-                            onDragStart = { key, label, bitmap, position ->
-                                startDrag(key, label, bitmap, position, page)
-                            },
+                            onDragStart = { replica, position -> startDrag(replica, position, page) },
                             onDragMove = ::handleDragMove,
                             onDragEnd = finishDrag,
                             onDragCancel = { cancelDrag() },
                             actionsFor = ::actionsForTile,
                         )
                         val widgetHandlers = HomeWidgetGestureHandlers(
-                            onDragStart = { widget, label, position ->
-                                startDrag(
-                                    key = HomeItemKey.Widget(widget.appWidgetId),
-                                    label = label,
-                                    bitmap = widgetHost?.snapshot(widget.appWidgetId) ?: builtinSnapshots[widget.appWidgetId],
-                                    windowPosition = position,
-                                    page = page,
-                                    spanX = widget.spanX,
-                                    spanY = widget.spanY,
-                                )
+                            onDragStart = { replica, position ->
+                                val bitmap = (replica.key as? HomeItemKey.Widget)?.let { key ->
+                                    widgetHost?.snapshot(key.appWidgetId) ?: builtinSnapshots[key.appWidgetId]
+                                }
+                                startDrag(replica.copy(bitmap = bitmap), position, page)
                             },
                             onDragMove = ::handleDragMove,
                             onDragEnd = finishDrag,
@@ -1326,15 +1284,7 @@ fun HomeScreen(
                                 pxPerDp = density.density,
                             ),
                         gestureHandlers = HomeTileGestureHandlers(
-                            onDragStart = { key, label, bitmap, position ->
-                                startDrag(
-                                    key = key,
-                                    label = label,
-                                    bitmap = bitmap,
-                                    windowPosition = position,
-                                    page = pagerState.currentPage,
-                                )
-                            },
+                            onDragStart = { replica, position -> startDrag(replica, position, pagerState.currentPage) },
                             onDragMove = ::handleDragMove,
                             onDragEnd = finishDrag,
                             onDragCancel = { cancelDrag() },
@@ -1342,11 +1292,7 @@ fun HomeScreen(
                         ),
                         onDockBounds = { position ->
                             val rowWidthDp = (widthDp - HomeMetrics.padH.value * 2f).coerceAtLeast(0f)
-                            val slotWidthDp = if (columns <= 4) {
-                                HomeMetrics.dockSlotWidth.value
-                            } else {
-                                rowWidthDp / columns
-                            }
+                            val slotWidthDp = dockSlotWidth(rowWidthDp.dp, columns).value
                             val pitchDp = if (columns > 1) (rowWidthDp - slotWidthDp) / (columns - 1) else 0f
                             val pitchPx = with(density) { pitchDp.dp.toPx() }
                             val slotWidthPx = with(density) { slotWidthDp.dp.toPx() }
@@ -1502,15 +1448,12 @@ fun HomeScreen(
                             onRename = { title ->
                                 onHomeChange { current -> HomeGrid.renamingFolder(current, renderedFolder.id, title) }
                             },
-                            onMemberDragStart = { key, label, bitmap, position ->
-                                startDrag(
-                                    key = key,
-                                    label = label,
-                                    bitmap = bitmap,
-                                    windowPosition = position,
-                                    page = pagerState.currentPage,
+                            onMemberDragStart = { replica, position ->
+                                val member = replica.copy(
                                     fromFolderId = renderedFolder.id,
+                                    folderCenter = tileBounds[HomeItemKey.Folder(renderedFolder.id)]?.center,
                                 )
+                                startDrag(member, position, pagerState.currentPage)
                             },
                             onMemberDragMove = ::handleDragMove,
                             onMemberDragEnd = finishDrag,

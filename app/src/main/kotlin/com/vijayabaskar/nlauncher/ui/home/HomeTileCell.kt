@@ -34,7 +34,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
@@ -147,7 +146,7 @@ internal fun visibleFolderMembers(
 
 /** Callbacks one tile needs to join the shared home drag. */
 internal class HomeTileGestureHandlers(
-    val onDragStart: (HomeItemKey, String, ImageBitmap?, Offset) -> Boolean,
+    val onDragStart: (DragReplica, windowPosition: Offset) -> Boolean,
     val onDragMove: (Offset) -> Unit,
     val onDragEnd: () -> Unit,
     val onDragCancel: () -> Unit,
@@ -209,7 +208,7 @@ internal fun HomeTileCell(
     val clickAction: () -> Unit = if (editing) ({ onSelect?.invoke() }) else launchClick
     val iconSizePx = with(density) { iconSize.roundToPx() }
     val currentLabel by rememberUpdatedState(label)
-    val coordinates = remember { TileCoordinates() }
+    val coordinates = remember { ItemCoordinates() }
     val tileActions = gestureHandlers.actionsFor(view.tile, view.key)
     val removeLabel = stringResource(R.string.home_drag_remove)
     val appInfoLabel = stringResource(R.string.home_drag_app_info)
@@ -257,7 +256,11 @@ internal fun HomeTileCell(
         onDragStart = { windowPosition ->
             val bitmap = app?.let { icons.cached(it, iconSizePx) ?: icons.lastShown(it) }
                 ?: pinnedShortcut?.let { shortcut -> homeShortcuts.cached(shortcut, iconSizePx) }
-            gestureHandlers.onDragStart(view.key, currentLabel, bitmap, windowPosition)
+            val place = coordinates.value?.itemPlace()
+            place != null && gestureHandlers.onDragStart(
+                DragReplica(key = view.key, label = currentLabel, bitmap = bitmap, place = place),
+                windowPosition,
+            )
         },
         onDrag = gestureHandlers.onDragMove,
         onDragEnd = gestureHandlers.onDragEnd,
@@ -506,14 +509,14 @@ private fun TileFolderBadge(
     IconBadge(count = total, modifier = modifier)
 }
 
-/** Mutable holder for the tile's latest layout coordinates, read only from the drag callbacks. */
-private class TileCoordinates {
+/** Mutable holder for an item's latest layout coordinates, read only from the drag callbacks. */
+internal class ItemCoordinates {
     var value: LayoutCoordinates? = null
 }
 
 @Composable
 private fun tileInteraction(
-    coordinates: TileCoordinates,
+    coordinates: ItemCoordinates,
     dragKey: Any,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -586,7 +589,9 @@ private fun tileInteraction(
         role = Role.Button,
         onClick = { currentOnClick() },
     )
-    return dragModifier.then(clickModifier)
+    // The drag is innermost, so it takes the release of a held tile before the click can: a long
+    // press let go without moving would otherwise also open the app.
+    return clickModifier.then(dragModifier)
 }
 
 /**

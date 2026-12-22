@@ -88,10 +88,10 @@ internal object DropRules {
      * cell, and outside all of them is [DropTarget.None]. The far edges of each hit area are
      * inclusive.
      */
-    fun targetAt(x: Float, y: Float, layout: DropLayout): DropTarget {
-        layout.barHits
-            .firstOrNull { hit -> x >= hit.left && x <= hit.right && y >= hit.top && y <= hit.bottom }
-            ?.let { hit -> return DropTarget.Bar(hit.action) }
+    fun targetAt(x: Float, y: Float, layout: DropLayout): DropTarget = barAt(x, y, layout) ?: surfaceAt(x, y, layout)
+
+    /** The dock slot or page cell at a point, whatever the drag bar covers. */
+    private fun surfaceAt(x: Float, y: Float, layout: DropLayout): DropTarget {
         dockSlotAt(x, y, layout)?.let { slot -> return DropTarget.Dock(slot) }
         val cell = cellAt(
             x = x,
@@ -107,6 +107,47 @@ internal object DropRules {
         if (layout.page == 0 && cell.y < layout.headerRows) return DropTarget.None
         return DropTarget.Cell(layout.page, cell.x, cell.y)
     }
+
+    /**
+     * Where a held item lands. The finger at ([fingerX], [fingerY]) picks a bar action, as for a
+     * button; the item itself, centred at ([centerX], [centerY]), picks the dock slot or the
+     * [spanX] x [spanY] cells it is nearest to, so the preview is always under the item and not
+     * under the finger, which may hold it by a corner.
+     */
+    fun targetFor(
+        fingerX: Float,
+        fingerY: Float,
+        centerX: Float,
+        centerY: Float,
+        spanX: Int,
+        spanY: Int,
+        layout: DropLayout,
+    ): DropTarget {
+        barAt(fingerX, fingerY, layout)?.let { bar -> return bar }
+        return when (val under = surfaceAt(centerX, centerY, layout)) {
+            DropTarget.None, is DropTarget.Bar -> under
+            is DropTarget.Dock -> DropTarget.Dock(
+                nearestIndex(centerX - layout.dockLeft - layout.dockSlotWidth / 2f, layout.dockCellPitch, layout.dockSlots),
+            )
+            is DropTarget.Cell -> {
+                if (spanX > layout.columns || spanY > layout.rows) return DropTarget.None
+                val pitchX = layout.cellWidth + layout.gap
+                val pitchY = layout.cellHeight + layout.gap
+                val firstCellX = centerX - layout.pageLeft - (spanX * pitchX - layout.gap) / 2f
+                val firstCellY = centerY - layout.pageTop - (spanY * pitchY - layout.gap) / 2f
+                val y = nearestIndex(firstCellY, pitchY, layout.rows - spanY + 1)
+                if (layout.page == 0 && y < layout.headerRows) return DropTarget.None
+                DropTarget.Cell(layout.page, nearestIndex(firstCellX, pitchX, layout.columns - spanX + 1), y)
+            }
+        }
+    }
+
+    private fun barAt(x: Float, y: Float, layout: DropLayout): DropTarget.Bar? = layout.barHits
+        .firstOrNull { hit -> x >= hit.left && x <= hit.right && y >= hit.top && y <= hit.bottom }
+        ?.let { hit -> DropTarget.Bar(hit.action) }
+
+    private fun nearestIndex(offset: Float, pitch: Float, count: Int): Int =
+        (offset / pitch).roundToInt().coerceIn(0, count - 1)
 
     private fun dockSlotAt(x: Float, y: Float, layout: DropLayout): Int? {
         if (layout.dockSlots <= 0 || layout.dockCellPitch <= 0f) return null

@@ -1,0 +1,335 @@
+package com.vijayabaskar.nlauncher.ui.home
+
+import android.content.ComponentName
+import android.os.UserHandle
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import com.vijayabaskar.nlauncher.apps.InstalledApp
+import com.vijayabaskar.nlauncher.settings.HomeFolder
+import com.vijayabaskar.nlauncher.settings.HomeLayout
+import com.vijayabaskar.nlauncher.settings.HomeSettings
+import com.vijayabaskar.nlauncher.settings.HomeTile
+import com.vijayabaskar.nlauncher.settings.PlacedWidget
+import com.vijayabaskar.nlauncher.settings.ThemeSettings
+import com.vijayabaskar.nlauncher.settings.TileKind
+import com.vijayabaskar.nlauncher.theme.NLauncherTheme
+import com.vijayabaskar.nlauncher.theme.ThemeMode
+import com.vijayabaskar.nlauncher.theme.V2Motion
+import com.vijayabaskar.nlauncher.theme.V2Surface
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/** Picking up, moving and dropping real items on the whole Home screen, with a real finger. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w412dp-h915dp-mdpi")
+class HomeDragTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private val chrome = app("Chrome")
+    private val maps = app("Maps")
+    private val files = app("Files")
+    private val mail = app("Mail")
+    private val notes = app("Notes")
+
+    private var home by mutableStateOf(HomeSettings())
+    private var openFolder by mutableStateOf<String?>(null)
+    private var shown by mutableStateOf(true)
+    private var changes = 0
+    private val haptics = mutableListOf<HapticFeedbackType>()
+    private val launched = mutableListOf<String>()
+
+    private fun app(label: String): InstalledApp = InstalledApp(
+        component = ComponentName("com.example." + label.lowercase(), "com.example." + label.lowercase() + ".Main"),
+        user = UserHandle.getUserHandleForUid(0),
+        userSerial = 0L,
+        label = label,
+    )
+
+    private fun tile(app: InstalledApp, x: Int, y: Int = 0, page: Int = 0) =
+        HomeTile(kind = TileKind.App, page = page, x = x, y = y, appId = app.id)
+
+    /** Chrome and a Tools folder on the page, a 2 x 2 widget below them, Maps and Files in the dock. */
+    private fun homeWithEverything() = HomeSettings(
+        showClock = false,
+        showMedia = false,
+        pageCount = 1,
+        layout = HomeLayout(columns = 4, rows = 5, iconScalePercent = 100, showLabels = true),
+        tiles = listOf(
+            tile(chrome, x = 0),
+            HomeTile(
+                kind = TileKind.Folder,
+                page = 0,
+                x = 2,
+                y = 0,
+                folder = HomeFolder(id = "f", title = "Tools", appIds = listOf(mail.id, notes.id)),
+            ),
+            tile(maps, x = 0, page = HomeTile.DOCK_PAGE),
+            tile(files, x = 1, page = HomeTile.DOCK_PAGE),
+        ),
+        widgets = listOf(
+            PlacedWidget(
+                appWidgetId = 7,
+                provider = "com.example.widget/.ClockWidget",
+                heightDp = 176,
+                page = 0,
+                x = 0,
+                y = 2,
+                spanX = 2,
+                spanY = 2,
+            ),
+        ),
+    )
+
+    private fun showHome(initial: HomeSettings = homeWithEverything()) {
+        home = initial
+        rule.mainClock.autoAdvance = false
+        val feedback = object : HapticFeedback {
+            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                haptics += hapticFeedbackType
+            }
+        }
+        rule.setContent {
+            NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+                CompositionLocalProvider(LocalHapticFeedback provides feedback) {
+                    if (shown) {
+                        HomeScreen(
+                            home = home,
+                            apps = listOf(chrome, maps, files, mail, notes).associateBy { app -> app.id },
+                            hiddenApps = emptySet(),
+                            icons = HomeIcons(cached = { _, _ -> null }, lastShown = { null }, load = { _, _ -> null }),
+                            iconStyleKey = 0,
+                            badgeCount = { 0 },
+                            initialPage = 0,
+                            resets = 0,
+                            resetToFirstPage = false,
+                            openFolderId = openFolder,
+                            gestureActions = emptyMap(),
+                            onGesture = { _, _ -> },
+                            onPageSettled = {},
+                            onOpenFolder = { id -> openFolder = id },
+                            onLaunch = { app -> launched += app.label },
+                            onOpenSearch = {},
+                            onHomeChange = { transform ->
+                                changes++
+                                home = transform(home)
+                            },
+                            onAppInfo = {},
+                            onUninstall = {},
+                            loadSystemFlags = { null },
+                            onAddWidget = {},
+                            onOpenSettings = {},
+                            onDeleteWidget = {},
+                        )
+                    }
+                }
+            }
+        }
+        step(100)
+    }
+
+    /** Shows what the last touch or write changed, then lets [ms] pass. */
+    private fun step(ms: Long) {
+        Snapshot.sendApplyNotifications()
+        rule.mainClock.advanceTimeBy(ms)
+    }
+
+    private fun frame() = step(16)
+
+    private fun boundsOf(name: String): Rect =
+        rule.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot
+
+    private fun replica(): Rect? = rule.onAllNodesWithTag("home_drag_replica", useUnmergedTree = true)
+        .fetchSemanticsNodes().singleOrNull()?.boundsInRoot
+
+    private fun press(at: Offset) {
+        rule.onRoot().performTouchInput { down(at) }
+    }
+
+    private fun moveTo(at: Offset) {
+        rule.onRoot().performTouchInput { moveTo(at) }
+        frame()
+    }
+
+    private fun release() {
+        rule.onRoot().performTouchInput { up() }
+    }
+
+    /** Holds the finger down until the long press lifts the item, and returns the first frame of its copy. */
+    private fun firstLiftedFrame(): Rect {
+        repeat(80) {
+            frame()
+            replica()?.let { bounds -> return bounds }
+        }
+        error("nothing was lifted")
+    }
+
+    /** Runs the settle to its end and returns where the copy was last drawn. */
+    private fun lastReplica(): Rect {
+        var last: Rect? = null
+        repeat(120) {
+            frame()
+            last = replica() ?: return checkNotNull(last) { "the item cut straight to its place" }
+        }
+        error("the copy never landed")
+    }
+
+    private fun assertSamePlace(message: String, expected: Rect, actual: Rect, tolerance: Float = 3f) {
+        assertEquals("$message: x", expected.center.x, actual.center.x, tolerance)
+        assertEquals("$message: y", expected.center.y, actual.center.y, tolerance)
+        assertEquals("$message: width", expected.width, actual.width, tolerance)
+    }
+
+    /** Where the finger is on the item, as a share of the item's size. */
+    private fun grabShare(finger: Offset, item: Rect) =
+        Offset((finger.x - item.left) / item.width, (finger.y - item.top) / item.height)
+
+    @Test
+    fun aLiftedTileStartsOnItsOwnPlaceAndTheFingerKeepsItsGrip() {
+        showHome()
+        val rest = boundsOf("Chrome")
+        val finger = rest.topLeft + Offset(rest.width * 0.2f, rest.height * 0.3f)
+        press(finger)
+        val lifted = firstLiftedFrame()
+        assertSamePlace("the copy starts where the tile is", rest, lifted)
+
+        val moved = finger + Offset(70f, 160f)
+        moveTo(moved)
+        step(300)
+        val held = checkNotNull(replica())
+        val grip = grabShare(moved, held)
+        assertEquals(0.2f, grip.x, 0.03f)
+        assertEquals(0.3f, grip.y, 0.03f)
+        assertEquals("lifted by the token", rest.width * V2Motion.dragLiftScale, held.width, 1.5f)
+        release()
+    }
+
+    @Test
+    fun aStillLongPressOpensThePopupAndNeverTheApp() {
+        showHome()
+        val rest = boundsOf("Chrome")
+        press(rest.center)
+        firstLiftedFrame()
+        release()
+        assertSamePlace("the tile comes down where it was", rest, lastReplica())
+        step(400)
+        assertEquals("a long press is not a tap", emptyList<String>(), launched)
+        rule.onNodeWithText("Edit Home").assertExists()
+        assertEquals(0, changes)
+    }
+
+    @Test
+    fun aTileLiftedInEditModeStartsAtThePagesZoom() {
+        showHome()
+        press(boundsOf("Chrome").center)
+        firstLiftedFrame()
+        release()
+        step(400)
+        rule.onNodeWithText("Edit Home").performClick()
+        // Past the popup's own exit: until it is gone it takes every touch.
+        step(1500)
+        val zoomed = boundsOf("Chrome")
+        press(zoomed.center + Offset(10f, 10f))
+        assertSamePlace("the copy matches the zoomed page", zoomed, firstLiftedFrame())
+        release()
+    }
+
+    @Test
+    fun aRefusedWidgetGoesBackToItsOwnPlace() {
+        showHome()
+        val before = home
+        val rest = boundsOf("Widget")
+        press(rest.topLeft + Offset(20f, 20f))
+        step(700)
+        moveTo(rest.topLeft + Offset(60f, 60f))
+        moveTo(boundsOf("Maps").center)
+        release()
+        assertSamePlace("a widget the dock refused", rest, lastReplica())
+        assertEquals(before, home)
+    }
+
+    @Test
+    fun aDockItemPutBackLandsInItsOwnSlot() {
+        showHome()
+        val before = home
+        val rest = boundsOf("Maps")
+        press(rest.center)
+        firstLiftedFrame()
+        moveTo(rest.center - Offset(0f, 200f))
+        // Occupied: the dock takes no second item in one slot.
+        moveTo(boundsOf("Files").center)
+        release()
+        assertSamePlace("a dock item the next slot refused", rest, lastReplica())
+        assertEquals(before, home)
+    }
+
+    @Test
+    fun aDroppedTileLandsOnItsNewCell() {
+        showHome()
+        val from = boundsOf("Chrome")
+        press(from.topLeft + Offset(15f, 15f))
+        firstLiftedFrame()
+        moveTo(from.topLeft + Offset(60f, 60f))
+        val target = boundsOf("Widget").center + Offset(200f, 0f)
+        moveTo(target)
+        release()
+        val last = lastReplica()
+        frame()
+        assertSamePlace("the copy hands over to the tile", boundsOf("Chrome"), last)
+        assertEquals("one write per drop", 1, changes)
+    }
+
+    @Test
+    fun aMemberLetGoOverItsOpenFolderGoesBackToItsPlaceInTheCard() {
+        openFolder = "f"
+        showHome()
+        step(800)
+        val before = home
+        val rest = boundsOf("Mail")
+        press(rest.center)
+        firstLiftedFrame()
+        moveTo(rest.center + Offset(40f, 30f))
+        release()
+        assertSamePlace("the member goes home", rest, lastReplica())
+        assertEquals(before, home)
+        assertEquals("f", openFolder)
+    }
+
+    @Test
+    fun nothingIsWrittenDuringADragAndLeavingHomeMidDragLosesNothing() {
+        showHome()
+        val before = home
+        val rest = boundsOf("Chrome")
+        press(rest.center)
+        firstLiftedFrame()
+        repeat(12) { i -> moveTo(rest.center + Offset(i * 20f, i * 45f)) }
+        assertEquals("a drag writes nothing before it is dropped", 0, changes)
+        shown = false
+        step(100)
+        rule.onNodeWithContentDescription("Chrome").assertDoesNotExist()
+        assertEquals(0, changes)
+        assertEquals(before, home)
+        shown = true
+        step(200)
+        rule.onNodeWithContentDescription("Chrome").assertExists()
+    }
+}

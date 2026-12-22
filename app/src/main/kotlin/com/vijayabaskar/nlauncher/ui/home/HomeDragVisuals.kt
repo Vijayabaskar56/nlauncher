@@ -19,12 +19,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 
-/** How far a held tile or widget grows: a touch, so it reads as picked up, not zoomed. */
-internal const val HomeLiftScale = 1.05f
-
-/** The held item's shadow at full lift; soft enough to stay off the wallpaper's way. */
-internal val HomeLiftElevation = 6.dp
-
 private val DotPitch = 7.dp
 private val DotRadius = 1.1.dp
 private val DottedStroke = 1.5.dp
