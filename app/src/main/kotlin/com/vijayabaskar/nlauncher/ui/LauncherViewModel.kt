@@ -16,6 +16,7 @@ import com.vijayabaskar.nlauncher.apps.AppRepository
 import com.vijayabaskar.nlauncher.apps.AppSystemFlags
 import com.vijayabaskar.nlauncher.apps.AppShortcut
 import com.vijayabaskar.nlauncher.apps.InstalledApp
+import com.vijayabaskar.nlauncher.apps.LabelTransliterator
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.ShortcutRepository
 import com.vijayabaskar.nlauncher.commands.Calculation
@@ -397,11 +398,25 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), null)
 
     /**
-     * Everything a query can find. Built when the apps, shortcuts or tags change and kept between
-     * keystrokes, so what a candidate works out about its label is worked out once.
+     * The Latin spellings of app and shortcut labels written in another script, by label. Worked
+     * out apart from the candidates and empty until ready, so the first list never waits for ICU to
+     * load its rules; the candidates are rebuilt once when the spellings arrive. On a phone whose
+     * labels are all in Latin letters it stays empty and costs a script check per label.
      */
-    private val candidates = combine(apps, shortcuts, marks, liveMarked, profilesHiddenFromSearch) { visibleApps, available, currentMarks, live, hiddenKinds ->
-        searchCandidates(visibleApps, available.filter { shortcut -> ProfileRules.isSearchable(shortcut.profile, hiddenKinds) }, currentMarks, live)
+    private val latinSpellings: StateFlow<Map<String, List<String>>> =
+        combine(allApps, shortcuts) { all, available -> all.map(InstalledApp::label) + available.map(AppShortcut::label) }
+            .map(LabelTransliterator::latinSpellingsByLabel)
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), emptyMap())
+
+    private val shortcutsAndSpellings = combine(shortcuts, latinSpellings) { available, spellings -> available to spellings }
+
+    /**
+     * Everything a query can find. Built when the apps, shortcuts, their spellings or tags change
+     * and kept between keystrokes, so what a candidate works out about its label is worked out once.
+     */
+    private val candidates = combine(apps, shortcutsAndSpellings, marks, liveMarked, profilesHiddenFromSearch) { visibleApps, (available, spellings), currentMarks, live, hiddenKinds ->
+        searchCandidates(visibleApps, available.filter { shortcut -> ProfileRules.isSearchable(shortcut.profile, hiddenKinds) }, currentMarks, live, spellings)
     }
 
     /**
@@ -412,14 +427,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val searchFieldCandidates =
         combine(
             combine(allApps, hiddenApps, showHidden) { all, hidden, show -> Triple(all, hidden, show) },
-            shortcuts,
+            shortcutsAndSpellings,
             marks,
             liveMarked,
             profilesHiddenFromSearch,
-        ) { (all, hidden, show), available, currentMarks, live, hiddenKinds ->
+        ) { (all, hidden, show), (available, spellings), currentMarks, live, hiddenKinds ->
             val searchable = all.filter { app -> (show || app.id !in hidden) && ProfileRules.isSearchable(app.profile, hiddenKinds) }
             val shownMarks = if (show) currentMarks.copy(hiddenResults = emptySet()) else currentMarks
-            searchCandidates(searchable, available.filter { shortcut -> ProfileRules.isSearchable(shortcut.profile, hiddenKinds) }, shownMarks, live)
+            searchCandidates(searchable, available.filter { shortcut -> ProfileRules.isSearchable(shortcut.profile, hiddenKinds) }, shownMarks, live, spellings)
         }
 
     /** Every hidden app and result the eye shows on the browse view, hidden apps first. */
@@ -1192,11 +1207,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         shortcuts: List<AppShortcut>,
         marks: Marks,
         live: Map<String, ProviderResult>,
+        latinSpellings: Map<String, List<String>>,
     ): List<SearchCandidate<LauncherResult>> {
         val tags = marks.tags
         val hidden = marks.hiddenResults
         val appsByPackage = apps.groupBy { app -> app.component.packageName to app.userSerial }
-        val appCandidates = apps.map { app -> appSearchCandidate(app, tags) }
+        val appCandidates = apps.map { app -> appSearchCandidate(app, tags, latinSpellings[app.label].orEmpty()) }
         // A shortcut whose app is hidden or gone has no owner in the visible list, so it is left out too.
         val shortcutCandidates = shortcuts.mapNotNull { shortcut ->
             val key = ResultKey(ResultKind.Shortcut, shortcut.id).serialized
@@ -1209,6 +1225,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 label = shortcut.label,
                 kindOrder = SHORTCUT_KIND_ORDER,
                 tags = tags[key].orEmpty(),
+                latinSpellings = latinSpellings[shortcut.label].orEmpty(),
             )
         }
         val settingCandidates = settingsCatalog.destinations.mapNotNull { setting ->
@@ -1325,16 +1342,22 @@ private fun List<InstalledApp>.withOverriddenLabels(overrides: Map<String, AppOv
 }
 
 /**
- * What search matches an app by: its label, and its tags, so typing a tag finds it. [tags] is
- * keyed by `ResultKey.serialized`, as settings store it.
+ * What search matches an app by: its label, the label in Latin letters when it is written in
+ * another script, and its tags, so typing a tag finds it. [tags] is keyed by
+ * `ResultKey.serialized`, as settings store it. [latinSpellings] come from [LabelTransliterator].
  */
-internal fun appSearchCandidate(app: InstalledApp, tags: Map<String, List<String>>): SearchCandidate<LauncherResult> =
+internal fun appSearchCandidate(
+    app: InstalledApp,
+    tags: Map<String, List<String>>,
+    latinSpellings: List<String> = emptyList(),
+): SearchCandidate<LauncherResult> =
     SearchCandidate(
         item = AppResult(app),
         id = app.id,
         label = app.label,
         tags = tags[ResultKey(ResultKind.App, app.id).serialized].orEmpty(),
         kindOrder = APP_KIND_ORDER,
+        latinSpellings = latinSpellings,
     )
 
 /**

@@ -28,6 +28,13 @@ class SearchCandidate<T>(
      * one), never by letters scattered across its words.
      */
     val yieldsToNames: Boolean = false,
+    /**
+     * The label spelled in Latin letters when it is written in another script ("Yandeks" for
+     * "Яндекс"); see [latinSpellingsOf]. It is the item's own name, so a match on it counts like
+     * one on an alias the user chose and holds a yielding candidate down like the label does, but
+     * ranks just under the same class of match on a label as written, and is never highlighted.
+     */
+    val latinSpellings: List<String> = emptyList(),
 ) {
     /**
      * Folded once and kept, so a candidate reused across keystrokes pays for folding only on the
@@ -38,6 +45,8 @@ class SearchCandidate<T>(
     internal val foldedAliases: List<FoldedText> by lazy(LazyThreadSafetyMode.PUBLICATION) { aliases.map(FoldedText::of) }
 
     internal val foldedTags: List<FoldedText> by lazy(LazyThreadSafetyMode.PUBLICATION) { tags.map(FoldedText::of) }
+
+    internal val foldedLatinSpellings: List<FoldedText> by lazy(LazyThreadSafetyMode.PUBLICATION) { latinSpellings.map(FoldedText::of) }
 }
 
 class SearchMatch<T>(
@@ -175,9 +184,14 @@ private fun SearchCandidate<*>.matchWords(words: List<String>, phrase: String): 
     val foldedHighlights = ArrayList<Int>()
     for (word in words) {
         val labelMatch = label.match(word, scattered = !yieldsToNames)
-        if (labelMatch == null || labelMatch.matchClass > MatchClass.WordPrefix) nameStartsWithQuery = false
         var bestScore = labelMatch?.let { match -> matchScore(match.matchClass) } ?: Double.NEGATIVE_INFINITY
+        var nameStartsWithWord = labelMatch != null && labelMatch.matchClass <= MatchClass.WordPrefix
         if (labelMatch?.matchClass != MatchClass.LabelPrefix) {
+            for (spelling in foldedLatinSpellings) {
+                val spellingMatch = spelling.match(word, scattered = !yieldsToNames) ?: continue
+                if (spellingMatch.matchClass <= MatchClass.WordPrefix) nameStartsWithWord = true
+                bestScore = maxOf(bestScore, matchScore(spellingMatch.matchClass) - ALIAS_PENALTY)
+            }
             for (alias in foldedAliases) {
                 val aliasMatch = alias.match(word) ?: continue
                 val aliasScore = if (aliasesAreHints) hintScore(aliasMatch.matchClass) ?: continue else matchScore(aliasMatch.matchClass) - ALIAS_PENALTY
@@ -188,6 +202,7 @@ private fun SearchCandidate<*>.matchWords(words: List<String>, phrase: String): 
                 bestScore = maxOf(bestScore, matchScore(tagMatch.matchClass) - ALIAS_PENALTY)
             }
         }
+        if (!nameStartsWithWord) nameStartsWithQuery = false
         if (bestScore == Double.NEGATIVE_INFINITY) return null
         // The label is highlighted wherever it matched, even when an alias matched better, so a tagged row still shows why it is there.
         labelMatch?.foldedRanges?.forEach(foldedHighlights::add)
