@@ -2,6 +2,7 @@ package com.vijayabaskar.nlauncher.ui.home
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -828,7 +829,14 @@ private fun DropTargetHighlight(state: HomeDragState) {
         DropTarget.None, is DropTarget.Bar -> return
     }
     val (position, size) = bounds
+    // One per target, so a new one always starts dark: nothing is queued or carried over.
+    val disabled = rememberAnimationsDisabled()
+    val elapsed = remember(state.hover) { Animatable(if (disabled) DropLight.TotalMs.toFloat() else 0f) }
+    LaunchedEffect(elapsed) {
+        elapsed.animateTo(DropLight.TotalMs.toFloat(), tween(DropLight.TotalMs, easing = LinearEasing))
+    }
     DropCellPreview(
+        elapsedMs = { elapsed.value },
         shape = LauncherTheme.shapes.widget,
         modifier = Modifier
             .offset { IntOffset(position.x.roundToInt(), position.y.roundToInt()) }

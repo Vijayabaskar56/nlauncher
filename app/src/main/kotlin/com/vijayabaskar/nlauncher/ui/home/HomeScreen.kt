@@ -131,6 +131,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.layout.layout
@@ -720,6 +721,14 @@ fun HomeScreen(
         return if (cardOpen) DropOutcome.PutBack else dropOutcome(home, held.key, held.fromFolderId, target)
     }
     dragState.judge = ::judgeDrop
+
+    // Watched here rather than on each move: a page flip or a closing folder changes the target too.
+    val currentHaptics by rememberUpdatedState(haptics)
+    LaunchedEffect(dragState) {
+        snapshotFlow { dragState.hover.takeIf { dragState.outcome is DropOutcome.Accepted } }
+            .filterNotNull()
+            .collect { currentHaptics.performV2Haptic(V2HapticType.Tick) }
+    }
 
     /**
      * Writes an accepted drop. A folder it makes is announced first, so it can pop up over its plate;

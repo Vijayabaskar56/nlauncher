@@ -2,11 +2,16 @@ package com.vijayabaskar.nlauncher.ui.home
 
 import android.content.ComponentName
 import android.os.UserHandle
+import android.provider.Settings
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Canvas
@@ -22,6 +27,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -44,6 +50,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -68,6 +75,7 @@ class HomeDragTest {
     private var home by mutableStateOf(HomeSettings())
     private var openFolder by mutableStateOf<String?>(null)
     private var shown by mutableStateOf(true)
+    private var wallpaper = Color.White
     private var changes = 0
     private val haptics = mutableListOf<HapticFeedbackType>()
     private val launched = mutableListOf<String>()
@@ -125,6 +133,7 @@ class HomeDragTest {
         rule.setContent {
             NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
                 CompositionLocalProvider(LocalHapticFeedback provides feedback) {
+                    Box(Modifier.fillMaxSize().background(wallpaper))
                     if (shown) {
                         HomeScreen(
                             home = home,
@@ -485,6 +494,99 @@ class HomeDragTest {
         release()
         assertSamePlace("the folder goes home", from, lastReplica())
         assertEquals(before, home)
+    }
+
+    private fun previewBounds(): Rect =
+        rule.onNodeWithTag("home_drop_preview", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+
+    /** Pixels of lit dots, on a black wallpaper, in the preview's lower edge, which the held copy never covers. */
+    private fun edgeDots(): Int = previewBounds().let { cell ->
+        countPixels(cell.copy(top = cell.bottom - cell.height * 0.08f)) { color -> color.luminance() > 0.03f }
+    }
+
+    /** Lit dots left of the middle: the third ring, which lights before the edge. */
+    private fun innerDots(): Int = previewBounds().let { cell ->
+        countPixels(
+            Rect(cell.center.x - 24f, cell.center.y + 30f, cell.center.x + 24f, cell.center.y + 42f),
+        ) { color -> color.luminance() > 0.03f }
+    }
+
+    private fun turnAnimationsOff() {
+        val resolver = RuntimeEnvironment.getApplication().contentResolver
+        Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+    }
+
+    /** An empty cell under the Tools folder, and the one after it; held so the copy rides high in the cell. */
+    private val emptyCell = Offset(254f, 195f)
+    private val nextCell = Offset(346f, 195f)
+
+    @Test
+    fun aDropCellLightsFromTheMiddleOutAndANewOneStartsDark() {
+        wallpaper = Color.Black
+        showHome()
+        press(boundsOf("Chrome").center)
+        firstLiftedFrame()
+        moveTo(emptyCell)
+        val first = previewBounds()
+        step(80)
+        assertTrue("the middle is on its way", innerDots() > 0)
+        assertEquals("the edge has not started", 0, edgeDots())
+        step(200)
+        val lit = edgeDots()
+        assertTrue("the edge is lit at the end", lit > 0)
+
+        // Another cell before and after the first is done: it always starts from nothing.
+        moveTo(nextCell)
+        step(16)
+        assertTrue("the preview moved", previewBounds().left > first.right)
+        assertEquals("the new cell starts dark", 0, edgeDots())
+        step(64)
+        moveTo(emptyCell)
+        step(16)
+        assertEquals("an interrupted one starts over too", 0, edgeDots())
+        step(300)
+        assertEquals(lit, edgeDots())
+        release()
+    }
+
+    @Test
+    fun withAnimationsOffADropCellIsLitAtOnceAndStillTicks() {
+        wallpaper = Color.Black
+        turnAnimationsOff()
+        showHome()
+        press(boundsOf("Chrome").center)
+        firstLiftedFrame()
+        moveTo(emptyCell)
+        assertTrue("all of it in the first frame", edgeDots() > 0)
+        assertEquals(1, ticks())
+        release()
+        frame()
+        assertEquals("no settle", null, replica())
+    }
+
+    private fun ticks(): Int = haptics.count { kind -> kind == HapticFeedbackType.SegmentTick }
+
+    @Test
+    fun eachNewTargetTicksOnceAndARefusedOneNever() {
+        showHome(homeWithTwoApps())
+        press(boundsOf("Tools").center)
+        firstLiftedFrame()
+        moveTo(boundsOf("Tools").center + Offset(4f, 4f))
+        assertEquals("its own place is no target", 0, ticks())
+        repeat(6) { i -> moveTo(emptyCell + Offset(i * 3f, i * 2f)) }
+        assertEquals("one cell, one tick", 1, ticks())
+        moveTo(boundsOf("Maps").center)
+        assertEquals("a folder cannot go on an app", 1, ticks())
+        moveTo(nextCell)
+        assertEquals(2, ticks())
+        release()
+        step(600)
+
+        press(boundsOf("Chrome").center)
+        firstLiftedFrame()
+        moveTo(boundsOf("Maps").center)
+        assertEquals("an app on an app makes a folder", 3, ticks())
+        release()
     }
 
     @Test
