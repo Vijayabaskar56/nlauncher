@@ -94,6 +94,8 @@ import com.vijayabaskar.nlauncher.ui.ResultActionPanel
 import com.vijayabaskar.nlauncher.ui.RowIcons
 import com.vijayabaskar.nlauncher.ui.ActionMessagePill
 import com.vijayabaskar.nlauncher.ui.ActionMessages
+import com.vijayabaskar.nlauncher.ui.isAnswer
+import com.vijayabaskar.nlauncher.ui.rememberSheetKeyboard
 import com.vijayabaskar.nlauncher.system.SystemActions
 import com.vijayabaskar.nlauncher.ui.SearchPanel
 import com.vijayabaskar.nlauncher.ui.Surface
@@ -927,7 +929,13 @@ private fun Launcher(
         { result -> if (showBadges) badges.countFor(result) else 0 }
     }
     val launch = remember(viewModel) { viewModel::launch }
-    val showActions = remember(viewModel) { viewModel::showActions }
+    val sheetKeyboard = rememberSheetKeyboard(isSearchReady = { searchNav.focusReady })
+    val showActions: (LauncherResult) -> Unit = remember(viewModel, sheetKeyboard) {
+        { result ->
+            sheetKeyboard.onSheetOpening()
+            viewModel.showActions(result)
+        }
+    }
     val actionMessages = remember { ActionMessages() }
     val settingsLabel = stringResource(R.string.launcher_settings)
     val allAppsLabel = stringResource(R.string.launcher_title_all_apps)
@@ -1042,7 +1050,8 @@ private fun Launcher(
                     onOpenWallpaper = viewModel::openWallpaper,
                     onOpenHiddenApps = { viewModel.openSettings(LauncherSettingsSection.Apps) },
                     onOpenTags = viewModel::openTags,
-                    focusReady = searchNav.focusReady && !viewModel.searchKeyboardHidden && settings.searchOpensKeyboard,
+                    focusReady = searchNav.focusReady && !viewModel.searchKeyboardHidden && settings.searchOpensKeyboard &&
+                        !sheetKeyboard.holdsBack(isSheetOpen = viewModel.actionTarget != null || viewModel.customizingApp != null),
                     tagShelf = tagShelf,
                     onManageTags = viewModel::openTags,
                     onDismissAccessRow = { viewModel.updateSettings { current -> current.copy(searchAccessRow = false) } },
@@ -1099,17 +1108,20 @@ private fun Launcher(
             loadSystemFlags = viewModel::systemFlags,
             icons = rowIcons,
             iconStyleKey = iconReloadKey,
-            onOpen = viewModel::launch,
+            onOpen = { result ->
+                if (!result.isAnswer) sheetKeyboard.onLeavingSearch()
+                viewModel.launch(result)
+            },
             onSetFavorite = viewModel::setFavorite,
             onAddToHome = { app -> scope.launch { actionMessages.show(viewModel.addToHome(app)) } },
             onSaveTags = viewModel::setTags,
             onCustomize = viewModel::startCustomizing,
             onHide = { result -> viewModel.setHidden(result, isHidden = true) },
             onAppInfo = { app ->
-                if (!viewModel.openAppInfo(app)) actionMessages.show(R.string.action_app_info_failed)
+                if (viewModel.openAppInfo(app)) sheetKeyboard.onLeavingSearch() else actionMessages.show(R.string.action_app_info_failed)
             },
             onUninstall = { app ->
-                if (!viewModel.uninstall(app)) actionMessages.show(R.string.action_uninstall_failed)
+                if (viewModel.uninstall(app)) sheetKeyboard.onLeavingSearch() else actionMessages.show(R.string.action_uninstall_failed)
             },
             onDismiss = viewModel::dismissActions,
         )
