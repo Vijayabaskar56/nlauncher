@@ -5,7 +5,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector2D
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -78,7 +77,7 @@ private class TagChipMotion(initialPresence: Float) {
         if (moving == null || animationsDisabled) {
             position = Animatable(target, IntOffset.VectorConverter)
         } else {
-            scope.launch { moving.animateTo(target, V2Motion.itemPlacementSpring) }
+            scope.launch { moving.animateTo(target, V2Motion.settleOffset) }
         }
     }
 }
@@ -109,7 +108,7 @@ internal fun TagChipFlow(tags: List<String>, onRemove: (String) -> Unit, modifie
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .animateContentSize(if (animationsDisabled) snap() else V2Motion.itemSizeSpring)
+            .animateContentSize(if (animationsDisabled) snap() else V2Motion.settleSize)
             .heightIn(min = V2Spacing.touchTarget, max = V2Spacing.chipAreaMaxHeight)
             .verticalScroll(rememberScrollState()),
         contentAlignment = Alignment.CenterStart,
@@ -174,11 +173,10 @@ private fun TagChip(tag: String, isLeaving: Boolean, entersOnShow: Boolean, onGo
     val motion = remember { TagChipMotion(initialPresence = if (entersOnShow) 0f else 1f) }
     LaunchedEffect(isLeaving, animationsDisabled) {
         val target = if (isLeaving) 0f else 1f
-        val durationMs = if (isLeaving) V2Motion.removeMs else V2Motion.addMs
         if (animationsDisabled) {
             motion.presence.snapTo(target)
         } else {
-            motion.presence.animateTo(target, tween(durationMs, easing = V2Motion.smallStateEasing))
+            motion.presence.animateTo(target, if (isLeaving) V2Motion.fast() else V2Motion.enter())
         }
         if (isLeaving) onGone()
     }
@@ -188,7 +186,7 @@ private fun TagChip(tag: String, isLeaving: Boolean, entersOnShow: Boolean, onGo
             .graphicsLayer {
                 val presence = motion.presence.value
                 alpha = presence
-                val scale = V2Motion.addInitialScale + (1f - V2Motion.addInitialScale) * presence
+                val scale = V2Motion.startScale + (1f - V2Motion.startScale) * presence
                 scaleX = scale
                 scaleY = scale
             }

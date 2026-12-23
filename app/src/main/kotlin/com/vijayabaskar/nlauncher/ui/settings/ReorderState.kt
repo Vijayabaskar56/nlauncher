@@ -1,6 +1,5 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
-import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animate
 import androidx.compose.runtime.Stable
@@ -61,7 +60,7 @@ internal class ListRow(val key: Any, isInPlace: Boolean) {
     }
 
     /** Slides home from [from] pixels off, at [velocity] pixels a second to begin with. */
-    fun slideFrom(from: Float, velocity: Float, spec: AnimationSpec<Float>, scope: CoroutineScope, animationsDisabled: Boolean) {
+    fun slideFrom(from: Float, velocity: Float, scope: CoroutineScope, animationsDisabled: Boolean) {
         slide?.cancel()
         speed = 0f
         if (animationsDisabled || abs(from) < ROW_AT_REST_PX) {
@@ -70,7 +69,7 @@ internal class ListRow(val key: Any, isInPlace: Boolean) {
         }
         shift = from
         slide = scope.launch {
-            animate(initialValue = from, targetValue = 0f, initialVelocity = velocity, animationSpec = spec) { value, velocityNow ->
+            animate(initialValue = from, targetValue = 0f, initialVelocity = velocity, animationSpec = V2Motion.settle(1f)) { value, velocityNow ->
                 shift = value
                 speed = velocityNow
             }
@@ -90,7 +89,7 @@ internal class ListRow(val key: Any, isInPlace: Boolean) {
             val from = top + shift - newTop
             index = newIndex
             top = newTop
-            if (hasMoved && !isHeld) slideFrom(from, speed, V2Motion.placementSpring, scope, animationsDisabled)
+            if (hasMoved && !isHeld) slideFrom(from, speed, scope, animationsDisabled)
         }
     }
 }
@@ -229,7 +228,7 @@ internal class RowListState(private val scope: CoroutineScope) {
         heldRow = null
         row.isHeld = false
         edgeScroll?.cancel()
-        row.slideFrom(from, velocity, V2Motion.dragSettleSpring, scope, animationsDisabled)
+        row.slideFrom(from, velocity, scope, animationsDisabled)
     }
 
     private fun drawnTop(): Float = heldTop.coerceIn(0f, lastSlotTop(otherHeights(), gapPx))

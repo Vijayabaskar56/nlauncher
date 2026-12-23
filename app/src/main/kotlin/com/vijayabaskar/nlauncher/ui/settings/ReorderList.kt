@@ -3,7 +3,6 @@ package com.vijayabaskar.nlauncher.ui.settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -336,20 +335,21 @@ private fun ListRowSlot(state: RowListState, row: ListRow, content: @Composable 
 }
 
 /** A row on its way out is only a picture: no finger and no screen reader finds it. */
-private fun Modifier.outOfReach(): Modifier = this
-    .clearAndSetSemantics {}
-    .pointerInput(Unit) {
-        awaitPointerEventScope {
-            while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { change -> change.consume() }
-        }
+internal fun Modifier.outOfReach(): Modifier = clearAndSetSemantics {}.takesNoTouch()
+
+/** Nothing inside hears a finger. */
+internal fun Modifier.takesNoTouch(): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { change -> change.consume() }
     }
+}
 
 private val RowEnter: EnterTransition =
-    expandVertically(V2Motion.itemSizeSpring, expandFrom = Alignment.Top) +
-        fadeIn(tween(V2Motion.addMs, easing = V2Motion.EaseOut)) +
-        scaleIn(tween(V2Motion.addMs, easing = V2Motion.EaseOut), initialScale = V2Motion.addInitialScale)
+    expandVertically(V2Motion.settleSize, expandFrom = Alignment.Top) +
+        fadeIn(V2Motion.enter()) +
+        scaleIn(V2Motion.enter(), initialScale = V2Motion.startScale)
 
 private val RowExit: ExitTransition =
-    shrinkVertically(V2Motion.itemSizeSpring, shrinkTowards = Alignment.Top) +
-        fadeOut(tween(V2Motion.removeMs, easing = V2Motion.EaseOut)) +
-        scaleOut(tween(V2Motion.removeMs, easing = V2Motion.EaseOut), targetScale = V2Motion.removeListScale)
+    shrinkVertically(V2Motion.settleSize, shrinkTowards = Alignment.Top) +
+        fadeOut(V2Motion.fast()) +
+        scaleOut(V2Motion.fast(), targetScale = V2Motion.startScale)

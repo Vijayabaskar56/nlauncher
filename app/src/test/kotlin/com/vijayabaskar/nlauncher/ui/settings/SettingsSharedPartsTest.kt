@@ -5,18 +5,23 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.ThemeMode
@@ -308,7 +313,9 @@ class SettingsSharedPartsTest {
     private fun setDependentRows() {
         rule.setContent {
             Column {
-                DependentRows(visible = shown.value) { BasicText("Clock face\nand\nmore") }
+                DependentRows(visible = shown.value) {
+                    BasicText("Clock face\nand\nmore", Modifier.clickable { calls += "row" })
+                }
                 BasicText("Next")
             }
         }
@@ -340,6 +347,24 @@ class SettingsSharedPartsTest {
 
         rule.mainClock.advanceTimeBy(2_000)
         assertEquals(0f, nextTop(), 0f)
+    }
+
+    private fun tapTopLeft() = rule.onRoot().performTouchInput { click(Offset(4f, 4f)) }
+
+    @Test
+    fun aDependentRowTakesATapWhileItOpensAndNoneWhileItCloses() {
+        setDependentRows()
+        setShown(true)
+        repeat(3) { rule.mainClock.advanceTimeByFrame() }
+        tapTopLeft()
+        assertEquals("opening", listOf("row"), calls)
+
+        rule.mainClock.advanceTimeBy(2_000)
+        setShown(false)
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+        assertTrue("still closing", nextTop() > 8f)
+        tapTopLeft()
+        assertEquals("closing", listOf("row"), calls)
     }
 
     @Test
