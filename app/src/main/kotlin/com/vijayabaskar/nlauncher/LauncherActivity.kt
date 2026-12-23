@@ -731,7 +731,6 @@ private fun HomeSurface(
     val adder = LocalWidgetAdder.current
     val context = LocalContext.current
     val view = LocalView.current
-    val animationsDisabled = rememberAnimationsDisabled()
     val shortcuts by viewModel.shortcuts.collectAsStateWithLifecycle()
     val pinnedShortcuts by viewModel.homeShortcuts.collectAsStateWithLifecycle()
     val homeShortcuts = remember(pinnedShortcuts) {
@@ -766,7 +765,7 @@ private fun HomeSurface(
         onPageSettled = viewModel::onHomePageSettled,
         onOpenFolder = viewModel::onOpenFolder,
         onLaunch = { app, icon ->
-            viewModel.launchApp(app, icon?.let { launchOrigin(view, it.roundToIntRect().toAndroidRect(), animationsDisabled) })
+            viewModel.launchApp(app, icon?.let { launchOrigin(view, it.roundToIntRect().toAndroidRect()) })
         },
         onOpenSearch = viewModel::openSearch,
         onHomeChange = { transform -> viewModel.updateSettings { current -> current.copy(home = transform(current.home)) } },

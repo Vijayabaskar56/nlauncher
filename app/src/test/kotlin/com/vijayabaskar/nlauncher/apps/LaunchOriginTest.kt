@@ -5,8 +5,6 @@ import android.graphics.Rect
 import android.view.View
 import android.widget.FrameLayout
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -28,22 +26,13 @@ class LaunchOriginTest {
     }
 
     @Test
-    fun theAppOpensFromTheIconsPlaceOnTheScreen() {
+    fun theAppIsToldTheIconsPlaceOnTheScreen() {
         val view = view()
         val inWindow = IntArray(2).also(view::getLocationInWindow)
         val onScreen = IntArray(2).also(view::getLocationOnScreen)
         val icon = Rect(100, 200, 160, 260)
-        val origin = launchOrigin(view, icon, animationsDisabled = false)
         val expected = Rect(icon).apply { offset(onScreen[0] - inWindow[0], onScreen[1] - inWindow[1]) }
-        assertEquals(expected, origin.bounds)
-        assertNotNull(origin.options)
+        assertEquals(expected, launchOrigin(view, icon))
         assertEquals("the window's own icon is left alone", Rect(100, 200, 160, 260), icon)
-    }
-
-    @Test
-    fun withAnimationsOffNoneIsAskedFor() {
-        val origin = launchOrigin(view(), Rect(100, 200, 160, 260), animationsDisabled = true)
-        assertNull(origin.options)
-        assertEquals("the app still learns where it came from", 60, origin.bounds.width())
     }
 }
