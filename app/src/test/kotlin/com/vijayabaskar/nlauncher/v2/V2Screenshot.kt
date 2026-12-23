@@ -23,6 +23,8 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import com.dropbox.differ.SimpleImageComparator
+import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import java.io.File
 
@@ -42,6 +44,16 @@ object V2Screenshot {
     private val WallpaperDim = Color(0x26000000)
 
     private const val ROOT_TAG = "v2-screenshot-root"
+
+    /**
+     * The baselines are recorded on a Mac and must match exactly there. GitHub checks them on Linux,
+     * which rounds shadows and blends up to 5 of 255 away per channel; 0.04 allows about 6.
+     */
+    private val compareOptions = if (System.getProperty("os.name") == "Linux") {
+        RoborazziOptions.CompareOptions(imageComparator = SimpleImageComparator(maxDistance = 0.04f))
+    } else {
+        RoborazziOptions.CompareOptions()
+    }
 
     fun outputFile(screen: String): File =
         File("src/test/screenshots/v2/$screen.png").absoluteFile
@@ -114,7 +126,10 @@ object V2Screenshot {
         rule.waitForIdle()
         rule.interact()
         if (settleAfterInteract) rule.waitForIdle()
-        rule.onNodeWithTag(ROOT_TAG).captureRoboImage(filePath = outputFile(screen + wallpaperSuffix(lightWallpaper, mixedWallpaper)).path)
+        rule.onNodeWithTag(ROOT_TAG).captureRoboImage(
+            filePath = outputFile(screen + wallpaperSuffix(lightWallpaper, mixedWallpaper)).path,
+            roborazziOptions = RoborazziOptions(compareOptions = compareOptions),
+        )
     }
 
     private fun wallpaperSuffix(light: Boolean, mixed: MixedWallpaper?): String = when {
