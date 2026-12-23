@@ -668,6 +668,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         searchPanel = SearchPanel.Search
         query = ""
         resetFilters()
+        // Search goes with whatever sheet was still leaving over it, before that sheet could say it had left.
+        dismissActions()
+        stopCustomizing()
     }
 
     /** A tap on [filter]'s chip; see [SearchFilters.toggled]. */

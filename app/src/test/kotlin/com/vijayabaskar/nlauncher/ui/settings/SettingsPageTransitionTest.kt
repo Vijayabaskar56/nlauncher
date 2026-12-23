@@ -328,7 +328,7 @@ class SettingsPageTransitionTest {
         val visible = mutableStateOf(false)
         rule.setContent {
             Box(Modifier.fillMaxSize()) {
-                BasicText("Beneath")
+                BasicText("Beneath", Modifier.fillMaxSize().clickable { taps += "Beneath" })
                 SettingsOverlayPage(visible = visible.value) { BasicText("Over", Modifier.clickable { taps += "Over" }) }
             }
         }
@@ -365,8 +365,8 @@ class SettingsPageTransitionTest {
         rule.mainClock.advanceTimeBy(2_000)
         visible.set(false)
         repeat(2) { rule.mainClock.advanceTimeByFrame() }
-        rule.onNodeWithText("Over").performClick()
-        assertEquals("leaving", listOf("Over"), taps)
+        rule.onNodeWithText("Beneath").performClick()
+        assertEquals("the page beneath takes it", listOf("Over", "Beneath"), taps)
     }
 
     @Test

@@ -100,7 +100,7 @@ fun ResultActionPanel(
     ) {
         // Inside the sheet, so it comes before the sheet's own Back. The edit stays in [tagEditor]
         // until the sheet closes; Cancel is the way to drop it.
-        BackHandler(enabled = isEditingTags) { isEditingTags = false }
+        BackHandler(enabled = isEditingTags && !sheetState.isClosing) { isEditingTags = false }
         if (isEditingTags) {
             TagEditorContent(
                 itemLabel = result.title,

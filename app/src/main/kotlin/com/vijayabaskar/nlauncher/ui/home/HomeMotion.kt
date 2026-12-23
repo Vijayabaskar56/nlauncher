@@ -48,12 +48,11 @@ internal fun rememberPopMotion(initialOpen: Boolean = false): PopMotion =
 /** Scale of a popover at [fraction]: starts at V2Motion.startScale, never from zero. */
 internal fun popScale(fraction: Float): Float = lerp(V2Motion.startScale, 1f, fraction)
 
-/**
- * For something on its way out: still drawn where it is, but laid out off to the side, so that touches
- * and TalkBack go to what is under it.
- */
-internal fun Modifier.drawnOnly(): Modifier = this
-    .clearAndSetSemantics {}
+/** For something on its way out: still drawn where it is, but touches and TalkBack go to what is under it. */
+internal fun Modifier.drawnOnly(): Modifier = clearAndSetSemantics {}.touchedBeneath()
+
+/** Drawn where it is, but laid out off to the side, so that touches go to what is under it. */
+internal fun Modifier.touchedBeneath(): Modifier = this
     .drawWithContent { translate(left = -size.width) { this@drawWithContent.drawContent() } }
     .layout { measurable, constraints ->
         val placeable = measurable.measure(constraints)

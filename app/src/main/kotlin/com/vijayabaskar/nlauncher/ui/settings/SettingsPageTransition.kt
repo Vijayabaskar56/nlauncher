@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.zIndex
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
+import com.vijayabaskar.nlauncher.ui.home.touchedBeneath
 
 /**
  * One settings page coming or going: it rises [V2Motion.slide] as it fades in, and rises away as the
@@ -44,7 +45,7 @@ private fun SettingsPageSlot(visible: Boolean, forward: Boolean, label: String, 
         },
         label = label,
     ) {
-        Box(if (visible) Modifier else Modifier.takesNoTouch(), propagateMinConstraints = true) { content() }
+        Box(if (visible) Modifier else Modifier.touchedBeneath(), propagateMinConstraints = true) { content() }
     }
 }
 

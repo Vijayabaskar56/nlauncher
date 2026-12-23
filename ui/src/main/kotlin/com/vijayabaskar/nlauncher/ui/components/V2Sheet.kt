@@ -124,6 +124,9 @@ class V2SheetState {
     /** Current extra downward drag offset in pixels; for layout offsets and tests. */
     val dragPx: Float get() = pull.offsetPx
 
+    /** Whether the sheet is on its way out. A Back handler inside it gives way then, so Back reaches the page behind. */
+    val isClosing: Boolean get() = exit.closing
+
     /** Requests the sheet to play its exit and then call the sheet's dismiss callback. */
     fun requestClose() {
         exit.dismiss()

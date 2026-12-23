@@ -9,6 +9,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -71,6 +74,32 @@ class SettingsSaveTest {
         // Rows read "<action> · <where>"; several slots do nothing by default.
         rule.onAllNodesWithText("Do nothing", substring = true).onFirst().assertExists()
         rule.onNodeWithText("Lock the screen").assertDoesNotExist()
+    }
+
+    /** Taps outside the sheet. */
+    private fun tapOutside() = rule.onNode(
+        SemanticsMatcher("the scrim") { node -> node.config.getOrNull(SemanticsActions.OnClick)?.label == "Dismiss" },
+    ).performSemanticsAction(SemanticsActions.OnClick)
+
+    @Test
+    fun aGestureTappedWhileAnothersSheetLeavesOpensItsOwn() {
+        rule.setContent {
+            NLauncherTheme(lightTheme, surface = V2Surface.Page) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    GesturesSection(home = HomeSettings(tiles = emptyList()), onHomeChange = {}, showTitle = false)
+                }
+            }
+        }
+        rule.onNodeWithText("Swipe down").performClick()
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        tapOutside()
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+        rule.onNodeWithText("Double tap").performSemanticsAction(SemanticsActions.OnClick)
+        rule.mainClock.advanceTimeBy(2_000)
+
+        rule.onNodeWithText("Open launcher settings").assertExists()
+        rule.onAllNodesWithText("Double tap").assertCountEquals(2)
     }
 
     @Test

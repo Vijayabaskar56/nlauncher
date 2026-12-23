@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.os.UserHandle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -13,6 +14,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasImeAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -114,6 +117,11 @@ class ItemSheetsTest {
 
     private fun pressBack() = rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
 
+    /** Taps outside the sheet. */
+    private fun tapOutside() = rule.onNode(
+        SemanticsMatcher("the scrim") { node -> node.config.getOrNull(SemanticsActions.OnClick)?.label == "Dismiss" },
+    ).performSemanticsAction(SemanticsActions.OnClick)
+
     // The action list.
 
     @Test
@@ -210,6 +218,25 @@ class ItemSheetsTest {
         tap("Save")
         rule.waitForIdle()
         assertEquals(listOf("dismiss", "tags [maths, sums, half]"), events)
+    }
+
+    @Test
+    fun backWhileTheTagEditorsSheetLeavesGoesToThePageBehind() {
+        rule.setContent {
+            Themed {
+                BackHandler { events += "back" }
+                Panel(tags = listOf("maths"))
+            }
+        }
+        tap("Edit tags")
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        tapOutside()
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+        pressBack()
+        rule.mainClock.advanceTimeByFrame()
+        assertEquals(listOf("back"), events)
+        rule.onNodeWithText("Save").assertExists()
     }
 
     @Test

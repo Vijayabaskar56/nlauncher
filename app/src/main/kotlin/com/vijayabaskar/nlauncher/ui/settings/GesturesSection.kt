@@ -13,6 +13,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -174,16 +175,19 @@ internal fun GesturesSection(
     }
 
     choosingFor?.let { gesture ->
-        GestureActionSheet(
-            gesture = gesture,
-            selected = home.actionFor(gesture),
-            targetLabel = appChoices.labelOf(home.gestureTargets[gesture]),
-            choices = gestureActionChoices(sdkInt),
-            hasAccess = hasAccess,
-            onSelect = { action -> onHomeChange { current -> current.withGestureAction(gesture, action) } },
-            onChooseApp = { choosingAppFor = gesture },
-            onDismiss = { choosingFor = null },
-        )
+        // A sheet each: a row tapped while another's sheet is still leaving opens its own.
+        key(gesture) {
+            GestureActionSheet(
+                gesture = gesture,
+                selected = home.actionFor(gesture),
+                targetLabel = appChoices.labelOf(home.gestureTargets[gesture]),
+                choices = gestureActionChoices(sdkInt),
+                hasAccess = hasAccess,
+                onSelect = { action -> onHomeChange { current -> current.withGestureAction(gesture, action) } },
+                onChooseApp = { choosingAppFor = gesture },
+                onDismiss = { choosingFor = null },
+            )
+        }
     }
     choosingAppFor?.let { gesture ->
         GestureAppSheet(

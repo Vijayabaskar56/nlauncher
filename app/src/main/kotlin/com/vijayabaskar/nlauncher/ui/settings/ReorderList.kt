@@ -335,10 +335,7 @@ private fun ListRowSlot(state: RowListState, row: ListRow, content: @Composable 
 }
 
 /** A row on its way out is only a picture: no finger and no screen reader finds it. */
-internal fun Modifier.outOfReach(): Modifier = clearAndSetSemantics {}.takesNoTouch()
-
-/** Nothing inside hears a finger. */
-internal fun Modifier.takesNoTouch(): Modifier = pointerInput(Unit) {
+internal fun Modifier.outOfReach(): Modifier = clearAndSetSemantics {}.pointerInput(Unit) {
     awaitPointerEventScope {
         while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { change -> change.consume() }
     }
