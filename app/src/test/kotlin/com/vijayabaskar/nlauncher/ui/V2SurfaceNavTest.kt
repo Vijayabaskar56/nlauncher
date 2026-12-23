@@ -162,7 +162,7 @@ class V2SurfaceNavTest {
     }
 
     @Test
-    fun canceledBackSpringsBackToSearchAndRestoresFocusWhenSettled() {
+    fun canceledBackSpringsBackToSearchAndRestoresFocusAtOnce() {
         val (state, scope) = setStack()
         follow(scope, state, 0.45f)
         rule.mainClock.advanceTimeByFrame()
@@ -171,7 +171,7 @@ class V2SurfaceNavTest {
         rule.mainClock.advanceTimeBy(32)
         val mid = state.progress.value
         assertTrue("cancelled back springs toward Search from $mid", mid > 0.45f && mid < 1f)
-        assertFalse("focus returns only when the spring settles", state.focusReady)
+        assertTrue("typing carries on while the surface is still on its way back", state.focusReady)
         var peak = mid
         repeat(90) {
             rule.mainClock.advanceTimeByFrame()
@@ -230,7 +230,7 @@ class V2SurfaceNavTest {
     }
 
     @Test
-    fun openSpringsToSearchWithoutOvershootAndReadiesFocusOnceSettled() {
+    fun openSpringsToSearchWithoutOvershootAndTakesTypingAtOnce() {
         val (state, scope) = setStack()
         var peak = 0f
         rule.runOnIdle { scope.launch { state.open(animationsDisabled = false) } }
@@ -238,7 +238,7 @@ class V2SurfaceNavTest {
         val mid = state.progress.value
         assertTrue("open is under way, was $mid", mid > 0f && mid < 1f)
         assertTrue(state.searchComposed)
-        assertFalse("no focus mid-open", state.focusReady)
+        assertTrue("the field and keyboard never wait for the surface", state.focusReady)
         repeat(60) {
             rule.mainClock.advanceTimeByFrame()
             peak = maxOf(peak, state.progress.value)

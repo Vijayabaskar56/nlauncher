@@ -37,8 +37,8 @@ import kotlin.math.abs
  * stepping it never recomposes the surfaces.
  *
  * [searchComposed] keeps the Search layer alive while it is visible (during a drag and any
- * transition); [focusReady] gates the field's focus and keyboard request until a gesture's commit
- * has settled.
+ * transition). [focusReady] lets the field take the focus and raise the keyboard: from the moment
+ * Search is chosen, never while a finger is still deciding.
  */
 @Stable
 class V2SearchNavState(initialSearch: Boolean = false) {
@@ -122,16 +122,16 @@ class V2SearchNavState(initialSearch: Boolean = false) {
 
     /**
      * Opens Search from wherever it is on a no-bounce spring ([V2Motion.backdropSpring], which
-     * also ramps Home's blur), or at once when [animationsDisabled]; focus and the keyboard wait
-     * until it has settled.
+     * also ramps Home's blur), or at once when [animationsDisabled]. The field and the keyboard do not
+     * wait for it, so what is typed straight after the tap or swipe is not lost.
      */
     suspend fun open(animationsDisabled: Boolean) {
         reveal()
+        focusReady = true
         // Either side of 1: a swipe released past the end rubber-bands back down to it.
         if (abs(progress.value - 1f) > OpenSettledDistance) {
             if (animationsDisabled) snapTo(1f) else animateTo(1f, V2Motion.backdropSpring)
         }
-        focusReady = true
     }
 
     /**
@@ -164,14 +164,14 @@ class V2SearchNavState(initialSearch: Boolean = false) {
 
     /**
      * A cancelled predictive back gesture: takes the surface back to full Search from wherever the
-     * finger left it, with no bounce past it, and readies the field again once it settles; at once
-     * when [animationsDisabled].
+     * finger left it, with no bounce past it, or at once when [animationsDisabled]. The field is
+     * ready again straight away.
      */
     suspend fun resumeAfterBackCancel(animationsDisabled: Boolean) {
+        focusReady = true
         if (abs(progress.value - 1f) > OpenSettledDistance) {
             if (animationsDisabled) snapTo(1f) else animateTo(1f, V2Motion.dragSettleSpring)
         }
-        focusReady = true
     }
 }
 
