@@ -11,6 +11,8 @@ Read it before changing `sdk`, adding a sibling app or working on extensions.
 
 [docs/DESIGN.md](docs/DESIGN.md) says which component, size, colour and motion to use for each thing the UI
 repeats. Read it before changing any screen, and add what is missing to `:ui` instead of the screen.
+Before designing a new app, widget or screen, read [docs/DESIGN_THINKING.md](docs/DESIGN_THINKING.md): whether it
+should exist and which instrument it borrows. [docs/DOT_THEME.md](docs/DOT_THEME.md) holds the Dot theme's look.
 
 ## Gate
 
