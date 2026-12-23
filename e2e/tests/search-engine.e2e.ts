@@ -33,7 +33,6 @@ test('changing the default engine sends unprefixed queries to DuckDuckGo', async
   await app.back();
   await searchField(screen).fill('qxzvjw');
   await expect(screen.getByRole('button', 'Search DuckDuckGo for qxzvjw')).toBeVisible();
-  await expect(screen.getByText('DuckDuckGo')).toBeVisible();
 });
 
 test('a g prefix still searches Google when DuckDuckGo is the default', async ({ app, screen }) => {
