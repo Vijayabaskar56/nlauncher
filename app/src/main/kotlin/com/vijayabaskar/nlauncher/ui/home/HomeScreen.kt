@@ -4,10 +4,7 @@ import android.content.ComponentName
 import android.os.SystemClock
 import android.os.UserHandle
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,6 +20,7 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -115,7 +113,6 @@ import com.vijayabaskar.nlauncher.widgets.WidgetLog
 import com.vijayabaskar.nlauncher.widgets.describeCells
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -227,6 +224,8 @@ fun HomeScreen(
     val pagerState = rememberPagerState(
         initialPage = initialPage.coerceIn(0, pageCount - 1),
     ) { currentPageCount.value }
+    // Down to the last pixel: until the pager has settled it takes the next tap for itself.
+    val pageSettle = remember { V2Motion.settle(visibilityThreshold = 1f) }
     val folderBounds = remember { FolderCardBounds() }
     val edgeBandWidthPx = with(density) { HomeMetrics.edgeFlipBandWidth.toPx() }
     val edgeRearmDistancePx = with(density) { HomeMetrics.edgeFlipRearmDistance.toPx() }
@@ -246,14 +245,14 @@ fun HomeScreen(
     var tileMenuVisible by remember { mutableStateOf(false) }
     var menuVisible by remember { mutableStateOf(false) }
     var menuAnchor by remember { mutableStateOf<Offset?>(null) }
-    var renderedFolderId by remember { mutableStateOf<String?>(null) }
-    val folderMotion = rememberFolderMotionState()
+    // A folder that was pulled closed, while its card fades from where the finger left it.
+    var fadingFolderId by remember { mutableStateOf<String?>(null) }
     // Home's one blurred layer: the folder, the Home menu and the three-dot menu each cover it
     // by how open they are, and the page column blurs by the strongest of them.
     val homeBackdrop = rememberV2BackdropState()
     val editMotion = rememberEditMotionState()
     val tileBounds = remember { HashMap<HomeItemKey, Rect>() }
-    // Where each icon was when it was last tapped: what its folder or its app grows out of.
+    // Where each icon was when it was last tapped: what its app grows out of.
     val openedFrom = remember { HashMap<HomeItemKey, Rect>() }
     val rememberOpenedFrom: (HomeItemKey, Rect) -> Unit = remember { { key, icon -> openedFrom[key] = icon } }
     val currentOnLaunch by rememberUpdatedState(onLaunch)
@@ -306,21 +305,13 @@ fun HomeScreen(
     val folderDefaultLabel = stringResource(R.string.home_folder_default)
     val homeShortcuts = LocalHomeShortcuts.current
 
-    /** Takes the removed item out of the stored layout, once, unless Undo got there first. */
-    fun writeRemoval(removal: PendingUndo) {
-        if (removal.stage != PendingUndo.Stage.Leaving) return
-        removal.stage = PendingUndo.Stage.Written
-        currentOnHomeChange(removal::removedFrom)
-    }
-
     /**
-     * Closes the Undo window. The item may still be shrinking, so its removal is written first: a
-     * widget's id is freed only once Home no longer keeps the widget and Undo cannot bring it back.
+     * Closes the Undo window. The removal itself was written on the tap, so a widget's id is freed
+     * only once Home no longer keeps the widget and Undo cannot bring it back.
      */
     fun flushUndo() {
         val pending = pendingUndo ?: return
         pendingUndo = null
-        writeRemoval(pending)
         pending.widget?.let { widget -> currentOnDeleteWidget(widget.appWidgetId) }
     }
     val undoWindowMs by rememberUpdatedState(v2MessageWindowMs(hasAction = true))
@@ -342,17 +333,15 @@ fun HomeScreen(
             if (event == Lifecycle.Event.ON_STOP) {
                 resizing = false
                 widgetMenuVisible = false
+                // Frames stop with Home, so the rest of a fade would play when it comes back.
+                fadingFolderId = null
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    var folderCloseInstantly by remember { mutableStateOf(false) }
     var folderHiddenForDrag by remember { mutableStateOf(false) }
     val shownFolderId = openFolderId ?: dragState.folderDragId
-    val resetSeen = remember { intArrayOf(resets) }
-    val resetArrived = resetSeen[0] != resets
-    if (resetArrived) resetSeen[0] = resets
     val resetsState = rememberUpdatedState(resets)
     val followState = rememberUpdatedState(onSwipeUpFollow)
     val releaseState = rememberUpdatedState(onSwipeUpRelease)
@@ -375,7 +364,6 @@ fun HomeScreen(
     } else {
         null
     }
-    val closeFolderInstantly = folderCloseInstantly || (resetArrived && openFolderId == null)
     val resetHandled = remember { booleanArrayOf(false) }
     val currentResetToFirstPage by rememberUpdatedState(resetToFirstPage)
     val currentOnPageSettled by rememberUpdatedState(onPageSettled)
@@ -399,10 +387,6 @@ fun HomeScreen(
             }
             dragState.beginSettleHome(scope, animationsDisabled)
         } else if (currentOpenFolderId.value == folderId && !folderHiddenForDrag) {
-            // Let go while the card was on its way out: it comes back for its member.
-            scope.launch {
-                if (animationsDisabled) folderMotion.snapTo(1f) else folderMotion.animateTo(1f, V2Motion.folderOpenMs)
-            }
             dragState.beginSettleHome(scope, animationsDisabled)
         } else {
             if (dragState.page != dragState.sourcePage) requestPageScroll(dragState.sourcePage)
@@ -425,22 +409,11 @@ fun HomeScreen(
         held?.let(::settleHome)
     }
 
-    /** Every page change Home makes itself, at one pace; a swipe keeps the pager's own fling. */
-    suspend fun showPage(page: Int) {
-        val target = page.coerceIn(0, (pagerState.pageCount - 1).coerceAtLeast(0))
-        if (animationsDisabled) {
-            pagerState.scrollToPage(target)
-        } else {
-            pagerState.animateScrollToPage(
-                target,
-                animationSpec = tween(V2Motion.pageChangeMs, easing = V2Motion.pageChangeEasing),
-            )
-        }
-    }
-
+    // A page change Home makes itself settles like a swipe that was let go of.
     LaunchedEffect(pageScroll) {
         val request = pageScroll ?: return@LaunchedEffect
-        showPage(request.page)
+        val target = request.page.coerceIn(0, (pagerState.pageCount - 1).coerceAtLeast(0))
+        if (animationsDisabled) pagerState.scrollToPage(target) else pagerState.animateScrollToPage(target, animationSpec = pageSettle)
         dragState.edgeFlipEnded()
     }
 
@@ -478,50 +451,8 @@ fun HomeScreen(
 
     LaunchedEffect(openFolderId) {
         if (openFolderId != null) {
-            folderCloseInstantly = false
+            fadingFolderId = null
             folderHiddenForDrag = false
-        }
-    }
-
-    LaunchedEffect(openFolderId, animationsDisabled) {
-        if (openFolderId != null) {
-            if (renderedFolderId != openFolderId) {
-                renderedFolderId = openFolderId
-                folderMotion.snapTo(0f)
-            }
-            if (animationsDisabled) {
-                folderMotion.snapTo(1f)
-            } else {
-                folderMotion.animateTo(1f, V2Motion.folderOpenMs)
-            }
-        } else {
-            if (renderedFolderId != null) {
-                if (closeFolderInstantly || animationsDisabled) {
-                    folderMotion.snapTo(0f)
-                    if (dragState.folderDragId == null) renderedFolderId = null
-                } else if (dragState.folderDragId == null) {
-                    folderMotion.animateTo(0f, V2Motion.folderCloseMs)
-                    renderedFolderId = null
-                }
-                // A member drag-out animates the card closed in the dwell effect instead of
-                // vanishing it here; renderedFolderId clears when the drag ends.
-            }
-        }
-    }
-
-    LaunchedEffect(dragState.folderDragId) {
-        if (dragState.folderDragId == null && openFolderId == null && renderedFolderId != null) {
-            folderMotion.snapTo(0f)
-            renderedFolderId = null
-        }
-    }
-
-    // An app opened from the folder can cover Home before the card has closed, and frames stop with
-    // it. The rest of the close happens out of sight, or it would play when Home comes back.
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        if (openFolderId == null && renderedFolderId != null && dragState.folderDragId == null) {
-            renderedFolderId = null
-            scope.launch { folderMotion.snapTo(0f) }
         }
     }
 
@@ -582,12 +513,15 @@ fun HomeScreen(
         overflowOpen = false
         overflowAnchor = null
         flushUndo()
-        if (currentResetToFirstPage) {
-            folderCloseInstantly = true
-            requestPageScroll(0)
-        } else if (hadPendingPage) {
-            requestPageScroll(pending - 1)
+        fadingFolderId = null
+        val page = when {
+            currentResetToFirstPage -> 0
+            hadPendingPage -> pending - 1
+            else -> return@LaunchedEffect
         }
+        // A cut: a page on the move would take the next tap for itself.
+        pageScroll = null
+        pagerState.requestScrollToPage(page)
     }
 
     /** What the system lets the user do with [app]: uninstall it, only its updates, or neither. */
@@ -659,29 +593,23 @@ fun HomeScreen(
         val dissolved = pending.member?.folder?.let(::tileKey)?.takeUnless(latestHome::holds)
         if (dissolved != null && pending.restoredTo(latestHome).holds(dissolved)) {
             // The member comes back inside a closed folder: the folder is what is seen to return.
-            itemMotions.expect(dissolved, fromScale = NewFolderScale)
+            itemMotions.expect(dissolved)
         } else if (itemMotions.isLeaving(key) || !latestHome.shows(key)) {
             // A new built-in widget may have taken this one's id meanwhile: that one stays as it is.
-            itemMotions.expectBack(key)
-        }
-        if (pending.stage == PendingUndo.Stage.Leaving) {
-            pending.stage = PendingUndo.Stage.Undone
-            return
+            itemMotions.expect(key)
         }
         currentOnHomeChange(pending::restoredTo)
     }
 
-    /** Offers Undo for [removal] at once and takes [key] off Home, shrinking it first when [animate]. */
-    fun startRemoval(key: HomeItemKey, removal: PendingUndo, animate: Boolean) {
+    /** Takes [key] off Home at once and offers Undo: the pill is what says the item went. */
+    fun startRemoval(key: HomeItemKey, removal: PendingUndo) {
         pendingUndo = removal
-        itemMotions.leave(key, scope, animated = animate && !animationsDisabled) { writeRemoval(removal) }
+        itemMotions.leave(key, scope)
+        currentOnHomeChange(removal::removedFrom)
     }
 
-    /**
-     * Takes [key] off Home and offers Undo at once. From a badge or menu the item shrinks and fades
-     * first; dropped on the Remove target its lifted copy does that, so the write is made at once.
-     */
-    fun removeKey(key: HomeItemKey, animate: Boolean = true) {
+    /** Takes the tile or widget [key] off Home, with Undo. */
+    fun removeKey(key: HomeItemKey) {
         if (itemMotions.isLeaving(key)) return
         val before = latestHome
         if (!before.holds(key)) {
@@ -698,12 +626,12 @@ fun HomeScreen(
         )
         // Reconciling must not free the id while Undo can still bring the widget back.
         removal.widget?.let { placed -> widgetHost?.hold(placed.appWidgetId) }
-        startRemoval(key, removal, animate)
+        startRemoval(key, removal)
     }
 
     fun performBarAction(key: HomeItemKey, action: DragBarAction) {
         when (action) {
-            DragBarAction.Remove -> removeKey(key, animate = false)
+            DragBarAction.Remove -> removeKey(key)
             DragBarAction.AppInfo -> {
                 val appKey = key as? HomeItemKey.App ?: return
                 apps?.get(appKey.appId)?.let(onAppInfo)
@@ -746,8 +674,8 @@ fun HomeScreen(
         )
     }
 
-    /** Takes a member out of its folder and off Home, with the motion and the Undo every removal has. */
-    fun removeFromFolder(folderId: String, appId: String, animate: Boolean = true) {
+    /** Takes a member out of its folder and off Home, with the Undo every removal has. */
+    fun removeFromFolder(folderId: String, appId: String) {
         val key = HomeItemKey.App(appId)
         if (itemMotions.isLeaving(key)) return
         val folder = latestHome.tiles.orEmpty().firstOrNull { tile -> tile.folder?.id == folderId }
@@ -763,7 +691,7 @@ fun HomeScreen(
             sequence = ++undoSequence[0],
             member = RemovedMember(folder, appId),
         )
-        startRemoval(key, removal, animate)
+        startRemoval(key, removal)
     }
 
     fun actionsForFolderMember(folderId: String, key: HomeItemKey): HomeTileActions {
@@ -822,11 +750,11 @@ fun HomeScreen(
             }
     }
 
-    /** Writes an accepted drop. A folder it makes is announced first, so it can pop up over its plate. */
+    /** Writes an accepted drop. A folder it makes is announced first, so it can fade in over its plate. */
     fun commitDrop(dropped: DragReplica, target: DropTarget, joins: HomeItemKey?) {
         val newFolderId = UUID.randomUUID().toString()
         if (joins is HomeItemKey.App) {
-            itemMotions.expect(HomeItemKey.Folder(newFolderId), fromScale = NewFolderScale)
+            itemMotions.expect(HomeItemKey.Folder(newFolderId))
         }
         onHomeChange { current -> homeAfterDrop(current, dropped.key, dropped.fromFolderId, target, newFolderId, ::isDrawn) }
     }
@@ -834,7 +762,7 @@ fun HomeScreen(
     fun performDropBarAction(dropped: DragReplica, action: DragBarAction) {
         val appId = (dropped.key as? HomeItemKey.App)?.appId
         if (action == DragBarAction.Remove && dropped.fromFolderId != null && appId != null) {
-            removeFromFolder(dropped.fromFolderId, appId, animate = false)
+            removeFromFolder(dropped.fromFolderId, appId)
         } else {
             performBarAction(dropped.key, action)
         }
@@ -927,10 +855,9 @@ fun HomeScreen(
         } else {
             val before = latestHome
             val landed: suspend () -> Unit = { snapshotFlow { latestHome }.first { now -> now != before } }
-            val pageMoving = dragState.pageMoving
             dragState.finishDrop { dropped, target ->
                 val landedOnPending = hadPendingPage && target is DropTarget.Cell && target.page == pending
-                val outcome = if (pageMoving) DropOutcome.PutBack else judgeDrop(dropped, target)
+                val outcome = judgeDrop(dropped, target)
                 if (outcome is DropOutcome.Accepted) commitDrop(dropped, target, outcome.joins)
                 if (target is DropTarget.Bar) performDropBarAction(dropped, target.action)
                 if (landedOnPending && outcome is DropOutcome.Accepted) {
@@ -1006,16 +933,8 @@ fun HomeScreen(
             val now = SystemClock.uptimeMillis()
             if (outsideSinceMs < 0L) outsideSinceMs = now
             if (now - outsideSinceMs >= V2Motion.folderDragOutMs.toLong()) {
-                if (animationsDisabled) {
-                    folderCloseInstantly = true
-                    folderHiddenForDrag = true
-                    onOpenFolder(null)
-                } else {
-                    folderCloseInstantly = false
-                    folderMotion.animateTo(0f, V2Motion.folderCloseMs)
-                    folderHiddenForDrag = true
-                    onOpenFolder(null)
-                }
+                folderHiddenForDrag = true
+                onOpenFolder(null)
                 // The page under the card takes drops from now on, even if the finger stays still.
                 dragState.refreshTarget()
                 break
@@ -1159,12 +1078,6 @@ fun HomeScreen(
                 )
             }
 
-            AnimatedVisibility(
-                visible = true,
-                enter = EnterTransition.None,
-                exit = ExitTransition.None,
-                modifier = Modifier.fillMaxSize(),
-            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -1200,6 +1113,7 @@ fun HomeScreen(
                         // One neighbour stays composed so a swipe's destination is ready before its
                         // animation starts; a drag keeps its source page through a pin instead.
                         beyondViewportPageCount = 1,
+                        flingBehavior = PagerDefaults.flingBehavior(pagerState, snapAnimationSpec = pageSettle),
                         userScrollEnabled = HomeGestureArbiter.pageSwipeAllowed(interaction()),
                     ) { page ->
                         val tileHandlers = HomeTileGestureHandlers(
@@ -1445,12 +1359,11 @@ fun HomeScreen(
                         }
                     }
                 }
-            }
 
             CompositionLocalProvider(LocalV2Backdrop provides homeBackdrop) {
-                // Fall back to openFolderId until the open effect records renderedFolderId, so the
-                // first composition that sees an open folder already has its contents and cannot close it.
-                val folderRenderId = renderedFolderId ?: openFolderId
+                // Closed, a card is gone at once, but for one that was pulled away and still fades, and
+                // one a member was dragged out of: it stays, unseen, to keep the drag's pointer alive.
+                val folderRenderId = openFolderId ?: dragState.folderDragId ?: fadingFolderId
                 val folderFound = folderRenderId?.let { id ->
                     home.tiles.orEmpty().firstNotNullOfOrNull { tile -> tile.folder?.takeIf { it.id == id } }
                 }
@@ -1460,24 +1373,32 @@ fun HomeScreen(
                     apps != null && folderMembers.isEmpty() -> null
                     else -> folderFound
                 }
-                LaunchedEffect(renderedFolder, renderedFolderId, openFolderId) {
-                    if (openFolderId != null && folderRenderId == openFolderId && renderedFolder == null) {
-                        onOpenFolder(null)
-                    }
+                LaunchedEffect(renderedFolder, openFolderId) {
+                    if (openFolderId != null && renderedFolder == null) onOpenFolder(null)
                 }
                 if (renderedFolder != null) {
-                    val hiddenForDrag = openFolderId == null && folderHiddenForDrag
-                    val covered = { if (hiddenForDrag) 0f else folderMotion.fraction }
-                    V2BackdropCover(covered)
+                    val isOpen = openFolderId != null
+                    val hiddenForDrag = !isOpen && dragState.folderDragId != null
+                    val fading = !isOpen && !hiddenForDrag
+                    val presence = remember(renderedFolder.id) { Animatable(if (animationsDisabled) 1f else 0f) }
+                    LaunchedEffect(presence, fading, animationsDisabled) {
+                        val target = if (fading) 0f else 1f
+                        if (animationsDisabled) presence.snapTo(target) else presence.animateTo(target, V2Motion.fast())
+                        if (fading) fadingFolderId = null
+                    }
+                    val shownAlpha = { if (hiddenForDrag) 0f else presence.value }
+                    // The blur does not fade: a new radius every frame is the costliest thing here.
+                    if (isOpen) V2BackdropCover { 1f }
                     V2Scrim(
                         modifier = Modifier.bleedIntoSystemBars(),
-                        onDismiss = if (openFolderId != null) ({ onOpenFolder(null) }) else null,
-                        alpha = covered,
+                        onDismiss = if (isOpen) ({ onOpenFolder(null) }) else null,
+                        alpha = shownAlpha,
                     )
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .graphicsLayer { alpha = if (hiddenForDrag) 0f else 1f },
+                            .then(if (fading) Modifier.drawnOnly() else Modifier)
+                            .graphicsLayer { alpha = shownAlpha() },
                     ) {
                         FolderCard(
                             folder = renderedFolder,
@@ -1489,7 +1410,7 @@ fun HomeScreen(
                             metrics = metrics,
                             showLabels = showLabels,
                             onLaunch = { app ->
-                                // The card still shows while it closes; a second tap opens nothing more.
+                                // Two taps can land in one frame; the second opens nothing more.
                                 if (currentOpenFolderId.value != null) {
                                     onOpenFolder(null)
                                     launchApp(app)
@@ -1513,11 +1434,13 @@ fun HomeScreen(
                             itemMotions = itemMotions,
                             onCardBounds = { bounds -> folderBounds.value = bounds },
                             memberActionsFor = { _, key -> actionsForFolderMember(renderedFolder.id, key) },
-                            closing = openFolderId == null,
-                            motionProgress = { folderMotion.fraction },
-                            originBounds = HomeItemKey.Folder(renderedFolder.id).let { key -> openedFrom[key] ?: tileBounds[key] },
+                            open = isOpen,
                             backEnabled = backEnabled,
                             onDismiss = { onOpenFolder(null) },
+                            onPulledClosed = {
+                                fadingFolderId = renderedFolder.id
+                                onOpenFolder(null)
+                            },
                         )
                         if (hiddenForDrag) {
                             // The card stays composed to keep a drag-out pointer alive; this layer
@@ -1675,14 +1598,9 @@ fun HomeScreen(
                         },
                         onRemoveEmptyPage = {
                             menuVisible = false
-                            scope.launch {
-                                try {
-                                    // Off the page first, so it does not vanish from under the finger.
-                                    showPage(currentMenuPage - 1)
-                                } finally {
-                                    currentOnHomeChange { current -> HomeGrid.removingEmptyPage(current, currentMenuPage) }
-                                }
-                            }
+                            pageScroll = null
+                            pagerState.requestScrollToPage(currentMenuPage - 1)
+                            onHomeChange { current -> HomeGrid.removingEmptyPage(current, currentMenuPage) }
                         },
                         onOpenSettings = {
                             menuVisible = false

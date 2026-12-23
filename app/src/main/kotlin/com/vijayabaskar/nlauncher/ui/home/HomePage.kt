@@ -1,12 +1,5 @@
 package com.vijayabaskar.nlauncher.ui.home
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,7 +32,6 @@ import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
-import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.rememberV2LiftState
 import com.vijayabaskar.nlauncher.ui.home.builtin.LocalWidgetLanding
@@ -243,32 +235,16 @@ internal fun HomePage(
                                 widgetGestureHandlers.onHeld(held)
                             },
                         )
-                        val enter = if (animationsDisabled) {
-                            EnterTransition.None
-                        } else {
-                            fadeIn(tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing)) +
-                                scaleIn(
-                                    initialScale = 0.8f,
-                                    animationSpec = tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing),
-                                )
-                        }
-                        val exit = if (animationsDisabled) {
-                            ExitTransition.None
-                        } else {
-                            fadeOut(tween(V2Motion.pressDurationMs, easing = V2Motion.EaseOut))
-                        }
-                        AnimatedVisibility(
+                        EditChromeVisibility(
                             visible = editing && selectedKey == widgetKey && !heldWidget,
-                            enter = enter,
-                            exit = exit,
+                            animationsDisabled = animationsDisabled,
                             modifier = Modifier.matchParentSize(),
                         ) {
                             V2SelectedTileFrame(Modifier.matchParentSize())
                         }
-                        AnimatedVisibility(
+                        EditChromeVisibility(
                             visible = editing && selectedKey != widgetKey && !heldWidget,
-                            enter = enter,
-                            exit = exit,
+                            animationsDisabled = animationsDisabled,
                             modifier = Modifier.matchParentSize(),
                         ) {
                             EditWidgetFrame(Modifier.matchParentSize())
@@ -277,10 +253,9 @@ internal fun HomePage(
                             width = metrics.widgetWidth(widget.spanX).dp,
                             height = metrics.widgetHeight(widget.spanY).dp,
                         )
-                        AnimatedVisibility(
+                        EditChromeVisibility(
                             visible = editing && !heldWidget,
-                            enter = enter,
-                            exit = exit,
+                            animationsDisabled = animationsDisabled,
                             modifier = Modifier
                                 .align(Alignment.TopStart)
                                 .offset(x = badge.offset, y = badge.offset),

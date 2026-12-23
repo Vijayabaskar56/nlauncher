@@ -1,16 +1,6 @@
 package com.vijayabaskar.nlauncher.ui.home
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,7 +38,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -73,9 +62,7 @@ import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.settings.TileKind
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
-import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
-import com.vijayabaskar.nlauncher.theme.glass
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2FocusRing
 import com.vijayabaskar.nlauncher.ui.components.V2GlassCard
@@ -92,11 +79,12 @@ private const val FOLDER_COLUMNS = 4
 /**
  * The open folder card: a glass card anchored near the bottom, at most 380 dp wide and scrolling
  * past 60% of the height. It holds the serif title, which its pencil renames, the app count and a
- * four-column grid of the folder's installed apps. It grows out of [originBounds], the folder's icon.
+ * four-column grid of the folder's installed apps.
  *
- * With [onDismiss], a close button sits in the header and a pull down started anywhere on the
- * card (its grid hands over once scrolled to the top) follows the finger and closes the folder.
- * A name being typed is kept however the card goes away, as soon as it is [closing].
+ * With [onDismiss], a close button sits in the header. A pull down started anywhere on the card (its
+ * grid hands over once scrolled to the top) follows the finger, and past its distance calls
+ * [onPulledClosed] and leaves the card where the finger let go. A name being typed is kept however
+ * the card goes away, as soon as it is no longer [open].
  */
 @Composable
 internal fun FolderCard(
@@ -120,11 +108,10 @@ internal fun FolderCard(
     memberActionsFor: (HomeTile, HomeItemKey) -> HomeTileActions = { _, _ -> HomeTileActions() },
     modifier: Modifier = Modifier,
     onOpenFrom: (HomeItemKey, Rect) -> Unit = { _, _ -> },
-    closing: Boolean = false,
-    motionProgress: () -> Float = { 1f },
-    originBounds: Rect? = null,
+    open: Boolean = true,
     backEnabled: Boolean = true,
     onDismiss: (() -> Unit)? = null,
+    onPulledClosed: () -> Unit = {},
 ) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
@@ -152,8 +139,9 @@ internal fun FolderCard(
 
     // Only Done and Back may clear a name: an empty field on the way out is more likely a name half retyped.
     val keepName by rememberUpdatedState { if (draft.isNotBlank()) commitRename() else isEditing = false }
-    LaunchedEffect(closing) {
-        if (closing) keepName()
+    LaunchedEffect(open) {
+        // Opened again before a pull had faded it: the card comes back to its place.
+        if (open) pull.settle(scope, animationsDisabled) else keepName()
     }
     DisposableEffect(folder.id) {
         onDispose {
@@ -175,7 +163,6 @@ internal fun FolderCard(
     )
 
     val members = visibleFolderMembers(folder, apps, hiddenApps)
-    val cardBounds = remember { CardBoundsHolder() }
     BoxWithConstraints(modifier = modifier.fillMaxSize().imePadding()) {
         val cardWidth = minOf(HomeMetrics.folderCardWidth, maxWidth - V2Spacing.pageMargin * 2)
         val cardMaxHeight = maxHeight * HomeMetrics.folderMaxHeightFraction
@@ -187,23 +174,11 @@ internal fun FolderCard(
         ) {
             Box(
                 modifier = Modifier
-                    .onGloballyPositioned { coordinates ->
-                        val bounds = coordinates.boundsInWindow()
-                        cardBounds.value = bounds
-                        onCardBounds(bounds)
-                    }
+                    .onGloballyPositioned { coordinates -> onCardBounds(coordinates.boundsInWindow()) }
                     .onSizeChanged { size -> pull.extentPx = size.height.toFloat() }
                     .then(
                         if (onDismiss != null) {
-                            Modifier.v2PullToDismiss(
-                                state = pull,
-                                enabled = !isEditing,
-                                onDismiss = {
-                                    // The card flies back to its tile; the pull returns with it.
-                                    pull.settle(scope, animationsDisabled)
-                                    onDismiss()
-                                },
-                            )
+                            Modifier.v2PullToDismiss(state = pull, enabled = open && !isEditing, onDismiss = onPulledClosed)
                         } else {
                             Modifier
                         },
@@ -212,15 +187,7 @@ internal fun FolderCard(
             V2GlassCard(
                 modifier = Modifier
                     .testTag("folder_card")
-                    .graphicsLayer {
-                        val transform = folderCardTransform(originBounds, cardBounds.value, motionProgress())
-                        transformOrigin = TransformOrigin(0f, 0f)
-                        scaleX = transform.scale
-                        scaleY = transform.scale
-                        translationX = transform.translationX
-                        translationY = transform.translationY + pull.offsetPx
-                        alpha = transform.alpha
-                    }
+                    .graphicsLayer { translationY = pull.offsetPx }
                     .width(cardWidth)
                     .heightIn(max = cardMaxHeight),
                 shape = LauncherTheme.shapes.widget,
@@ -233,102 +200,83 @@ internal fun FolderCard(
                 ),
             ) {
                 Column(
-                    modifier = Modifier
-                        .graphicsLayer { alpha = folderContentAlpha(motionProgress()) }
-                        .verticalScroll(rememberScrollState()),
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(HomeMetrics.folderGap),
                 ) {
-                    AnimatedContent(
-                        targetState = isEditing,
-                        modifier = Modifier.fillMaxWidth(),
-                        transitionSpec = {
-                            if (animationsDisabled) {
-                                EnterTransition.None togetherWith ExitTransition.None
-                            } else {
-                                ((fadeIn(tween(V2Motion.listEnterMs, easing = V2Motion.EaseOut)) +
-                                    slideInVertically(V2Motion.contentSlideSpring) { height -> height / 16 }) togetherWith
-                                    (fadeOut(tween(V2Motion.scrimExitMs, easing = V2Motion.EaseOut)) +
-                                        slideOutVertically(V2Motion.contentSlideSpring) { height -> -height / 16 }))
-                                    .using(SizeTransform(clip = false))
-                            }
-                        },
-                        label = "folderRename",
-                    ) { editing ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().heightIn(min = HomeMetrics.folderTitleMinHeight),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(HomeMetrics.folderHeadGap),
-                        ) {
-                            if (editing) {
-                                BasicTextField(
-                                    value = draft,
-                                    onValueChange = { value -> draft = value },
-                                    singleLine = true,
-                                    textStyle = typography.folderTitle.copy(color = colors.text),
-                                    cursorBrush = SolidColor(colors.text),
-                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                                    keyboardActions = KeyboardActions(onDone = { commitRename() }),
-                                    decorationBox = { innerTextField ->
-                                        Box(contentAlignment = Alignment.CenterStart) {
-                                            if (draft.isEmpty()) {
-                                                Text(
-                                                    text = renameLabel,
-                                                    style = typography.folderTitle,
-                                                    color = colors.text2,
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                            }
-                                            innerTextField()
+                    Row(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = HomeMetrics.folderTitleMinHeight),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(HomeMetrics.folderHeadGap),
+                    ) {
+                        if (isEditing) {
+                            BasicTextField(
+                                value = draft,
+                                onValueChange = { value -> draft = value },
+                                singleLine = true,
+                                textStyle = typography.folderTitle.copy(color = colors.text),
+                                cursorBrush = SolidColor(colors.text),
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                keyboardActions = KeyboardActions(onDone = { commitRename() }),
+                                decorationBox = { innerTextField ->
+                                    Box(contentAlignment = Alignment.CenterStart) {
+                                        if (draft.isEmpty()) {
+                                            Text(
+                                                text = renameLabel,
+                                                style = typography.folderTitle,
+                                                color = colors.text2,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
                                         }
-                                    },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .focusRequester(focusRequester)
-                                        .semantics { contentDescription = renameLabel },
-                                )
-                                Spacer(modifier = Modifier.width(HomeMetrics.folderChipGap))
-                                V2ActionButton(label = doneLabel, onClick = ::commitRename, compact = true)
-                            } else {
-                                val title = folder.title?.takeIf { it.isNotBlank() } ?: folderDefault
-                                val startEditing = {
-                                    draft = folder.title.orEmpty()
-                                    isEditing = true
-                                }
-                                Row(
-                                    modifier = Modifier
-                                        .heightIn(min = V2Spacing.touchTarget)
-                                        .v2PressScale()
-                                        .clickable(
-                                            interactionSource = null,
-                                            indication = V2FocusRing(LauncherTheme.shapes.chip),
-                                            role = Role.Button,
-                                            onClickLabel = renameLabel,
-                                            onClick = startEditing,
-                                        ),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(HomeMetrics.folderHeadGap),
-                                ) {
-                                    Text(
-                                        text = title,
-                                        style = typography.folderTitle,
-                                        color = colors.text,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f, fill = false),
-                                    )
-                                    V2Icon(V2Glyphs.Edit, V2Spacing.markSize, colors.text2)
-                                }
-                                Spacer(Modifier.weight(1f))
+                                        innerTextField()
+                                    }
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .focusRequester(focusRequester)
+                                    .semantics { contentDescription = renameLabel },
+                            )
+                            Spacer(modifier = Modifier.width(HomeMetrics.folderChipGap))
+                            V2ActionButton(label = doneLabel, onClick = ::commitRename, compact = true)
+                        } else {
+                            val title = folder.title?.takeIf { it.isNotBlank() } ?: folderDefault
+                            val startEditing = {
+                                draft = folder.title.orEmpty()
+                                isEditing = true
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .heightIn(min = V2Spacing.touchTarget)
+                                    .v2PressScale()
+                                    .clickable(
+                                        interactionSource = null,
+                                        indication = V2FocusRing(LauncherTheme.shapes.chip),
+                                        role = Role.Button,
+                                        onClickLabel = renameLabel,
+                                        onClick = startEditing,
+                                    ),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(HomeMetrics.folderHeadGap),
+                            ) {
                                 Text(
-                                    text = pluralStringResource(R.plurals.home_folder_count, members.size, members.size),
-                                    style = typography.section,
-                                    color = colors.text2,
+                                    text = title,
+                                    style = typography.folderTitle,
+                                    color = colors.text,
                                     maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false),
                                 )
-                                if (onDismiss != null) {
-                                    V2IconButton(V2Glyphs.Close, closeLabel, onDismiss, glyphSize = V2Spacing.markSize)
-                                }
+                                V2Icon(V2Glyphs.Edit, V2Spacing.markSize, colors.text2)
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                text = pluralStringResource(R.plurals.home_folder_count, members.size, members.size),
+                                style = typography.section,
+                                color = colors.text2,
+                                maxLines = 1,
+                            )
+                            if (onDismiss != null) {
+                                V2IconButton(V2Glyphs.Close, closeLabel, onDismiss, glyphSize = V2Spacing.markSize)
                             }
                         }
                     }
@@ -367,11 +315,6 @@ internal fun FolderCard(
             }
         }
     }
-}
-
-/** State, so that the card's layer, drawn first, takes its place once the card has been laid out. */
-private class CardBoundsHolder {
-    var value: Rect? by mutableStateOf(null)
 }
 
 @Composable

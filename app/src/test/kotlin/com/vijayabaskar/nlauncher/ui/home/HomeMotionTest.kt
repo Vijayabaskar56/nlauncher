@@ -252,6 +252,40 @@ class HomeMotionTest {
         assertEquals("cancelled settle must not overwrite the new drag", halfway.x, dragState.replicaCenter.x, 0.01f)
     }
 
+    /** Drags right for 80 ms at 1000 px/s, lets go [restMs] later and returns how far the item settled in 32 ms. */
+    private fun settledAfterADrag(scope: () -> CoroutineScope, restMs: Long): Float {
+        dragState.start(replicaAt(Offset(100f, 100f)), Offset(100f, 100f), page = 0, sourceCell = GridCell(0, 0))
+        repeat(11) { i -> dragState.move(Offset(100f + i * 8f, 100f), 2, false, nowMs = 1_000L + i * 8L) }
+        dragState.finishDrop(nowMs = 1_080L + restMs) { _, _ -> dragState.beginSettle(Offset(380f, 100f), scope()) }
+        Snapshot.sendApplyNotifications()
+        frame()
+        val from = dragState.replicaCenter.x
+        step(32)
+        val travelled = dragState.replicaCenter.x - from
+        repeat(30) {
+            frame()
+            if (dragState.replica != null) assertTrue("never past its place", dragState.replicaCenter.x <= 380.5f)
+        }
+        return travelled
+    }
+
+    @Test
+    fun aDropCarriesOnAtTheFingersSpeedUnlessTheFingerRested() {
+        val scope = showDragOverlay()
+        val thrown = settledAfterADrag(scope, restMs = 8L)
+        val rested = settledAfterADrag(scope, restMs = 200L)
+        assertTrue("let go moving it travels further: $thrown against $rested", thrown > rested + 5f)
+    }
+
+    @Test
+    fun aSettleTakesOnlyTheSpeedAlongItsWayAndNeverTooMuch() {
+        assertEquals(5f, settleSpeed(Offset(200f, 0f), Offset(1000f, 700f)), 0.001f)
+        assertEquals("away from its place", -5f, settleSpeed(Offset(200f, 0f), Offset(-1000f, 0f)), 0.001f)
+        assertEquals("capped, so it cannot overshoot", 38f, settleSpeed(Offset(10f, 0f), Offset(9000f, 0f)), 0.001f)
+        assertEquals("let go on its place", 0f, settleSpeed(Offset.Zero, Offset(9000f, 0f)), 0f)
+        assertEquals(0f, settleSpeed(Offset(200f, 0f), Offset(Float.NaN, 0f)), 0f)
+    }
+
     @Test
     fun binHoverAndDropShrinksAndFadesTheReplicaIntoIt() {
         val scope = showDragOverlay()
@@ -293,36 +327,6 @@ class HomeMotionTest {
         assertFalse(dragState.vanishing)
         assertNull(dragState.replica)
         rule.onNodeWithTag("home_drag_replica", useUnmergedTree = true).assertDoesNotExist()
-    }
-
-    @Test
-    fun aFolderCardStartsAsWideAsItsIconAndCentredOnIt() {
-        val icon = Rect(10f, 20f, 70f, 80f)
-        val card = Rect(16f, 400f, 396f, 800f)
-
-        val closed = folderCardTransform(icon, card, 0f)
-        assertEquals(icon.width, card.width * closed.scale, 0.01f)
-        assertEquals(icon.center.x, card.left + closed.translationX + card.width * closed.scale / 2f, 0.01f)
-        assertEquals(icon.center.y, card.top + closed.translationY + card.height * closed.scale / 2f, 0.01f)
-
-        val half = folderCardTransform(icon, card, 0.5f)
-        assertTrue(half.scale > closed.scale && half.scale < 1f)
-        assertTrue(half.translationX > closed.translationX && half.translationX < 0f)
-
-        val open = folderCardTransform(icon, card, 1f)
-        assertEquals(1f, open.scale, 0.0001f)
-        assertEquals(0f, open.translationX, 0.0001f)
-        assertEquals(0f, open.translationY, 0.0001f)
-        assertEquals(1f, open.alpha, 0.0001f)
-    }
-
-    @Test
-    fun aFoldersContentIsAllThereBeforeItsCardStopsGrowing() {
-        fun shownAfter(ms: Int) = folderContentAlpha(V2Motion.folderEasing.transform(ms / V2Motion.folderOpenMs.toFloat()))
-        assertEquals(0f, shownAfter(0), 0f)
-        assertTrue("fading in", shownAfter(20) in 0.1f..0.9f)
-        assertEquals(1f, shownAfter(V2Motion.menuFadeInMs), 0.001f)
-        assertEquals(1f, folderContentAlpha(1f), 0f)
     }
 
     private fun showHome(
@@ -382,7 +386,7 @@ class HomeMotionTest {
     )
 
     @Test
-    fun folderOpensFromClosedReversesMidOpenAndClosesFasterThanItOpens() {
+    fun aFolderClosedWhileItFadesInIsGoneAndOpensAgain() {
         val open = mutableStateOf<String?>(null)
         rule.mainClock.autoAdvance = false
         showHome(home = ::folderHome, openFolder = { open.value })
@@ -395,29 +399,15 @@ class HomeMotionTest {
         step(48)
         rule.onNodeWithTag("folder_card", useUnmergedTree = true).assertExists()
 
-        // Back mid-open starts closing from the current progress, still on screen at first.
         open.value = null
         Snapshot.sendApplyNotifications()
         frame()
-        step(48)
-        rule.onNodeWithTag("folder_card", useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag("folder_card", useUnmergedTree = true).assertDoesNotExist()
 
-        // Reopen mid-close keeps the same card and finishes opening.
         open.value = "f"
         Snapshot.sendApplyNotifications()
         frame()
-        step(400)
         rule.onNodeWithTag("folder_card", useUnmergedTree = true).assertExists()
-
-        // Close takes ~180 ms: still present at 120 ms, gone after the close finishes.
-        open.value = null
-        Snapshot.sendApplyNotifications()
-        frame()
-        step(120)
-        rule.onNodeWithTag("folder_card", useUnmergedTree = true).assertExists()
-        step(120)
-        frame()
-        rule.onNodeWithTag("folder_card", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

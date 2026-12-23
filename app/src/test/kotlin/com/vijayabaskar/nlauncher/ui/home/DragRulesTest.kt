@@ -196,6 +196,14 @@ class DragRulesTest {
     }
 
     @Test
+    fun `an item held over a side margin takes the column beside it`() {
+        val inset = heldLayout.copy(pageLeft = 24f)
+        assertEquals(DropTarget.Cell(1, 3, 2), held(center = 470f to 270f, layout = inset))
+        assertEquals(DropTarget.Cell(1, 0, 2), held(center = 4f to 270f, layout = inset))
+        assertEquals("not above or below the page", DropTarget.None, held(center = 470f to -20f, layout = inset))
+    }
+
+    @Test
     fun `the finger picks a bar action even when the item hangs below it`() {
         assertEquals(DropTarget.Bar(DragBarAction.Remove), held(center = 60f to 160f, finger = 50f to 20f))
         // The item under the bar without the finger on it is still over the page.

@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -49,7 +48,6 @@ class WidgetLandingTest {
     private var previousScale = 1f
     private val landing = WidgetLanding()
     private var widgets by mutableStateOf(listOf(widget(1)))
-    private var settledPage by mutableIntStateOf(0)
     private var isHomeShown by mutableStateOf(true)
     private val shownPages = mutableListOf<Int>()
     private val haptics = mutableListOf<HapticFeedbackType>()
@@ -82,7 +80,7 @@ class WidgetLandingTest {
             ) {
                 Column(Modifier.fillMaxSize().background(Color.Black)) {
                     if (isHomeShown) {
-                        WidgetLandingEffect(landing, widgets, settledPage = { settledPage }, onShowPage = { page -> shownPages += page })
+                        WidgetLandingEffect(landing, widgets, settledPage = { 0 }, onShowPage = { page -> shownPages += page })
                         widgets.forEach { placed ->
                             Box(Modifier.size(100.dp).testTag("widget${placed.appWidgetId}")) {
                                 Box(Modifier.fillMaxSize().widgetLanding(landing, placed.appWidgetId).background(Color.White))
@@ -129,27 +127,17 @@ class WidgetLandingTest {
     }
 
     @Test
-    fun onAnotherPageItWaitsHiddenForHomeToGetThere() {
+    fun onAnotherPageItComesInWhileHomeStillTurnsThere() {
         setHome()
         landing.expect(widgets)
         change { widgets = widgets + widget(2, page = 3) }
-        rule.mainClock.advanceTimeBy(400)
-        assertEquals(listOf(3), shownPages)
-        assertEquals("hidden until the page shows", 0f, opacity(2), 0.01f)
-        assertEquals(emptyList<HapticFeedbackType>(), haptics)
-        change { settledPage = 3 }
+        assertEquals("Home is asked for its page", listOf(3), shownPages)
+        assertEquals("and it is felt at once", listOf(HapticFeedbackType.Confirm), haptics)
+        rule.mainClock.advanceTimeBy(60)
+        assertTrue("it does not wait for the page: ${opacity(2)}", opacity(2) > 0.05f)
         rule.mainClock.advanceTimeBy(300)
-        assertEquals(1f, opacity(2), 0.01f)
-        assertEquals(1, haptics.size)
-    }
-
-    @Test
-    fun aPageThatNeverSettlesDoesNotKeepItHidden() {
-        setHome()
-        landing.expect(widgets)
-        change { widgets = widgets + widget(2, page = 3) }
-        rule.mainClock.advanceTimeBy(1_500)
-        assertEquals(1f, opacity(2), 0.01f)
+        assertEquals("the page never settled", 1f, opacity(2), 0.01f)
+        assertNull(landing.arrival)
     }
 
     @Test
