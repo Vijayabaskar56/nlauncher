@@ -22,6 +22,8 @@ import com.vijayabaskar.nlauncher.ui.touchedBeneath
 import com.vijayabaskar.nlauncher.ui.settings.ProfilesUi
 import android.os.Bundle
 import android.os.PowerManager
+import android.view.View
+import android.view.ViewGroup
 import android.widget.Toast
 import androidx.annotation.StringRes
 import androidx.activity.ComponentActivity
@@ -62,6 +64,8 @@ import com.vijayabaskar.nlauncher.ui.SearchFilterActions
 import com.vijayabaskar.nlauncher.ui.profileTabs
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.roundToIntRect
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import kotlinx.coroutines.CoroutineStart
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -164,6 +168,9 @@ class LauncherActivity : ComponentActivity() {
 
     /** Takes Search off the screen in the same call; see [V2SearchNavState.cutToHome]. */
     private var cutToHome: (() -> Unit)? = null
+
+    /** Whether the keyboard was up when something else came to the front; see [forgetKeyboardBack]. */
+    private var leftWithKeyboardUp = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -517,6 +524,35 @@ class LauncherActivity : ComponentActivity() {
         viewModel.closeSettings()
         backupController.cancelPending()
         viewModel.onHomePressed(wasShowingHome, homeButtonOnHome)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        val insets = ViewCompat.getRootWindowInsets(window.decorView)
+        leftWithKeyboardUp = insets?.isVisible(WindowInsetsCompat.Type.ime()) == true
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus || !leftWithKeyboardUp) return
+        leftWithKeyboardUp = false
+        // Search is still open after a permission prompt, say, and so is its keyboard; a launch closed both.
+        if (viewModel.surface == Surface.Home) window.decorView.post(::forgetKeyboardBack)
+    }
+
+    /**
+     * Takes Back from a keyboard that is gone. One left open by a launch closes while the opened app
+     * has it, and tells that app, not this one, that it no longer wants Back; the next Back swipe here
+     * would then do nothing. Android drops what the keyboard asked for once the focused view leaves the
+     * window, so this gives the focus to an empty view and removes it.
+     */
+    private fun forgetKeyboardBack() {
+        val root = window.decorView as? ViewGroup ?: return
+        val empty = View(this).apply { isFocusableInTouchMode = true }
+        root.addView(empty, 0, 0)
+        empty.requestFocus()
+        // Once Android has taken note of it, which it posts too.
+        empty.post { root.removeView(empty) }
     }
 
     override fun onStop() {
