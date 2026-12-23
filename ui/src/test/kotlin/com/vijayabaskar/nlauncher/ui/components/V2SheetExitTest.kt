@@ -6,6 +6,7 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,8 +26,10 @@ import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.theme.LocalV2Backdrop
@@ -247,6 +250,52 @@ class V2SheetExitTest {
         assertEquals(listOf("dismissed", "picked"), events)
     }
 
+    // What is leaving takes no touch: it goes to the page behind.
+
+    /** A page that is one big button under a red sheet or dialog that is another. */
+    private fun setOverAPage(overlay: @Composable (content: @Composable () -> Unit) -> Unit) {
+        setThemed {
+            Box(Modifier.fillMaxSize().clickable { events += "page" })
+            if (shown.value) {
+                overlay { Box(Modifier.fillMaxWidth().height(400.dp).background(Color.Red).clickable { events += "panel" }) }
+            }
+        }
+        rule.mainClock.advanceTimeBy(1000)
+    }
+
+    private fun tapAt(y: Float) = rule.onRoot().performTouchInput { click(Offset(206f, y)) }
+
+    @Test
+    fun aLeavingSheetLetsTouchesThroughItsScrimAndPanel_whichStaysInView() {
+        setOverAPage { content -> V2BottomSheet(onDismiss = ::dismiss, state = sheet) { content() } }
+        tapAt(y = 880f)
+        assertEquals("open, the panel takes the tap", listOf("panel"), events)
+        // The press fades from the button before its colour is read.
+        rule.mainClock.advanceTimeBy(500)
+
+        onUi { sheet.requestClose() }
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+        assertTrue("part way out, was ${sheet.visibleFraction}", sheet.visibleFraction in 0.3f..0.99f)
+        assertEquals("still drawn where it was", Color.Red.toArgb(), pixel(y = 880))
+        tapAt(y = 880f)
+        tapAt(y = 100f)
+        assertEquals(listOf("panel", "page", "page"), events)
+    }
+
+    @Test
+    fun aLeavingDialogLetsTouchesThroughItsScrimAndPanel() {
+        setOverAPage { content -> V2Dialog(onDismiss = ::dismiss, state = dialog) { content() } }
+        tapAt(y = 457f)
+        assertEquals("open, the panel takes the tap", listOf("panel"), events)
+
+        onUi { dialog.requestClose() }
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+        assertTrue("part way out, was ${dialog.progressFraction}", dialog.progressFraction in 0.01f..0.99f)
+        tapAt(y = 457f)
+        tapAt(y = 100f)
+        assertEquals(listOf("panel", "page", "page"), events)
+    }
+
     /** How far the sheet has left [ms] after a close that starts with the finger at [velocityPx]. */
     private fun leftAfter(ms: Long, velocityPx: Float): Float {
         onUi {
@@ -275,7 +324,7 @@ class V2SheetExitTest {
         setThemed {
             V2BottomSheet(onDismiss = ::dismiss, state = sheet) { Box(Modifier.fillMaxWidth().height(400.dp)) }
         }
-        rule.mainClock.advanceTimeBy(64)
+        rule.mainClock.advanceTimeBy(32)
         val caught = sheet.visibleFraction
         assertTrue("mid-open, was $caught", caught in 0.1f..0.6f)
         onUi { sheet.requestClose() }
@@ -411,11 +460,12 @@ class V2SheetExitTest {
         assertNear(glass.compositeOver(Color.Gray), pixel())
     }
 
-    private fun pixel(): Int = rule.runOnUiThread {
+    /** The colour half way across the screen at [y], by default half way down it. */
+    private fun pixel(y: Int? = null): Int = rule.runOnUiThread {
         val view = rule.activity.window.decorView
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
-        bitmap.getPixel(view.width / 2, view.height / 2)
+        bitmap.getPixel(view.width / 2, y ?: (view.height / 2))
     }
 
     private fun assertNear(expected: Color, actual: Int) =

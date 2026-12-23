@@ -186,14 +186,12 @@ class V2SettingsMotionTest {
         rule.mainClock.advanceTimeByFrame()
         rule.mainClock.advanceTimeBy(60)
         val openProgress = state.progressFraction
-        assertTrue("dialog scales in, was ${state.scale}", state.scale > V2Motion.menuInitialScale && state.scale < 1f)
+        assertTrue("dialog scales in, was ${state.scale}", state.scale > V2Motion.startScale && state.scale < 1f)
         assertTrue("dialog fades in, was $openProgress", openProgress > 0f && openProgress < 1f)
-        assertTrue("scrim fades in", state.scrimFraction > 0f)
 
         rule.mainClock.advanceTimeBy(400)
         assertEquals(1f, state.scale, 0.001f)
         assertEquals(1f, state.progressFraction, 0.001f)
-        assertEquals(1f, state.scrimFraction, 0.001f)
 
         state.requestClose()
         rule.mainClock.advanceTimeByFrame()
@@ -203,9 +201,8 @@ class V2SettingsMotionTest {
         assertTrue("dialog fades out, was $leaving", leaving > 0f && leaving < 1f)
         assertTrue("exit is faster than enter at 60 ms (enter=$openProgress, leave=$leaving)", 1f - leaving > openProgress)
         rule.mainClock.advanceTimeBy(120)
-        assertTrue("dismissed after menuExitMs", dismissed)
+        assertTrue("dismissed after the exit", dismissed)
         assertEquals(0f, state.progressFraction, 0.001f)
-        assertEquals(0f, state.scrimFraction, 0.001f)
     }
 
     @Test

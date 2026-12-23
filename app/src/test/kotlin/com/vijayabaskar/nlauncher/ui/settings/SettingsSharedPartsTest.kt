@@ -2,6 +2,7 @@ package com.vijayabaskar.nlauncher.ui.settings
 
 import android.content.ContentResolver
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
 import androidx.activity.compose.BackHandler
@@ -24,6 +25,7 @@ import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.ui.components.V2MessageWindowMs
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -130,6 +132,24 @@ class SettingsSharedPartsTest {
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
         assertEquals(listOf("page back", "dismiss"), calls)
+    }
+
+    /** The window covers the page, so it would hold every touch until the dialog in it has left. */
+    @Test
+    fun theDialogsWindowLetsTouchesThroughOnlyWhileItLeaves() {
+        setConfirm()
+        assertFalse("open", dialogWindowIsUntouchable())
+
+        rule.mainClock.autoAdvance = false
+        tap("Cancel")
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+        assertEquals("still leaving", emptyList<String>(), calls)
+        assertTrue("leaving", dialogWindowIsUntouchable())
+    }
+
+    private fun dialogWindowIsUntouchable(): Boolean {
+        val flags = ShadowDialog.getLatestDialog().window!!.attributes.flags
+        return flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE != 0
     }
 
     /** The system's own fade would keep an answered dialog on screen after it has closed. */
