@@ -22,15 +22,11 @@ import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.ui.components.V2MessagePill
-import com.vijayabaskar.nlauncher.ui.components.V2MessageWindowMs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-
-/** How long the Undo pill stays after a removal. */
-internal const val UndoWindowMs = V2MessageWindowMs
 
 /** What Undo can do with a removal. */
 internal enum class UndoOutcome { Restore, NoRoom }

@@ -22,6 +22,7 @@ import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.ui.components.V2AskPill
 import com.vijayabaskar.nlauncher.ui.components.V2AskPillMode
+import com.vijayabaskar.nlauncher.ui.components.V2MessageWindowMs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -85,7 +86,6 @@ class WidgetLongPressTest {
                     onHomeChange = { transform -> onChange(transform(home())) },
                     onAppInfo = {},
                     onUninstall = {},
-                    loadSystemFlags = { null },
                     onAddWidget = {},
                     onOpenSettings = {},
                     onDeleteWidget = {},
@@ -163,7 +163,6 @@ class WidgetLongPressTest {
                     onHomeChange = { transform -> home = transform(home) },
                     onAppInfo = {},
                     onUninstall = {},
-                    loadSystemFlags = { null },
                     onAddWidget = {},
                     onOpenSettings = {},
                     onDeleteWidget = {},
@@ -203,7 +202,6 @@ class WidgetLongPressTest {
                     onHomeChange = { transform -> home = transform(home) },
                     onAppInfo = {},
                     onUninstall = {},
-                    loadSystemFlags = { null },
                     onAddWidget = {},
                     onOpenSettings = {},
                     onDeleteWidget = { id -> deleted += id },
@@ -225,7 +223,7 @@ class WidgetLongPressTest {
         longPressWidget()
         rule.onNodeWithText("Remove").performClick()
         rule.waitForIdle()
-        rule.mainClock.advanceTimeBy(UndoWindowMs + 500)
+        rule.mainClock.advanceTimeBy(V2MessageWindowMs + 500)
         rule.waitForIdle()
         assertEquals(listOf(7), deleted)
         rule.onNodeWithText("Undo").assertDoesNotExist()

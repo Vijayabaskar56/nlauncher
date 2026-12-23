@@ -307,7 +307,6 @@ internal fun ProductionHome(
             },
             onAppInfo = {},
             onUninstall = {},
-            loadSystemFlags = { null },
             onAddWidget = {},
             onOpenSettings = {},
             onDeleteWidget = {},

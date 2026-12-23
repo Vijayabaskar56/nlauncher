@@ -62,6 +62,7 @@ import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.glass
+import com.vijayabaskar.nlauncher.ui.ActionGlyphs
 import com.vijayabaskar.nlauncher.ui.ResultAction
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
@@ -591,7 +592,7 @@ private fun DragReplicaLayer(state: HomeDragState, onCard: Boolean, lift: V2Lift
             }
             .graphicsLayer {
                 val fraction = state.vanishFraction
-                var scale = state.surfaceScale.value * lift.scale
+                var scale = state.surfaceScale.value * lift.scaleIn(this)
                 if (fraction > 0f) {
                     val travel = state.vanishTravel
                     translationX = travel.x * fraction
@@ -748,10 +749,12 @@ private fun DropBarPill(
 ) {
     val colors = LauncherTheme.colors
     val isRemove = action == DragBarAction.Remove
+    // Red, as in the item's popup: it takes the app off the phone, not only off Home.
+    val ink = if (action == DragBarAction.Uninstall) colors.accent else colors.text
     val glyph = when (action) {
         DragBarAction.Remove -> V2Glyphs.CircleMinus
         DragBarAction.AppInfo -> V2Glyphs.Info
-        DragBarAction.Uninstall -> V2Glyphs.Remove
+        DragBarAction.Uninstall -> ActionGlyphs.Uninstall
     }
     val hover = remember { Animatable(if (hovered) 1f else 0f) }
     LaunchedEffect(hovered, disabled) {
@@ -789,7 +792,7 @@ private fun DropBarPill(
         Row(
             // The label's colour follows the fill in the same draw pass, so the two never disagree.
             modifier = Modifier.graphicsLayer {
-                colorFilter = ColorFilter.tint(lerp(colors.text, colors.onInverse, hover.value))
+                colorFilter = ColorFilter.tint(lerp(ink, colors.onInverse, hover.value))
             },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -797,12 +800,12 @@ private fun DropBarPill(
             V2Icon(
                 vector = glyph,
                 size = HomeMetrics.menuGlyph,
-                tint = colors.text,
+                tint = ink,
             )
             Text(
                 text = label,
                 style = LauncherTheme.typography.menuItem,
-                color = colors.text,
+                color = ink,
                 maxLines = 1,
             )
         }

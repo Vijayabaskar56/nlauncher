@@ -213,8 +213,9 @@ internal fun HomePage(
                             modifier = Modifier
                                 .graphicsLayer {
                                     alpha = if (heldWidget) 0f else 1f
-                                    scaleX = lift.scale
-                                    scaleY = lift.scale
+                                    val scale = lift.scaleIn(this)
+                                    scaleX = scale
+                                    scaleY = scale
                                 }
                                 .onGloballyPositioned { layout -> coordinates.value = layout },
                             onDragStart = { label, position ->

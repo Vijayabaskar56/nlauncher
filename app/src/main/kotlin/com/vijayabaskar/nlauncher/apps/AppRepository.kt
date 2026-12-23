@@ -20,15 +20,11 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import com.vijayabaskar.nlauncher.system.attemptSystemCall
 import com.vijayabaskar.nlauncher.system.systemCallOr
 
 private const val PACKAGE_SCHEME = "package"
 private const val TAG = "AppRepository"
-
-/** What the system says about how an app was installed, which decides whether it can be removed. */
-data class AppSystemFlags(val isSystemApp: Boolean, val isUpdatedSystemApp: Boolean)
 
 class AppRepository(context: Context) {
     private val context: Context = context.applicationContext
@@ -129,17 +125,6 @@ class AppRepository(context: Context) {
             Log.w(TAG, "Cannot start uninstall for ${app.component.flattenToShortString()}", error)
         }) {
             context.startActivity(intent)
-        }
-    }
-
-    /** [app]'s install flags; null when the app is gone or its profile is locked. */
-    suspend fun systemFlags(app: InstalledApp): AppSystemFlags? = withContext(Dispatchers.IO) {
-        systemCallOr<AppSystemFlags?>(fallback = null, onFailure = { error -> Log.w(TAG, "Cannot read app flags", error) }) {
-            val info = launcherApps.getApplicationInfo(app.component.packageName, 0, app.user)
-            AppSystemFlags(
-                isSystemApp = info.flags and ApplicationInfo.FLAG_SYSTEM != 0,
-                isUpdatedSystemApp = info.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0,
-            )
         }
     }
 

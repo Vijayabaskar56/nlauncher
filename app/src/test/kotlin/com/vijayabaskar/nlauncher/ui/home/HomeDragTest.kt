@@ -56,7 +56,6 @@ import androidx.lifecycle.LifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.vijayabaskar.nlauncher.apps.AppSystemFlags
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.settings.GestureAction
 import com.vijayabaskar.nlauncher.settings.HomeFolder
@@ -133,7 +132,7 @@ class HomeDragTest {
     private val launched = mutableListOf<String>()
     private var launchedFrom: Rect? = null
     private val uninstalled = mutableListOf<String>()
-    private var systemFlags: AppSystemFlags? = null
+    private var chromeOnHome by mutableStateOf(chrome)
     private val landing = WidgetLanding()
 
     /** Every widget id given back to the system, and whether Home still kept the widget then. */
@@ -202,7 +201,7 @@ class HomeDragTest {
                     if (shown) {
                         HomeScreen(
                             home = home,
-                            apps = listOf(chrome, maps, files, mail, notes).associateBy { app -> app.id },
+                            apps = listOf(chromeOnHome, maps, files, mail, notes).associateBy { app -> app.id },
                             hiddenApps = emptySet(),
                             icons = HomeIcons(cached = { _, _ -> icon }, lastShown = { icon }, load = { _, _ -> icon }),
                             iconStyleKey = 0,
@@ -226,7 +225,6 @@ class HomeDragTest {
                             },
                             onAppInfo = {},
                             onUninstall = { app -> uninstalled += app.label },
-                            loadSystemFlags = { systemFlags },
                             onAddWidget = {},
                             onOpenSettings = {},
                             onDeleteWidget = { id -> freed += id to home.widgets.any { placed -> placed.appWidgetId == id } },
@@ -1082,7 +1080,6 @@ class HomeDragTest {
 
     @Test
     fun uninstallComesLastInThePopup() {
-        systemFlags = AppSystemFlags(isSystemApp = false, isUpdatedSystemApp = false)
         showHome()
         openPopup("Chrome")
         fun left(action: String) = rule.onNodeWithText(action).fetchSemanticsNode().boundsInRoot.left
@@ -1095,14 +1092,14 @@ class HomeDragTest {
 
     @Test
     fun aSystemAppOffersOnlyWhatTheSystemAllows() {
-        systemFlags = AppSystemFlags(isSystemApp = true, isUpdatedSystemApp = false)
+        chromeOnHome = chrome.copy(isSystemApp = true)
         showHome()
         openPopup("Chrome")
         rule.onNodeWithText("Remove").assertExists()
         rule.onNodeWithText("Uninstall").assertDoesNotExist()
         tap(nextCell)
         step(600)
-        systemFlags = AppSystemFlags(isSystemApp = true, isUpdatedSystemApp = true)
+        chromeOnHome = chrome.copy(isSystemApp = true, isUpdatedSystemApp = true)
         openPopup("Chrome")
         rule.onNodeWithText("Uninstall updates").assertExists()
     }
@@ -1167,7 +1164,10 @@ class HomeDragTest {
         badges[nearest].performClick()
         step(1500)
         assertTrue("its badge takes it off the dock", home.tiles.orEmpty().none { placed -> placed.appId == this.maps.id })
-        rule.onNodeWithText("Undo").assertExists()
+        val undo = rule.onNodeWithText("Undo").fetchSemanticsNode().boundsInRoot
+        val dockBadges = badges.fetchSemanticsNodes().map { badge -> badge.boundsInRoot }.filter { badge -> badge.top > undo.top }
+        assertTrue("Files keeps its badge", dockBadges.isNotEmpty())
+        assertTrue("the pill stands clear of the dock's badges", dockBadges.all { badge -> badge.top >= undo.bottom })
     }
 
     @Test

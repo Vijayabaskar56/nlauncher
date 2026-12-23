@@ -801,7 +801,6 @@ private fun HomeSurface(
                 notices.show(context.getString(R.string.action_uninstall_failed))
             }
         },
-        loadSystemFlags = viewModel::systemFlags,
         onAddWidget = { page -> pickerPage = page },
         onOpenSettings = { section -> viewModel.openSettings(section) },
         onDeleteWidget = { appWidgetId -> host?.deleteWidget(appWidgetId) },

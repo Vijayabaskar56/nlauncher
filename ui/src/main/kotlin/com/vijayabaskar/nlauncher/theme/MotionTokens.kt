@@ -241,12 +241,6 @@ object V2Motion {
 
     // Edit mode: the page scale and chrome fade in on a gentle spring so entering and leaving
     // edit mode can be interrupted halfway from the current value.
-    /** Page scale while fully in edit mode: 0.96. */
-    const val editPageScale = 0.96f
-
-    /** Dock alpha while fully in edit mode: 0.35. */
-    const val editDockAlpha = 0.35f
-
     /** Edit mode toggle spring: slightly damped, medium-low stiffness so it can be interrupted. */
     val editSpring: SpringSpec<Float> = spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)
 

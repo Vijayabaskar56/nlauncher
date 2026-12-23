@@ -71,7 +71,6 @@ class HomeChromeLayoutTest {
                     onHomeChange = {},
                     onAppInfo = {},
                     onUninstall = {},
-                    loadSystemFlags = { null },
                     onAddWidget = {},
                     onOpenSettings = {},
                     onDeleteWidget = {},

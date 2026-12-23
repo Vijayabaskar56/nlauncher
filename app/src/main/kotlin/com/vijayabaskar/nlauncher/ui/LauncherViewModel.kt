@@ -13,7 +13,6 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.vijayabaskar.nlauncher.apps.AppRepository
-import com.vijayabaskar.nlauncher.apps.AppSystemFlags
 import com.vijayabaskar.nlauncher.apps.AppShortcut
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.apps.LabelTransliterator
@@ -1071,8 +1070,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** Asks the system to uninstall [app]; false when it could not be asked. */
     fun uninstall(app: InstalledApp): Boolean = appRepository.uninstall(app)
-
-    suspend fun systemFlags(app: InstalledApp): AppSystemFlags? = appRepository.systemFlags(app)
 
     fun updateSettings(transform: (LauncherSettings) -> LauncherSettings) {
         val origin = WidgetLog.callSite()

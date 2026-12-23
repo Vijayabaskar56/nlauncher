@@ -139,10 +139,6 @@ object HomeMetrics {
     val menuGap = 6.dp
     val menuSectionGap = 6.dp
     val menuGlyph = 20.dp
-    val liftedTop = 688.dp
-    val liftedTileWidth = 72.dp
-    val liftedTileHeight = 87.dp
-    val liftedIcon = 24.dp
 
     /** Edit mode chrome on a tile. */
     val removeBadge = 24.dp

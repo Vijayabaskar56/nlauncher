@@ -73,9 +73,10 @@ import com.vijayabaskar.nlauncher.theme.rememberV2BackdropState
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.util.lerp
+import com.vijayabaskar.nlauncher.ui.components.v2MessageWindowMs
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
-import com.vijayabaskar.nlauncher.apps.AppSystemFlags
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.homegrid.HomeGrid
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
@@ -119,7 +120,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.layout.layout
 import java.util.UUID
@@ -146,9 +146,6 @@ private class TileMenu(
     val uninstall: ResultAction?,
     val offersEdit: Boolean,
 )
-
-/** How long the item popup waits to learn whether its app can be uninstalled before it opens without. */
-private const val SystemFlagsWaitMs = 100L
 
 /** Plain holder for the open folder card's window bounds, read only from drag effects. */
 private class FolderCardBounds {
@@ -189,7 +186,6 @@ fun HomeScreen(
     onHomeChange: ((HomeSettings) -> HomeSettings) -> Unit,
     onAppInfo: (InstalledApp) -> Unit,
     onUninstall: (InstalledApp) -> Unit,
-    loadSystemFlags: suspend (InstalledApp) -> AppSystemFlags?,
     onAddWidget: (page: Int) -> Unit,
     onOpenSettings: (LauncherSettingsSection?) -> Unit,
     onDeleteWidget: (appWidgetId: Int) -> Unit,
@@ -325,9 +321,10 @@ fun HomeScreen(
         writeRemoval(pending)
         pending.widget?.let { widget -> currentOnDeleteWidget(widget.appWidgetId) }
     }
+    val undoWindowMs by rememberUpdatedState(v2MessageWindowMs(hasAction = true))
     LaunchedEffect(pendingUndo?.sequence) {
         val sequence = pendingUndo?.sequence ?: return@LaunchedEffect
-        delay(UndoWindowMs)
+        delay(undoWindowMs)
         if (pendingUndo?.sequence == sequence) flushUndo()
     }
     DisposableEffect(Unit) {
@@ -592,12 +589,8 @@ fun HomeScreen(
     }
 
     /** What the system lets the user do with [app]: uninstall it, only its updates, or neither. */
-    suspend fun uninstallActionFor(app: InstalledApp): ResultAction? =
-        runCatching { loadSystemFlags(app) }.getOrNull()?.let { flags ->
-            uninstallAction(isSystemApp = flags.isSystemApp, isUpdatedSystemApp = flags.isUpdatedSystemApp)
-        }
-
-    val dragSequence = remember { intArrayOf(0) }
+    fun uninstallActionFor(app: InstalledApp): ResultAction? =
+        uninstallAction(isSystemApp = app.isSystemApp, isUpdatedSystemApp = app.isUpdatedSystemApp)
 
     fun startDrag(replica: DragReplica, windowPosition: Offset, page: Int): Boolean {
         val key = replica.key
@@ -616,16 +609,7 @@ fun HomeScreen(
             slopPx = dragSlop,
         )
         if (!started) return false
-        val token = ++dragSequence[0]
-        if (key is HomeItemKey.App) {
-            val app = apps?.get(key.appId) ?: return true
-            scope.launch {
-                val action = uninstallActionFor(app)
-                if (dragSequence[0] == token && dragState.isDragging && dragState.replica?.key == key) {
-                    dragState.barUninstall = action
-                }
-            }
-        }
+        dragState.barUninstall = (key as? HomeItemKey.App)?.let { tile -> apps?.get(tile.appId) }?.let(::uninstallActionFor)
         return true
     }
 
@@ -637,22 +621,11 @@ fun HomeScreen(
         is HomeItemKey.Widget -> widgetLabel(key.appWidgetId)
     }
 
-    /**
-     * Opens the popup for a tile, or for a folder's [member]. It comes up whole: when the drag has not
-     * learnt the [uninstall] action yet, the popup waits for it a moment rather than grow once shown.
-     */
-    fun openTileMenu(key: HomeItemKey, label: String, member: FolderMemberMenu? = null, uninstall: ResultAction? = null) {
-        val offersEdit = member == null && !editing
-        fun show(action: ResultAction?) {
-            tileMenu = TileMenu(key, label, member, action, offersEdit)
-            tileMenuVisible = true
-        }
+    /** Opens the popup for a tile, or for a folder's [member]. */
+    fun openTileMenu(key: HomeItemKey, label: String, member: FolderMemberMenu? = null) {
         val app = (key as? HomeItemKey.App)?.let { tile -> apps?.get(tile.appId) }
-        if (app == null || uninstall != null) {
-            show(uninstall)
-        } else {
-            scope.launch { show(withTimeoutOrNull(SystemFlagsWaitMs) { uninstallActionFor(app) }) }
-        }
+        tileMenu = TileMenu(key, label, member, app?.let(::uninstallActionFor), offersEdit = member == null && !editing)
+        tileMenuVisible = true
     }
 
     fun openWidgetMenu(appWidgetId: Int) {
@@ -937,7 +910,6 @@ fun HomeScreen(
         val replicaAtRelease = dragState.replica
         val releasedWithoutMoving = dragState.isDragging && !dragState.moved && pending == null
         if (releasedWithoutMoving && replicaAtRelease != null && replicaAtRelease.key !is HomeItemKey.Widget) {
-            val uninstall = dragState.barUninstall
             cancelDrag()
             if (editing) selectedKey = replicaAtRelease.key
             openTileMenu(
@@ -946,7 +918,6 @@ fun HomeScreen(
                 member = replicaAtRelease.fromFolderId?.let { folderId ->
                     FolderMemberMenu(folderId, replicaAtRelease.place.bounds)
                 },
-                uninstall = uninstall,
             )
         } else {
             dragState.finishDrop { dropped, target ->
@@ -1645,10 +1616,11 @@ fun HomeScreen(
                     message = undoMessage ?: notice?.text?.takeUnless { dragState.isDragging },
                     actionLabel = if (undoMessage != null) stringResource(R.string.home_undo) else null,
                     onAction = ::undoRemoval,
-                    // Centred on the page dots, in edit mode and out of it: never on the clock, its
-                    // date or the editing heading at the top, nor on the dock's search pill below. For
-                    // its few seconds it overlaps the grid's last row and the dock's top edge a little.
-                    // Until the dots are measured it waits at the bottom.
+                    // Centred on the page dots: never on the clock, its date or the editing heading at
+                    // the top, nor on the dock's search pill below. For its few seconds it overlaps the
+                    // grid's last row and the dock's top edge a little. In edit mode it rises clear of
+                    // the dock, whose remove badges stand on that edge. Until the dots are measured it
+                    // waits at the bottom.
                     modifier = Modifier
                         .align(Alignment.TopCenter)
                         .layout { measurable, constraints ->
@@ -1658,7 +1630,9 @@ fun HomeScreen(
                                 val y = if (top.isNaN()) {
                                     constraints.maxHeight - placeable.height
                                 } else {
-                                    (top + HomeMetrics.indicatorBand.toPx() / 2f - placeable.height / 2f).roundToInt()
+                                    val onDots = top + (HomeMetrics.indicatorBand.toPx() - placeable.height) / 2f
+                                    val aboveDots = top - placeable.height
+                                    lerp(onDots, aboveDots, editMotion.fraction).roundToInt()
                                 }
                                 placeable.place(0, y.coerceAtLeast(0))
                             }
@@ -1875,7 +1849,6 @@ private fun HomePreview(mode: ThemeMode, openFolderId: String? = null) {
                 onHomeChange = {},
                 onAppInfo = {},
                 onUninstall = {},
-                loadSystemFlags = { null },
                 onAddWidget = {},
                 onOpenSettings = {},
                 onDeleteWidget = {},
