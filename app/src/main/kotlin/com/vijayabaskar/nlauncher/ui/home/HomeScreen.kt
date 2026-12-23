@@ -199,7 +199,7 @@ fun HomeScreen(
     shortcutsFor: (InstalledApp) -> List<AppShortcut> = { emptyList() },
     onLaunchShortcut: (AppShortcut) -> Unit = {},
     onSwipeUpFollow: ((Float) -> Unit)? = null,
-    onSwipeUpRelease: ((Boolean) -> Unit)? = null,
+    onSwipeUpRelease: ((commit: Boolean, speed: Float) -> Unit)? = null,
     /** Bumped by each Home button press that found Home already showing; see [HomeGesture.HomeButton]. */
     homeButtonPresses: Int = 0,
     /** A sheet the activity draws over Home is open, such as the widget picker. */
@@ -365,12 +365,12 @@ fun HomeScreen(
     } else {
         null
     }
-    val gestureRelease: ((Boolean) -> Unit)? = if (onSwipeUpRelease != null) {
-        { commit ->
+    val gestureRelease: ((Boolean, Float) -> Unit)? = if (onSwipeUpRelease != null) {
+        { commit, speed ->
             val start = swipeStartReset
             swipeStartReset = -1
             val stale = start >= 0 && start != resetsState.value
-            releaseState.value?.invoke(if (stale) false else commit)
+            releaseState.value?.invoke(if (stale) false else commit, speed)
         }
     } else {
         null

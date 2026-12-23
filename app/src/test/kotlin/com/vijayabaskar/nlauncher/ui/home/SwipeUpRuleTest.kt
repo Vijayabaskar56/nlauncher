@@ -48,4 +48,10 @@ class SwipeUpRuleTest {
         assertTrue(SwipeUpRule.shouldCommit(100f, 900f, 1200f, 1000f))
         assertFalse(SwipeUpRule.shouldCommit(100f, 900f, 900f, 1000f))
     }
+
+    @Test
+    fun aFlickBackDownCancelsHoweverFarTheDragWent() {
+        assertFalse(SwipeUpRule.shouldCommit(600f, 900f, -1001f, 1000f))
+        assertTrue("a slow drift down is no flick", SwipeUpRule.shouldCommit(600f, 900f, -1000f, 1000f))
+    }
 }

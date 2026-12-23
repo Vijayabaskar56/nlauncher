@@ -97,6 +97,8 @@ class HomeGestureRecognizerTest {
 
     private fun List<GestureStep>.letGo(): Boolean = GestureStep.LetGo in this
 
+    private fun List<GestureStep>.endFollow(): GestureStep.EndFollow = last() as GestureStep.EndFollow
+
     /** dx for a drag of [dy] that leans [degrees] off vertical. */
     private fun slant(dy: Float, degrees: Float): Float = kotlin.math.abs(dy) * tan(degrees * PI.toFloat() / 180f)
 
@@ -188,7 +190,8 @@ class HomeGestureRecognizerTest {
         val follows = steps.filterIsInstance<GestureStep.Follow>()
         assertTrue(follows.isNotEmpty())
         assertEquals(160f * PX_PER_DP, follows.last().upwardPx, 1f)
-        assertEquals(GestureStep.EndFollow(commit = true), steps.last())
+        assertTrue(steps.endFollow().commit)
+        assertEquals("the finger had stopped", 0f, steps.endFollow().upwardVelocityPx, 0.1f)
         assertEquals(emptyList<HomeGesture>(), steps.fired())
     }
 
@@ -196,13 +199,24 @@ class HomeGestureRecognizerTest {
     fun aShortSlowFollowedSwipeUpCancels() {
         val steps = recognizer(vertical, followsSwipeUp = true)
             .drag(path(centre, dx = 0f, dy = -100f, durationMs = 600, holdMs = 120))
-        assertEquals(GestureStep.EndFollow(commit = false), steps.last())
+        assertFalse(steps.endFollow().commit)
     }
 
     @Test
     fun aShortRelaxedFlickUpCommitsTheFollow() {
         val steps = recognizer(vertical, followsSwipeUp = true).drag(path(centre, dx = 0f, dy = -70f, durationMs = 90))
-        assertEquals(GestureStep.EndFollow(commit = true), steps.last())
+        assertTrue(steps.endFollow().commit)
+        val flick = SwipeUpRule.FlickVelocityDpPerSec * PX_PER_DP
+        assertTrue("it hands on how fast it left", steps.endFollow().upwardVelocityPx > flick)
+    }
+
+    @Test
+    fun aLongFollowedSwipeFlickedBackDownCancels() {
+        val up = path(centre, dx = 0f, dy = -300f, durationMs = 400)
+        val back = path(up.last(), dx = 0f, dy = 90f, durationMs = 100).drop(1)
+        val end = recognizer(vertical, followsSwipeUp = true).drag(up + back).endFollow()
+        assertFalse("well past the commit point, but on its way down", end.commit)
+        assertTrue("the speed says which way it left, was ${end.upwardVelocityPx}", end.upwardVelocityPx < 0f)
     }
 
     @Test
@@ -311,7 +325,7 @@ class HomeGestureRecognizerTest {
         assertTrue(follow is GestureStep.Follow)
         assertTrue(recognizer.isFollowing)
         val second = recognizer.down(SECOND_FINGER, 300f * PX_PER_DP, 500f * PX_PER_DP, 24)
-        assertEquals(GestureStep.EndFollow(commit = false), second)
+        assertEquals(GestureStep.EndFollow(commit = false, upwardVelocityPx = 0f), second)
         assertFalse(recognizer.isFollowing)
     }
 

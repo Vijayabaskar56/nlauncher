@@ -346,7 +346,7 @@ class LauncherActivity : ComponentActivity() {
                                                     }
                                                 }
                                             },
-                                            onSwipeUpRelease = { commit ->
+                                            onSwipeUpRelease = { commit, speed ->
                                                 val cancelled = swipeCancelled
                                                 swipeCancelled = false
                                                 swipeInProgress = false
@@ -355,8 +355,12 @@ class LauncherActivity : ComponentActivity() {
                                                 if (cancelled) {
                                                     // A Home press already dismissed this gesture.
                                                 } else if (commit) {
-                                                    if (viewModel.surface == Surface.Home) viewModel.openSearch()
+                                                    if (viewModel.surface == Surface.Home) {
+                                                        searchNav.letGo(speed)
+                                                        viewModel.openSearch()
+                                                    }
                                                 } else {
+                                                    searchNav.letGo(speed)
                                                     val generation = swipeGeneration
                                                     swipeJob = scope.launch {
                                                         if (generation == swipeGeneration) searchNav.close(disabled)
@@ -718,7 +722,7 @@ private fun HomeSurface(
     settings: LauncherSettings,
     notices: HomeNotices,
     onSwipeUpFollow: (Float) -> Unit = {},
-    onSwipeUpRelease: (Boolean) -> Unit = {},
+    onSwipeUpRelease: (commit: Boolean, speed: Float) -> Unit = { _, _ -> },
 ) {
     val iconStyle = rememberIconStyle(settings)
     val iconReloadKey = remember(iconStyle, settings.appOverrides, viewModel.appListGeneration, viewModel.iconDay) {

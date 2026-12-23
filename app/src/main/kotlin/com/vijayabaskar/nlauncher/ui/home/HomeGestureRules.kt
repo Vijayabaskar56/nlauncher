@@ -92,8 +92,11 @@ internal sealed interface GestureStep {
     /** Owns the touch and moves the swipe-up transition to [upwardPx] of finger travel. */
     data class Follow(val upwardPx: Float) : GestureStep
 
-    /** Owns the touch and settles the swipe-up transition, opening Search when [commit]. */
-    data class EndFollow(val commit: Boolean) : GestureStep
+    /**
+     * Owns the touch and settles the swipe-up transition, opening Search when [commit], from the
+     * finger's speed as it let go: [upwardVelocityPx] a second, negative on the way down.
+     */
+    data class EndFollow(val commit: Boolean, val upwardVelocityPx: Float) : GestureStep
 }
 
 /**
@@ -168,7 +171,7 @@ internal class HomeGestureRecognizer(
                 startSpan = distance(first.x, first.y, x, y)
                 startMidY = (first.y + y) / 2f
                 phase = Phase.TwoFinger
-                if (wasFollowing) GestureStep.EndFollow(commit = false) else GestureStep.Own
+                if (wasFollowing) GestureStep.EndFollow(commit = false, upwardVelocityPx = 0f) else GestureStep.Own
             }
             Phase.Idle -> GestureStep.Watch
         }
@@ -205,15 +208,13 @@ internal class HomeGestureRecognizer(
             Phase.Watching -> GestureStep.LetGo
             Phase.Vertical -> flickVertical(track.y - track.startY, velocityY)
             Phase.Following -> {
-                val upward = track.startY - track.y
-                GestureStep.EndFollow(
-                    SwipeUpRule.shouldCommit(
-                        upwardPx = upward,
-                        heightPx = heightPx,
-                        upwardVelocityPxPerSec = max(0f, -velocityY),
-                        minVelocityPxPerSec = SwipeUpRule.CommitVelocityDpPerSec * pxPerDp,
-                    ),
+                val commit = SwipeUpRule.shouldCommit(
+                    upwardPx = track.startY - track.y,
+                    heightPx = heightPx,
+                    upwardVelocityPxPerSec = -velocityY,
+                    flickVelocityPxPerSec = SwipeUpRule.FlickVelocityDpPerSec * pxPerDp,
                 )
+                GestureStep.EndFollow(commit, upwardVelocityPx = -velocityY)
             }
             Phase.Sideways -> flickSideways(track, velocityX)
             Phase.TwoFinger, Phase.Spent -> GestureStep.Own
@@ -394,8 +395,8 @@ internal fun edgeSwipeBands(
 
 /**
  * The swipe-up-to-Search transition rules. A finger drag drives the transition 1:1 by the share
- * of the screen height it covers, rubber-banding past the end; on release it commits past
- * [CommitFraction] of the height or when the upward flick is faster than the minimum velocity.
+ * of the screen height it covers, rubber-banding past the end; on release a flick decides by its
+ * direction, and anything slower commits past [CommitFraction] of the height.
  */
 internal object SwipeUpRule {
     /**
@@ -404,8 +405,11 @@ internal object SwipeUpRule {
      */
     const val CommitFraction = 0.15f
 
-    /** Upward release speed that commits regardless of distance. 900 dp/s missed relaxed flicks. */
-    const val CommitVelocityDpPerSec = 500f
+    /**
+     * Release speed that decides regardless of distance: up commits, down cancels. 900 dp/s missed
+     * relaxed flicks.
+     */
+    const val FlickVelocityDpPerSec = 500f
 
     /** How far past the end the rubber band lets the progress go at most. */
     const val MaxOverdrag = 1f
@@ -423,15 +427,18 @@ internal object SwipeUpRule {
         return 1f + factor * overshoot / (1f + factor * overshoot)
     }
 
-    /** Whether releasing after [upwardPx] of travel at [upwardVelocityPxPerSec] opens the target. */
+    /**
+     * Whether releasing after [upwardPx] of travel at [upwardVelocityPxPerSec], negative on the way
+     * down, opens the target.
+     */
     fun shouldCommit(
         upwardPx: Float,
         heightPx: Float,
         upwardVelocityPxPerSec: Float,
-        minVelocityPxPerSec: Float,
-    ): Boolean {
-        if (heightPx <= 0f) return false
-        return isPastCommitPoint(upwardPx, heightPx) || upwardVelocityPxPerSec >= minVelocityPxPerSec
+        flickVelocityPxPerSec: Float,
+    ): Boolean = when {
+        heightPx <= 0f || upwardVelocityPxPerSec < -flickVelocityPxPerSec -> false
+        else -> isPastCommitPoint(upwardPx, heightPx) || upwardVelocityPxPerSec >= flickVelocityPxPerSec
     }
 
     /** Whether [upwardPx] of travel is enough on its own, however slowly the finger lets go. */
