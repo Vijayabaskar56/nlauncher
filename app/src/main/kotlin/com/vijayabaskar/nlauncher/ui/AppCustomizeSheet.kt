@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,7 +21,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -73,7 +71,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2IconButton
 import com.vijayabaskar.nlauncher.ui.components.V2Message
 import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
 import com.vijayabaskar.nlauncher.ui.components.V2SectionTone
-import com.vijayabaskar.nlauncher.ui.components.V2SheetHeader
+import com.vijayabaskar.nlauncher.ui.components.V2SheetLayout
 import com.vijayabaskar.nlauncher.ui.components.V2TextField
 import com.vijayabaskar.nlauncher.ui.components.rememberV2SheetState
 import com.vijayabaskar.nlauncher.ui.components.rememberV2StateFraction
@@ -84,10 +82,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-private val SheetPadding = V2Spacing.sheetPadding
-
-/** A page's label row insets itself by a card's padding; the rest brings it to the sheet's. */
-private val SectionLabelInset = SheetPadding - V2Spacing.pageRowPadding
 private val GridCellSize = V2Spacing.resultRowHeight
 private val GridIconSize = V2Spacing.leadingPlate
 
@@ -141,23 +135,13 @@ fun AppCustomizeSheet(
         state = sheetState,
         title = title,
     ) {
-        Column(
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
-        ) {
-            V2SheetHeader(title = title)
-            SheetSectionLabel(stringResource(R.string.customize_name_label))
-            Row(
-                modifier = Modifier.padding(horizontal = SheetPadding),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageRowGap),
-            ) {
+        V2SheetLayout(
+            title = title,
+            icon = {
                 val previewIcon = chosenIcon
                 AsyncIcon(
                     key = previewIcon ?: app.id,
-                    size = V2Spacing.touchTarget,
+                    size = V2Spacing.sheetIcon,
                     load = { sizePx ->
                         if (previewIcon != null) loadPackIcon(previewIcon, sizePx) else loadAppIcon(app, sizePx)
                     },
@@ -165,17 +149,30 @@ fun AppCustomizeSheet(
                         if (previewIcon != null) cachedPackIcon(previewIcon, sizePx) else cachedAppIcon(app, sizePx)
                     },
                 )
+            },
+            buttons = {
+                V2ActionButton(
+                    label = stringResource(R.string.customize_reset),
+                    onClick = { sheetState.closeThen { onSave(null) } },
+                    style = V2ActionStyle.Secondary,
+                )
+                V2ActionButton(
+                    label = stringResource(R.string.customize_save),
+                    onClick = { sheetState.closeThen { onSave(normalizedOverride(app.label, name, chosenIcon)) } },
+                )
+            },
+        ) {
+            Column {
+                SheetSectionLabel(stringResource(R.string.customize_name_label))
                 V2TextField(
                     value = name,
                     onValueChange = { name = it },
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                     placeholder = app.label,
                     spokenLabel = stringResource(R.string.customize_name_label),
-                    onTile = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 )
             }
-            Spacer(modifier = Modifier.height(V2Spacing.cardGap))
             SheetSectionLabel(stringResource(R.string.customize_icon_label))
             if (iconPacks.isEmpty()) {
                 V2Message(stringResource(R.string.customize_no_icon_packs))
@@ -194,28 +191,12 @@ fun AppCustomizeSheet(
                 )
             }
         }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = SheetPadding, end = SheetPadding, top = V2Spacing.dialogSpacing, bottom = SheetPadding),
-            horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap, Alignment.End),
-        ) {
-            V2ActionButton(
-                label = stringResource(R.string.customize_reset),
-                onClick = { sheetState.closeThen { onSave(null) } },
-                style = V2ActionStyle.Secondary,
-            )
-            V2ActionButton(
-                label = stringResource(R.string.customize_save),
-                onClick = { sheetState.closeThen { onSave(normalizedOverride(app.label, name, chosenIcon)) } },
-            )
-        }
     }
 }
 
 @Composable
 private fun SheetSectionLabel(title: String) {
-    V2SectionLabelRow(title = title, tone = V2SectionTone.Page, modifier = Modifier.padding(horizontal = SectionLabelInset))
+    V2SectionLabelRow(title = title, tone = V2SectionTone.Page)
 }
 
 @Composable
@@ -265,11 +246,11 @@ private fun IconPicker(
     V2TextField(
         value = filter,
         onValueChange = { filter = it },
-        modifier = Modifier.padding(horizontal = SheetPadding, vertical = V2Spacing.stackGap),
+        modifier = Modifier.fillMaxWidth(),
         placeholder = stringResource(R.string.customize_filter_placeholder),
         spokenLabel = stringResource(R.string.customize_filter_label),
-        onTile = true,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        leading = { V2Icon(V2Glyphs.Search, V2Spacing.leadingGlyph, LauncherTheme.colors.text2) },
         trailing = clearButton.takeIf { filter.isNotEmpty() },
     )
 
@@ -277,11 +258,10 @@ private fun IconPicker(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = SheetPadding)
             .height(PickerHeight)
             .testTag(IconPickerTag)
             .clip(LauncherTheme.shapes.group)
-            .background(LauncherTheme.colors.tile2),
+            .background(LauncherTheme.colors.tile),
         contentAlignment = Alignment.Center,
     ) {
         val icons = shownIcons
@@ -365,8 +345,6 @@ private fun PackChips(
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            // Inside the scroll, so the chips run off the sheet's edge rather than off its padding.
-            .padding(horizontal = SheetPadding)
             .semantics { contentDescription = packGroupLabel }
             .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap),

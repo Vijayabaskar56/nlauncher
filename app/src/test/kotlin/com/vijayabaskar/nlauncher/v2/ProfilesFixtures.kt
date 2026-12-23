@@ -31,8 +31,8 @@ import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2SheetTheme
 import com.vijayabaskar.nlauncher.theme.V2Surface
-import com.vijayabaskar.nlauncher.theme.glass
 import com.vijayabaskar.nlauncher.ui.components.V2SheetHandle
 import com.vijayabaskar.nlauncher.ui.AppResult
 import com.vijayabaskar.nlauncher.ui.LauncherScreen
@@ -131,16 +131,18 @@ fun PinSheetFixture(mode: ThemeMode, kind: PinKind) {
     NLauncherTheme(ThemeSettings(mode = mode), surface = V2Surface.Page) {
         val colors = LauncherTheme.colors
         Box(Modifier.fillMaxSize().background(colors.scrimGlass)) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .glass(LauncherTheme.shapes.sheet, solid = true)
-                    .padding(bottom = 26.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                V2SheetHandle()
-                PinConfirmContent(offer = offer, onAdd = {}, onCancel = {})
+            V2SheetTheme {
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .background(LauncherTheme.colors.bg, LauncherTheme.shapes.sheet)
+                        .padding(bottom = 26.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    V2SheetHandle()
+                    PinConfirmContent(offer = offer, onAdd = {}, onCancel = {})
+                }
             }
         }
     }

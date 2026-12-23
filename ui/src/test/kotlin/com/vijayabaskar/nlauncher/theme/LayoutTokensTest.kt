@@ -48,8 +48,8 @@ class LayoutTokensTest {
         assertEquals(RoundedCornerShape(12.dp), shapes.row)
         assertEquals(RoundedCornerShape(8.dp), shapes.key)
         assertEquals(RoundedCornerShape(6.dp), shapes.hint)
-        assertEquals(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), shapes.sheet)
-        assertEquals(RoundedCornerShape(24.dp), shapes.dialog)
+        assertEquals(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), shapes.sheet)
+        assertEquals(RoundedCornerShape(28.dp), shapes.dialog)
     }
 
     @Test
@@ -61,8 +61,8 @@ class LayoutTokensTest {
         assertEquals(RoundedCornerShape(6.dp), shapes.row)
         assertEquals(RoundedCornerShape(4.dp), shapes.key)
         assertEquals(RoundedCornerShape(3.dp), shapes.hint)
-        assertEquals(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp), shapes.sheet)
-        assertEquals(RoundedCornerShape(12.dp), shapes.dialog)
+        assertEquals(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp), shapes.sheet)
+        assertEquals(RoundedCornerShape(14.dp), shapes.dialog)
     }
 
     @Test

@@ -4,27 +4,17 @@ import android.os.SystemClock
 import android.view.ViewConfiguration
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.commands.Calculation
@@ -37,9 +27,13 @@ import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2BottomSheet
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.V2RoundAction
+import com.vijayabaskar.nlauncher.ui.components.V2RoundActions
+import com.vijayabaskar.nlauncher.ui.components.V2SettingsDivider
+import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupCard
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
-import com.vijayabaskar.nlauncher.ui.components.V2SheetHeader
+import com.vijayabaskar.nlauncher.ui.components.V2SheetLayout
 import com.vijayabaskar.nlauncher.ui.components.rememberV2SheetState
 
 /**
@@ -141,7 +135,7 @@ fun ResultActionPanel(
                 subtitle = result.subtitle,
                 actions = actions,
                 onAction = ::perform,
-                icon = { ResultIcon(result = result, size = V2Spacing.leadingPlate, icons = icons, iconStyleKey = iconStyleKey) },
+                icon = { ResultIcon(result = result, size = V2Spacing.sheetIcon, icons = icons, iconStyleKey = iconStyleKey) },
             )
         }
     }
@@ -181,9 +175,26 @@ private fun LauncherResult.ownerApp(): InstalledApp? = when (this) {
     is SettingResult, is CommandResult, is ProviderResult, is AccessResult -> null
 }
 
+/** What a thing is most often long-pressed for, as round buttons over the list. */
+private val RoundActionKinds = setOf(
+    ResultAction.Open,
+    ResultAction.Call,
+    ResultAction.Message,
+    ResultAction.Email,
+    ResultAction.AddToHome,
+    ResultAction.Copy,
+    ResultAction.AppInfo,
+)
+
+/** As many as fit side by side with their labels. */
+private const val MostRoundActions = 4
+
+private val ResultAction.isDestructive: Boolean
+    get() = this == ResultAction.Uninstall || this == ResultAction.UninstallUpdates
+
 /**
- * The panel's list: the row it was opened on, then one entry per action. Stateless, so previews can
- * draw it.
+ * The panel's body: the thing it was opened on, its round buttons, a card of what else can be done with
+ * it, and uninstalling in a card of its own. Stateless, so previews can draw it.
  */
 @Composable
 internal fun ActionPanelContent(
@@ -195,23 +206,29 @@ internal fun ActionPanelContent(
     modifier: Modifier = Modifier,
 ) {
     val panelLabel = stringResource(R.string.action_panel_label, title)
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .semantics { paneTitle = panelLabel }
-            .padding(bottom = V2Spacing.pageMargin),
+    // One round button alone would read as a decoration, so it stays a row.
+    val round = actions.filter { action -> action in RoundActionKinds }.take(MostRoundActions).takeIf { it.size > 1 }.orEmpty()
+    val (destructive, rows) = (actions - round.toSet()).partition { action -> action.isDestructive }
+    V2SheetLayout(
+        title = title,
+        subtitle = subtitle,
+        icon = icon,
+        modifier = modifier.semantics { paneTitle = panelLabel },
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = V2Spacing.sheetPadding),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageRowGap),
-        ) {
-            // The header's own space under itself, so the two are centred on each other.
-            Box(modifier = Modifier.padding(bottom = V2Spacing.pageRowGap)) { icon() }
-            V2SheetHeader(title = title, subtitle = subtitle, horizontalPadding = 0.dp, modifier = Modifier.weight(1f))
+        if (round.isNotEmpty()) {
+            V2RoundActions(round.map { action -> V2RoundAction(stringResource(action.label()), action.glyph()) { onAction(action) } })
         }
-        actions.forEach { action ->
+        ActionCard(rows, onAction)
+        ActionCard(destructive, onAction)
+    }
+}
+
+@Composable
+private fun ActionCard(actions: List<ResultAction>, onAction: (ResultAction) -> Unit) {
+    if (actions.isEmpty()) return
+    V2SettingsGroupCard {
+        actions.forEachIndexed { index, action ->
+            if (index > 0) V2SettingsDivider()
             ActionRow(action = action, onClick = { onAction(action) })
         }
     }
@@ -220,15 +237,13 @@ internal fun ActionPanelContent(
 @Composable
 private fun ActionRow(action: ResultAction, onClick: () -> Unit) {
     val colors = LauncherTheme.colors
-    val isDestructive = action == ResultAction.Uninstall || action == ResultAction.UninstallUpdates
-    val ink = if (isDestructive) colors.accent else colors.text
+    val ink = if (action.isDestructive) colors.accent else colors.text
     V2SettingsRow(
         title = stringResource(action.label()),
         subtitle = if (action == ResultAction.Hide) stringResource(R.string.action_hide_description) else null,
         leading = { V2Icon(action.glyph(), V2Spacing.pageGlyph, ink) },
         titleColor = ink,
         trailing = V2SettingsTrailing.None,
-        horizontalPadding = V2Spacing.sheetPadding,
         onClick = onClick,
     )
 }

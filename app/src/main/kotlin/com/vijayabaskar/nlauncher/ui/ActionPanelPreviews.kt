@@ -13,7 +13,7 @@ import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
-import com.vijayabaskar.nlauncher.theme.glass
+import com.vijayabaskar.nlauncher.theme.V2SheetTheme
 
 private const val PREVIEW_WIDTH_DP = 411
 private const val PANEL_HEIGHT_DP = 620
@@ -27,12 +27,10 @@ private const val TAG_EDITOR_HEIGHT_DP = 360
 @Composable
 private fun PreviewSheet(mode: ThemeMode, content: @Composable () -> Unit) {
     NLauncherTheme(ThemeSettings(mode = mode)) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .glass(LauncherTheme.shapes.sheet, solid = true),
-        ) {
-            content()
+        V2SheetTheme {
+            Box(modifier = Modifier.fillMaxWidth().background(LauncherTheme.colors.bg, LauncherTheme.shapes.sheet)) {
+                content()
+            }
         }
     }
 }

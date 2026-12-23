@@ -166,7 +166,7 @@ object HomeMetrics {
 /**
  * Every rounded shape scales from the corner radius setting around the v2 defaults. At the
  * default 16 dp the tokens are the exact v2 radii (widget 18, card 18, group 16, row 12, key 8,
- * hint 6, sheet 24). Pills are fully rounded whatever the base, except at 0, where square corners win.
+ * hint 6, sheet 28). Pills are fully rounded whatever the base, except at 0, where square corners win.
  */
 internal fun shapesFor(cornerRadiusDp: Int): LauncherShapes {
     val pill = if (cornerRadiusDp == 0) RoundedCornerShape(0.dp) else RoundedCornerShape(PILL_PERCENT)

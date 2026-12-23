@@ -23,9 +23,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,7 +54,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
-import com.vijayabaskar.nlauncher.ui.components.V2SheetHeader
+import com.vijayabaskar.nlauncher.ui.components.V2SheetLayout
 import com.vijayabaskar.nlauncher.ui.components.V2Stepper
 import com.vijayabaskar.nlauncher.ui.components.rememberV2SheetState
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetAdder
@@ -350,24 +348,19 @@ private fun MovePageSheet(
     SettingsSheet(onDismiss = onDismiss) {
         val sheet = rememberV2SheetState()
         V2BottomSheet(onDismiss = onDismiss, state = sheet, title = title) {
-            V2SheetHeader(title = title)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = V2Spacing.pageMargin)
-                    .selectableGroup(),
-            ) {
-                for (page in 0 until pageCount) {
-                    val isOpen = page == currentPage || hasRoomOn(page)
-                    V2ChoiceRow(
-                        title = stringResource(R.string.widgets_page_option, page + 1),
-                        subtitle = if (isOpen) null else stringResource(R.string.widgets_page_full),
-                        selected = page == currentPage,
-                        enabled = isOpen,
-                        onClick = { sheet.closeThen { onSelect(page) } },
-                        horizontalPadding = V2Spacing.sheetPadding,
-                    )
+            V2SheetLayout(title = title) {
+                SettingsCard(Modifier.selectableGroup()) {
+                    for (page in 0 until pageCount) {
+                        if (page > 0) SettingsDivider()
+                        val isOpen = page == currentPage || hasRoomOn(page)
+                        V2ChoiceRow(
+                            title = stringResource(R.string.widgets_page_option, page + 1),
+                            subtitle = if (isOpen) null else stringResource(R.string.widgets_page_full),
+                            selected = page == currentPage,
+                            enabled = isOpen,
+                            onClick = { sheet.closeThen { onSelect(page) } },
+                        )
+                    }
                 }
             }
         }

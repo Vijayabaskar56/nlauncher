@@ -710,7 +710,6 @@ private fun TagNameDialog(
             label = stringResource(R.string.tags_manager_name_label),
             modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
             isError = triedSave && problem != null,
-            onTile = true,
             supportingText = problem?.takeIf { triedSave }?.let { message -> stringResource(message) },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { save() }),

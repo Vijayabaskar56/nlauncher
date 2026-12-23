@@ -11,14 +11,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,6 +35,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
@@ -46,6 +44,7 @@ import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.V2BottomSheet
+import com.vijayabaskar.nlauncher.ui.components.V2ButtonRow
 import com.vijayabaskar.nlauncher.ui.components.V2ChoiceRow
 import com.vijayabaskar.nlauncher.ui.components.V2Dialog
 import com.vijayabaskar.nlauncher.ui.components.V2DialogState
@@ -54,6 +53,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2SegmentedControl
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.V2SheetHeader
+import com.vijayabaskar.nlauncher.ui.components.V2SheetLayout
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.rememberV2DialogState
 import com.vijayabaskar.nlauncher.ui.components.rememberV2SheetState
@@ -384,7 +384,7 @@ internal fun SettingsDialogScope.CancelButton() {
 }
 
 /**
- * A dialog with a title, [text] under it and its buttons at the trailing edge. Its buttons close it
+ * A dialog with a title, [text] under it and its buttons in a [V2ButtonRow]. Its buttons close it
  * through [SettingsDialogScope]. [onDismissRequest] must hide it, whichever way it closes.
  */
 @Composable
@@ -411,11 +411,7 @@ internal fun SettingsDialog(
                 V2SheetHeader(title = title, horizontalPadding = 0.dp)
                 Column(verticalArrangement = Arrangement.spacedBy(V2Spacing.pageMargin)) { scope.text() }
             }
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap, Alignment.End),
-                verticalArrangement = Arrangement.spacedBy(V2Spacing.stackGap),
-            ) {
+            V2ButtonRow {
                 dismissButton?.invoke(scope)
                 scope.confirmButton()
             }
@@ -449,7 +445,16 @@ internal fun ConfirmDialog(
             )
         },
         dismissButton = { CancelButton() },
-        text = { Text(text = message, style = LauncherTheme.typography.body, color = LauncherTheme.colors.text) },
+        text = {
+            Text(
+                text = message,
+                style = LauncherTheme.typography.body,
+                color = LauncherTheme.colors.text,
+                // Under the centred title.
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
     )
 }
 
@@ -467,23 +472,18 @@ internal fun SettingsPickerSheet(title: String, choices: List<SettingsChoice>, o
     SettingsSheet(onDismiss = onDismiss) {
         val sheet = rememberV2SheetState()
         V2BottomSheet(onDismiss = onDismiss, state = sheet, title = title) {
-            V2SheetHeader(title = title)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = V2Spacing.pageMargin)
-                    .selectableGroup(),
-            ) {
-                choices.forEach { choice ->
-                    V2ChoiceRow(
-                        title = choice.title,
-                        subtitle = choice.subtitle,
-                        selected = choice.selected,
-                        onClick = { sheet.closeThen(choice.onPick) },
-                        horizontalPadding = V2Spacing.sheetPadding,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+            V2SheetLayout(title = title) {
+                SettingsCard(Modifier.selectableGroup()) {
+                    choices.forEachIndexed { index, choice ->
+                        if (index > 0) SettingsDivider()
+                        V2ChoiceRow(
+                            title = choice.title,
+                            subtitle = choice.subtitle,
+                            selected = choice.selected,
+                            onClick = { sheet.closeThen(choice.onPick) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             }
         }

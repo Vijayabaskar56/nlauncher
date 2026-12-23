@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -1056,11 +1057,16 @@ fun V2ActionButton(
                 onClick = onClick,
             ),
         contentAlignment = Alignment.Center,
+        // So the plate is as wide as a button that was given its width, as in a V2ButtonRow.
+        propagateMinConstraints = true,
     ) {
         Row(
-            modifier = buttonModifier.padding(horizontal = horizontal),
+            modifier = Modifier
+                .wrapContentHeight()
+                .then(buttonModifier)
+                .padding(horizontal = horizontal),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(V2Spacing.actionButtonGap),
+            horizontalArrangement = Arrangement.spacedBy(V2Spacing.actionButtonGap, Alignment.CenterHorizontally),
         ) {
             CompositionLocalProvider(LocalContentColor provides contentColor) {
                 if (leading != null) {

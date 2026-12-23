@@ -36,7 +36,7 @@ None on taps, launches, chips, play or page swipes.
 | Job | Style |
 |---|---|
 | Page title | `pageTitleCompact` in dots; only the main Settings page uses `pageTitle` |
-| Sheet or dialog title | `cardHeader`, through `V2SheetHeader`. A folder's name stays `folderTitle`: it is content |
+| Sheet or dialog title | `cardHeader`, centred, through `V2SheetLayout` or `V2SheetHeader`. A folder's name stays `folderTitle`: it is content |
 | Label over a group, on every surface | `V2SectionLabelRow`: `subtitle` 14, sentence case, `text2` |
 | Row title / second line | `title` / `subtitle` in `text2` |
 | Something measured: count, time, size, unit, version | mono: `accessory` or `data` |
@@ -54,27 +54,44 @@ None on taps, launches, chips, play or page swipes.
 | Card on a page | `shapes.group` 16 | `tile`; nested parts `tile2` |
 | Popup or menu | `shapes.group` 16 | `glass(solid = true)`, 16 from the screen edge |
 | Row, artwork, thumbnail | `shapes.row` 12 | |
-| Sheet, dialog | `shapes.sheet` 24 on top, `shapes.dialog` 24 all round | `glass(solid = true)` |
+| Sheet, dialog | `shapes.sheet` 28 on top, `shapes.dialog` 28 all round | a page's grey (one step up in dark), no outline; cards on it are `tile` |
 | Anything pressed on its own | pill | |
 
-- Page margin 12, card padding 18 × 14, sheet padding 24, 24 under a page title whatever comes first.
+- Page margin 12, in a sheet too; card padding 18 × 14, dialog padding 24, 24 under a page title whatever comes first.
 - Row heights: one line 52, two lines 71, three lines 90, 40 dp icon rows 60.
 - A row's leading glyph is 22, a real app or person icon 40. Glyphs are 1.5 stroke on the 24 grid, in `text`.
 - A chosen value is the row's second line. A trailing mono value is only for figures and versions.
 - A chevron means "opens a page". Add rows and switches have none.
 - One red per screen, on the thing you act on, plus destructive labels. The text cursor is ink.
 
+## Sheets
+
+Every sheet is a `V2BottomSheet` holding a `V2SheetLayout`. A sheet is a small page: grey ground, cards on it.
+
+- **Fixed parts.** The handle, the centred title and the buttons stay put; only the cards between them scroll,
+  fading out at the edge they pass. A search field or chips that choose what the list shows go in `pinned`.
+- **About one thing** (an app, a contact): its icon at 56 over the name, up to four round buttons
+  (`V2RoundActions`) for what it is most often opened for, then a card with the rest. Destroying it is red,
+  in the last card, alone.
+- **Rows** lie in a `V2SettingsGroupCard`, or `V2SettingsGroupPart` in a lazy list. Never bare on the ground.
+- **Height.** As tall as its contents, up to 90% of the screen. A long list to pick from opens at 60%
+  (`rememberV2SheetState(opensPartway = true)`) and grows as it is dragged. A sheet with a form or a grid
+  opens at its full height.
+- **Leaving.** A flick down closes it from any height, a slow drag settles at the nearest one, and a Back
+  swipe draws it down with the finger.
+
 ## Components
 
 | Need | Use | Not |
 |---|---|---|
-| Button | `V2ActionButton`: 44 in sheets and dialogs, `compact` 36 in rows and cards. Trailing edge, primary last | half-width pairs |
+| Button | `V2ActionButton`: 44 in sheets and dialogs, `compact` 36 in rows and cards | |
+| The buttons that end a sheet or dialog | `V2ButtonRow`: equal widths, primary last; it stacks them when a label is too long | a pair at the trailing edge |
 | Round button | `V2IconButton`; a new glyph shows at once | a boxed `Icon` |
 | Chip | `V2Chip` | 48 dp pills |
 | One of a few, always in view | `V2SegmentedControl`; `onCard = true` inside a card | |
 | Pick from a list | a sheet of `V2ChoiceRow` with a trailing check | dialogs with radio dots |
 | Confirm, or type one thing | dialog | |
-| Text | `V2TextField`; `onTile = true` in sheets and cards. Errors on Save, in words, cleared by the next key | silent refusal |
+| Text | `V2TextField`, on the ground of a page, sheet or dialog. Errors on Save, in words, cleared by the next key | silent refusal |
 | Number up and down | `V2Stepper` | |
 | Nothing here yet | `V2Message`: one sentence, then what to do | a blank |
 | Tell the user something | `V2MessagePill`; toast only when the app is off screen | snackbar |

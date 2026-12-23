@@ -25,6 +25,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -260,8 +262,8 @@ private fun Modifier.v2InsideRowHeight(): Modifier = layout { measurable, constr
 /**
  * What every page and sheet row is made of: a leading glyph or icon, a title over a second line,
  * and [end]. With a glyph it is 52, 71 or 90 dp high for one, two or three lines, whatever [end]
- * holds; led by a real icon of [V2Spacing.leadingPlate] it is 60. [modifier] carries the row's
- * click, so its fill covers the padding.
+ * holds; led by a real icon of [V2Spacing.leadingPlate] it is 60. A title too long for the row wraps
+ * once and makes it taller. [modifier] carries the row's click, so its fill covers the padding.
  */
 @Composable
 internal fun V2RowBody(
@@ -269,7 +271,6 @@ internal fun V2RowBody(
     subtitle: String?,
     leading: (@Composable () -> Unit)?,
     leadingSize: Dp,
-    horizontalPadding: Dp,
     enabled: Boolean,
     modifier: Modifier = Modifier,
     titleColor: Color = LauncherTheme.colors.text,
@@ -282,7 +283,7 @@ internal fun V2RowBody(
         modifier = modifier
             .heightIn(min = if (isLedByIcon) V2Spacing.rowHeightWithIcon else V2Spacing.settingsRowHeight)
             .padding(
-                horizontal = horizontalPadding,
+                horizontal = V2Spacing.pageRowPadding,
                 vertical = if (isLedByIcon) IconRowVerticalPadding else V2Spacing.pageRowVerticalPadding,
             ),
         verticalAlignment = Alignment.CenterVertically,
@@ -296,7 +297,7 @@ internal fun V2RowBody(
                 text = title,
                 style = typography.title,
                 color = titleColor,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.v2DisabledAlpha(enabledFraction),
             )
@@ -332,7 +333,6 @@ private val IconRowVerticalPadding = 8.dp
  * - [enabled] false dims the glyph, title and control. [subtitle] stays readable, to say why.
  * - [waiting] looks the same but still works: the choice is kept until the setting it waits for is on.
  * - [leadingSize] is [V2Spacing.leadingPlate] for a real app or person icon; the row is then 60 high.
- * - [horizontalPadding] is [V2Spacing.sheetPadding] in a sheet, so the row lines up with its header.
  * - [action] is a control of its own after the trailing part, such as a [V2Stepper] or a remove
  *   button. It never makes the row taller. [actionLeads] puts it before the trailing part, so a
  *   switch keeps its place in the column of switches.
@@ -356,7 +356,6 @@ fun V2SettingsRow(
     enabled: Boolean = true,
     waiting: Boolean = false,
     leadingSize: Dp = V2Spacing.pageGlyph,
-    horizontalPadding: Dp = V2Spacing.pageRowPadding,
     interactionSource: MutableInteractionSource? = null,
     actionLeads: Boolean = false,
     action: (@Composable () -> Unit)? = null,
@@ -396,7 +395,6 @@ fun V2SettingsRow(
         subtitle = subtitle,
         leading = leading,
         leadingSize = leadingSize,
-        horizontalPadding = horizontalPadding,
         enabled = enabled && !waiting,
         modifier = rowModifier,
         titleColor = titleColor ?: colors.text,
@@ -451,6 +449,38 @@ fun V2SettingsGroupCard(
         content = content,
     )
 }
+
+/**
+ * One row's part of a [V2SettingsGroupCard] whose rows a lazy list draws, since such a list cannot wrap
+ * them in one card: the card's corners on the first and last, and the cut above every other.
+ */
+@Composable
+fun V2SettingsGroupPart(
+    isFirst: Boolean,
+    isLast: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(LauncherTheme.shapes.group.part(isFirst = isFirst, isLast = isLast))
+            .background(LauncherTheme.colors.tile),
+    ) {
+        if (!isFirst) V2SettingsDivider()
+        content()
+    }
+}
+
+private val ZeroCorner = CornerSize(0)
+
+/** The corners a row of a card keeps: the top ones on the first row, the bottom ones on the last. */
+private fun CornerBasedShape.part(isFirst: Boolean, isLast: Boolean): CornerBasedShape = copy(
+    topStart = if (isFirst) topStart else ZeroCorner,
+    topEnd = if (isFirst) topEnd else ZeroCorner,
+    bottomStart = if (isLast) bottomStart else ZeroCorner,
+    bottomEnd = if (isLast) bottomEnd else ZeroCorner,
+)
 
 /** The thin cut between two rows of a [V2SettingsGroupCard], where the page ground shows through. */
 @Composable

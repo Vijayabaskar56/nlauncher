@@ -15,7 +15,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
@@ -101,7 +100,6 @@ internal fun WeatherCityDialog(
                     label = stringResource(R.string.weather_city_field),
                     supportingText = stringResource(if (state == CitySearch.Blank) R.string.weather_city_blank else R.string.weather_city_hint),
                     isError = state == CitySearch.Blank,
-                    onTile = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { submit() }),
                     modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
@@ -128,8 +126,9 @@ private fun CityResults(state: CitySearch, onUse: (WeatherPlace) -> Unit) {
     }
     if (state is CitySearch.Found && state.matches.isNotEmpty()) {
         // Results to act on, not a choice already made, so no row carries a mark.
-        Column(modifier = Modifier.clip(LauncherTheme.shapes.row)) {
-            state.matches.forEach { match ->
+        SettingsCard {
+            state.matches.forEachIndexed { index, match ->
+                if (index > 0) SettingsDivider()
                 NavigationRow(
                     label = match.title,
                     description = match.detail.ifEmpty { null },

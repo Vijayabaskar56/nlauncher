@@ -295,17 +295,15 @@ private fun CustomActionDialog(
             )
         },
         dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap)) {
-                if (onDelete != null) {
-                    V2ActionButton(
-                        label = stringResource(R.string.settings_web_engine_delete),
-                        onClick = { closeThen { answer.give(onDelete) } },
-                        style = V2ActionStyle.Secondary,
-                        destructive = true,
-                    )
-                }
-                CancelButton()
+            if (onDelete != null) {
+                V2ActionButton(
+                    label = stringResource(R.string.settings_web_engine_delete),
+                    onClick = { closeThen { answer.give(onDelete) } },
+                    style = V2ActionStyle.Secondary,
+                    destructive = true,
+                )
             }
+            CancelButton()
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(V2Spacing.pageMargin)) {
@@ -320,7 +318,6 @@ private fun CustomActionDialog(
                     placeholder = stringResource(R.string.settings_custom_action_label_hint),
                     supportingText = labelError,
                     isError = labelError != null,
-                    onTile = true,
                 )
                 V2TextField(
                     value = address,
@@ -332,7 +329,6 @@ private fun CustomActionDialog(
                     placeholder = stringResource(R.string.settings_custom_action_address_hint),
                     supportingText = addressError ?: stringResource(R.string.settings_custom_action_address_help),
                     isError = addressError != null,
-                    onTile = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 )
                 V2TextField(
@@ -344,7 +340,6 @@ private fun CustomActionDialog(
                     label = stringResource(R.string.settings_custom_action_intent),
                     supportingText = intentError,
                     isError = intentError != null,
-                    onTile = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 )
                 V2TextField(
@@ -357,7 +352,6 @@ private fun CustomActionDialog(
                     placeholder = stringResource(R.string.settings_custom_action_package_hint),
                     supportingText = packageError ?: stringResource(R.string.settings_custom_action_package_help),
                     isError = packageError != null,
-                    onTile = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 )
             }

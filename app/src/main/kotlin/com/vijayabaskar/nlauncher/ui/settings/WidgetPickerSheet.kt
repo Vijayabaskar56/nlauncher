@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -76,7 +77,8 @@ import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2Message
 import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
 import com.vijayabaskar.nlauncher.ui.components.V2SectionTone
-import com.vijayabaskar.nlauncher.ui.components.V2SheetHeader
+import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupPart
+import com.vijayabaskar.nlauncher.ui.components.V2SheetLayout
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.rememberV2SheetState
 import com.vijayabaskar.nlauncher.ui.components.rememberV2StateFraction
@@ -164,41 +166,51 @@ internal fun WidgetPickerSheet(
 
     CompositionLocalProvider(LocalV2Backdrop provides backdrop) {
         V2BottomSheet(onDismiss = onDismiss, state = sheet, title = title) {
-            V2SheetHeader(title)
-            if (pageCountSafe > 1) {
+            val list = rememberLazyListState()
+            val pageChips: @Composable () -> Unit = {
                 PageChips(pageCount = pageCountSafe, selected = page, onSelect = { selectedPage = it })
             }
-            LazyColumn(modifier = Modifier.fillMaxWidth()) {
-                item(key = "label:builtin") { SectionLabel(stringResource(R.string.widgets_picker_builtin)) }
-                items(items = BuiltinWidgetSpecs.offered, key = { kind -> "builtin:${kind.token}" }) { kind ->
-                    BuiltinCard(kind = kind, page = page, onClick = { sheet.closeThen { onPickBuiltin(kind, page) } })
-                }
-                item(key = "label:apps") { SectionLabel(stringResource(R.string.widgets_picker_apps)) }
-                when (phase) {
-                    PickerPhase.Loading -> item(key = "message") { V2Message(stringResource(R.string.widgets_picker_loading)) }
-                    PickerPhase.Empty -> item(key = "message") { V2Message(stringResource(R.string.widgets_picker_empty)) }
-                    PickerPhase.Error -> item(key = "message") { V2Message(stringResource(R.string.widgets_picker_error)) }
-                    PickerPhase.Ready -> groups.orEmpty().forEach { (group, widgets) ->
-                        val groupKey = "${group.packageName}:${group.userSerial}"
-                        item(key = "group:$groupKey") {
-                            AppGroup(
-                                group = group,
-                                isWork = group.userSerial != personalSerial,
-                                widgets = widgets,
-                                host = host,
-                                page = page,
-                                expanded = groupKey in openGroups,
-                                onToggle = { openGroups = if (groupKey in openGroups) openGroups - groupKey else openGroups + groupKey },
-                                onPick = { widget -> sheet.closeThen { onPick(widget, page) } },
-                            )
+            V2SheetLayout(title = title, scroll = list, pinned = pageChips.takeIf { pageCountSafe > 1 }) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth(),
+                    state = list,
+                    contentPadding = PaddingValues(start = V2Spacing.pageMargin, end = V2Spacing.pageMargin, bottom = V2Spacing.pageMargin),
+                ) {
+                    item(key = "label:builtin") { SectionLabel(stringResource(R.string.widgets_picker_builtin)) }
+                    items(items = BuiltinWidgetSpecs.offered, key = { kind -> "builtin:${kind.token}" }) { kind ->
+                        BuiltinCard(kind = kind, page = page, onClick = { sheet.closeThen { onPickBuiltin(kind, page) } })
+                    }
+                    item(key = "label:apps") { SectionLabel(stringResource(R.string.widgets_picker_apps)) }
+                    when (phase) {
+                        PickerPhase.Loading -> item(key = "message") { V2Message(stringResource(R.string.widgets_picker_loading)) }
+                        PickerPhase.Empty -> item(key = "message") { V2Message(stringResource(R.string.widgets_picker_empty)) }
+                        PickerPhase.Error -> item(key = "message") { V2Message(stringResource(R.string.widgets_picker_error)) }
+                        PickerPhase.Ready -> itemsIndexed(
+                            items = groups.orEmpty(),
+                            key = { _, (group, _) -> "group:${groupKey(group)}" },
+                        ) { index, (group, widgets) ->
+                            val key = groupKey(group)
+                            V2SettingsGroupPart(isFirst = index == 0, isLast = index == groups.orEmpty().lastIndex) {
+                                AppGroup(
+                                    group = group,
+                                    isWork = group.userSerial != personalSerial,
+                                    widgets = widgets,
+                                    host = host,
+                                    page = page,
+                                    expanded = key in openGroups,
+                                    onToggle = { openGroups = if (key in openGroups) openGroups - key else openGroups + key },
+                                    onPick = { widget -> sheet.closeThen { onPick(widget, page) } },
+                                )
+                            }
                         }
                     }
                 }
-                item(key = "end") { Spacer(Modifier.height(V2Spacing.pageMargin)) }
             }
         }
     }
 }
+
+private fun groupKey(group: WidgetGroup): String = "${group.packageName}:${group.userSerial}"
 
 /** The pages as chips: the page an add lands on is one tap away, never behind a dialog. */
 @Composable
@@ -208,8 +220,7 @@ private fun PageChips(pageCount: Int, selected: Int, onSelect: (Int) -> Unit) {
     LazyRow(
         modifier = Modifier.fillMaxWidth(),
         state = listState,
-        // Room under the chips too, so a card scrolled up to them does not touch.
-        contentPadding = PaddingValues(start = V2Spacing.sheetPadding, end = V2Spacing.sheetPadding, bottom = V2Spacing.stackGap),
+        contentPadding = PaddingValues(horizontal = V2Spacing.pageMargin),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap),
     ) {
@@ -235,19 +246,13 @@ private const val FirstScrolledPage = 3
 
 @Composable
 private fun SectionLabel(title: String) {
-    V2SectionLabelRow(
-        title = title,
-        tone = V2SectionTone.Page,
-        modifier = Modifier
-            .fillMaxWidth()
-            // The row brings a page's inset; the sheet's title and rows start a little further in.
-            .padding(start = V2Spacing.sheetPadding - V2Spacing.pageRowPadding, top = V2Spacing.pageGroupGap),
-    )
+    V2SectionLabelRow(title = title, tone = V2SectionTone.Page, modifier = Modifier.fillMaxWidth())
 }
 
 /**
  * A card that adds its widget in one tap: the preview in its well, then the name, a line on what
  * it shows and its size. The preview draws but never takes a touch; the whole card is the button.
+ * [inGroup] is for one that lies on its app's card.
  */
 @Composable
 private fun PickerCard(
@@ -256,6 +261,7 @@ private fun PickerCard(
     cells: WidgetCells,
     page: Int,
     onClick: () -> Unit,
+    inGroup: Boolean = false,
     preview: @Composable () -> Unit,
 ) {
     val colors = LauncherTheme.colors
@@ -265,14 +271,14 @@ private fun PickerCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = V2Spacing.pageMargin, vertical = V2Spacing.cardGap / 2)
+            .padding(horizontal = if (inGroup) V2Spacing.pageMargin else 0.dp, vertical = V2Spacing.cardGap / 2)
             .v2PressScale(),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(LauncherTheme.shapes.group)
-                .background(colors.tile2),
+                .background(if (inGroup) colors.tile2 else colors.tile),
         ) {
             Box(
                 modifier = Modifier
@@ -287,8 +293,7 @@ private fun PickerCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    // With the card's own margin, in line with the sheet's title.
-                    .padding(start = V2Spacing.pageRowGap, end = V2Spacing.pageRowGap, bottom = V2Spacing.pageRowGap),
+                    .padding(start = V2Spacing.pageRowPadding, end = V2Spacing.pageRowPadding, bottom = V2Spacing.pageRowVerticalPadding),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(V2Spacing.hairline)) {
@@ -413,7 +418,7 @@ private fun AppGroup(
                         true
                     }
                 }
-                .padding(horizontal = V2Spacing.sheetPadding),
+                .padding(horizontal = V2Spacing.pageRowPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(V2Spacing.hairline)) {
@@ -444,7 +449,7 @@ private fun AppGroup(
                 widgets.forEach { widget ->
                     val option = widget.option
                     val cells = cellsFor(option.minWidthDp, option.minHeightDp, option.targetColumns, option.targetRows)
-                    PickerCard(name = option.label, summary = null, cells = cells, page = page, onClick = { onPick(widget) }) {
+                    PickerCard(name = option.label, summary = null, cells = cells, page = page, onClick = { onPick(widget) }, inGroup = true) {
                         if (host != null) ProviderPreview(host = host, widget = widget)
                     }
                 }

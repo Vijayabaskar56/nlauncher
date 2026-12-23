@@ -9,9 +9,10 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.theme.LauncherFonts
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
@@ -45,6 +47,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2AskPill
 import com.vijayabaskar.nlauncher.ui.components.V2AskPillMode
 import com.vijayabaskar.nlauncher.ui.components.V2BackButton
 import com.vijayabaskar.nlauncher.ui.components.V2BottomSheet
+import com.vijayabaskar.nlauncher.ui.components.V2ButtonRow
 import com.vijayabaskar.nlauncher.ui.components.V2CardHead
 import com.vijayabaskar.nlauncher.ui.components.V2Chip
 import com.vijayabaskar.nlauncher.ui.components.V2ChoiceRow
@@ -71,10 +74,14 @@ import com.vijayabaskar.nlauncher.ui.components.V2PopupMenuItem
 import com.vijayabaskar.nlauncher.ui.components.V2ResultRow
 import com.vijayabaskar.nlauncher.ui.components.V2SegmentedControl
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsDivider
+import com.vijayabaskar.nlauncher.ui.components.V2RoundAction
+import com.vijayabaskar.nlauncher.ui.components.V2RoundActions
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupCard
+import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupPart
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.V2SheetHeader
+import com.vijayabaskar.nlauncher.ui.components.V2SheetLayout
 import com.vijayabaskar.nlauncher.ui.components.V2Stepper
 import com.vijayabaskar.nlauncher.ui.components.V2Switch
 import com.vijayabaskar.nlauncher.ui.components.V2TextField
@@ -418,31 +425,30 @@ internal fun LiveOverlays(state: LiveCatalogState, modifier: Modifier = Modifier
 @Composable
 private fun ActionSheet(onDismiss: () -> Unit, onMessage: (String) -> Unit) {
     val sheet = rememberV2SheetState()
+    fun choose(label: String) = sheet.closeThen { onMessage(label) }
     V2BottomSheet(onDismiss = onDismiss, state = sheet, title = "Chrome") {
-        V2SheetHeader("Chrome", subtitle = "Pull down, tap outside or go back to close")
-        listOf("App info" to V2Glyphs.Info, "Add a tag" to V2Glyphs.Tag, "Hide" to V2Glyphs.Remove).forEach { (label, icon) ->
-            V2SettingsRow(
-                title = label,
-                leading = glyph(icon),
-                horizontalPadding = V2Spacing.sheetPadding,
-                onClick = { sheet.closeThen { onMessage(label) } },
+        V2SheetLayout(
+            title = "Chrome",
+            subtitle = "Pull down, tap outside or go back to close",
+            icon = { V2AppCircle(size = V2Spacing.sheetIcon) { tint -> V2Icon(V2Glyphs.Globe, V2Spacing.appIcon, tint) } },
+        ) {
+            V2RoundActions(
+                listOf("Open" to V2Glyphs.Globe, "Add to Home" to V2Glyphs.Plus, "App info" to V2Glyphs.Info)
+                    .map { (label, icon) -> V2RoundAction(label, icon) { choose(label) } },
             )
-        }
-    }
-}
-
-@Composable
-private fun ListSheet(onDismiss: () -> Unit) {
-    var chosen by remember { mutableIntStateOf(0) }
-    V2BottomSheet(onDismiss = onDismiss, title = "Long list") {
-        V2SheetHeader("Long list", subtitle = "Scroll to the top, then keep pulling")
-        LazyColumn(Modifier.heightIn(max = 420.dp).selectableGroup()) {
-            items(30) { index ->
-                V2ChoiceRow(
-                    title = "Choice ${index + 1}",
-                    selected = index == chosen,
-                    onClick = { chosen = index },
-                    horizontalPadding = V2Spacing.sheetPadding,
+            V2SettingsGroupCard {
+                listOf("Add a tag" to V2Glyphs.Tag, "Customise" to V2Glyphs.Edit).forEachIndexed { index, (label, icon) ->
+                    if (index > 0) V2SettingsDivider()
+                    V2SettingsRow(title = label, leading = glyph(icon), trailing = V2SettingsTrailing.None, onClick = { choose(label) })
+                }
+            }
+            V2SettingsGroupCard {
+                V2SettingsRow(
+                    title = "Uninstall",
+                    leading = { V2Icon(V2Glyphs.Remove, V2Spacing.pageGlyph, LauncherTheme.colors.accent) },
+                    titleColor = LauncherTheme.colors.accent,
+                    trailing = V2SettingsTrailing.None,
+                    onClick = { choose("Uninstall") },
                 )
             }
         }
@@ -450,14 +456,52 @@ private fun ListSheet(onDismiss: () -> Unit) {
 }
 
 @Composable
+private fun ListSheet(onDismiss: () -> Unit) {
+    var chosen by remember { mutableIntStateOf(0) }
+    val sheet = rememberV2SheetState(opensPartway = true)
+    val list = rememberLazyListState()
+    V2BottomSheet(onDismiss = onDismiss, state = sheet, title = "Long list") {
+        V2SheetLayout(
+            title = "Long list",
+            subtitle = "Drag up for the full height, flick down to close",
+            scroll = list,
+            buttons = {
+                V2ActionButton("Cancel", onClick = sheet::requestClose, style = V2ActionStyle.Secondary)
+                V2ActionButton("Done", onClick = { sheet.closeThen {} })
+            },
+        ) {
+            LazyColumn(
+                modifier = Modifier.selectableGroup(),
+                state = list,
+                contentPadding = PaddingValues(start = V2Spacing.pageMargin, end = V2Spacing.pageMargin, bottom = V2Spacing.pageMargin),
+            ) {
+                items(LongListSize) { index ->
+                    V2SettingsGroupPart(isFirst = index == 0, isLast = index == LongListSize - 1) {
+                        V2ChoiceRow(title = "Choice ${index + 1}", selected = index == chosen, onClick = { chosen = index })
+                    }
+                }
+            }
+        }
+    }
+}
+
+private const val LongListSize = 30
+
+@Composable
 private fun ClearDialog(onDismiss: () -> Unit, onMessage: (String) -> Unit) {
     val dialog = rememberV2DialogState()
     V2Dialog(onDismiss = onDismiss, state = dialog, title = "Clear history?") {
         Column {
             V2SheetHeader("Clear history?", horizontalPadding = 0.dp)
-            Text("Search forgets what you open most.", style = LauncherTheme.typography.body, color = LauncherTheme.colors.text2)
+            Text(
+                text = "Search forgets what you open most.",
+                style = LauncherTheme.typography.body,
+                color = LauncherTheme.colors.text2,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap, Alignment.End)) {
+        V2ButtonRow {
             V2ActionButton("Cancel", onClick = dialog::requestClose, style = V2ActionStyle.Secondary)
             V2ActionButton("Clear", onClick = { dialog.closeThen { onMessage("History cleared") } }, destructive = true)
         }

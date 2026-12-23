@@ -2,6 +2,7 @@ package com.vijayabaskar.nlauncher.ui.components
 
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -56,8 +57,10 @@ import androidx.compose.ui.window.DialogWindowProvider
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2BackdropCover
+import com.vijayabaskar.nlauncher.theme.V2SheetTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
-import com.vijayabaskar.nlauncher.theme.glass
+import com.vijayabaskar.nlauncher.theme.inSheet
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -109,10 +112,12 @@ internal class V2SurfaceExit {
  * a close during the open continues from the current position.
  */
 @Stable
-class V2SheetState {
+class V2SheetState internal constructor(internal val growth: V2SheetGrowth?) {
+    constructor() : this(growth = null)
+
     internal var visible by mutableStateOf(hiddenSheet())
         private set
-    internal val pull = V2PullDismissState()
+    internal val pull = V2PullDismissState(growth)
     internal val exit = V2SurfaceExit()
 
     /** Current open fraction (0 hidden, 1 fully shown); for tests and layout offsets. */
@@ -173,8 +178,13 @@ class V2SheetState {
  */
 private fun hiddenSheet() = Animatable(0f).apply { updateBounds(lowerBound = 0f) }
 
+/**
+ * [opensPartway] is for a long list to pick from: the sheet opens over [OpeningSheetFraction] of the
+ * screen, in reach of a thumb, and grows to its full height as the list is dragged up.
+ */
 @Composable
-fun rememberV2SheetState(): V2SheetState = remember { V2SheetState() }
+fun rememberV2SheetState(opensPartway: Boolean = false): V2SheetState =
+    remember { V2SheetState(growth = if (opensPartway) V2SheetGrowth() else null) }
 
 /**
  * Leaves what is under it in view but out of reach once [leaving], so a touch there goes to the page
@@ -208,8 +218,10 @@ private fun OwnWindowOutOfReach(leaving: Boolean) {
 /**
  * The launcher's modal bottom sheet: a scrim that fades with the drag, an opaque panel with
  * rounded top corners drawn edge to edge under the navigation bar, rising on a no-bounce spring.
+ * Its contents are a [V2SheetLayout], in the colours of [V2SheetTheme].
  * A downward pull started anywhere on the panel follows the finger and closes on distance or a
- * fling; a scrolling list inside hands over once it is at its top. Back and a scrim tap close it
+ * fling; a scrolling list inside hands over once it is at its top. Back, which the panel follows down
+ * as the finger swipes, and a scrim tap close it
  * too, and the surface behind blurs while it is open (see [V2BackdropCover]). [onDismiss] must hide
  * the sheet; it runs once the exit has finished, or at once for an answer ([V2SheetState.closeThen]).
  * While it leaves, Back and every touch go to the page behind.
@@ -269,13 +281,22 @@ fun V2BottomSheet(
 
     // Once it is leaving, Back and touches belong to the page behind it.
     val leaving = state.exit.closing
-    BackHandler(enabled = !leaving) { state.requestClose() }
+    PredictiveBackHandler(enabled = !leaving) { swipe ->
+        try {
+            swipe.collect { event -> state.pull.follow(event.progress * BackSwipeFraction) }
+            state.requestClose()
+        } catch (cancelled: CancellationException) {
+            state.pull.settle(scope, currentDisabled)
+            throw cancelled
+        }
+    }
     OwnWindowOutOfReach(leaving)
     V2BackdropCover { state.scrimFraction }
 
     val density = LocalDensity.current
     val windowHeight = LocalWindowInfo.current.containerSize.height
     val maxPanelHeight = with(density) { (windowHeight * MaxSheetFraction).toDp() }
+    val ground = LauncherTheme.colors.inSheet().bg
 
     Box(modifier = modifier.fillMaxSize()) {
         V2Scrim(
@@ -288,6 +309,7 @@ fun V2BottomSheet(
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .widthIn(max = V2Spacing.sheetMaxWidth)
                 .fillMaxWidth()
                 .outOfReach(leaving)
                 .imePadding(),
@@ -298,6 +320,7 @@ fun V2BottomSheet(
                     // A cap from the window, not the parent: a sheet opened inside a scrolling
                     // page gets unbounded height, and a lazy list in it would crash measuring.
                     .heightIn(max = maxPanelHeight)
+                    .then(state.growth?.height(openingPx = windowHeight * OpeningSheetFraction) ?: Modifier)
                     .onSizeChanged { if (!state.exit.closing) state.pull.extentPx = it.height.toFloat() }
                     .offset {
                         val heightPx = state.pull.extentPx
@@ -305,7 +328,7 @@ fun V2BottomSheet(
                         IntOffset(0, (hidden * heightPx + state.pull.offsetPx).roundToInt())
                     }
                     .clip(shape)
-                    .glass(shape, solid = true)
+                    .background(ground)
                     .semantics {
                         if (title != null) paneTitle = title
                         isTraversalGroup = true
@@ -318,13 +341,15 @@ fun V2BottomSheet(
                         enabled = !leaving,
                     ),
             ) {
-                Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
-                    if (dragHandle != null) {
-                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            dragHandle()
+                V2SheetTheme {
+                    Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
+                        if (dragHandle != null) {
+                            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                dragHandle()
+                            }
                         }
+                        content()
                     }
-                    content()
                 }
             }
         }
@@ -387,8 +412,8 @@ class V2DialogState {
 fun rememberV2DialogState(): V2DialogState = remember { V2DialogState() }
 
 /**
- * The shared v2 dialog: a scrim, and an opaque hairlined panel that moves as [V2DialogState] says and
- * takes no touch while it leaves, like [V2BottomSheet]. The panel caps its height to the space on
+ * The shared v2 dialog: a scrim, and an opaque panel in a sheet's colours that moves as [V2DialogState]
+ * says and takes no touch while it leaves, like [V2BottomSheet]. The panel caps its height to the space on
  * screen and scrolls, so long messages and buttons stay reachable in landscape and at large font
  * scales. Back, a tap on the scrim and [V2DialogState.requestClose] dismiss it. [onDismiss] must hide
  * it; it runs once the exit has finished, or at once for an answer ([V2DialogState.closeThen]).
@@ -476,7 +501,7 @@ fun V2Dialog(
                     }
                 }
                 .clip(shape)
-                .glass(shape, solid = true)
+                .background(LauncherTheme.colors.inSheet().bg)
                 .semantics {
                     dialog()
                     if (title != null) paneTitle = title
@@ -487,10 +512,17 @@ fun V2Dialog(
                 .verticalScroll(rememberScrollState())
                 .padding(V2Spacing.dialogPadding),
             verticalArrangement = Arrangement.spacedBy(V2Spacing.dialogSpacing),
-            content = content,
-        )
+        ) {
+            V2SheetTheme { content() }
+        }
     }
 }
 
 /** The tallest a bottom sheet's panel grows, as a share of the window height. */
 private const val MaxSheetFraction = 0.9f
+
+/** The height a sheet that opens partway opens at, as a share of the window height. */
+private const val OpeningSheetFraction = 0.6f
+
+/** How far down a whole Back swipe draws a sheet, as a share of its own height. */
+private const val BackSwipeFraction = 0.2f

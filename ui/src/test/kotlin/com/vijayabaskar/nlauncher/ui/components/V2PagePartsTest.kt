@@ -83,10 +83,20 @@ class V2PagePartsTest {
     }
 
     @Test
-    fun aSheetHeaderIsAHeadingInsetByTheSheetsPadding() {
-        setContent { V2SheetHeader("Pick an app", subtitle = "Swipe up") }
-        rule.onNodeWithText("Pick an app").assert(isHeading())
-        assertEquals(24f, rule.onNodeWithText("Pick an app").fetchSemanticsNode().boundsInWindow.left, 0.5f)
+    fun aSheetHeaderIsAHeadingThatItsActionNeverMoves() {
+        val hasAction = mutableStateOf(false)
+        setContent {
+            V2SheetHeader(
+                title = "Pick an app",
+                action = { if (hasAction.value) V2ActionButton("Reset", onClick = {}, compact = true) },
+            )
+        }
+        val title = rule.onNodeWithText("Pick an app")
+        title.assert(isHeading())
+        val alone = title.fetchSemanticsNode().boundsInWindow
+        hasAction.value = true
+        rule.onNodeWithText("Reset").assertExists()
+        assertEquals(alone, title.fetchSemanticsNode().boundsInWindow)
     }
 
     @Test

@@ -5,11 +5,12 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -44,9 +45,10 @@ import com.vijayabaskar.nlauncher.ui.SettingRow
 import com.vijayabaskar.nlauncher.ui.components.V2BottomSheet
 import com.vijayabaskar.nlauncher.ui.components.V2ChoiceRow
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupPart
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
-import com.vijayabaskar.nlauncher.ui.components.V2SheetHeader
+import com.vijayabaskar.nlauncher.ui.components.V2SheetLayout
 import com.vijayabaskar.nlauncher.ui.components.rememberV2SheetState
 import com.vijayabaskar.nlauncher.ui.home.GestureActionBlock
 import com.vijayabaskar.nlauncher.ui.home.GestureActionChoice
@@ -243,6 +245,9 @@ internal fun SettingsSheet(onDismiss: () -> Unit, content: @Composable () -> Uni
     }
 }
 
+/** Rows of the action sheet that are sure to show at the height it opens at. */
+private const val RowsInViewAtOpening = 5
+
 /** Every action for [gesture], each with its own glyph; the unavailable ones greyed with the reason. */
 @Composable
 private fun GestureActionSheet(
@@ -255,41 +260,43 @@ private fun GestureActionSheet(
     onChooseApp: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheet = rememberV2SheetState()
+    val sheet = rememberV2SheetState(opensPartway = true)
     val title = stringResource(gestureLabel(gesture))
     SettingsSheet(onDismiss = onDismiss) {
         V2BottomSheet(onDismiss = onDismiss, state = sheet, title = title) {
-            V2SheetHeader(title = title, subtitle = stringResource(gestureWhere(gesture)))
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(bottom = V2Spacing.pageMargin)
-                    .selectableGroup(),
-            ) {
-                choices.forEach { choice ->
-                    val action = choice.action
-                    val isSelected = action == selected
-                    val subtitle = when {
-                        choice.block == GestureActionBlock.NeedsAndroid9 -> stringResource(R.string.gesture_action_needs_android_9)
-                        action == GestureAction.LaunchResult ->
-                            if (isSelected && targetLabel != null) targetLabel else stringResource(R.string.gesture_action_choose_app)
-                        action.needsAccessService && !hasAccess -> stringResource(R.string.gesture_action_needs_access)
-                        else -> null
+            val selectedIndex = choices.indexOfFirst { choice -> choice.action == selected }
+            // Opens with the choice it has in view, two rows down so it is plain there is more above.
+            val list = rememberLazyListState(if (selectedIndex < RowsInViewAtOpening) 0 else selectedIndex - 2)
+            V2SheetLayout(title = title, subtitle = stringResource(gestureWhere(gesture)), scroll = list) {
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().selectableGroup(),
+                    state = list,
+                    contentPadding = PaddingValues(start = V2Spacing.pageMargin, end = V2Spacing.pageMargin, bottom = V2Spacing.pageMargin),
+                ) {
+                    itemsIndexed(choices, key = { _, choice -> choice.action }) { index, choice ->
+                        val action = choice.action
+                        val isSelected = action == selected
+                        val subtitle = when {
+                            choice.block == GestureActionBlock.NeedsAndroid9 -> stringResource(R.string.gesture_action_needs_android_9)
+                            action == GestureAction.LaunchResult ->
+                                if (isSelected && targetLabel != null) targetLabel else stringResource(R.string.gesture_action_choose_app)
+                            action.needsAccessService && !hasAccess -> stringResource(R.string.gesture_action_needs_access)
+                            else -> null
+                        }
+                        V2SettingsGroupPart(isFirst = index == 0, isLast = index == choices.lastIndex) {
+                            V2ChoiceRow(
+                                title = stringResource(gestureActionLabel(action)),
+                                subtitle = subtitle,
+                                selected = isSelected,
+                                enabled = choice.block == null,
+                                onClick = {
+                                    sheet.closeThen { if (action == GestureAction.LaunchResult) onChooseApp() else onSelect(action) }
+                                },
+                                // The row dims it when the action is blocked.
+                                leading = { V2Icon(gestureActionGlyph(action), V2Spacing.pageGlyph, LauncherTheme.colors.text) },
+                            )
+                        }
                     }
-                    val isEnabled = choice.block == null
-                    V2ChoiceRow(
-                        title = stringResource(gestureActionLabel(action)),
-                        subtitle = subtitle,
-                        selected = isSelected,
-                        enabled = isEnabled,
-                        onClick = {
-                            sheet.closeThen { if (action == GestureAction.LaunchResult) onChooseApp() else onSelect(action) }
-                        },
-                        // The row dims it when the action is blocked.
-                        leading = { V2Icon(gestureActionGlyph(action), V2Spacing.pageGlyph, LauncherTheme.colors.text) },
-                        horizontalPadding = V2Spacing.sheetPadding,
-                    )
                 }
             }
         }

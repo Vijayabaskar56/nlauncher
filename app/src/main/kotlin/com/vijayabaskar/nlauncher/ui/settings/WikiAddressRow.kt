@@ -78,7 +78,6 @@ internal fun WikiAddressDialog(url: String, onSave: (String) -> Unit, onDismiss:
                     if (showError) R.string.settings_wiki_address_error else R.string.settings_wiki_address_hint,
                 ),
                 isError = showError,
-                onTile = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { save() }),
                 modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),

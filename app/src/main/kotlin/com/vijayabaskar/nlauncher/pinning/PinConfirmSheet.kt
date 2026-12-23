@@ -6,9 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -31,7 +29,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.V2BottomSheet
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
-import com.vijayabaskar.nlauncher.ui.components.V2SheetHeader
+import com.vijayabaskar.nlauncher.ui.components.V2SheetLayout
 import com.vijayabaskar.nlauncher.ui.components.rememberV2SheetState
 
 enum class PinKind { Shortcut, Widget }
@@ -44,8 +42,6 @@ class PinOffer(
     val icon: ImageBitmap?,
     val preview: ImageBitmap? = null,
 )
-
-private val SectionGap = V2Spacing.cardGap
 
 /** Around a preview picture, as in the widget picker's wells. */
 private val PreviewPadding = 14.dp
@@ -78,14 +74,20 @@ fun PinConfirmSheet(offer: PinOffer, onAdd: () -> Unit, onDismiss: () -> Unit) {
 fun PinConfirmContent(offer: PinOffer, onAdd: () -> Unit, onCancel: () -> Unit, modifier: Modifier = Modifier) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
-    Column(modifier = modifier.fillMaxWidth().padding(horizontal = V2Spacing.sheetPadding)) {
-        V2SheetHeader(stringResource(titleFor(offer.kind)), horizontalPadding = 0.dp)
+    V2SheetLayout(
+        title = stringResource(titleFor(offer.kind)),
+        modifier = modifier,
+        buttons = {
+            V2ActionButton(label = stringResource(R.string.pin_sheet_cancel), onClick = onCancel, style = V2ActionStyle.Secondary)
+            V2ActionButton(label = stringResource(R.string.pin_sheet_add), onClick = onAdd)
+        },
+    ) {
         if (offer.preview != null) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(LauncherTheme.shapes.group)
-                    .background(colors.tile2)
+                    .background(colors.tile)
                     .padding(PreviewPadding),
                 contentAlignment = Alignment.Center,
             ) {
@@ -97,9 +99,13 @@ fun PinConfirmContent(offer: PinOffer, onAdd: () -> Unit, onCancel: () -> Unit, 
                     modifier = Modifier.heightIn(max = PreviewMaxHeight),
                 )
             }
-            Spacer(Modifier.height(SectionGap))
         }
         Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(LauncherTheme.shapes.group)
+                .background(colors.tile)
+                .padding(horizontal = V2Spacing.pageRowPadding, vertical = V2Spacing.pageRowVerticalPadding),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageRowGap),
         ) {
@@ -132,22 +138,6 @@ fun PinConfirmContent(offer: PinOffer, onAdd: () -> Unit, onCancel: () -> Unit, 
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-        }
-        Spacer(Modifier.height(SectionGap))
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(bottom = V2Spacing.sheetPadding),
-            horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap, Alignment.End),
-        ) {
-            V2ActionButton(
-                label = stringResource(R.string.pin_sheet_cancel),
-                onClick = onCancel,
-                style = V2ActionStyle.Secondary,
-            )
-            V2ActionButton(
-                label = stringResource(R.string.pin_sheet_add),
-                onClick = onAdd,
-                style = V2ActionStyle.Primary,
-            )
         }
     }
 }

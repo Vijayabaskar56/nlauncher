@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -62,7 +61,8 @@ import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2IconButton
 import com.vijayabaskar.nlauncher.ui.components.V2SegmentedControl
-import com.vijayabaskar.nlauncher.ui.components.V2SheetHeader
+import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupCard
+import com.vijayabaskar.nlauncher.ui.components.V2SheetLayout
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 import com.vijayabaskar.nlauncher.ui.home.IconBadge
@@ -248,7 +248,6 @@ internal fun FilterSheet(
 }
 
 /** The sheet's body, apart from the sheet so a screenshot can draw it in place. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun FilterSheetContent(
     filters: SearchFilters,
@@ -261,33 +260,24 @@ internal fun FilterSheetContent(
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
     val animationsDisabled = rememberAnimationsDisabled()
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = V2Spacing.sheetPadding, end = V2Spacing.sheetPadding, bottom = V2Spacing.cardGap),
-        verticalArrangement = Arrangement.spacedBy(V2Spacing.cardGap),
+    V2SheetLayout(
+        title = stringResource(R.string.filter_sheet_title),
+        action = {
+            AnimatedVisibility(
+                visible = filters.isNarrowed || filters.showHidden,
+                enter = if (animationsDisabled) EnterTransition.None else fadeIn(V2Motion.enter()),
+                exit = if (animationsDisabled) ExitTransition.None else fadeOut(V2Motion.fast()),
+            ) {
+                V2ActionButton(
+                    label = stringResource(R.string.filter_sheet_reset),
+                    onClick = onReset,
+                    compact = true,
+                    style = V2ActionStyle.Secondary,
+                )
+            }
+        },
     ) {
-        V2SheetHeader(
-            title = stringResource(R.string.filter_sheet_title),
-            horizontalPadding = 0.dp,
-            // As high as Reset makes it, so the chips stay put when Reset comes and goes.
-            modifier = Modifier.heightIn(min = V2Spacing.touchTarget + V2Spacing.pageRowGap),
-            action = {
-                AnimatedVisibility(
-                    visible = filters.isNarrowed || filters.showHidden,
-                    enter = if (animationsDisabled) EnterTransition.None else fadeIn(V2Motion.enter()),
-                    exit = if (animationsDisabled) ExitTransition.None else fadeOut(V2Motion.fast()),
-                ) {
-                    V2ActionButton(
-                        label = stringResource(R.string.filter_sheet_reset),
-                        onClick = onReset,
-                        compact = true,
-                        style = V2ActionStyle.Secondary,
-                    )
-                }
-            },
-        )
-        FilterGroup {
+        FilterCard {
             if (onlineAvailable) {
                 FilterChip(
                     label = stringResource(R.string.filter_online_results),
@@ -304,18 +294,11 @@ internal fun FilterSheetContent(
                 )
             }
         }
-        SheetHairline()
-        Text(
-            text = stringResource(R.string.filter_sheet_hint),
-            style = typography.subtitle,
-            color = colors.text2,
-        )
-        FilterGroup {
+        FilterCard(hint = stringResource(R.string.filter_sheet_hint)) {
             LocalFilterKinds.forEach { filter -> KindChip(filter, filters, onToggle) }
             if (onlineAvailable) OnlineFilterKinds.forEach { filter -> KindChip(filter, filters, onToggle) }
         }
-        SheetHairline()
-        FilterGroup {
+        FilterCard {
             FilterChip(
                 label = stringResource(R.string.filter_hidden),
                 glyph = if (filters.showHidden) FilterGlyphs.Eye else FilterGlyphs.EyeOff,
@@ -328,12 +311,24 @@ internal fun FilterSheetContent(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FilterGroup(content: @Composable () -> Unit) {
-    // Not a selectable group: that is one choice of many, and any number of these can be on.
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap),
-    ) { content() }
+private fun FilterCard(hint: String? = null, content: @Composable () -> Unit) {
+    V2SettingsGroupCard {
+        Column(Modifier.padding(horizontal = V2Spacing.pageRowPadding, vertical = V2Spacing.stackGap)) {
+            if (hint != null) {
+                Text(
+                    text = hint,
+                    style = LauncherTheme.typography.subtitle,
+                    color = LauncherTheme.colors.text2,
+                    modifier = Modifier.padding(vertical = V2Spacing.stackGap),
+                )
+            }
+            // Not a selectable group: that is one choice of many, and any number of these can be on.
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap),
+            ) { content() }
+        }
+    }
 }
 
 @Composable
@@ -355,11 +350,6 @@ private fun FilterChip(label: String, glyph: androidx.compose.ui.graphics.vector
         onClick = onClick,
         isCheckbox = true,
     )
-}
-
-@Composable
-private fun SheetHairline() {
-    Box(Modifier.fillMaxWidth().height(V2Spacing.hairline).background(LauncherTheme.colors.line))
 }
 
 @StringRes

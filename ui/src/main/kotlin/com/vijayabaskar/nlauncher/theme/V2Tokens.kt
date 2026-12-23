@@ -31,7 +31,8 @@ object V2Radii {
     val bubble = 14.dp
     val preview = 12.dp
     val row = 12.dp
-    val sheet = 24.dp
+    /** A sheet or dialog: a card's 16 and the 12 between the card and the edge, so the two corners share a centre. */
+    val sheet = 28.dp
     val key = 8.dp
     val hint = 6.dp
 }
@@ -114,6 +115,9 @@ object V2Spacing {
     val sectionVerticalPadding = 4.dp
 
     // Sheet and dialog chrome.
+    val sheetMaxWidth = 640.dp
+    /** The picture over a sheet's title, and the round actions under it. */
+    val sheetIcon = 56.dp
     val sheetHandleWidth = 32.dp
     val sheetHandleHeight = 4.dp
     val sheetHandleVerticalPadding = 12.dp

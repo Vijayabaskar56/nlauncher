@@ -21,9 +21,8 @@ import com.vijayabaskar.nlauncher.theme.V2Spacing
  *
  * It reads as a radio button; put the rows in a `selectableGroup()`. With [multiple] it reads as a
  * checkbox instead, for a list that takes several. The other parameters are [V2SettingsRow]'s:
- * [enabled] false dims all but [subtitle], which then says why, [leadingSize] is
- * [V2Spacing.leadingPlate] for a real icon, and [horizontalPadding] is [V2Spacing.sheetPadding] in
- * a sheet.
+ * [enabled] false dims all but [subtitle], which then says why, and [leadingSize] is
+ * [V2Spacing.leadingPlate] for a real icon.
  */
 @Composable
 fun V2ChoiceRow(
@@ -36,7 +35,6 @@ fun V2ChoiceRow(
     leadingSize: Dp = V2Spacing.pageGlyph,
     multiple: Boolean = false,
     enabled: Boolean = true,
-    horizontalPadding: Dp = V2Spacing.pageRowPadding,
     interactionSource: MutableInteractionSource? = null,
 ) {
     val check = rememberV2StateFraction(selected)
@@ -64,7 +62,6 @@ fun V2ChoiceRow(
         subtitle = subtitle,
         leading = leading,
         leadingSize = leadingSize,
-        horizontalPadding = horizontalPadding,
         enabled = enabled,
         modifier = modifier.then(choiceModifier),
         end = { ChoiceCheck(check) },

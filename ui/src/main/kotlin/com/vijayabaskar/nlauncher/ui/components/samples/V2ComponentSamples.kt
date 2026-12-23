@@ -28,6 +28,7 @@ import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.theme.ThemeSpec
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2SheetTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.ui.components.V2AZRail
@@ -64,7 +65,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2SettingsDivider
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupCard
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
-import com.vijayabaskar.nlauncher.ui.components.V2SheetHeader
+import com.vijayabaskar.nlauncher.ui.components.V2SheetLayout
 import com.vijayabaskar.nlauncher.ui.components.V2Stepper
 import com.vijayabaskar.nlauncher.ui.components.V2Switch
 import com.vijayabaskar.nlauncher.ui.components.V2TextField
@@ -379,54 +380,48 @@ fun V2RowStatesSample(mode: ThemeMode = ThemeMode.Dark) {
 @Composable
 fun V2SheetPartsSample(mode: ThemeMode = ThemeMode.Dark) {
     NLauncherTheme(ThemeSpec(mode = mode), surface = V2Surface.Page) {
-        val colors = LauncherTheme.colors
-        val person: @Composable () -> Unit = {
-            Box(
-                Modifier.size(V2Spacing.leadingPlate).background(colors.tile3, LauncherTheme.shapes.pill),
-                contentAlignment = Alignment.Center,
-            ) { V2Icon(V2Glyphs.Mail, V2Spacing.leadingGlyph, colors.text) }
-        }
-        Column(Modifier.fillMaxSize().background(colors.tile).padding(top = V2Spacing.sheetPadding)) {
-            V2SheetHeader(
-                title = "Pick an app",
-                subtitle = "It opens when you swipe up",
-                action = { V2ActionButton("Clear", onClick = {}, compact = true, style = V2ActionStyle.Secondary) },
-            )
-            Column(
-                modifier = Modifier.padding(horizontal = V2Spacing.sheetPadding),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                V2TextField(
-                    value = "",
-                    onValueChange = {},
-                    placeholder = "Filter apps",
-                    onTile = true,
-                    leading = { V2Icon(V2Glyphs.Search, V2Spacing.leadingGlyph, colors.text2) },
-                )
-                V2TextField("Mail", {}, label = "Focused", onTile = true, interactionSource = remember { focusedSource() })
-                V2TextField("Mail", {}, label = "Name", supportingText = "You already have this tag", isError = true, onTile = true)
-                V2TextField("Mail", {}, label = "Disabled", supportingText = "Turn on web search first", enabled = false, onTile = true)
+        V2SheetTheme {
+            val colors = LauncherTheme.colors
+            val person: @Composable () -> Unit = {
+                Box(
+                    Modifier.size(V2Spacing.leadingPlate).background(colors.tile3, LauncherTheme.shapes.pill),
+                    contentAlignment = Alignment.Center,
+                ) { V2Icon(V2Glyphs.Mail, V2Spacing.leadingGlyph, colors.text) }
             }
-            Column(Modifier.padding(top = V2Spacing.pageRowGap).selectableGroup()) {
-                V2ChoiceRow(
-                    title = "Mail",
-                    selected = true,
-                    onClick = {},
-                    leading = person,
-                    leadingSize = V2Spacing.leadingPlate,
-                    horizontalPadding = V2Spacing.sheetPadding,
-                )
-                V2ChoiceRow(
-                    title = "Messages",
-                    selected = false,
-                    onClick = {},
-                    subtitle = "Work profile",
-                    leading = person,
-                    leadingSize = V2Spacing.leadingPlate,
-                    horizontalPadding = V2Spacing.sheetPadding,
-                )
+            Box(Modifier.fillMaxSize().background(colors.bg).padding(top = V2Spacing.sheetPadding)) {
+                V2SheetLayout(
+                    title = "Pick an app",
+                    subtitle = "It opens when you swipe up",
+                    action = { V2ActionButton("Clear", onClick = {}, compact = true, style = V2ActionStyle.Secondary) },
+                    buttons = {
+                        V2ActionButton("Cancel", onClick = {}, style = V2ActionStyle.Secondary)
+                        V2ActionButton("Save", onClick = {})
+                    },
+                ) {
+                    V2TextField(
+                        value = "",
+                        onValueChange = {},
+                        placeholder = "Filter apps",
+                        leading = { V2Icon(V2Glyphs.Search, V2Spacing.leadingGlyph, colors.text2) },
+                    )
+                    V2TextField("Mail", {}, label = "Focused", interactionSource = remember { focusedSource() })
+                    V2TextField("Mail", {}, label = "Name", supportingText = "You already have this tag", isError = true)
+                    V2TextField("Mail", {}, label = "Disabled", supportingText = "Turn on web search first", enabled = false)
+                    V2SettingsGroupCard(Modifier.selectableGroup()) {
+                        V2ChoiceRow(title = "Mail", selected = true, onClick = {}, leading = person, leadingSize = V2Spacing.leadingPlate)
+                        V2SettingsDivider()
+                        V2ChoiceRow(
+                            title = "Messages",
+                            selected = false,
+                            onClick = {},
+                            subtitle = "Work profile",
+                            leading = person,
+                            leadingSize = V2Spacing.leadingPlate,
+                        )
+                    }
+                    V2Message("No apps match. Try fewer letters.", actionLabel = "Clear filter", onAction = {})
+                }
             }
-            V2Message("No apps match. Try fewer letters.", actionLabel = "Clear filter", onAction = {})
         }
     }
 }

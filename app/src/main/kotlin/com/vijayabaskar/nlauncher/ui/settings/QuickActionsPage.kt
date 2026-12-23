@@ -2,7 +2,6 @@ package com.vijayabaskar.nlauncher.ui.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -291,17 +290,15 @@ private fun WebEngineDialog(
             )
         },
         dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap)) {
-                if (onDelete != null) {
-                    V2ActionButton(
-                        label = stringResource(R.string.settings_web_engine_delete),
-                        onClick = { closeThen { answer.give(onDelete) } },
-                        style = V2ActionStyle.Secondary,
-                        destructive = true,
-                    )
-                }
-                CancelButton()
+            if (onDelete != null) {
+                V2ActionButton(
+                    label = stringResource(R.string.settings_web_engine_delete),
+                    onClick = { closeThen { answer.give(onDelete) } },
+                    style = V2ActionStyle.Secondary,
+                    destructive = true,
+                )
             }
+            CancelButton()
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(V2Spacing.pageMargin)) {
@@ -316,7 +313,6 @@ private fun WebEngineDialog(
                     placeholder = stringResource(R.string.settings_web_engine_name_hint),
                     supportingText = nameError.takeIf { triedSave },
                     isError = triedSave && nameError != null,
-                    onTile = true,
                 )
                 V2TextField(
                     value = address,
@@ -328,7 +324,6 @@ private fun WebEngineDialog(
                     placeholder = stringResource(R.string.settings_web_engine_address_hint),
                     supportingText = if (triedSave && addressError != null) addressError else stringResource(R.string.settings_web_engine_address_help),
                     isError = triedSave && addressError != null,
-                    onTile = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                 )
                 V2TextField(
@@ -341,7 +336,6 @@ private fun WebEngineDialog(
                     placeholder = stringResource(R.string.settings_web_engine_prefix_hint),
                     supportingText = prefixError.takeIf { triedSave },
                     isError = triedSave && prefixError != null,
-                    onTile = true,
                 )
             }
         },

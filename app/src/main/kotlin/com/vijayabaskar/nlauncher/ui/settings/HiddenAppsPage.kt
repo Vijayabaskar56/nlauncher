@@ -5,7 +5,6 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -15,8 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CornerBasedShape
-import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -24,7 +21,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
@@ -33,12 +29,12 @@ import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.search.ResultKey
 import com.vijayabaskar.nlauncher.search.ResultKind
 import com.vijayabaskar.nlauncher.ui.LauncherResult
-import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.AsyncIcon
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.V2Message
+import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupPart
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
@@ -230,16 +226,7 @@ private fun HiddenAppItem(
             onUnhide()
         }
     }
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = V2Spacing.pageMargin)
-            .clip(LauncherTheme.shapes.group.cardPart(isFirst = isFirst, isLast = isLast))
-            .background(LauncherTheme.colors.tile),
-    ) {
-        if (!isFirst) {
-            SettingsDivider()
-        }
+    V2SettingsGroupPart(isFirst = isFirst, isLast = isLast, modifier = modifier.padding(horizontal = V2Spacing.pageMargin)) {
         V2SettingsRow(
             title = label,
             trailing = V2SettingsTrailing.None,
@@ -257,14 +244,3 @@ private fun HiddenAppItem(
         )
     }
 }
-
-private val ZeroCorner = CornerSize(0)
-
-/** The corners a row of a card keeps: the top ones on the first row, the bottom ones on the last. */
-private fun CornerBasedShape.cardPart(isFirst: Boolean, isLast: Boolean): CornerBasedShape =
-    copy(
-        topStart = if (isFirst) topStart else ZeroCorner,
-        topEnd = if (isFirst) topEnd else ZeroCorner,
-        bottomStart = if (isLast) bottomStart else ZeroCorner,
-        bottomEnd = if (isLast) bottomEnd else ZeroCorner,
-    )

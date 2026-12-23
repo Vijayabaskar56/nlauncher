@@ -12,13 +12,16 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import com.vijayabaskar.nlauncher.settings.GestureAction
 import com.vijayabaskar.nlauncher.settings.HomeGesture
@@ -27,6 +30,7 @@ import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Surface
+import com.vijayabaskar.nlauncher.ui.home.withGestureAction
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -63,10 +67,9 @@ class SettingsSaveTest {
         }
 
         rule.onNodeWithText("Swipe down").performClick()
-        // An action no gesture starts on, so only the open dialog shows it.
-        rule.onNodeWithText("Open launcher settings").assertExists()
-        // The last action in the sheet, which scrolls when the rows outgrow it.
-        rule.onNodeWithText("Open launcher settings").performScrollTo().performClick()
+        // The last action in the sheet, whose list scrolls. No gesture starts on it, so only the sheet shows it.
+        rule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Open launcher settings"))
+        rule.onNodeWithText("Open launcher settings").performClick()
         rule.waitForIdle()
 
         assertEquals(GestureAction.LauncherSettings, stored.actionFor(HomeGesture.PullDown))
@@ -98,8 +101,22 @@ class SettingsSaveTest {
         rule.onNodeWithText("Double tap").performSemanticsAction(SemanticsActions.OnClick)
         rule.mainClock.advanceTimeBy(2_000)
 
-        rule.onNodeWithText("Open launcher settings").assertExists()
+        rule.onNodeWithText("Open quick settings").assertExists()
         rule.onAllNodesWithText("Double tap").assertCountEquals(2)
+    }
+
+    @Test
+    fun aGesturesSheetOpensWithItsLateChoiceInView() {
+        val home = HomeSettings(tiles = emptyList()).withGestureAction(HomeGesture.DoubleTap, GestureAction.LauncherSettings)
+        rule.setContent {
+            NLauncherTheme(lightTheme, surface = V2Surface.Page) {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    GesturesSection(home = home, onHomeChange = {}, showTitle = false)
+                }
+            }
+        }
+        rule.onNodeWithText("Double tap").performClick()
+        rule.onNodeWithText("Open launcher settings").assertIsDisplayed()
     }
 
     @Test

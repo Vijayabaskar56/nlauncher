@@ -82,9 +82,12 @@ internal val MinDismissPull = 32.dp
  * How far a surface has been pulled down by the finger, in pixels, and the spring that returns
  * it. Read [offsetPx] only in layout or draw lambdas so following the finger never recomposes.
  * [extentPx] is the distance that counts as a full pull (a sheet's height, a screen's height).
+ * With a [growth] the finger makes the surface taller or shorter before it pulls it away.
  */
 @Stable
-class V2PullDismissState {
+class V2PullDismissState internal constructor(private val growth: V2SheetGrowth?) {
+    constructor() : this(growth = null)
+
     private val offset = mutableFloatStateOf(0f)
     private var settleJob: Job? = null
     private var pastDismissDistance = false
@@ -112,13 +115,33 @@ class V2PullDismissState {
     /** The pull as a share of [extentPx], 0 at rest and 1 at a full pull. */
     val fraction: Float get() = if (extentPx <= 0f) 0f else (offsetPx / extentPx).coerceIn(0f, 1f)
 
+    /** Whether a drag up has something to move before what is inside scrolls. */
+    internal val canRise: Boolean get() = offsetPx > 0f || growth?.canGrow == true
+
+    /** Whether letting go now has something to decide: close, or settle at a height. */
+    internal val isHeld: Boolean get() = offsetPx > 0f || growth?.gaveWay == true || growth?.isBetween == true
+
     /** Moves the pull by [deltaPx] (positive is down) and returns the part it used. */
     fun pull(deltaPx: Float): Float {
+        // Down, the surface gives up its extra height before it moves; up, it comes back to rest before it grows.
+        val shrunk = if (deltaPx > 0f) growth?.drag(deltaPx) ?: 0f else 0f
         val before = offset.floatValue
-        val after = max(0f, before + deltaPx)
+        val after = max(0f, before + deltaPx - shrunk)
         offset.floatValue = after
-        return after - before
+        val moved = shrunk + after - before
+        return if (deltaPx < 0f) moved + (growth?.drag(deltaPx - moved) ?: 0f) else moved
     }
+
+    /** Draws the surface down by [share] of its height, for a Back swipe. */
+    internal fun follow(share: Float) {
+        cancelSettle()
+        offset.floatValue = share * extentPx
+    }
+
+    /** Whether letting go at [velocityPx] closes the surface: see [shouldDismissPull]. A flick down closes it at any height. */
+    internal fun closesAt(velocityPx: Float, flingPx: Float, distancePx: Float): Boolean =
+        (growth?.gaveWay == true && velocityPx > flingPx) ||
+            shouldDismissPull(offsetPx, extentPx, velocityPx, flingPx, distancePx = distancePx)
 
     /**
      * Whether the last move took the pull past [distancePx], where letting go starts to close. True
@@ -132,16 +155,19 @@ class V2PullDismissState {
 
     /** Stops a running return spring so a new drag or a close owns the offset. */
     fun cancelSettle() {
+        growth?.cancelSettle()
         settleJob?.cancel()
         settleJob = null
     }
 
     /**
      * Settles the pull back to rest from [velocityPx], the speed in pixels a second it was let go at;
-     * snaps when [disabled]. Cancelled by the next drag.
+     * snaps when [disabled]. Cancelled by the next drag. A speed past [flingPx] also picks which height
+     * a surface that grows settles at.
      */
-    fun settle(scope: CoroutineScope, disabled: Boolean, velocityPx: Float = 0f) {
+    fun settle(scope: CoroutineScope, disabled: Boolean, velocityPx: Float = 0f, flingPx: Float = Float.POSITIVE_INFINITY) {
         cancelSettle()
+        growth?.settle(scope, disabled, velocityPx, flingPx)
         releaseVelocityPx = 0f
         val start = offset.floatValue
         if (disabled || start == 0f) {
@@ -164,6 +190,7 @@ class V2PullDismissState {
     /** Drops the pull without animating, for a surface that has closed. */
     fun reset() {
         cancelSettle()
+        growth?.reset()
         releaseVelocityPx = 0f
         pastDismissDistance = false
         offset.floatValue = 0f
@@ -185,7 +212,7 @@ internal class V2PullDismissConnection(
 ) : NestedScrollConnection {
     override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
         if (!isEnabled() || source != NestedScrollSource.UserInput) return Offset.Zero
-        if (available.y >= 0f || state.offsetPx <= 0f) return Offset.Zero
+        if (available.y >= 0f || !state.canRise) return Offset.Zero
         state.cancelSettle()
         val used = state.pull(available.y)
         onPulled()
@@ -202,7 +229,7 @@ internal class V2PullDismissConnection(
     }
 
     override suspend fun onPreFling(available: Velocity): Velocity {
-        if (!isEnabled() || state.offsetPx <= 0f) return Velocity.Zero
+        if (!isEnabled() || !state.isHeld) return Velocity.Zero
         onRelease(available.y)
         return available
     }
@@ -255,11 +282,11 @@ fun Modifier.v2PullToDismiss(
             state.cancelSettle()
             val distance = dismissDistance()
             state.roomBelowPx = Float.POSITIVE_INFINITY
-            if (shouldDismissPull(state.offsetPx, state.extentPx, velocity, flingThresholdPx, distancePx = distance)) {
+            if (state.closesAt(velocity, flingPx = flingThresholdPx, distancePx = distance)) {
                 state.releaseVelocityPx = velocity
                 currentOnDismiss()
             } else {
-                state.settle(scope, currentDisabled, velocity)
+                state.settle(scope, currentDisabled, velocity, flingThresholdPx)
             }
         }
     }
@@ -288,6 +315,6 @@ fun Modifier.v2PullToDismiss(
                 state.roomBelowPx = state.extentPx - start.y
                 currentOnDragStarted()
             },
-            onDragStopped = { velocity -> if (state.offsetPx > 0f) release(velocity) },
+            onDragStopped = { velocity -> if (state.isHeld) release(velocity) },
         )
 }

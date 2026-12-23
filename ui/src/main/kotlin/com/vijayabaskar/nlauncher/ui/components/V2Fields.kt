@@ -58,7 +58,6 @@ private val TrailingButtonInset = 2.dp
  * A text field: a 52 high pill, with an optional [label] above it and [supportingText] below, a
  * hint or, with [isError], what is wrong in words.
  *
- * - [onTile] in a sheet or card: `tile2` with no hairline, since the ground is already a tile.
  * - [leading] is a 20 dp glyph. [trailing] is a 48 dp button, such as one that clears the field.
  * - [spokenLabel] is what a screen reader calls the field. Set it when there is no [label] and the
  *   placeholder is an example rather than a name.
@@ -80,7 +79,6 @@ fun V2TextField(
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     enabled: Boolean = true,
-    onTile: Boolean = false,
     spokenLabel: String? = label ?: placeholder,
     interactionSource: MutableInteractionSource? = null,
 ) {
@@ -117,14 +115,12 @@ fun V2TextField(
                 .fillMaxWidth()
                 .height(V2Spacing.menuItemHeight)
                 .clip(shape)
-                .background(if (onTile) colors.tile2 else colors.tile, shape)
+                .background(colors.tile, shape)
                 .v2DisabledAlpha(enabledFraction)
                 .drawBehind {
-                    val restWidth = if (onTile) 0f else V2Spacing.hairline.toPx()
+                    val restWidth = V2Spacing.hairline.toPx()
                     val heldWidth = V2Spacing.fieldBorderFocused.toPx()
                     val width = restWidth + (heldWidth - restWidth) * maxOf(focus.value, error.value)
-                    // A stroke of 0 still draws a hairline.
-                    if (width <= 0f) return@drawBehind
                     drawRoundRect(
                         color = lerp(lerp(colors.line, colors.inverse, focus.value), colors.accent, error.value),
                         topLeft = Offset(width / 2f, width / 2f),
