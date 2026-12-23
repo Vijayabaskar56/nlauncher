@@ -63,7 +63,9 @@ internal fun IconBadge(count: Int, modifier: Modifier = Modifier) {
             if (disabled) {
                 alpha.snapTo(1f)
                 scale.snapTo(1f)
-            } else {
+            } else if (alpha.value < 1f || scale.value != 1f) {
+                // Skipped for a badge already whole: Search builds rows while a query is typed, and an
+                // animation from 1 to 1 would still ask for frames.
                 launch { alpha.animateTo(1f, tween(V2Motion.pressDurationMs, easing = V2Motion.EaseOut)) }
                 scale.animateTo(1f, V2Motion.menuScaleSpring)
             }
