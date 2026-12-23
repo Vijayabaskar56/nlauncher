@@ -35,6 +35,7 @@ import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.ui.components.V2MessageWindowMs
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -355,6 +356,37 @@ class ItemSheetsTest {
         packs.getValue("pack.b").complete(emptyList())
         rule.waitUntilExists("No icons match “”")
         assertEquals("empty", titleTop.value, topOf("Customise app").value, 0.5f)
+    }
+
+    /** The wait for drawn icons is for a pack coming in. Typing must not meet it, however slow the icons are. */
+    @Test
+    fun theFilterNarrowsTheIconsWithoutWaitingForThemToLoad() {
+        rule.setContent {
+            Themed {
+                AppCustomizeSheet(
+                    app = calculator,
+                    override = null,
+                    iconPacks = listOf(IconPack("pack.a", "Pack A")),
+                    preferredPack = null,
+                    loadAppIcon = { _, _ -> null },
+                    cachedAppIcon = { _, _ -> null },
+                    packIcons = { pack -> List(60) { index -> IconRef(pack, "icon_$index") } },
+                    loadPackIcon = { _, _ -> awaitCancellation() },
+                    cachedPackIcon = { _, _ -> null },
+                    onSave = {},
+                    onDismiss = {},
+                )
+            }
+        }
+        rule.waitUntilExists("icon 1", isDescription = true)
+
+        rule.mainClock.autoAdvance = false
+        rule.onNode(hasImeAction(ImeAction.Search)).performTextInput("icon_59")
+        val typedAt = rule.mainClock.currentTime
+        rule.waitUntilExists("icon 59", isDescription = true)
+        rule.onNodeWithContentDescription("icon 1").assertDoesNotExist()
+        val waitedMs = rule.mainClock.currentTime - typedAt
+        assertTrue("shown as soon as it is filtered, was $waitedMs ms", waitedMs < 200)
     }
 
     @Test
