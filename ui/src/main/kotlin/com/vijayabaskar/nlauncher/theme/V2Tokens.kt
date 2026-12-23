@@ -53,8 +53,6 @@ object V2Spacing {
     val pageRowGap = 12.dp
     val pageGlyph = 22.dp
     val backTitleGap = 2.dp
-    val accentSwatch = 32.dp
-    val accentSwatchInner = 22.dp
     val fontTileHeight = 92.dp
     val fontTileGap = 12.dp
     val fontTilePaddingVertical = 14.dp

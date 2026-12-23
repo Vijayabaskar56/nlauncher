@@ -137,12 +137,10 @@ object HomeMetrics {
     val menuTop = 380.dp
     val menuWidth = 300.dp
     val menuGap = 6.dp
-    val menuSectionGap = 6.dp
     val menuGlyph = 20.dp
 
     /** Edit mode chrome on a tile. */
     val removeBadge = 24.dp
-    val removeBadgeOverhang = 6.dp
     val selectedStroke = 1.5.dp
     val resizeHandle = 16.dp
     val resizeHandleStroke = 3.dp
@@ -157,7 +155,6 @@ object HomeMetrics {
     val folderHeadGap = 10.dp
     val folderChipGap = 8.dp
     val folderBottomInset = 100.dp
-    val folderHairline = 1.dp
 
     /** Dock slot, home icon glyph and top/bottom bands around the pager. */
     val dockSlotWidth = 72.dp
