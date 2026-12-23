@@ -133,13 +133,14 @@ test('the media card shows what plays on Home, drives the player and leaves when
   // latest tab: the page. Closing the open tabs in Chrome's tab switcher ends the session.
   await screen.getByText('Went Back').tap();
   await screen.getByLabel(/^See \d+ tabs?$/).tap();
-  const closeTab = screen.getByLabel(/^Close .+ tab$/);
-  const noTabs = screen.getByText('You’ll find your tabs here');
-  for (let i = 0; i < 20 && !(await noTabs.isVisible()); i++) {
+  // An untitled tab's button reads "Close  tab". Chrome's "find your tabs here" text is no sign of the
+  // end: it stays away while Chrome keeps old tabs in its inactive list.
+  const closeTab = screen.getByLabel(/^Close .*tab$/);
+  for (let i = 0; i < 20 && (await closeTab.count()) > 0; i++) {
     // A closed tab's button stays in the tree while it leaves, so the last one can go before the tap.
     await closeTab.first().tap({ timeout: 3_000 }).catch(() => undefined);
   }
-  await expect(noTabs).toBeVisible();
+  await expect(closeTab).toHaveCount(0);
   await app.open();
   await expect(screen.getByText('Went Back')).toHaveCount(0);
   await expect(openSearchButton(screen)).toBeVisible();
