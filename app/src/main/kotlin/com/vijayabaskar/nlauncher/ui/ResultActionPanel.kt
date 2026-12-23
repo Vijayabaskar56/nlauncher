@@ -2,16 +2,6 @@ package com.vijayabaskar.nlauncher.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,7 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -42,7 +31,6 @@ import com.vijayabaskar.nlauncher.commands.CurrencyConversion
 import com.vijayabaskar.nlauncher.commands.OpenLink
 import com.vijayabaskar.nlauncher.commands.WebSearch
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
-import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2BottomSheet
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
@@ -50,7 +38,6 @@ import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.V2SheetHeader
-import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.rememberV2SheetState
 
 /**
@@ -106,8 +93,6 @@ fun ResultActionPanel(
         }
     }
 
-    val animationsDisabled = rememberAnimationsDisabled()
-    val slidePx = with(LocalDensity.current) { V2Motion.pageSlide.roundToPx() }
     V2BottomSheet(
         onDismiss = onDismiss,
         state = sheetState,
@@ -116,30 +101,24 @@ fun ResultActionPanel(
         // Inside the sheet, so it comes before the sheet's own Back. The edit stays in [tagEditor]
         // until the sheet closes; Cancel is the way to drop it.
         BackHandler(enabled = isEditingTags) { isEditingTags = false }
-        AnimatedContent(
-            targetState = isEditingTags,
-            transitionSpec = { tagEditorTransform(toEditor = targetState, slidePx, animationsDisabled) },
-            label = "actionPanelBody",
-        ) { editingTags ->
-            if (editingTags) {
-                TagEditorContent(
-                    itemLabel = result.title,
-                    state = tagEditor,
-                    onSave = { newTags -> sheetState.closeThen { onSaveTags(result, newTags) } },
-                    onCancel = {
-                        tagEditor.reset(tags)
-                        isEditingTags = false
-                    },
-                )
-            } else {
-                ActionPanelContent(
-                    title = result.title,
-                    subtitle = result.subtitle,
-                    actions = actions,
-                    onAction = ::perform,
-                    icon = { ResultIcon(result = result, size = V2Spacing.leadingPlate, icons = icons, iconStyleKey = iconStyleKey) },
-                )
-            }
+        if (isEditingTags) {
+            TagEditorContent(
+                itemLabel = result.title,
+                state = tagEditor,
+                onSave = { newTags -> sheetState.closeThen { onSaveTags(result, newTags) } },
+                onCancel = {
+                    tagEditor.reset(tags)
+                    isEditingTags = false
+                },
+            )
+        } else {
+            ActionPanelContent(
+                title = result.title,
+                subtitle = result.subtitle,
+                actions = actions,
+                onAction = ::perform,
+                icon = { ResultIcon(result = result, size = V2Spacing.leadingPlate, icons = icons, iconStyleKey = iconStyleKey) },
+            )
         }
     }
 }
@@ -176,18 +155,6 @@ private fun LauncherResult.ownerApp(): InstalledApp? = when (this) {
     is AppResult -> app
     is ShortcutResult -> app
     is SettingResult, is CommandResult, is ProviderResult, is AccessResult -> null
-}
-
-/** The list gives way to the tag editor as one page to another, and the same way back in reverse. */
-private fun tagEditorTransform(toEditor: Boolean, slidePx: Int, animationsDisabled: Boolean): ContentTransform {
-    if (animationsDisabled) return ContentTransform(EnterTransition.None, ExitTransition.None, sizeTransform = null)
-    val enterFrom = if (toEditor) slidePx else -slidePx
-    val enter = fadeIn(tween(V2Motion.contentFadeInMs, easing = V2Motion.surfaceEasing)) +
-        slideInVertically(V2Motion.contentSlideSpring) { enterFrom }
-    val exit = fadeOut(tween(V2Motion.contentFadeOutMs, easing = V2Motion.surfaceEasing)) +
-        slideOutVertically(V2Motion.contentSlideSpring) { -enterFrom }
-    // The sheet clips to its own shape; a clip here would cut the page that slides.
-    return ContentTransform(enter, exit, sizeTransform = SizeTransform(clip = false))
 }
 
 /**

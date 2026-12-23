@@ -234,7 +234,7 @@ class ItemSheetsTest {
     }
 
     @Test
-    fun theEditorComesInFromBelowAndLeavesTheSameWay() {
+    fun theEditorAndTheListTakeEachOthersPlaceAtOnce() {
         rule.setContent { Themed { Panel() } }
         rule.waitForIdle()
         rule.mainClock.autoAdvance = false
@@ -242,31 +242,15 @@ class ItemSheetsTest {
 
         tap("Edit tags")
         rule.waitUntilExists(editorTitle)
-        rule.mainClock.advanceTimeBy(32)
-        assertTrue("the editor comes in below the list", topOf(editorTitle) > topOf("Calculator") + SlideMargin)
-
-        // Turned around part way: the list comes back from above, with the editor still below it.
-        pressBack()
-        rule.mainClock.advanceTimeBy(48)
-        assertTrue("the editor leaves below the list", topOf(editorTitle) > topOf("Calculator") + SlideMargin)
-        rule.mainClock.advanceTimeBy(1_000)
-        rule.onNodeWithText(editorTitle).assertDoesNotExist()
-        rule.onNodeWithText("Edit tags").assertExists()
-    }
-
-    @Test
-    fun theEditorIsInPlaceAtOnceWithAnimationsOff() {
-        disableAnimations()
-        rule.setContent { Themed { Panel() } }
-        rule.waitForIdle()
-        rule.mainClock.autoAdvance = false
-        tap("Edit tags")
-        rule.waitUntilExists("Tags for Calculator")
-        rule.mainClock.advanceTimeByFrame()
         rule.onNodeWithText("Edit tags").assertDoesNotExist()
-        val top = topOf("Tags for Calculator")
+        rule.mainClock.advanceTimeByFrame()
+        val top = topOf(editorTitle)
         rule.mainClock.advanceTimeBy(500)
-        assertEquals(top.value, topOf("Tags for Calculator").value, 0.5f)
+        assertEquals("in place from the start", top.value, topOf(editorTitle).value, 0.5f)
+
+        pressBack()
+        rule.waitUntilExists("Edit tags")
+        rule.onNodeWithText(editorTitle).assertDoesNotExist()
     }
 
     @Test
@@ -451,10 +435,5 @@ class ItemSheetsTest {
             val node = if (isDescription) onNodeWithContentDescription(label) else onNodeWithText(label)
             runCatching { node.fetchSemanticsNode() }.isSuccess
         }
-    }
-
-    private companion object {
-        /** The titles sit a few dp apart at rest; the slide puts most of 28 dp between them. */
-        val SlideMargin = 10.dp
     }
 }
