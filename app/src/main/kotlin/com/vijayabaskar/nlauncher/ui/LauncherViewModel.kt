@@ -27,7 +27,6 @@ import com.vijayabaskar.nlauncher.commands.OpenLink
 import com.vijayabaskar.nlauncher.commands.SearchEngine
 import com.vijayabaskar.nlauncher.commands.WebSearch
 import com.vijayabaskar.nlauncher.commands.ExchangeRates
-import com.vijayabaskar.nlauncher.commands.commandsFor
 import com.vijayabaskar.nlauncher.commands.defaultCurrencyFor
 import com.vijayabaskar.nlauncher.apps.LauncherProfile
 import com.vijayabaskar.nlauncher.apps.ProfileRepository
@@ -53,8 +52,6 @@ import com.vijayabaskar.nlauncher.search.UsageHistory
 import com.vijayabaskar.nlauncher.search.mostUsed
 import com.vijayabaskar.nlauncher.search.recent
 import com.vijayabaskar.nlauncher.search.recordingLaunch
-import com.vijayabaskar.nlauncher.search.savedBelowFirstNamedApp
-import com.vijayabaskar.nlauncher.search.search
 import com.vijayabaskar.nlauncher.settings.AppListOrder
 import com.vijayabaskar.nlauncher.settings.GestureAction
 import com.vijayabaskar.nlauncher.settings.HomeGesture
@@ -70,6 +67,8 @@ import com.vijayabaskar.nlauncher.settingsearch.SettingTarget
 import com.vijayabaskar.nlauncher.settingsearch.SettingsCatalog
 import com.vijayabaskar.nlauncher.system.Permissions
 import com.vijayabaskar.nlauncher.system.SystemActions
+import com.vijayabaskar.nlauncher.system.attemptSystemCall
+import com.vijayabaskar.nlauncher.system.systemCallOr
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.ui.tags.MarkedResults
 import com.vijayabaskar.nlauncher.ui.tags.effectiveTags
@@ -168,6 +167,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val settingsCatalog = SettingsCatalog(application)
     private val systemActions = SystemActions(application)
     private val permissions = Permissions.getInstance(application)
+
+    /** Every flow below that builds a list does it through this: an exception in one closes the launcher. */
+    private val parts = searchPartsFor(application)
 
     /** Every source besides apps, shortcuts and settings; see `ui/SearchProviders.kt`. */
     private val providers = providerRegistry.map { registration -> registration.create(application) }
@@ -380,12 +382,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** The pinned tags the empty Search screen shows as chips, each with the rows it filters to. */
     val tagShelf: StateFlow<TagShelf> = combine(markedResults, marks, hiddenApps) { lookup, currentMarks, hidden ->
         val pinned = currentMarks.tagList.filter(TagEntry::pinned).map(TagEntry::name)
-        TagShelf(
-            tags = pinned,
-            items = pinned.associateWith { tag ->
-                lookup.resolveAll(currentMarks.taggedKeys(tag)).filterNot { row -> row.isHiddenBy(hidden, currentMarks.hiddenResults) }
-            },
-        )
+        parts.run("tag shelf", ::TagShelf) {
+            TagShelf(
+                tags = pinned,
+                items = pinned.associateWith { tag ->
+                    lookup.resolveAll(currentMarks.taggedKeys(tag)).filterNot { row -> row.isHiddenBy(hidden, currentMarks.hiddenResults) }
+                },
+            )
+        }
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), TagShelf())
@@ -416,7 +420,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
      */
     private val latinSpellings: StateFlow<Map<String, List<String>>> =
         combine(allApps, shortcuts) { all, available -> all.map(InstalledApp::label) + available.map(AppShortcut::label) }
-            .map(LabelTransliterator::latinSpellingsByLabel)
+            .map { labels -> parts.run("Latin spellings", { emptyMap() }) { LabelTransliterator.latinSpellingsByLabel(labels) } }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), emptyMap())
 
@@ -454,7 +458,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             val hiddenAppRows = all
                 .filter { app -> app.id in hidden && ProfileRules.isSearchable(app.profile, hiddenKinds) }
                 .map(::AppResult)
-            (hiddenAppRows + lookup.resolveAll(currentMarks.hiddenResults)).distinctBy(LauncherResult::id)
+            parts.run("hidden rows", { hiddenAppRows }) {
+                (hiddenAppRows + lookup.resolveAll(currentMarks.hiddenResults)).distinctBy(LauncherResult::id)
+            }
         }
 
     /**
@@ -494,7 +500,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             combine(snapshotFlow { surface == Surface.Search }, currencyReady) { searching, ready -> searching && ready }
                 .distinctUntilChanged()
                 .filter { refreshNow -> refreshNow }
-                .collect { exchangeRates.refresh() }
+                .collect { attemptSystemCall { exchangeRates.refresh() } }
         }
     }
 
@@ -510,9 +516,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             usage.filterNotNull(),
             searchPreferences,
         ) { (visibleApps, hidden), (currentMarks, lookup), history, preferences ->
-            val historyInUse = effectiveUsage(history, preferences.learnFromUsage)
-            val favorites = lookup.resolveAll(currentMarks.favorites).filterNot { row -> row.isHiddenBy(hidden, currentMarks.hiddenResults) }
-            homeSections(visibleApps, favorites, historyInUse, preferences.appListOrder).also { home ->
+            // This list is built as the launcher starts, so without its apps there would be no way in at all.
+            parts.run("browse list", { listOf(ResultSection(ResultSectionKind.Applications, visibleApps.map(::AppResult))) }) {
+                val historyInUse = effectiveUsage(history, preferences.learnFromUsage)
+                val favorites = lookup.resolveAll(currentMarks.favorites).filterNot { row -> row.isHiddenBy(hidden, currentMarks.hiddenResults) }
+                homeSections(visibleApps, favorites, historyInUse, preferences.appListOrder)
+            }.also { home ->
                 if (!firstScreenDrawn) firstScreenDrawn = drawFirstScreen(home)
             }
         }
@@ -575,7 +584,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
      * matches. Asked of the package manager again when the apps change, never per keystroke.
      */
     private val searchPlaces = installedApps.filterNotNull()
-        .mapLatest { searchPlacesOn(getApplication()) }
+        .mapLatest { systemCallOr(SearchPlaces(hasMaps = false, hasPlayStore = false)) { searchPlacesOn(getApplication()) } }
         .flowOn(Dispatchers.IO)
         .onStart { emit(SearchPlaces(hasMaps = false, hasPlayStore = false)) }
         .distinctUntilChanged()
@@ -596,34 +605,37 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             combine(usage.filterNotNull(), searchPreferences) { history, preferences -> effectiveUsage(history, preferences.learnFromUsage) },
             combine(hiddenResults, accessRowAllowed, filters) { hidden, accessRowOn, currentFilters -> Triple(hidden, accessRowOn, currentFilters) },
         ) { base, findings, (states, places), historyInUse, (hidden, accessRowOn, currentFilters) ->
-            // An app the user is plainly typing the name of keeps the access row out of the way.
-            val showAccessRow = accessRowOn && !hasStrongAppMatch(base.sections, base.query)
-            // A source filtered out reads as off, so the access row never asks for it either.
-            val askedStates = states.mapValues { (id, state) -> if (currentFilters.runs(id)) state else ProviderState.Off }
-            val extra = providerSections(
-                base.query,
-                askedStates,
-                findings.outputs,
-                historyInUse,
-                if (currentFilters.showHidden) emptySet() else hidden,
-                nowMs = System.currentTimeMillis(),
-                showAccessRow = showAccessRow,
-                answeredFor = findings.answeredFor,
-                caps = currentFilters.caps,
-            )
-            val shown = withAppShortcuts(
-                filteredSections(mergeProviderSections(base.sections, extra), currentFilters),
-                currentFilters,
-                base.shortcutsOf,
-            )
-            // An online source may answer much later, so only the phone's own are waited for.
-            val isSettled = askedStates.all { (id, state) ->
-                id.online || state != ProviderState.Ready || findings.answeredFor[id] == base.query
+            parts.run("sections", { QuerySections(base.query, base.sections) }) {
+                // An app the user is plainly typing the name of keeps the access row out of the way.
+                val showAccessRow = accessRowOn && !hasStrongAppMatch(base.sections, base.query)
+                // A source filtered out reads as off, so the access row never asks for it either.
+                val askedStates = states.mapValues { (id, state) -> if (currentFilters.runs(id)) state else ProviderState.Off }
+                val extra = providerSections(
+                    base.query,
+                    askedStates,
+                    findings.outputs,
+                    historyInUse,
+                    if (currentFilters.showHidden) emptySet() else hidden,
+                    nowMs = System.currentTimeMillis(),
+                    showAccessRow = showAccessRow,
+                    answeredFor = findings.answeredFor,
+                    caps = currentFilters.caps,
+                    searchParts = parts,
+                )
+                val shown = withAppShortcuts(
+                    filteredSections(mergeProviderSections(base.sections, extra), currentFilters),
+                    currentFilters,
+                    base.shortcutsOf,
+                )
+                // An online source may answer much later, so only the phone's own are waited for.
+                val isSettled = askedStates.all { (id, state) ->
+                    id.online || state != ProviderState.Ready || findings.answeredFor[id] == base.query
+                }
+                QuerySections(
+                    base.query,
+                    withSearchElsewhere(shown, currentFilters, isSettled, webSearchIn(base.sections), searchPlaceActions(places, base.query, playStoreName)),
+                )
             }
-            QuerySections(
-                base.query,
-                withSearchElsewhere(shown, currentFilters, isSettled, webSearchIn(base.sections), searchPlaceActions(places, base.query, playStoreName)),
-            )
         }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), QuerySections("", emptyList()))
@@ -650,13 +662,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         ) { (visibleApps, searchable), findings, states, historyInUse, queryAndHidden ->
             val (currentQuery, hidden) = queryAndHidden
             val nowMs = System.currentTimeMillis()
-            val found = providerSections(
-                currentQuery, states, findings.outputs, historyInUse, hidden, nowMs,
-                answeredFor = findings.answeredFor,
-                caps = ResultCaps.Picker,
-            )
-                .flatMap { section -> section.results }
-            pickerRows(currentQuery, visibleApps.map(::AppResult), searchable, found, historyInUse, nowMs)
+            parts.run("picker rows", { emptyList() }) {
+                val found = providerSections(
+                    currentQuery, states, findings.outputs, historyInUse, hidden, nowMs,
+                    answeredFor = findings.answeredFor,
+                    caps = ResultCaps.Picker,
+                    searchParts = parts,
+                )
+                    .flatMap { section -> section.results }
+                pickerRows(currentQuery, visibleApps.map(::AppResult), searchable, found, historyInUse, nowMs)
+            }
         }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), emptyList())
@@ -1198,7 +1213,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
      * a search the way `startActivity` sends one, with the default category. Read off the main thread.
      */
     suspend fun searchableApps(): List<InstalledApp> {
-        val packages = withContext(Dispatchers.IO) { searchActivityPackages(getApplication()) }
+        val packages = withContext(Dispatchers.IO) { systemCallOr(emptySet()) { searchActivityPackages(getApplication()) } }
         return allApps.value.filter { app -> app.profile == ProfileKind.Personal && app.component.packageName in packages }
             .distinctBy { app -> app.component.packageName }
             .sortedBy { app -> app.label.lowercase() }
@@ -1294,7 +1309,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         marks: Marks,
         live: Map<String, ProviderResult>,
         latinSpellings: Map<String, List<String>>,
-    ): List<SearchCandidate<LauncherResult>> {
+    ): List<SearchCandidate<LauncherResult>> = parts.run("candidates", { apps.map { app -> appSearchCandidate(app, emptyMap()) } }) {
         val tags = marks.tags
         val hidden = marks.hiddenResults
         val appsByPackage = apps.groupBy { app -> app.component.packageName to app.userSerial }
@@ -1328,7 +1343,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 yieldsToNames = true,
             )
         }
-        return appCandidates + shortcutCandidates + settingCandidates + taggedLiveCandidates(marks, live)
+        appCandidates + shortcutCandidates + settingCandidates + taggedLiveCandidates(marks, live)
     }
 
     private fun matchSections(
@@ -1337,39 +1352,25 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         query: String,
         preferences: SearchPreferences,
         rates: ExchangeRates?,
-    ): List<ResultSection> {
-        val matches = savedBelowFirstNamedApp(
-            search(candidates, query, history, nowMs = System.currentTimeMillis()),
-            isApp = { row -> row is AppResult },
-            isSaved = { row -> row is ProviderResult },
-        )
-        val commands = commandsFor(
-            query,
-            preferences.engine,
-            rates,
-            defaultCurrencyFor(Locale.getDefault()),
-            preferences.customEngines,
-        )
-        val quickActions = quickActionSection(
-            query,
-            QuickActionContext(
-                order = preferences.quickActionKinds,
-                engine = preferences.engine,
-                customEngines = preferences.customEngines,
-                today = LocalDate.now(),
-                zone = ZoneId.systemDefault(),
-                dayFirst = readsDayFirst(Locale.getDefault()),
-                searchApps = preferences.searchApps,
-                customActions = preferences.customActions,
-            ),
-        )
-        return listOfNotNull(
-            ResultSection(ResultSectionKind.Answer, listOfNotNull(commands.answer).map(::CommandResult)),
-            ResultSection(ResultSectionKind.Results, matches.map { match -> match.item.withHighlights(match.labelHighlights) }),
-            quickActions,
-            ResultSection(ResultSectionKind.Web, commands.web.map(::CommandResult)),
-        ).filter { section -> section.results.isNotEmpty() }
-    }
+    ): List<ResultSection> = matchSections(
+        candidates,
+        history,
+        query,
+        nowMs = System.currentTimeMillis(),
+        rates,
+        defaultCurrencyFor(Locale.getDefault()),
+        QuickActionContext(
+            order = preferences.quickActionKinds,
+            engine = preferences.engine,
+            customEngines = preferences.customEngines,
+            today = LocalDate.now(),
+            zone = ZoneId.systemDefault(),
+            dayFirst = readsDayFirst(Locale.getDefault()),
+            searchApps = preferences.searchApps,
+            customActions = preferences.customActions,
+        ),
+        parts,
+    )
 
     /**
      * Holds a new list back until its first screen of icons is in memory, for at most

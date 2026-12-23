@@ -122,6 +122,9 @@ private val AppIconSize = V2Spacing.appIcon
 /** How long the Copy button says "Copied" before it offers to copy again. */
 private const val CopiedMs = 1_200L
 
+/** Longer than any search or web address. A pasted book is cut here: laying it out and matching it would stall every keystroke. */
+private const val MaxQueryLength = 4_000
+
 /** Whether the gesture on a result row passed touch slop before lifting. */
 private class DragSlopGuard {
     var dragged = false
@@ -265,7 +268,8 @@ fun LauncherScreen(
     LaunchedEffect(focusReady) { if (!focusReady) numberChoice.cancel() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { numberChoice.cancel() }
     val onType: (String) -> Unit = remember(onQueryChange) {
-        { text ->
+        { typed ->
+            val text = typed.take(MaxQueryLength)
             numberChoice.cancel()
             heldEnter.typed(text)
             lineChoice.typed(text)

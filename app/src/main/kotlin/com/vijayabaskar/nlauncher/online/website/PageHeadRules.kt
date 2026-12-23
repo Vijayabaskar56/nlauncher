@@ -148,6 +148,7 @@ private val SCRIPT_OR_STYLE = Regex("""<(script|style|noscript)\b[^>]*>.*?</\1\s
 private val BODY_START = Regex("""<body\b""", RegexOption.IGNORE_CASE)
 private val HEAD_TAG = Regex("""<(meta|link|base)\b([^>]*)>""", RegexOption.IGNORE_CASE)
 private val TITLE = Regex("""<title\b[^>]*>(.*?)</title\s*>""", OPTIONS)
-private val ATTRIBUTE = Regex("""([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))""")
+/** Never starts inside a name: trying every letter of a very long one took minutes. */
+private val ATTRIBUTE = Regex("""(?<![-a-zA-Z0-9_:.])([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))""")
 private val META_CHARSET = Regex("""<meta\b[^>]*charset\s*=\s*["']?([a-zA-Z0-9_.:-]+)""", RegexOption.IGNORE_CASE)
 private val WHITESPACE = Regex("""\s+""")

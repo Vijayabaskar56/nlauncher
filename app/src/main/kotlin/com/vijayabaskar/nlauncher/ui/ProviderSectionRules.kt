@@ -5,6 +5,7 @@ import com.vijayabaskar.nlauncher.search.ProviderOutput
 import com.vijayabaskar.nlauncher.search.ProviderState
 import com.vijayabaskar.nlauncher.search.RequiredAccess
 import com.vijayabaskar.nlauncher.search.ResultCaps
+import com.vijayabaskar.nlauncher.search.SearchParts
 import com.vijayabaskar.nlauncher.search.SearchProviderId
 import com.vijayabaskar.nlauncher.search.UsageHistory
 import com.vijayabaskar.nlauncher.search.extendsQuery
@@ -47,6 +48,7 @@ internal fun sectionKindFor(id: SearchProviderId): ResultSectionKind = when (id)
  *
  * [caps] holds the rows a section shows back to its cap even while the answer in hand was found
  * for a wider one. A section's total counts every match its provider named, less the hidden rows.
+ * Each provider is read apart in [searchParts], so one whose rows break leaves the others.
  */
 internal fun providerSections(
     query: String,
@@ -58,6 +60,7 @@ internal fun providerSections(
     showAccessRow: Boolean = true,
     answeredFor: Map<SearchProviderId, String>? = null,
     caps: ResultCaps = ResultCaps.Mixed,
+    searchParts: SearchParts = SearchParts.Loud,
 ): List<ResultSection> {
     if (query.isBlank()) return emptyList()
     val byKind = LinkedHashMap<ResultSectionKind, MutableList<LauncherResult>>()
@@ -75,13 +78,15 @@ internal fun providerSections(
         val answered = answeredFor?.get(id)
         val heldOver = output !is ProviderOutput.Candidates && answered != null && answered.trim() != query.trim()
         if (heldOver && id.online && !extendsQuery(query, answered.orEmpty())) continue
-        for (part in output.parts(query, usage, nowMs)) {
-            val kind = sectionKindOf(id, part.items.firstOrNull() ?: continue)
-            if (heldOver) heldOverKinds += kind
-            val shown = part.items.filterNot { row -> row.resultKey?.serialized in hiddenKeys }
-            if (shown.isEmpty()) continue
-            byKind.getOrPut(kind) { ArrayList() }.addAll(shown.take(caps.of(kind)))
-            totals.merge(kind, part.total - (part.items.size - shown.size), Int::plus)
+        searchParts.run(id.name, {}) {
+            for (part in output.parts(query, usage, nowMs)) {
+                val kind = sectionKindOf(id, part.items.firstOrNull() ?: continue)
+                if (heldOver) heldOverKinds += kind
+                val shown = part.items.filterNot { row -> row.resultKey?.serialized in hiddenKeys }
+                if (shown.isEmpty()) continue
+                byKind.getOrPut(kind) { ArrayList() }.addAll(shown.take(caps.of(kind)))
+                totals.merge(kind, part.total - (part.items.size - shown.size), Int::plus)
+            }
         }
     }
     val rowKind = accessRowKind

@@ -72,7 +72,9 @@ private fun squareOf(bitmap: Bitmap, sizePx: Int): Bitmap {
 /** A contact's photo thumbnail, decoded no larger than needed. */
 private fun readContactPhoto(resolver: ContentResolver, uri: Uri, sizePx: Int): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    resolver.openInputStream(uri)?.use { stream -> BitmapFactory.decodeStream(stream, null, bounds) } ?: return null
+    // Reading only the bounds always returns null, so the stream is what says whether there is a photo.
+    val header = resolver.openInputStream(uri) ?: return null
+    header.use { stream -> BitmapFactory.decodeStream(stream, null, bounds) }
     var sample = 1
     while (min(bounds.outWidth, bounds.outHeight) / (sample * 2) >= sizePx) sample *= 2
     val options = BitmapFactory.Options().apply { inSampleSize = sample }

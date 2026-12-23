@@ -61,7 +61,7 @@ class MarkedResults(
             val row = resolve(key, serializedKey)
             if (row == null && key.kind == ResultKind.App) return@mapNotNull null
             MarkedEntry(key = key, title = row?.title ?: saved[serializedKey]?.title, result = row)
-        }
+        }.distinctBy(MarkedEntry::key) // An edited backup can spell one key two ways, and the list refuses a key twice.
 
     /** The name to show for [serializedKey] when it cannot be drawn as a row: what was saved, else nothing. */
     fun savedTitle(serializedKey: String): String? = saved[serializedKey]?.title

@@ -1,11 +1,11 @@
 package com.vijayabaskar.nlauncher.settingsearch
 
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.widget.Toast
 import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.system.attemptSystemCall
 
 /** One settings page search can open: a page of the phone's Settings app, or a part of this launcher's own settings. */
 data class SettingDestination(
@@ -71,15 +71,8 @@ class SettingsCatalog(context: Context) {
         // was left, on whatever page was opened last. Clearing the task shows the page asked for.
         val intent = Intent(target.action)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-        val opened = try {
-            appContext.startActivity(intent)
-            true
-        } catch (_: ActivityNotFoundException) {
-            false
-        } catch (_: SecurityException) {
-            // Some vendors guard a page with a permission only their own apps hold.
-            false
-        }
+        // Some vendors guard a page with a permission only their own apps hold.
+        val opened = attemptSystemCall { appContext.startActivity(intent) }
         if (!opened) {
             val title = destinations.firstOrNull { destination -> destination.target == target }?.title ?: target.action
             Toast.makeText(appContext, appContext.getString(R.string.setting_search_unavailable, title), Toast.LENGTH_SHORT).show()

@@ -23,6 +23,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.vijayabaskar.nlauncher.icons.LiveIconExpiry
+import com.vijayabaskar.nlauncher.icons.orNullOnFailure
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2FillIndication
 import kotlinx.coroutines.delay
@@ -57,7 +58,8 @@ internal fun AsyncIcon(
     var loaded by remember { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(key, sizePx, liveRefresh) {
         // A hit is recorded too, so the next miss keeps this icon rather than an older one.
-        loaded = hit ?: load(sizePx)
+        // Pictures come from other apps, contacts and the web, so one too odd to draw keeps its placeholder.
+        loaded = hit ?: orNullOnFailure { load(sizePx) }
     }
     val shown = hit ?: loaded ?: lastShown()
     RefreshWhenStale(shown) { liveRefresh++ }

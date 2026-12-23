@@ -602,6 +602,16 @@ private sealed interface AllAppsEntry {
     data class Row(val results: List<LauncherResult>) : AllAppsEntry
 }
 
+/**
+ * [apps] by name, with every app of one letter together. Sorting alone puts "Über" after "Zoom",
+ * which gave U two headings, and a list closes the launcher when two of its items share a key.
+ */
+internal fun inLetterOrder(apps: List<LauncherResult>): List<LauncherResult> =
+    apps.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER, LauncherResult::title))
+        .groupBy { result -> alphabetRailLetter(result.title) }
+        .values
+        .flatten()
+
 private fun listEntriesFor(apps: List<LauncherResult>): List<AllAppsEntry> {
     val entries = mutableListOf<AllAppsEntry>()
     var current: String? = null
@@ -678,7 +688,7 @@ internal fun AllAppsScreenV2(
     var selectedIndex by remember { mutableStateOf(0) }
     val selectedTag = labels.getOrNull(selectedIndex) ?: allLabel
     val visibleApps = remember(apps, appTags, selectedTag, allLabel) {
-        val sorted = apps.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER, LauncherResult::title))
+        val sorted = inLetterOrder(apps)
         if (selectedTag == allLabel) sorted else sorted.filter { result ->
             appTags[(result as? AppResult)?.app?.id].orEmpty().any { tag ->
                 tag.equals(selectedTag, ignoreCase = true)

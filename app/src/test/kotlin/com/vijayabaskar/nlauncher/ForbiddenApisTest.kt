@@ -43,4 +43,25 @@ class ForbiddenApisTest {
 
         assertTrue("Forbidden APIs found:\n" + violations.joinToString("\n"), violations.isEmpty())
     }
+
+    /**
+     * On Android `\d` also matches other scripts' digits, which `toDouble` refuses: typing "١٠ min"
+     * closed the launcher. On this JVM `\d` is ASCII only, so no test that runs a pattern can see it.
+     */
+    @Test
+    fun patternsNameTheirDigits() {
+        val violations = listOf("src/main", "../sdk/src/main", "../ui/src/main").asSequence()
+            .flatMap { root -> File(root).walkTopDown() }
+            .filter { file -> file.extension == "kt" }
+            .flatMap { file ->
+                file.readLines().mapIndexedNotNull { index, line ->
+                    val code = line.trimStart()
+                    val isComment = code.startsWith("*") || code.startsWith("/*") || code.startsWith("//")
+                    if (!isComment && "\\d" in code) "${file.path}:${index + 1}" else null
+                }
+            }
+            .toList()
+
+        assertTrue("Write [0-9] instead of \\d:\n" + violations.joinToString("\n"), violations.isEmpty())
+    }
 }

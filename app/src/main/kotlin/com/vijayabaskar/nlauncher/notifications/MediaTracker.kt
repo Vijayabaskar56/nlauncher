@@ -8,6 +8,7 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
+import com.vijayabaskar.nlauncher.icons.orNullOnFailure
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -73,13 +74,14 @@ internal class MediaTracker(context: Context, private val listener: ComponentNam
             // artwork, so every session is read once off the main thread and the snapshot used
             // throughout.
             val published = withContext(Dispatchers.Default) {
-                val snapshots = active.map { controller ->
-                    SessionSnapshot(controller, controller.metadata, controller.playbackState)
+                // Another app wrote what is read here, so a session that cannot be read is left out.
+                val snapshots = active.mapNotNull { controller ->
+                    orNullOnFailure { SessionSnapshot(controller, controller.metadata, controller.playbackState) }
                 }
                 val candidates = snapshots.mapIndexed { index, snapshot -> snapshot.candidate(index) }
                 val chosen = chooseSession(candidates)?.let { candidate -> snapshots[candidate.id] }
                 chosen?.let { snapshot ->
-                    PublishedMedia(snapshot.nowPlaying()) { command -> snapshot.send(command) }
+                    orNullOnFailure { PublishedMedia(snapshot.nowPlaying()) { command -> snapshot.send(command) } }
                 }
             }
             if (!gate.isCurrent(token)) return@launch

@@ -47,6 +47,14 @@ class MarkedResultsTest {
     }
 
     @Test
+    fun aKeySpelledTwoWaysIsListedOnce() {
+        val otherSpelling = siteKey.replaceFirst("1:", "01:")
+
+        assertEquals(1, marked(live = false).entries(listOf(siteKey, otherSpelling)).size)
+        assertEquals(ResultKey.parse(siteKey), ResultKey.parse(otherSpelling))
+    }
+
+    @Test
     fun anUninstalledAppIsLeftOutOfTheManager() {
         assertEquals(emptyList<MarkedEntry>(), marked(live = true).entries(listOf(goneAppKey)))
     }

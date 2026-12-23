@@ -92,4 +92,6 @@ private suspend fun <T> searchOrNull(provider: SearchProvider<T>, request: Provi
     throw cancelled
 } catch (_: Exception) {
     null
+} catch (_: StackOverflowError) {
+    null
 }

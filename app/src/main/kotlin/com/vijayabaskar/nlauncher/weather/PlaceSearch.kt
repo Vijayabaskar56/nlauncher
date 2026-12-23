@@ -60,7 +60,8 @@ private fun JsonObject.toMatch(): PlaceMatch? {
 
 private fun JsonObject.text(name: String): String? = (this[name] as? JsonPrimitive)?.content
 
-private val COORDINATES = Regex("""^(?:geo:)?\s*(-?\d{1,2}(?:\.\d+)?)\s*[,\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$""")
+/** ASCII digits only: Android's `\d` also matches other scripts' digits, which toDouble refuses. */
+private val COORDINATES = Regex("""^(?:geo:)?\s*(-?[0-9]{1,2}(?:\.[0-9]+)?)\s*[,\s]\s*(-?[0-9]{1,3}(?:\.[0-9]+)?)\s*$""")
 
 /** "13.0827, 80.2707" or "geo:48.85,2.35" as a place named by its rounded coordinates, or null for anything else. */
 fun typedCoordinates(text: String): WeatherPlace? {

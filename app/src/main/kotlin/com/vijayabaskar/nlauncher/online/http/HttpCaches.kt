@@ -78,7 +78,10 @@ class DiskCache(private val directory: File, private val maxBytes: Long) {
                 val contentType = input.readUTF().ifEmpty { null }
                 val finalUrl = input.readUTF()
                 val truncated = input.readBoolean()
-                val body = ByteArray(input.readInt())
+                val size = input.readInt()
+                // A damaged file can claim any size, and a huge one would run out of memory.
+                if (size < 0 || size > file.length()) return null
+                val body = ByteArray(size)
                 input.readFully(body)
                 CachedResponse(body, contentType, finalUrl, fetchedAt, truncated)
             }

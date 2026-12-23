@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import com.vijayabaskar.nlauncher.commands.Calculation
 import com.vijayabaskar.nlauncher.settings.AllAppsLayout
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
@@ -235,6 +236,36 @@ class SearchTypingTest {
         rule.onNodeWithText("Camera").performClick()
         arrive("c", matches(chrome))
         assertEquals("one thing opens, the last one asked for", listOf<LauncherResult>(camera), launched)
+    }
+
+    @Test
+    fun aPastedBookIsCutToALengthSearchCanHandle() {
+        showSearch()
+        rule.onNode(hasSetTextAction()).performTextReplacement("lorem ipsum ".repeat(16_000))
+        rule.waitForIdle()
+        assertEquals(4_000, query.length)
+    }
+
+    @Test
+    fun allAppsDrawsNamesWhoseAccentsSortAwayFromTheirLetter() {
+        val names = listOf("Uber", "Zoom", "Über", "1Password", "~tilde")
+        rule.setContent {
+            NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+                AllAppsScreenV2(
+                    apps = names.map { name -> setting(name, name) },
+                    tags = emptyList(),
+                    appTags = emptyMap(),
+                    icons = icons,
+                    iconStyleKey = 0,
+                    badgeCount = { 0 },
+                    onLaunch = {},
+                    onShowActions = {},
+                    onEditTags = {},
+                )
+            }
+        }
+        names.forEach { name -> rule.onNodeWithText(name).assertExists() }
+        rule.onAllNodesWithText("U").assertCountEquals(1)
     }
 
     @Test

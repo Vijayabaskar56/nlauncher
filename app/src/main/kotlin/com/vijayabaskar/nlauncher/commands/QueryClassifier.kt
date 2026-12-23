@@ -74,7 +74,9 @@ private const val MAX_PHONE_DIGITS = 15
 private fun phoneNumberIn(text: String): QueryKind.PhoneNumber? {
     val body = text.removePrefix("+")
     if (body.any { character -> character !in PHONE_CHARACTERS }) return null
-    if (!body.first().isDigit() && body.first() != '(') return null
+    // Null while only the + is typed.
+    val first = body.firstOrNull() ?: return null
+    if (!first.isDigit() && first != '(') return null
     val digits = body.count(Char::isDigit)
     if (digits !in MIN_PHONE_DIGITS..MAX_PHONE_DIGITS) return null
     if (body.count { character -> character == '.' } == 1) return null
@@ -87,7 +89,8 @@ private const val PHONE_CHARACTERS = "0123456789 -().\u00A0"
 
 // Coordinates.
 
-private val COORDINATES = Regex("(?:geo:)?(-?\\d{1,2}\\.\\d+)\\s*(?:,\\s*|\\s+)(-?\\d{1,3}\\.\\d+)", RegexOption.IGNORE_CASE)
+// ASCII digits only, here and below: Android's `\d` also matches other scripts' digits ("١٠"), which toDouble refuses.
+private val COORDINATES = Regex("(?:geo:)?(-?[0-9]{1,2}\\.[0-9]+)\\s*(?:,\\s*|\\s+)(-?[0-9]{1,3}\\.[0-9]+)", RegexOption.IGNORE_CASE)
 private const val MAX_LATITUDE = 90.0
 private const val MAX_LONGITUDE = 180.0
 
@@ -102,7 +105,7 @@ private fun coordinatesIn(text: String): QueryKind.Coordinates? {
 
 // Times of day.
 
-private val TIME = Regex("(?:at\\s+)?(\\d{1,2})(?:([:.])(\\d{2}))?\\s*(am|pm|a\\.m\\.|p\\.m\\.)?", RegexOption.IGNORE_CASE)
+private val TIME = Regex("(?:at\\s+)?([0-9]{1,2})(?:([:.])([0-9]{2}))?\\s*(am|pm|a\\.m\\.|p\\.m\\.)?", RegexOption.IGNORE_CASE)
 private const val HOURS_PER_HALF_DAY = 12
 private const val LAST_HOUR = 23
 private const val LAST_MINUTE = 59
@@ -131,7 +134,7 @@ private fun timeIn(text: String): QueryKind.TimeOfDay? {
 // Durations.
 
 private const val SECONDS_PER_DAY = 86_400
-private val DURATION_PART = Regex("(\\d+(?:\\.\\d+)?)\\s*([a-z]*)")
+private val DURATION_PART = Regex("([0-9]+(?:\\.[0-9]+)?)\\s*([a-z]*)")
 private val TIMER_WORD = Regex("^timer\\s+|\\s+timer$")
 
 /** Seconds in one of each unit, by every way it is typed. */
@@ -175,11 +178,11 @@ private fun durationIn(text: String): QueryKind.Duration? {
 
 // Days.
 
-private val ISO_DATE = Regex("(\\d{4})-(\\d{1,2})-(\\d{1,2})")
-private val SLASH_DATE = Regex("(\\d{1,2})/(\\d{1,2})(?:/(\\d{4}))?")
-private val DOTTED_DATE = Regex("(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})")
-private val DAY_OF_MONTH = Regex("(\\d{1,2})(?:st|nd|rd|th)?")
-private val YEAR = Regex("\\d{4}")
+private val ISO_DATE = Regex("([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})")
+private val SLASH_DATE = Regex("([0-9]{1,2})/([0-9]{1,2})(?:/([0-9]{4}))?")
+private val DOTTED_DATE = Regex("([0-9]{1,2})\\.([0-9]{1,2})\\.([0-9]{4})")
+private val DAY_OF_MONTH = Regex("([0-9]{1,2})(?:st|nd|rd|th)?")
+private val YEAR = Regex("[0-9]{4}")
 private const val MAX_DATE_WORDS = 3
 private val TITLE_JOINERS = setOf("on", "at")
 

@@ -260,6 +260,20 @@ class OnlineHttpClientTest {
     }
 
     @Test
+    fun aDamagedFileOnDiskReadsAsMissing() {
+        val directory = folder.newFolder("online")
+        val cache = DiskCache(directory, 1024 * 1024)
+        cache.put("key", CachedResponse("body".toByteArray(), null, "https://example.com/a", clock.instant))
+        val file = directory.listFiles()!!.single()
+        val bytes = file.readBytes()
+        // The body's length sits just before the body; claim two billion bytes.
+        byteArrayOf(0x7F, -1, -1, -1).copyInto(bytes, bytes.size - 8)
+        file.writeBytes(bytes)
+
+        assertNull(cache.get("key"))
+    }
+
+    @Test
     fun theDiskIsUsedOnlyWhenTheRequestAsks() = runTest(io) {
         val directory = folder.newFolder("online")
         client(DiskCache(directory, 1024 * 1024)).get(get(disk = false))

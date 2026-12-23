@@ -26,3 +26,15 @@ test('nonsense input matches nothing and offers a web search', async ({ app, scr
   await searchField(screen).fill('qxzvjw');
   await expect(nothingMatches(screen, 'qxzvjw')).toBeVisible();
 });
+
+// Android reads these digits where the unit tests' JVM does not, and each once closed the launcher.
+// Run it on a debug build: a staging build contains the fault, logs it as SearchParts and passes.
+test('a lone plus and digits of another script leave Search open', async ({ app, screen }) => {
+  await startFresh(app, screen);
+  for (const odd of ['+', '١٠ min', '१० sec', '١٢.٥, ٧٧.٦']) {
+    await searchField(screen).fill(odd);
+    await expect(searchField(screen)).toHaveText(odd);
+  }
+  await searchField(screen).fill('chrmoe');
+  await expect(rowTitle(screen, 'Chrome')).toBeVisible();
+});

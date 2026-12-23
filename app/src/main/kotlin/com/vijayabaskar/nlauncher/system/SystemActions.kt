@@ -2,7 +2,6 @@ package com.vijayabaskar.nlauncher.system
 
 import android.annotation.SuppressLint
 import android.app.SearchManager
-import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -38,7 +37,7 @@ class SystemActions(context: Context) {
     /** Puts [text] on the clipboard. Call it on the main thread. */
     fun copy(text: String) {
         val clipboard = appContext.getSystemService(ClipboardManager::class.java) ?: return
-        clipboard.setPrimaryClip(ClipData.newPlainText(text, text))
+        if (!attemptSystemCall { clipboard.setPrimaryClip(ClipData.newPlainText(text, text)) }) return
         // Android 13 and later show what was copied themselves; a toast as well would say it twice.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             Toast.makeText(appContext, appContext.getString(R.string.command_copied, text), Toast.LENGTH_SHORT).show()
@@ -67,14 +66,7 @@ class SystemActions(context: Context) {
 
     fun openWallpaper(): Boolean {
         val intent = Intent(Intent.ACTION_SET_WALLPAPER).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return try {
-            appContext.startActivity(intent)
-            true
-        } catch (_: ActivityNotFoundException) {
-            false
-        } catch (_: SecurityException) {
-            false
-        }
+        return attemptSystemCall { appContext.startActivity(intent) }
     }
 
     /** Locks the screen. False until the user turns on the launcher's lock screen service. */
@@ -254,15 +246,12 @@ class SystemActions(context: Context) {
      */
     private fun startFirst(intents: List<Intent>): Boolean = intents.any(::startQuietly)
 
-    /** Starts [intent] as a new task; false when no app takes it or the system refuses. */
-    private fun startQuietly(intent: Intent): Boolean = try {
-        appContext.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        true
-    } catch (_: ActivityNotFoundException) {
-        false
-    } catch (_: SecurityException) {
-        false
-    }
+    /**
+     * Starts [intent] as a new task; false when no app takes it or the system refuses. It refuses
+     * with several exceptions, such as one for a pasted text too long to hand over.
+     */
+    private fun startQuietly(intent: Intent): Boolean =
+        attemptSystemCall { appContext.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 
     /**
      * Opens [url] in whichever app handles it, usually the browser. False when no app does; the
@@ -271,15 +260,7 @@ class SystemActions(context: Context) {
     fun openLink(url: String): Boolean {
         val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
             .addCategory(Intent.CATEGORY_BROWSABLE)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val opened = try {
-            appContext.startActivity(intent)
-            true
-        } catch (_: ActivityNotFoundException) {
-            false
-        } catch (_: SecurityException) {
-            false
-        }
+        val opened = startQuietly(intent)
         if (!opened) {
             Toast.makeText(appContext, R.string.command_link_unavailable, Toast.LENGTH_SHORT).show()
         }

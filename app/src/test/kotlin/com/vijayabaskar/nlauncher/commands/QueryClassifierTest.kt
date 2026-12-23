@@ -35,6 +35,12 @@ class QueryClassifierTest {
     }
 
     @Test
+    fun aPlusWithNoNumberYetIsText() {
+        assertEquals(QueryKind.Text("+"), classify("+"))
+        assertEquals(QueryKind.Text("+"), classify(" + "))
+    }
+
+    @Test
     fun shortNumberIsNotAPhoneNumber() {
         assertEquals(QueryKind.Text("48"), classify("48"))
         assertEquals(QueryKind.Text("2026"), classify("2026"))

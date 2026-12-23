@@ -35,6 +35,13 @@ class WebsiteTest {
         assertEquals("https://example.com/images/share.png", parsePageHead(fullHead, pageUrl).imageUrl)
     }
 
+    @Test(timeout = 10_000)
+    fun aPageWithOneHugeAttributeNameIsReadInTime() {
+        val head = parsePageHead("<head><title>Odd</title><meta " + "a".repeat(64_000) + "></head>", pageUrl)
+
+        assertEquals("Odd", head.title)
+    }
+
     @Test
     fun picksTheLargestBitmapIcon() {
         assertEquals("https://example.com/apple-touch-icon.png", parsePageHead(fullHead, pageUrl).faviconUrl)
