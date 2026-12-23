@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
+import android.graphics.Color as AndroidColor
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
@@ -227,6 +228,10 @@ internal fun SettingsSheet(onDismiss: () -> Unit, content: @Composable () -> Uni
             // The system fades and scales every dialog window, which would run over [content]'s own
             // motion and hold an answered sheet on screen after it has closed.
             window?.setWindowAnimations(0)
+            // Its own bar colour is black, which would flash along the bottom edge before the sheet shows.
+            @Suppress("DEPRECATION")
+            window?.navigationBarColor = AndroidColor.TRANSPARENT
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) window?.isNavigationBarContrastEnforced = false
         }
         // Before the content, whose own handler comes first while it is open.
         BackHandler { pageBack?.onBackPressed() }
