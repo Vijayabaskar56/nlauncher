@@ -4,9 +4,6 @@ import android.content.ComponentName
 import android.os.SystemClock
 import android.os.UserHandle
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -1081,12 +1078,6 @@ fun HomeScreen(
                 )
             }
 
-            AnimatedVisibility(
-                visible = true,
-                enter = EnterTransition.None,
-                exit = ExitTransition.None,
-                modifier = Modifier.fillMaxSize(),
-            ) {
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
@@ -1368,7 +1359,6 @@ fun HomeScreen(
                         }
                     }
                 }
-            }
 
             CompositionLocalProvider(LocalV2Backdrop provides homeBackdrop) {
                 // Closed, a card is gone at once, but for one that was pulled away and still fades, and
