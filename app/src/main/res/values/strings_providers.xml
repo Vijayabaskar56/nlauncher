@@ -70,7 +70,7 @@
     <string name="settings_provider_wikipedia_description">A summary of the article your search names</string>
     <string name="settings_provider_websites_description">A preview of a site address you type</string>
     <string name="settings_provider_currency_description">Daily exchange rates for conversions</string>
-    <string name="settings_provider_needs_access">Needs access. Tap Allow to grant it</string>
+    <string name="settings_provider_needs_access">Needs access</string>
     <string name="settings_provider_needs_online">Turn on online results to use it</string>
     <string name="settings_online_results">Online results</string>
     <string name="settings_online_results_description">Sends your search to Wikipedia. A site address you type goes to that site</string>
