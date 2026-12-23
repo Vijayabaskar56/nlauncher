@@ -3,7 +3,6 @@ package com.vijayabaskar.nlauncher.ui.components
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -193,14 +192,12 @@ private fun FieldMessage(text: String?, isError: Boolean) {
         enter = if (disabled) {
             EnterTransition.None
         } else {
-            fadeIn(tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing)) +
-                expandVertically(tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
+            fadeIn(V2Motion.enter()) + expandVertically(V2Motion.settleSize)
         },
         exit = if (disabled) {
             ExitTransition.None
         } else {
-            fadeOut(tween(V2Motion.contentFadeOutMs, easing = V2Motion.smallStateEasing)) +
-                shrinkVertically(tween(V2Motion.contentFadeOutMs, easing = V2Motion.smallStateEasing))
+            fadeOut(V2Motion.fast()) + shrinkVertically(V2Motion.settleSize)
         },
     ) {
         BasicText(

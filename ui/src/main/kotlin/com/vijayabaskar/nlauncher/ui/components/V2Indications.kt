@@ -2,7 +2,6 @@ package com.vijayabaskar.nlauncher.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.interaction.FocusInteraction
 import androidx.compose.foundation.interaction.Interaction
@@ -32,8 +31,8 @@ import kotlinx.coroutines.launch
 
 /**
  * The press of a row, or of anything as wide as its container: fills the control at once on press
- * or keyboard focus and fades out over [V2Motion.pressFillOutMs]; with animations off it holds that
- * long and goes at once. `NLauncherTheme` provides it as `LocalIndication`, so a plain `clickable`
+ * or keyboard focus and fades out on [V2Motion.fast]; with animations off it holds that long and
+ * goes at once. `NLauncherTheme` provides it as `LocalIndication`, so a plain `clickable`
  * already has it.
  *
  * It fills the control's bounds, so clip a free-standing row to its shape before `clickable`. The
@@ -78,10 +77,10 @@ private class FillIndicationNode(
                         if (isInstant) {
                             // In a scrolling list a quick tap presses and lets go within one frame,
                             // so a fill that left with the finger would never be drawn.
-                            delay(V2Motion.pressFillOutMs.toLong())
+                            delay(V2Motion.fastMs.toLong())
                             fade.snapTo(0f)
                         } else {
-                            fade.animateTo(0f, tween(V2Motion.pressFillOutMs, easing = V2Motion.pressEasing))
+                            fade.animateTo(0f, V2Motion.fast())
                         }
                     }
                 }

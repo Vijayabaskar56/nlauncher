@@ -12,7 +12,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -26,11 +25,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.vijayabaskar.nlauncher.icons.LiveIconExpiry
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2FillIndication
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlin.math.abs
 
 /** The smallest size a tappable control may have, per the Android accessibility guidelines. */
 internal val MinTouchTarget = V2Spacing.touchTarget
@@ -95,28 +90,22 @@ private fun RefreshWhenStale(icon: ImageBitmap?, refresh: () -> Unit) {
 }
 
 /**
- * What the A-Z rail beside an app list is doing: the [letter] it marks, whether a finger is on it,
- * and the scroll its last letter started. Search and All apps share it, so both jump alike.
+ * What the A-Z rail beside an app list is doing: the [letter] it marks, and whether a finger is on
+ * it. Search and All apps share it, so both jump alike.
  */
 @Stable
-internal class RailJumpState(private val scope: CoroutineScope) {
+internal class RailJumpState {
     var letter by mutableStateOf<Char?>(null)
         private set
     var touching by mutableStateOf(false)
-    private var job: Job? = null
 
     /**
-     * Marks [letter] and takes [list] to its [index]; a letter with no apps (a negative index) moves
-     * nothing. A near jump scrolls there, so the eye can follow; a far one lands at once.
+     * Marks [letter] and puts [list] at its [index] in the next frame, so the rows keep up with the
+     * finger; a letter with no apps (a negative index) moves nothing.
      */
-    fun jump(letter: Char, list: LazyListState, index: Int, animationsDisabled: Boolean) {
+    fun jump(letter: Char, list: LazyListState, index: Int) {
         this.letter = letter
-        if (index < 0) return
-        job?.cancel()
-        job = scope.launch {
-            val nearby = abs(index - list.firstVisibleItemIndex) <= RailNearbyItems
-            if (nearby && !animationsDisabled) list.animateScrollToItem(index) else list.scrollToItem(index)
-        }
+        if (index >= 0) list.requestScrollToItem(index)
     }
 
     fun clearLetter() {
@@ -124,11 +113,10 @@ internal class RailJumpState(private val scope: CoroutineScope) {
     }
 }
 
-/** The rail's state, whose letter fades a moment after the finger lifts. */
+/** The rail's state, whose letter goes a moment after the finger lifts. */
 @Composable
 internal fun rememberRailJumpState(): RailJumpState {
-    val scope = rememberCoroutineScope()
-    val state = remember(scope) { RailJumpState(scope) }
+    val state = remember { RailJumpState() }
     LaunchedEffect(state.touching, state.letter) {
         if (!state.touching && state.letter != null) {
             delay(RailLetterVisibleMs)
@@ -138,8 +126,6 @@ internal fun rememberRailJumpState(): RailJumpState {
     return state
 }
 
-/** How many rows away a rail jump may be and still scroll there smoothly instead of at once. */
-private const val RailNearbyItems = 12
 private const val RailLetterVisibleMs = 600L
 
 /** The kit's row press, spelled out. It is also what a `clickable` that names no indication draws. */

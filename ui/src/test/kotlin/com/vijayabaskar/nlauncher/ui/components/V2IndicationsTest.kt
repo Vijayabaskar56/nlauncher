@@ -99,7 +99,7 @@ class V2IndicationsTest {
         val leaving = red(pixel(middle))
         assertTrue("the fill is partway out, was $leaving", leaving in 1 until red(fill))
 
-        rule.mainClock.advanceTimeBy(V2Motion.pressFillOutMs + 32L)
+        rule.mainClock.advanceTimeBy(V2Motion.fastMs + 32L)
         assertEquals(nothing, pixel(middle))
     }
 
@@ -135,7 +135,7 @@ class V2IndicationsTest {
         assertEquals(fill, pixel(middle))
 
         rule.onNodeWithTag("control").performTouchInput { moveBy(Offset(0f, -(viewConfiguration.touchSlop + 2f))) }
-        rule.mainClock.advanceTimeBy(V2Motion.pressFillOutMs + 48L)
+        rule.mainClock.advanceTimeBy(V2Motion.fastMs + 48L)
         assertEquals("the finger is still down, and the row has let go", nothing, pixel(middle))
     }
 
@@ -149,7 +149,7 @@ class V2IndicationsTest {
         source.tryEmit(PressInteraction.Release(press))
         rule.mainClock.advanceTimeBy(64)
         assertEquals(fill, pixel(middle))
-        rule.mainClock.advanceTimeBy(V2Motion.pressFillOutMs.toLong())
+        rule.mainClock.advanceTimeBy(V2Motion.fastMs.toLong())
         assertEquals(nothing, pixel(middle))
     }
 

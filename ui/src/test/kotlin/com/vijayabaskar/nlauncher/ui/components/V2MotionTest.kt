@@ -8,9 +8,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
@@ -309,141 +307,6 @@ class V2MotionTest {
     }
 
     @Test
-    fun listEnterStaggersThenSettlesWithACappedStagger() {
-        rule.mainClock.autoAdvance = false
-        val states = List(5) { V2ListEnterState() }
-        rule.setContent {
-            Column {
-                states.forEachIndexed { index, state ->
-                    Box(
-                        Modifier
-                            .size(20.dp)
-                            .v2ListEnter(index = index, state = state),
-                    )
-                }
-            }
-        }
-        rule.mainClock.advanceTimeByFrame()
-        rule.mainClock.advanceTimeBy(60)
-
-        assertTrue("item 0 has started", states[0].fraction > 0f)
-        assertTrue("item 1 has started", states[1].fraction > 0f)
-        assertEquals("item 3 waits for its capped delay", 0f, states[3].fraction, 0.0001f)
-        assertEquals("items past the cap share the last delay", states[3].fraction, states[4].fraction, 0.0001f)
-
-        rule.mainClock.advanceTimeBy(100)
-        assertTrue("item 3 has started after its delay", states[3].fraction > 0f)
-        assertEquals("capped items move together", states[3].fraction, states[4].fraction, 0.001f)
-        assertTrue("earlier item leads later one", states[0].fraction > states[3].fraction)
-
-        rule.mainClock.advanceTimeBy(600)
-        states.forEach { assertEquals(1f, it.fraction, 0.001f) }
-    }
-
-    /** A list whose rows enter through [enter]; keys added to [keys] appear as new rows. */
-    private fun setEnteringRows(enter: V2EnterOnce, keys: MutableState<List<String>>) {
-        rule.mainClock.autoAdvance = false
-        rule.setContent {
-            Column {
-                keys.value.forEach { key ->
-                    key(key) { Box(Modifier.size(20.dp).v2ListEnter(enter.indexFor(key), state = enter.stateFor(key))) }
-                }
-            }
-        }
-        rule.mainClock.advanceTimeByFrame()
-    }
-
-    private fun MutableState<List<String>>.show(vararg shown: String) {
-        value = shown.toList()
-        Snapshot.sendApplyNotifications()
-        rule.mainClock.advanceTimeByFrame()
-    }
-
-    @Test
-    fun aRowFirstSeenAfterTheEntranceHasSettledStartsInPlace() {
-        val enter = V2EnterOnce()
-        val keys = mutableStateOf(listOf("a", "b"))
-        setEnteringRows(enter, keys)
-        rule.mainClock.advanceTimeBy(48)
-        assertTrue("the first rows enter, was ${enter.fractionOf("a")}", enter.fractionOf("a") in 0.01f..0.99f)
-        rule.mainClock.advanceTimeBy(1000)
-
-        keys.show("a", "b", "late")
-        assertEquals("a late row does not fade in", 1f, enter.fractionOf("late"), 0f)
-        keys.show("b", "late")
-        keys.show("a", "b", "late")
-        assertEquals("nor does one that comes back", 1f, enter.fractionOf("a"), 0f)
-    }
-
-    @Test
-    fun aRowFirstSeenDuringTheEntranceStillEnters() {
-        val enter = V2EnterOnce()
-        val keys = mutableStateOf(listOf("a"))
-        setEnteringRows(enter, keys)
-        rule.mainClock.advanceTimeBy(48)
-        keys.show("a", "b")
-        assertEquals("it joins the entrance", 0f, enter.fractionOf("b"), 0.01f)
-        rule.mainClock.advanceTimeBy(1000)
-        assertEquals("and finishes it, though the first row settled before it", 1f, enter.fractionOf("b"), 0f)
-    }
-
-    @Test
-    fun aRowRemovedMidEntranceDoesNotKeepTheEntranceOpen() {
-        val enter = V2EnterOnce()
-        val keys = mutableStateOf(listOf("a", "b"))
-        setEnteringRows(enter, keys)
-        rule.mainClock.advanceTimeBy(48)
-        keys.show("b")
-        rule.mainClock.advanceTimeBy(1000)
-        keys.show("b", "late")
-        assertEquals(1f, enter.fractionOf("late"), 0f)
-    }
-
-    @Test
-    fun listEnterIsSkippedWhenAnimationsAreDisabled() = withAnimatorScale(0f) {
-        rule.mainClock.autoAdvance = false
-        val state = V2ListEnterState()
-        var disabledInComposition = false
-        rule.setContent {
-            disabledInComposition = rememberAnimationsDisabled()
-            Box(
-                Modifier
-                    .size(20.dp)
-                    .v2ListEnter(index = 0, state = state),
-            )
-        }
-        rule.mainClock.advanceTimeByFrame()
-
-        assertTrue(disabledInComposition)
-        assertEquals("reduced motion snaps to the final state", 1f, state.fraction, 0.0001f)
-    }
-
-    @Test
-    fun listEnterAnimationDoesNotRecomposePerFrame() {
-        rule.mainClock.autoAdvance = false
-        var compositions = 0
-        val states = List(4) { V2ListEnterState() }
-        rule.setContent {
-            compositions++
-            Column {
-                states.forEachIndexed { index, state ->
-                    Box(
-                        Modifier
-                            .size(20.dp)
-                            .v2ListEnter(index = index, state = state),
-                    )
-                }
-            }
-        }
-        rule.mainClock.advanceTimeByFrame()
-        val baseline = compositions
-
-        repeat(20) { rule.mainClock.advanceTimeByFrame() }
-        assertEquals(baseline, compositions)
-        states.forEach { assertEquals(1f, it.fraction, 0.001f) }
-    }
-
-    @Test
     fun hapticsWrapThePlatformTypesForTheFourGestureMoments() {
         val seen = mutableListOf<HapticFeedbackType>()
         val feedback = object : HapticFeedback {
@@ -503,7 +366,9 @@ class V2MotionTest {
             fraction.value
         }
         assertTrue("never starts over from off, was $turning", turning.all { it > 0f })
-        assertTrue("no frame jumps, was $turning", turning.zipWithNext().all { (a, b) -> abs(b - a) < 0.4f })
+        // One frame into the first fade, `falling` is the longest step the curve takes from a full start.
+        val longestStep = 1f - falling
+        assertTrue("no frame jumps, was $turning", turning.zipWithNext().all { (a, b) -> abs(b - a) <= longestStep })
         assertTrue("on its way back on, was $turning", turning.last() > turning.min())
         rule.mainClock.advanceTimeBy(400)
         assertEquals(1f, fraction.value, 0f)

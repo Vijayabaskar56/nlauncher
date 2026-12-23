@@ -1,14 +1,5 @@
 package com.vijayabaskar.nlauncher.ui.components
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.togetherWith
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,7 +14,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,7 +21,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,7 +33,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -64,7 +52,6 @@ import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.theme.ThemeSpec
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
-import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.V2Surface
 
@@ -127,18 +114,6 @@ fun V2AskPill(
     val onInverse = !resting && active.inverse
     val disabled = rememberAnimationsDisabled()
     val density = LocalDensity.current
-    val modeFraction = remember { Animatable(if (resting) 0f else 1f) }
-    LaunchedEffect(resting, disabled) {
-        val target = if (resting) 0f else 1f
-        if (disabled) {
-            modeFraction.snapTo(target)
-        } else {
-            modeFraction.animateTo(
-                target,
-                tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing),
-            )
-        }
-    }
     val borderStroke = remember(density) { Stroke(width = with(density) { V2Spacing.hairline.toPx() }) }
     val contentStart = if (compact) V2Spacing.askPillCompactPaddingStart else ContentStart
     val pressState = rememberV2PressState()
@@ -151,45 +126,17 @@ fun V2AskPill(
     pillModifier = pillModifier
         .clip(shape)
         .drawBehind {
-            val fraction = modeFraction.value.coerceIn(0f, 1f)
             val radius = CornerRadius(size.height / 2f)
-            if (fraction < 1f) {
-                drawRoundRect(
-                    color = colors.glass,
-                    topLeft = Offset.Zero,
-                    size = size,
-                    cornerRadius = radius,
-                    alpha = 1f - fraction,
-                )
+            drawRoundRect(color = if (resting) colors.glass else active.fill, cornerRadius = radius)
+            if (resting || !active.inverse) {
                 val inset = borderStroke.width / 2f
                 drawRoundRect(
-                    color = colors.glassLine,
+                    color = if (resting) colors.glassLine else colors.line,
                     topLeft = Offset(inset, inset),
                     size = Size(size.width - inset * 2f, size.height - inset * 2f),
                     cornerRadius = radius,
-                    alpha = 1f - fraction,
                     style = borderStroke,
                 )
-            }
-            if (fraction > 0f) {
-                drawRoundRect(
-                    color = active.fill,
-                    topLeft = Offset.Zero,
-                    size = size,
-                    cornerRadius = radius,
-                    alpha = fraction,
-                )
-                if (!active.inverse) {
-                    val inset = borderStroke.width / 2f
-                    drawRoundRect(
-                        color = colors.line,
-                        topLeft = Offset(inset, inset),
-                        size = Size(size.width - inset * 2f, size.height - inset * 2f),
-                        cornerRadius = radius,
-                        alpha = fraction,
-                        style = borderStroke,
-                    )
-                }
             }
         }
     // A labelled pill takes its tap on a layer behind the content: clickable plus
@@ -236,7 +183,7 @@ fun V2AskPill(
                     query = query,
                     typing = mode == V2AskPillMode.Typing,
                     placeholder = placeholder,
-                    modeFraction = modeFraction,
+                    placeholderColor = if (resting) colors.text2 else active.ink2,
                     onQueryChange = onQueryChange,
                     onGo = onGo,
                     modifier = Modifier.weight(1f).then(fieldModifier),
@@ -262,29 +209,17 @@ fun V2AskPill(
                                 .background(active.ink),
                         )
                     } else {
-                        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                            Text(
-                                text = placeholder,
-                                style = typography.query,
-                                color = colors.text2,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                // A pill with its own label reads that alone, not label plus placeholder.
-                                modifier = Modifier
-                                    .graphicsLayer { alpha = 1f - modeFraction.value }
-                                    .then(if (contentDescription != null) Modifier.clearAndSetSemantics {} else Modifier),
-                            )
-                            Text(
-                                text = placeholder,
-                                style = typography.query,
-                                color = active.ink2,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier
-                                    .graphicsLayer { alpha = modeFraction.value }
-                                    .clearAndSetSemantics {},
-                            )
-                        }
+                        Text(
+                            text = placeholder,
+                            style = typography.query,
+                            color = if (resting) colors.text2 else active.ink2,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            // A pill with its own label reads that alone, not label plus placeholder.
+                            modifier = Modifier
+                                .weight(1f)
+                                .then(if (contentDescription != null) Modifier.clearAndSetSemantics {} else Modifier),
+                        )
                     }
                 }
             }
@@ -304,97 +239,79 @@ fun V2AskPill(
             }
             val trailingShape = shapes.pill
             val showEnterButton = mode == V2AskPillMode.Typing && showEnter
-            AnimatedContent(
-                targetState = showEnterButton,
-                transitionSpec = {
-                    // The glyph swap of docs/DESIGN.md, but overlapping: Enter must not wait for ⋯ to go.
-                    if (disabled) {
-                        EnterTransition.None togetherWith ExitTransition.None
-                    } else {
-                        val enter = fadeIn(tween(V2Motion.glyphSwapInMs, easing = V2Motion.EaseOut)) +
-                            scaleIn(
-                                animationSpec = tween(V2Motion.glyphSwapInMs, easing = V2Motion.EaseOut),
-                                initialScale = V2Motion.glyphSwapScale,
-                            )
-                        enter togetherWith fadeOut(tween(V2Motion.glyphSwapOutMs, easing = V2Motion.EaseOut))
+            if (showEnterButton) {
+                val enterLabel = enterContentDescription
+                val enterClick = onEnterClick
+                var enterModifier = Modifier
+                    .size(V2Spacing.touchTarget)
+                    .v2PressScale()
+                    .clickable(
+                        interactionSource = null,
+                        indication = V2FocusRing,
+                        role = Role.Button,
+                        onClick = { enterClick?.invoke() },
+                    )
+                if (enterLabel != null) {
+                    enterModifier = enterModifier.clearAndSetSemantics {
+                        this.contentDescription = enterLabel
+                        role = Role.Button
+                        onClick {
+                            enterClick?.invoke()
+                            true
+                        }
                     }
-                },
-                label = "askPillTrailing",
-            ) { typing ->
-                if (typing) {
-                    val enterLabel = enterContentDescription
-                    val enterClick = onEnterClick
-                    var enterModifier = Modifier
-                        .size(V2Spacing.touchTarget)
+                }
+                Box(modifier = enterModifier, contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .size(if (compact) V2Spacing.leadingPlate else V2Spacing.lens)
+                            .clip(trailingShape)
+                            .background(colors.accent),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        V2Icon(V2Glyphs.Return, V2Spacing.leadingGlyph, colors.onAccent)
+                    }
+                }
+            } else {
+                val overflowClick = onOverflowClick
+                var overflowModifier: Modifier = Modifier.size(V2Spacing.touchTarget)
+                if (overflowClick != null) {
+                    overflowModifier = overflowModifier
                         .v2PressScale()
                         .clickable(
                             interactionSource = null,
                             indication = V2FocusRing,
                             role = Role.Button,
-                            onClick = { enterClick?.invoke() },
+                            onClick = overflowClick,
                         )
-                    if (enterLabel != null) {
-                        enterModifier = enterModifier.clearAndSetSemantics {
-                            this.contentDescription = enterLabel
+                }
+                overflowModifier = overflowModifier
+                    .clearAndSetSemantics {
+                        this.contentDescription = overflowLabel
+                        if (overflowClick != null) {
                             role = Role.Button
                             onClick {
-                                enterClick?.invoke()
+                                overflowClick.invoke()
                                 true
                             }
                         }
                     }
-                    Box(modifier = enterModifier, contentAlignment = Alignment.Center) {
+                    .onGloballyPositioned { coordinates -> onOverflowAnchor(coordinates.boundsInWindow()) }
+                // A 48 dp touch target around the 44 dp trailing circle keeps the glyph centred.
+                Box(modifier = overflowModifier, contentAlignment = Alignment.Center) {
+                    if (compact) {
+                        // A plain glyph on the pill, the same in every mode, like the field's
+                        // other icon buttons.
+                        V2Icon(V2Glyphs.MoreVertical, V2Spacing.askPillCompactGlyph, if (resting) colors.text else active.ink)
+                    } else {
                         Box(
                             modifier = Modifier
-                                .size(if (compact) V2Spacing.leadingPlate else V2Spacing.lens)
+                                .size(V2Spacing.lens)
                                 .clip(trailingShape)
-                                .background(colors.accent),
+                                .then(if (resting) Modifier.background(colors.inverse) else Modifier),
                             contentAlignment = Alignment.Center,
                         ) {
-                            V2Icon(V2Glyphs.Return, V2Spacing.leadingGlyph, colors.onAccent)
-                        }
-                    }
-                } else {
-                    val overflowClick = onOverflowClick
-                    var overflowModifier: Modifier = Modifier.size(V2Spacing.touchTarget)
-                    if (overflowClick != null) {
-                        overflowModifier = overflowModifier
-                            .v2PressScale()
-                            .clickable(
-                                interactionSource = null,
-                                indication = V2FocusRing,
-                                role = Role.Button,
-                                onClick = overflowClick,
-                            )
-                    }
-                    overflowModifier = overflowModifier
-                        .clearAndSetSemantics {
-                            this.contentDescription = overflowLabel
-                            if (overflowClick != null) {
-                                role = Role.Button
-                                onClick {
-                                    overflowClick.invoke()
-                                    true
-                                }
-                            }
-                        }
-                        .onGloballyPositioned { coordinates -> onOverflowAnchor(coordinates.boundsInWindow()) }
-                    // A 48 dp touch target around the 44 dp trailing circle keeps the glyph centred.
-                    Box(modifier = overflowModifier, contentAlignment = Alignment.Center) {
-                        if (compact) {
-                            // A plain glyph on the pill, the same in every mode, like the field's
-                            // other icon buttons.
-                            V2Icon(V2Glyphs.MoreVertical, V2Spacing.askPillCompactGlyph, if (resting) colors.text else active.ink)
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .size(V2Spacing.lens)
-                                    .clip(trailingShape)
-                                    .then(if (resting) Modifier.background(colors.inverse) else Modifier),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                V2Icon(V2Glyphs.MoreDots, V2Spacing.pageGlyph, if (resting) colors.onInverse else active.ink)
-                            }
+                            V2Icon(V2Glyphs.MoreDots, V2Spacing.pageGlyph, if (resting) colors.onInverse else active.ink)
                         }
                     }
                 }
@@ -423,12 +340,11 @@ private fun AskPillField(
     query: String,
     typing: Boolean,
     placeholder: String,
-    modeFraction: Animatable<Float, *>,
+    placeholderColor: Color,
     onQueryChange: (String) -> Unit,
     onGo: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
-    val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
     val active = activePillColors()
     val textStyle = (if (typing) typography.queryActive else typography.query).copy(color = active.ink)
@@ -448,22 +364,10 @@ private fun AskPillField(
                     Text(
                         text = placeholder,
                         style = typography.query,
-                        color = colors.text2,
+                        color = placeholderColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .graphicsLayer { alpha = 1f - modeFraction.value }
-                            .clearAndSetSemantics {},
-                    )
-                    Text(
-                        text = placeholder,
-                        style = typography.query,
-                        color = active.ink2,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .graphicsLayer { alpha = modeFraction.value }
-                            .clearAndSetSemantics {},
+                        modifier = Modifier.clearAndSetSemantics {},
                     )
                 }
                 innerTextField()
