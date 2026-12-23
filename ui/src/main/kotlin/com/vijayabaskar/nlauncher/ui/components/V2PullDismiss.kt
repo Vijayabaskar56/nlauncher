@@ -38,7 +38,7 @@ fun shouldDismissPull(
     extentPx: Float,
     velocityPxPerSecond: Float,
     flingThresholdPxPerSecond: Float,
-    fraction: Float = V2Motion.sheetDismissFraction,
+    fraction: Float = DismissFraction,
     distancePx: Float = extentPx * fraction,
 ): Boolean {
     if (offsetPx <= 0f) return false
@@ -56,12 +56,21 @@ fun pullDistanceToDismiss(
     extentPx: Float,
     roomBelowPx: Float,
     minPullPx: Float,
-    fraction: Float = V2Motion.sheetDismissFraction,
+    fraction: Float = DismissFraction,
 ): Float {
     val share = extentPx * fraction
     val reachable = (roomBelowPx * RoomBelowShare).coerceAtLeast(minPullPx)
     return minOf(share, reachable)
 }
+
+/** Pulling a surface down past this share of its height closes it. */
+private const val DismissFraction = 0.2f
+
+/**
+ * A downward fling this fast closes a surface whatever the distance. At 110 dp a second a slow scroll
+ * that ran out at the top closed the sheet; this needs a deliberate flick.
+ */
+private val DismissVelocityPerSecond = 700.dp
 
 /** The share of the room below the finger that a pull started low has to cover. */
 private const val RoomBelowShare = 0.5f
@@ -127,8 +136,11 @@ class V2PullDismissState {
         settleJob = null
     }
 
-    /** Springs the pull back to rest; snaps when [disabled]. Cancelled by the next drag. */
-    fun settle(scope: CoroutineScope, disabled: Boolean) {
+    /**
+     * Settles the pull back to rest from [velocityPx], the speed in pixels a second it was let go at;
+     * snaps when [disabled]. Cancelled by the next drag.
+     */
+    fun settle(scope: CoroutineScope, disabled: Boolean, velocityPx: Float = 0f) {
         cancelSettle()
         releaseVelocityPx = 0f
         val start = offset.floatValue
@@ -137,8 +149,14 @@ class V2PullDismissState {
             return
         }
         settleJob = scope.launch {
-            animate(initialValue = start, targetValue = 0f, animationSpec = V2Motion.dragSettleSpring) { value, _ ->
-                offset.floatValue = value
+            animate(
+                initialValue = start,
+                targetValue = 0f,
+                initialVelocity = velocityPx,
+                animationSpec = V2Motion.settle(visibilityThreshold = 1f),
+            ) { value, _ ->
+                // A fast flick up would carry it past rest and open a gap under the surface.
+                offset.floatValue = max(0f, value)
             }
         }
     }
@@ -195,8 +213,8 @@ internal class V2PullDismissConnection(
  * over through nested scroll once they are at their top; areas that do not scroll are dragged
  * directly. The caller draws the pull from [state] (an offset, a scrim fade) and closes in
  * [onDismiss], where [V2PullDismissState.releaseVelocityPx] is the speed to leave at; a pull that
- * does not pass [shouldDismissPull] springs back. One haptic tells the finger that letting go now
- * closes, each time the pull goes past that distance. [canPull] is asked
+ * does not pass [shouldDismissPull] settles back from the finger's speed. One haptic tells the
+ * finger that letting go now closes, each time the pull goes past that distance. [canPull] is asked
  * outside composition, for conditions that change every frame (a surface still animating in).
  * With [shortPullNearBottom], a direct drag that starts near the bottom edge closes on a shorter
  * pull ([pullDistanceToDismiss]); the fling speed that closes stays the same.
@@ -217,7 +235,7 @@ fun Modifier.v2PullToDismiss(
     val currentDisabled by rememberUpdatedState(disabled)
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     val currentOnDragStarted by rememberUpdatedState(onDragStarted)
-    val flingThresholdPx = with(LocalDensity.current) { V2Motion.sheetDismissVelocityDpPerSecond.dp.toPx() }
+    val flingThresholdPx = with(LocalDensity.current) { DismissVelocityPerSecond.toPx() }
     val minPullPx = with(LocalDensity.current) { MinDismissPull.toPx() }
     val currentShortPull by rememberUpdatedState(shortPullNearBottom)
     val haptics = LocalHapticFeedback.current
@@ -241,7 +259,7 @@ fun Modifier.v2PullToDismiss(
                 state.releaseVelocityPx = velocity
                 currentOnDismiss()
             } else {
-                state.settle(scope, currentDisabled)
+                state.settle(scope, currentDisabled, velocity)
             }
         }
     }

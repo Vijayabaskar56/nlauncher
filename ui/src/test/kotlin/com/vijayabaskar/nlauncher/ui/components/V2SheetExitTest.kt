@@ -368,6 +368,51 @@ class V2SheetExitTest {
         assertTrue("about 2500 px a second, was $speed", speed in 1500f..3500f)
     }
 
+    private fun setPullable(): V2PullDismissState {
+        val pull = V2PullDismissState()
+        setThemed { Box(Modifier.fillMaxSize().testTag("surface").v2PullToDismiss(pull, onDismiss = { events += "dismissed" })) }
+        pull.extentPx = 800f
+        return pull
+    }
+
+    /**
+     * The offset on each frame after a pull is let go about 100 px down, a spot it always reaches,
+     * with the finger moving [lastMovePx] every 16 ms.
+     */
+    private fun offsetsAfterLettingGo(pull: V2PullDismissState, lastMovePx: Float): List<Float> {
+        rule.onNodeWithTag("surface").performTouchInput {
+            down(topCenter)
+            moveBy(Offset(0f, 60f), delayMillis = 16)
+            moveBy(Offset(0f, 60f - lastMovePx * 3), delayMillis = 200)
+            repeat(3) { moveBy(Offset(0f, lastMovePx), delayMillis = 16) }
+            up()
+        }
+        val offsets = List(30) {
+            rule.mainClock.advanceTimeByFrame()
+            pull.offsetPx
+        }
+        assertEquals("a pull too short to close", emptyList<String>(), events)
+        return offsets
+    }
+
+    @Test
+    fun aCancelledPullReturnsFromTheFingersSpeed() {
+        val pull = setPullable()
+        val held = offsetsAfterLettingGo(pull, lastMovePx = 0f)
+        val movingDown = offsetsAfterLettingGo(pull, lastMovePx = 8f)
+        assertEquals("let go at the same spot", held.first(), movingDown.first(), 0.5f)
+        // Too slow to close is also too slow to be seen going further down: it only comes back later.
+        assertTrue("held $held, moving down $movingDown", movingDown[1] > held[1] + 2f)
+        assertEquals(0f, movingDown.last(), 0f)
+    }
+
+    @Test
+    fun aPullFlickedBackUpStopsAtRestAndNeverAboveIt() {
+        val offsets = offsetsAfterLettingGo(setPullable(), lastMovePx = -20f)
+        assertTrue("never above rest, was $offsets", offsets.all { offset -> offset >= 0f })
+        assertEquals(0f, offsets.last(), 0f)
+    }
+
     @Test
     fun aPullPastTheDismissDistanceIsFeltOncePerCrossing() {
         val felt = mutableListOf<HapticFeedbackType>()
