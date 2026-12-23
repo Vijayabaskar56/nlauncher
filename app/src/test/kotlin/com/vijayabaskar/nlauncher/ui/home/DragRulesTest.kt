@@ -204,6 +204,17 @@ class DragRulesTest {
     }
 
     @Test
+    fun `the margin takes a drop whatever size the cells round to`() {
+        for (columns in 3..6) {
+            for (tenths in 1200..3400) {
+                val phone = heldLayout.copy(pageLeft = 63f, cellWidth = tenths / 10f, gap = 26.25f, columns = columns)
+                val target = held(center = 5000f to 270f, layout = phone)
+                assertEquals("$columns columns of ${phone.cellWidth}", DropTarget.Cell(1, columns - 1, 2), target)
+            }
+        }
+    }
+
+    @Test
     fun `the finger picks a bar action even when the item hangs below it`() {
         assertEquals(DropTarget.Bar(DragBarAction.Remove), held(center = 60f to 160f, finger = 50f to 20f))
         // The item under the bar without the finger on it is still over the page.

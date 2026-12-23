@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
@@ -53,6 +54,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntOffset
 import com.vijayabaskar.nlauncher.apps.AppShortcut
 import com.vijayabaskar.nlauncher.ui.components.V2AskPill
 import com.vijayabaskar.nlauncher.ui.components.V2AskPillMode
@@ -115,7 +118,6 @@ import com.vijayabaskar.nlauncher.widgets.describeCells
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -151,6 +153,16 @@ private class TileMenu(
 /** Plain holder for the open folder card's window bounds, read only from drag effects. */
 private class FolderCardBounds {
     var value: Rect? = null
+}
+
+/** Nothing under this is touched, and nothing here answers. */
+private fun Modifier.takesEveryTouch(): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            event.changes.forEach { change -> change.consume() }
+        }
+    }
 }
 
 /** Where Home tiles get their icons: cached memory lookups, the last shown icon, and a load. */
@@ -258,18 +270,22 @@ fun HomeScreen(
     val openedFrom = remember { HashMap<HomeItemKey, Rect>() }
     val rememberOpenedFrom: (HomeItemKey, Rect) -> Unit = remember { { key, icon -> openedFrom[key] = icon } }
     val currentOnLaunch by rememberUpdatedState(onLaunch)
-    // The second tap of a double tap opens nothing: a folder's card is gone by then, and it would
-    // land on whatever was behind it.
-    val secondTap = remember { mutableStateOf<Job?>(null) }
     val launchApp: (InstalledApp) -> Unit = remember {
-        { app ->
-            if (secondTap.value?.isActive != true) {
-                secondTap.value = scope.launch { delay(ViewConfiguration.getDoubleTapTimeout().toLong()) }
-                currentOnLaunch(app, openedFrom[HomeItemKey.App(app.id)])
-            }
-        }
+        { app -> currentOnLaunch(app, openedFrom[HomeItemKey.App(app.id)]) }
     }
     val rootOrigin = remember { mutableStateOf(Offset.Zero) }
+    // Where a folder's card was when a tap on it closed it. The card is gone at once, so the second
+    // tap of a double tap would open whatever was behind it: this spot takes no touch until it is over.
+    var tappedCard by remember { mutableStateOf<Rect?>(null) }
+    LaunchedEffect(tappedCard) {
+        if (tappedCard == null) return@LaunchedEffect
+        delay(ViewConfiguration.getDoubleTapTimeout().toLong())
+        tappedCard = null
+    }
+    fun closeTappedFolder() {
+        tappedCard = folderBounds.value?.translate(-rootOrigin.value)
+        onOpenFolder(null)
+    }
     // Where the page dots' band starts, in this surface's pixels: the message pill sits over it.
     val indicatorTop = remember { mutableFloatStateOf(Float.NaN) }
     var editBarShown by remember { mutableStateOf(editing) }
@@ -1384,6 +1400,15 @@ fun HomeScreen(
                 LaunchedEffect(renderedFolder, openFolderId) {
                     if (openFolderId != null && renderedFolder == null) onOpenFolder(null)
                 }
+                tappedCard?.let { card ->
+                    val size = with(LocalDensity.current) { DpSize(card.width.toDp(), card.height.toDp()) }
+                    Box(
+                        modifier = Modifier
+                            .offset { IntOffset(card.left.roundToInt(), card.top.roundToInt()) }
+                            .size(size)
+                            .takesEveryTouch(),
+                    )
+                }
                 if (renderedFolder != null) {
                     val isOpen = openFolderId != null
                     val hiddenForDrag = !isOpen && dragState.folderDragId != null
@@ -1418,7 +1443,7 @@ fun HomeScreen(
                             metrics = metrics,
                             showLabels = showLabels,
                             onLaunch = { app ->
-                                onOpenFolder(null)
+                                closeTappedFolder()
                                 launchApp(app)
                             },
                             onOpenFrom = rememberOpenedFrom,
@@ -1441,7 +1466,7 @@ fun HomeScreen(
                             memberActionsFor = { _, key -> actionsForFolderMember(renderedFolder.id, key) },
                             open = isOpen,
                             backEnabled = backEnabled,
-                            onDismiss = { onOpenFolder(null) },
+                            onDismiss = ::closeTappedFolder,
                             onPulledClosed = {
                                 fadingFolderId = renderedFolder.id
                                 onOpenFolder(null)
@@ -1450,18 +1475,7 @@ fun HomeScreen(
                         if (hiddenForDrag) {
                             // The card stays composed to keep a drag-out pointer alive; this layer
                             // swallows new touches so the invisible card takes none.
-                            Box(
-                                modifier = Modifier
-                                    .matchParentSize()
-                                    .pointerInput(Unit) {
-                                        awaitPointerEventScope {
-                                            while (true) {
-                                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                                event.changes.forEach { change -> change.consume() }
-                                            }
-                                        }
-                                    },
-                            )
+                            Box(modifier = Modifier.matchParentSize().takesEveryTouch())
                         }
                     }
                 }

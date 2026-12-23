@@ -1283,6 +1283,25 @@ class HomeDragTest {
         assertEquals("a later tap does", 2, launched.size)
     }
 
+    @Test
+    fun aDoubleTapOnAFoldersCloseButtonOpensNothingBehindTheCard() {
+        showHome()
+        tap(boundsOf("Tools").center)
+        step(300)
+        val card = rule.onNodeWithTag("folder_card").fetchSemanticsNode().boundsInRoot
+        val dockItem = boundsOf("Maps").center
+        val behind = if (card.contains(dockItem)) dockItem else boundsOf("Notes").center
+        tap(boundsOf("Close").center)
+        frame()
+        assertTrue("closed", !cardShown())
+        tap(behind)
+        frame()
+        assertEquals(emptyList<String>(), launched)
+        step(400)
+        tap(behind)
+        assertEquals("Home answers there again", 1, launched.size)
+    }
+
     /** Opens the Tools folder and pulls its card over the dock, leaving the finger down. */
     private fun pullFolderOverTheDock() {
         tap(boundsOf("Tools").center)

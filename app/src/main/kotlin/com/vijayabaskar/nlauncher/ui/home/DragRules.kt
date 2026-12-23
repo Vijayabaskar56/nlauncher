@@ -45,13 +45,17 @@ internal fun cellAt(
     rows: Int,
 ): GridCell? {
     if (columns <= 0 || rows <= 0 || cellWidth <= 0f || cellHeight <= 0f || gap < 0f) return null
-    val right = left + columns * cellWidth + (columns - 1) * gap
+    val right = gridRight(left, cellWidth, gap, columns)
     val bottom = top + rows * cellHeight + (rows - 1) * gap
     if (x < left || x > right || y < top || y > bottom) return null
     val column = floor((x - left) / (cellWidth + gap)).toInt().coerceIn(0, columns - 1)
     val row = floor((y - top) / (cellHeight + gap)).toInt().coerceIn(0, rows - 1)
     return GridCell(column, row)
 }
+
+/** The grid's last pixel across. One sum for every caller: two that round apart lose a drop on the edge itself. */
+private fun gridRight(left: Float, cellWidth: Float, gap: Float, columns: Int): Float =
+    left + columns * cellWidth + (columns - 1) * gap
 
 /** One hit area of the drag bar, in the same pixel coordinates as the drag position. */
 internal data class BarHit(
@@ -132,7 +136,7 @@ internal object DropRules {
         barAt(fingerX, fingerY, layout)?.let { bar -> return bar }
         // The side margins belong to the column beside them: an item held at the edge to turn the
         // page has its middle there.
-        val pageRight = layout.pageLeft + layout.columns * (layout.cellWidth + layout.gap) - layout.gap
+        val pageRight = gridRight(layout.pageLeft, layout.cellWidth, layout.gap, layout.columns)
         val besideColumn = centerX.coerceAtMost(pageRight).coerceAtLeast(layout.pageLeft)
         return when (val under = surfaceAt(besideColumn, centerY, layout)) {
             DropTarget.None, is DropTarget.Bar -> under
