@@ -12,6 +12,8 @@ fail() { echo "release: $*" >&2; exit 1; }
 [ -z "$(git status --porcelain)" ] || fail "uncommitted changes; a release is built from a commit"
 [ -f "$store" ] || fail "no release key at $store (see docs/RELEASE.md)"
 password="$(security find-generic-password -s nlauncher-release-key -w)" || fail "no nlauncher-release-key in the Keychain"
+# Publishing makes the version's tag on GitHub, so this checkout may not have it yet.
+git fetch --quiet --tags origin || fail "cannot read the released versions from origin"
 sdk="${ANDROID_HOME:?release: set ANDROID_HOME}"
 build_tools="$(printf '%s\n' "$sdk"/build-tools/* | sort -V | tail -1)"
 
