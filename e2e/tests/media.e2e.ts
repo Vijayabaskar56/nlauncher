@@ -134,9 +134,12 @@ test('the media card shows what plays on Home, drives the player and leaves when
   await screen.getByText('Went Back').tap();
   await screen.getByLabel(/^See \d+ tabs?$/).tap();
   const closeTab = screen.getByLabel(/^Close .+ tab$/);
-  for (let i = 0; i < 20 && (await closeTab.count()) > 0; i++) {
-    await closeTab.first().tap();
+  const noTabs = screen.getByText('You’ll find your tabs here');
+  for (let i = 0; i < 20 && !(await noTabs.isVisible()); i++) {
+    // A closed tab's button stays in the tree while it leaves, so the last one can go before the tap.
+    await closeTab.first().tap({ timeout: 3_000 }).catch(() => undefined);
   }
+  await expect(noTabs).toBeVisible();
   await app.open();
   await expect(screen.getByText('Went Back')).toHaveCount(0);
   await expect(openSearchButton(screen)).toBeVisible();

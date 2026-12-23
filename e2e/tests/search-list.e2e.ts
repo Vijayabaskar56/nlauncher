@@ -81,10 +81,11 @@ test('the alphabet rail appears with 10+ apps and jumps to a letter', async ({ a
 
   await tapRailLetter(screen, 'S');
   await expect(rowTitle(screen, 'Settings')).toHaveCount(1, { timeout: 5_000 });
-  await expect(rowTitle(screen, 'Chrome')).toHaveCount(0);
+  // The first C row. With few apps the jump ends a screen from the top, where Chrome still shows.
+  await expect(rowTitle(screen, 'Calendar')).toHaveCount(0);
   await tapRailLetter(screen, 'C');
   await expect(rowTitle(screen, 'Settings')).toHaveCount(0, { timeout: 5_000 });
-  await expect(rowTitle(screen, 'Chrome')).toBeVisible();
+  await expect(rowTitle(screen, 'Calendar')).toBeVisible();
 });
 
 test('the Z to A app list order setting reverses the app list', async ({ app, screen }) => {
