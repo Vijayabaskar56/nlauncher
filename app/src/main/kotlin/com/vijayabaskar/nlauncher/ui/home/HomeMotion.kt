@@ -11,12 +11,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.util.lerp
 import com.vijayabaskar.nlauncher.theme.V2Motion
+import com.vijayabaskar.nlauncher.ui.touchedBeneath
 
 /**
  * Progress for a popover that fades in from a little small at its anchor, like the three-dot menu,
@@ -50,14 +48,6 @@ internal fun popScale(fraction: Float): Float = lerp(V2Motion.startScale, 1f, fr
 
 /** For something on its way out: still drawn where it is, but touches and TalkBack go to what is under it. */
 internal fun Modifier.drawnOnly(): Modifier = clearAndSetSemantics {}.touchedBeneath()
-
-/** Drawn where it is, but laid out off to the side, so that touches go to what is under it. */
-internal fun Modifier.touchedBeneath(): Modifier = this
-    .drawWithContent { translate(left = -size.width) { this@drawWithContent.drawContent() } }
-    .layout { measurable, constraints ->
-        val placeable = measurable.measure(constraints)
-        layout(placeable.width, placeable.height) { placeable.place(placeable.width, 0) }
-    }
 
 /**
  * A frame or badge that edit mode lays on an item. It also calls the top-level [AnimatedVisibility]

@@ -18,7 +18,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.zIndex
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
-import com.vijayabaskar.nlauncher.ui.home.touchedBeneath
+import com.vijayabaskar.nlauncher.ui.touchedBeneath
 
 /**
  * One settings page coming or going: it rises [V2Motion.slide] as it fades in, and rises away as the

@@ -25,6 +25,13 @@ target is 120 fps on the owner's 120 Hz phone.
 - `V2Motion.settle` for anything a finger drives, with the release velocity; `V2Motion.fast()` and
   `V2Motion.enter()` for the rest. Do not write a spring, a duration or an easing in a screen.
 - Nothing the user asked for waits for an animation: no focus, launch, save, page change or next tap.
+- Three short spells ignore input on purpose, because a surface that goes at once leaves the second
+  half of a double press over whatever was behind it. Add no others without a case as concrete:
+  - where a folder's card was, for the double-tap timeout after a tap on the card closes it;
+  - rows in Search, for the double-tap timeout after an action is chosen from a row's sheet;
+  - Enter, for 500 ms after a press that was held for its results has opened the top one.
+- Known gap: a Settings row tapped again within about 240 ms of dismissing the sheet it opened does
+  not open it again. A different row does.
 - Every animation is interruptible: a new gesture or tap mid-animation takes over from the current
   value, and never jumps or restarts.
 - Use haptics sparingly and with meaning (`HapticFeedbackType.*`): drag lift, drop, crossing the

@@ -18,7 +18,7 @@ import com.vijayabaskar.nlauncher.system.LaunchPurpose
 import com.vijayabaskar.nlauncher.system.launchPurpose
 import com.vijayabaskar.nlauncher.ui.home.HomeShortcuts
 import com.vijayabaskar.nlauncher.ui.home.LocalHomeShortcuts
-import com.vijayabaskar.nlauncher.ui.home.touchedBeneath
+import com.vijayabaskar.nlauncher.ui.touchedBeneath
 import com.vijayabaskar.nlauncher.ui.settings.ProfilesUi
 import android.os.Bundle
 import android.os.PowerManager

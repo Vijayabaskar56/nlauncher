@@ -40,7 +40,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.Layout
@@ -69,6 +68,7 @@ import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.rememberV2LiftState
 import com.vijayabaskar.nlauncher.ui.components.v2Lift
+import com.vijayabaskar.nlauncher.ui.takesEveryTouch
 import kotlinx.coroutines.flow.first
 
 /** How near the page's edge a held row starts to scroll it, about a row and a half. */
@@ -335,11 +335,7 @@ private fun ListRowSlot(state: RowListState, row: ListRow, content: @Composable 
 }
 
 /** A row on its way out is only a picture: no finger and no screen reader finds it. */
-internal fun Modifier.outOfReach(): Modifier = clearAndSetSemantics {}.pointerInput(Unit) {
-    awaitPointerEventScope {
-        while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { change -> change.consume() }
-    }
-}
+internal fun Modifier.outOfReach(): Modifier = clearAndSetSemantics {}.takesEveryTouch()
 
 private val RowEnter: EnterTransition =
     expandVertically(V2Motion.settleSize, expandFrom = Alignment.Top) +

@@ -17,8 +17,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.zIndex
@@ -340,3 +344,18 @@ fun Modifier.blockPassThroughPointerInput(): Modifier = pointerInput(Unit) {
         while (true) awaitPointerEvent()
     }
 }
+
+/** Takes every touch before anything inside or under it does. */
+internal fun Modifier.takesEveryTouch(): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope {
+        while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { change -> change.consume() }
+    }
+}
+
+/** Drawn where it is, but laid out off to the side, so that touches go to what is under it. */
+internal fun Modifier.touchedBeneath(): Modifier = this
+    .drawWithContent { translate(left = -size.width) { this@drawWithContent.drawContent() } }
+    .layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        layout(placeable.width, placeable.height) { placeable.place(placeable.width, 0) }
+    }

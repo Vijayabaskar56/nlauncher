@@ -45,8 +45,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
@@ -106,6 +104,7 @@ import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.ui.ActionGlyphs
 import com.vijayabaskar.nlauncher.ui.ResultAction
 import com.vijayabaskar.nlauncher.ui.SettingRowGlyphs
+import com.vijayabaskar.nlauncher.ui.takesEveryTouch
 import com.vijayabaskar.nlauncher.ui.uninstallAction
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
 import com.vijayabaskar.nlauncher.ui.home.builtin.BuiltinWidgetSnapshots
@@ -153,16 +152,6 @@ private class TileMenu(
 /** Plain holder for the open folder card's window bounds, read only from drag effects. */
 private class FolderCardBounds {
     var value: Rect? = null
-}
-
-/** Nothing under this is touched, and nothing here answers. */
-private fun Modifier.takesEveryTouch(): Modifier = pointerInput(Unit) {
-    awaitPointerEventScope {
-        while (true) {
-            val event = awaitPointerEvent(PointerEventPass.Initial)
-            event.changes.forEach { change -> change.consume() }
-        }
-    }
 }
 
 /** Where Home tiles get their icons: cached memory lookups, the last shown icon, and a load. */
