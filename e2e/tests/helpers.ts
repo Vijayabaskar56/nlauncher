@@ -138,6 +138,8 @@ export async function pickAppWidget(screen: Screen, app: string, widget: RegExp)
   await group.tap();
   const card = screen.getByRole('button', widget);
   await scrollPickerUntilVisible(screen, card);
+  // A card counts as visible while only its top edge shows, where the gesture bar takes the tap.
+  await screen.swipe(PICKER_DRAG);
   await card.tap();
 }
 
