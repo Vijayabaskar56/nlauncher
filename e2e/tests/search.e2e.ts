@@ -10,15 +10,15 @@ test('a query with two letters swapped still finds the app', async ({ app, scree
 
 test('the first letters of a camelCase label find the app', async ({ app, screen }) => {
   await startFresh(app, screen);
-  // "EnamelExample" has two word starts: E-namel and E-xample.
-  await searchField(screen).fill('ee');
-  await expect(rowTitle(screen, 'EnamelExample')).toBeVisible();
+  // "DotMatrix", from fixtures/, has two word starts: D-ot and M-atrix.
+  await searchField(screen).fill('dm');
+  await expect(rowTitle(screen, 'DotMatrix')).toBeVisible();
 });
 
 test('the start of a later word in the label finds the app', async ({ app, screen }) => {
   await startFresh(app, screen);
-  await searchField(screen).fill('exam');
-  await expect(rowTitle(screen, 'EnamelExample')).toBeVisible();
+  await searchField(screen).fill('matr');
+  await expect(rowTitle(screen, 'DotMatrix')).toBeVisible();
 });
 
 test('nonsense input matches nothing and offers a web search', async ({ app, screen }) => {

@@ -1,22 +1,12 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
 import android.os.Build
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -24,18 +14,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
@@ -55,9 +38,11 @@ import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.AsyncIcon
 import com.vijayabaskar.nlauncher.ui.SettingRow
 import com.vijayabaskar.nlauncher.ui.components.V2BottomSheet
-import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
+import com.vijayabaskar.nlauncher.ui.components.V2ChoiceRow
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
-import com.vijayabaskar.nlauncher.ui.components.V2TextField
+import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
+import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
+import com.vijayabaskar.nlauncher.ui.components.V2SheetHeader
 import com.vijayabaskar.nlauncher.ui.components.rememberV2SheetState
 import com.vijayabaskar.nlauncher.ui.home.GestureActionBlock
 import com.vijayabaskar.nlauncher.ui.home.GestureActionChoice
@@ -143,21 +128,30 @@ internal fun GesturesSection(
         onPauseOrDispose {}
     }
     val usesAccess = HomeGesture.entries.any { gesture -> home.actionFor(gesture).needsAccessService }
+    val needsAccess = usesAccess && !hasAccess
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        if (usesAccess && !hasAccess) {
-            SettingsSection(title = stringResource(R.string.gesture_group_access), showTitle = showTitle) {
-                NavigationRow(
-                    label = stringResource(R.string.settings_lock_screen_access),
-                    description = stringResource(R.string.settings_lock_screen_access_missing),
-                    onClick = { openLockScreenAccessSettings(context) },
-                    needsAttention = true,
+        if (needsAccess) {
+            SettingsSection(title = stringResource(R.string.gesture_group_access), showTitle = showTitle, isFirst = true) {
+                V2SettingsRow(
+                    title = stringResource(R.string.settings_lock_screen_access),
+                    subtitle = stringResource(R.string.settings_lock_screen_access_missing),
+                    trailing = V2SettingsTrailing.None,
                     leading = { SettingsRowIcon(SettingRow.LockScreenAccess) },
+                    action = {
+                        val allow = stringResource(R.string.access_allow)
+                        NamedActionButton(
+                            label = allow,
+                            spokenLabel = "$allow, ${stringResource(R.string.settings_lock_screen_access)}",
+                            onClick = { openLockScreenAccessSettings(context) },
+                            compact = true,
+                        )
+                    },
                 )
             }
         }
-        GestureGroup.entries.forEach { group ->
-            SettingsSection(title = stringResource(group.title)) {
+        GestureGroup.entries.forEachIndexed { groupIndex, group ->
+            SettingsSection(title = stringResource(group.title), isFirst = groupIndex == 0 && !needsAccess) {
                 group.gestures.forEachIndexed { index, gesture ->
                     if (index > 0) SettingsDivider()
                     NavigationRow(
@@ -168,6 +162,7 @@ internal fun GesturesSection(
                             stringResource(gestureHint(gesture)),
                         ),
                         onClick = { choosingFor = gesture },
+                        showChevron = false,
                         leading = { V2Icon(gestureGlyph(gesture), V2Spacing.pageGlyph, LauncherTheme.colors.text) },
                     )
                 }
@@ -244,7 +239,7 @@ private fun GestureActionSheet(
     val title = stringResource(gestureLabel(gesture))
     SettingsSheet(onDismiss = onDismiss) {
         V2BottomSheet(onDismiss = onDismiss, state = sheet, title = title) {
-            SheetHeader(title = title, subtitle = stringResource(gestureWhere(gesture)))
+            V2SheetHeader(title = title, subtitle = stringResource(gestureWhere(gesture)))
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -262,20 +257,18 @@ private fun GestureActionSheet(
                         action.needsAccessService && !hasAccess -> stringResource(R.string.gesture_action_needs_access)
                         else -> null
                     }
-                    ChoiceRow(
-                        glyph = gestureActionGlyph(action),
-                        label = stringResource(gestureActionLabel(action)),
+                    val isEnabled = choice.block == null
+                    V2ChoiceRow(
+                        title = stringResource(gestureActionLabel(action)),
                         subtitle = subtitle,
                         selected = isSelected,
-                        enabled = choice.block == null,
+                        enabled = isEnabled,
                         onClick = {
-                            if (action == GestureAction.LaunchResult) {
-                                onChooseApp()
-                            } else {
-                                onSelect(action)
-                            }
-                            sheet.requestClose()
+                            sheet.closeThen { if (action == GestureAction.LaunchResult) onChooseApp() else onSelect(action) }
                         },
+                        // The row dims it when the action is blocked.
+                        leading = { V2Icon(gestureActionGlyph(action), V2Spacing.pageGlyph, LauncherTheme.colors.text) },
+                        horizontalPadding = V2Spacing.sheetPadding,
                     )
                 }
             }
@@ -291,181 +284,52 @@ private fun GestureAppSheet(
     onPick: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheet = rememberV2SheetState()
-    val title = stringResource(R.string.gesture_app_picker_title)
-    var filter by rememberSaveable { mutableStateOf("") }
-    val appLabels = remember(choices.apps) {
-        choices.apps.associate { app -> (app.component.packageName to app.userSerial) to app.label }
-    }
-    val apps = remember(choices.apps, filter) {
-        choices.apps.filter { app -> app.label.contains(filter.trim(), ignoreCase = true) }.sortedBy { app -> app.label.lowercase() }
-    }
-    val shortcuts = remember(choices.shortcuts, filter) {
-        choices.shortcuts.filter { shortcut -> shortcut.label.contains(filter.trim(), ignoreCase = true) }
-            .sortedBy { shortcut -> shortcut.label.lowercase() }
-    }
-    val pick: (String) -> Unit = { key ->
-        onPick(key)
-        sheet.requestClose()
-    }
-    SettingsSheet(onDismiss = onDismiss) {
-        V2BottomSheet(onDismiss = onDismiss, state = sheet, title = title) {
-            SheetHeader(title = title, subtitle = null)
-            V2TextField(
-                value = filter,
-                onValueChange = { filter = it },
-                label = stringResource(R.string.gesture_app_picker_filter),
-                modifier = Modifier.padding(horizontal = V2Spacing.pageMargin),
-            )
-            LazyColumn(modifier = Modifier.fillMaxWidth().padding(top = V2Spacing.pageMargin).selectableGroup()) {
-                if (apps.isEmpty() && shortcuts.isEmpty()) {
-                    item(key = "empty") { SheetNote(stringResource(R.string.gesture_app_picker_empty)) }
-                }
-                if (apps.isNotEmpty()) {
-                    item(key = "apps") { SettingsSectionLabel(stringResource(R.string.gesture_app_picker_apps), Modifier.padding(horizontal = V2Spacing.pageMargin)) }
-                }
-                items(apps, key = { app -> "app:${app.id}" }) { app ->
-                    val key = ResultKey(ResultKind.App, app.id).serialized
-                    ChoiceRow(
-                        icon = {
-                            AsyncIcon(
-                                key = app.id,
-                                size = V2Spacing.pageGlyph,
-                                load = { sizePx -> choices.loadAppIcon(app, sizePx) },
-                                cached = { sizePx -> choices.cachedAppIcon(app, sizePx) },
-                            )
-                        },
-                        label = app.label,
-                        subtitle = null,
-                        selected = key == selectedKey,
-                        onClick = { pick(key) },
-                    )
-                }
-                if (shortcuts.isNotEmpty()) {
-                    item(key = "shortcuts") { SettingsSectionLabel(stringResource(R.string.gesture_app_picker_shortcuts), Modifier.padding(horizontal = V2Spacing.pageMargin)) }
-                }
-                items(shortcuts, key = { shortcut -> "shortcut:${shortcut.id}" }) { shortcut ->
-                    val key = ResultKey(ResultKind.Shortcut, shortcut.id).serialized
-                    ChoiceRow(
-                        icon = {
-                            AsyncIcon(
-                                key = shortcut.id,
-                                size = V2Spacing.pageGlyph,
-                                load = { sizePx -> choices.loadShortcutIcon(shortcut, sizePx) },
-                                cached = { sizePx -> choices.cachedShortcutIcon(shortcut, sizePx) },
-                            )
-                        },
-                        label = shortcut.label,
-                        subtitle = appLabels[shortcut.packageName to shortcut.userSerial],
-                        selected = key == selectedKey,
-                        onClick = { pick(key) },
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SheetHeader(title: String, subtitle: String?) {
-    val colors = LauncherTheme.colors
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = V2Spacing.pageRowPadding, end = V2Spacing.pageRowPadding, bottom = V2Spacing.pageMargin),
-        verticalArrangement = Arrangement.spacedBy(V2Spacing.hairline),
-    ) {
-        Text(
-            text = title,
-            style = LauncherTheme.typography.cardHeader,
-            color = colors.text,
-            modifier = Modifier.semantics { heading() },
+    val appsTitle = stringResource(R.string.gesture_app_picker_apps)
+    val shortcutsTitle = stringResource(R.string.gesture_app_picker_shortcuts)
+    val groups = remember(choices, appsTitle, shortcutsTitle) {
+        listOf(
+            AppChoiceGroup(appsTitle, choices.apps.map(choices::choiceFor)),
+            AppChoiceGroup(shortcutsTitle, choices.shortcuts.map(choices::choiceFor)),
         )
-        if (subtitle != null) {
-            Text(text = subtitle, style = LauncherTheme.typography.subtitle, color = colors.text2)
-        }
     }
-}
-
-@Composable
-private fun SheetNote(text: String) {
-    Text(
-        text = text,
-        style = LauncherTheme.typography.subtitle,
-        color = LauncherTheme.colors.text2,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = V2Spacing.pageRowPadding, vertical = V2Spacing.pageMargin),
+    AppPickerSheet(
+        title = stringResource(R.string.gesture_app_picker_title),
+        groups = groups,
+        emptyText = stringResource(R.string.gesture_app_picker_empty),
+        onPick = onPick,
+        onDismiss = onDismiss,
+        selectedKey = selectedKey,
     )
 }
 
-/** A choice row with a line glyph. */
-@Composable
-private fun ChoiceRow(
-    glyph: ImageVector,
-    label: String,
-    subtitle: String?,
-    selected: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = LauncherTheme.colors
-    ChoiceRow(
-        icon = { V2Icon(glyph, V2Spacing.pageGlyph, if (enabled) colors.text else colors.text3) },
-        label = label,
-        subtitle = subtitle,
-        selected = selected,
-        enabled = enabled,
-        onClick = onClick,
-    )
-}
+private fun GestureAppChoices.choiceFor(app: InstalledApp) = AppChoice(
+    key = ResultKey(ResultKind.App, app.id).serialized,
+    label = app.label,
+    icon = {
+        AsyncIcon(
+            key = app.id,
+            size = V2Spacing.leadingPlate,
+            load = { sizePx -> loadAppIcon(app, sizePx) },
+            cached = { sizePx -> cachedAppIcon(app, sizePx) },
+        )
+    },
+)
 
-/**
- * One choice in a picker sheet: its icon, label and a subtitle (the reason when [enabled] is
- * false), and a check while [selected]. A disabled row is greyed and cannot be picked.
- */
-@Composable
-private fun ChoiceRow(
-    icon: @Composable () -> Unit,
-    label: String,
-    subtitle: String?,
-    selected: Boolean,
-    onClick: () -> Unit,
-    enabled: Boolean = true,
-) {
-    val colors = LauncherTheme.colors
-    val typography = LauncherTheme.typography
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = V2Spacing.settingsRowHeight)
-            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = V2Spacing.pageRowPadding, vertical = CHOICE_VERTICAL_PADDING),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageRowGap),
-    ) {
-        Box(Modifier.size(V2Spacing.pageGlyph), contentAlignment = Alignment.Center) { icon() }
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(V2Spacing.hairline)) {
-            Text(
-                text = label,
-                style = typography.title,
-                color = if (enabled) colors.text else colors.text3,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            if (subtitle != null) {
-                Text(
-                    text = subtitle,
-                    style = typography.subtitle,
-                    color = if (enabled) colors.text2 else colors.text3,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        if (selected) V2Icon(V2Glyphs.Check, V2Spacing.leadingGlyph, colors.text)
-    }
-}
-
-private val CHOICE_VERTICAL_PADDING = 10.dp
+private fun GestureAppChoices.choiceFor(shortcut: AppShortcut) = AppChoice(
+    key = ResultKey(ResultKind.Shortcut, shortcut.id).serialized,
+    label = shortcut.label,
+    subtitle = apps.firstOrNull { app ->
+        app.component.packageName == shortcut.packageName && app.userSerial == shortcut.userSerial
+    }?.label,
+    icon = {
+        AsyncIcon(
+            key = shortcut.id,
+            size = V2Spacing.leadingPlate,
+            load = { sizePx -> loadShortcutIcon(shortcut, sizePx) },
+            cached = { sizePx -> cachedShortcutIcon(shortcut, sizePx) },
+        )
+    },
+)
 
 private fun gestureLabel(gesture: HomeGesture): Int = when (gesture) {
     HomeGesture.PullDown -> R.string.gesture_pull_down

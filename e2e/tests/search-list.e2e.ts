@@ -164,7 +164,9 @@ test('Clear learned history empties the Recent section', async ({ app, device, s
   await expect(screen.getByText('Recent')).toBeVisible();
 
   await openSearchSettings(screen);
-  await screen.getByText('Clear learned history').tap();
+  const clearHistory = screen.getByText('Clear learned history');
+  await screen.scrollUntilVisible(clearHistory, { direction: 'down', timeout: 10_000 });
+  await clearHistory.tap();
   await screen.getByText('Clear', { exact: true }).tap();
   await app.back();
   await searchField(screen).fill('');

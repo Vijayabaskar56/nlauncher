@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -129,9 +130,13 @@ class SettingsPageTransitionTest {
         rule.waitForIdle()
         rule.mainClock.autoAdvance = false
         rule.onNodeWithText("Delete").performClick()
+        // The dialog leaves first; the palette goes, and the page with it, once it has.
+        rule.mainClock.advanceTimeUntil { rule.onAllNodesWithText("Delete Paper?").fetchSemanticsNodes().isEmpty() }
         rule.mainClock.advanceTimeBy(60)
 
         rule.onNodeWithText("Copy as JSON").assertExists()
+        rule.mainClock.advanceTimeBy(2_000)
+        rule.onNodeWithText("Copy as JSON").assertDoesNotExist()
     }
 
     private fun topOf(text: String) = rule.onNodeWithText(text).getUnclippedBoundsInRoot().top
@@ -160,7 +165,7 @@ class SettingsPageTransitionTest {
         setSettingsScreen(initialSection = null)
         rule.onNodeWithText("Appearance").performClick()
         rule.waitForIdle()
-        val top = topOf("Accent")
+        val top = topOf("Shape")
         rule.onNodeWithText("Icon pack").performScrollTo()
 
         pressBack()
@@ -168,7 +173,7 @@ class SettingsPageTransitionTest {
         rule.onNodeWithText("Appearance").performClick()
         rule.waitForIdle()
 
-        assertEquals(top.value, topOf("Accent").value, 0.5f)
+        assertEquals(top.value, topOf("Shape").value, 0.5f)
     }
 
     @Test
@@ -191,14 +196,14 @@ class SettingsPageTransitionTest {
         rule.mainClock.autoAdvance = false
         rule.onNodeWithText("Appearance").performClick()
         rule.mainClock.advanceTimeBy(64)
-        val interruptedAt = topOf("Accent")
+        val interruptedAt = topOf("Shape")
 
         pressBack()
         repeat(2) { rule.mainClock.advanceTimeByFrame() }
 
-        assertEquals("no jump when turned back", interruptedAt.value, topOf("Accent").value, 10f)
+        assertEquals("no jump when turned back", interruptedAt.value, topOf("Shape").value, 10f)
         rule.mainClock.advanceTimeBy(2_000)
-        rule.onNodeWithText("Accent").assertDoesNotExist()
+        rule.onNodeWithText("Shape").assertDoesNotExist()
         rule.onNodeWithText("Gestures").assertExists()
     }
 
@@ -212,11 +217,11 @@ class SettingsPageTransitionTest {
         // Delivers the click with the clock stopped: with no motion, nothing else schedules a frame here.
         rule.waitForIdle()
         repeat(2) { rule.mainClock.advanceTimeByFrame() }
-        val first = topOf("Accent")
+        val first = topOf("Shape")
         rule.onNodeWithText("Gestures").assertDoesNotExist()
         rule.mainClock.advanceTimeBy(1_000)
 
-        assertEquals(topOf("Accent").value, first.value, 0f)
+        assertEquals(topOf("Shape").value, first.value, 0f)
     }
 
     // The tag manager over Settings

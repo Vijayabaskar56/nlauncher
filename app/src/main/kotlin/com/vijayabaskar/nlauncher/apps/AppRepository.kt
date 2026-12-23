@@ -157,13 +157,16 @@ class AppRepository(context: Context) {
                     val userSerial = userManager.getSerialNumberForUser(user)
                     val profile = profileKindOf(launcherApps, user)
                     launcherApps.getActivityList(null, user).map { activity ->
+                        val flags = activity.applicationInfo.flags
                         InstalledApp(
                             component = activity.componentName,
                             user = user,
                             userSerial = userSerial,
                             label = activity.label.toString(),
                             profile = profile,
-                            suspended = activity.applicationInfo.flags and ApplicationInfo.FLAG_SUSPENDED != 0,
+                            suspended = flags and ApplicationInfo.FLAG_SUSPENDED != 0,
+                            isSystemApp = flags and ApplicationInfo.FLAG_SYSTEM != 0,
+                            isUpdatedSystemApp = flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0,
                         )
                     }
                 }

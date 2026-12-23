@@ -17,6 +17,10 @@ data class InstalledApp(
      * not open until unpaused, so its icon is drawn greyed.
      */
     val suspended: Boolean = false,
+    /** Came with the phone, so it cannot be uninstalled. */
+    val isSystemApp: Boolean = false,
+    /** A system app with updates, which can be taken off again. */
+    val isUpdatedSystemApp: Boolean = false,
 ) {
     /** Stable across restarts, so stored settings can refer to an app by it. */
     val id: String = "${component.flattenToShortString()}@$userSerial"

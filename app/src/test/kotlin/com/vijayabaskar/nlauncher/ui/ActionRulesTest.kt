@@ -4,6 +4,7 @@ import com.vijayabaskar.nlauncher.commands.QuickAction
 import com.vijayabaskar.nlauncher.search.ContactItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -84,6 +85,14 @@ class ActionRulesTest {
         val expected = listOf(ResultAction.Open, ResultAction.RemoveFromFavourites, ResultAction.EditTags, ResultAction.Hide)
         assertEquals(expected, resultActions(ActionTargetKind.Setting, isFavorite = true, hasOwnerApp = true))
         assertEquals(expected, resultActions(ActionTargetKind.Found, isFavorite = true))
+    }
+
+    @Test
+    fun aHiddenRowCanBeUnhiddenAndNotHiddenAgain() {
+        for (kind in listOf(ActionTargetKind.App, ActionTargetKind.Shortcut, ActionTargetKind.Setting, ActionTargetKind.Found)) {
+            val actions = resultActions(kind, isHidden = true)
+            assertTrue("$kind", ResultAction.Unhide in actions && ResultAction.Hide !in actions)
+        }
     }
 
     @Test

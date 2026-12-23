@@ -188,9 +188,6 @@ fun v2SearchLayerAlpha(progress: Float): Float = progress.coerceIn(0f, 1f)
 fun v2SearchTranslationY(progress: Float, height: Float, fromTop: Boolean): Float =
     (1f - progress) * height * (if (fromTop) -1f else 1f)
 
-/** Share of the height a target surface still travels at progress 0 when following a swipe. */
-const val V2SearchOffscreenFraction = 1f
-
 /**
  * Lays Home under Search for the continuous swipe transition. Progress only changes the two
  * graphicsLayer lambdas, so a finger drag or spring settling costs no recomposition: Home scales

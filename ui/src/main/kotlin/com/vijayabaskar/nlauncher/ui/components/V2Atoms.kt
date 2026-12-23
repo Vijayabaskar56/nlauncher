@@ -203,12 +203,14 @@ fun V2SectionLabelRow(
     val isPage = tone == V2SectionTone.Page
     val color = colors.text2
     val height = if (isPage) V2Spacing.sectionRowHeightPage else V2Spacing.sectionRowHeight
-    val padding = if (isPage) V2Spacing.pageRowPadding else V2Spacing.sectionPadding
+    // In line with the icons of the rows under it.
+    val start = if (isPage) V2Spacing.pageRowPadding else V2Spacing.resultRowPaddingStart
+    val end = if (isPage) V2Spacing.pageRowPadding else V2Spacing.resultRowPaddingEnd
     val spokenMeta = listOfNotNull(meta, metaDetail).joinToString(SectionMetaSeparator)
     Layout(
         modifier = modifier
             .heightIn(min = height)
-            .padding(horizontal = padding, vertical = V2Spacing.sectionVerticalPadding),
+            .padding(start = start, end = end, top = V2Spacing.sectionVerticalPadding, bottom = V2Spacing.sectionVerticalPadding),
         content = {
             Text(
                 text = drawnTitle,
@@ -879,6 +881,7 @@ private fun Modifier.v2ReserveLabelWidth(label: String, widest: TextStyle, layou
  *
  * With [onRemove] it ends in an X that is a 48 dp button of its own, read as [removeDescription]
  * ("Remove" and the label, unless you say otherwise). [leading] draws in `LocalContentColor`.
+ * [isCheckbox] is for a set where any number can be on: a screen reader then says "checked".
  */
 @Composable
 fun V2Chip(
@@ -890,6 +893,7 @@ fun V2Chip(
     enabled: Boolean = true,
     onRemove: (() -> Unit)? = null,
     removeDescription: String? = null,
+    isCheckbox: Boolean = false,
 ) {
     val colors = LauncherTheme.colors
     val shapes = LauncherTheme.shapes
@@ -959,7 +963,16 @@ fun V2Chip(
     val isPressable = onClick != null || onRemove != null
     var outer = modifier
     if (isPressable) outer = outer.heightIn(min = V2Spacing.touchTarget).v2PressScale(enabled = enabled)
-    if (onClick != null) {
+    if (onClick != null && isCheckbox) {
+        outer = outer.toggleable(
+            value = selected,
+            interactionSource = null,
+            indication = V2FocusRing(ChipRingShape),
+            enabled = enabled,
+            role = Role.Checkbox,
+            onValueChange = { onClick() },
+        )
+    } else if (onClick != null) {
         outer = outer.selectable(
             selected = selected,
             interactionSource = null,

@@ -9,10 +9,6 @@
     <string name="widgets_width">Width</string>
     <string name="widgets_height">Height</string>
     <!-- A width or height span, in grid cells. -->
-    <plurals name="widgets_cells">
-        <item quantity="one">%1$d cell</item>
-        <item quantity="other">%1$d cells</item>
-    </plurals>
     <plurals name="widgets_cells_spoken">
         <item quantity="one">%1$d cell</item>
         <item quantity="other">%1$d cells</item>
@@ -27,14 +23,13 @@
     <string name="widgets_move_page">Move</string>
     <string name="widgets_move_page_spoken">Move %1$s to another page</string>
     <string name="widgets_move_page_title">Move %1$s to</string>
-    <string name="widgets_remove">Remove</string>
-    <!-- Spoken for the remove button, which shows only a verb. %1$s is the widget's name. -->
+    <!-- Spoken for the remove button, which shows only an X. %1$s is the widget's name. -->
     <string name="widgets_remove_spoken">Remove %1$s</string>
 
     <!-- Page groups -->
     <string name="widgets_page_heading">Page %1$d</string>
     <string name="widgets_page_option">Page %1$d</string>
-    <string name="widgets_page_of">Page %1$d of %2$d</string>
+    <string name="widgets_page_full">No room on this page</string>
 
     <!-- The picker -->
     <string name="widgets_picker_title">Add widget</string>

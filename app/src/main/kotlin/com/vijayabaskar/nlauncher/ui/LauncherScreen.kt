@@ -148,8 +148,9 @@ private fun Modifier.resultRowFeedback(lift: V2LiftState, dragGuard: DragSlopGua
         }
     }
     .graphicsLayer {
-        scaleX = lift.scale
-        scaleY = lift.scale
+        val scale = lift.scaleIn(this)
+        scaleX = scale
+        scaleY = scale
         shadowElevation = V2Motion.dragLiftElevation.toPx() * lift.fraction
         this.shape = shape
         // The pressed fill follows the row's rounded shape, never a square edge.
@@ -241,6 +242,10 @@ fun LauncherScreen(
      * Back is handled by the hosting activity so it can preview the return with the back gesture.
      */
     focusReady: Boolean = true,
+    /** Whether the keyboard comes up with Search; when not, it still comes back after a sheet that lowered it. */
+    opensKeyboard: Boolean = true,
+    /** A sheet over Search has the keyboard's place (see [SheetKeyboard]); it comes back when this ends. */
+    keyboardHeld: Boolean = false,
     /** Per-open entrance tracker; share one to keep the first-open stagger from replaying. */
     enter: V2EnterOnce = rememberV2EnterOnce(),
     /** Pinned tags, shown as chips above the favourites while nothing is typed. */
@@ -275,11 +280,19 @@ fun LauncherScreen(
     val focusRequester = remember { FocusRequester() }
     val view = LocalView.current
     val window = LocalActivity.current?.window
-    LaunchedEffect(focusReady) {
-        if (!focusReady) return@LaunchedEffect
-        if (view.isInEditMode) return@LaunchedEffect
+    fun raiseKeyboard() {
+        if (view.isInEditMode) return
         focusRequester.requestFocus()
         window?.let { WindowCompat.getInsetsController(it, view).show(WindowInsetsCompat.Type.ime()) }
+    }
+    LaunchedEffect(focusReady && opensKeyboard) {
+        if (focusReady && opensKeyboard && !keyboardHeld) raiseKeyboard()
+    }
+    var wasHeld by remember { mutableStateOf(false) }
+    LaunchedEffect(keyboardHeld) {
+        // It was up before, so it comes back whether or not Search opens with it.
+        if (wasHeld && !keyboardHeld && focusReady) raiseKeyboard()
+        wasHeld = keyboardHeld
     }
 
     val requestAccess = rememberAccessListRequester()
@@ -535,10 +548,9 @@ fun LauncherScreen(
     // After the sheet has left the composition, which takes its focus with it.
     // A count, not a flag: an effect that reset its own key would cancel itself.
     LaunchedEffect(keyboardRestores) {
-        if (keyboardRestores == 0 || !focusReady || view.isInEditMode) return@LaunchedEffect
+        if (keyboardRestores == 0 || !focusReady) return@LaunchedEffect
         withFrameNanos { }
-        runCatching { focusRequester.requestFocus() }
-        window?.let { WindowCompat.getInsetsController(it, view).show(WindowInsetsCompat.Type.ime()) }
+        runCatching { raiseKeyboard() }
     }
 }
 

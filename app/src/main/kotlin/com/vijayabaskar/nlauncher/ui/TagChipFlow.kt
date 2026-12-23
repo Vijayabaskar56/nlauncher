@@ -4,9 +4,7 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector2D
 import androidx.compose.animation.core.VectorConverter
-import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -111,7 +109,7 @@ internal fun TagChipFlow(tags: List<String>, onRemove: (String) -> Unit, modifie
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .animateContentSize(if (animationsDisabled) snap() else ChipAreaSpring)
+            .animateContentSize(if (animationsDisabled) snap() else V2Motion.itemSizeSpring)
             .heightIn(min = V2Spacing.touchTarget, max = V2Spacing.chipAreaMaxHeight)
             .verticalScroll(rememberScrollState()),
         contentAlignment = Alignment.CenterStart,
@@ -200,10 +198,3 @@ private fun TagChip(tag: String, isLeaving: Boolean, entersOnShow: Boolean, onGo
         V2Chip(label = tag, onRemove = onRemove, removeDescription = stringResource(R.string.tags_remove, tag))
     }
 }
-
-/** [V2Motion.itemPlacementSpring] for a size, so the area grows and shrinks with the chips it holds. */
-private val ChipAreaSpring = spring(
-    dampingRatio = V2Motion.itemPlacementSpring.dampingRatio,
-    stiffness = V2Motion.itemPlacementSpring.stiffness,
-    visibilityThreshold = IntSize.VisibilityThreshold,
-)

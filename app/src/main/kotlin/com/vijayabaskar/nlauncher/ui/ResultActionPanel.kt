@@ -3,13 +3,11 @@ package com.vijayabaskar.nlauncher.ui
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -25,7 +23,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -38,7 +35,6 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
-import com.vijayabaskar.nlauncher.apps.AppSystemFlags
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.commands.Calculation
 import com.vijayabaskar.nlauncher.commands.Conversion
@@ -61,9 +57,6 @@ import com.vijayabaskar.nlauncher.ui.components.rememberV2SheetState
  * What a long press on a row opens: a sheet headed by the row, listing what can be done with it
  * (see [resultActions]). Back, a tap on the scrim or a swipe down closes it through [onDismiss].
  *
- * It draws at once. Whether an app can be uninstalled takes a question to the system, so that entry
- * joins at the end of the list when [loadSystemFlags] answers.
- *
  * An action that only changes settings (favourite, hide, tags) runs on the tap, so nothing can lose
  * it, and the sheet then closes. One that leads somewhere else runs once the sheet has closed and
  * [onDismiss] has been called; what came of it is the caller's to say (see [SearchNotices]).
@@ -73,9 +66,9 @@ fun ResultActionPanel(
     result: LauncherResult,
     /** Read from the live settings, not from [result], which is a snapshot from the long press. */
     isFavorite: Boolean,
+    isHidden: Boolean,
     isOnHome: Boolean,
     tags: List<String>,
-    loadSystemFlags: suspend (InstalledApp) -> AppSystemFlags?,
     icons: RowIcons,
     iconStyleKey: Any?,
     onOpen: (LauncherResult) -> Unit,
@@ -83,24 +76,21 @@ fun ResultActionPanel(
     onAddToHome: (InstalledApp) -> Unit,
     onSaveTags: (LauncherResult, List<String>) -> Unit,
     onCustomize: (InstalledApp) -> Unit,
-    onHide: (LauncherResult) -> Unit,
+    onSetHidden: (LauncherResult, Boolean) -> Unit,
     onAppInfo: (InstalledApp) -> Unit,
     onUninstall: (InstalledApp) -> Unit,
     onDismiss: () -> Unit,
 ) {
     // Held for this opening: a favourite toggled here slides the sheet away, and the entry must not
     // flip to its opposite while it goes.
-    val actions = remember(result.id) { actionsAtOnce(result, isFavorite = isFavorite, isOnHome = isOnHome) }
-    // An app whose flags could not be read gets no uninstall entry rather than one that may fail.
-    val uninstall by produceState<ResultAction?>(initialValue = null, result.id) {
-        val flags = (result as? AppResult)?.let { appResult -> loadSystemFlags(appResult.app) }
-        value = flags?.let { uninstallAction(it.isSystemApp, it.isUpdatedSystemApp) }
-    }
+    val actions = remember(result.id) { actionsFor(result, isFavorite = isFavorite, isHidden = isHidden, isOnHome = isOnHome) }
     val sheetState = rememberV2SheetState()
     var isEditingTags by rememberSaveable(result.id) { mutableStateOf(false) }
     val tagEditor = rememberSaveable(result.id, saver = TagEditorState.Saver) { TagEditorState(tags) }
 
     fun perform(action: ResultAction) {
+        // The rows stay under the finger while the sheet goes, and one tap has been answered already.
+        if (sheetState.isClosing) return
         val app = result.ownerApp()
         when (action) {
             // Copying is what opening an answer's row does, so both run the row.
@@ -116,8 +106,8 @@ fun ResultActionPanel(
             }
             ResultAction.EditTags -> isEditingTags = true
             ResultAction.Customise -> sheetState.closeThen { app?.let(onCustomize) }
-            ResultAction.Hide -> {
-                onHide(result)
+            ResultAction.Hide, ResultAction.Unhide -> {
+                onSetHidden(result, action == ResultAction.Hide)
                 sheetState.requestClose()
             }
             ResultAction.AppInfo -> sheetState.closeThen { app?.let(onAppInfo) }
@@ -145,8 +135,10 @@ fun ResultActionPanel(
                     itemLabel = result.title,
                     state = tagEditor,
                     onSave = { newTags ->
-                        onSaveTags(result, newTags)
-                        sheetState.requestClose()
+                        if (!sheetState.isClosing) {
+                            onSaveTags(result, newTags)
+                            sheetState.requestClose()
+                        }
                     },
                     onCancel = {
                         tagEditor.reset(tags)
@@ -158,7 +150,6 @@ fun ResultActionPanel(
                     title = result.title,
                     subtitle = result.subtitle,
                     actions = actions,
-                    lateAction = uninstall,
                     onAction = ::perform,
                     icon = { ResultIcon(result = result, size = V2Spacing.leadingPlate, icons = icons, iconStyleKey = iconStyleKey) },
                 )
@@ -167,16 +158,21 @@ fun ResultActionPanel(
     }
 }
 
-/** Every action for [result] that needs nothing asked of the system. */
-private fun actionsAtOnce(result: LauncherResult, isFavorite: Boolean, isOnHome: Boolean): List<ResultAction> = when (result) {
-    // As a system app, which leaves the uninstall entry out until the flags say otherwise.
-    is AppResult -> resultActions(ActionTargetKind.App, isFavorite = isFavorite, isOnHome = isOnHome, isSystemApp = true)
-    is ShortcutResult -> resultActions(ActionTargetKind.Shortcut, isFavorite = isFavorite, hasOwnerApp = result.app != null)
-    is SettingResult -> resultActions(ActionTargetKind.Setting, isFavorite = isFavorite)
+private fun actionsFor(result: LauncherResult, isFavorite: Boolean, isHidden: Boolean, isOnHome: Boolean): List<ResultAction> = when (result) {
+    is AppResult -> resultActions(
+        ActionTargetKind.App,
+        isFavorite = isFavorite,
+        isHidden = isHidden,
+        isOnHome = isOnHome,
+        isSystemApp = result.app.isSystemApp,
+        isUpdatedSystemApp = result.app.isUpdatedSystemApp,
+    )
+    is ShortcutResult -> resultActions(ActionTargetKind.Shortcut, isFavorite = isFavorite, isHidden = isHidden, hasOwnerApp = result.app != null)
+    is SettingResult -> resultActions(ActionTargetKind.Setting, isFavorite = isFavorite, isHidden = isHidden)
     is CommandResult -> resultActions(if (result.isAnswer) ActionTargetKind.Answer else ActionTargetKind.Web)
-    is ContactResult -> contactActions(result.contact, isFavorite = isFavorite)
+    is ContactResult -> contactActions(result.contact, isFavorite = isFavorite, isHidden = isHidden)
     is QuickActionResult, is AccessResult -> resultActions(ActionTargetKind.QuickAction)
-    is ProviderResult -> resultActions(ActionTargetKind.Found, isFavorite = isFavorite)
+    is ProviderResult -> resultActions(ActionTargetKind.Found, isFavorite = isFavorite, isHidden = isHidden)
 }
 
 /** Whether opening this row copies an answer, which leaves the user where they are. */
@@ -209,8 +205,8 @@ private fun tagEditorTransform(toEditor: Boolean, slidePx: Int, animationsDisabl
 }
 
 /**
- * The panel's list: the row it was opened on, then one entry per action, and [lateAction] at the end
- * as soon as it is known. Stateless, so previews can draw it.
+ * The panel's list: the row it was opened on, then one entry per action. Stateless, so previews can
+ * draw it.
  */
 @Composable
 internal fun ActionPanelContent(
@@ -220,10 +216,8 @@ internal fun ActionPanelContent(
     onAction: (ResultAction) -> Unit,
     icon: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    lateAction: ResultAction? = null,
 ) {
     val panelLabel = stringResource(R.string.action_panel_label, title)
-    val animationsDisabled = rememberAnimationsDisabled()
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -242,18 +236,6 @@ internal fun ActionPanelContent(
         }
         actions.forEach { action ->
             ActionRow(action = action, onClick = { onAction(action) })
-        }
-        AnimatedVisibility(
-            visible = lateAction != null,
-            enter = if (animationsDisabled) {
-                EnterTransition.None
-            } else {
-                fadeIn(tween(V2Motion.addMs, easing = V2Motion.smallStateEasing)) +
-                    expandVertically(tween(V2Motion.addMs, easing = V2Motion.smallStateEasing), expandFrom = Alignment.Top)
-            },
-            exit = ExitTransition.None,
-        ) {
-            lateAction?.let { action -> ActionRow(action = action, onClick = { onAction(action) }) }
         }
     }
 }
@@ -287,6 +269,7 @@ private fun ResultAction.label(): Int = when (this) {
     ResultAction.EditTags -> R.string.action_edit_tags
     ResultAction.Customise -> R.string.action_customise
     ResultAction.Hide -> R.string.action_hide
+    ResultAction.Unhide -> R.string.hidden_apps_unhide
     ResultAction.AppInfo -> R.string.action_app_info
     ResultAction.Uninstall -> R.string.action_uninstall
     ResultAction.UninstallUpdates -> R.string.action_uninstall_updates
@@ -304,6 +287,7 @@ private fun ResultAction.glyph(): ImageVector = when (this) {
     ResultAction.EditTags -> V2Glyphs.Tag
     ResultAction.Customise -> V2Glyphs.Edit
     ResultAction.Hide -> ActionGlyphs.Hide
+    ResultAction.Unhide -> FilterGlyphs.Eye
     ResultAction.AppInfo -> V2Glyphs.Info
     ResultAction.Uninstall, ResultAction.UninstallUpdates -> ActionGlyphs.Uninstall
 }

@@ -5,30 +5,20 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -37,45 +27,54 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.core.view.WindowCompat
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.LauncherSettings
+import com.vijayabaskar.nlauncher.settings.SavedResult
 import com.vijayabaskar.nlauncher.settings.TagEntry
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
-import com.vijayabaskar.nlauncher.ui.GlyphButton
 import com.vijayabaskar.nlauncher.ui.LauncherResult
 import com.vijayabaskar.nlauncher.ui.MAX_TAG_LENGTH
 import com.vijayabaskar.nlauncher.ui.ResultIcon
 import com.vijayabaskar.nlauncher.ui.RowIcons
 import com.vijayabaskar.nlauncher.ui.SettingRow
-import com.vijayabaskar.nlauncher.ui.SettingRowGlyphs
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
-import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
+import com.vijayabaskar.nlauncher.ui.components.V2ChoiceRow
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.V2Message
+import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
+import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.V2TextField
 import com.vijayabaskar.nlauncher.ui.resultKey
+import com.vijayabaskar.nlauncher.ui.settings.AddRow
+import com.vijayabaskar.nlauncher.ui.settings.CancelButton
 import com.vijayabaskar.nlauncher.ui.settings.ConfirmDialog
+import com.vijayabaskar.nlauncher.ui.settings.ListRemoveButton
 import com.vijayabaskar.nlauncher.ui.settings.NavigationRow
+import com.vijayabaskar.nlauncher.ui.settings.PostMessage
 import com.vijayabaskar.nlauncher.ui.settings.SettingsCard
 import com.vijayabaskar.nlauncher.ui.settings.SettingsCardGap
 import com.vijayabaskar.nlauncher.ui.settings.SettingsDialog
+import com.vijayabaskar.nlauncher.ui.settings.SettingsDialogScope
 import com.vijayabaskar.nlauncher.ui.settings.SettingsDivider
-import com.vijayabaskar.nlauncher.ui.settings.SettingsNote
+import com.vijayabaskar.nlauncher.ui.settings.SettingsMessageHost
+import com.vijayabaskar.nlauncher.ui.settings.SettingsMessages
 import com.vijayabaskar.nlauncher.ui.settings.SettingsPageHost
 import com.vijayabaskar.nlauncher.ui.settings.SettingsRowIcon
+import com.vijayabaskar.nlauncher.ui.settings.SettingsRowList
 import com.vijayabaskar.nlauncher.ui.settings.SettingsScrollPage
 import com.vijayabaskar.nlauncher.ui.settings.SettingsSectionLabel
 import com.vijayabaskar.nlauncher.ui.settings.SwitchRow
+import com.vijayabaskar.nlauncher.ui.settings.rememberPostMessage
+import com.vijayabaskar.nlauncher.ui.settings.rowEndControl
 
 /**
  * Everything the tag manager lists, resolved by the caller from settings, so the screen takes
@@ -156,28 +155,35 @@ fun TagManagerScreen(
     }
     BackHandler(enabled = shownPage != TagPage.List) { goUp() }
     PageSystemBars()
+    val messages = remember { SettingsMessages() }
 
-    SettingsPageHost(
-        page = shownPage.kind,
-        state = TagPageTarget(shownPage, content),
-        pages = TagPageKind.entries,
-        depthOf = { it.depth },
-        label = "tagPage",
+    SettingsMessageHost(
+        messages = messages,
         modifier = modifier
             .fillMaxSize()
             .background(LauncherTheme.colors.bg)
-            .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.ime)),
-    ) { target ->
-        TagPageSlot(
-            page = target.page,
-            content = target.content,
-            icons = icons,
-            iconStyleKey = iconStyleKey,
-            onEdit = onEdit,
-            onPickQueryChange = onPickQueryChange,
-            onOpen = ::open,
-            onBack = ::goUp,
-        )
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+    ) {
+        SettingsPageHost(
+            page = shownPage.kind,
+            state = TagPageTarget(shownPage, content),
+            pages = TagPageKind.entries,
+            depthOf = { it.depth },
+            label = "tagPage",
+            modifier = Modifier.fillMaxSize(),
+        ) { target ->
+            TagPageSlot(
+                page = target.page,
+                content = target.content,
+                icons = icons,
+                iconStyleKey = iconStyleKey,
+                messages = messages,
+                onEdit = onEdit,
+                onPickQueryChange = onPickQueryChange,
+                onOpen = ::open,
+                onBack = ::goUp,
+            )
+        }
     }
 }
 
@@ -187,14 +193,17 @@ private fun TagPageSlot(
     content: TagManagerContent,
     icons: RowIcons,
     iconStyleKey: Any?,
+    messages: SettingsMessages,
     onEdit: ((LauncherSettings) -> LauncherSettings) -> Unit,
     onPickQueryChange: (String) -> Unit,
     onOpen: (TagPage) -> Unit,
     onBack: () -> Unit,
 ) {
+    val postMessage = rememberPostMessage(messages)
     when (page) {
         TagPage.List -> TagListPage(
             content = content,
+            onMove = { tag, by -> onEdit { current -> current.withTagMoved(tag, by) } },
             onOpenFavourites = { onOpen(TagPage.Favourites) },
             onOpenTag = { tag -> onOpen(TagPage.Tag(tag)) },
             onCreate = { name ->
@@ -207,6 +216,7 @@ private fun TagPageSlot(
             favorites = content.favorites,
             icons = icons,
             iconStyleKey = iconStyleKey,
+            onMessage = postMessage,
             onEdit = onEdit,
             onBack = onBack,
         )
@@ -217,8 +227,17 @@ private fun TagPageSlot(
             items = content.itemsByTag[page.name].orEmpty(),
             icons = icons,
             iconStyleKey = iconStyleKey,
+            onMessage = postMessage,
             onEdit = onEdit,
-            onRenamed = { newName -> onOpen(TagPage.Tag(newName)) },
+            // An Undo still on show would bring the old tag back with its one item.
+            onRenamed = { newName ->
+                messages.clear()
+                onOpen(TagPage.Tag(newName))
+            },
+            onDeleted = {
+                messages.clear()
+                onBack()
+            },
             onAddItems = { onOpen(TagPage.Pick(page.name)) },
             onBack = onBack,
         )
@@ -284,6 +303,7 @@ private fun nameOf(page: TagPage): String = when (page) {
 @Composable
 private fun TagListPage(
     content: TagManagerContent,
+    onMove: (tag: String, by: Int) -> Unit,
     onOpenFavourites: () -> Unit,
     onOpenTag: (String) -> Unit,
     onCreate: (String) -> Unit,
@@ -300,28 +320,21 @@ private fun TagListPage(
             )
         }
         SettingsSectionLabel(title = stringResource(R.string.tags_manager_section_tags))
-        SettingsCard {
-            if (content.tags.isEmpty()) {
-                SettingsNote(stringResource(R.string.tags_manager_none))
-            }
-            content.tags.forEachIndexed { index, entry ->
-                if (index > 0) SettingsDivider()
-                val count = countText(content.itemsByTag[entry.name].orEmpty().size)
-                NavigationRow(
-                    label = entry.name,
-                    description = if (entry.pinned) stringResource(R.string.tags_manager_count_pinned, count) else count,
-                    leading = { V2Icon(V2Glyphs.Tag, V2Spacing.pageGlyph, LauncherTheme.colors.text) },
-                    onClick = { onOpenTag(entry.name) },
-                )
-            }
-        }
-        SettingsCardGap()
-        SettingsCard {
-            NavigationRow(
-                label = stringResource(R.string.tags_manager_new),
-                leading = { SettingsRowIcon(SettingRow.NewTag) },
-                showChevron = false,
-                onClick = { naming = true },
+        SettingsRowList(
+            items = content.tags,
+            key = TagEntry::name,
+            emptyText = stringResource(R.string.tags_manager_none),
+            onMove = { entry, move -> onMove(entry.name, move.by) },
+            footer = { AddRow(label = stringResource(R.string.tags_manager_new), onClick = { naming = true }) },
+        ) { entry ->
+            val count = countText(content.itemsByTag[entry.name].orEmpty().size)
+            V2SettingsRow(
+                title = entry.name,
+                subtitle = if (entry.pinned) stringResource(R.string.tags_manager_count_pinned, count) else count,
+                leading = { V2Icon(V2Glyphs.Tag, V2Spacing.pageGlyph, LauncherTheme.colors.text) },
+                onClick = { onOpenTag(entry.name) },
+                modifier = rowModifier,
+                action = { Handle() },
             )
         }
     }
@@ -347,12 +360,13 @@ private fun TagPageContent(
     items: List<MarkedEntry>,
     icons: RowIcons,
     iconStyleKey: Any?,
+    onMessage: PostMessage,
     onEdit: ((LauncherSettings) -> LauncherSettings) -> Unit,
     onRenamed: (String) -> Unit,
+    onDeleted: () -> Unit,
     onAddItems: () -> Unit,
     onBack: () -> Unit,
 ) {
-    val index = tags.indexOfFirst { entry -> entry.name == tag.name }
     var renaming by rememberSaveable { mutableStateOf(false) }
     // The tag a rename would merge this one into, while the question is open.
     var mergingInto by rememberSaveable { mutableStateOf<String?>(null) }
@@ -377,39 +391,31 @@ private fun TagPageContent(
                 onCheckedChange = { pinned -> onEdit { current -> current.withTagPinned(tag.name, pinned) } },
                 leading = { SettingsRowIcon(SettingRow.PinTag) },
             )
-            if (index > 0) {
-                SettingsDivider()
-                NavigationRow(
-                    label = stringResource(R.string.tags_manager_move_up),
-                    leading = { SettingsRowIcon(SettingRow.MoveTagUp) },
-                    showChevron = false,
-                    onClick = { onEdit { current -> current.withTagMoved(tag.name, -1) } },
-                )
-            }
-            if (index < tags.lastIndex) {
-                SettingsDivider()
-                NavigationRow(
-                    label = stringResource(R.string.tags_manager_move_down),
-                    leading = { SettingsRowIcon(SettingRow.MoveTagDown) },
-                    showChevron = false,
-                    onClick = { onEdit { current -> current.withTagMoved(tag.name, 1) } },
-                )
-            }
         }
-        SettingsSectionLabel(title = "${stringResource(R.string.tags_manager_items_section)} · ${countText(items.size)}")
-        SettingsCard {
-            if (items.isEmpty()) {
-                SettingsNote(stringResource(R.string.tags_manager_tag_empty))
-            }
-            items.forEachIndexed { itemIndex, entry ->
-                if (itemIndex > 0) SettingsDivider()
-                ItemRow(entry = entry, icons = icons, iconStyleKey = iconStyleKey) {
-                    GlyphButton(
-                        glyph = V2Glyphs.Close,
-                        contentDescription = stringResource(R.string.tags_manager_remove_item, entryName(entry)),
-                        onClick = { onEdit { current -> current.withoutItemInTag(tag.name, entry.key.serialized) } },
-                    )
-                }
+        SettingsSectionLabel(
+            title = if (items.isEmpty()) stringResource(R.string.tags_manager_items_section) else countText(items.size),
+        )
+        SettingsRowList(
+            items = items,
+            key = { entry -> entry.key.serialized },
+            emptyText = stringResource(R.string.tags_manager_tag_empty),
+        ) { entry ->
+            val key = entry.key.serialized
+            ItemRow(entry = entry, icons = icons, iconStyleKey = iconStyleKey, modifier = rowModifier) {
+                RemoveItemButton(
+                    entry = entry,
+                    onMessage = onMessage,
+                    onRemove = {
+                        val after = items.keyBefore(key)
+                        var saved: SavedResult? = null
+                        onEdit { current ->
+                            saved = current.savedResults[key]
+                            current.withoutItemInTag(tag.name, key)
+                        }
+                        return@RemoveItemButton { onEdit { current -> current.withItemTaggedAfter(tag, key, after, saved) } }
+                    },
+                    modifier = Modifier.rowEndControl(),
+                )
             }
         }
         // Its own card: a glyph row beside the items' larger icons would break their text column.
@@ -468,7 +474,7 @@ private fun TagPageContent(
             onConfirm = {
                 deleting = false
                 onEdit { current -> current.withoutTag(tag.name) }
-                onBack()
+                onDeleted()
             },
             onDismiss = { deleting = false },
         )
@@ -480,48 +486,62 @@ private fun FavouritesPage(
     favorites: List<MarkedEntry>,
     icons: RowIcons,
     iconStyleKey: Any?,
+    onMessage: PostMessage,
     onEdit: ((LauncherSettings) -> LauncherSettings) -> Unit,
     onBack: () -> Unit,
 ) {
     SettingsScrollPage(title = stringResource(R.string.tags_manager_favourites), onBack = onBack) {
-        SettingsCard {
-            if (favorites.isEmpty()) {
-                SettingsNote(stringResource(R.string.tags_manager_favourites_empty))
-            }
-            favorites.forEachIndexed { index, entry ->
-                if (index > 0) SettingsDivider()
-                val key = entry.key.serialized
-                val name = entryName(entry)
-                ItemRow(entry = entry, icons = icons, iconStyleKey = iconStyleKey) {
-                    // Each button keeps its column, so the arrows line up down the card.
-                    if (index > 0) {
-                        GlyphButton(
-                            glyph = SettingRowGlyphs.MoveUp,
-                            contentDescription = stringResource(R.string.tags_manager_move_item_up, name),
-                            onClick = { onEdit { current -> current.withFavoriteMoved(key, -1) } },
-                        )
-                    } else {
-                        Spacer(Modifier.width(V2Spacing.touchTarget))
-                    }
-                    if (index < favorites.lastIndex) {
-                        GlyphButton(
-                            glyph = SettingRowGlyphs.MoveDown,
-                            contentDescription = stringResource(R.string.tags_manager_move_item_down, name),
-                            onClick = { onEdit { current -> current.withFavoriteMoved(key, 1) } },
-                        )
-                    } else {
-                        Spacer(Modifier.width(V2Spacing.touchTarget))
-                    }
-                    GlyphButton(
-                        glyph = V2Glyphs.Close,
-                        contentDescription = stringResource(R.string.tags_manager_remove_item, name),
-                        onClick = { onEdit { current -> current.withFavorite(key, isFavorite = false, saved = null) } },
+        SettingsRowList(
+            items = favorites,
+            key = { entry -> entry.key.serialized },
+            emptyText = stringResource(R.string.tags_manager_favourites_empty),
+            onMove = { entry, move ->
+                onEdit { current -> current.withFavoritePlacedAfter(entry.key.serialized, move.after as String?) }
+            },
+        ) { entry ->
+            val key = entry.key.serialized
+            ItemRow(entry = entry, icons = icons, iconStyleKey = iconStyleKey, modifier = rowModifier) {
+                Row {
+                    RemoveItemButton(
+                        entry = entry,
+                        onMessage = onMessage,
+                        onRemove = {
+                            val after = favorites.keyBefore(key)
+                            var saved: SavedResult? = null
+                            onEdit { current ->
+                                saved = current.savedResults[key]
+                                current.withFavorite(key, isFavorite = false, saved = null)
+                            }
+                            return@RemoveItemButton { onEdit { current -> current.withFavoritePlacedAfter(key, after, saved) } }
+                        },
                     )
+                    Handle()
                 }
             }
         }
     }
 }
+
+/** The X on an item's row. [onRemove] takes the item out and returns what puts it back, for the message's Undo. */
+@Composable
+private fun RemoveItemButton(
+    entry: MarkedEntry,
+    onMessage: PostMessage,
+    onRemove: () -> () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val name = entryName(entry)
+    val removed = stringResource(R.string.home_removed, name)
+    ListRemoveButton(
+        label = stringResource(R.string.tags_manager_remove_item, name),
+        onRemove = { onMessage(removed, onRemove()) },
+        modifier = modifier,
+    )
+}
+
+/** The key of the row above [key]'s, where an Undo puts it back; null at the top. */
+private fun List<MarkedEntry>.keyBefore(key: String): String? =
+    getOrNull(indexOfFirst { entry -> entry.key.serialized == key } - 1)?.key?.serialized
 
 @Composable
 private fun PickPage(
@@ -535,11 +555,8 @@ private fun PickPage(
     onEdit: ((LauncherSettings) -> LauncherSettings) -> Unit,
     onBack: () -> Unit,
 ) {
-    SettingsScrollPage(
-        title = stringResource(R.string.tags_manager_pick_title, tag),
-        onBack = onBack,
-        scrollState = rememberScrollState(),
-    ) {
+    val offered = remember(pickable) { pickable.mapNotNull { row -> row.resultKey?.let { key -> MarkedEntry(key, row.title, row) } } }
+    SettingsScrollPage(title = stringResource(R.string.tags_manager_pick_title, tag), onBack = onBack) {
         V2TextField(
             value = query,
             onValueChange = onQueryChange,
@@ -550,31 +567,32 @@ private fun PickPage(
         )
         SettingsCardGap()
         SettingsCard {
-            if (pickable.isEmpty()) {
-                SettingsNote(stringResource(R.string.tags_manager_pick_none))
+            if (offered.isEmpty()) {
+                V2Message(stringResource(R.string.tags_manager_pick_none))
             }
-            pickable.forEachIndexed { index, row ->
-                val resultKey = row.resultKey ?: return@forEachIndexed
-                val key = resultKey.serialized
-                if (index > 0) SettingsDivider()
-                val isTagged = key in tagged
-                ItemRow(
-                    entry = MarkedEntry(resultKey, row.title, row),
-                    icons = icons,
-                    iconStyleKey = iconStyleKey,
-                    modifier = Modifier.toggleable(
-                        value = isTagged,
-                        role = Role.Checkbox,
-                        onValueChange = { checked ->
+            offered.forEachIndexed { index, entry ->
+                val key = entry.key.serialized
+                // Typing changes the list; a check must not animate because another row took its place.
+                key(key) {
+                    if (index > 0) SettingsDivider()
+                    val isTagged = key in tagged
+                    V2ChoiceRow(
+                        title = entryName(entry),
+                        subtitle = stringResource(kindLabelOf(entry.key.kind)),
+                        selected = isTagged,
+                        multiple = true,
+                        onClick = {
                             onEdit { current ->
-                                if (checked) current.withItemsTagged(tag, mapOf(key to row.toSavedResult())) else current.withoutItemInTag(tag, key)
+                                if (isTagged) {
+                                    current.withoutItemInTag(tag, key)
+                                } else {
+                                    current.withItemsTagged(tag, mapOf(key to entry.result?.toSavedResult()))
+                                }
                             }
                         },
-                    ),
-                ) {
-                    Box(modifier = Modifier.width(V2Spacing.touchTarget), contentAlignment = Alignment.Center) {
-                        if (isTagged) V2Icon(V2Glyphs.Check, V2Spacing.leadingGlyph, LauncherTheme.colors.text)
-                    }
+                        leading = { ItemIcon(entry, icons, iconStyleKey) },
+                        leadingSize = V2Spacing.leadingPlate,
+                    )
                 }
             }
         }
@@ -595,61 +613,49 @@ private fun ItemRow(
     entry: MarkedEntry,
     icons: RowIcons,
     iconStyleKey: Any?,
-    modifier: Modifier = Modifier,
+    modifier: Modifier,
     actions: @Composable () -> Unit,
 ) {
-    val colors = LauncherTheme.colors
-    val result = entry.result
     val kindLabel = stringResource(kindLabelOf(entry.key.kind))
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = V2Spacing.settingsRowHeight)
-            .padding(start = V2Spacing.pageRowPadding, end = V2Spacing.pageRowGap, top = V2Spacing.fieldLabelGap, bottom = V2Spacing.fieldLabelGap),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (result != null) {
-            ResultIcon(result = result, size = V2Spacing.leadingPlate, icons = icons, iconStyleKey = iconStyleKey)
-        } else {
-            PlaceholderPlate(kindGlyph(entry.key.kind))
-        }
-        Spacer(modifier = Modifier.width(V2Spacing.pageRowGap))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = entry.title ?: kindLabel,
-                style = LauncherTheme.typography.title,
-                color = if (result != null) colors.text else colors.text2,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = when {
-                    result != null -> kindLabel
-                    // The title already names the kind; saying it twice would push "Unavailable" out of a narrow row.
-                    entry.title == null -> stringResource(R.string.tags_manager_unavailable_unnamed)
-                    else -> stringResource(R.string.tags_manager_unavailable, kindLabel)
-                },
-                style = LauncherTheme.typography.subtitle,
-                color = if (result != null) colors.text2 else colors.text3,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        actions()
+    val isAvailable = entry.result != null
+    V2SettingsRow(
+        title = entryName(entry),
+        titleColor = if (isAvailable) null else LauncherTheme.colors.text2,
+        subtitle = when {
+            isAvailable -> kindLabel
+            // The title already names the kind; saying it twice would push "Unavailable" out of a narrow row.
+            entry.title == null -> stringResource(R.string.tags_manager_unavailable_unnamed)
+            else -> stringResource(R.string.tags_manager_unavailable, kindLabel)
+        },
+        trailing = V2SettingsTrailing.None,
+        leading = { ItemIcon(entry, icons, iconStyleKey) },
+        leadingSize = V2Spacing.leadingPlate,
+        modifier = modifier,
+        action = actions,
+    )
+}
+
+@Composable
+private fun ItemIcon(entry: MarkedEntry, icons: RowIcons, iconStyleKey: Any?) {
+    val result = entry.result
+    if (result != null) {
+        ResultIcon(result = result, size = V2Spacing.leadingPlate, icons = icons, iconStyleKey = iconStyleKey)
+    } else {
+        PlaceholderPlate(kindGlyph(entry.key.kind))
     }
 }
 
-/** An outlined plate for a row that cannot be drawn now: its kind's glyph, faint, on no fill. */
+/** An outlined plate for a row that cannot be drawn now: its kind's glyph on no fill. */
 @Composable
 private fun PlaceholderPlate(glyph: ImageVector) {
     val colors = LauncherTheme.colors
     Box(
         modifier = Modifier
             .size(V2Spacing.leadingPlate)
-            .border(V2Spacing.hairline, colors.text3, LauncherTheme.shapes.pill),
+            .border(V2Spacing.hairline, colors.line, LauncherTheme.shapes.pill),
         contentAlignment = Alignment.Center,
     ) {
-        V2Icon(glyph, V2Spacing.leadingGlyph, colors.text3)
+        V2Icon(glyph, V2Spacing.leadingGlyph, colors.text2)
     }
 }
 
@@ -672,8 +678,8 @@ private fun TagNameDialog(
     }
     // Set by a refused save and cleared by typing, so nothing is called wrong before it is tried.
     var triedSave by rememberSaveable { mutableStateOf(false) }
-    fun save() {
-        if (problem == null) onConfirm(trimmed) else triedSave = true
+    fun SettingsDialogScope.save() {
+        if (problem == null) closeThen { onConfirm(trimmed) } else triedSave = true
     }
     val focusRequester = remember { FocusRequester() }
     LaunchedEffect(Unit) { focusRequester.requestFocus() }
@@ -681,11 +687,9 @@ private fun TagNameDialog(
         onDismissRequest = onDismiss,
         title = title,
         confirmButton = {
-            V2ActionButton(label = confirmLabel, onClick = ::save)
+            V2ActionButton(label = confirmLabel, onClick = { save() })
         },
-        dismissButton = {
-            V2ActionButton(label = stringResource(R.string.settings_cancel), onClick = onDismiss, style = V2ActionStyle.Secondary)
-        },
+        dismissButton = { CancelButton() },
     ) {
         V2TextField(
             value = name,
@@ -696,6 +700,7 @@ private fun TagNameDialog(
             label = stringResource(R.string.tags_manager_name_label),
             modifier = Modifier.fillMaxWidth().focusRequester(focusRequester),
             isError = triedSave && problem != null,
+            onTile = true,
             supportingText = problem?.takeIf { triedSave }?.let { message -> stringResource(message) },
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { save() }),

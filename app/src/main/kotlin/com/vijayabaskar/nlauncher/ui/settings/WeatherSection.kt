@@ -1,16 +1,11 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -30,8 +25,8 @@ import java.util.Locale
 
 /**
  * Settings → Home screen → Weather: the widget's switch, where its forecast is for, and its units.
- * The rows dim while online results are off, like the online sources on the Search page, since
- * weather sends nothing until both are on.
+ * The rows are disabled while online results are off, like the online sources on the Search page,
+ * since weather sends nothing until both are on; the first one says so.
  */
 @Composable
 internal fun WeatherSettingsSection(home: HomeSettings, onlineResults: Boolean, onHomeChange: HomeChange) {
@@ -45,47 +40,51 @@ internal fun WeatherSettingsSection(home: HomeSettings, onlineResults: Boolean, 
 
     SettingsSectionLabel(title = stringResource(R.string.settings_weather_section))
     SettingsCard {
-        Column(modifier = Modifier.fillMaxWidth().alpha(if (onlineResults) 1f else WAITING_ALPHA)) {
-            SwitchRow(
-                label = stringResource(R.string.settings_weather),
-                description = stringResource(
-                    if (onlineResults) R.string.settings_weather_description else R.string.settings_weather_needs_online,
-                ),
-                checked = weather.enabled,
-                onCheckedChange = { isOn -> change { current -> current.copy(enabled = isOn) } },
-                leading = { SettingsRowIcon(SettingRow.Weather) },
-            )
+        SwitchRow(
+            label = stringResource(R.string.settings_weather),
+            description = stringResource(
+                if (onlineResults) R.string.settings_weather_description else R.string.settings_weather_needs_online,
+            ),
+            checked = weather.enabled,
+            onCheckedChange = { isOn -> change { current -> current.copy(enabled = isOn) } },
+            waiting = !onlineResults,
+            leading = { SettingsRowIcon(SettingRow.Weather) },
+        )
+        SettingsDivider()
+        ChoiceRow(
+            label = stringResource(R.string.settings_weather_location),
+            options = WeatherLocationMode.entries,
+            selected = weather.locationMode,
+            optionLabel = { mode -> stringResource(locationModeLabel(mode)) },
+            onSelect = { mode ->
+                if (mode == WeatherLocationMode.Manual && weather.place == null) choosingCity = true
+                change { current -> current.copy(locationMode = mode) }
+            },
+            waiting = !onlineResults,
+            leading = { SettingsRowIcon(SettingRow.WeatherLocation) },
+        )
+        DependentRows(visible = weather.locationMode == WeatherLocationMode.Manual) {
             SettingsDivider()
-            ChoiceRow(
-                label = stringResource(R.string.settings_weather_location),
-                options = WeatherLocationMode.entries,
-                selected = weather.locationMode,
-                optionLabel = { mode -> stringResource(locationModeLabel(mode)) },
-                onSelect = { mode ->
-                    if (mode == WeatherLocationMode.Manual && weather.place == null) choosingCity = true
-                    change { current -> current.copy(locationMode = mode) }
-                },
-                leading = { SettingsRowIcon(SettingRow.WeatherLocation) },
-            )
-            if (weather.locationMode == WeatherLocationMode.Manual) {
-                SettingsDivider()
-                NavigationRow(
-                    label = stringResource(R.string.settings_weather_city),
-                    description = weather.place?.name ?: stringResource(R.string.settings_weather_city_none),
-                    onClick = { choosingCity = true },
-                    leading = { SettingsRowIcon(SettingRow.WeatherCity) },
-                )
-            }
-            SettingsDivider()
-            ChoiceRow(
-                label = stringResource(R.string.settings_weather_units),
-                options = TemperatureUnitChoice.entries,
-                selected = weather.units,
-                optionLabel = { choice -> unitLabel(choice, temperatureUnitFor(locale)) },
-                onSelect = { choice -> change { current -> current.copy(units = choice) } },
-                leading = { SettingsRowIcon(SettingRow.WeatherUnits) },
+            NavigationRow(
+                label = stringResource(R.string.settings_weather_city),
+                description = weather.place?.name ?: stringResource(R.string.settings_weather_city_none),
+                onClick = { choosingCity = true },
+                // It opens a dialog, not a page.
+                showChevron = false,
+                waiting = !onlineResults,
+                leading = { SettingsRowIcon(SettingRow.WeatherCity) },
             )
         }
+        SettingsDivider()
+        ChoiceRow(
+            label = stringResource(R.string.settings_weather_units),
+            options = TemperatureUnitChoice.entries,
+            selected = weather.units,
+            optionLabel = { choice -> unitLabel(choice, temperatureUnitFor(locale)) },
+            onSelect = { choice -> change { current -> current.copy(units = choice) } },
+            waiting = !onlineResults,
+            leading = { SettingsRowIcon(SettingRow.WeatherUnits) },
+        )
     }
     SettingsNote(text = stringResource(R.string.settings_weather_credit))
 
@@ -96,7 +95,6 @@ internal fun WeatherSettingsSection(home: HomeSettings, onlineResults: Boolean, 
             searchReady = onlineResults,
             search = { query -> service.places.search(query, locale.language) },
             onUse = { place ->
-                choosingCity = false
                 change { current -> current.copy(locationMode = WeatherLocationMode.Manual, place = place.sanitizedOrNull()) }
             },
             onDismiss = { choosingCity = false },

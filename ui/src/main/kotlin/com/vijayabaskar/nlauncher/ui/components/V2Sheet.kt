@@ -130,6 +130,9 @@ class V2SheetState {
     /** Current extra downward drag offset in pixels; for layout offsets and tests. */
     val dragPx: Float get() = pull.offsetPx
 
+    /** Whether the exit has started. What acts on the tap itself, not through [closeThen], asks first. */
+    val isClosing: Boolean get() = exit.closing
+
     /** Requests the sheet to play its exit and then call the sheet's dismiss callback. */
     fun requestClose() {
         exit.close()
@@ -137,8 +140,8 @@ class V2SheetState {
 
     /**
      * Closes the sheet the way Back does, then runs [action]: for a pick, a confirm or a button that
-     * leads somewhere else. The dismiss callback runs first, so [action] may show the next surface
-     * through the same state. [action] runs once, even if the sheet leaves composition before its exit
+     * leads somewhere else. The dismiss callback runs first, so [action] may show the next surface,
+     * with a state of its own. [action] runs once, even if the sheet leaves composition before its exit
      * ends; at once if the sheet is not showing; and not at all if it is already closing.
      */
     fun closeThen(action: () -> Unit) {
@@ -348,8 +351,8 @@ class V2DialogState {
 
     /**
      * Closes the dialog the way Back does, then runs [action]: for a pick, a confirm or a button that
-     * leads somewhere else. The dismiss callback runs first, so [action] may show the next surface
-     * through the same state. [action] runs once, even if the dialog leaves composition before its exit
+     * leads somewhere else. The dismiss callback runs first, so [action] may show the next surface,
+     * with a state of its own. [action] runs once, even if the dialog leaves composition before its exit
      * ends; at once if the dialog is not showing; and not at all if it is already closing.
      */
     fun closeThen(action: () -> Unit) {

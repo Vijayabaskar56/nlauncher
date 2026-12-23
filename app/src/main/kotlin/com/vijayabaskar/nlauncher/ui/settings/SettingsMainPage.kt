@@ -108,7 +108,6 @@ internal fun SettingsMainPage(
                 .padding(start = V2Spacing.pageMargin, end = V2Spacing.pageMargin, top = V2Spacing.pageTopPadding),
         ) {
             SettingsPageHeader(title = stringResource(R.string.settings_title), onBack = null)
-            SettingsTitleGap()
             SettingsCard {
                 V2SettingsRow(
                     title = stringResource(R.string.settings_section_appearance),

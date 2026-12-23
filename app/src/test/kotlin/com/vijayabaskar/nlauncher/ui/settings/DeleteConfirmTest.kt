@@ -1,9 +1,12 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import com.vijayabaskar.nlauncher.commands.CustomIntentAction
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.settings.WebEngine
@@ -109,5 +112,31 @@ class DeleteConfirmTest {
 
         assertEquals(emptyList<String>(), deleted)
         rule.onNodeWithText("Edit custom action").assertExists()
+    }
+
+    @Test
+    fun cancellingADeleteKeepsWhatWasTyped() {
+        setEngines()
+        tap("Kagi")
+        rule.onNode(hasSetTextAction() and hasText("Kagi")).performTextReplacement("Kagi mine")
+        tap("Delete")
+        tap("Cancel")
+        rule.onNodeWithText("Kagi mine").assertExists()
+
+        // The draft is for this edit only.
+        tap("Cancel")
+        tap("Kagi")
+        rule.onNodeWithText("Kagi mine").assertDoesNotExist()
+    }
+
+    @Test
+    fun cancellingACustomActionsDeleteKeepsWhatWasTyped() {
+        setCustomActions()
+        tap("Duck")
+        rule.onNode(hasSetTextAction() and hasText("Duck")).performTextReplacement("Duck mine")
+        tap("Delete")
+        tap("Cancel")
+
+        rule.onNodeWithText("Duck mine").assertExists()
     }
 }

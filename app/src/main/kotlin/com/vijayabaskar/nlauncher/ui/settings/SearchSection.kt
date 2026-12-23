@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -27,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.commands.SearchEngine
@@ -47,8 +47,8 @@ import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.accessTitle
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
-import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
-import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
+import com.vijayabaskar.nlauncher.ui.components.V2HapticType
+import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
 
 /**
  * The engine an unprefixed web search uses, how the app list is ordered and how usage is learned,
@@ -89,6 +89,8 @@ internal fun SearchSection(
     /** Whether the keyboard comes up as Search opens; null leaves the switch out. */
     opensKeyboard: Boolean? = null,
     onOpensKeyboardChange: (Boolean) -> Unit = {},
+    /** How to add the Search tile, above the last card; null leaves it out. */
+    searchTile: (@Composable () -> Unit)? = null,
 ) {
     var isChoosing by rememberSaveable { mutableStateOf(false) }
     var isConfirmingClear by rememberSaveable { mutableStateOf(false) }
@@ -99,6 +101,8 @@ internal fun SearchSection(
             label = stringResource(R.string.settings_search_engine),
             description = searchEngine.displayName,
             onClick = { isChoosing = true },
+            // It opens a sheet, not a page.
+            showChevron = false,
             leading = { SettingsRowIcon(SettingRow.SearchEngine) },
         )
         if (onOpenQuickActions != null) {
@@ -128,7 +132,7 @@ internal fun SearchSection(
             onSelect = onAllAppsLayoutChange,
             leading = { SettingsRowIcon(SettingRow.AllAppsLayout) },
         )
-        if (allAppsLayout == AllAppsLayout.Grid) {
+        DependentRows(visible = allAppsLayout == AllAppsLayout.Grid) {
             SettingsDivider()
             ChoiceRow(
                 label = stringResource(R.string.settings_app_grid_columns),
@@ -158,14 +162,6 @@ internal fun SearchSection(
                 leading = { SettingsRowIcon(SettingRow.SearchKeyboard) },
             )
         }
-        SettingsDivider()
-        NavigationRow(
-            label = stringResource(R.string.settings_clear_usage),
-            onClick = { isConfirmingClear = true },
-            showChevron = false,
-            labelColor = colors.accent,
-            leading = { SettingsRowIcon(SettingRow.ClearUsage, colors.accent) },
-        )
     }
 
     if (filtersOff != null) DefaultFiltersCard(filtersOff, onFiltersOffChange)
@@ -205,18 +201,33 @@ internal fun SearchSection(
                 ProviderRow(id = id, state = state, onEnabledChange = onProviderEnabledChange, onAllowAccess = onAllowAccess)
                 if (id == SearchProviderId.Wikipedia) {
                     SettingsDivider()
-                    WikiAddressRow(url = wikipediaUrl, dimmed = state != ProviderState.Ready, onChange = onWikipediaUrlChange)
+                    WikiAddressRow(url = wikipediaUrl, waiting = state != ProviderState.Ready, onChange = onWikipediaUrlChange)
                 }
             }
         }
     }
+    searchTile?.invoke()
+    // Last and alone: it destroys something, so it does not sit among the switches.
+    SettingsCardGap()
+    SettingsCard {
+        NavigationRow(
+            label = stringResource(R.string.settings_clear_usage),
+            onClick = { isConfirmingClear = true },
+            showChevron = false,
+            labelColor = colors.accent,
+            leading = { SettingsRowIcon(SettingRow.ClearUsage, colors.accent) },
+        )
+    }
 
     if (isChoosing) {
-        SearchEngineDialog(
-            selected = searchEngine,
-            onSelect = { engine ->
-                onSearchEngineChange(engine)
-                isChoosing = false
+        SettingsPickerSheet(
+            title = stringResource(R.string.settings_search_engine),
+            choices = defaultSearchEngines.map { engine ->
+                SettingsChoice(
+                    title = engine.displayName,
+                    selected = engine == searchEngine,
+                    onPick = { onSearchEngineChange(engine) },
+                )
             },
             onDismiss = { isChoosing = false },
         )
@@ -247,6 +258,7 @@ internal fun SearchSettingsContent(
     onSettingsChange: (transform: (LauncherSettings) -> LauncherSettings) -> Unit,
     onClearUsageHistory: () -> Unit,
     onOpenQuickActions: (() -> Unit)? = null,
+    searchTile: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val permissions = remember(context) { Permissions.getInstance(context) }
@@ -282,6 +294,7 @@ internal fun SearchSettingsContent(
         onFiltersOffChange = { off -> onSettingsChange { current -> current.copy(searchFiltersOff = off) } },
         opensKeyboard = settings.searchOpensKeyboard,
         onOpensKeyboardChange = { opens -> onSettingsChange { current -> current.copy(searchOpensKeyboard = opens) } },
+        searchTile = searchTile,
     )
 }
 
@@ -289,17 +302,22 @@ private val GridColumnChoices = (LauncherSettings.MIN_APP_GRID_COLUMNS..Launcher
 
 /**
  * Settings → Search → Default filters: a chip per kind, filled while Search shows it when it
- * opens. Turning off the last kind is refused, since Search would show nothing.
+ * opens. Turning off the last kind is refused and says why, since Search would show nothing.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DefaultFiltersCard(filtersOff: Set<String>, onChange: (Set<String>) -> Unit) {
     val shown = SearchFilters.fromDefaults(filtersOff).defaults
     val total = ResultFilter.entries.size
+    val messages = LocalSettingsMessages.current
+    val haptic = LocalHapticFeedback.current
+    val lastKind = stringResource(R.string.settings_default_filters_last)
     SettingsSectionLabel(title = stringResource(R.string.settings_default_filters))
     SettingsCard {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = V2Spacing.cardGap, vertical = V2Spacing.cardGap),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = V2Spacing.pageRowPadding, vertical = V2Spacing.pageRowVerticalPadding),
             verticalArrangement = Arrangement.spacedBy(V2Spacing.stackGap),
         ) {
             Text(
@@ -308,7 +326,7 @@ private fun DefaultFiltersCard(filtersOff: Set<String>, onChange: (Set<String>) 
                 } else {
                     stringResource(R.string.settings_default_filters_some, shown.size, total)
                 },
-                style = LauncherTheme.typography.body,
+                style = LauncherTheme.typography.title,
                 color = LauncherTheme.colors.text,
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap)) {
@@ -318,10 +336,16 @@ private fun DefaultFiltersCard(filtersOff: Set<String>, onChange: (Set<String>) 
                         label = stringResource(filterLabel(filter)),
                         selected = on,
                         leading = { V2Icon(FilterGlyphs.of(filter), V2Spacing.iconSmall, LocalContentColor.current) },
+                        isCheckbox = true,
                         onClick = {
                             val next = if (on) filtersOff + filter.token else filtersOff - filter.token
                             val leavesAKind = ResultFilter.entries.any { kind -> kind.token !in next }
-                            if (leavesAKind) onChange(next)
+                            if (leavesAKind) {
+                                onChange(next)
+                            } else {
+                                haptic.performV2Haptic(V2HapticType.Reject)
+                                messages.show(lastKind)
+                            }
                         },
                     )
                 }
@@ -352,40 +376,9 @@ private fun allAppsLayoutLabel(layout: AllAppsLayout): String = stringResource(
     },
 )
 
-@Composable
-private fun SearchEngineDialog(
-    selected: SearchEngine,
-    onSelect: (SearchEngine) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val colors = LauncherTheme.colors
-    SettingsDialog(
-        onDismissRequest = onDismiss,
-        title = stringResource(R.string.settings_search_engine),
-        dismissButton = {
-            V2ActionButton(
-                label = stringResource(R.string.settings_cancel),
-                onClick = onDismiss,
-                style = V2ActionStyle.Secondary,
-            )
-        },
-        text = {
-            RadioGroup {
-                defaultSearchEngines.forEach { engine ->
-                    RadioRow(
-                        label = engine.displayName,
-                        selected = engine == selected,
-                        onClick = { onSelect(engine) },
-                    )
-                }
-            }
-        },
-    )
-}
-
 /**
- * One provider's switch. Its second line says what it searches, or what it still needs: access,
- * with an Allow pill under it, or the online-results switch above.
+ * One provider's switch. Its second line says what it searches, or what it still needs: access, with
+ * an Allow button before the switch, or the online-results switch above.
  */
 @Composable
 private fun ProviderRow(
@@ -399,38 +392,30 @@ private fun ProviderRow(
         ProviderState.NeedsOnline -> stringResource(R.string.settings_provider_needs_online)
         ProviderState.Ready, ProviderState.Off -> stringResource(providerDescription(id))
     }
-    val label = stringResource(providerLabel(id))
-    // Dimmed, not disabled: the user can still choose it now, for when online results go on.
-    val waiting = state == ProviderState.NeedsOnline
-    Column(modifier = Modifier.fillMaxWidth().alpha(if (waiting) WAITING_ALPHA else 1f)) {
-        V2SettingsRow(
-            title = label,
-            subtitle = description,
-            trailing = V2SettingsTrailing.Switch,
-            checked = state != ProviderState.Off,
-            onCheckedChange = { enabled -> onEnabledChange(id, enabled) },
-            leading = { SettingsRowIcon(providerRow(id)) },
-            attention = state is ProviderState.NeedsAccess,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        if (state is ProviderState.NeedsAccess) {
-            val accessTitle = stringResource(accessTitle(state.access))
-            NamedActionButton(
-                label = stringResource(R.string.access_allow),
-                spokenLabel = accessTitle,
-                onClick = { onAllowAccess(state.access) },
-                compact = true,
-                modifier = Modifier.padding(start = AllowInset, bottom = V2Spacing.pageNotePadding),
-            )
-        }
-    }
+    V2SettingsRow(
+        title = stringResource(providerLabel(id)),
+        subtitle = description,
+        trailing = V2SettingsTrailing.Switch,
+        checked = state != ProviderState.Off,
+        onCheckedChange = { enabled -> onEnabledChange(id, enabled) },
+        waiting = state == ProviderState.NeedsOnline,
+        leading = { SettingsRowIcon(providerRow(id)) },
+        actionLeads = true,
+        action = if (state is ProviderState.NeedsAccess) {
+            {
+                NamedActionButton(
+                    label = stringResource(R.string.access_allow),
+                    spokenLabel = stringResource(accessTitle(state.access)),
+                    onClick = { onAllowAccess(state.access) },
+                    compact = true,
+                )
+            }
+        } else {
+            null
+        },
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
-
-/** A provider waiting for the online switch; lighter than a disabled row, so its hint still reads. */
-internal const val WAITING_ALPHA = 0.5f
-
-/** Lines the Allow pill up with the row's label, past its glyph. */
-private val AllowInset = V2Spacing.pageRowPadding + V2Spacing.pageGlyph + V2Spacing.pageRowGap
 
 private fun providerRow(id: SearchProviderId): SettingRow = when (id) {
     SearchProviderId.Contacts -> SettingRow.ContactsSearch

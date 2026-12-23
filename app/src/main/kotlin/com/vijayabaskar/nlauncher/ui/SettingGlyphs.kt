@@ -170,7 +170,6 @@ internal enum class SettingRow(val page: SettingsGlyphPage) {
     Tags(SettingsGlyphPage.Main),
     Profiles(SettingsGlyphPage.Main),
 
-    Accent(SettingsGlyphPage.Appearance),
     ThemedIcons(SettingsGlyphPage.Appearance),
     CornerRadius(SettingsGlyphPage.Appearance),
     IconShape(SettingsGlyphPage.Appearance),
@@ -245,12 +244,9 @@ internal enum class SettingRow(val page: SettingsGlyphPage) {
     DeletePalette(SettingsGlyphPage.PaletteEditor),
 
     TagFavourites(SettingsGlyphPage.Tags),
-    NewTag(SettingsGlyphPage.Tags),
 
     RenameTag(SettingsGlyphPage.Tag),
     PinTag(SettingsGlyphPage.Tag),
-    MoveTagUp(SettingsGlyphPage.Tag),
-    MoveTagDown(SettingsGlyphPage.Tag),
     AddTagItems(SettingsGlyphPage.Tag),
     DeleteTag(SettingsGlyphPage.Tag),
 }
@@ -298,15 +294,6 @@ internal object SettingRowGlyphs {
             moveTo(12f + SUN_RAY_START * dx, 12f + SUN_RAY_START * dy)
             lineTo(12f + SUN_RAY_END * dx, 12f + SUN_RAY_END * dy)
         }
-    }
-
-    /** A drop of colour: the accent. */
-    val Accent: ImageVector = v2Glyph("setting_accent") {
-        moveTo(12f, 3.5f)
-        curveTo(9f, 7.5f, 6.5f, 10.8f, 6.5f, 14.2f)
-        arcToRelative(5.5f, 5.5f, 0f, false, false, 11f, 0f)
-        curveTo(17.5f, 10.8f, 15f, 7.5f, 12f, 3.5f)
-        close()
     }
 
     /** A clipboard: a palette pasted in from text. */
@@ -477,28 +464,6 @@ internal object SettingRowGlyphs {
         lineTo(12f, 20f)
     }
 
-    /** An arrow rising to a bar: earlier in the order. */
-    val MoveUp: ImageVector = v2Glyph("setting_move_up") {
-        moveTo(6f, 4.5f)
-        lineTo(18f, 4.5f)
-        moveTo(12f, 19.5f)
-        lineTo(12f, 9f)
-        moveTo(7.5f, 13.5f)
-        lineTo(12f, 9f)
-        lineTo(16.5f, 13.5f)
-    }
-
-    /** An arrow falling to a bar: later in the order. */
-    val MoveDown: ImageVector = v2Glyph("setting_move_down") {
-        moveTo(6f, 19.5f)
-        lineTo(18f, 19.5f)
-        moveTo(12f, 4.5f)
-        lineTo(12f, 15f)
-        moveTo(7.5f, 10.5f)
-        lineTo(12f, 15f)
-        lineTo(16.5f, 10.5f)
-    }
-
     val Trash: ImageVector = v2Glyph("setting_trash") {
         moveTo(4.5f, 7f)
         lineTo(19.5f, 7f)
@@ -659,7 +624,6 @@ internal object SettingRowGlyphs {
         SettingRow.Backup -> V2Glyphs.Cloud
         SettingRow.About -> V2Glyphs.Info
         SettingRow.HiddenApps -> Hidden
-        SettingRow.Accent -> Accent
         SettingRow.ThemedIcons -> V2Glyphs.Monochrome
         SettingRow.CornerRadius -> V2Glyphs.CornerRadius
         SettingRow.IconShape -> V2Glyphs.ShapeCircle
@@ -721,11 +685,8 @@ internal object SettingRowGlyphs {
         SettingRow.DeletePalette -> Trash
         SettingRow.Tags -> V2Glyphs.Tag
         SettingRow.TagFavourites -> V2Glyphs.Star
-        SettingRow.NewTag -> V2Glyphs.Plus
         SettingRow.RenameTag -> V2Glyphs.Edit
         SettingRow.PinTag -> Pin
-        SettingRow.MoveTagUp -> MoveUp
-        SettingRow.MoveTagDown -> MoveDown
         SettingRow.AddTagItems -> V2Glyphs.Plus
         SettingRow.DeleteTag -> Trash
         SettingRow.Profiles -> ProfileGlyphs.Profiles

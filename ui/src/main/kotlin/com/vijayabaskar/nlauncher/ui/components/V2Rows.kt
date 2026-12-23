@@ -34,7 +34,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -233,25 +232,6 @@ private fun ResultSecondLine(kind: String?, subtitle: String?) {
 enum class V2SettingsTrailing { None, Chevron, Switch, Value, ValueOnly }
 
 /**
- * Kept so callers still compile, and does nothing: a page's contents no longer stagger inside it.
- * It goes when the last caller does, with [LocalV2ListEnterGroup], [rememberV2ListEnterIndex] and
- * [v2SettingsEnter].
- */
-@Stable
-class V2ListEnterGroup
-
-/** Nothing reads it; see [V2ListEnterGroup]. */
-val LocalV2ListEnterGroup = staticCompositionLocalOf<V2ListEnterGroup?> { null }
-
-/** Always -1; see [V2ListEnterGroup]. */
-@Composable
-fun rememberV2ListEnterIndex(): Int = -1
-
-/** Returns the modifier unchanged; see [V2ListEnterGroup]. */
-@Composable
-fun Modifier.v2SettingsEnter(@Suppress("UNUSED_PARAMETER") index: Int): Modifier = this
-
-/**
  * Draws a disabled component's glyph, title or control at [V2Spacing.disabledAlpha], fading with
  * [enabled] (1f enabled, 0f disabled). Leave a line that says why it is disabled out of it.
  *
@@ -351,10 +331,14 @@ private val IconRowVerticalPadding = 8.dp
  *
  * - [subtitle] is also where a chosen value goes; [value] is for figures and versions.
  * - [enabled] false dims the glyph, title and control. [subtitle] stays readable, to say why.
+ * - [waiting] looks the same but still works: the choice is kept until the setting it waits for is on.
  * - [leadingSize] is [V2Spacing.leadingPlate] for a real app or person icon; the row is then 60 high.
  * - [horizontalPadding] is [V2Spacing.sheetPadding] in a sheet, so the row lines up with its header.
  * - [action] is a control of its own after the trailing part, such as a [V2Stepper] or a remove
- *   button. It never makes the row taller.
+ *   button. It never makes the row taller. [actionLeads] puts it before the trailing part, so a
+ *   switch keeps its place in the column of switches.
+ *
+ * A row that does nothing itself is read as one, and a button in it stays a stop of its own.
  */
 @Composable
 fun V2SettingsRow(
@@ -371,9 +355,11 @@ fun V2SettingsRow(
     attention: Boolean = false,
     switchState: V2SwitchState? = null,
     enabled: Boolean = true,
+    waiting: Boolean = false,
     leadingSize: Dp = V2Spacing.pageGlyph,
     horizontalPadding: Dp = V2Spacing.pageRowPadding,
     interactionSource: MutableInteractionSource? = null,
+    actionLeads: Boolean = false,
     action: (@Composable () -> Unit)? = null,
 ) {
     val colors = LauncherTheme.colors
@@ -400,8 +386,7 @@ fun V2SettingsRow(
             role = Role.Button,
             onClick = onClick,
         )
-        !enabled -> modifier.semantics(mergeDescendants = true) { disabled() }
-        else -> modifier
+        else -> modifier.semantics(mergeDescendants = true) { if (!enabled) disabled() }
     }
     val shownValue = value?.takeIf { trailing == V2SettingsTrailing.Value || trailing == V2SettingsTrailing.ValueOnly }
     val hasChevron = onClick != null &&
@@ -413,13 +398,14 @@ fun V2SettingsRow(
         leading = leading,
         leadingSize = leadingSize,
         horizontalPadding = horizontalPadding,
-        enabled = enabled,
+        enabled = enabled && !waiting,
         modifier = rowModifier,
         titleColor = titleColor ?: colors.text,
         end = if (!hasEnd) {
             null
         } else {
             {
+                if (actionLeads) action?.invoke()
                 if (attention) V2AttentionDot()
                 if (shownValue != null) {
                     Text(
@@ -435,7 +421,7 @@ fun V2SettingsRow(
                 if (trailing == V2SettingsTrailing.Switch) {
                     V2Switch(checked = checked, onCheckedChange = null, state = switchState)
                 }
-                action?.invoke()
+                if (!actionLeads) action?.invoke()
             }
         },
     )
@@ -615,7 +601,7 @@ private val SegmentSparePadding = V2Spacing.segmentedOptionPaddingHorizontal - S
  * Options are equally wide, and each label takes the pill's ink exactly where the pill covers it.
  *
  * Set [onCard] inside a card, whose colour the page's track shares. [enabled] false dims it and
- * stops it answering.
+ * stops it answering; [waiting] only dims it, for a choice that counts once another setting is on.
  */
 @Composable
 fun V2SegmentedControl(
@@ -626,6 +612,7 @@ fun V2SegmentedControl(
     compact: Boolean = false,
     state: V2SegmentedState? = null,
     enabled: Boolean = true,
+    waiting: Boolean = false,
     onCard: Boolean = false,
 ) {
     val colors = LauncherTheme.colors
@@ -634,7 +621,7 @@ fun V2SegmentedControl(
     val shape = shapes.pill
     val disabled = rememberAnimationsDisabled()
     val haptic = LocalHapticFeedback.current
-    val enabledFraction = rememberV2StateFraction(enabled)
+    val enabledFraction = rememberV2StateFraction(enabled && !waiting)
     val segmentState = state ?: remember { V2SegmentedState() }
     val visualHeight = if (compact) V2Spacing.segmentedCompactHeight else V2Spacing.segmentedVisualHeight
     val optionHeight = if (compact) V2Spacing.segmentedCompactOptionHeight else V2Spacing.segmentedOptionHeight
@@ -809,12 +796,12 @@ fun V2DotSliderRow(
             V2DotSlider(
                 value = value,
                 steps = steps,
-                // With no callback the slider takes no touches and reads as disabled.
-                onValueChange = onValueChange.takeIf { enabled },
-                onValueChangeFinished = onValueChangeFinished.takeIf { enabled },
+                onValueChange = onValueChange,
+                onValueChangeFinished = onValueChangeFinished,
                 sliderDescription = sliderDescription ?: title,
                 sliderStateDescription = sliderStateDescription,
-                modifier = Modifier.fillMaxWidth().v2DisabledAlpha(enabledFraction),
+                enabled = enabled,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }

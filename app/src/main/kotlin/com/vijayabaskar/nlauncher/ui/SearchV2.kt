@@ -594,7 +594,7 @@ internal fun V2LetterHeader(letter: String, modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxWidth()
             .height(V2Spacing.letterHeaderHeight)
-            .padding(start = V2Spacing.letterHeaderStart),
+            .padding(start = V2Spacing.resultRowPaddingStart),
         contentAlignment = Alignment.BottomStart,
     ) {
         Text(

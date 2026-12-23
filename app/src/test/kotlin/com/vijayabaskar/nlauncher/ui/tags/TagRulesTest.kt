@@ -170,7 +170,71 @@ class TagRulesTest {
     }
 
     @Test
-    fun favouritesToggleAndMove() {
+    fun aFavouriteIsPlacedAfterTheRowItWasDroppedUnder() {
+        val settings = LauncherSettings(favoriteResults = listOf(app, contact, file))
+
+        assertEquals(listOf(contact, file, app), settings.withFavoritePlacedAfter(app, file).favoriteResults)
+        assertEquals(listOf(file, app, contact), settings.withFavoritePlacedAfter(file, null).favoriteResults)
+        assertEquals("a row that is gone moves nothing", settings, settings.withFavoritePlacedAfter(file, "1:file:gone"))
+    }
+
+    @Test
+    fun aRemovedFavouriteGoesBackWhereItWas() {
+        val settings = LauncherSettings(favoriteResults = listOf(app, contact, file))
+        val removed = settings.withFavorite(contact, isFavorite = false, saved = null)
+
+        assertEquals(settings, removed.withFavoritePlacedAfter(contact, app))
+        assertEquals("last when the one above it left too", listOf(file, contact), removed.withFavorite(app, isFavorite = false, saved = null).withFavoritePlacedAfter(contact, app).favoriteResults)
+    }
+
+    @Test
+    fun anItemPutBackInATagKeepsItsPlaceThere() {
+        val settings = LauncherSettings(
+            tagList = listOf(TagEntry("Work")),
+            resultTags = mapOf(app to listOf("Work"), contact to listOf("Work"), file to listOf("Work", "Home")),
+        )
+
+        val restored = settings.withoutItemInTag("Work", contact).withItemTaggedAfter(TagEntry("Work"), contact, after = app, saved = null)
+        val restoredFirst = settings.withoutItemInTag("Work", app).withItemTaggedAfter(TagEntry("Work"), app, after = null, saved = null)
+        val stillTagged = settings.withoutItemInTag("Work", file).withItemTaggedAfter(TagEntry("Work"), file, after = null, saved = null)
+
+        assertEquals(listOf(app, contact, file), restored.taggedKeys("Work"))
+        assertEquals(listOf(app, contact, file), restoredFirst.taggedKeys("Work"))
+        assertEquals("another tag held its place", listOf(app, contact, file), stillTagged.taggedKeys("Work"))
+        assertEquals(setOf("Home", "Work"), stillTagged.resultTags.getValue(file).toSet())
+    }
+
+    @Test
+    fun anItemPutBackGoesLastWhenTheOneAboveItLeftToo() {
+        val settings = LauncherSettings(tagList = listOf(TagEntry("Work")), resultTags = mapOf(file to listOf("Work")))
+
+        assertEquals(listOf(file, contact), settings.withItemTaggedAfter(TagEntry("Work"), contact, after = app, saved = null).taggedKeys("Work"))
+    }
+
+    @Test
+    fun anItemPutBackHasItsSavedNameAgain() {
+        // Storing drops what no mark names, so an Undo finds the name gone.
+        val saved = SavedResult(title = "Ada")
+        val stored = LauncherSettings(tagList = listOf(TagEntry("Work")))
+
+        assertEquals(mapOf(contact to saved), stored.withItemTaggedAfter(TagEntry("Work"), contact, after = null, saved = saved).savedResults)
+        assertEquals(mapOf(contact to saved), stored.withFavoritePlacedAfter(contact, after = null, saved = saved).savedResults)
+        assertEquals("the one above it left too", mapOf(contact to saved), stored.withFavoritePlacedAfter(contact, after = app, saved = saved).savedResults)
+    }
+
+    @Test
+    fun aTagThatLeftWithItsLastItemComesBackPinnedAsItWas() {
+        val settings = LauncherSettings(resultTags = mapOf(app to listOf("Work")))
+        val tag = settings.effectiveTags().single()
+
+        val restored = settings.withoutItemInTag("Work", app).withItemTaggedAfter(tag, app, after = null, saved = null)
+
+        assertEquals(listOf(TagEntry("Work", pinned = true)), restored.effectiveTags())
+        assertEquals(listOf(app), restored.taggedKeys("Work"))
+    }
+
+    @Test
+    fun favouritesToggle() {
         val saved = SavedResult(title = "Ada")
         val settings = LauncherSettings(favoriteResults = listOf(app))
             .withFavorite(contact, isFavorite = true, saved = saved)
@@ -178,8 +242,6 @@ class TagRulesTest {
 
         assertEquals(listOf(app, contact, file), settings.favoriteResults)
         assertEquals(saved, settings.savedResults[contact])
-        assertEquals(listOf(app, file, contact), settings.withFavoriteMoved(contact, 1).favoriteResults)
-        assertEquals(listOf(contact, app, file), settings.withFavoriteMoved(contact, -5).favoriteResults)
         assertEquals(listOf(app, file), settings.withFavorite(contact, isFavorite = false, saved = null).favoriteResults)
         assertTrue(settings.isFavorite(contact))
     }

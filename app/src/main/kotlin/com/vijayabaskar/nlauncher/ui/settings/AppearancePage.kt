@@ -11,12 +11,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontFamily
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.icons.IconPack
 import com.vijayabaskar.nlauncher.theme.FontChoice
@@ -29,28 +28,29 @@ import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.theme.LauncherFonts
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.SettingRow
-import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
-import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
-import com.vijayabaskar.nlauncher.ui.components.V2DotSliderRow
 import com.vijayabaskar.nlauncher.ui.components.V2FontTile
 import com.vijayabaskar.nlauncher.ui.components.V2FontTilesRow
 import com.vijayabaskar.nlauncher.ui.components.V2SegmentedControl
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
-import java.util.Locale
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-private val TextScaleStep = 0.05f
-
-/** Legacy icon padding moves in steps of this many percent. */
-private const val LEGACY_INSET_STEP = 5
 private const val PERCENT = 100
 
-private fun Float.toWholePercent(): Float = (this * PERCENT).roundToInt() / PERCENT.toFloat()
+/** Text size and legacy icon padding move in steps of this many percent. */
+private const val PERCENT_STEP = 5
 
-/** The Appearance page: theme, accent, monochrome icons, shape, type and the rest of appearance. */
+/** The number shown for corners is the visible group corner: 24 dp at the default 16 dp base radius. */
+private const val GROUP_CORNER_RATIO = 1.5f
+
+/** The stops between the ends of a whole-number range that moves by [step]. */
+private fun stopsBetween(range: Int, step: Int = 1): Int = range / step - 1
+
+private fun Float.toPercent(): Int = (this * PERCENT).roundToInt()
+
+/** The Appearance page: theme, monochrome icons, shape, text, palettes, panel and icons. */
 @Composable
 internal fun SettingsAppearancePage(
     settings: LauncherSettings,
@@ -64,12 +64,12 @@ internal fun SettingsAppearancePage(
     modifier: Modifier = Modifier,
     initialAnchor: LauncherSettingsSection? = null,
 ) {
-    val colors = LauncherTheme.colors
     val theme = settings.theme
     val icons = settings.icons
     val resources = LocalResources.current
     val scrollState = rememberScrollState()
     var chooseShape by rememberSaveable { mutableStateOf(false) }
+    var chooseIconPack by rememberSaveable { mutableStateOf(false) }
     var targetY by remember { mutableStateOf<Int?>(null) }
     var didScroll by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(targetY) {
@@ -80,13 +80,25 @@ internal fun SettingsAppearancePage(
         }
     }
 
+    fun percentText(percent: Float) = resources.getString(R.string.settings_value_percent, percent.roundToInt())
+    fun percentSpoken(percent: Float) = resources.getString(R.string.settings_value_percent_spoken, percent.roundToInt())
+    fun dpText(dp: Float) = resources.getString(R.string.settings_value_dp, dp.roundToInt())
+    fun dpSpoken(dp: Float) = resources.getString(R.string.settings_value_dp_spoken, dp.roundToInt())
+    fun offOr(value: Float, text: (Float) -> String) =
+        if (value.roundToInt() == 0) resources.getString(R.string.settings_value_off) else text(value)
+
+    /** Marks the section a settings search opened this page at. */
+    fun Modifier.anchor(section: LauncherSettingsSection) = onPlaced { coordinates ->
+        if (initialAnchor == section) targetY = coordinates.positionInParent().y.roundToInt()
+    }
+
     SettingsScrollPage(
         title = stringResource(R.string.settings_section_appearance),
         onBack = onBack,
         modifier = modifier,
         scrollState = scrollState,
     ) {
-        SettingsSectionLabel(title = stringResource(R.string.settings_page_theme))
+        SettingsSectionLabel(title = stringResource(R.string.settings_page_theme), isFirst = true)
         val modes = listOf(ThemeMode.Light, ThemeMode.Dark, ThemeMode.System)
         V2SegmentedControl(
             options = modes.map { mode -> themeModeLabel(mode) },
@@ -96,8 +108,6 @@ internal fun SettingsAppearancePage(
         )
         SettingsCardGap()
         SettingsCard {
-            AccentRow(title = stringResource(R.string.settings_appearance_accent))
-            SettingsDivider()
             SwitchRow(
                 label = stringResource(R.string.settings_themed_icons_v2),
                 description = stringResource(R.string.settings_themed_icons_description_v2),
@@ -115,105 +125,86 @@ internal fun SettingsAppearancePage(
                 checked = icons.forceThemedIcons,
                 onCheckedChange = { checked -> onIconsChange { current -> current.copy(forceThemedIcons = checked) } },
                 leading = { SettingsRowIcon(SettingRow.ForceThemedIcons) },
-                modifier = Modifier.alpha(if (icons.themedIcons) 1f else WAITING_ALPHA),
+                waiting = !icons.themedIcons,
             )
         }
+
         SettingsSectionLabel(title = stringResource(R.string.settings_page_shape))
         SettingsCard {
-            var cornerDrag by remember(theme.cornerRadiusDp) { mutableStateOf<Float?>(null) }
-            val shownCorner = cornerDrag ?: theme.cornerRadiusDp.toFloat()
-            val maxCorner = ThemeSettings.MAX_CORNER_RADIUS_DP.toFloat()
-            // The v2 control shows the visible group corner: 24 dp at the default 16 dp base radius.
-            val cornerRatio = 1.5f
-            val shownGroupCorner = shownCorner * cornerRatio
-            // The drawn slider lights 10 of 13 dots at the default 24 dp; a square-root curve keeps
-            // the whole 0..max range while landing the default there.
-            V2DotSliderRow(
-                title = stringResource(R.string.settings_corner_radius),
-                valueLabel = resources.getString(R.string.settings_value_dp, shownGroupCorner.roundToInt()),
-                value = sqrt((shownCorner / maxCorner).coerceIn(0f, 1f)),
-                leading = { SettingsRowIcon(SettingRow.CornerRadius) },
-                onValueChange = { fraction -> cornerDrag = fraction * fraction * maxCorner },
-                onValueChangeFinished = { fraction ->
-                    val next = (fraction * fraction * maxCorner).roundToInt().coerceIn(0, ThemeSettings.MAX_CORNER_RADIUS_DP)
-                    // Here and in the sliders below, the saved value stays up until the store reports it back.
-                    cornerDrag = next.toFloat()
+            // A square-root scale: it keeps the whole 0..max range, and the default lights 10 of 13 dots.
+            fun shownCorner(root: Float) = (root * root).roundToInt() * GROUP_CORNER_RATIO
+            SliderRow(
+                label = stringResource(R.string.settings_corner_radius),
+                value = sqrt(theme.cornerRadiusDp.toFloat()),
+                valueRange = 0f..sqrt(ThemeSettings.MAX_CORNER_RADIUS_DP.toFloat()),
+                steps = 0,
+                valueText = { root -> dpText(shownCorner(root)) },
+                spokenValue = { root -> dpSpoken(shownCorner(root)) },
+                onValueChangeFinished = { root ->
+                    val next = (root * root).roundToInt().coerceIn(0, ThemeSettings.MAX_CORNER_RADIUS_DP)
                     onThemeChange { current -> current.copy(cornerRadiusDp = next) }
                 },
-                sliderDescription = stringResource(R.string.settings_corner_radius),
-                sliderStateDescription = resources.getString(R.string.settings_value_dp_spoken, shownGroupCorner.roundToInt()),
-                modifier = Modifier.fillMaxWidth(),
+                leading = { SettingsRowIcon(SettingRow.CornerRadius) },
             )
             SettingsDivider()
-            V2SettingsRow(
-                title = stringResource(R.string.settings_icon_shape),
-                subtitle = stringResource(R.string.settings_subtitle_icon_shape),
-                trailing = V2SettingsTrailing.Value,
-                value = iconShapeLabel(icons.shape),
-                leading = { SettingsRowIcon(SettingRow.IconShape) },
+            NavigationRow(
+                label = stringResource(R.string.settings_icon_shape),
+                description = iconShapeLabel(icons.shape),
                 onClick = { chooseShape = true },
+                showChevron = false,
+                leading = { SettingsRowIcon(SettingRow.IconShape) },
             )
         }
-        SettingsSectionLabel(title = stringResource(R.string.settings_page_type))
+
+        SettingsSectionLabel(
+            title = stringResource(R.string.settings_section_text),
+            modifier = Modifier.anchor(LauncherSettingsSection.Text),
+        )
         V2FontTilesRow(
-            tiles = listOf(
+            tiles = FontChoice.entries.map { font ->
                 { tileModifier ->
                     V2FontTile(
-                        name = stringResource(R.string.settings_font_space_grotesk),
-                        sample = "Aa 123",
-                        fontFamily = LauncherFonts.ui,
-                        selected = theme.font == FontChoice.System,
-                        onClick = { onThemeChange { current -> current.copy(font = FontChoice.System) } },
+                        name = fontLabel(font),
+                        sample = stringResource(R.string.settings_font_sample),
+                        fontFamily = fontSampleFamily(font),
+                        selected = theme.font == font,
+                        onClick = { onThemeChange { current -> current.copy(font = font) } },
                         modifier = tileModifier,
                     )
-                },
-                { tileModifier ->
-                    V2FontTile(
-                        name = stringResource(R.string.settings_font_geist),
-                        sample = "Aa 123",
-                        fontFamily = LauncherFonts.mono,
-                        selected = theme.font == FontChoice.Monospace,
-                        onClick = { onThemeChange { current -> current.copy(font = FontChoice.Monospace) } },
-                        modifier = tileModifier,
-                    )
-                },
-            ),
+                }
+            },
             modifier = Modifier.fillMaxWidth(),
         )
         SettingsCardGap()
         SettingsCard {
-            val range = ThemeSettings.MIN_TEXT_SCALE..ThemeSettings.MAX_TEXT_SCALE
-            var scaleDrag by remember(theme.textScale) { mutableStateOf<Float?>(null) }
-            val shownScale = scaleDrag ?: theme.textScale
-            val scaleSpan = range.endInclusive - range.start
-            V2DotSliderRow(
-                title = stringResource(R.string.settings_text_scale),
-                valueLabel = stringResource(
-                    R.string.settings_value_scale,
-                    String.format(Locale.US, "%.1f", shownScale),
-                ),
-                value = ((shownScale - range.start) / scaleSpan).coerceIn(0f, 1f),
-                leading = { SettingsRowIcon(SettingRow.TextSize) },
-                onValueChange = { fraction -> scaleDrag = range.start + fraction * scaleSpan },
-                onValueChangeFinished = { fraction ->
-                    val raw = range.start + fraction * scaleSpan
-                    val snapped = (range.start + ((raw - range.start) / TextScaleStep).roundToInt() * TextScaleStep)
-                        .coerceIn(range.start, range.endInclusive)
-                    scaleDrag = snapped
-                    onThemeChange { current -> current.copy(textScale = snapped) }
+            val minPercent = ThemeSettings.MIN_TEXT_SCALE.toPercent()
+            val maxPercent = ThemeSettings.MAX_TEXT_SCALE.toPercent()
+            SliderRow(
+                label = stringResource(R.string.settings_text_scale),
+                value = theme.textScale.toPercent().toFloat(),
+                valueRange = minPercent.toFloat()..maxPercent.toFloat(),
+                steps = stopsBetween(maxPercent - minPercent, PERCENT_STEP),
+                valueText = ::percentText,
+                spokenValue = ::percentSpoken,
+                onValueChangeFinished = { percent ->
+                    onThemeChange { current -> current.copy(textScale = percent.roundToInt() / PERCENT.toFloat()) }
                 },
-                sliderDescription = stringResource(R.string.settings_text_scale),
-                sliderStateDescription = resources.getString(
-                    R.string.settings_value_percent_spoken,
-                    (shownScale * PERCENT).roundToInt(),
-                ),
-                modifier = Modifier.fillMaxWidth(),
+                leading = { SettingsRowIcon(SettingRow.TextSize) },
+            )
+            SettingsDivider()
+            ChoiceRow(
+                label = stringResource(R.string.settings_density),
+                options = LayoutDensity.entries,
+                selected = theme.density,
+                optionLabel = { density -> densityLabel(density) },
+                onSelect = { density -> onThemeChange { current -> current.copy(density = density) } },
+                leading = { SettingsRowIcon(SettingRow.Density) },
             )
         }
-        // The rest of appearance stays reachable below the drawn page.
+
         SettingsSectionLabel(title = stringResource(R.string.settings_palettes_section))
         SettingsCard {
-            val paletteOrder = if (colors.isDark) listOf(true, false) else listOf(false, true)
+            val paletteOrder = if (LauncherTheme.colors.isDark) listOf(true, false) else listOf(false, true)
             paletteOrder.forEachIndexed { index, isDark ->
                 if (index > 0) SettingsDivider()
                 PalettePickerRow(
@@ -231,6 +222,7 @@ internal fun SettingsAppearancePage(
                 )
             }
         }
+
         SettingsSectionLabel(title = stringResource(R.string.settings_section_custom_palettes))
         SettingsCard {
             if (theme.customPalettes.isEmpty()) {
@@ -244,10 +236,11 @@ internal fun SettingsAppearancePage(
                             if (palette.isDark) R.string.settings_custom_palette_for_dark else R.string.settings_custom_palette_for_light,
                         ),
                         leading = {
+                            // Three of these and their gaps fill the icon slot exactly.
                             SwatchDots(
                                 colors = listOf(palette.colors.background, palette.colors.text, palette.colors.accent),
-                                dotSize = 6.dp,
-                                gap = 2.dp,
+                                dotSize = V2Spacing.radioDotInner,
+                                gap = (V2Spacing.pageGlyph - V2Spacing.radioDotInner * 3) / 2,
                             )
                         },
                         onClick = { onOpenPalette(palette.id) },
@@ -255,113 +248,85 @@ internal fun SettingsAppearancePage(
                     SettingsDivider()
                 }
             }
-            V2SettingsRow(
-                title = stringResource(R.string.settings_import_palette),
-                subtitle = stringResource(R.string.settings_import_palette_description),
-                trailing = V2SettingsTrailing.None,
-                leading = { SettingsRowIcon(SettingRow.ImportPalette) },
+            NavigationRow(
+                label = stringResource(R.string.settings_import_palette),
+                description = stringResource(R.string.settings_import_palette_description),
                 onClick = onImportPalette,
+                showChevron = false,
+                leading = { SettingsRowIcon(SettingRow.ImportPalette) },
             )
         }
+
         SettingsSectionLabel(
             title = stringResource(R.string.settings_section_panel),
-            modifier = Modifier.onPlaced { coordinates ->
-                    if (initialAnchor == LauncherSettingsSection.Panel) targetY = coordinates.positionInParent().y.roundToInt()
-                },
+            modifier = Modifier.anchor(LauncherSettingsSection.Panel),
         )
         SettingsCard {
-            var opacityDrag by remember(theme.backgroundOpacity) { mutableStateOf<Float?>(null) }
-            val shownOpacity = opacityDrag ?: theme.backgroundOpacity
-            V2DotSliderRow(
-                title = stringResource(R.string.settings_background_opacity),
-                subtitle = stringResource(R.string.settings_background_opacity_description),
-                valueLabel = resources.getString(R.string.settings_value_percent, (shownOpacity * PERCENT).roundToInt()),
-                value = shownOpacity.coerceIn(0f, 1f),
-                leading = { SettingsRowIcon(SettingRow.BackgroundOpacity) },
-                onValueChange = { next -> opacityDrag = next },
-                onValueChangeFinished = { fraction ->
-                    val next = fraction.toWholePercent()
-                    opacityDrag = next
-                    onThemeChange { current -> current.copy(backgroundOpacity = next) }
+            SliderRow(
+                label = stringResource(R.string.settings_background_opacity),
+                description = stringResource(R.string.settings_background_opacity_description),
+                value = theme.backgroundOpacity.toPercent().toFloat(),
+                valueRange = 0f..PERCENT.toFloat(),
+                steps = stopsBetween(PERCENT),
+                valueText = ::percentText,
+                spokenValue = ::percentSpoken,
+                onValueChangeFinished = { percent ->
+                    onThemeChange { current -> current.copy(backgroundOpacity = percent.roundToInt() / PERCENT.toFloat()) }
                 },
-                sliderDescription = stringResource(R.string.settings_background_opacity),
-                sliderStateDescription = resources.getString(
-                    R.string.settings_value_percent_spoken,
-                    (shownOpacity * PERCENT).roundToInt(),
-                ),
-                modifier = Modifier.fillMaxWidth(),
+                leading = { SettingsRowIcon(SettingRow.BackgroundOpacity) },
             )
             SettingsDivider()
             val blurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-            var blurDrag by remember(theme.wallpaperBlurDp) { mutableStateOf<Float?>(null) }
-            val shownBlur = blurDrag ?: theme.wallpaperBlurDp.toFloat()
-            val maxBlur = ThemeSettings.MAX_WALLPAPER_BLUR_DP.toFloat()
-            V2DotSliderRow(
-                title = stringResource(R.string.settings_wallpaper_blur),
-                subtitle = if (blurSupported) null else stringResource(R.string.settings_wallpaper_blur_unsupported),
-                valueLabel = if (shownBlur.roundToInt() == 0) {
-                    stringResource(R.string.settings_value_off)
-                } else {
-                    resources.getString(R.string.settings_value_dp, shownBlur.roundToInt())
+            SliderRow(
+                label = stringResource(R.string.settings_wallpaper_blur),
+                description = if (blurSupported) null else stringResource(R.string.settings_wallpaper_blur_unsupported),
+                value = theme.wallpaperBlurDp.toFloat(),
+                valueRange = 0f..ThemeSettings.MAX_WALLPAPER_BLUR_DP.toFloat(),
+                steps = stopsBetween(ThemeSettings.MAX_WALLPAPER_BLUR_DP),
+                valueText = { dp -> offOr(dp, ::dpText) },
+                spokenValue = { dp -> offOr(dp, ::dpSpoken) },
+                onValueChangeFinished = { dp ->
+                    onThemeChange { current -> current.copy(wallpaperBlurDp = dp.roundToInt()) }
                 },
-                value = (shownBlur / maxBlur).coerceIn(0f, 1f),
+                enabled = blurSupported,
                 leading = { SettingsRowIcon(SettingRow.WallpaperBlur) },
-                onValueChange = if (blurSupported) {
-                    { fraction -> blurDrag = fraction * maxBlur }
-                } else {
-                    null
-                },
-                onValueChangeFinished = if (blurSupported) {
-                    { fraction ->
-                        val next = (fraction * maxBlur).roundToInt().coerceIn(0, ThemeSettings.MAX_WALLPAPER_BLUR_DP)
-                        blurDrag = next.toFloat()
-                        onThemeChange { current -> current.copy(wallpaperBlurDp = next) }
-                    }
-                } else {
-                    null
-                },
-                sliderDescription = stringResource(R.string.settings_wallpaper_blur),
-                sliderStateDescription = resources.getString(R.string.settings_value_dp_spoken, shownBlur.roundToInt()),
-                modifier = Modifier.fillMaxWidth(),
             )
             SettingsDivider()
-            WallpaperDimRow(
-                dimPercent = theme.wallpaperDimPercent,
-                onDimChange = { next -> onThemeChange { current -> current.copy(wallpaperDimPercent = next) } },
-            )
-        }
-        SettingsSectionLabel(
-            title = stringResource(R.string.settings_section_text),
-            modifier = Modifier.onPlaced { coordinates ->
-                    if (initialAnchor == LauncherSettingsSection.Text) targetY = coordinates.positionInParent().y.roundToInt()
+            SliderRow(
+                label = stringResource(R.string.settings_wallpaper_dim),
+                description = stringResource(R.string.settings_wallpaper_dim_description),
+                value = theme.wallpaperDimPercent.toFloat(),
+                valueRange = 0f..ThemeSettings.MAX_WALLPAPER_DIM_PERCENT.toFloat(),
+                steps = stopsBetween(ThemeSettings.MAX_WALLPAPER_DIM_PERCENT),
+                valueText = { percent -> offOr(percent, ::percentText) },
+                spokenValue = { percent -> offOr(percent, ::percentSpoken) },
+                onValueChangeFinished = { percent ->
+                    onThemeChange { current -> current.copy(wallpaperDimPercent = percent.roundToInt()) }
                 },
-        )
-        SettingsCard {
-            ChoiceRow(
-                label = stringResource(R.string.settings_density),
-                options = LayoutDensity.entries,
-                selected = theme.density,
-                optionLabel = { density -> densityLabel(density) },
-                onSelect = { density -> onThemeChange { current -> current.copy(density = density) } },
-                leading = { SettingsRowIcon(SettingRow.Density) },
-            )
-            SettingsDivider()
-            ChoiceRow(
-                label = stringResource(R.string.settings_font),
-                options = FontChoice.entries,
-                selected = theme.font,
-                optionLabel = { font -> fontLabel(font) },
-                onSelect = { font -> onThemeChange { current -> current.copy(font = font) } },
-                leading = { SettingsRowIcon(SettingRow.Font) },
+                leading = { SettingsRowIcon(SettingRow.WallpaperDim) },
             )
         }
+
         SettingsSectionLabel(
             title = stringResource(R.string.settings_section_icons),
-            modifier = Modifier.onPlaced { coordinates ->
-                    if (initialAnchor == LauncherSettingsSection.Icons) targetY = coordinates.positionInParent().y.roundToInt()
-                },
+            modifier = Modifier.anchor(LauncherSettingsSection.Icons),
         )
         SettingsCard {
+            // With no pack to pick, only a pack that has since been removed is worth opening the list for.
+            val canChoosePack = iconPacks.isNotEmpty() || icons.iconPackPackage != null
+            NavigationRow(
+                label = stringResource(R.string.settings_icon_pack),
+                description = if (canChoosePack) {
+                    iconPackLabel(icons.iconPackPackage, iconPacks)
+                } else {
+                    stringResource(R.string.settings_icon_pack_empty)
+                },
+                onClick = { chooseIconPack = true },
+                showChevron = false,
+                enabled = canChoosePack,
+                leading = { SettingsRowIcon(SettingRow.IconPack) },
+            )
+            SettingsDivider()
             SwitchRow(
                 label = stringResource(R.string.settings_live_icons),
                 description = stringResource(R.string.settings_live_icons_description),
@@ -370,130 +335,85 @@ internal fun SettingsAppearancePage(
                 leading = { SettingsRowIcon(SettingRow.LiveIcons) },
             )
             SettingsDivider()
-            val maxInset = IconSettings.MAX_LEGACY_ICON_INSET
-            var insetDrag by remember(icons.legacyIconInset) { mutableStateOf<Float?>(null) }
-            val shownInset = insetDrag ?: icons.legacyIconInset.toFloat()
-            V2DotSliderRow(
-                title = stringResource(R.string.settings_legacy_icon_inset),
-                subtitle = stringResource(R.string.settings_legacy_icon_inset_description),
-                valueLabel = resources.getString(R.string.settings_value_percent, shownInset.roundToInt()),
-                value = (shownInset / maxInset).coerceIn(0f, 1f),
-                leading = { SettingsRowIcon(SettingRow.LegacyIconInset) },
-                onValueChange = { fraction -> insetDrag = fraction * maxInset },
-                onValueChangeFinished = { fraction ->
-                    val next = ((fraction * maxInset / LEGACY_INSET_STEP).roundToInt() * LEGACY_INSET_STEP).coerceIn(0, maxInset)
-                    insetDrag = next.toFloat()
-                    onIconsChange { current -> current.copy(legacyIconInset = next) }
+            SliderRow(
+                label = stringResource(R.string.settings_legacy_icon_inset),
+                description = stringResource(R.string.settings_legacy_icon_inset_description),
+                value = icons.legacyIconInset.toFloat(),
+                valueRange = 0f..IconSettings.MAX_LEGACY_ICON_INSET.toFloat(),
+                steps = stopsBetween(IconSettings.MAX_LEGACY_ICON_INSET, PERCENT_STEP),
+                valueText = ::percentText,
+                spokenValue = ::percentSpoken,
+                onValueChangeFinished = { percent ->
+                    onIconsChange { current -> current.copy(legacyIconInset = percent.roundToInt()) }
                 },
-                sliderDescription = stringResource(R.string.settings_legacy_icon_inset),
-                sliderStateDescription = resources.getString(R.string.settings_value_percent_spoken, shownInset.roundToInt()),
-                modifier = Modifier.fillMaxWidth(),
+                leading = { SettingsRowIcon(SettingRow.LegacyIconInset) },
             )
-        }
-        SettingsCardGap()
-        SettingsCard {
-            val selectedPack = icons.iconPackPackage
-            val selectedPackMissing = selectedPack != null && iconPacks.none { pack -> pack.packageName == selectedPack }
-            V2SettingsRow(
-                title = stringResource(R.string.settings_icon_pack),
-                subtitle = if (iconPacks.isEmpty()) stringResource(R.string.settings_icon_pack_empty) else null,
-                trailing = V2SettingsTrailing.None,
-                leading = { SettingsRowIcon(SettingRow.IconPack) },
-            )
-            SettingsDivider()
-            RadioGroup {
-                RadioRow(
-                    label = stringResource(R.string.settings_icon_pack_none),
-                    description = stringResource(R.string.settings_icon_pack_none_description),
-                    selected = selectedPack == null,
-                    onClick = { onIconsChange { current -> current.copy(iconPackPackage = null) } },
-                )
-                iconPacks.forEach { pack ->
-                    SettingsDivider()
-                    RadioRow(
-                        label = pack.label,
-                        selected = pack.packageName == selectedPack,
-                        onClick = { onIconsChange { current -> current.copy(iconPackPackage = pack.packageName) } },
-                    )
-                }
-                if (selectedPackMissing) {
-                    SettingsDivider()
-                    RadioRow(
-                        label = selectedPack,
-                        description = stringResource(R.string.settings_icon_pack_missing),
-                        selected = true,
-                        onClick = {},
-                    )
-                }
-            }
         }
     }
 
     if (chooseShape) {
-        IconShapeDialog(
-            selected = icons.shape,
-            onSelect = { shape ->
-                onIconsChange { current -> current.copy(shape = shape) }
-                chooseShape = false
+        SettingsPickerSheet(
+            title = stringResource(R.string.settings_icon_shape),
+            choices = IconShape.entries.map { shape ->
+                SettingsChoice(
+                    title = iconShapeLabel(shape),
+                    selected = shape == icons.shape,
+                    onPick = { onIconsChange { current -> current.copy(shape = shape) } },
+                )
             },
             onDismiss = { chooseShape = false },
         )
     }
+    if (chooseIconPack) {
+        IconPackSheet(
+            selectedPackage = icons.iconPackPackage,
+            iconPacks = iconPacks,
+            onPick = { packageName -> onIconsChange { current -> current.copy(iconPackPackage = packageName) } },
+            onDismiss = { chooseIconPack = false },
+        )
+    }
 }
 
-/** "Dim wallpaper": 0 (off) to [ThemeSettings.MAX_WALLPAPER_DIM_PERCENT], saved when the drag ends. */
+/** What the icon pack row says is in use. A pack that was uninstalled has no name left to show. */
 @Composable
-private fun WallpaperDimRow(dimPercent: Int, onDimChange: (Int) -> Unit) {
-    val resources = LocalResources.current
-    val maxDim = ThemeSettings.MAX_WALLPAPER_DIM_PERCENT.toFloat()
-    var dimDrag by remember(dimPercent) { mutableStateOf<Float?>(null) }
-    val shownDim = (dimDrag ?: dimPercent.toFloat()).roundToInt()
-    V2DotSliderRow(
-        title = stringResource(R.string.settings_wallpaper_dim),
-        subtitle = stringResource(R.string.settings_wallpaper_dim_description),
-        valueLabel = if (shownDim == 0) {
-            stringResource(R.string.settings_value_off)
-        } else {
-            resources.getString(R.string.settings_value_percent, shownDim)
-        },
-        value = (shownDim / maxDim).coerceIn(0f, 1f),
-        leading = { SettingsRowIcon(SettingRow.WallpaperDim) },
-        onValueChange = { fraction -> dimDrag = fraction * maxDim },
-        onValueChangeFinished = { fraction ->
-            val next = (fraction * maxDim).roundToInt().coerceIn(0, ThemeSettings.MAX_WALLPAPER_DIM_PERCENT)
-            dimDrag = next.toFloat()
-            onDimChange(next)
-        },
-        sliderDescription = stringResource(R.string.settings_wallpaper_dim),
-        sliderStateDescription = resources.getString(R.string.settings_value_percent_spoken, shownDim),
-        modifier = Modifier.fillMaxWidth(),
+private fun iconPackLabel(selectedPackage: String?, iconPacks: List<IconPack>): String =
+    if (selectedPackage == null) {
+        stringResource(R.string.settings_icon_pack_none)
+    } else {
+        iconPacks.firstOrNull { pack -> pack.packageName == selectedPackage }?.label
+            ?: stringResource(R.string.settings_icon_pack_missing)
+    }
+
+@Composable
+private fun IconPackSheet(
+    selectedPackage: String?,
+    iconPacks: List<IconPack>,
+    onPick: (packageName: String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val none = SettingsChoice(
+        title = stringResource(R.string.settings_icon_pack_none),
+        subtitle = stringResource(R.string.settings_icon_pack_none_description),
+        selected = selectedPackage == null,
+        onPick = { onPick(null) },
     )
-}
-
-@Composable
-private fun IconShapeDialog(selected: IconShape, onSelect: (IconShape) -> Unit, onDismiss: () -> Unit) {
-    val colors = LauncherTheme.colors
-    SettingsDialog(
-        onDismissRequest = onDismiss,
-        title = stringResource(R.string.settings_icon_shape),
-        dismissButton = {
-            V2ActionButton(
-                label = stringResource(R.string.settings_cancel),
-                onClick = onDismiss,
-                style = V2ActionStyle.Secondary,
-            )
-        },
-        text = {
-            RadioGroup {
-                IconShape.entries.forEach { shape ->
-                    RadioRow(
-                        label = iconShapeLabel(shape),
-                        selected = shape == selected,
-                        onClick = { onSelect(shape) },
-                    )
-                }
-            }
-        },
+    val installed = iconPacks.map { pack ->
+        SettingsChoice(title = pack.label, selected = pack.packageName == selectedPackage, onPick = { onPick(pack.packageName) })
+    }
+    val missing = if (selectedPackage == null || iconPacks.any { pack -> pack.packageName == selectedPackage }) {
+        null
+    } else {
+        SettingsChoice(
+            title = selectedPackage,
+            subtitle = stringResource(R.string.settings_icon_pack_missing),
+            selected = true,
+            onPick = {},
+        )
+    }
+    SettingsPickerSheet(
+        title = stringResource(R.string.settings_icon_pack),
+        choices = listOfNotNull(none, missing) + installed,
+        onDismiss = onDismiss,
     )
 }
 
@@ -523,6 +443,12 @@ internal fun fontLabel(font: FontChoice): String = stringResource(
         FontChoice.Serif -> R.string.settings_font_serif
     },
 )
+
+private fun fontSampleFamily(font: FontChoice): FontFamily = when (font) {
+    FontChoice.System -> LauncherFonts.ui
+    FontChoice.Monospace -> LauncherFonts.mono
+    FontChoice.Serif -> FontFamily.Serif
+}
 
 @Composable
 internal fun iconShapeLabel(shape: IconShape): String = stringResource(

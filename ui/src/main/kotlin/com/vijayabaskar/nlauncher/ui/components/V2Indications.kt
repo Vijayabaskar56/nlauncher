@@ -27,12 +27,14 @@ import com.vijayabaskar.nlauncher.theme.LocalLauncherTokens
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
  * The press of a row, or of anything as wide as its container: fills the control at once on press
- * or keyboard focus and fades out over [V2Motion.pressFillOutMs]. `NLauncherTheme` provides it as
- * `LocalIndication`, so a plain `clickable` already has it.
+ * or keyboard focus and fades out over [V2Motion.pressFillOutMs]; with animations off it holds that
+ * long and goes at once. `NLauncherTheme` provides it as `LocalIndication`, so a plain `clickable`
+ * already has it.
  *
  * It fills the control's bounds, so clip a free-standing row to its shape before `clickable`. The
  * default [color] is the theme's `tile2`; pass `tile3` for a row lying on `tile2`. Never pair it
@@ -68,10 +70,20 @@ private class FillIndicationNode(
                 if (nowActive == isActive) return@collect
                 isActive = nowActive
                 fadeOut?.cancel()
-                val fade = if (nowActive || animationsDisabledNow(currentValueOf(LocalContext))) null else Animatable(1f)
+                val fade = if (nowActive) null else Animatable(1f)
                 leaving = fade
                 if (fade != null) {
-                    fadeOut = launch { fade.animateTo(0f, tween(V2Motion.pressFillOutMs, easing = V2Motion.pressEasing)) }
+                    val isInstant = animationsDisabledNow(currentValueOf(LocalContext))
+                    fadeOut = launch {
+                        if (isInstant) {
+                            // In a scrolling list a quick tap presses and lets go within one frame,
+                            // so a fill that left with the finger would never be drawn.
+                            delay(V2Motion.pressFillOutMs.toLong())
+                            fade.snapTo(0f)
+                        } else {
+                            fade.animateTo(0f, tween(V2Motion.pressFillOutMs, easing = V2Motion.pressEasing))
+                        }
+                    }
                 }
                 invalidateDraw()
             }

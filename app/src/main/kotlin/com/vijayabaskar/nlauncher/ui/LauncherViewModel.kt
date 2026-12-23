@@ -830,18 +830,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /**
      * Opens [result] and remembers that the user picked it for what they typed. A command is run
      * and not remembered: it is worked out from the query, so there is nothing to rank next time.
+     * True when something opened, so the user is on the way out. [onUnavailable] tells them the app
+     * is not there; every other failure has been told by [SystemActions]. Home gives an app the
+     * [origin] its window opens from; Search leaves that to the system.
      */
-    fun launch(result: LauncherResult) = launchFrom(result, origin = null)
-
-    /** [launch], where Home gives an app the [origin] its window opens from. Search leaves that to the system. */
-    private fun launchFrom(result: LauncherResult, origin: LaunchOrigin?) {
+    fun launch(result: LauncherResult, origin: LaunchOrigin? = null, onUnavailable: () -> Unit = ::toastUnavailable): Boolean {
         val typed = query
         val launched = when (result) {
             is AppResult -> appRepository.launch(result.app, origin)
-            is ShortcutResult -> {
-                shortcutRepository.launch(result.shortcut)
-                true
-            }
+            is ShortcutResult -> shortcutRepository.launch(result.shortcut)
             is SettingResult -> when (val target = result.setting.target) {
                 is SettingTarget.System -> settingsCatalog.open(target)
                 is SettingTarget.Launcher -> {
@@ -849,27 +846,31 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     true
                 }
             }
-            is CommandResult -> {
-                run(result.command)
-                return
-            }
+            is CommandResult -> return run(result.command)
             // The Search screen asks for access itself (rememberAccessRequester); there is nothing to open.
-            is AccessResult -> return
+            is AccessResult -> return false
             is ProviderResult -> {
                 // When nothing opened it, SystemActions has already told the user why.
-                if (!systemActions.open(result) || !result.remembersPick) return
+                if (!systemActions.open(result)) return false
+                if (!result.remembersPick) return true
                 true
             }
         }
         if (!launched) {
-            Toast.makeText(getApplication<Application>(), R.string.action_app_unavailable, Toast.LENGTH_SHORT).show()
-            return
+            onUnavailable()
+            return false
         }
         viewModelScope.launch {
             if (settings.value?.learnFromUsage != false) {
                 usageRepository.update { history -> history.recordingLaunch(result.id, typed, System.currentTimeMillis()) }
             }
         }
+        return true
+    }
+
+    /** For a launch from Home or a gesture, where no page is there to show a message on. */
+    private fun toastUnavailable() {
+        Toast.makeText(getApplication<Application>(), R.string.action_app_unavailable, Toast.LENGTH_SHORT).show()
     }
 
     /** Deletes every recorded launch and pick, leaving settings and backups as they are. */
@@ -877,19 +878,22 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch { usageRepository.update { UsageHistory() } }
     }
 
-    private fun run(command: Command) {
-        when (command) {
-            is Calculation -> systemActions.copy(command.answer)
-            is Conversion -> systemActions.copy(command.answer)
-            is CurrencyConversion -> systemActions.copy(command.answer)
-            is WebSearch -> systemActions.openLink(command.url)
-            is OpenLink -> systemActions.openLink(command.url)
+    /** Whether [command] opened something; copying an answer leaves the user where they are. */
+    private fun run(command: Command): Boolean {
+        val answer = when (command) {
+            is Calculation -> command.answer
+            is Conversion -> command.answer
+            is CurrencyConversion -> command.answer
+            is WebSearch -> return systemActions.openLink(command.url)
+            is OpenLink -> return systemActions.openLink(command.url)
         }
+        systemActions.copy(answer)
+        return false
     }
 
     /** Launches a home tile's app out of [origin] and remembers the pick, as a search row does. */
     fun launchApp(app: InstalledApp, origin: LaunchOrigin? = null) {
-        launchFrom(AppResult(app), origin)
+        launch(AppResult(app), origin)
     }
 
     /** Launches one of an app's shortcuts from its long-press menu. */
@@ -958,9 +962,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             }
             else -> null
         }
-        if (launched == null) {
-            Toast.makeText(getApplication<Application>(), R.string.action_app_unavailable, Toast.LENGTH_SHORT).show()
-        }
+        if (launched == null) toastUnavailable()
     }
 
     fun openSettings(section: LauncherSettingsSection? = null) {

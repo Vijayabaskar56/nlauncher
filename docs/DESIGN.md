@@ -21,6 +21,8 @@ plainly, briefly and by one shared rule. Nothing moves to decorate.
 - Every target is at least 48 dp, even when the visible pill is 36.
 - Disabled: `enabled = false` on the component. Glyph, title and control go to `V2Spacing.disabledAlpha` 0.38.
   A line that explains why stays at full `text2`.
+- Waiting: `waiting = true` looks the same but still works, for a choice that counts once another setting is on
+  or access is given. Disable only what cannot be chosen at all.
 
 ### Haptics
 
@@ -91,7 +93,7 @@ None on taps, launches, chips, play or page swipes.
 | Add to a list or Home | 0.95 to 1 and fade, 160 ms |
 | Remove | fade 140 ms, to 0.65 on Home and 0.95 in lists; neighbours close the gap on `itemPlacementSpring` at once |
 | Swap a glyph | old out 80 ms, new in 120 ms from 0.9 |
-| Lift and settle | from the item's own place and size to 1.06; back to its real place on `dragSettleSpring` |
+| Lift and settle | from the item's own place and size, 8 dp longer and at most 1.06; back to its real place on `dragSettleSpring` |
 
 **Signature moments**, and nothing else in this class:
 
