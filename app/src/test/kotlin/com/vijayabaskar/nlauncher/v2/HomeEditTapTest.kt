@@ -115,7 +115,7 @@ class HomeEditTapTest {
         showEditableHome()
 
         // Page tiles come before the dock's in the tree; the first badge belongs to Work at (0, 2).
-        rule.onAllNodesWithContentDescription("Remove")[0].performClick()
+        rule.onAllNodesWithContentDescription("Remove ", substring = true)[0].performClick()
         rule.waitForIdle()
 
         assertNotNull("the badge tap wrote nothing", latest)

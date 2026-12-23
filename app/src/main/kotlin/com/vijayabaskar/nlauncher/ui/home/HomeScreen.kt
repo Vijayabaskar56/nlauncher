@@ -37,6 +37,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -119,6 +120,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.layout.layout
@@ -721,7 +723,8 @@ fun HomeScreen(
         return HomeTileActions(
             onRemove = { removeKey(key) },
             onAppInfo = if (appKey != null) ({ performBarAction(key, DragBarAction.AppInfo) }) else null,
-            onUninstall = if (appKey != null) ({ performBarAction(key, DragBarAction.Uninstall) }) else null,
+            onUninstall = appKey?.let { tileKey -> apps?.get(tileKey.appId) }?.takeIf { app -> uninstallActionFor(app) != null }
+                ?.let { app -> { onUninstall(app) } },
             onMoveToDock = if (canDock) {
                 {
                     onHomeChange { current ->
@@ -770,7 +773,7 @@ fun HomeScreen(
         return HomeTileActions(
             onRemove = { removeFromFolder(folderId, appId) },
             onAppInfo = { apps?.get(appId)?.let(onAppInfo) },
-            onUninstall = { apps?.get(appId)?.let(onUninstall) },
+            onUninstall = apps?.get(appId)?.takeIf { app -> uninstallActionFor(app) != null }?.let { app -> { onUninstall(app) } },
             onMoveToDock = if (canDock) {
                 {
                     onHomeChange { current ->
@@ -799,11 +802,13 @@ fun HomeScreen(
     }
 
     /** What dropping [held] on [target] would do to the Home that shows now. */
+    fun isDrawn(tile: HomeTile): Boolean = homeTileView(tile, apps, hiddenApps, homeShortcuts.byId) != null
+
     fun judgeDrop(held: DragReplica, target: DropTarget): DropOutcome {
         // The page under an open card is not a drop surface: the card must have closed after the
         // dwell outside it before a member can land on the grid or the dock.
         val cardOpen = held.fromFolderId != null && currentOpenFolderId.value != null && !folderHiddenForDrag
-        return if (cardOpen) DropOutcome.PutBack else dropOutcome(home, held.key, held.fromFolderId, target)
+        return if (cardOpen) DropOutcome.PutBack else dropOutcome(home, held.key, held.fromFolderId, target, ::isDrawn)
     }
     dragState.judge = ::judgeDrop
 
@@ -823,7 +828,7 @@ fun HomeScreen(
         if (joins is HomeItemKey.App) {
             itemMotions.expect(HomeItemKey.Folder(newFolderId), fromScale = NewFolderScale)
         }
-        onHomeChange { current -> homeAfterDrop(current, dropped.key, dropped.fromFolderId, target, newFolderId) }
+        onHomeChange { current -> homeAfterDrop(current, dropped.key, dropped.fromFolderId, target, newFolderId, ::isDrawn) }
     }
 
     fun performDropBarAction(dropped: DragReplica, action: DragBarAction) {
@@ -920,6 +925,8 @@ fun HomeScreen(
                 },
             )
         } else {
+            val before = latestHome
+            val landed: suspend () -> Unit = { snapshotFlow { latestHome }.first { now -> now != before } }
             dragState.finishDrop { dropped, target ->
                 val landedOnPending = hadPendingPage && target is DropTarget.Cell && target.page == pending
                 val outcome = judgeDrop(dropped, target)
@@ -940,15 +947,15 @@ fun HomeScreen(
                                 (HomeMetrics.topBand + V2Spacing.touchTarget / 2).toPx()
                             },
                         )
-                        dragState.beginVanish(center, scope, animationsDisabled)
+                        dragState.beginVanish(center, scope, animationsDisabled, landed = landed)
                     }
                     outcome is DropOutcome.Accepted -> {
                         haptics.performV2Haptic(V2HapticType.Drop)
                         targetCenter(target, dropped.spanX, dropped.spanY)?.let { center ->
                             if (outcome.joins != null) {
-                                dragState.beginVanish(center, scope, animationsDisabled, intoBar = false)
+                                dragState.beginVanish(center, scope, animationsDisabled, intoBar = false, landed = landed)
                             } else {
-                                dragState.beginSettle(center, scope, animationsDisabled, onPage = target is DropTarget.Cell)
+                                dragState.beginSettle(center, scope, animationsDisabled, onPage = target is DropTarget.Cell, landed = landed)
                             }
                         }
                     }
@@ -1039,12 +1046,16 @@ fun HomeScreen(
         widgetMenuVisible || overflowOpen
     // The Home button runs its gesture only when Home rests on page 0 with nothing open. Read here,
     // in the composition the press arrives in, before the reset that came with it clears menus.
-    val homeAtRest = !editing && !menuVisible && !tileMenuVisible && !widgetMenuVisible && !overflowOpen && !overlayOpen &&
-        !resizing && !dragState.isHeld && pagerState.currentPage == 0 && !pagerState.isScrollInProgress
-    val homeIsFree = rememberUpdatedState(homeAtRest && !homeCovered)
+    val nothingOpen = !editing && !menuVisible && !tileMenuVisible && !widgetMenuVisible && !overflowOpen && !overlayOpen &&
+        !resizing && !dragState.isHeld
+    val homeIsFree = rememberUpdatedState(nothingOpen && !homeCovered)
+    // The pager is only read where it is asked, never by this composition: every swipe would redo it.
+    fun restsOnFirstPage(): Boolean = pagerState.currentPage == 0 && !pagerState.isScrollInProgress
     // One lambda for good: a new one in its static local would recompose every page.
-    val clockMotionAllowed = remember { { homeIsFree.value } }
-    val atRestWhenPressed = remember(homeButtonPresses) { homeAtRest }
+    val clockMotionAllowed = remember(pagerState) { { homeIsFree.value && restsOnFirstPage() } }
+    val atRestWhenPressed = remember(homeButtonPresses) {
+        nothingOpen && Snapshot.withoutReadObservation { restsOnFirstPage() }
+    }
     val handledHomeButton = remember { intArrayOf(homeButtonPresses) }
     LaunchedEffect(homeButtonPresses) {
         if (handledHomeButton[0] == homeButtonPresses) return@LaunchedEffect
@@ -1215,6 +1226,7 @@ fun HomeScreen(
                             LocalClockMotionAllowed provides clockMotionAllowed,
                         ) {
                             HomePage(
+                                widgetLabel = ::widgetLabel,
                                 page = page,
                                 home = home,
                                 metrics = metrics,
@@ -1500,6 +1512,7 @@ fun HomeScreen(
                             itemMotions = itemMotions,
                             onCardBounds = { bounds -> folderBounds.value = bounds },
                             memberActionsFor = { _, key -> actionsForFolderMember(renderedFolder.id, key) },
+                            closing = openFolderId == null,
                             motionProgress = { folderMotion.fraction },
                             originBounds = HomeItemKey.Folder(renderedFolder.id).let { key -> openedFrom[key] ?: tileBounds[key] },
                             backEnabled = backEnabled,
@@ -1605,11 +1618,13 @@ fun HomeScreen(
                     stringResource(R.string.home_removed, pending.label)
                 }
                 val notice = shownNotices.current
-                if (notice != null) {
-                    LaunchedEffect(notice) {
-                        delay(HomeNoticeMs)
-                        shownNotices.expire(notice)
-                    }
+                val noticeShows = notice != null && pendingUndo == null && !dragState.isDragging
+                val noticeMs by rememberUpdatedState(v2MessageWindowMs(hasAction = false))
+                // Its time starts once it can be read, not while Undo or a drag has the pill.
+                LaunchedEffect(notice, noticeShows) {
+                    if (notice == null || !noticeShows) return@LaunchedEffect
+                    delay(noticeMs)
+                    shownNotices.expire(notice)
                 }
                 // One slot: Undo, which can still be acted on, wins over a notice.
                 HomeMessagePill(

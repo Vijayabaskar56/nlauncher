@@ -122,17 +122,18 @@ private const val EditFrameAlpha = 0.28f
 
 /**
  * A glass remove badge: a white 24 dp circle with a black minus glyph, attached to a tile's shape.
- * It answers touches over [hitSize], at most [RemoveBadgeMaxHit]: a larger area would reach the
+ * TalkBack names it after [itemLabel], since every item shows one. It answers touches over [hitSize], at most [RemoveBadgeMaxHit]: a larger area would reach the
  * item's own centre (see [removeBadgePlacement]).
  */
 @Composable
 internal fun V2RemoveBadge(
+    itemLabel: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     hitSize: Dp = RemoveBadgeMaxHit,
 ) {
     val colors = LauncherTheme.colors
-    val removeLabel = stringResource(R.string.home_remove_tile)
+    val removeLabel = stringResource(R.string.home_remove_item, itemLabel)
     Box(
         modifier = modifier
             .size(hitSize)

@@ -74,6 +74,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 
 /**
@@ -122,6 +123,9 @@ internal data class DragReplica(
  * geometry is plain data, written when views are positioned and in the same window coordinates as
  * [position].
  */
+/** The longest a dropped copy waits for its move to be stored. */
+private const val LandingWaitMs = 500L
+
 @Stable
 internal class HomeDragState {
     // Home is not mutated until a drop commits, so a cancel only has to restore the UI to idle;
@@ -313,7 +317,8 @@ internal class HomeDragState {
     fun finishDrop(onDrop: (DragReplica, DropTarget) -> Unit) {
         lifecycle.onDrop(dragPointer) {
             val dropped = replica
-            val target = targetUnder(position)
+            // Let go while a page is still coming in, it goes back: nothing there was offered yet.
+            val target = targetUnder(position).takeIf { it is DropTarget.Bar || !pageMoving } ?: DropTarget.None
             clearDragFields()
             if (dropped != null) onDrop(dropped, target)
             if (!settling && !vanishing) replica = null
@@ -356,22 +361,30 @@ internal class HomeDragState {
      * Springs the item's centre from where it was let go to [target], in window coordinates, and its
      * size to the page's when it lands [onPage], else to full size. It runs a share of the way rather
      * than the distance, so an item let go right on its place still comes down instead of cutting.
+     * A drop that moved it passes [landed], which returns once Home shows the item in its new place.
      */
-    fun beginSettle(target: Offset, scope: CoroutineScope, animationsDisabled: Boolean = false, onPage: Boolean = true) {
+    fun beginSettle(
+        target: Offset,
+        scope: CoroutineScope,
+        animationsDisabled: Boolean = false,
+        onPage: Boolean = true,
+        landed: (suspend () -> Unit)? = null,
+    ) {
         if (replica == null || isDragging) return
         cancelSettle()
         cancelVanish()
         overPage = onPage
-        if (animationsDisabled) {
+        if (animationsDisabled && landed == null) {
             replica = null
             return
         }
-        val holder = Animatable(0f)
+        val holder = Animatable(if (animationsDisabled) 1f else 0f)
         settleFrom = position
         settleTarget = target + grab * surfaceScaleTarget
         settleHolder = holder
         settleJob = scope.launch {
             holder.animateTo(1f, V2Motion.dragSettleSpring)
+            awaitLanding(landed)
             if (settleHolder === holder) replica = null
         }
     }
@@ -384,22 +397,23 @@ internal class HomeDragState {
 
     /**
      * Shrinks and fades the item into [target], in window coordinates: the drag bar's Remove when
-     * [intoBar], else a folder, which takes it in on the settle spring.
+     * [intoBar], else a folder, which takes it in on the settle spring. See [beginSettle] for [landed].
      */
     fun beginVanish(
         target: Offset,
         scope: CoroutineScope,
         animationsDisabled: Boolean = false,
         intoBar: Boolean = true,
+        landed: (suspend () -> Unit)? = null,
     ) {
         if (replica == null || isDragging) return
         cancelSettle()
         cancelVanish()
-        if (animationsDisabled) {
+        if (animationsDisabled && landed == null) {
             replica = null
             return
         }
-        val holder = Animatable(0f)
+        val holder = Animatable(if (animationsDisabled) 1f else 0f)
         vanishTarget = target
         vanishIntoBar = intoBar
         vanishHolder = holder
@@ -412,8 +426,17 @@ internal class HomeDragState {
                     V2Motion.dragSettleSpring
                 },
             )
+            awaitLanding(landed)
             if (vanishHolder === holder) replica = null
         }
+    }
+
+    /**
+     * Home draws a moved item at its old place until the move is stored, and the copy hides it there.
+     * With animations off, or a slow write, the copy would otherwise go first and show it twice.
+     */
+    private suspend fun awaitLanding(landed: (suspend () -> Unit)?) {
+        if (landed != null) withTimeoutOrNull(LandingWaitMs) { landed() }
     }
 
     private fun cancelSettle() {

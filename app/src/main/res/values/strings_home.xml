@@ -30,7 +30,8 @@
         <item quantity="one">%1$d APP</item>
         <item quantity="other">%1$d APPS</item>
     </plurals>
-    <string name="home_remove_tile">Remove</string>
+    <!-- A remove badge in edit mode, read by TalkBack: %1$s is the app, folder or widget. -->
+    <string name="home_remove_item">Remove %1$s</string>
     <string name="home_add_to_home">Add to Home</string>
     <string name="home_folder_default">Folder</string>
     <string name="home_folder_rename">Rename folder</string>
@@ -39,6 +40,12 @@
     <string name="home_widget_placeholder">Widget</string>
     <string name="home_widget_resize">Resize</string>
     <string name="home_widget_resize_done">Done</string>
+    <!-- Resizing a widget with TalkBack: its size in cells, and the actions that change it by one. -->
+    <string name="home_widget_size">%1$d by %2$d</string>
+    <string name="home_widget_wider">Wider</string>
+    <string name="home_widget_narrower">Narrower</string>
+    <string name="home_widget_taller">Taller</string>
+    <string name="home_widget_shorter">Shorter</string>
     <!-- Page indicator: %1$d is the current page and %2$d the number of pages. -->
     <string name="home_page_of">Page %1$d of %2$d</string>
 

@@ -1,5 +1,15 @@
 package com.vijayabaskar.nlauncher.ui.home
 
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.foundation.focusable
+import com.vijayabaskar.nlauncher.ui.components.V2FocusRing
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import android.graphics.Outline
@@ -369,7 +379,12 @@ private fun WidgetSelectLayer(label: String, onSelect: () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .clickable(interactionSource = null, indication = null, role = Role.Button, onClick = onSelect)
+            .clickable(
+                interactionSource = null,
+                indication = V2FocusRing(LauncherTheme.shapes.widget),
+                role = Role.Button,
+                onClick = onSelect,
+            )
             .semantics { contentDescription = label },
     )
 }
@@ -484,6 +499,27 @@ internal fun WidgetResizeOverlay(
         }
     }
 
+    /** One step of [deltaX] or [deltaY] cells, for TalkBack's actions and the arrow keys. */
+    fun step(deltaX: Int, deltaY: Int): Boolean {
+        val spanX = ResizeRules.spanFor(widget.spanX, deltaX.toFloat(), minSpanX, maxSpanX, columns - widget.x)
+        val spanY = ResizeRules.spanFor(widget.spanY, deltaY.toFloat(), minSpanY, maxSpanY, rows - widget.y)
+        if (spanX == widget.spanX && spanY == widget.spanY || !onResize(spanX, spanY)) {
+            haptics.performV2Haptic(V2HapticType.Reject)
+            return false
+        }
+        previewSpanX = spanX
+        previewSpanY = spanY
+        haptics.performV2Haptic(V2HapticType.Tick)
+        return true
+    }
+    val resizeLabel = stringResource(R.string.home_widget_resize)
+    val sizeLabel = stringResource(R.string.home_widget_size, widget.spanX, widget.spanY)
+    val doneLabel = stringResource(R.string.home_widget_resize_done)
+    val wider = stringResource(R.string.home_widget_wider)
+    val narrower = stringResource(R.string.home_widget_narrower)
+    val taller = stringResource(R.string.home_widget_taller)
+    val shorter = stringResource(R.string.home_widget_shorter)
+
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -497,12 +533,14 @@ internal fun WidgetResizeOverlay(
                     interactionSource = null,
                     indication = null,
                     enabled = visible,
+                    onClickLabel = doneLabel,
                     onLongClick = done,
                     onClick = done,
-                ),
+                )
+                .semantics { contentDescription = doneLabel },
         )
         V2ActionButton(
-            label = stringResource(R.string.home_widget_resize_done),
+            label = doneLabel,
             onClick = { if (visible) done() },
             modifier = Modifier.layout { measurable, constraints ->
                 val pill = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
@@ -536,7 +574,33 @@ internal fun WidgetResizeOverlay(
                     )
                     layout(outline.width, outline.height) { outline.place(0, 0) }
                 }
-                .testTag("home_resize_outline"),
+                .testTag("home_resize_outline")
+                .onKeyEvent { event ->
+                    val (deltaX, deltaY) = when (event.key) {
+                        Key.DirectionRight if canResizeX -> 1 to 0
+                        Key.DirectionLeft if canResizeX -> -1 to 0
+                        Key.DirectionDown if canResizeY -> 0 to 1
+                        Key.DirectionUp if canResizeY -> 0 to -1
+                        else -> return@onKeyEvent false
+                    }
+                    if (event.type == KeyEventType.KeyDown) step(deltaX, deltaY)
+                    true
+                }
+                .focusable()
+                .semantics {
+                    contentDescription = resizeLabel
+                    stateDescription = sizeLabel
+                    customActions = buildList {
+                        if (canResizeX) {
+                            add(CustomAccessibilityAction(wider) { step(1, 0) })
+                            add(CustomAccessibilityAction(narrower) { step(-1, 0) })
+                        }
+                        if (canResizeY) {
+                            add(CustomAccessibilityAction(taller) { step(0, 1) })
+                            add(CustomAccessibilityAction(shorter) { step(0, -1) })
+                        }
+                    }
+                },
         ) {
             // A child of its own, under the handles: as this box's border it would be drawn over them.
             Box(Modifier.matchParentSize().border(HomeMetrics.selectedStroke, LauncherTheme.homeInk.ink, LauncherTheme.shapes.widget))

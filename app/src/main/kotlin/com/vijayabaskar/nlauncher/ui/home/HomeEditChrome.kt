@@ -1,5 +1,7 @@
 package com.vijayabaskar.nlauncher.ui.home
 
+import com.vijayabaskar.nlauncher.ui.components.v2PressScale
+import com.vijayabaskar.nlauncher.ui.components.V2FocusRing
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +15,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -142,8 +143,13 @@ internal fun HomeEditDock(
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = V2Spacing.touchTarget)
-                        .clip(LauncherTheme.shapes.chip)
-                        .clickable(role = Role.Button, onClick = { onAction(index) })
+                        .v2PressScale()
+                        .clickable(
+                            interactionSource = null,
+                            indication = V2FocusRing(LauncherTheme.shapes.chip),
+                            role = Role.Button,
+                            onClick = { onAction(index) },
+                        )
                         .padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(V2Spacing.editBarIconGap, Alignment.CenterVertically),

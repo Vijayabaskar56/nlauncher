@@ -482,6 +482,6 @@ fun openHomeMenu(rule: ComposeContentTestRule, point: Offset = Offset(206f, 600f
 /** Enters edit mode and removes the Chrome tile with its badge, so the Undo pill shows. */
 fun removeTileForUndo(rule: ComposeContentTestRule) {
     enterEditMode(rule)
-    rule.onAllNodesWithContentDescription("Remove")[1].performClick()
+    rule.onAllNodesWithContentDescription("Remove ", substring = true)[1].performClick()
     rule.waitForIdle()
 }

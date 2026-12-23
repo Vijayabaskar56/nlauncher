@@ -130,7 +130,7 @@ private fun DragStatesPreview() = ChromePreviewFrame(ThemeMode.Dark) {
                 icon = { tint -> V2Icon(V2Glyphs.Globe, 24.dp, tint) },
             )
             val badge = tileRemoveBadge(isCircle = true, shapeSize = 60.dp)
-            V2RemoveBadge(onClick = {}, hitSize = badge.hitSize, modifier = Modifier.offset(x = badge.offset, y = badge.offset))
+            V2RemoveBadge(itemLabel = "Chrome", onClick = {}, hitSize = badge.hitSize, modifier = Modifier.offset(x = badge.offset, y = badge.offset))
         }
     }
     Box(modifier = Modifier.align(Alignment.BottomEnd).padding(24.dp).size(176.dp, 120.dp)) {
@@ -142,7 +142,7 @@ private fun DragStatesPreview() = ChromePreviewFrame(ThemeMode.Dark) {
         )
         EditWidgetFrame(Modifier.fillMaxSize())
         val widgetBadge = widgetRemoveBadge(width = 176.dp, height = 120.dp)
-        V2RemoveBadge(onClick = {}, hitSize = widgetBadge.hitSize, modifier = Modifier.offset(x = widgetBadge.offset, y = widgetBadge.offset))
+        V2RemoveBadge(itemLabel = "Chrome", onClick = {}, hitSize = widgetBadge.hitSize, modifier = Modifier.offset(x = widgetBadge.offset, y = widgetBadge.offset))
     }
 }
 

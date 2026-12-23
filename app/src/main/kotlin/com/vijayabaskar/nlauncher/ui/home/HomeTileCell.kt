@@ -406,7 +406,7 @@ internal fun HomeTileCell(
                     // offset follows the layout direction, so this mirrors itself in RTL.
                     .offset(x = badge.offset, y = badge.offset),
             ) {
-                V2RemoveBadge(onClick = { onRemove?.invoke() }, hitSize = badge.hitSize)
+                V2RemoveBadge(itemLabel = label, onClick = { onRemove?.invoke() }, hitSize = badge.hitSize)
             }
         }
     }

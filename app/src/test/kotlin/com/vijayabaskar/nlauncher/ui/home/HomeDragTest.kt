@@ -133,6 +133,10 @@ class HomeDragTest {
     private var launchedFrom: Rect? = null
     private val uninstalled = mutableListOf<String>()
     private var chromeOnHome by mutableStateOf(chrome)
+
+    /** While true a change waits in [unstored], as it does while the settings file is written. */
+    private var storeIsSlow = false
+    private val unstored = mutableListOf<(HomeSettings) -> HomeSettings>()
     private val landing = WidgetLanding()
 
     /** Every widget id given back to the system, and whether Home still kept the widget then. */
@@ -221,7 +225,7 @@ class HomeDragTest {
                             onOpenSearch = {},
                             onHomeChange = { transform ->
                                 changes++
-                                home = transform(home)
+                                if (storeIsSlow) unstored += transform else home = transform(home)
                             },
                             onAppInfo = {},
                             onUninstall = { app -> uninstalled += app.label },
@@ -627,7 +631,10 @@ class HomeDragTest {
         assertEquals(1, ticks())
         release()
         frame()
-        assertEquals("no settle", null, replica())
+        val landed = replica()
+        repeat(2) { frame() }
+        assertEquals("gone as soon as the move is stored", null, replica())
+        landed?.let { copy -> assertSamePlace("and it never travelled", copy, boundsOf("Chrome"), tolerance = 6f) }
     }
 
     /** The composables of Home that ran, not skipped, during [block]. */
@@ -856,6 +863,50 @@ class HomeDragTest {
         rule.onNodeWithContentDescription("Page 2 of 2").assertExists()
         assertEquals(before + 1, count(HapticFeedbackType.GestureThresholdActivate))
         release()
+    }
+
+    @Test
+    fun lettingGoWhileThePageTurnsPutsTheItemBack() {
+        val before = homeWithEverything().copy(pageCount = 2)
+        showHome(before)
+        press(boundsOf("Chrome").center)
+        firstLiftedFrame()
+        moveTo(Offset(320f, 400f))
+        moveTo(Offset(408f, 400f))
+        repeat(40) {
+            if (count(HapticFeedbackType.GestureThresholdActivate) == 0) {
+                ShadowSystemClock.advanceBy(Duration.ofMillis(50))
+                step(16)
+            }
+        }
+        assertEquals("the page is on its way", 1, count(HapticFeedbackType.GestureThresholdActivate))
+        release()
+        step(2000)
+        assertEquals("nothing on the coming page was offered", before, home)
+        assertEquals(0, changes)
+        assertEquals(null, replica())
+        assertOnPage(1, of = 2)
+    }
+
+    @Test
+    fun withAnimationsOffADroppedAppNeverShowsAtItsOldPlaceAgain() {
+        turnAnimationsOff()
+        showHome()
+        val rest = boundsOf("Chrome")
+        press(rest.center)
+        firstLiftedFrame()
+        moveTo(nextCell)
+        step(100)
+        storeIsSlow = true
+        release()
+        repeat(4) { frame() }
+        assertEquals("the change is on its way", 1, unstored.size)
+        val waiting = checkNotNull(replica()) { "the copy went before the move was stored" }
+        assertTrue("it already lies in the new place", waiting.center.x > rest.center.x + rest.width / 2f)
+        home = unstored.single()(home)
+        repeat(3) { frame() }
+        assertEquals(null, replica())
+        assertSamePlace("the tile took over", waiting, boundsOf("Chrome"), tolerance = 6f)
     }
 
     /** Opens [name]'s popup with a still long press and picks [action], leaving the removal at its first frame. */
@@ -1158,7 +1209,7 @@ class HomeDragTest {
         tap(nextCell)
         step(1500)
 
-        val badges = rule.onAllNodesWithContentDescription("Remove")
+        val badges = rule.onAllNodesWithContentDescription("Remove ", substring = true)
         val nearest = badges.fetchSemanticsNodes().withIndex()
             .minBy { (_, badge) -> (badge.boundsInRoot.center - maps.topLeft).getDistance() }.index
         badges[nearest].performClick()
@@ -1254,6 +1305,45 @@ class HomeDragTest {
         rule.onNodeWithText("Done").performClick()
         step(600)
         assertEquals("Work", home.tiles.orEmpty().firstNotNullOf { placed -> placed.folder }.title)
+    }
+
+    @Test
+    fun aTypedFolderNameIsKeptHoweverTheFolderCloses() {
+        showHome()
+        tap(boundsOf("Tools").center)
+        step(600)
+        rule.onNodeWithText("Tools").performClick()
+        step(600)
+        rule.onNodeWithContentDescription("Rename folder").performTextReplacement("Work")
+        frame()
+        tap(Offset(200f, 60f))
+        step(1000)
+        assertTrue("closed by the tap outside", !cardShown())
+        assertEquals("Work", home.tiles.orEmpty().firstNotNullOf { placed -> placed.folder }.title)
+        assertEquals("written once", 1, changes)
+    }
+
+    @Test
+    fun aWidgetIsResizedWithoutDragging() {
+        showHome()
+        startResize()
+        fun act(name: String) {
+            val actions = rule.onNodeWithTag("home_resize_outline").fetchSemanticsNode().config[SemanticsActions.CustomActions]
+            actions.single { action -> action.label == name }.action()
+            step(600)
+        }
+        act("Wider")
+        assertEquals(3 to 2, widget().spanX to widget().spanY)
+        act("Shorter")
+        assertEquals(3 to 1, widget().spanX to widget().spanY)
+        rule.onNodeWithTag("home_resize_outline").performSemanticsAction(SemanticsActions.RequestFocus)
+        rule.onNodeWithTag("home_resize_outline").performKeyInput { pressKey(Key.DirectionLeft) }
+        step(600)
+        assertEquals("the arrow keys step it too", 2 to 1, widget().spanX to widget().spanY)
+        haptics.clear()
+        act("Shorter")
+        assertEquals("one row is the least", 2 to 1, widget().spanX to widget().spanY)
+        assertEquals(1, count(HapticFeedbackType.Reject))
     }
 
     private fun startResize() {

@@ -92,6 +92,30 @@ class DropOutcomeTest {
     }
 
     @Test
+    fun `a tile that is not drawn makes way and joins nothing`() {
+        val noB = { tile: HomeTile -> tile.appId != "b" && tile.appId != shortcut && tile.appId != "d1" }
+        fun after(key: HomeItemKey, target: DropTarget, from: String? = null) =
+            homeAfterDrop(home, key, from, target, newFolderId = "new", drawn = noB)
+        fun HomeSettings.at(id: String) = tiles.orEmpty().single { tile -> tile.appId == id }
+
+        assertEquals(DropOutcome.Accepted(joins = null), dropOutcome(home, app("a"), null, cell(1, 1), noB))
+        val onApp = after(app("a"), cell(1, 1))
+        assertEquals(1 to 1, onApp.at("a").x to onApp.at("a").y)
+        assertEquals("the hidden app takes the first free cell", 0 to 1, onApp.at("b").x to onApp.at("b").y)
+        assertTrue(HomeGrid.keepsEveryItem(home, onApp))
+
+        val member = after(app("m1"), cell(3, 1), from = "f")
+        assertEquals("a lost shortcut makes way too", 3 to 1, member.at("m1").x to member.at("m1").y)
+        assertTrue(HomeGrid.keepsEveryItem(home, member))
+
+        val docked = after(app("a"), DropTarget.Dock(0))
+        assertEquals(0, docked.at("a").x)
+        assertEquals("it stays on the dock while there is room", HomeTile.DOCK_PAGE to 1, docked.at("d1").page to docked.at("d1").x)
+
+        assertEquals("a drawn app still refuses a widget", DropOutcome.Refused, dropOutcome(home, HomeItemKey.Widget(7), null, cell(0, 1), noB))
+    }
+
+    @Test
     fun `an item over its own place is only put back`() {
         assertEquals(DropOutcome.PutBack, outcome(app("a"), cell(0, 1)))
         assertEquals(DropOutcome.PutBack, outcome(app("d1"), DropTarget.Dock(0)))

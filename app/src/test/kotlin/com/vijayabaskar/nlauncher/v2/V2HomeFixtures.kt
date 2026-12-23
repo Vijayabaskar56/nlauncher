@@ -288,8 +288,7 @@ fun V2HomeEditFixture() {
         At(24.dp, 262.dp) {
             Box {
                 FolderTileGlass()
-                V2RemoveBadge(
-                    onClick = {},
+                V2RemoveBadge(itemLabel = "Item", onClick = {},
                     modifier = Modifier.align(Alignment.TopStart).offset(x = sampleRemoveBadgeOffset(6.dp), y = sampleRemoveBadgeOffset(6.dp)),
                 )
             }
@@ -298,8 +297,7 @@ fun V2HomeEditFixture() {
             Box {
                 V2FocusTile(title = "Focus", time = "25:00", caption = "Session 2 of 4")
                 V2SelectedTileFrame(Modifier.size(176.dp))
-                V2RemoveBadge(
-                    onClick = {},
+                V2RemoveBadge(itemLabel = "Item", onClick = {},
                     modifier = Modifier.align(Alignment.TopStart).offset(x = sampleRemoveBadgeOffset(6.dp), y = sampleRemoveBadgeOffset(6.dp)),
                 )
                 V2ResizeHandle(
@@ -310,8 +308,7 @@ fun V2HomeEditFixture() {
         At(24.dp, 450.dp) {
             Box {
                 V2BatteryPill(percent = 85, filled = 17, count = 20)
-                V2RemoveBadge(
-                    onClick = {},
+                V2RemoveBadge(itemLabel = "Item", onClick = {},
                     modifier = Modifier.align(Alignment.TopStart).offset(x = sampleRemoveBadgeOffset(6.dp), y = sampleRemoveBadgeOffset(6.dp)),
                 )
             }
@@ -326,8 +323,7 @@ fun V2HomeEditFixture() {
                         V2Icon(V2Glyphs.Gallery, 27.dp, LauncherTheme.colors.text)
                     }
                 }
-                V2RemoveBadge(
-                    onClick = {},
+                V2RemoveBadge(itemLabel = "Item", onClick = {},
                     modifier = Modifier.align(Alignment.TopStart).offset(x = sampleRemoveBadgeOffset(6.dp), y = sampleRemoveBadgeOffset(6.dp)),
                 )
             }
@@ -342,8 +338,7 @@ fun V2HomeEditFixture() {
                         V2Icon(V2Glyphs.Flashlight, 27.dp, LauncherTheme.colors.text)
                     }
                 }
-                V2RemoveBadge(
-                    onClick = {},
+                V2RemoveBadge(itemLabel = "Item", onClick = {},
                     modifier = Modifier.align(Alignment.TopStart).offset(x = sampleRemoveBadgeOffset(6.dp), y = sampleRemoveBadgeOffset(6.dp)),
                 )
             }

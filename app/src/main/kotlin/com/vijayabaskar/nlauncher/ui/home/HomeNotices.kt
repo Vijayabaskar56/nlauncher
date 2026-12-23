@@ -5,9 +5,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-/** How long a notice stays on Home: a short read, shorter than the Undo window. */
-internal const val HomeNoticeMs = 2_500L
-
 /** One message for Home's pill. Each [show] makes a new one, so the same text twice restarts its time. */
 class HomeNotice internal constructor(val text: String)
 

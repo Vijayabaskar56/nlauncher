@@ -37,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -95,6 +96,7 @@ private const val FOLDER_COLUMNS = 4
  *
  * With [onDismiss], a close button sits in the header and a pull down started anywhere on the
  * card (its grid hands over once scrolled to the top) follows the finger and closes the folder.
+ * A name being typed is kept however the card goes away, as soon as it is [closing].
  */
 @Composable
 internal fun FolderCard(
@@ -118,6 +120,7 @@ internal fun FolderCard(
     memberActionsFor: (HomeTile, HomeItemKey) -> HomeTileActions = { _, _ -> HomeTileActions() },
     modifier: Modifier = Modifier,
     onOpenFrom: (HomeItemKey, Rect) -> Unit = { _, _ -> },
+    closing: Boolean = false,
     motionProgress: () -> Float = { 1f },
     originBounds: Rect? = null,
     backEnabled: Boolean = true,
@@ -147,8 +150,15 @@ internal fun FolderCard(
 
     BackHandler(enabled = backEnabled && isEditing) { commitRename() }
 
+    val keepName by rememberUpdatedState(::commitRename)
+    LaunchedEffect(closing) {
+        if (closing) keepName()
+    }
     DisposableEffect(folder.id) {
-        onDispose { onCardBounds(null) }
+        onDispose {
+            keepName()
+            onCardBounds(null)
+        }
     }
 
     LaunchedEffect(isEditing) {

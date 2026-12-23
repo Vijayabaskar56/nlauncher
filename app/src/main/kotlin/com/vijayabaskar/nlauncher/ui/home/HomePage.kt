@@ -93,6 +93,7 @@ internal fun HomePage(
     onTileBounds: (HomeItemKey, Rect) -> Unit = { _, _ -> },
     onOpenFrom: (HomeItemKey, Rect) -> Unit = { _, _ -> },
     itemMotions: HomeItemMotions? = null,
+    widgetLabel: (appWidgetId: Int) -> String = { "" },
 ) {
     val columns = home.layout.columns
     val rows = home.layout.rows
@@ -284,7 +285,11 @@ internal fun HomePage(
                                 .align(Alignment.TopStart)
                                 .offset(x = badge.offset, y = badge.offset),
                         ) {
-                            V2RemoveBadge(onClick = { onRemoveTile(widgetKey) }, hitSize = badge.hitSize)
+                            V2RemoveBadge(
+                                itemLabel = remember(widget.appWidgetId) { widgetLabel(widget.appWidgetId) },
+                                onClick = { onRemoveTile(widgetKey) },
+                                hitSize = badge.hitSize,
+                            )
                         }
                     }
                 },

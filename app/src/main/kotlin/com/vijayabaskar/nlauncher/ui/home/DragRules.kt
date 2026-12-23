@@ -177,21 +177,31 @@ internal sealed interface DropOutcome {
     data class Accepted(val joins: HomeItemKey? = null) : DropOutcome
 }
 
-/** What a drop of [key], or of a member of folder [fromFolderId], on [target] would do to [home]. */
-internal fun dropOutcome(home: HomeSettings, key: HomeItemKey, fromFolderId: String?, target: DropTarget): DropOutcome {
-    val under = (target as? DropTarget.Cell)?.let(home::tileKeyAt)
+/**
+ * What a drop of [key], or of a member of folder [fromFolderId], on [target] would do to [home]. A
+ * tile that is not [drawn], such as a hidden app's, leaves its cell looking empty, so it takes a drop
+ * like an empty one.
+ */
+internal fun dropOutcome(
+    home: HomeSettings,
+    key: HomeItemKey,
+    fromFolderId: String?,
+    target: DropTarget,
+    drawn: (HomeTile) -> Boolean = { true },
+): DropOutcome {
+    val under = (target as? DropTarget.Cell)?.let { cell -> home.tileAt(cell) }?.takeIf(drawn)?.let(::tileKey)
     val ownPlace = if (fromFolderId != null) under == HomeItemKey.Folder(fromFolderId) else isDropOnSource(home, key, target)
     return when {
         ownPlace -> DropOutcome.PutBack
-        homeAfterDrop(home, key, fromFolderId, target) == home -> DropOutcome.Refused
+        homeAfterDrop(home, key, fromFolderId, target, drawn = drawn) == home -> DropOutcome.Refused
         else -> DropOutcome.Accepted(joins = under)
     }
 }
 
 /**
  * [home] after dropping [key] on [target]: on a tile it makes a folder named [newFolderId] or joins
- * one, on a free cell or dock slot it moves there. Anything else, and any result that would lose an
- * item, returns [home] itself.
+ * one, on a free cell or dock slot it moves there. A tile that is not [drawn] makes way and takes the
+ * nearest free cell instead. Anything else, and any result that would lose an item, returns [home] itself.
  */
 internal fun homeAfterDrop(
     home: HomeSettings,
@@ -199,8 +209,15 @@ internal fun homeAfterDrop(
     fromFolderId: String?,
     target: DropTarget,
     newFolderId: String = UUID.randomUUID().toString(),
+    drawn: (HomeTile) -> Boolean = { true },
 ): HomeSettings {
-    val under = (target as? DropTarget.Cell)?.let(home::tileKeyAt)
+    val aside = home.tilesUnder(key, target).filterNot(drawn)
+    if (aside.isNotEmpty()) {
+        val cleared = home.copy(tiles = home.tiles.orEmpty() - aside.toSet())
+        val moved = homeAfterDrop(cleared, key, fromFolderId, target, newFolderId)
+        return if (moved == cleared) home else HomeGrid.guardedDrop(home, aside.fold(moved, HomeGrid::restoringTile))
+    }
+    val under = (target as? DropTarget.Cell)?.let { cell -> home.tileAt(cell) }?.let(::tileKey)
     val after = when {
         fromFolderId != null -> (key as? HomeItemKey.App)?.let { member ->
             dropFromFolder(home, fromFolderId, member.appId, target, under, newFolderId)
@@ -215,9 +232,21 @@ internal fun homeAfterDrop(
     return HomeGrid.guardedDrop(home, after)
 }
 
-private fun HomeSettings.tileKeyAt(cell: DropTarget.Cell): HomeItemKey? = tiles.orEmpty()
+private fun HomeSettings.tileAt(cell: DropTarget.Cell): HomeTile? = tiles.orEmpty()
     .firstOrNull { tile -> tile.page == cell.page && tile.x == cell.x && tile.y == cell.y }
-    ?.let(::tileKey)
+
+/** The tiles, other than [key]'s own, in the cells or dock slot [key] would cover on [target]. */
+private fun HomeSettings.tilesUnder(key: HomeItemKey, target: DropTarget): List<HomeTile> {
+    val widget = (key as? HomeItemKey.Widget)?.let { held -> widgets.firstOrNull { it.appWidgetId == held.appWidgetId } }
+    val (page, x, y) = when (target) {
+        is DropTarget.Cell -> Triple(target.page, target.x, target.y)
+        is DropTarget.Dock -> Triple(HomeTile.DOCK_PAGE, target.slot, 0)
+        else -> return emptyList()
+    }
+    val columns = x until x + (widget?.spanX ?: 1)
+    val rows = y until y + (widget?.spanY ?: 1)
+    return tiles.orEmpty().filter { tile -> tile.page == page && tile.x in columns && tile.y in rows && tileKey(tile) != key }
+}
 
 /** A page flip asked for by dwelling in an edge band. */
 internal enum class EdgeFlip { Previous, Next }
