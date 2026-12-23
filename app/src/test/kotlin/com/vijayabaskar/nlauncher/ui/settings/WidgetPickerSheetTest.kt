@@ -61,8 +61,7 @@ class WidgetPickerSheetTest {
         val music = rule.onNodeWithContentDescription("Music, ", substring = true)
         rule.mainClock.autoAdvance = false
         music.performClick()
-        rule.mainClock.advanceTimeByFrame()
-        assertEquals("the sheet is still leaving", emptyList<String>(), calls)
+        assertEquals("before another frame", listOf("dismissed", "music on 0"), calls)
         music.performClick()
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()

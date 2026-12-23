@@ -112,7 +112,7 @@ private val IconRefSaver = Saver<IconRef?, String>(
  * Lets the user rename [app] and pick a replacement icon from an installed pack. [app] must carry
  * the app's own label, not the overridden one, so the sheet can tell a rename from no change.
  * Save reports the normalised override through [onSave], null when nothing differs from the app;
- * Reset reports null. Either way the sheet then hides and calls [onDismiss].
+ * Reset reports null. Either way [onDismiss] runs first, on the same tap.
  */
 @Composable
 fun AppCustomizeSheet(
@@ -135,13 +135,6 @@ fun AppCustomizeSheet(
     val title = stringResource(R.string.customize_title)
     var name by rememberSaveable(app.id) { mutableStateOf(override?.label ?: app.label) }
     var chosenIcon by rememberSaveable(app.id, stateSaver = IconRefSaver) { mutableStateOf(override?.icon) }
-
-    // Saved on the tap, so nothing that ends the sheet early can lose it.
-    fun finish(result: AppOverride?) {
-        if (sheetState.isClosing) return
-        onSave(result)
-        sheetState.requestClose()
-    }
 
     V2BottomSheet(
         onDismiss = onDismiss,
@@ -209,12 +202,12 @@ fun AppCustomizeSheet(
         ) {
             V2ActionButton(
                 label = stringResource(R.string.customize_reset),
-                onClick = { finish(null) },
+                onClick = { sheetState.closeThen { onSave(null) } },
                 style = V2ActionStyle.Secondary,
             )
             V2ActionButton(
                 label = stringResource(R.string.customize_save),
-                onClick = { finish(normalizedOverride(app.label, name, chosenIcon)) },
+                onClick = { sheetState.closeThen { onSave(normalizedOverride(app.label, name, chosenIcon)) } },
             )
         }
     }
@@ -244,27 +237,21 @@ private fun IconPicker(
     var selectedPackage by rememberSaveable { mutableStateOf(initialPack.packageName) }
     var filter by rememberSaveable { mutableStateOf("") }
 
+    val gridIconPx = with(LocalDensity.current) { GridIconSize.roundToPx() }
     // Null while the pack is being read, so a slow pack shows a loading line, not "no matches".
     val allIcons by produceState<List<IconRef>?>(initialValue = null, selectedPackage) {
         value = null
-        value = packIcons(selectedPackage)
-    }
-    val gridIconPx = with(LocalDensity.current) { GridIconSize.roundToPx() }
-    val shownIcons by produceState<List<IconRef>?>(initialValue = null, allIcons, filter) {
-        val icons = allIcons
-        if (icons == null) {
-            value = null
-            return@produceState
-        }
-        // A pack can hold more than ten thousand drawables; filtering them stays off the main thread.
-        val matching = withContext(Dispatchers.Default) { filterPackIcons(icons, filter) }
-        // The grid appears with its first screen drawn, unless that takes longer than a glance.
+        val icons = packIcons(selectedPackage)
+        // A pack appears with its first screen drawn, unless that takes longer than a glance.
+        val firstScreen = matchingIcons(icons, filter).take(FIRST_SCREEN_CELLS)
         withTimeoutOrNull(FIRST_SCREEN_WAIT_MS) {
-            coroutineScope {
-                matching.take(FIRST_SCREEN_CELLS).forEach { icon -> launch { loadPackIcon(icon, gridIconPx) } }
-            }
+            coroutineScope { firstScreen.forEach { icon -> launch { loadPackIcon(icon, gridIconPx) } } }
         }
-        value = matching
+        value = icons
+    }
+    // What is typed never waits for icons: a match shows its own as it loads.
+    val shownIcons by produceState<List<IconRef>?>(initialValue = null, allIcons, filter) {
+        value = allIcons?.let { icons -> matchingIcons(icons, filter) }
     }
 
     PackChips(
@@ -315,6 +302,10 @@ private fun IconPicker(
         }
     }
 }
+
+/** A pack can hold more than ten thousand drawables, so filtering them stays off the main thread. */
+private suspend fun matchingIcons(icons: List<IconRef>, filter: String): List<IconRef> =
+    withContext(Dispatchers.Default) { filterPackIcons(icons, filter) }
 
 @OptIn(ExperimentalFoundationApi::class) // The grid's cache window.
 @Composable
@@ -458,7 +449,7 @@ private fun IconCell(
                     .graphicsLayer {
                         val shown = selection.value
                         alpha = shown
-                        val scale = V2Motion.glyphSwapScale + (1f - V2Motion.glyphSwapScale) * shown
+                        val scale = V2Motion.startScale + (1f - V2Motion.startScale) * shown
                         scaleX = scale
                         scaleY = scale
                     }

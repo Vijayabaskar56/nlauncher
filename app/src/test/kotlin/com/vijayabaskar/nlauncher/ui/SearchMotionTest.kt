@@ -461,7 +461,7 @@ class SearchMotionTest {
     }
 
     @Test
-    fun sheetSpringsOpenFadesTheScrimAndClosesFaster() {
+    fun sheetSpringsOpenAndClosedWithItsScrim() {
         rule.mainClock.autoAdvance = false
         var dismissed = false
         lateinit var state: V2SheetState
@@ -477,7 +477,7 @@ class SearchMotionTest {
         rule.mainClock.advanceTimeBy(80)
         val opening = state.visibleFraction
         assertTrue("sheet springs up from below, was $opening", opening > 0f && opening < 1f)
-        assertTrue("scrim fades in, was ${state.scrimFraction}", state.scrimFraction > 0f)
+        assertEquals("the scrim comes in with it", opening, state.scrimFraction, 0.001f)
         rule.mainClock.advanceTimeBy(900)
         assertEquals(1f, state.visibleFraction, 0.001f)
         assertEquals(1f, state.scrimFraction, 0.001f)
@@ -487,8 +487,7 @@ class SearchMotionTest {
         rule.mainClock.advanceTimeBy(100)
         assertFalse(dismissed)
         assertTrue("sheet is still leaving mid-close, was ${state.visibleFraction}", state.visibleFraction > 0f && state.visibleFraction < 1f)
-        val scrimAt100 = state.scrimFraction
-        assertTrue("scrim fades out faster than the sheet, was $scrimAt100", scrimAt100 < 0.2f)
+        assertEquals("the scrim leaves with it", state.visibleFraction, state.scrimFraction, 0.001f)
         rule.mainClock.advanceTimeBy(260)
         assertTrue(dismissed)
         assertEquals(0f, state.visibleFraction, 0.001f)

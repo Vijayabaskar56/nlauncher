@@ -1,11 +1,12 @@
 package com.vijayabaskar.nlauncher.ui.components
 
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,8 +37,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -48,168 +52,164 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogWindowProvider
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2BackdropCover
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.glass
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * The close of a sheet or dialog: plays the exit once, tells the owner it has closed, then runs the
- * action that asked for the close. Closing again while the exit plays does nothing, so two quick
- * taps run one action. A surface taken out of composition part way through its exit still runs the
- * action, since the user has already made the choice.
+ * The two ways a sheet or dialog closes. A dismissal (Back, the scrim, a pull, Cancel) plays the
+ * exit and then tells the owner. An answer (a pick, Confirm, Save) tells the owner and acts in one
+ * call, with no exit. The first of them wins: a closing surface hears nothing more, so two quick
+ * taps act once, even when the second lands after the owner has hidden it.
  */
 @Stable
 internal class V2SurfaceExit {
     private var playExit: (() -> Unit)? = null
-    private var pendingAction: (() -> Unit)? = null
+    private var leaveAtOnce: (() -> Unit)? = null
 
-    /** Whether the exit has started; false again when the surface is next shown. */
+    /** Whether the surface has begun to close; false again only when it is next shown. */
     var closing by mutableStateOf(false)
         private set
 
-    fun attach(playExit: () -> Unit) {
+    fun attach(playExit: () -> Unit, leaveAtOnce: () -> Unit) {
         closing = false
         this.playExit = playExit
+        this.leaveAtOnce = leaveAtOnce
     }
 
     fun detach() {
         playExit = null
-        takeAction()?.invoke()
+        leaveAtOnce = null
     }
 
-    fun close(action: (() -> Unit)? = null) {
-        val play = playExit
-        if (play == null) {
-            // Nothing on screen to animate away.
-            action?.invoke()
-            return
-        }
+    fun dismiss() {
+        val play = playExit ?: return
         if (closing) return
         closing = true
-        pendingAction = action
         play()
     }
 
-    /** The exit has played. The owner hides the surface first, so [close]'s action may open the next one. */
-    fun finish(onDismiss: () -> Unit) {
-        val action = takeAction()
-        onDismiss()
-        action?.invoke()
+    fun answer(action: () -> Unit) {
+        if (closing) return
+        closing = true
+        // The owner hides the surface first, so the action may open the next one.
+        leaveAtOnce?.invoke()
+        action()
     }
-
-    private fun takeAction(): (() -> Unit)? = pendingAction.also { pendingAction = null }
 }
 
 /**
- * State for [V2BottomSheet]: a no-bounce spring rise from the bottom edge, a stiffer close, and a
- * scrim that fades in and out on its own clock. Every animated value is read only in
- * graphics/layout lambdas; a drag or a close during the open continues from the current position.
- * A settle spring is cancelled by the next drag or exit so it can never fight the finger.
+ * State for [V2BottomSheet]: one no-bounce spring up from the bottom edge and back down, with the
+ * scrim on the same fraction. Every animated value is read only in graphics/layout lambdas; a drag or
+ * a close during the open continues from the current position.
  */
 @Stable
 class V2SheetState {
-    // Bounded at closed: an exit that carries a fling ends as the panel reaches the edge, instead of
-    // swinging past it while the scrim's owner waits.
-    internal val visible = Animatable(0f).apply { updateBounds(lowerBound = 0f) }
-    internal val scrim = Animatable(0f)
+    internal var visible by mutableStateOf(hiddenSheet())
+        private set
     internal val pull = V2PullDismissState()
     internal val exit = V2SurfaceExit()
 
     /** Current open fraction (0 hidden, 1 fully shown); for tests and layout offsets. */
     val visibleFraction: Float get() = visible.value
 
-    /** Current scrim opacity fraction; for tests and draw lambdas. */
-    val scrimFraction: Float get() = scrim.value
+    /** Current scrim opacity fraction: it follows the panel, and the finger pulling it. */
+    val scrimFraction: Float get() = visible.value * (1f - pull.fraction)
 
     /** Current extra downward drag offset in pixels; for layout offsets and tests. */
     val dragPx: Float get() = pull.offsetPx
 
-    /** Whether the exit has started. What acts on the tap itself, not through [closeThen], asks first. */
-    val isClosing: Boolean get() = exit.closing
-
     /** Requests the sheet to play its exit and then call the sheet's dismiss callback. */
     fun requestClose() {
-        exit.close()
+        exit.dismiss()
     }
 
     /**
-     * Closes the sheet the way Back does, then runs [action]: for a pick, a confirm or a button that
-     * leads somewhere else. The dismiss callback runs first, so [action] may show the next surface,
-     * with a state of its own. [action] runs once, even if the sheet leaves composition before its exit
-     * ends; at once if the sheet is not showing; and not at all if it is already closing.
+     * Answers the sheet, for a pick, a save or a button that leads somewhere else: calls the dismiss
+     * callback and then [action], both now and with no exit. [action] may show the next surface, with
+     * a state of its own. A sheet that is already closing ignores it.
      */
     fun closeThen(action: () -> Unit) {
-        exit.close(action)
+        exit.answer(action)
     }
 
-    /** Cancels any in-flight drag-settle spring so a new drag or exit owns the drag offset. */
-    fun cancelSettle() {
-        pull.cancelSettle()
-    }
-
-    internal suspend fun animateIn(disabled: Boolean) {
-        if (disabled) {
-            visible.snapTo(1f)
-            scrim.snapTo(1f)
-            return
-        }
-        coroutineScope {
-            launch {
-                scrim.animateTo(1f, tween(V2Motion.scrimEnterMs, easing = V2Motion.surfaceEasing))
-            }
-            launch { visible.animateTo(1f, V2Motion.sheetEnterSpring) }
-        }
-    }
-
-    internal suspend fun animateOut(disabled: Boolean) {
-        cancelSettle()
-        if (disabled) {
-            visible.snapTo(0f)
-            scrim.snapTo(0f)
-            pull.reset()
-            return
-        }
-        coroutineScope {
-            launch {
-                scrim.animateTo(0f, tween(V2Motion.scrimExitMs, easing = V2Motion.surfaceEasing))
-            }
-            // A pulled-down offset stays during the exit so the panel continues downward from
-            // the finger, and at its speed, instead of rising or stalling before it leaves.
-            launch {
-                val downwardPx = pull.releaseVelocityPx.coerceAtLeast(0f)
-                val perSecond = if (pull.extentPx > 0f) downwardPx / pull.extentPx else 0f
-                // On top of the panel's own speed, so a close part way through the open turns it around.
-                visible.animateTo(0f, V2Motion.sheetExitSpring, initialVelocity = visible.velocity - perSecond)
-            }
-        }
+    /** Back to hidden once the sheet is gone, however far it had come in: an answer plays no exit. */
+    internal fun reset() {
+        visible = hiddenSheet()
         pull.reset()
     }
 
-    /**
-     * Springs the panel back to rest after a below-threshold let-go. Cancelled by the next drag,
-     * scrim tap, Back or close. Snaps immediately when animations are disabled.
-     */
-    fun settleDrag(scope: CoroutineScope, disabled: Boolean) {
-        pull.settle(scope, disabled)
+    internal suspend fun animateIn(disabled: Boolean) {
+        if (disabled) visible.snapTo(1f) else visible.animateTo(1f, V2Motion.settle())
+    }
+
+    internal suspend fun animateOut(disabled: Boolean) {
+        pull.cancelSettle()
+        if (disabled) {
+            visible.snapTo(0f)
+        } else {
+            // A pulled-down offset stays during the exit so the panel continues downward from
+            // the finger, and at its speed, instead of rising or stalling before it leaves.
+            val downwardPx = pull.releaseVelocityPx.coerceAtLeast(0f)
+            val perSecond = if (pull.extentPx > 0f) downwardPx / pull.extentPx else 0f
+            // On top of the panel's own speed, so a close part way through the open turns it around.
+            visible.animateTo(0f, V2Motion.settle(), initialVelocity = visible.velocity - perSecond)
+        }
+        pull.reset()
     }
 }
 
+/**
+ * Bounded at closed: an exit that carries a fling ends as the panel reaches the edge, instead of
+ * swinging past it while the sheet's owner waits.
+ */
+private fun hiddenSheet() = Animatable(0f).apply { updateBounds(lowerBound = 0f) }
+
 @Composable
 fun rememberV2SheetState(): V2SheetState = remember { V2SheetState() }
+
+/**
+ * Leaves what is under it in view but out of reach once [leaving], so a touch there goes to the page
+ * behind. Compose finds what a touch hits by where things are laid out, so this lays the panel out far
+ * below the screen and draws it back in its place. Goes before the panel's own graphics layer.
+ */
+private fun Modifier.outOfReach(leaving: Boolean): Modifier {
+    val away = if (leaving) OutOfReachPx else 0
+    return this
+        .offset { IntOffset(0, away) }
+        .drawWithContent { translate(top = -away.toFloat()) { this@drawWithContent.drawContent() } }
+}
+
+/** Taller than any screen. */
+private const val OutOfReachPx = 20_000
+
+/**
+ * Lets touches past the window a sheet or dialog has to itself, as in Settings, once it is [leaving].
+ * That window covers the page and would hold every touch, whatever is under it. It keeps the focus,
+ * so Back still comes to it.
+ */
+@Composable
+private fun OwnWindowOutOfReach(leaving: Boolean) {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
+    SideEffect {
+        val untouchable = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        window.setFlags(if (leaving) untouchable else 0, untouchable)
+    }
+}
 
 /**
  * The launcher's modal bottom sheet: a scrim that fades with the drag, an opaque panel with
  * rounded top corners drawn edge to edge under the navigation bar, rising on a no-bounce spring.
  * A downward pull started anywhere on the panel follows the finger and closes on distance or a
  * fling; a scrolling list inside hands over once it is at its top. Back and a scrim tap close it
- * too, and the surface behind blurs while it is open (see [V2BackdropCover]). [onDismiss] runs
- * once the exit has finished (immediately when animations are disabled).
+ * too, and the surface behind blurs while it is open (see [V2BackdropCover]). [onDismiss] must hide
+ * the sheet; it runs once the exit has finished, or at once for an answer ([V2SheetState.closeThen]).
+ * While it leaves, Back and every touch go to the page behind.
  */
 @Composable
 fun V2BottomSheet(
@@ -230,16 +230,28 @@ fun V2BottomSheet(
     val focusRequester = remember { FocusRequester() }
 
     DisposableEffect(state) {
-        state.exit.attach {
-            // Drop focus/IME before the panel moves so the keyboard does not resize it mid-exit.
+        // Drop focus/IME before the panel moves so the keyboard does not resize it mid-exit.
+        val lowerKeyboard = {
             focusManager.clearFocus()
             keyboard?.hide()
-            scope.launch {
-                state.animateOut(currentDisabled)
-                state.exit.finish(currentOnDismiss)
-            }
         }
-        onDispose { state.exit.detach() }
+        state.exit.attach(
+            playExit = {
+                lowerKeyboard()
+                scope.launch {
+                    state.animateOut(currentDisabled)
+                    currentOnDismiss()
+                }
+            },
+            leaveAtOnce = {
+                lowerKeyboard()
+                currentOnDismiss()
+            },
+        )
+        onDispose {
+            state.exit.detach()
+            state.reset()
+        }
     }
 
     // After the effect above, which clears the last showing's exit from a state that is shown again.
@@ -252,9 +264,11 @@ fun V2BottomSheet(
         runCatching { focusRequester.requestFocus() }
     }
 
-    // Once it is leaving, Back belongs to the page behind it.
-    BackHandler(enabled = !state.exit.closing) { state.requestClose() }
-    V2BackdropCover { state.scrim.value * (1f - state.pull.fraction) }
+    // Once it is leaving, Back and touches belong to the page behind it.
+    val leaving = state.exit.closing
+    BackHandler(enabled = !leaving) { state.requestClose() }
+    OwnWindowOutOfReach(leaving)
+    V2BackdropCover { state.scrimFraction }
 
     val density = LocalDensity.current
     val windowHeight = LocalWindowInfo.current.containerSize.height
@@ -262,8 +276,8 @@ fun V2BottomSheet(
 
     Box(modifier = modifier.fillMaxSize()) {
         V2Scrim(
-            onDismiss = { state.requestClose() },
-            alpha = { state.scrim.value * (1f - state.pull.fraction) },
+            onDismiss = if (leaving) null else state::requestClose,
+            alpha = { state.scrimFraction },
         )
         // The panel reaches the bottom edge: the navigation bar inset is padding inside it, so no
         // strip of scrim shows below a square edge. Above the keyboard the IME inset already
@@ -272,6 +286,7 @@ fun V2BottomSheet(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
+                .outOfReach(leaving)
                 .imePadding(),
         ) {
             Box(
@@ -297,7 +312,7 @@ fun V2BottomSheet(
                     .v2PullToDismiss(
                         state = state.pull,
                         onDismiss = { state.requestClose() },
-                        enabled = !state.exit.closing,
+                        enabled = !leaving,
                     ),
             ) {
                 Column(modifier = Modifier.fillMaxWidth().navigationBarsPadding()) {
@@ -326,70 +341,42 @@ fun V2SheetHandle(modifier: Modifier = Modifier) {
 }
 
 /**
- * State for [V2Dialog]: scales and fades in from [V2Motion.menuInitialScale] over
- * [V2Motion.menuEnterMs] and leaves faster in [V2Motion.menuExitMs]; the scrim fades on its own
- * clock. Values are read only in graphics layers so the animation never recomposes.
+ * State for [V2Dialog]: it and its scrim fade in on [V2Motion.enter] as it grows from
+ * [V2Motion.startScale], and leave on [V2Motion.fast]. Read only in graphics layers, so the animation
+ * never recomposes.
  */
 @Stable
 class V2DialogState {
-    internal val scaleProgress = Animatable(0f)
-    internal val scrim = Animatable(0f)
+    private var progress by mutableStateOf(Animatable(0f))
     internal val exit = V2SurfaceExit()
 
-    /** Current enter fraction (0 hidden, 1 shown); for tests and draw lambdas. */
-    val progressFraction: Float get() = scaleProgress.value
-
-    /** Current scrim opacity fraction; for tests and draw lambdas. */
-    val scrimFraction: Float get() = scrim.value
+    /** Current enter fraction (0 hidden, 1 shown), which is also the scrim's; for tests and draw lambdas. */
+    val progressFraction: Float get() = progress.value
 
     /** Current panel scale; read only in a graphics layer or tests. */
-    val scale: Float get() = V2Motion.menuInitialScale + (1f - V2Motion.menuInitialScale) * scaleProgress.value
+    val scale: Float get() = V2Motion.startScale + (1f - V2Motion.startScale) * progress.value
 
     /** Requests the dialog to play its exit and then call its dismiss callback. */
     fun requestClose() {
-        exit.close()
+        exit.dismiss()
     }
 
-    /**
-     * Closes the dialog the way Back does, then runs [action]: for a pick, a confirm or a button that
-     * leads somewhere else. The dismiss callback runs first, so [action] may show the next surface,
-     * with a state of its own. [action] runs once, even if the dialog leaves composition before its exit
-     * ends; at once if the dialog is not showing; and not at all if it is already closing.
-     */
+    /** Answers the dialog, as [V2SheetState.closeThen] does a sheet: dismisses it, then runs [action], both now. */
     fun closeThen(action: () -> Unit) {
-        exit.close(action)
+        exit.answer(action)
+    }
+
+    /** Back to hidden once the dialog is gone, however far it had come in: an answer plays no exit. */
+    internal fun reset() {
+        progress = Animatable(0f)
     }
 
     internal suspend fun animateIn(disabled: Boolean) {
-        if (disabled) {
-            scaleProgress.snapTo(1f)
-            scrim.snapTo(1f)
-            return
-        }
-        coroutineScope {
-            launch {
-                scrim.animateTo(1f, tween(V2Motion.scrimEnterMs, easing = V2Motion.surfaceEasing))
-            }
-            launch {
-                scaleProgress.animateTo(1f, tween(V2Motion.menuEnterMs, easing = V2Motion.menuEasing))
-            }
-        }
+        if (disabled) progress.snapTo(1f) else progress.animateTo(1f, V2Motion.enter())
     }
 
     internal suspend fun animateOut(disabled: Boolean) {
-        if (disabled) {
-            scaleProgress.snapTo(0f)
-            scrim.snapTo(0f)
-            return
-        }
-        coroutineScope {
-            launch {
-                scrim.animateTo(0f, tween(V2Motion.scrimExitMs, easing = V2Motion.surfaceEasing))
-            }
-            launch {
-                scaleProgress.animateTo(0f, tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing))
-            }
-        }
+        if (disabled) progress.snapTo(0f) else progress.animateTo(0f, V2Motion.fast())
     }
 }
 
@@ -397,12 +384,11 @@ class V2DialogState {
 fun rememberV2DialogState(): V2DialogState = remember { V2DialogState() }
 
 /**
- * The shared v2 dialog: a scrim, and an opaque hairlined panel that scales in from 0.95 and
- * fades, leaving faster ([V2Motion.menuExitMs] against [V2Motion.menuEnterMs]). The panel caps its
- * height to the space on screen and scrolls, so long messages and buttons stay reachable in
- * landscape and at large font scales. Back, a tap on the scrim and [V2DialogState.requestClose]
- * all close it; [onDismiss] runs after the exit, and [V2DialogState.closeThen] runs an action
- * after that.
+ * The shared v2 dialog: a scrim, and an opaque hairlined panel that moves as [V2DialogState] says and
+ * takes no touch while it leaves, like [V2BottomSheet]. The panel caps its height to the space on
+ * screen and scrolls, so long messages and buttons stay reachable in landscape and at large font
+ * scales. Back, a tap on the scrim and [V2DialogState.requestClose] dismiss it. [onDismiss] must hide
+ * it; it runs once the exit has finished, or at once for an answer ([V2DialogState.closeThen]).
  */
 @Composable
 fun V2Dialog(
@@ -420,13 +406,19 @@ fun V2Dialog(
     val focusRequester = remember { FocusRequester() }
 
     DisposableEffect(state) {
-        state.exit.attach {
-            scope.launch {
-                state.animateOut(currentDisabled)
-                state.exit.finish(currentOnDismiss)
-            }
+        state.exit.attach(
+            playExit = {
+                scope.launch {
+                    state.animateOut(currentDisabled)
+                    currentOnDismiss()
+                }
+            },
+            leaveAtOnce = { currentOnDismiss() },
+        )
+        onDispose {
+            state.exit.detach()
+            state.reset()
         }
-        onDispose { state.exit.detach() }
     }
 
     // In this order for the reason given in [V2BottomSheet].
@@ -438,9 +430,11 @@ fun V2Dialog(
         runCatching { focusRequester.requestFocus() }
     }
 
-    // Once it is leaving, Back belongs to the page behind it.
-    BackHandler(enabled = !state.exit.closing) { state.requestClose() }
-    V2BackdropCover { state.scrim.value }
+    // Once it is leaving, Back and touches belong to the page behind it.
+    val leaving = state.exit.closing
+    BackHandler(enabled = !leaving) { state.requestClose() }
+    OwnWindowOutOfReach(leaving)
+    V2BackdropCover { state.progressFraction }
 
     // The dialog is composed inside scrolling settings pages, where parent constraints have no
     // maximum height. Size the panel cap from the window, not the parent.
@@ -455,10 +449,11 @@ fun V2Dialog(
             .fillMaxSize()
             .imePadding(),
     ) {
-        V2Scrim(onDismiss = { state.requestClose() }, alpha = { state.scrim.value })
+        V2Scrim(onDismiss = if (leaving) null else state::requestClose, alpha = { state.progressFraction })
         Column(
             modifier = Modifier
                 .align(Alignment.Center)
+                .outOfReach(leaving)
                 .padding(
                     horizontal = V2Spacing.dialogPaddingHorizontal,
                     vertical = V2Spacing.dialogPaddingVertical,
@@ -467,8 +462,7 @@ fun V2Dialog(
                 .fillMaxWidth()
                 .heightIn(max = maxPanelHeight)
                 .graphicsLayer {
-                    val progress = state.scaleProgress.value
-                    alpha = progress
+                    alpha = state.progressFraction
                     val scale = state.scale
                     scaleX = scale
                     scaleY = scale

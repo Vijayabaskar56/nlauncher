@@ -324,7 +324,7 @@ class SettingsPagesTest {
     }
 
     @Test
-    fun aGoodWikiAddressIsSavedOnceTheDialogHasLeftAndABadOneKeepsItOpen() {
+    fun aGoodWikiAddressIsSavedOnTheTapAndABadOneKeepsTheDialogOpen() {
         val saved = mutableListOf<String>()
         setSection {
             Search(
@@ -344,8 +344,7 @@ class SettingsPagesTest {
         rule.waitForIdle()
         rule.mainClock.autoAdvance = false
         rule.onNodeWithText("Save").performClick()
-        rule.mainClock.advanceTimeBy(48)
-        assertEquals("nothing is saved while the dialog is leaving", emptyList<String>(), saved)
+        assertEquals("before another frame", 1, saved.size)
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
 
@@ -382,7 +381,7 @@ class SettingsPagesTest {
 
     /** The weather widget opens this dialog too, and hides it in both callbacks. */
     @Test
-    fun aCityIsUsedOnceItsDialogHasLeft() {
+    fun aCityHidesItsDialogAndIsUsedOnTheTap() {
         val calls = mutableListOf<String>()
         val open = mutableStateOf(true)
         setPage {
@@ -403,8 +402,7 @@ class SettingsPagesTest {
 
         rule.mainClock.autoAdvance = false
         rule.onNodeWithText("Search").performClick()
-        rule.mainClock.advanceTimeBy(48)
-        assertEquals("nothing runs while the dialog is leaving", emptyList<String>(), calls)
+        assertEquals("before another frame", listOf("dismiss", "use 48.86"), calls)
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
 

@@ -6,6 +6,7 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,8 +26,10 @@ import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.theme.LocalV2Backdrop
@@ -101,7 +104,11 @@ class V2SheetExitTest {
         repeat(2) { rule.mainClock.advanceTimeByFrame() }
     }
 
-    private fun onUi(block: () -> Unit) = rule.runOnUiThread(block)
+    private fun onUi(block: () -> Unit) {
+        rule.runOnUiThread(block)
+        // With the clock stepped by hand, nothing else tells the composition that a state changed.
+        Snapshot.sendApplyNotifications()
+    }
 
     private fun withAnimationsDisabled(block: () -> Unit) {
         val resolver = RuntimeEnvironment.getApplication().contentResolver
@@ -115,36 +122,51 @@ class V2SheetExitTest {
     }
 
     @Test
-    fun aPickPlaysTheSheetsExitThenDismissesThenActs() {
+    fun aPickDismissesTheSheetAndActsInTheSameCall() {
         showSheet()
-        onUi { sheet.closeThen { events += "picked" } }
-        rule.mainClock.advanceTimeBy(64)
-        assertTrue("part way out, was ${sheet.visibleFraction}", sheet.visibleFraction in 0.01f..0.99f)
-        assertEquals("nothing runs until the exit has played", emptyList<String>(), events)
-
+        onUi {
+            sheet.closeThen { events += "picked" }
+            assertEquals(listOf("dismissed", "picked"), events)
+        }
         rule.mainClock.advanceTimeBy(600)
-        assertEquals(listOf("dismissed", "picked"), events)
+        assertEquals("and nothing more once the sheet is gone", listOf("dismissed", "picked"), events)
     }
 
     @Test
-    fun onlyTheFirstOfTwoQuickPicksActs() {
+    fun onlyTheFirstOfThreeQuickPicksActs() {
         showSheet()
-        onUi { sheet.closeThen { events += "first" } }
-        rule.mainClock.advanceTimeBy(48)
-        onUi { sheet.closeThen { events += "second" } }
+        onUi {
+            sheet.closeThen { events += "first" }
+            sheet.closeThen { events += "second" }
+        }
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+        // The owner has hidden the sheet by now, and a tap already on its way still finds the row's handler.
+        onUi { sheet.closeThen { events += "third" } }
         rule.mainClock.advanceTimeBy(600)
         assertEquals(listOf("dismissed", "first"), events)
     }
 
     @Test
-    fun aSheetRemovedPartWayOutStillActsOnce() {
+    fun aPickWhileTheSheetIsBeingDismissedDoesNothing() {
+        showSheet()
+        onUi { sheet.requestClose() }
+        rule.mainClock.advanceTimeBy(48)
+        assertTrue("part way out, was ${sheet.visibleFraction}", sheet.visibleFraction in 0.01f..0.99f)
+        onUi { sheet.closeThen { events += "picked" } }
+        rule.mainClock.advanceTimeBy(600)
+        assertEquals(listOf("dismissed"), events)
+    }
+
+    @Test
+    fun aSheetShownAgainAfterAPickRisesFromTheBottom() {
         showSheet()
         onUi { sheet.closeThen { events += "picked" } }
-        rule.mainClock.advanceTimeBy(48)
-        setShown(false)
-        assertEquals("the owner already hid it, so only the action is left", listOf("picked"), events)
-        rule.mainClock.advanceTimeBy(600)
-        assertEquals(listOf("picked"), events)
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+        assertEquals("gone, not left standing open", 0f, sheet.visibleFraction, 0f)
+        setShown(true)
+        assertTrue("on its way up, was ${sheet.visibleFraction}", sheet.visibleFraction < 0.5f)
+        rule.mainClock.advanceTimeBy(1000)
+        assertEquals(1f, sheet.visibleFraction, 0.001f)
     }
 
     @Test
@@ -168,12 +190,15 @@ class V2SheetExitTest {
     }
 
     @Test
-    fun aDialogPlaysItsExitBeforeItActs() {
+    fun aConfirmDismissesTheDialogAndActsInTheSameCall() {
         showDialog()
-        onUi { dialog.closeThen { events += "confirmed" } }
-        rule.mainClock.advanceTimeBy(48)
-        assertTrue("part way out, was ${dialog.progressFraction}", dialog.progressFraction in 0.01f..0.99f)
-        assertEquals(emptyList<String>(), events)
+        onUi {
+            dialog.closeThen { events += "confirmed" }
+            assertEquals(listOf("dismissed", "confirmed"), events)
+        }
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+        assertEquals("gone, not left standing open", 0f, dialog.progressFraction, 0f)
+        onUi { dialog.closeThen { events += "again" } }
         rule.mainClock.advanceTimeBy(400)
         assertEquals(listOf("dismissed", "confirmed"), events)
     }
@@ -189,7 +214,7 @@ class V2SheetExitTest {
         showSheet()
         pressBack()
         assertEquals("the first only closes the sheet", emptyList<String>(), events)
-        assertTrue(sheet.isClosing)
+        assertTrue(sheet.exit.closing)
         pressBack()
         assertEquals(listOf("page back"), events)
     }
@@ -197,23 +222,23 @@ class V2SheetExitTest {
     @Test
     fun backDuringADialogsExitReachesThePage() {
         showDialog()
-        onUi { dialog.closeThen { events += "confirmed" } }
+        onUi { dialog.requestClose() }
         Snapshot.sendApplyNotifications()
         repeat(2) { rule.mainClock.advanceTimeByFrame() }
         pressBack()
         assertEquals(listOf("page back"), events)
         rule.mainClock.advanceTimeBy(400)
-        assertEquals(listOf("page back", "dismissed", "confirmed"), events)
+        assertEquals(listOf("page back", "dismissed"), events)
     }
 
     @Test
-    fun aDialogRemovedPartWayOutStillActsOnce() {
+    fun aConfirmWhileTheDialogIsBeingDismissedDoesNothing() {
         showDialog()
-        onUi { dialog.closeThen { events += "confirmed" } }
+        onUi { dialog.requestClose() }
         rule.mainClock.advanceTimeBy(48)
-        setShown(false)
+        onUi { dialog.closeThen { events += "confirmed" } }
         rule.mainClock.advanceTimeBy(400)
-        assertEquals(listOf("confirmed"), events)
+        assertEquals(listOf("dismissed"), events)
     }
 
     @Test
@@ -223,6 +248,52 @@ class V2SheetExitTest {
         repeat(2) { rule.mainClock.advanceTimeByFrame() }
         assertEquals(0f, sheet.visibleFraction, 0f)
         assertEquals(listOf("dismissed", "picked"), events)
+    }
+
+    // What is leaving takes no touch: it goes to the page behind.
+
+    /** A page that is one big button under a red sheet or dialog that is another. */
+    private fun setOverAPage(overlay: @Composable (content: @Composable () -> Unit) -> Unit) {
+        setThemed {
+            Box(Modifier.fillMaxSize().clickable { events += "page" })
+            if (shown.value) {
+                overlay { Box(Modifier.fillMaxWidth().height(400.dp).background(Color.Red).clickable { events += "panel" }) }
+            }
+        }
+        rule.mainClock.advanceTimeBy(1000)
+    }
+
+    private fun tapAt(y: Float) = rule.onRoot().performTouchInput { click(Offset(206f, y)) }
+
+    @Test
+    fun aLeavingSheetLetsTouchesThroughItsScrimAndPanel_whichStaysInView() {
+        setOverAPage { content -> V2BottomSheet(onDismiss = ::dismiss, state = sheet) { content() } }
+        tapAt(y = 880f)
+        assertEquals("open, the panel takes the tap", listOf("panel"), events)
+        // The press fades from the button before its colour is read.
+        rule.mainClock.advanceTimeBy(500)
+
+        onUi { sheet.requestClose() }
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+        assertTrue("part way out, was ${sheet.visibleFraction}", sheet.visibleFraction in 0.3f..0.99f)
+        assertEquals("still drawn where it was", Color.Red.toArgb(), pixel(y = 880))
+        tapAt(y = 880f)
+        tapAt(y = 100f)
+        assertEquals(listOf("panel", "page", "page"), events)
+    }
+
+    @Test
+    fun aLeavingDialogLetsTouchesThroughItsScrimAndPanel() {
+        setOverAPage { content -> V2Dialog(onDismiss = ::dismiss, state = dialog) { content() } }
+        tapAt(y = 457f)
+        assertEquals("open, the panel takes the tap", listOf("panel"), events)
+
+        onUi { dialog.requestClose() }
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+        assertTrue("part way out, was ${dialog.progressFraction}", dialog.progressFraction in 0.01f..0.99f)
+        tapAt(y = 457f)
+        tapAt(y = 100f)
+        assertEquals(listOf("panel", "page", "page"), events)
     }
 
     /** How far the sheet has left [ms] after a close that starts with the finger at [velocityPx]. */
@@ -253,7 +324,7 @@ class V2SheetExitTest {
         setThemed {
             V2BottomSheet(onDismiss = ::dismiss, state = sheet) { Box(Modifier.fillMaxWidth().height(400.dp)) }
         }
-        rule.mainClock.advanceTimeBy(64)
+        rule.mainClock.advanceTimeBy(32)
         val caught = sheet.visibleFraction
         assertTrue("mid-open, was $caught", caught in 0.1f..0.6f)
         onUi { sheet.requestClose() }
@@ -295,6 +366,51 @@ class V2SheetExitTest {
         }
         rule.mainClock.advanceTimeBy(64)
         assertTrue("about 2500 px a second, was $speed", speed in 1500f..3500f)
+    }
+
+    private fun setPullable(): V2PullDismissState {
+        val pull = V2PullDismissState()
+        setThemed { Box(Modifier.fillMaxSize().testTag("surface").v2PullToDismiss(pull, onDismiss = { events += "dismissed" })) }
+        pull.extentPx = 800f
+        return pull
+    }
+
+    /**
+     * The offset on each frame after a pull is let go about 100 px down, a spot it always reaches,
+     * with the finger moving [lastMovePx] every 16 ms.
+     */
+    private fun offsetsAfterLettingGo(pull: V2PullDismissState, lastMovePx: Float): List<Float> {
+        rule.onNodeWithTag("surface").performTouchInput {
+            down(topCenter)
+            moveBy(Offset(0f, 60f), delayMillis = 16)
+            moveBy(Offset(0f, 60f - lastMovePx * 3), delayMillis = 200)
+            repeat(3) { moveBy(Offset(0f, lastMovePx), delayMillis = 16) }
+            up()
+        }
+        val offsets = List(30) {
+            rule.mainClock.advanceTimeByFrame()
+            pull.offsetPx
+        }
+        assertEquals("a pull too short to close", emptyList<String>(), events)
+        return offsets
+    }
+
+    @Test
+    fun aCancelledPullReturnsFromTheFingersSpeed() {
+        val pull = setPullable()
+        val held = offsetsAfterLettingGo(pull, lastMovePx = 0f)
+        val movingDown = offsetsAfterLettingGo(pull, lastMovePx = 8f)
+        assertEquals("let go at the same spot", held.first(), movingDown.first(), 0.5f)
+        // Too slow to close is also too slow to be seen going further down: it only comes back later.
+        assertTrue("held $held, moving down $movingDown", movingDown[1] > held[1] + 2f)
+        assertEquals(0f, movingDown.last(), 0f)
+    }
+
+    @Test
+    fun aPullFlickedBackUpStopsAtRestAndNeverAboveIt() {
+        val offsets = offsetsAfterLettingGo(setPullable(), lastMovePx = -20f)
+        assertTrue("never above rest, was $offsets", offsets.all { offset -> offset >= 0f })
+        assertEquals(0f, offsets.last(), 0f)
     }
 
     @Test
@@ -389,11 +505,12 @@ class V2SheetExitTest {
         assertNear(glass.compositeOver(Color.Gray), pixel())
     }
 
-    private fun pixel(): Int = rule.runOnUiThread {
+    /** The colour half way across the screen at [y], by default half way down it. */
+    private fun pixel(y: Int? = null): Int = rule.runOnUiThread {
         val view = rule.activity.window.decorView
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
-        bitmap.getPixel(view.width / 2, view.height / 2)
+        bitmap.getPixel(view.width / 2, y ?: (view.height / 2))
     }
 
     private fun assertNear(expected: Color, actual: Int) =

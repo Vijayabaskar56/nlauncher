@@ -35,6 +35,7 @@ import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.ui.components.V2MessageWindowMs
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.awaitCancellation
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -151,11 +152,11 @@ class ItemSheetsTest {
         rule.onNodeWithText("Hide").assertDoesNotExist()
         tap("Unhide")
         rule.waitForIdle()
-        assertEquals(listOf("unhide", "dismiss"), events)
+        assertEquals(listOf("dismiss", "unhide"), events)
     }
 
     @Test
-    fun aSecondActionWhileTheSheetClosesDoesNothing() {
+    fun aSecondActionOnceTheSheetIsAnsweredDoesNothing() {
         rule.setContent { Themed { Panel() } }
         rule.waitForIdle()
         rule.mainClock.autoAdvance = false
@@ -167,29 +168,27 @@ class ItemSheetsTest {
     }
 
     @Test
-    fun aPickRunsOnceAndOnlyAfterTheSheetHasClosed() {
+    fun aPickClosesTheSheetAndRunsOnTheTap_andOnlyOnce() {
         rule.setContent { Themed { Panel() } }
         rule.waitForIdle()
         rule.mainClock.autoAdvance = false
         tap("Open")
+        assertEquals("before another frame", listOf("dismiss", "open"), events)
         tap("Open")
-        rule.mainClock.advanceTimeBy(32)
-        assertEquals("still closing", emptyList<String>(), events)
         rule.mainClock.advanceTimeBy(1_000)
         assertEquals(listOf("dismiss", "open"), events)
     }
 
     @Test
-    fun aPickSurvivesTheSheetBeingTakenAwayMidClose() {
-        var isShown by mutableStateOf(true)
-        rule.setContent { Themed { if (isShown) Panel() } }
+    fun aPickWhileTheSheetIsBeingDismissedDoesNothing() {
+        rule.setContent { Themed { Panel() } }
         rule.waitForIdle()
         rule.mainClock.autoAdvance = false
-        tap("Customise")
+        pressBack()
         rule.mainClock.advanceTimeBy(32)
-        isShown = false
-        rule.mainClock.advanceTimeBy(100)
-        assertEquals(listOf("customise"), events)
+        tap("Customise")
+        rule.mainClock.advanceTimeBy(1_000)
+        assertEquals(listOf("dismiss"), events)
     }
 
     // The tag editor.
@@ -210,7 +209,7 @@ class ItemSheetsTest {
         rule.onNodeWithText("sums").assertExists()
         tap("Save")
         rule.waitForIdle()
-        assertEquals(listOf("tags [maths, sums, half]", "dismiss"), events)
+        assertEquals(listOf("dismiss", "tags [maths, sums, half]"), events)
     }
 
     @Test
@@ -235,7 +234,7 @@ class ItemSheetsTest {
     }
 
     @Test
-    fun theEditorComesInFromBelowAndLeavesTheSameWay() {
+    fun theEditorAndTheListTakeEachOthersPlaceAtOnce() {
         rule.setContent { Themed { Panel() } }
         rule.waitForIdle()
         rule.mainClock.autoAdvance = false
@@ -243,31 +242,15 @@ class ItemSheetsTest {
 
         tap("Edit tags")
         rule.waitUntilExists(editorTitle)
-        rule.mainClock.advanceTimeBy(32)
-        assertTrue("the editor comes in below the list", topOf(editorTitle) > topOf("Calculator") + SlideMargin)
-
-        // Turned around part way: the list comes back from above, with the editor still below it.
-        pressBack()
-        rule.mainClock.advanceTimeBy(48)
-        assertTrue("the editor leaves below the list", topOf(editorTitle) > topOf("Calculator") + SlideMargin)
-        rule.mainClock.advanceTimeBy(1_000)
-        rule.onNodeWithText(editorTitle).assertDoesNotExist()
-        rule.onNodeWithText("Edit tags").assertExists()
-    }
-
-    @Test
-    fun theEditorIsInPlaceAtOnceWithAnimationsOff() {
-        disableAnimations()
-        rule.setContent { Themed { Panel() } }
-        rule.waitForIdle()
-        rule.mainClock.autoAdvance = false
-        tap("Edit tags")
-        rule.waitUntilExists("Tags for Calculator")
-        rule.mainClock.advanceTimeByFrame()
         rule.onNodeWithText("Edit tags").assertDoesNotExist()
-        val top = topOf("Tags for Calculator")
+        rule.mainClock.advanceTimeByFrame()
+        val top = topOf(editorTitle)
         rule.mainClock.advanceTimeBy(500)
-        assertEquals(top.value, topOf("Tags for Calculator").value, 0.5f)
+        assertEquals("in place from the start", top.value, topOf(editorTitle).value, 0.5f)
+
+        pressBack()
+        rule.waitUntilExists("Edit tags")
+        rule.onNodeWithText(editorTitle).assertDoesNotExist()
     }
 
     @Test
@@ -359,6 +342,37 @@ class ItemSheetsTest {
         assertEquals("empty", titleTop.value, topOf("Customise app").value, 0.5f)
     }
 
+    /** The wait for drawn icons is for a pack coming in. Typing must not meet it, however slow the icons are. */
+    @Test
+    fun theFilterNarrowsTheIconsWithoutWaitingForThemToLoad() {
+        rule.setContent {
+            Themed {
+                AppCustomizeSheet(
+                    app = calculator,
+                    override = null,
+                    iconPacks = listOf(IconPack("pack.a", "Pack A")),
+                    preferredPack = null,
+                    loadAppIcon = { _, _ -> null },
+                    cachedAppIcon = { _, _ -> null },
+                    packIcons = { pack -> List(60) { index -> IconRef(pack, "icon_$index") } },
+                    loadPackIcon = { _, _ -> awaitCancellation() },
+                    cachedPackIcon = { _, _ -> null },
+                    onSave = {},
+                    onDismiss = {},
+                )
+            }
+        }
+        rule.waitUntilExists("icon 1", isDescription = true)
+
+        rule.mainClock.autoAdvance = false
+        rule.onNode(hasImeAction(ImeAction.Search)).performTextInput("icon_59")
+        val typedAt = rule.mainClock.currentTime
+        rule.waitUntilExists("icon 59", isDescription = true)
+        rule.onNodeWithContentDescription("icon 1").assertDoesNotExist()
+        val waitedMs = rule.mainClock.currentTime - typedAt
+        assertTrue("shown as soon as it is filtered, was $waitedMs ms", waitedMs < 200)
+    }
+
     @Test
     fun customiseSavesTheNewNameAndCloses() {
         val saved = mutableListOf<AppOverride?>()
@@ -421,10 +435,5 @@ class ItemSheetsTest {
             val node = if (isDescription) onNodeWithContentDescription(label) else onNodeWithText(label)
             runCatching { node.fetchSemanticsNode() }.isSuccess
         }
-    }
-
-    private companion object {
-        /** The titles sit a few dp apart at rest; the slide puts most of 28 dp between them. */
-        val SlideMargin = 10.dp
     }
 }

@@ -340,7 +340,7 @@ internal class SettingsDialogScope(private val state: V2DialogState) {
     /** Plays the exit, then runs the dialog's dismiss callback. */
     fun close() = state.requestClose()
 
-    /** As [close], then runs [action]. Hides the dialog first, so [action] may open another. */
+    /** Dismisses the dialog, then runs [action], both now: for an answer. [action] may open another dialog. */
     fun closeThen(action: () -> Unit) = state.closeThen(action)
 }
 
@@ -388,8 +388,7 @@ internal fun SettingsDialogScope.CancelButton() {
 
 /**
  * A dialog with a title, [text] under it and its buttons at the trailing edge. Its buttons close it
- * through [SettingsDialogScope], so every way out plays the same exit; [onDismissRequest] runs once
- * it has.
+ * through [SettingsDialogScope]. [onDismissRequest] must hide it, whichever way it closes.
  */
 @Composable
 internal fun SettingsDialog(
@@ -428,8 +427,8 @@ internal fun SettingsDialog(
 }
 
 /**
- * Asks before something that cannot be undone. Exactly one of [onConfirm] and [onDismiss] runs, once
- * the dialog has left, and each must hide it.
+ * Asks before something that cannot be undone. Exactly one of [onConfirm], on the tap, and
+ * [onDismiss], once the dialog has left, runs, and each must hide it.
  */
 @Composable
 internal fun ConfirmDialog(
@@ -465,7 +464,7 @@ internal class SettingsChoice(
     val onPick: () -> Unit,
 )
 
-/** Picks one of [choices] from a bottom sheet. A pick runs once the sheet has left, after [onDismiss]. */
+/** Picks one of [choices] from a bottom sheet. A pick runs on the tap, after [onDismiss]. */
 @Composable
 internal fun SettingsPickerSheet(title: String, choices: List<SettingsChoice>, onDismiss: () -> Unit) {
     SettingsSheet(onDismiss = onDismiss) {
