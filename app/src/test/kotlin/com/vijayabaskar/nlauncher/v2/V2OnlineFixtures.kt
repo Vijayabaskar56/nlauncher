@@ -238,13 +238,15 @@ fun WikiAddressDialogFixture(dark: Boolean, url: String) {
     }
 }
 
-/** "mercury planet": no app matches, so the first article is the Enter target and wears the plate. */
+private val webForPlanet = CommandResult(WebSearch(engineName = "Google", terms = "mercury planet", url = "https://www.google.com/search?q=mercury+planet"))
+
+/** "mercury planet": no app matches, so the web search is the Enter target, over the articles. */
 @Composable
 fun SearchArticleTopHitFixture(dark: Boolean) = OnlineSearch(
     dark = dark,
     query = "mercury planet",
     sections = listOf(
         ResultSection(ResultSectionKind.Articles, listOf(planet, element)),
-        ResultSection(ResultSectionKind.Web, listOf(web)),
+        ResultSection(ResultSectionKind.Web, listOf(webForPlanet)),
     ),
 )

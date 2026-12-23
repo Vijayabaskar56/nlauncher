@@ -57,7 +57,7 @@ private fun AppPanelPreview(mode: ThemeMode, isFavorite: Boolean, isSystemApp: B
                 isFavorite = isFavorite,
                 isSystemApp = isSystemApp,
                 isUpdatedSystemApp = isUpdatedSystemApp,
-            ),
+            ).map(::ActionEntry),
             onAction = {},
             icon = { PreviewIcon() },
         )
@@ -81,7 +81,7 @@ private fun ShortcutPanelPreview() {
         ActionPanelContent(
             title = "New incognito tab",
             subtitle = "Chrome",
-            actions = resultActions(ActionTargetKind.Shortcut, hasOwnerApp = true),
+            actions = resultActions(ActionTargetKind.Shortcut, hasOwnerApp = true).map(::ActionEntry),
             onAction = {},
             icon = { PreviewIcon() },
         )

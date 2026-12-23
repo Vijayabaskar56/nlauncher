@@ -2,6 +2,7 @@ package com.vijayabaskar.nlauncher.ui
 
 import com.vijayabaskar.nlauncher.commands.QuickAction
 import com.vijayabaskar.nlauncher.search.ContactItem
+import com.vijayabaskar.nlauncher.search.ContactNumber
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -192,11 +193,42 @@ class ActionRulesTest {
     }
 
     @Test
-    fun contactRowButtons_callAndTextANumberElseEmail() {
-        val both = person(phones = listOf("555 0100"), emails = listOf("anna@example.com"))
+    fun contactQuickAction_usesTheNumberPicked() {
+        val anna = person(phones = listOf("555 0111", "555 0100"))
 
-        assertEquals(listOf(ResultAction.Call, ResultAction.Message), contactRowButtons(both))
-        assertEquals(listOf(ResultAction.Email), contactRowButtons(person(emails = listOf("anna@example.com"))))
-        assertEquals(emptyList<ResultAction>(), contactRowButtons(person()))
+        assertEquals(QuickAction.Call("555 0100"), contactQuickAction(anna, ResultAction.Call, number = "555 0100"))
+        assertEquals(QuickAction.Message("555 0100"), contactQuickAction(anna, ResultAction.Message, number = "555 0100"))
+    }
+
+    @Test
+    fun entriesFor_listCallAndMessageOncePerNumberWhenThereAreSeveral() {
+        val mobile = ContactNumber("555 0111", "Mobile")
+        val work = ContactNumber("555 0100", "Work")
+        val both = person(phones = listOf("555 0111", "555 0100")).copy(numbers = listOf(mobile, work), hasDefaultNumber = true)
+        val actions = listOf(ResultAction.Open, ResultAction.Call, ResultAction.Message)
+
+        assertEquals(
+            listOf(
+                ActionEntry(ResultAction.Open),
+                ActionEntry(ResultAction.Call, mobile),
+                ActionEntry(ResultAction.Call, work),
+                ActionEntry(ResultAction.Message, mobile),
+                ActionEntry(ResultAction.Message, work),
+            ),
+            actions.entriesFor(ContactResult(both)),
+        )
+        val one = both.copy(phones = listOf("555 0111"), numbers = listOf(mobile))
+        assertEquals(actions.map(::ActionEntry), actions.entriesFor(ContactResult(one)))
+    }
+
+    @Test
+    fun resultActions_putARowsOwnActionsRightAfterOpen() {
+        val own = listOf(ResultAction.ShowInFolder, ResultAction.Share)
+
+        assertEquals(
+            listOf(ResultAction.Open) + own + listOf(ResultAction.AddToFavourites, ResultAction.EditTags, ResultAction.Hide),
+            resultActions(ActionTargetKind.Found, own = own),
+        )
+        assertEquals(listOf(ResultAction.Open) + own, resultActions(ActionTargetKind.Web, own = own))
     }
 }

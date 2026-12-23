@@ -172,7 +172,6 @@ fun SearchTagChipsFixture(mode: ThemeMode, manyTags: Boolean = false) {
             imeInset = 0.dp,
             focusReady = false,
             tagShelf = TagShelf(tags = if (manyTags) ManyTags else listOf("Work", "People", "Travel"), items = world.itemsByTag),
-            onManageTags = {},
         )
     }
 }

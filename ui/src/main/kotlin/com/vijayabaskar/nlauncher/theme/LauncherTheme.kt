@@ -192,9 +192,9 @@ fun NLauncherHomeTheme(
 }
 
 /**
- * Search's theme. Like [NLauncherHomeTheme] it keeps the [V2Surface.Launcher] surface, so rows draw
- * as glass over the blurred wallpaper, and follows the app theme: the light values in light mode,
- * the dark ones in dark mode. Its veil is [LauncherColors.searchVeil].
+ * Search's theme. Like [NLauncherHomeTheme] it keeps the [V2Surface.Launcher] surface and follows the
+ * app theme: the light values in light mode, the dark ones in dark mode. Its ground is the solid page
+ * colour, not the wallpaper.
  */
 @Composable
 fun NLauncherSearchTheme(

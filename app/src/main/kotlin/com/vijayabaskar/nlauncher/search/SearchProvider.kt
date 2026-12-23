@@ -34,7 +34,14 @@ sealed interface ProviderOutput<out T> {
     data class Candidates<T>(val candidates: List<SearchCandidate<T>>) : ProviderOutput<T>
 
     /** Shown in the order given, best first; for a source that ranks for itself, such as an online one. */
-    data class Ranked<T>(val items: List<T>) : ProviderOutput<T>
+    data class Ranked<T>(
+        val items: List<T>,
+        /** How many it matched in all; more than [items] holds when it stopped at a cap. */
+        val total: Int = items.size,
+    ) : ProviderOutput<T>
+
+    /** Several ranked lists, each a section of its own with its own cap, such as photos and other files. */
+    data class Split<T>(val parts: List<Ranked<T>>) : ProviderOutput<T>
 
     companion object {
         fun <T> empty(): ProviderOutput<T> = Ranked(emptyList())
@@ -62,6 +69,9 @@ interface SearchProvider<out T> {
     val timeoutMs: Long get() = if (id.online) ONLINE_TIMEOUT_MS else LOCAL_TIMEOUT_MS
 
     suspend fun search(query: String): ProviderOutput<T>
+
+    /** [search] with at most [caps] rows of each kind. A provider with only a row or two to give ignores them. */
+    suspend fun search(query: String, caps: ResultCaps): ProviderOutput<T> = search(query)
 
     companion object {
         const val ONLINE_DEBOUNCE_MS = 300L

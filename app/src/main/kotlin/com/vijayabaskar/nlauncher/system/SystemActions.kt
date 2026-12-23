@@ -12,20 +12,25 @@ import android.os.Build
 import android.provider.AlarmClock
 import android.provider.CalendarContract
 import android.provider.ContactsContract
+import android.provider.MediaStore
 import android.provider.Settings
 import android.widget.Toast
+import androidx.annotation.RequiresApi
 import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.localsearch.queryOrNull
+import com.vijayabaskar.nlauncher.localsearch.stringOrNull
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private const val STATUS_BAR_SERVICE = "statusbar"
-private const val PLAIN_TEXT = "text/plain"
 private const val ANY_TYPE = "*/*"
 
 /**
  * What the launcher does outside its own screen: copy an answer, hand a web address to the browser,
  * pull down the phone's notifications or lock the screen for a gesture, and hand a search result or
  * quick action to the app that handles it (dial, message, email, contacts, clock, calendar, maps,
- * share, a file). Every hand-off returns false, after a toast, when no app takes it. None of them
- * asks for a permission: the user finishes each in the other app.
+ * share, a file). Every hand-off returns false when no app takes it, after a toast unless it says
+ * otherwise. None of them asks for a permission: the user finishes each in the other app.
  */
 class SystemActions(context: Context) {
     private val appContext = context.applicationContext
@@ -180,9 +185,39 @@ class SystemActions(context: Context) {
     }
 
     /** The system share sheet for [text]. */
-    fun share(text: String): Boolean {
-        val send = Intent(Intent.ACTION_SEND).setType(PLAIN_TEXT).putExtra(Intent.EXTRA_TEXT, text)
-        return start(Intent.createChooser(send, null))
+    fun share(text: String): Boolean = start(shareTextIntent(text))
+
+    // The four below say nothing when no app takes them: the row they were asked on shows its own notice.
+
+    /** The system share sheet for [text] about [title]. */
+    fun shareAbout(title: String, text: String): Boolean = startFirst(listOf(shareTextIntent(text, title)))
+
+    /** The system share sheet for a file by its content URI, letting the app picked read it. */
+    fun shareFile(contentUri: String, mimeType: String?): Boolean = startFirst(listOf(shareFileIntent(contentUri, mimeType)))
+
+    /** Shows the folder a file is in, in the system's Files app; see [folderIntents] for when it cannot. */
+    suspend fun showInFolder(contentUri: String): Boolean {
+        val documentId = withContext(Dispatchers.IO) { folderOf(Uri.parse(contentUri)) }
+        return startFirst(folderIntents(documentId))
+    }
+
+    /** Directions to [place] in the maps app. */
+    fun directionsTo(place: String): Boolean = startFirst(directionsIntents(place))
+
+    /** The storage provider's id of the folder the media store has [file] in; null when it does not say. */
+    private suspend fun folderOf(file: Uri): String? {
+        val knowsFolders = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
+        @Suppress("DEPRECATION") // The path is all there is before Android 10.
+        val columns = if (knowsFolders) {
+            arrayOf(MediaStore.MediaColumns.VOLUME_NAME, MediaStore.MediaColumns.RELATIVE_PATH)
+        } else {
+            arrayOf(MediaStore.MediaColumns.DATA)
+        }
+        return appContext.contentResolver.queryOrNull(file, columns, selection = null, selectionArgs = null, sortOrder = null) { cursor ->
+            if (!cursor.moveToFirst()) return@queryOrNull null
+            val first = cursor.stringOrNull(columns[0]) ?: return@queryOrNull null
+            if (knowsFolders) cursor.stringOrNull(columns[1])?.let { path -> folderDocumentId(first, path) } else folderDocumentIdOfPath(first)
+        }
     }
 
     /** Opens a file by its content URI in the app for its type, letting that app read it. */
@@ -197,18 +232,36 @@ class SystemActions(context: Context) {
     fun openAppDetails(): Boolean =
         start(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", appContext.packageName, null)))
 
-    /** Starts [intent] as a new task; false, after a toast, when no app takes it or the system refuses. */
+    /**
+     * The system page where the user can give this app access to all files (Android 11 and later):
+     * its own page, or the list of every such app on a phone that lacks one.
+     */
+    @RequiresApi(Build.VERSION_CODES.R)
+    fun openAllFilesAccess(): Boolean =
+        startQuietly(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.fromParts("package", appContext.packageName, null))) ||
+            start(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+
+    /** [startQuietly], with a toast when nothing opened. */
     private fun start(intent: Intent): Boolean {
-        val started = try {
-            appContext.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            true
-        } catch (_: ActivityNotFoundException) {
-            false
-        } catch (_: SecurityException) {
-            false
-        }
+        val started = startQuietly(intent)
         if (!started) Toast.makeText(appContext, R.string.system_action_unavailable, Toast.LENGTH_SHORT).show()
         return started
+    }
+
+    /**
+     * Starts the first of [intents] that an app takes; false when none does. Tried rather than looked
+     * up first: Android 11 and later hide most apps from a lookup, not from a start.
+     */
+    private fun startFirst(intents: List<Intent>): Boolean = intents.any(::startQuietly)
+
+    /** Starts [intent] as a new task; false when no app takes it or the system refuses. */
+    private fun startQuietly(intent: Intent): Boolean = try {
+        appContext.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    } catch (_: SecurityException) {
+        false
     }
 
     /**

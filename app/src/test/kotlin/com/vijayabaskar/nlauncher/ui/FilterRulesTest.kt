@@ -4,7 +4,9 @@ import com.vijayabaskar.nlauncher.commands.Calculation
 import com.vijayabaskar.nlauncher.commands.QuickAction
 import com.vijayabaskar.nlauncher.commands.WebSearch
 import com.vijayabaskar.nlauncher.search.ArticleItem
+import com.vijayabaskar.nlauncher.files.FileKind
 import com.vijayabaskar.nlauncher.search.ContactItem
+import com.vijayabaskar.nlauncher.search.FileItem
 import com.vijayabaskar.nlauncher.search.RequiredAccess
 import com.vijayabaskar.nlauncher.search.ResultFilter
 import com.vijayabaskar.nlauncher.search.SearchFilters
@@ -92,6 +94,26 @@ class FilterRulesTest {
         val noActions = everything.toggled(ResultFilter.Articles)
 
         assertEquals(listOf(article), enterCandidates(filteredSections(sections, noActions)))
+    }
+
+    @Test
+    fun aRowFilteredOutNoLongerCountsTowardsItsSectionsTotal() {
+        val mixed = listOf(ResultSection(ResultSectionKind.Results, listOf(setting, maya), total = 5))
+
+        assertEquals(4, filteredSections(mixed, everything.toggled(ResultFilter.Contacts)).single().total)
+    }
+
+    @Test
+    fun photosAndOtherFilesFollowTheFilesFilter() {
+        val photo = FileResult(FileItem("content://media/external/images/media/1", "beach.jpg", kind = FileKind.Image))
+        val sound = FileResult(FileItem("content://media/external/audio/media/2", "beach.mp3", kind = FileKind.Audio))
+        val files = listOf(
+            ResultSection(ResultSectionKind.Photos, listOf(photo), total = 9),
+            ResultSection(ResultSectionKind.Files, listOf(sound), total = 3),
+        )
+
+        assertEquals(files, filteredSections(files, everything.toggled(ResultFilter.Files)))
+        assertEquals(emptyList<ResultSection>(), filteredSections(files, everything.toggled(ResultFilter.Apps)))
     }
 
     @Test

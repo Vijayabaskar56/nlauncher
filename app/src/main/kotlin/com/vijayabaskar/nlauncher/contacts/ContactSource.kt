@@ -80,6 +80,8 @@ class ContactSource(
             phoneKind = if (kind == ContactDataKind.Phone) phoneKindOf(intOrNull(Phone.TYPE)) else PhoneKind.Other,
             isPrimary = intOrNull(Data.IS_PRIMARY) == 1,
             isSuperPrimary = intOrNull(Data.IS_SUPER_PRIMARY) == 1,
+            phoneType = if (kind == ContactDataKind.Phone) intOrNull(Phone.TYPE) else null,
+            phoneLabel = if (kind == ContactDataKind.Phone) stringOrNull(Phone.LABEL) else null,
         )
     }
 
@@ -93,6 +95,7 @@ class ContactSource(
             Data.DATA1,
             Phone.NORMALIZED_NUMBER,
             Phone.TYPE,
+            Phone.LABEL,
             Data.IS_PRIMARY,
             Data.IS_SUPER_PRIMARY,
         )

@@ -53,13 +53,18 @@ export function openSearchButton(screen: Screen) {
   return screen.getByRole('button', OPEN_SEARCH_BUTTON);
 }
 
+/** The first letter over the app list; the list has loaded once it shows. */
+export function letterHeading(screen: Screen) {
+  return screen.getByRole('heading', /^[A-Z]$/).first();
+}
+
 /** Taps Home's Search button and waits for the Search surface to finish loading. */
 export async function openSearch(screen: Screen): Promise<void> {
   await openSearchButton(screen).tap();
   // The field is drawn before the app list loads, and the screen recomposes
   // when it does; filling before then can lose the field mid-fill.
   await expect(searchField(screen)).toBeVisible({ timeout: 20_000 });
-  await expect(screen.getByRole('heading', 'Apps')).toBeVisible({ timeout: 20_000 });
+  await expect(letterHeading(screen)).toBeVisible({ timeout: 20_000 });
 }
 
 /** Opens the pill's three-dot menu and picks Settings. */
@@ -159,20 +164,27 @@ export function launcherWidgetIds(): number {
   return widgets.split(/\n\s+\[\d+\] id=/).slice(1).filter((entry) => entry.includes(`pkg:${APP_ID}`)).length;
 }
 
-/** The kinds a result row can name under its title. */
-const ROW_KIND = /^(App|Shortcut|Setting|Contact|Event|File)\b/;
+/** What the web search row says: under its title, or as its title when nothing on the phone matches. */
+export const WEB_ROW = /^(Search the web|Web search)$/;
+
+/** An app while nothing is typed: its icon on the shelf or its row in the list, which name only the app. */
+export function browseApp(screen: Screen, label: string) {
+  return screen.getByRole('button').filter({ hasText: new RegExp(`^${label}$`) });
+}
 
 /**
- * A result row's title. Rows are unnamed buttons holding the label and the
- * kind, which tells them from the web search row, whose title is the query, and
- * from a filter chip such as "Files". Tapping the locator taps the row.
+ * A typed query's result row, by title. Rows are unnamed buttons holding the title; the web
+ * search row, whose title is the query, is left out by its second line. A filter chip such as
+ * "Files" looks the same as a row and comes after the list, so the first match is the row.
+ * Tapping the locator taps the row.
  */
 export function rowTitle(screen: Screen, label: string) {
   const title = new RegExp(`^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
   return screen
     .getByRole('button')
     .filter({ hasText: title })
-    .filter({ hasText: ROW_KIND });
+    .filter({ hasNotText: WEB_ROW })
+    .first();
 }
 
 /**

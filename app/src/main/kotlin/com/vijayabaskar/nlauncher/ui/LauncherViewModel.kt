@@ -39,6 +39,7 @@ import com.vijayabaskar.nlauncher.icons.IconPack
 import com.vijayabaskar.nlauncher.icons.IconStyle
 import com.vijayabaskar.nlauncher.icons.LauncherIconSource
 import com.vijayabaskar.nlauncher.search.ProviderRequest
+import com.vijayabaskar.nlauncher.search.ResultCaps
 import com.vijayabaskar.nlauncher.search.ResultFilter
 import com.vijayabaskar.nlauncher.search.SearchFilters
 import com.vijayabaskar.nlauncher.search.ResultKey
@@ -91,6 +92,7 @@ import java.time.LocalDate
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -107,6 +109,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -116,7 +119,9 @@ import com.vijayabaskar.nlauncher.commands.CustomIntentAction
 import com.vijayabaskar.nlauncher.commands.QuickAction
 import com.vijayabaskar.nlauncher.commands.QuickActionKind
 import com.vijayabaskar.nlauncher.commands.SearchableApp
+import com.vijayabaskar.nlauncher.apps.SearchPlaces
 import com.vijayabaskar.nlauncher.apps.searchActivityPackages
+import com.vijayabaskar.nlauncher.apps.searchPlacesOn
 import com.vijayabaskar.nlauncher.commands.readsDayFirst
 import java.time.ZoneId
 
@@ -514,11 +519,19 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), null)
 
+    /** [searchFieldCandidates] and each app's shortcuts among them, grouped once per change, never per keystroke. */
+    private class Searchable(val candidates: List<SearchCandidate<LauncherResult>>) {
+        val shortcutsOf: Map<String, List<ShortcutResult>> = shortcutsByApp(candidates.asSequence().map { candidate -> candidate.item })
+    }
+
+    /** What [baseSections] found, and the shortcuts a single matching app may add. */
+    private class BaseSections(val query: String, val sections: List<ResultSection>, val shortcutsOf: Map<String, List<ShortcutResult>>)
+
     /** The browse list while nothing is typed, else the matching apps, shortcuts, settings and commands, with the query they answer. */
     private val baseSections =
         combine(
             browseSections.filterNotNull(),
-            searchFieldCandidates,
+            searchFieldCandidates.map(::Searchable),
             usage.filterNotNull(),
             combine(searchPreferences, snapshotFlow { query }, ratesInUse) { preferences, currentQuery, rates ->
                 Triple(preferences, currentQuery, rates)
@@ -529,18 +542,23 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             if (currentQuery.isBlank()) {
                 // The eye's hidden items lead the browse view, where the user looks after turning it on.
                 val hiddenSection = listOf(ResultSection(ResultSectionKind.Hidden, shownHidden)).filter { section -> section.results.isNotEmpty() }
-                QuerySections(currentQuery, hiddenSection + browse)
+                BaseSections(currentQuery, hiddenSection + browse, searchable.shortcutsOf)
             } else {
                 val historyInUse = effectiveUsage(history, preferences.learnFromUsage)
-                QuerySections(currentQuery, matchSections(searchable, historyInUse, currentQuery, preferences, rates))
+                BaseSections(currentQuery, matchSections(searchable.candidates, historyInUse, currentQuery, preferences, rates), searchable.shortcutsOf)
             }
         }
 
     /** What the ready providers found for the current query; a keystroke cancels searches still running. */
     private val providerFindings = providerAnswers(
-        combine(snapshotFlow { query }, providerStates, filters) { currentQuery, states, currentFilters ->
-            // A source filtered out is never asked, so "Apps only" sends nothing to the web.
-            ProviderRequest(currentQuery, providers.filter { provider -> states[provider.id] == ProviderState.Ready && currentFilters.runs(provider.id) })
+        combine(snapshotFlow { query }, providerStates, filters, permissions.readableFiles) { currentQuery, states, currentFilters, readableFiles ->
+            ProviderRequest(
+                currentQuery,
+                // A source filtered out is never asked, so "Apps only" sends nothing to the web.
+                providers.filter { provider -> states[provider.id] == ProviderState.Ready && currentFilters.runs(provider.id) },
+                caps = currentFilters.caps,
+                readable = readableFiles,
+            )
         }.distinctUntilChanged(),
     )
 
@@ -553,6 +571,18 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         .distinctUntilChanged()
 
     /**
+     * Whether a maps app and the Play Store can take a search, for a query nothing on the phone
+     * matches. Asked of the package manager again when the apps change, never per keystroke.
+     */
+    private val searchPlaces = installedApps.filterNotNull()
+        .mapLatest { searchPlacesOn(getApplication()) }
+        .flowOn(Dispatchers.IO)
+        .onStart { emit(SearchPlaces(hasMaps = false, hasPlayStore = false)) }
+        .distinctUntilChanged()
+
+    private val playStoreName = application.getString(R.string.card_play_store)
+
+    /**
      * The list, top to bottom: [baseSections], with what the providers found slotted in after the
      * matches, and the query it was built for. A provider's candidates are matched against that
      * same query; a ranked answer to an earlier query is held over or dropped as
@@ -562,10 +592,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         combine(
             baseSections,
             providerFindings,
-            providerStates,
+            combine(providerStates, searchPlaces) { states, places -> states to places },
             combine(usage.filterNotNull(), searchPreferences) { history, preferences -> effectiveUsage(history, preferences.learnFromUsage) },
             combine(hiddenResults, accessRowAllowed, filters) { hidden, accessRowOn, currentFilters -> Triple(hidden, accessRowOn, currentFilters) },
-        ) { base, findings, states, historyInUse, (hidden, accessRowOn, currentFilters) ->
+        ) { base, findings, (states, places), historyInUse, (hidden, accessRowOn, currentFilters) ->
             // An app the user is plainly typing the name of keeps the access row out of the way.
             val showAccessRow = accessRowOn && !hasStrongAppMatch(base.sections, base.query)
             // A source filtered out reads as off, so the access row never asks for it either.
@@ -579,8 +609,21 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 nowMs = System.currentTimeMillis(),
                 showAccessRow = showAccessRow,
                 answeredFor = findings.answeredFor,
+                caps = currentFilters.caps,
             )
-            QuerySections(base.query, filteredSections(mergeProviderSections(base.sections, extra), currentFilters))
+            val shown = withAppShortcuts(
+                filteredSections(mergeProviderSections(base.sections, extra), currentFilters),
+                currentFilters,
+                base.shortcutsOf,
+            )
+            // An online source may answer much later, so only the phone's own are waited for.
+            val isSettled = askedStates.all { (id, state) ->
+                id.online || state != ProviderState.Ready || findings.answeredFor[id] == base.query
+            }
+            QuerySections(
+                base.query,
+                withSearchElsewhere(shown, currentFilters, isSettled, webSearchIn(base.sections), searchPlaceActions(places, base.query, playStoreName)),
+            )
         }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), QuerySections("", emptyList()))
@@ -592,7 +635,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** What the ready providers found for [pickQuery]; runs only while Add items is showing. */
     private val pickFindings = providerAnswers(
         combine(snapshotFlow { pickQuery }, providerStates) { currentQuery, states ->
-            ProviderRequest(currentQuery, providers.filter { provider -> states[provider.id] == ProviderState.Ready })
+            ProviderRequest(currentQuery, providers.filter { provider -> states[provider.id] == ProviderState.Ready }, ResultCaps.Picker)
         }.distinctUntilChanged(),
     )
 
@@ -607,7 +650,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         ) { (visibleApps, searchable), findings, states, historyInUse, queryAndHidden ->
             val (currentQuery, hidden) = queryAndHidden
             val nowMs = System.currentTimeMillis()
-            val found = providerSections(currentQuery, states, findings.outputs, historyInUse, hidden, nowMs, answeredFor = findings.answeredFor)
+            val found = providerSections(
+                currentQuery, states, findings.outputs, historyInUse, hidden, nowMs,
+                answeredFor = findings.answeredFor,
+                caps = ResultCaps.Picker,
+            )
                 .flatMap { section -> section.results }
             pickerRows(currentQuery, visibleApps.map(::AppResult), searchable, found, historyInUse, nowMs)
         }
@@ -1066,6 +1113,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun setTags(result: LauncherResult, tags: List<String>) {
         val key = result.resultKey?.takeIf { result.isMarkable } ?: return
         updateSettings { current -> current.withItemTags(key.serialized, tags, result.toSavedResult()) }
+    }
+
+    /** Runs one of [result]'s own actions (see [runOwnAction]); [onUnavailable] when nothing on the phone does it. */
+    fun runOwnAction(result: LauncherResult, action: ResultAction, onUnavailable: () -> Unit) {
+        // Undispatched up to the first wait: a share sheet should answer in the frame the finger lifts.
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            if (!systemActions.runOwnAction(getApplication(), result, action)) onUnavailable()
+        }
     }
 
     /** Opens the system's details page for [app]; false when the system refused. */

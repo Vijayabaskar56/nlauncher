@@ -1,6 +1,7 @@
 package com.vijayabaskar.nlauncher.v2
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import com.vijayabaskar.nlauncher.search.ContactNumber
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,6 +39,14 @@ class ProviderScreenshotTest {
     fun contactActionPanel() {
         V2Screenshot.capture(rule = composeRule, screen = "search-contact-actions", wallpaper = true, blurredWallpaper = true) {
             ContactActionPanelFixture()
+        }
+    }
+
+    /** With several numbers, each one gets its own named row in place of the round Call and Message. */
+    @Test
+    fun contactActionPanelWithTwoNumbers() {
+        V2Screenshot.capture(rule = composeRule, screen = "search-contact-actions-two-numbers", wallpaper = true, blurredWallpaper = true) {
+            ContactActionPanelFixture(listOf(ContactNumber("+44 20 7946 0958", "Mobile"), ContactNumber("+44 20 7946 0142", "Work")))
         }
     }
 

@@ -54,6 +54,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2ChoiceRow
 import com.vijayabaskar.nlauncher.ui.components.V2Dialog
 import com.vijayabaskar.nlauncher.ui.components.V2DotChart
 import com.vijayabaskar.nlauncher.ui.components.V2DotSliderRow
+import com.vijayabaskar.nlauncher.ui.components.V2EdgeDial
 import com.vijayabaskar.nlauncher.ui.components.V2FontTile
 import com.vijayabaskar.nlauncher.ui.components.V2FontTilesRow
 import com.vijayabaskar.nlauncher.ui.components.V2GestureBar
@@ -113,6 +114,7 @@ internal fun LiveSamples(state: LiveCatalogState) {
     Section("Text fields") { Fields() }
     Section("Search") { SearchParts(state) }
     Section("A–Z rail") { Rail() }
+    Section("Edge dial") { EdgeDial() }
     Section("App circles and page dots") { Circles() }
     Section("Cards") { Cards() }
     Section("Page parts") { PageParts() }
@@ -323,6 +325,22 @@ private fun Rail() {
                 onSelect = { letter = it },
                 onTouchChange = { touching = it },
             )
+        }
+    }
+}
+
+@Composable
+private fun EdgeDial() {
+    val letters = remember { ('A'..'Z').toList() }
+    var letter by remember { mutableStateOf('A') }
+    LauncherGround {
+        V2EdgeDial(
+            letters = letters,
+            letterDescription = { "Jump to $it" },
+            onSelect = { index -> letter = letters[index] },
+            modifier = Modifier.fillMaxWidth().height(420.dp),
+        ) {
+            Text("Drag the right edge: $letter", style = LauncherTheme.typography.title, color = LauncherTheme.colors.text)
         }
     }
 }

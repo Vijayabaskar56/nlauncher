@@ -3,12 +3,14 @@ package com.vijayabaskar.nlauncher.ui
 import com.vijayabaskar.nlauncher.commands.Calculation
 import com.vijayabaskar.nlauncher.commands.QuickAction
 import com.vijayabaskar.nlauncher.commands.WebSearch
+import com.vijayabaskar.nlauncher.files.FileKind
 import com.vijayabaskar.nlauncher.search.ArticleItem
 import com.vijayabaskar.nlauncher.search.ContactItem
 import com.vijayabaskar.nlauncher.search.FileItem
 import com.vijayabaskar.nlauncher.search.ProviderOutput
 import com.vijayabaskar.nlauncher.search.ProviderState
 import com.vijayabaskar.nlauncher.search.RequiredAccess
+import com.vijayabaskar.nlauncher.search.ResultCaps
 import com.vijayabaskar.nlauncher.search.SearchCandidate
 import com.vijayabaskar.nlauncher.search.SearchProviderId
 import com.vijayabaskar.nlauncher.search.UsageHistory
@@ -30,7 +32,8 @@ class ProviderSectionRulesTest {
         hidden: Set<String> = emptySet(),
         showAccessRow: Boolean = true,
         answeredFor: Map<SearchProviderId, String>? = null,
-    ) = providerSections(query, states, answers, UsageHistory(), hidden, nowMs = 0, showAccessRow = showAccessRow, answeredFor = answeredFor)
+        caps: ResultCaps = ResultCaps.Mixed,
+    ) = providerSections(query, states, answers, UsageHistory(), hidden, nowMs = 0, showAccessRow = showAccessRow, answeredFor = answeredFor, caps = caps)
 
     private val article = ArticleResult(ArticleItem(title = "Currency pair", url = "https://en.wikipedia.org/wiki/Currency_pair", source = "Wikipedia"))
 
@@ -183,6 +186,72 @@ class ProviderSectionRulesTest {
             hidden = setOf(maya.key.serialized),
         )
         assertEquals(listOf(mark), result.single().results)
+    }
+
+    private val filesReady = mapOf<SearchProviderId, ProviderState>(SearchProviderId.Files to ProviderState.Ready)
+
+    private fun files(kind: FileKind, count: Int) =
+        List(count) { n -> FileResult(FileItem(contentUri = "content://media/$kind/$n", name = "march $n", kind = kind)) }
+
+    private fun filesFound(photos: ProviderOutput.Ranked<LauncherResult>, others: ProviderOutput.Ranked<LauncherResult>) =
+        mapOf<SearchProviderId, ProviderOutput<LauncherResult>>(SearchProviderId.Files to ProviderOutput.Split(listOf(photos, others)))
+
+    @Test
+    fun photosAndOtherFilesAreSectionsOfTheirOwnWithTheirOwnTotals() {
+        val photos = files(FileKind.Image, 2) + files(FileKind.Video, 2)
+        val others = files(FileKind.Pdf, 1) + files(FileKind.Audio, 1)
+
+        val result = sections(filesReady, filesFound(ProviderOutput.Ranked(photos, total = 31), ProviderOutput.Ranked(others, total = 5)))
+
+        assertEquals(
+            listOf(ResultSection(ResultSectionKind.Photos, photos, total = 31), ResultSection(ResultSectionKind.Files, others, total = 5)),
+            result,
+        )
+    }
+
+    @Test
+    fun anAnswerFoundForWiderCapsIsHeldToTheOnesInUse() {
+        val found = filesFound(ProviderOutput.Ranked(files(FileKind.Image, 30), total = 80), ProviderOutput.Ranked(files(FileKind.Pdf, 20)))
+
+        assertEquals(listOf(4 to 80, 2 to 20), sections(filesReady, found).map { section -> section.results.size to section.total })
+        assertEquals(
+            listOf(30 to 80, 20 to 20),
+            sections(filesReady, found, caps = ResultCaps.Alone).map { section -> section.results.size to section.total },
+        )
+    }
+
+    @Test
+    fun aHiddenFileIsNotCounted() {
+        val photos = files(FileKind.Image, 3)
+
+        val result = sections(
+            filesReady,
+            filesFound(ProviderOutput.Ranked(photos, total = 9), ProviderOutput.Ranked(emptyList())),
+            hidden = setOf(photos.first().key.serialized),
+        )
+
+        assertEquals(listOf(ResultSection(ResultSectionKind.Photos, photos.drop(1), total = 8)), result)
+    }
+
+    @Test
+    fun heldOverPhotosAndFilesNeverTakeEnter() {
+        val result = sections(
+            filesReady,
+            filesFound(ProviderOutput.Ranked(files(FileKind.Image, 1)), ProviderOutput.Ranked(files(FileKind.Pdf, 1))),
+            query = "mar",
+            answeredFor = mapOf(SearchProviderId.Files to "ma"),
+        )
+
+        assertEquals(listOf(true, true), result.map(ResultSection::heldOver))
+        assertEquals(emptyList<LauncherResult>(), enterCandidates(result))
+    }
+
+    @Test
+    fun aRepeatedRowLeavesTheTotalToo() {
+        val matches = ResultSection(ResultSectionKind.Results, listOf(maya))
+        val contacts = ResultSection(ResultSectionKind.Contacts, listOf(maya, mark), total = 7)
+
+        assertEquals(6, mergeProviderSections(listOf(matches), listOf(contacts)).last().total)
     }
 
     @Test

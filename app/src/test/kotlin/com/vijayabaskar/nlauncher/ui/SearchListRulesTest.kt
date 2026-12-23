@@ -1,8 +1,6 @@
 package com.vijayabaskar.nlauncher.ui
 
-import com.vijayabaskar.nlauncher.commands.QuickAction
 import com.vijayabaskar.nlauncher.commands.WebSearch
-import com.vijayabaskar.nlauncher.search.RequiredAccess
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.settingsearch.SettingCategory
 import com.vijayabaskar.nlauncher.settingsearch.SettingDestination
@@ -83,225 +81,163 @@ class SearchListRulesTest {
         ),
     )
 
-    @Test
-    fun typedEntriesRunBottomUpWithTheBestRowNearestTheField() {
-        val first = setting("first")
-        val second = setting("second")
-        val web = setting("web")
-        val sections = listOf(
-            ResultSection(ResultSectionKind.Results, listOf(first, second)),
-            ResultSection(ResultSectionKind.Web, listOf(web)),
-        )
+    private fun browseOf(vararg sections: Pair<ResultSectionKind, List<LauncherResult>>) =
+        sections.map { (kind, results) -> ResultSection(kind, results) }
 
-        val entries = typedEntries(sections)
-
-        assertEquals(
-            listOf("row:first", "row:second", "label:Results", "row:web", "label:Web"),
-            entries.map { entry -> entry.describe() },
-        )
-    }
+    private fun List<BrowseEntry>.described() = map { entry -> entry.describe() }
 
     @Test
-    fun anAnswerSitsUnderAGapNotALabel() {
-        val answer = setting("answer")
-        val sections = listOf(
-            ResultSection(ResultSectionKind.Answer, listOf(answer)),
-            ResultSection(ResultSectionKind.Results, listOf(row)),
+    fun theShelfLeadsThenACardForEachLetter() {
+        val fav = setting("fav")
+        val entries = browseEntries(
+            browseOf(
+                ResultSectionKind.Favorites to listOf(fav),
+                ResultSectionKind.Recent to listOf(row),
+                ResultSectionKind.Applications to listOf(setting("alpha"), setting("Axe"), row, fav),
+            ),
         )
 
         assertEquals(
-            listOf("row:answer", "gap", "row:Chrome", "label:Results"),
-            typedEntries(sections).map { entry -> entry.describe() },
+            listOf("shelf:*Favorites,Recent", "icons:fav", "A", "alpha/First", "Axe/Last", "C", "Chrome/Only", "F", "fav/Only"),
+            entries.described(),
         )
-        assertEquals(listOf("row:answer"), typedEntries(sections.take(1)).map { entry -> entry.describe() })
+        assertEquals(entries.size, entries.map(BrowseEntry::key).toSet().size)
     }
 
     @Test
-    fun typedEntryKeysAreUniqueEvenWhenARowShowsTwice() {
-        val sections = listOf(
-            ResultSection(ResultSectionKind.Results, listOf(row, row)),
-            ResultSection(ResultSectionKind.Web, listOf(row)),
-            ResultSection(ResultSectionKind.Answer, emptyList()),
-            ResultSection(ResultSectionKind.Contacts, listOf(setting("one"))),
-            ResultSection(ResultSectionKind.Contacts, listOf(setting("two"))),
+    fun theShelfShowsOnlyWhatWasChosen() {
+        val sections = browseOf(
+            ResultSectionKind.Favorites to listOf(setting("fav")),
+            ResultSectionKind.Recent to listOf(row),
         )
+        val recent = ShelfChoice.Section(ResultSectionKind.Recent)
 
-        val keys = typedEntries(sections).map(TypedEntry::key)
-
-        assertEquals(keys.toSet().size, keys.size)
+        assertEquals(listOf("shelf:Favorites,*Recent", "icons:Chrome"), browseEntries(sections, shelf = recent).described())
+        assertEquals(
+            "a choice with nothing left in it gives way to the first",
+            listOf("shelf:*Favorites", "icons:fav"),
+            browseEntries(sections.take(1), shelf = recent).described(),
+        )
     }
 
     @Test
-    fun aRowKeepsItsKeyWhenTheListAroundItChanges() {
-        val before = typedEntries(listOf(ResultSection(ResultSectionKind.Results, listOf(setting("a"), row))))
-        val after = typedEntries(listOf(ResultSection(ResultSectionKind.Results, listOf(row))))
+    fun theShelfKeepsItsChoiceWhileItIsThereAndElseShowsTheFirst() {
+        val choices = shelfChoices(browseOf(ResultSectionKind.Recent to listOf(row)), tags = listOf("work"))
 
-        assertEquals(before.single { entry -> entry.describe() == "row:Chrome" }.key, after.first().key)
+        assertEquals(ShelfChoice.Tag("work"), shownShelf(choices, "tag:work"))
+        assertEquals(ShelfChoice.Section(ResultSectionKind.Recent), shownShelf(choices, "tag:gone"))
+        assertEquals("a tag alone on the shelf is the one shown", ShelfChoice.Tag("work"), shownShelf(choices.drop(1), null))
     }
 
     @Test
-    fun browseEntriesRunTopDownWithALabelOverEachSection() {
-        val favourite = setting("fav")
-        val app = setting("app")
-        val sections = listOf(
-            ResultSection(ResultSectionKind.Favorites, listOf(favourite)),
-            ResultSection(ResultSectionKind.Suggested, listOf(app)),
-            ResultSection(ResultSectionKind.Applications, listOf(favourite, app)),
-            ResultSection(ResultSectionKind.Recent, emptyList()),
-            ResultSection(ResultSectionKind.Favorites, listOf(favourite)),
-        )
+    fun anEmptyShelfIsLeftOut() {
+        val sections = browseOf(ResultSectionKind.Favorites to emptyList(), ResultSectionKind.Suggested to listOf(row))
 
-        val entries = browseEntries(sections)
+        assertEquals("a suggestion is an app", emptyList<BrowseEntry>(), browseEntries(sections))
+    }
+
+    @Test
+    fun aLongShelfRunsOntoAnotherLine() {
+        val favourites = (1..7).map { index -> setting("f$index") }
+        val entries = browseEntries(browseOf(ResultSectionKind.Favorites to favourites))
+
+        assertEquals(listOf(5, 2), entries.filterIsInstance<BrowseEntry.GridRow>().map { line -> line.results.size })
+    }
+
+    @Test
+    fun aListInNoLetterOrderHasOneCardAndItsName() {
+        val apps = listOf(setting("Beta"), setting("Alpha"), setting("Bravo"))
 
         assertEquals(
-            listOf("label:Favorites", "Favorites:fav", "label:Applications", "Applications:fav", "Applications:app", "label:Favorites", "Favorites:fav"),
-            entries.map { entry -> entry.describe() },
-        )
-        val keys = entries.map(BrowseEntry::key)
-        assertEquals(keys.toSet().size, keys.size)
-    }
-
-    @Test
-    fun theRailJumpsToTheApplicationsRowAtItsIndex() {
-        val app = setting("app")
-        val sections = listOf(
-            ResultSection(ResultSectionKind.Favorites, listOf(app)),
-            ResultSection(ResultSectionKind.Applications, listOf(row, app)),
-        )
-
-        val entries = browseEntries(sections)
-
-        assertEquals(4, applicationsEntryIndex(entries, rowIndex = 1))
-        assertEquals(-1, applicationsEntryIndex(entries, rowIndex = 5))
-    }
-
-    @Test
-    fun suggestionsWithNoAppsDrawNothing() {
-        val sections = listOf(ResultSection(ResultSectionKind.Suggested, listOf(row)))
-
-        assertEquals(emptyList<BrowseEntry>(), browseEntries(sections))
-    }
-
-    @Test
-    fun quickActionsAreDrawnAsPillsNotRows() {
-        val call = QuickActionResult(QuickAction.Call("555 0100"), display = "555 0100", takesEnter = true)
-        val sections = listOf(
-            ResultSection(ResultSectionKind.Results, listOf(row)),
-            ResultSection(ResultSectionKind.QuickActions, listOf(call)),
-        )
-
-        assertEquals(listOf("row:Chrome", "label:Results"), typedEntries(sections).map { entry -> entry.describe() })
-    }
-
-    @Test
-    fun theAccessRowSitsUnderAGapNotItsSectionsLabel() {
-        val access = AccessResult(listOf(RequiredAccess.Contacts, RequiredAccess.Calendar))
-        val sections = listOf(
-            ResultSection(ResultSectionKind.Answer, listOf(setting("answer"))),
-            ResultSection(ResultSectionKind.Results, listOf(row)),
-            ResultSection(ResultSectionKind.Contacts, listOf(access)),
-        )
-
-        val entries = typedEntries(sections)
-
-        assertEquals(
-            listOf("row:answer", "gap", "row:Chrome", "label:Results", "access", "gap"),
-            entries.map { entry -> entry.describe() },
-        )
-        val keys = entries.map(TypedEntry::key)
-        assertEquals(keys.toSet().size, keys.size)
-    }
-
-    @Test
-    fun aSectionWithFoundRowsKeepsItsLabelBesideTheAccessRow() {
-        val access = AccessResult(listOf(RequiredAccess.Calendar))
-        val sections = listOf(ResultSection(ResultSectionKind.Contacts, listOf(setting("Ann"), access)))
-
-        assertEquals(listOf("row:Ann", "access", "label:Contacts"), typedEntries(sections).map { entry -> entry.describe() })
-    }
-
-    @Test
-    fun pinnedTagsPutTheirChipsAboveTheFavouritesInPlaceOfTheirLabel() {
-        val favourite = setting("fav")
-        val sections = listOf(
-            ResultSection(ResultSectionKind.Favorites, listOf(favourite)),
-            ResultSection(ResultSectionKind.Applications, listOf(row)),
-        )
-
-        val entries = browseEntries(sections, tags = listOf("work"))
-
-        assertEquals(
-            listOf("chips", "Favorites:fav", "label:Applications", "Applications:Chrome"),
-            entries.map { entry -> entry.describe() },
-        )
-        assertEquals(
-            "with no chips to name them, the favourites keep their label",
-            listOf("label:Favorites", "Favorites:fav", "label:Applications", "Applications:Chrome"),
-            browseEntries(sections).map { entry -> entry.describe() },
+            listOf("label:Applications", "Beta/First", "Alpha/Middle", "Bravo/Last"),
+            browseEntries(browseOf(ResultSectionKind.Applications to apps)).described(),
         )
     }
 
     @Test
-    fun hiddenItemsBetweenTheChipsAndTheFavouritesGiveThemTheirLabelBack() {
-        val sections = listOf(
-            ResultSection(ResultSectionKind.Hidden, listOf(setting("old"))),
-            ResultSection(ResultSectionKind.Favorites, listOf(setting("fav"))),
+    fun hiddenItemsKeepTheirNameUnderTheShelf() {
+        val sections = browseOf(
+            ResultSectionKind.Hidden to listOf(setting("old")),
+            ResultSectionKind.Favorites to listOf(setting("fav")),
         )
 
-        assertEquals(
-            listOf("chips", "label:Hidden", "Hidden:old", "label:Favorites", "Favorites:fav"),
-            browseEntries(sections, tags = listOf("work")).map { entry -> entry.describe() },
-        )
+        assertEquals(listOf("shelf:*Favorites", "icons:fav", "label:Hidden", "old/Only"), browseEntries(sections).described())
     }
 
     @Test
-    fun aChosenTagShowsItsItemsWhereTheFavouritesWere() {
-        val favourite = setting("fav")
+    fun theDialGoesToTheLabelOverEachLettersApps() {
+        assertEquals(listOf(DialStop('A', 0), DialStop('C', 3)), dialOver("alpha", "Axe", "Chrome"))
+    }
+
+    @Test
+    fun theDialsLettersRunTheWayTheListDoes() {
+        assertEquals("Z to A", listOf('C', 'B', 'A'), dialOver("Chrome", "Beta", "alpha").map(DialStop::letter))
+        assertEquals("numbers sort first, so they are at the top", listOf('#', 'A', 'B'), dialOver("3D", "alpha", "Beta").map(DialStop::letter))
+    }
+
+    @Test
+    fun aListOrderedByUseHasNoDial() {
+        assertEquals(emptyList<DialStop>(), dialOver("Chrome", "alpha", "Beta"))
+    }
+
+    @Test
+    fun anAccentedNameSortedLastDoesNotTakeTheDialAway() {
+        val apps = listOf("alpha", "Echo", "Zed", "Éclair").map(::setting)
+        val entries = browseEntries(browseOf(ResultSectionKind.Applications to apps))
+
+        assertEquals(listOf('A', 'E', 'Z'), dialStops(entries).map(DialStop::letter))
+        assertEquals("each letter once, at its first app", listOf(1, 2, 3), dialStops(entries).map(DialStop::entry))
+        assertEquals("and the late one still answers to its letter", 'E', dialLetter(entries.last(), apps.last()))
+    }
+
+    @Test
+    fun oneLetterNeedsNoDial() {
+        assertEquals(emptyList<DialStop>(), dialOver("alpha", "Axe"))
+        assertEquals(emptyList<DialStop>(), dialOver())
+    }
+
+    private fun dialOver(vararg titles: String): List<DialStop> =
+        dialStops(browseEntries(browseOf(ResultSectionKind.Applications to titles.map(::setting))))
+
+    @Test
+    fun pinnedTagsFollowTheShelfsOwnChoices() {
         val tagged = setting("tagged")
-        val sections = listOf(
-            ResultSection(ResultSectionKind.Favorites, listOf(favourite)),
-            ResultSection(ResultSectionKind.Applications, listOf(row, tagged)),
-        )
-
-        val entries = browseEntries(sections, tags = listOf("work"), shownTag = "work", tagged = listOf(tagged))
+        val sections = browseOf(ResultSectionKind.Favorites to listOf(setting("fav")), ResultSectionKind.Applications to listOf(row))
+        val work = ShelfChoice.Tag("work")
 
         assertEquals(
-            listOf("chips", "Tag:tagged", "label:Applications", "Applications:Chrome", "Applications:tagged"),
-            entries.map { entry -> entry.describe() },
+            listOf("shelf:*Favorites,work", "icons:fav", "C", "Chrome/Only"),
+            browseEntries(sections, tags = listOf("work")).described(),
         )
-        val keys = entries.map(BrowseEntry::key)
-        assertEquals(keys.toSet().size, keys.size)
-        assertEquals(4,applicationsEntryIndex(entries, rowIndex = 1))
-    }
-
-    @Test
-    fun aChosenTagWithNothingTaggedSaysSo() {
-        val entries = browseEntries(emptyList(), tags = listOf("work"), shownTag = "work")
-
-        assertEquals(listOf("chips", "empty:work"),entries.map { entry -> entry.describe() })
-    }
-
-    @Test
-    fun noPinnedTagsDrawNoChips() {
-        assertEquals(emptyList<BrowseEntry>(), browseEntries(emptyList(), tags = emptyList(), shownTag = "gone"))
+        assertEquals(
+            listOf("shelf:Favorites,*work", "icons:tagged", "C", "Chrome/Only"),
+            browseEntries(sections, tags = listOf("work"), shelf = work, tagged = listOf(tagged)).described(),
+        )
+        assertEquals(
+            listOf("shelf:Favorites,*work", "empty:work", "C", "Chrome/Only"),
+            browseEntries(sections, tags = listOf("work"), shelf = work).described(),
+        )
+        assertEquals(
+            "an unpinned tag is no longer a choice",
+            listOf("shelf:*Favorites", "icons:fav", "C", "Chrome/Only"),
+            browseEntries(sections, shelf = work, tagged = listOf(tagged)).described(),
+        )
     }
 
     private fun BrowseEntry.describe(): String = when (this) {
         is BrowseEntry.Label -> "label:$kind"
-        is BrowseEntry.Row -> "$kind:${result.title}"
-        is BrowseEntry.Suggested -> "Suggested"
-        BrowseEntry.TagChips -> "chips"
+        is BrowseEntry.LetterLabel -> letter.toString()
+        is BrowseEntry.Row -> "${result.title}/$place"
+        is BrowseEntry.Shelf -> "shelf:" + choices.joinToString(",") { choice ->
+            val name = when (choice) {
+                is ShelfChoice.Section -> choice.kind.name
+                is ShelfChoice.Tag -> choice.name
+            }
+            if (choice == chosen) "*$name" else name
+        }
         is BrowseEntry.TagEmpty -> "empty:$tag"
-        is BrowseEntry.TagRow -> "Tag:${result.title}"
-        is BrowseEntry.GridRow -> "grid:$kind:${results.joinToString { result -> result.title }}"
-        is BrowseEntry.ProfileTabs -> "tabs:$selected"
+        is BrowseEntry.GridRow -> "icons:${results.joinToString { result -> result.title }}"
         is BrowseEntry.ProfileLocked -> "locked:$kind"
-    }
-
-    private fun TypedEntry.describe(): String = when (this) {
-        is TypedEntry.Row -> if (result is AccessResult) "access" else "row:${(result as SettingResult).setting.title}"
-        is TypedEntry.Label -> "label:${section.kind}"
-        is TypedEntry.Gap -> "gap"
     }
 
     @Test

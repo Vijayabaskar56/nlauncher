@@ -1,7 +1,7 @@
 import { afterEach, test } from '@e2e-dev/mobile';
 import { expect } from 'e2e';
 import { APP_ID } from '../e2e.config';
-import { emulatorShell, imeShown, openSearch, searchField, startHome } from './helpers';
+import { emulatorShell, imeShown, letterHeading, openSearch, searchField, startHome } from './helpers';
 
 const READ_CONTACTS = 'android.permission.READ_CONTACTS';
 const RAW_CONTACTS = 'content://com.android.contacts/raw_contacts';
@@ -50,12 +50,14 @@ test('the Apps chip shows only apps, so a contact drops out until it is tapped a
   await searchField(screen).fill(NAME.slice(0, -2));
   await expect(screen.getByText(NAME)).toBeVisible({ timeout: 10_000 });
 
+  // A name also offers actions such as Search web, which have the line over the field until this swaps it.
+  await screen.getByLabel('Show filters').tap();
   // A chip is an unnamed button holding its label, like a result row.
   const appsChip = screen.getByText('Apps', { exact: true });
   await expect(appsChip).toBeVisible();
   await appsChip.tap();
   await expect(screen.getByText(NAME)).toHaveCount(0, { timeout: 10_000 });
-  await expect(screen.getByText(/with these filters/)).toBeVisible();
+  await expect(screen.getByText('Nothing in apps')).toBeVisible();
 
   await appsChip.tap();
   await expect(screen.getByText(NAME)).toBeVisible({ timeout: 10_000 });
@@ -64,17 +66,17 @@ test('the Apps chip shows only apps, so a contact drops out until it is tapped a
 test('the menu switches the app list to a grid of tiles and back', async ({ app, device, screen }) => {
   await startHome(app, device, screen);
   await openSearch(screen);
-  // A list row names its kind under the title; a tile shows the label alone.
-  await expect(screen.getByText('App', { exact: true }).first()).toBeVisible({ timeout: 10_000 });
+  // The list groups apps under their letters; the grid has none.
+  await expect(letterHeading(screen)).toBeVisible({ timeout: 10_000 });
 
   await screen.getByLabel('More options').tap();
   await screen.getByRole('button', 'Show apps as grid').tap();
-  await expect(screen.getByText('App', { exact: true })).toHaveCount(0, { timeout: 10_000 });
+  await expect(letterHeading(screen)).toHaveCount(0, { timeout: 10_000 });
   await expect(screen.getByText('Chrome').first()).toBeVisible();
 
   await screen.getByLabel('More options').tap();
   await screen.getByRole('button', 'Show apps as list').tap();
-  await expect(screen.getByText('App', { exact: true }).first()).toBeVisible({ timeout: 10_000 });
+  await expect(letterHeading(screen)).toBeVisible({ timeout: 10_000 });
 });
 
 test('the filter button opens the sheet, which closes on Back', async ({ app, device, screen }) => {

@@ -5,11 +5,14 @@ import android.content.ContentUris
 import android.database.Cursor
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.provider.MediaStore
 import android.provider.MediaStore.Files.FileColumns
+import android.provider.MediaStore.MediaColumns
 import com.vijayabaskar.nlauncher.localsearch.LIKE_ESCAPE_CLAUSE
 import com.vijayabaskar.nlauncher.localsearch.LocalQuery
 import com.vijayabaskar.nlauncher.localsearch.PermissionChecker
+import com.vijayabaskar.nlauncher.system.systemCallOr
 import com.vijayabaskar.nlauncher.localsearch.intOrNull
 import com.vijayabaskar.nlauncher.localsearch.likeContains
 import com.vijayabaskar.nlauncher.localsearch.longOrNull
@@ -31,6 +34,13 @@ private const val MAX_SCANNED_FILES = 300
 private const val EXTERNAL_VOLUME = "external"
 
 /**
+ * Whether the user turned on "access to all files" for this app; off until they do. Android answers
+ * for the first storage volume and throws while it lists none, when there is nothing to read anyway.
+ */
+fun hasAllFilesAccess(): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && systemCallOr(fallback = false) { Environment.isExternalStorageManager() }
+
+/**
  * Searches the files MediaStore indexes by name. Reads only the collections the granted
  * permissions cover (see [permittedCollections]), and nothing when none are granted; it never asks.
  */
@@ -39,15 +49,19 @@ class FileSource(
     private val permissions: PermissionChecker,
     private val sdkInt: Int = Build.VERSION.SDK_INT,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val hasAllFiles: () -> Boolean = ::hasAllFilesAccess,
 ) {
+    private val projection = projectionFor(sdkInt)
+
+    private fun readableCollections(): Set<MediaCollection> = permittedCollections(sdkInt, hasAllFiles(), permissions::isGranted)
+
     /** The files [query] finds, best first, at most [limit]. See [rankFiles] for the order. */
     suspend fun search(query: String, limit: Int): List<LocalFile> {
         if (limit <= 0) return emptyList()
         val localQuery = LocalQuery.of(query) ?: return emptyList()
-        val collections = permittedCollections(sdkInt, permissions::isGranted)
-        if (collections.isEmpty()) return emptyList()
         return withContext(ioDispatcher) {
-            rankFiles(readFiles(localQuery, collections), query, limit)
+            val collections = readableCollections()
+            if (collections.isEmpty()) emptyList() else rankFiles(readFiles(localQuery, collections), query, limit)
         }
     }
 
@@ -57,14 +71,14 @@ class FileSource(
      */
     suspend fun byIds(ids: Collection<Long>): List<LocalFile> {
         if (ids.isEmpty()) return emptyList()
-        val collections = permittedCollections(sdkInt, permissions::isGranted)
+        val collections = readableCollections()
         if (collections.isEmpty()) return emptyList()
         // Ids are longs and media types are this file's own constants, so inlining them is safe.
-        val mediaTypes = collections.map(::mediaTypeOf).joinToString()
+        val mediaTypes = collections.flatMap(::mediaTypesOf).joinToString()
         return withContext(ioDispatcher) {
             contentResolver.queryOrNull(
                 uri = MediaStore.Files.getContentUri(EXTERNAL_VOLUME),
-                projection = PROJECTION,
+                projection = projection,
                 selection = "${FileColumns._ID} IN (${ids.distinct().joinToString()}) AND ${FileColumns.MEDIA_TYPE} IN ($mediaTypes)",
                 selectionArgs = null,
                 sortOrder = null,
@@ -80,10 +94,10 @@ class FileSource(
     }
 
     private suspend fun readFiles(localQuery: LocalQuery, collections: Set<MediaCollection>): List<LocalFile> {
-        val mediaTypes = collections.map(::mediaTypeOf).joinToString()
+        val mediaTypes = collections.flatMap(::mediaTypesOf).joinToString()
         return contentResolver.queryOrNull(
             uri = MediaStore.Files.getContentUri(EXTERNAL_VOLUME),
-            projection = PROJECTION,
+            projection = projection,
             // Media types are this file's own constants, so inlining them is safe. A folder has no mime type.
             selection = "${FileColumns.DISPLAY_NAME} LIKE ? $LIKE_ESCAPE_CLAUSE" +
                 " AND ${FileColumns.MIME_TYPE} IS NOT NULL" +
@@ -108,10 +122,15 @@ class FileSource(
         // MediaStore keeps seconds.
         modified = longOrNull(FileColumns.DATE_MODIFIED)?.takeIf { seconds -> seconds > 0 }?.let(Instant::ofEpochSecond),
         collection = collectionOf(intOrNull(FileColumns.MEDIA_TYPE)),
+        durationMs = longOrNull(MediaColumns.DURATION)?.takeIf { ms -> ms > 0 },
     )
 
     private companion object {
-        val PROJECTION = arrayOf(
+        /** The files table names a length from Android 10; asking an older one for it fails the whole query. */
+        fun projectionFor(sdkInt: Int): Array<String> =
+            if (sdkInt >= Build.VERSION_CODES.Q) BASE_PROJECTION + MediaColumns.DURATION else BASE_PROJECTION
+
+        val BASE_PROJECTION = arrayOf(
             FileColumns._ID,
             FileColumns.DISPLAY_NAME,
             FileColumns.MIME_TYPE,
@@ -120,11 +139,12 @@ class FileSource(
             FileColumns.MEDIA_TYPE,
         )
 
-        fun mediaTypeOf(collection: MediaCollection): Int = when (collection) {
-            MediaCollection.Images -> FileColumns.MEDIA_TYPE_IMAGE
-            MediaCollection.Video -> FileColumns.MEDIA_TYPE_VIDEO
-            MediaCollection.Audio -> FileColumns.MEDIA_TYPE_AUDIO
-            MediaCollection.Other -> FileColumns.MEDIA_TYPE_NONE
+        /** Android 11 gave PDFs, sheets and the like a type of their own; before, and for archives still, they have none. */
+        fun mediaTypesOf(collection: MediaCollection): List<Int> = when (collection) {
+            MediaCollection.Images -> listOf(FileColumns.MEDIA_TYPE_IMAGE)
+            MediaCollection.Video -> listOf(FileColumns.MEDIA_TYPE_VIDEO)
+            MediaCollection.Audio -> listOf(FileColumns.MEDIA_TYPE_AUDIO)
+            MediaCollection.Other -> listOf(FileColumns.MEDIA_TYPE_NONE, FileColumns.MEDIA_TYPE_DOCUMENT)
         }
 
         fun collectionOf(mediaType: Int?): MediaCollection = when (mediaType) {

@@ -15,10 +15,10 @@ import kotlinx.coroutines.withContext
 import kotlin.math.min
 
 // Pictures for contact and file rows: a contact's photo thumbnail and the system's thumbnail of a
-// photo or video. Each comes back square and uncropped; the row crops it round.
+// photo or video. Each comes back square and uncropped; the row crops it to its own shape.
 
-/** Enough for a few screens of rows at a row's icon size. */
-private const val PICTURE_CACHE_BYTES = 4L * 1024 * 1024
+/** Enough for a screen of the photo grid, whose squares take about 0.7 MB each on a dense screen. */
+private const val PICTURE_CACHE_BYTES = 12L * 1024 * 1024
 
 private const val TAG = "ResultImages"
 

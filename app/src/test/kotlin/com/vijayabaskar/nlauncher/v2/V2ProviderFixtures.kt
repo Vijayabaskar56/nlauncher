@@ -14,6 +14,7 @@ import com.vijayabaskar.nlauncher.commands.QuickAction
 import com.vijayabaskar.nlauncher.commands.WebSearch
 import com.vijayabaskar.nlauncher.search.ArticleItem
 import com.vijayabaskar.nlauncher.search.ContactItem
+import com.vijayabaskar.nlauncher.search.ContactNumber
 import com.vijayabaskar.nlauncher.search.EventItem
 import com.vijayabaskar.nlauncher.search.FileItem
 import com.vijayabaskar.nlauncher.search.RequiredAccess
@@ -37,6 +38,9 @@ import com.vijayabaskar.nlauncher.ui.ResultSection
 import com.vijayabaskar.nlauncher.ui.ResultSectionKind
 import com.vijayabaskar.nlauncher.ui.RowIcons
 import com.vijayabaskar.nlauncher.ui.WebsiteResult
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
 
 // Search with what each provider kind draws, for the foundation batch's screenshots.
 
@@ -102,11 +106,15 @@ private val contact = ContactResult(
     ContactItem(lookupKey = "k1", lookupUri = "content://contacts/k1", name = "Maya Patel", phones = listOf("+44 20 7946 0958")),
     titleHighlights = listOf(0..1),
 )
+private val dinnerMs = LocalDateTime.of(2024, 12, 21, 19, 30).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+/** An all-day event is stored in UTC. */
+private val marketMs = LocalDateTime.of(2024, 12, 18, 0, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
 private val event = EventResult(
-    EventItem(eventId = 1, title = "Maya's birthday dinner", beginMs = 0, endMs = 0, detail = "Sat 21 Dec 19:30 · Dishoom, Covent Garden"),
+    EventItem(eventId = 1, title = "Maya's birthday dinner", beginMs = dinnerMs, endMs = dinnerMs, detail = "Sat 21 Dec 19:30 · Dishoom, Covent Garden"),
     titleHighlights = listOf(0..1),
 )
-private val allDay = EventResult(EventItem(eventId = 2, title = "Market day", beginMs = 1, endMs = 1, allDay = true, detail = "Tomorrow"), titleHighlights = listOf(0..1))
+private val allDay = EventResult(EventItem(eventId = 2, title = "Market day", beginMs = marketMs, endMs = marketMs, allDay = true, detail = "Tomorrow"), titleHighlights = listOf(0..1))
 private val file = FileResult(
     FileItem(contentUri = "content://media/1", name = "maya-passport-scan.pdf", mimeType = "application/pdf", detail = "1.2 MB · Today 09:05"),
     titleHighlights = listOf(0..1),
@@ -146,7 +154,7 @@ private fun ProviderSearch(
     }
 }
 
-/** The local sources as they ship: contacts with their quick buttons, events and files, with the keyboard down. */
+/** The local sources as they ship: contacts, events and files, with the keyboard down. */
 private val localSections = listOf(
     ResultSection(ResultSectionKind.Results, listOf(maps)),
     ResultSection(ResultSectionKind.QuickActions, listOf(call, alarm)),
@@ -158,7 +166,7 @@ private val localSections = listOf(
 @Composable
 fun SearchLocalProvidersFixture() = ProviderSearch(query = "ma", sections = localSections, imeInset = 0)
 
-/** A name that matches no app: the contact leads the list and is the Enter target, beside its buttons. */
+/** A name that matches no app: the contact leads the list and is the Enter target. */
 @Composable
 fun SearchContactTopHitFixture() = ProviderSearch(
     query = "maya",
@@ -197,9 +205,9 @@ fun SearchAccessRowFixture() = ProviderSearch(query = "ma", sections = accessSec
 
 /** A contact's long press: Open, then Call, Message and Email for a contact with a number and an address. */
 @Composable
-fun ContactActionPanelFixture() = ProviderSearch(query = "ma", sections = localSections, imeInset = 0) {
+fun ContactActionPanelFixture(numbers: List<ContactNumber> = emptyList()) = ProviderSearch(query = "ma", sections = localSections, imeInset = 0) {
     ResultActionPanel(
-        result = ContactResult(contact.contact.copy(emails = listOf("maya@example.com"))),
+        result = ContactResult(contact.contact.copy(emails = listOf("maya@example.com"), numbers = numbers)),
         isFavorite = false,
         isHidden = false,
         isOnHome = false,

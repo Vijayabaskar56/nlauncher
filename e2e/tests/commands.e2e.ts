@@ -1,6 +1,6 @@
 import { test } from '@e2e-dev/mobile';
 import { expect } from 'e2e';
-import { dismissClipboardPreview, emulatorShell, goHome, nothingMatches, openSearch, searchField, startFresh } from './helpers';
+import { dismissClipboardPreview, emulatorShell, goHome, nothingMatches, openSearch, searchField, startFresh, WEB_ROW } from './helpers';
 
 const CHROME = 'com.android.chrome';
 // Searches shown before the currency test gives up on the ECB feed.
@@ -77,7 +77,7 @@ test('an app still leads when its name is typed', async ({ app, screen }) => {
   await startFresh(app, screen);
   await searchField(screen).fill('chrome');
   await expect(screen.getByRole('button', 'Open Chrome')).toBeVisible();
-  await expect(screen.getByText('Web search')).toBeVisible();
+  await expect(screen.getByText(WEB_ROW).first()).toBeVisible();
 });
 
 test('the web search row opens the browser', async ({ app, device, screen }) => {

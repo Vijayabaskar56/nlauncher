@@ -8,6 +8,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -23,6 +24,7 @@ import com.vijayabaskar.nlauncher.settingsearch.SettingDestination
 import com.vijayabaskar.nlauncher.settingsearch.SettingTarget
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.ThemeMode
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.ui.components.V2MessageWindowMs
 import org.junit.Assert.assertEquals
@@ -215,7 +217,7 @@ class SearchFeedbackTest {
     }
 
     @Test
-    fun thePillsButtonsStandEvenlyApart() {
+    fun thePillHasOnlyTheFunnelBesideTheMenu() {
         val filters = SearchFilters.fromDefaults(emptySet())
         rule.setContent {
             NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
@@ -240,10 +242,9 @@ class SearchFeedbackTest {
         }
         rule.waitForIdle()
         fun centre(label: String): Float = rule.onNodeWithContentDescription(label).fetchSemanticsNode().boundsInRoot.center.x
-        val eye = centre("Show hidden items")
-        val funnel = centre("Filters")
-        val more = centre("More options")
-        assertEquals(funnel - eye, more - funnel, 0.6f)
+        // Both are touch targets of the same width, side by side with no gap.
+        assertEquals(V2Spacing.touchTarget.value, centre("More options") - centre("Filters"), 0.6f)
+        rule.onAllNodesWithContentDescription("hidden items", substring = true).assertCountEquals(0)
     }
 
     @Test

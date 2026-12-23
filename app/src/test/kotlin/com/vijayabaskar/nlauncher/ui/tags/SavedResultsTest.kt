@@ -7,8 +7,10 @@ import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.backup.BackupFile
 import com.vijayabaskar.nlauncher.commands.Calculation
 import com.vijayabaskar.nlauncher.commands.QuickAction
+import com.vijayabaskar.nlauncher.files.FileKind
 import com.vijayabaskar.nlauncher.search.ArticleItem
 import com.vijayabaskar.nlauncher.search.ContactItem
+import com.vijayabaskar.nlauncher.search.ContactNumber
 import com.vijayabaskar.nlauncher.search.EventItem
 import com.vijayabaskar.nlauncher.search.FileItem
 import com.vijayabaskar.nlauncher.search.RequiredAccess
@@ -53,10 +55,25 @@ class SavedResultsTest {
             phones = listOf("+44 20 7946 0102"),
             emails = listOf("ada@example.com"),
             photoUri = "content://com.android.contacts/contacts/5/photo",
+            numbers = listOf(ContactNumber("+44 20 7946 0102", "Mobile")),
+            hasDefaultNumber = true,
         ),
     )
-    private val payslip = FileResult(FileItem("content://media/external/file/7", "Payslip.pdf", "application/pdf", "Downloads · 1.2 MB"))
-    private val standUp = EventResult(EventItem(42, "Stand-up", beginMs = 1_000, endMs = 2_000, detail = "Tue 10:00 · Room 3", colorArgb = 0xFF336699.toInt()))
+    private val payslip = FileResult(
+        FileItem(
+            contentUri = "content://media/external/file/7",
+            name = "Payslip.pdf",
+            mimeType = "application/pdf",
+            detail = "Downloads · 1.2 MB",
+            kind = FileKind.Pdf,
+            sizeLabel = "1.2 MB",
+            dateLabel = "Yesterday 18:00",
+            durationMs = 184_321,
+        ),
+    )
+    private val standUp = EventResult(
+        EventItem(42, "Stand-up", beginMs = 1_000, endMs = 2_000, detail = "Tue 10:00 · Room 3", colorArgb = 0xFF336699.toInt(), place = "Room 3"),
+    )
 
     @Test
     fun onlyTheNameIsSavedForEveryKind() {
@@ -103,7 +120,7 @@ class SavedResultsTest {
         val writtenSettings = SettingsJson.encode(settings)
         val writtenBackup = BackupFile.encode(settings, createdAtMs = 0L, appVersion = "test").decodeToString()
 
-        val leaks = listOf("7946", "ada@example.com", "lookup/k1", "/photo", "application/pdf", "Downloads", "Room 3")
+        val leaks = listOf("7946", "ada@example.com", "lookup/k1", "/photo", "application/pdf", "Downloads", "Room 3", "1.2 MB", "Yesterday", "184321")
         for (written in listOf(writtenSettings, writtenBackup)) {
             leaks.forEach { leaked -> assertFalse("$leaked was written", leaked in written) }
         }

@@ -27,9 +27,14 @@ data class LocalFile(
     val sizeBytes: Long?,
     val modified: Instant?,
     val collection: MediaCollection,
+    /** How long a recording, song or video is; null when it has no length or MediaStore names none. */
+    val durationMs: Long? = null,
 ) {
     val kind: FileKind get() = fileKindOf(mimeType, name)
 }
+
+/** Whether a file of this kind is shown as a picture, among the photos, rather than as a row of files. */
+val FileKind.isPicture: Boolean get() = this == FileKind.Image || this == FileKind.Video
 
 // Permission names, spelled out so these rules need no Android classes.
 const val READ_EXTERNAL_STORAGE = "android.permission.READ_EXTERNAL_STORAGE"
@@ -39,6 +44,7 @@ const val READ_MEDIA_AUDIO = "android.permission.READ_MEDIA_AUDIO"
 const val READ_MEDIA_VISUAL_USER_SELECTED = "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
 
 private const val SDK_SCOPED_STORAGE = 29
+private const val SDK_ALL_FILES_ACCESS = 30
 private const val SDK_MEDIA_PERMISSIONS = 33
 private const val SDK_SELECTED_PHOTOS = 34
 
@@ -46,10 +52,12 @@ private const val SDK_SELECTED_PHOTOS = 34
  * The collections this app may read on Android [sdkInt]. From Android 13 each media type has its
  * own permission, and from 14 the user may grant only some photos and videos, which MediaStore
  * then limits the query to. Before 13 storage access covers all media. Other apps' downloads and
- * documents are readable only before Android 10, when scoped storage began; after that only
- * all-files access reaches them, which this app does not ask for.
+ * documents are readable before Android 10, when scoped storage began, and from Android 11 only
+ * with all-files access ([hasAllFiles]), which covers everything by itself. The user turns that on
+ * from the row that offers it; the app never asks on its own. Android 10 has no way to them.
  */
-fun permittedCollections(sdkInt: Int, isGranted: (String) -> Boolean): Set<MediaCollection> {
+fun permittedCollections(sdkInt: Int, hasAllFiles: Boolean = false, isGranted: (String) -> Boolean): Set<MediaCollection> {
+    if (hasAllFiles && canGrantAllFiles(sdkInt)) return MediaCollection.entries.toSet()
     if (sdkInt >= SDK_MEDIA_PERMISSIONS) {
         val selectedPhotos = sdkInt >= SDK_SELECTED_PHOTOS && isGranted(READ_MEDIA_VISUAL_USER_SELECTED)
         return buildSet {
@@ -61,6 +69,37 @@ fun permittedCollections(sdkInt: Int, isGranted: (String) -> Boolean): Set<Media
     if (!isGranted(READ_EXTERNAL_STORAGE)) return emptySet()
     val media = setOf(MediaCollection.Images, MediaCollection.Video, MediaCollection.Audio)
     return if (sdkInt < SDK_SCOPED_STORAGE) media + MediaCollection.Other else media
+}
+
+/** Whether Android [sdkInt] has a page where the user can give an app access to all files. */
+fun canGrantAllFiles(sdkInt: Int): Boolean = sdkInt >= SDK_ALL_FILES_ACCESS
+
+/** What file search may read. */
+enum class FileAccess {
+    None,
+
+    /** Only the photos and videos the user picked (Android 14 and later), with or without audio. */
+    SomePhotos,
+
+    /** Photos, videos and audio, or those of them the user allowed. */
+    Media,
+
+    /** Documents too. */
+    MediaAndDocuments,
+}
+
+/** The state of file access, from the same facts as [permittedCollections]. */
+fun fileAccessOf(sdkInt: Int, hasAllFiles: Boolean, isGranted: (String) -> Boolean): FileAccess {
+    val readable = permittedCollections(sdkInt, hasAllFiles, isGranted)
+    // Granting every photo grants the picked-photos permission too, so that one alone decides nothing.
+    val onlyPicked = sdkInt >= SDK_SELECTED_PHOTOS && isGranted(READ_MEDIA_VISUAL_USER_SELECTED) &&
+        !isGranted(READ_MEDIA_IMAGES) && !isGranted(READ_MEDIA_VIDEO)
+    return when {
+        readable.isEmpty() -> FileAccess.None
+        MediaCollection.Other in readable -> FileAccess.MediaAndDocuments
+        onlyPicked -> FileAccess.SomePhotos
+        else -> FileAccess.Media
+    }
 }
 
 private class RankedFile(val file: LocalFile, val match: FieldMatch)
@@ -165,6 +204,18 @@ fun formatFileSize(bytes: Long, locale: Locale, units: List<String> = DEFAULT_SI
         val number = if (oneDecimal) String.format(locale, "%.1f", shown) else shown.toLong().toString()
         return "$number ${units[unit]}"
     }
+}
+
+private const val SECONDS_PER_MINUTE = 60L
+private const val SECONDS_PER_HOUR = 3_600L
+
+/** A length or a place in a sound, in whole seconds: "0:07", "3:04", "1:02:05". */
+fun formatPlayTime(ms: Long, locale: Locale): String {
+    val seconds = ms.coerceAtLeast(0) / 1_000
+    val hours = seconds / SECONDS_PER_HOUR
+    val minutes = seconds / SECONDS_PER_MINUTE % SECONDS_PER_MINUTE
+    val rest = seconds % SECONDS_PER_MINUTE
+    return if (hours > 0) String.format(locale, "%d:%02d:%02d", hours, minutes, rest) else String.format(locale, "%d:%02d", minutes, rest)
 }
 
 private const val DATE_PATTERN = "d MMM"

@@ -2,7 +2,8 @@
 
 One rule for each thing the UI repeats. When a screen needs something this page covers, use the
 named component or token; when it needs something new, add it to `:ui` first. How to animate
-(phases, springs, testing) is in [MOTION.md](MOTION.md).
+(phases, springs, testing) is in [MOTION.md](MOTION.md). Whether a thing should exist at
+all, and what it borrows, is in [DESIGN_THINKING.md](DESIGN_THINKING.md).
 
 **The idea.** Dots carry information, so dots are the only thing with a personality: a dot lights,
 dims or swells to say that a value changed. Everything else (cards, sheets, rows, buttons) moves
@@ -62,6 +63,8 @@ None on taps, launches, chips, play or page swipes.
 - A row's leading glyph is 22, a real app or person icon 40. Glyphs are 1.5 stroke on the 24 grid, in `text`.
 - A chosen value is the row's second line. A trailing mono value is only for figures and versions.
 - A chevron means "opens a page". Add rows and switches have none.
+- Search and All apps sit on solid `bg` with `tile` cards; no wallpaper shows through them.
+- Yellow marks the one thing a finger is moving, and only in dark: `dialMark`, which is ink in light.
 - One red per screen, on the thing you act on, plus destructive labels. The text cursor is ink.
 
 ## Sheets
@@ -89,6 +92,8 @@ Every sheet is a `V2BottomSheet` holding a `V2SheetLayout`. A sheet is a small p
 | Round button | `V2IconButton`; a new glyph shows at once | a boxed `Icon` |
 | Chip | `V2Chip` | 48 dp pills |
 | One of a few, always in view | `V2SegmentedControl`; `onCard = true` inside a card | |
+| What the row of icons under it shows | plain words, the chosen one in `text`, the rest in `text2`: Search's shelf | chips, an underline |
+| Jump through a long A-Z list | `V2EdgeDial`: nothing shows until the right edge is held or dragged, then thin lines grow out of it, longest beside the finger, whose line is `dialMark`, with that one letter in dots. The finger's height is the letter, first at the top. Stops at both ends, with a firmer haptic. Other rows dim to 0.32, other tiles to 0.24 | printed letters beside the list, a plate behind the lines, a dial that turns or comes round |
 | Pick from a list | a sheet of `V2ChoiceRow` with a trailing check | dialogs with radio dots |
 | Confirm, or type one thing | dialog | |
 | Text | `V2TextField`, on the ground of a page, sheet or dialog. Errors on Save, in words, cleared by the next key | silent refusal |
@@ -109,7 +114,7 @@ If no finger moved it, it cuts on the paths used all day and gets one short fade
 | How often | What | Motion |
 |---|---|---|
 | 100 times a day | open Search, type, pick, launch, Back, Home | none, unless a finger is dragging it |
-| Tens of times | folders, All apps, A-Z rail, chips, badges, page swipes | follow the finger; else a cut or one `fast` fade |
+| Tens of times | folders, All apps, the letter dial, row swipes, chips, badges, page swipes | follow the finger; else a cut or one `fast` fade |
 | A few times | menus, sheets, dialogs, settings pages, messages | in on `enter`, out on `fast`; a sheet and a page travel on `settle` |
 | Rarely | drag, drop, edit mode, reorder, slider | `settle`, 1:1 with the finger |
 
@@ -129,6 +134,6 @@ If no finger moved it, it cuts on the paths used all day and gets one short fade
 
 **What never moves**
 
-- Result rows, the answer, the chip line and the Enter button while a query is being typed.
+- Result rows, the answer, the line over the field and the Enter button while a query is being typed.
 - An idle Home or Search. A loop may run only while something real is in progress and on screen.
 - Anything already placed, text being read, the search pill's height, and red.

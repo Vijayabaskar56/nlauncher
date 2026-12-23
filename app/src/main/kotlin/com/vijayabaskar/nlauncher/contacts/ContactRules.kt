@@ -25,6 +25,10 @@ data class ContactDataRow(
     val isPrimary: Boolean = false,
     /** The number the user chose as the default for the whole contact. */
     val isSuperPrimary: Boolean = false,
+    /** A phone number's type as the contacts provider codes it, finer than [phoneKind]; null when it has none. */
+    val phoneType: Int? = null,
+    /** The user's own word for the type, when they wrote one. */
+    val phoneLabel: String? = null,
 )
 
 data class ContactPhone(
@@ -33,6 +37,9 @@ data class ContactPhone(
     val kind: PhoneKind,
     internal val isPrimary: Boolean = false,
     internal val isSuperPrimary: Boolean = false,
+    /** See [ContactDataRow.phoneType] and [ContactDataRow.phoneLabel]: what the type's name is made from. */
+    val type: Int? = null,
+    val label: String? = null,
 )
 
 /** One contact, its raw contacts merged. */
@@ -52,12 +59,15 @@ data class Contact(
         ?: phones.firstOrNull { phone -> phone.kind == PhoneKind.Mobile }
         ?: phones.firstOrNull()
 
-    /** Every number as saved, [primaryPhone] first, so a row's subtitle and its Call agree. */
-    val numbersPrimaryFirst: List<String>
+    /** Every number, [primaryPhone] first, so a row's subtitle and its Call agree. */
+    val phonesPrimaryFirst: List<ContactPhone>
         get() {
             val primary = primaryPhone ?: return emptyList()
-            return listOf(primary.number) + phones.filter { phone -> phone !== primary }.map(ContactPhone::number)
+            return listOf(primary) + phones.filter { phone -> phone !== primary }
         }
+
+    /** Whether the user chose a default among the numbers, so nothing has to ask which one. */
+    val hasDefaultPhone: Boolean get() = phones.any(ContactPhone::isSuperPrimary)
 }
 
 /**
@@ -99,7 +109,7 @@ private fun assembleContact(rows: List<ContactDataRow>): Contact? {
             ContactDataKind.Email -> emailsByKey.putIfAbsent(value.lowercase(), value)
             ContactDataKind.Phone -> {
                 val key = digitsOf(row.normalizedNumber ?: value).ifEmpty { value }
-                val phone = ContactPhone(value, row.phoneKind, row.isPrimary, row.isSuperPrimary)
+                val phone = ContactPhone(value, row.phoneKind, row.isPrimary, row.isSuperPrimary, row.phoneType, row.phoneLabel)
                 phonesByKey[key] = phonesByKey[key]?.let { kept ->
                     kept.copy(
                         isPrimary = kept.isPrimary || phone.isPrimary,

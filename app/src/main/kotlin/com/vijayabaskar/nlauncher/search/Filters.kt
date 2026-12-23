@@ -44,6 +44,20 @@ val SearchProviderId.filter: ResultFilter
         SearchProviderId.Currency -> ResultFilter.Actions
     }
 
+/** At most how many rows Search shows of each kind that comes from the phone's own data. */
+data class ResultCaps(val contacts: Int, val events: Int, val photos: Int, val files: Int) {
+    companion object {
+        /** Among other kinds, where a longer run would bury the rest. */
+        val Mixed = ResultCaps(contacts = 3, events = 2, photos = 4, files = 2)
+
+        /** When one kind is all that shows. */
+        val Alone = ResultCaps(contacts = 20, events = 20, photos = 30, files = 20)
+
+        /** In the tag manager's Add items, a plain list of everything found. */
+        val Picker = ResultCaps(contacts = 5, events = 5, photos = 5, files = 5)
+    }
+}
+
 /**
  * What one Search session shows: the kinds in [shown], and hidden items too while [showHidden].
  * A session starts at [defaults], the kinds the user's default filters leave on, and goes back to
@@ -61,6 +75,12 @@ data class SearchFilters(
     val showsOnline: Boolean get() = shown.any(ResultFilter::online)
 
     fun allows(filter: ResultFilter): Boolean = filter in shown
+
+    /** Whether [filter]'s kind is the only one that shows. */
+    fun showsOnly(filter: ResultFilter): Boolean = shown.size == 1 && filter in shown
+
+    /** How many rows each kind may have: more when only one kind shows. */
+    val caps: ResultCaps get() = if (shown.size == 1) ResultCaps.Alone else ResultCaps.Mixed
 
     /** Whether [filter]'s chip reads as chosen: only once the session is narrowed, so at the defaults no chip is filled. */
     fun picks(filter: ResultFilter): Boolean = isNarrowed && allows(filter)

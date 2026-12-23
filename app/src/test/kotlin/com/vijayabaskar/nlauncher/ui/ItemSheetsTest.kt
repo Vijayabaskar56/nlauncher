@@ -8,6 +8,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -29,7 +30,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.InstalledApp
+import com.vijayabaskar.nlauncher.commands.QuickAction
 import com.vijayabaskar.nlauncher.icons.IconPack
+import com.vijayabaskar.nlauncher.search.ContactItem
+import com.vijayabaskar.nlauncher.search.ContactNumber
+import com.vijayabaskar.nlauncher.search.EventItem
+import com.vijayabaskar.nlauncher.search.FileItem
+import com.vijayabaskar.nlauncher.search.WebsiteItem
 import com.vijayabaskar.nlauncher.settings.AppOverride
 import com.vijayabaskar.nlauncher.settings.IconRef
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
@@ -94,17 +101,18 @@ class ItemSheetsTest {
         isHidden: Boolean = false,
         tags: List<String> = emptyList(),
         app: InstalledApp = calculator,
+        result: LauncherResult = AppResult(app),
         onAnswer: () -> Unit = {},
     ) = ResultActionPanel(
         onAnswer = onAnswer,
-        result = AppResult(app),
+        result = result,
         isFavorite = isFavorite,
         isHidden = isHidden,
         isOnHome = false,
         tags = tags,
         icons = icons,
         iconStyleKey = 0,
-        onOpen = { events += "open" },
+        onOpen = { opened -> events += (opened as? QuickActionResult)?.action?.toString() ?: "open" },
         onSetFavorite = { _, _ -> events += "favourite" },
         onAddToHome = { events += "add to home" },
         onSaveTags = { _, saved -> events += "tags $saved" },
@@ -163,6 +171,50 @@ class ItemSheetsTest {
         tap("Unhide")
         rule.waitForIdle()
         assertEquals(listOf("dismiss", "unhide"), events)
+    }
+
+    @Test
+    fun aContactWithSeveralNumbersListsACallAndAMessageForEach() {
+        val numbers = listOf(ContactNumber("+44 20 7946 0958", "Mobile"), ContactNumber("+44 20 7946 0142", "Work"))
+        val sam = ContactItem(lookupKey = "sam", lookupUri = "content://contacts/sam", name = "Sam", phones = numbers.map(ContactNumber::number), numbers = numbers)
+        rule.setContent { Themed { Panel(result = ContactResult(sam)) } }
+        for (entry in listOf("Call mobile", "Call work", "Message mobile", "Message work")) rule.onNodeWithText(entry).assertExists()
+        tap("Message work")
+        rule.waitForIdle()
+        assertEquals(listOf("dismiss", QuickAction.Message("+44 20 7946 0142").toString()), events)
+    }
+
+    /** Opens the menu on [result], picks [entry] and says what ran. */
+    private fun pickOwnAction(result: LauncherResult, entry: String): List<String> {
+        rule.setContent {
+            CompositionLocalProvider(LocalResultRowActions provides ResultRowActions { on, action, _ -> events += "${action.name} ${on.title}" }) {
+                Themed { Panel(result = result) }
+            }
+        }
+        tap(entry)
+        rule.waitForIdle()
+        return events
+    }
+
+    @Test
+    fun aFilesMenuShowsItInItsFolderAndSharesIt() {
+        val plan = FileResult(FileItem(contentUri = "content://media/external/file/1", name = "plan.pdf"))
+        assertEquals(listOf("dismiss", "ShowInFolder plan.pdf"), pickOwnAction(plan, "Show in folder"))
+        rule.onNodeWithText("Share").assertExists()
+    }
+
+    @Test
+    fun anEventsMenuHasDirectionsAndShare() {
+        val dinner = EventResult(EventItem(eventId = 1, title = "Dinner", beginMs = 0, endMs = 1, place = "12 High Street"))
+        assertEquals(listOf("dismiss", "Directions Dinner"), pickOwnAction(dinner, "Directions"))
+        rule.onNodeWithText("Share").assertExists()
+    }
+
+    @Test
+    fun aLinksMenuCopiesAndSharesIt() {
+        val site = WebsiteResult(WebsiteItem(url = "https://example.com", title = "Example"))
+        assertEquals(listOf("dismiss", "CopyLink Example"), pickOwnAction(site, "Copy link"))
+        rule.onNodeWithText("Share").assertExists()
     }
 
     @Test

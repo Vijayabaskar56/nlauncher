@@ -29,7 +29,7 @@ fun filteredSections(sections: List<ResultSection>, filters: SearchFilters): Lis
         when {
             kept.isEmpty() -> null
             kept.size == section.results.size -> section
-            else -> section.copy(results = kept)
+            else -> section.keeping(kept)
         }
     }
 }

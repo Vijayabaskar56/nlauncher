@@ -30,7 +30,7 @@ class ContactSourceTest {
 
     private val dataColumns = listOf(
         Data.CONTACT_ID, Data.LOOKUP_KEY, Data.DISPLAY_NAME, Data.PHOTO_THUMBNAIL_URI, Data.MIMETYPE,
-        Data.DATA1, Phone.NORMALIZED_NUMBER, Phone.TYPE, Data.IS_PRIMARY, Data.IS_SUPER_PRIMARY,
+        Data.DATA1, Phone.NORMALIZED_NUMBER, Phone.TYPE, Phone.LABEL, Data.IS_PRIMARY, Data.IS_SUPER_PRIMARY,
     )
 
     private fun dataRow(contactId: Long, name: String, mimeType: String, value: String, extra: Map<String, Any?> = emptyMap()) =
@@ -73,6 +73,8 @@ class ContactSourceTest {
         assertEquals("content://photo/7", anna.photoThumbnailUri)
         assertEquals(listOf("555 0100", "555 0111"), anna.phones.map(ContactPhone::number))
         assertEquals("555 0111", anna.primaryPhone?.number)
+        assertEquals(listOf(Phone.TYPE_HOME, Phone.TYPE_MOBILE), anna.phones.map(ContactPhone::type))
+        assertEquals("neither was chosen as the default", false, anna.hasDefaultPhone)
         assertEquals(listOf("anna@example.com"), anna.emails)
     }
 

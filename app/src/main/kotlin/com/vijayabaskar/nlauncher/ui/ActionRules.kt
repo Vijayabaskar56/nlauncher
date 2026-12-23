@@ -2,6 +2,7 @@ package com.vijayabaskar.nlauncher.ui
 
 import com.vijayabaskar.nlauncher.commands.QuickAction
 import com.vijayabaskar.nlauncher.search.ContactItem
+import com.vijayabaskar.nlauncher.search.ContactNumber
 import java.util.Locale
 
 /** What kind of row the action panel was opened on. */
@@ -35,6 +36,14 @@ enum class ResultAction {
 
     /** A new email to a contact's first address. */
     Email,
+
+    /** A file, an event or a link, through the system's share sheet. */
+    Share,
+    ShowInFolder,
+    CopyLink,
+
+    /** To an event's place, in the maps app. */
+    Directions,
     AddToHome,
     Copy,
     AddToFavourites,
@@ -58,12 +67,14 @@ enum class ResultAction {
  * An app gets the full set, minus [ResultAction.AddToHome] when it is already on Home
  * ([isOnHome]). A shortcut, a setting and a found row (a contact, an event, a file) can be opened,
  * starred, tagged and hidden; a shortcut also shows its app's details when it has an app in the
- * list ([hasOwnerApp]). A web search, a typed address and a quick action can only be opened, and
- * an answer only copied. A row that is hidden already ([isHidden]) can be unhidden instead. The
- * uninstall entry follows [uninstallAction].
+ * list ([hasOwnerApp]). A web search, a typed address and a quick action can be opened but not
+ * marked, and an answer only copied. A found row and a typed address also list their [own] actions,
+ * the ones their row is swiped for (see [rowSwipes]). A row that is hidden already ([isHidden]) can
+ * be unhidden instead. The uninstall entry follows [uninstallAction].
  */
 fun resultActions(
     kind: ActionTargetKind,
+    own: List<ResultAction> = emptyList(),
     isFavorite: Boolean = false,
     isHidden: Boolean = false,
     isOnHome: Boolean = false,
@@ -71,9 +82,10 @@ fun resultActions(
     isSystemApp: Boolean = false,
     isUpdatedSystemApp: Boolean = false,
 ): List<ResultAction> = when (kind) {
-    ActionTargetKind.Web, ActionTargetKind.QuickAction -> listOf(ResultAction.Open)
+    ActionTargetKind.Web -> listOf(ResultAction.Open) + own
+    ActionTargetKind.QuickAction -> listOf(ResultAction.Open)
     ActionTargetKind.Answer -> listOf(ResultAction.Copy)
-    ActionTargetKind.Setting, ActionTargetKind.Found -> listOf(ResultAction.Open) + markActions(isFavorite, isHidden)
+    ActionTargetKind.Setting, ActionTargetKind.Found -> listOf(ResultAction.Open) + own + markActions(isFavorite, isHidden)
     ActionTargetKind.Shortcut -> listOf(ResultAction.Open) + markActions(isFavorite, isHidden) + listOfNotNull(ResultAction.AppInfo.takeIf { hasOwnerApp })
     ActionTargetKind.App -> listOfNotNull(
         ResultAction.Open,
@@ -99,23 +111,28 @@ fun contactActions(contact: ContactItem, isFavorite: Boolean = false, isHidden: 
         ContactQuickActions.filter { action -> contactQuickAction(contact, action) != null } +
         markActions(isFavorite, isHidden)
 
+/** One entry of a menu: what it does and, for a contact with several numbers, to which. */
+data class ActionEntry(val action: ResultAction, val number: ContactNumber? = null)
+
 /**
- * The buttons on a contact's row: Call and Message for a contact with a number, else Email for one
- * with an address. Email beside two others would squeeze the name, so it stays in the long press.
+ * These actions as menu entries for [result]. A contact with several numbers gets one Call and one
+ * Message for each, main number first; everything else is one entry each.
  */
-fun contactRowButtons(contact: ContactItem): List<ResultAction> = when {
-    contact.phones.isNotEmpty() -> listOf(ResultAction.Call, ResultAction.Message)
-    contact.emails.isNotEmpty() -> listOf(ResultAction.Email)
-    else -> emptyList()
+fun List<ResultAction>.entriesFor(result: LauncherResult): List<ActionEntry> {
+    val numbers = (result as? ContactResult)?.contact?.allNumbers.orEmpty()
+    return flatMap { action ->
+        val isPerNumber = action == ResultAction.Call || action == ResultAction.Message
+        if (isPerNumber && numbers.size > 1) numbers.map { number -> ActionEntry(action, number) } else listOf(ActionEntry(action))
+    }
 }
 
 /**
- * What [action] does for [contact], or null when it has nothing to act on. The first number is
- * the one the row shows, the contact's default.
+ * What [action] does for [contact], or null when it has nothing to act on. Without a [number] it is
+ * the first, the one the row shows: the contact's default.
  */
-fun contactQuickAction(contact: ContactItem, action: ResultAction): QuickAction? = when (action) {
-    ResultAction.Call -> contact.phones.firstOrNull()?.let(QuickAction::Call)
-    ResultAction.Message -> contact.phones.firstOrNull()?.let(QuickAction::Message)
+fun contactQuickAction(contact: ContactItem, action: ResultAction, number: String? = null): QuickAction? = when (action) {
+    ResultAction.Call -> (number ?: contact.phones.firstOrNull())?.let(QuickAction::Call)
+    ResultAction.Message -> (number ?: contact.phones.firstOrNull())?.let(QuickAction::Message)
     ResultAction.Email -> contact.emails.firstOrNull()?.let(QuickAction::Email)
     else -> null
 }

@@ -442,7 +442,7 @@ if taken. Don't boot more emulators on vijay. Stop using it if System UI hangs o
 
 - The three providers live in `ui/LocalSearchProviders.kt` and hand back `ProviderOutput.Ranked`, in their own rules' order, at most 5 rows each. `Candidates` would re-match on the title only and drop contacts found by number or email. Titles are highlighted where the query matches them.
 - Event rows read "Sat 21 Dec 19:30 · Dishoom", file rows "1.2 MB · Today 09:05". Day words, size units and the separator come from `strings_providers.xml`, read on each search; the units are symbols, so they take no plural.
-- A contact row carries Call and Message buttons for a contact with a number, else Email; its long press offers Open, Call, Message and Email where the contact has them. Both run a `QuickActionResult`, so they are never remembered as picks. The first number is the contact's default.
+- A contact row is swiped right to call and left to message (right to email a contact with no number); its long press offers Open, Call, Message and Email where the contact has them, Call and Message once per number. Both run a `QuickActionResult`, so they are never remembered as picks. The first number is the contact's default; with several numbers and no default, a swipe asks which in the row itself.
 - Photo and video rows show the system thumbnail (`ContentResolver.loadThumbnail`, Android 10+); contact rows show the photo thumbnail. Both are cached in memory, 4 MB each.
 - There is no excluded-calendars setting yet, so every visible calendar is searched.
 - An event's key is `<eventId>@<beginMs>`, one per occurrence, so a weekly meeting's pick history starts over each week.
@@ -862,13 +862,14 @@ Open:
   favourites hold any kind. Filtering happens inside the view model's `sections` flow, so Enter and the top
   hit never pick a row the filters hide. A provider whose kind is filtered out is never asked, so "Apps
   only" sends nothing to the web, and the access row reads it as off.
-- The eye shows hidden apps and results until Search closes: a Hidden section leads the browse view, and
+- "Hidden items" in the filter sheet shows hidden apps and results until Search closes: a Hidden section leads the browse view, and
   typed matches include them. It has its own candidate flow, so the tag picker never sees hidden items, and
   a locked private space's apps are never among them.
-- Layout: the pill keeps its place above the keyboard. While nothing is typed it carries the eye, the filter
-  button and ⋯, and a dot marks the eye or the filter while either changes what shows. While typing, the
-  pill has room only for the query and Enter, so the filter chips sit on one line between the list (or the
-  quick-action pills) and the pill, with the funnel at its end opening the sheet. The filter sheet is the
+- Layout: the pill keeps its place above the keyboard. While nothing is typed it carries the filter
+  button and ⋯, and a dot marks the filter while kinds are off or hidden items show. While typing, the
+  pill has room only for the query and Enter, so one 48 dp line stands between the list and the pill
+  (`SearchFieldLine`): the query's quick actions, with a funnel at the end that swaps them for the filter
+  chips until the next keystroke, or the chips alone, with the funnel opening the sheet. The filter sheet is the
   shared opaque `V2BottomSheet` and closes with a pull down, Back or a tap outside. The keyboard comes back
   after it only if it was up before.
 - Enter: an online card (article or website preview) never takes Enter while the list holds a web row.

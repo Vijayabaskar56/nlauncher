@@ -7,23 +7,25 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
@@ -43,24 +45,25 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.hintText
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -85,42 +88,39 @@ import com.vijayabaskar.nlauncher.settings.LauncherSettings
 import com.vijayabaskar.nlauncher.commands.WebSearch
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
-import com.vijayabaskar.nlauncher.ui.components.V2AZRail
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2AnswerCard
 import com.vijayabaskar.nlauncher.ui.components.V2AnswerFigureRow
-import com.vijayabaskar.nlauncher.ui.components.V2AppCircle
-import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
 import com.vijayabaskar.nlauncher.ui.components.V2AskPillMode
+import com.vijayabaskar.nlauncher.ui.components.V2EdgeDial
+import com.vijayabaskar.nlauncher.ui.components.V2EdgeDialState
+import com.vijayabaskar.nlauncher.ui.components.V2FillIndication
+import com.vijayabaskar.nlauncher.ui.components.V2FocusRing
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2HapticType
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.V2IconButton
+import com.vijayabaskar.nlauncher.ui.components.V2IconPlate
 import com.vijayabaskar.nlauncher.ui.components.V2Message
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowAction
-import com.vijayabaskar.nlauncher.ui.components.V2ResultRow
 import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
 import com.vijayabaskar.nlauncher.ui.components.LocalV2TextLayouts
+import com.vijayabaskar.nlauncher.ui.components.rememberV2EdgeDialState
 import com.vijayabaskar.nlauncher.ui.components.rememberV2TextLayouts
 import com.vijayabaskar.nlauncher.ui.components.awaitV2PressEnd
 import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
 import com.vijayabaskar.nlauncher.ui.home.IconBadge
-import com.vijayabaskar.nlauncher.ui.tags.TagChipsLine
+import com.vijayabaskar.nlauncher.ui.tags.horizontalFadingEdges
 import kotlinx.coroutines.delay
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.LazyListState
 
-private val SuggestedGap = V2Spacing.suggestedGap
 private val AppIconSize = V2Spacing.appIcon
-/** Suggested icons fill their circle; at the 24 dp glyph size they read as empty circles. */
-private val SuggestionIconSize = V2Spacing.folderCircle
 
 /** How long the Copy button says "Copied" before it offers to copy again. */
 private const val CopiedMs = 1_200L
-
-/** Columns in the Suggested row; the view model suggests no more than this. */
-private const val SuggestedColumns = 5
 
 /** Whether the gesture on a result row passed touch slop before lifting. */
 private class DragSlopGuard {
@@ -140,21 +140,6 @@ private fun Modifier.resultRowFeedback(dragGuard: DragSlopGuard, shape: Shape): 
         }
     }
     .clip(shape)
-
-/** Holds the result a typed row last drew; a plain holder, since swapping it must not recompose. */
-private class RowResult(var value: LauncherResult)
-
-/**
- * [result], or the instance this row drew before when the new one draws the same. Typing further
- * re-ranks every match with new highlights, which no row shows, so a row that stays keeps equal
- * parameters and skips recomposing.
- */
-@Composable
-private fun rememberRowResult(result: LauncherResult): LauncherResult {
-    val held = remember { RowResult(result) }
-    if (!held.value.drawsSameAs(result)) held.value = result
-    return held.value
-}
 
 /**
  * Where result rows get their icons: a memory lookup cheap enough to call while composing, the
@@ -193,7 +178,7 @@ fun LauncherScreen(
     statusBarInset: Dp? = null,
     navigationBarInset: Dp? = null,
     imeInset: Dp? = null,
-    /** How many notifications a row's app is showing; 0 draws no badge. */
+    /** How many notifications a row's app is showing; 0 draws no count. */
     badgeCount: (LauncherResult) -> Int = { 0 },
     /**
      * When false the field does not take focus or open the keyboard yet: the swipe-up transition
@@ -207,15 +192,13 @@ fun LauncherScreen(
     keyboardHeld: Boolean = false,
     /** Pinned tags, shown as chips above the favourites while nothing is typed. */
     tagShelf: TagShelf = TagShelf(),
-    /** Opens the tag manager from the chips row's edit button; null leaves the button out. */
-    onManageTags: (() -> Unit)? = null,
     /** Hides the row asking for access until Settings → Search turns it back on. */
     onDismissAccessRow: () -> Unit = {},
     /** The query [sections] were built for, when known; an Enter pressed sooner is held until it is [query]. */
     sectionsQuery: String? = null,
     /** This session's filters; [sections] already follow them. */
     filters: SearchFilters = SearchFilters.fromDefaults(emptySet()),
-    /** Null leaves out the eye, the filter button, the chip line and the sheet. */
+    /** Null leaves out the filter button, the filter chips and the sheet. */
     filterActions: SearchFilterActions? = null,
     /** Whether online results are on, so the Online chip has something to turn off. */
     onlineAvailable: Boolean = false,
@@ -230,6 +213,8 @@ fun LauncherScreen(
     onUnlockProfile: (ProfileKind) -> Unit = {},
     /** What was just hidden, for the pill that offers Undo until the next keystroke. */
     notices: SearchNotices = remember { SearchNotices() },
+    /** Asks for more photos while the phone shares only some; null leaves out the square that offers it. */
+    onShareMorePhotos: (() -> Unit)? = null,
     /** Screenshot fixtures open the sheet, or start on a tab, from the first frame. */
     initialFilterSheetOpen: Boolean = false,
     initialProfileTab: ProfileKind? = null,
@@ -274,9 +259,16 @@ fun LauncherScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { heldEnter.drop() }
     // Both read [heldEnter] when run, so the field and the Enter button keep one callback across keystrokes.
     val pressEnter = remember(onLaunchRow, view) { { heldEnter.press(view.isKeyboardUp())?.let(onLaunchRow); Unit } }
+    val lineChoice = remember { FieldLineChoice() }
+    val numberChoice = remember { NumberChoice() }
+    // Search stays composed behind Home: coming back must not find an old question.
+    LaunchedEffect(focusReady) { if (!focusReady) numberChoice.cancel() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { numberChoice.cancel() }
     val onType: (String) -> Unit = remember(onQueryChange) {
         { text ->
+            numberChoice.cancel()
             heldEnter.typed(text)
+            lineChoice.typed(text)
             onQueryChange(text)
         }
     }
@@ -323,19 +315,21 @@ fun LauncherScreen(
         emptyList()
     }
 
-    // Kvaesitso-style: Favourites and the pinned tags as chips; a tag's chip shows its items where the favourites were.
-    var selectedTag by rememberSaveable { mutableStateOf<String?>(null) }
-    val shownTag = selectedTag?.takeIf { tag -> tag in tagShelf.tags }
+    // The shelf over the apps shows one thing at a time: favourites, recents, suggestions or a pinned tag.
+    var shelfToken by rememberSaveable { mutableStateOf<String?>(null) }
+    val shelf = remember(sections, tagShelf, shelfToken) {
+        shownShelf(shelfChoices(sections, tagShelf.tags), shelfToken)
+    }
     var chosenProfile by rememberSaveable { mutableStateOf(initialProfileTab) }
     val columns = if (appsLayout == AllAppsLayout.Grid) gridColumns else null
-    val browse = remember(sections, listMode, tagShelf, shownTag, columns, profileTabs, chosenProfile, filters) {
+    val browse = remember(sections, listMode, tagShelf, shelf, columns, profileTabs, chosenProfile, filters) {
         if (listMode == SearchListMode.Browse) {
             browseEntries(
                 sections,
                 tagShelf.tags,
-                shownTag,
+                shelf,
                 // A tag's items follow the filters like every other row.
-                shownTag?.let { tag -> tagShelf.items[tag] }.orEmpty()
+                (shelf as? ShelfChoice.Tag)?.let { tag -> tagShelf.items[tag.name] }.orEmpty()
                     .filter { result -> resultFilterOf(result)?.let(filters::allows) ?: true },
                 gridColumns = columns,
                 profileTabs = profileTabs,
@@ -353,36 +347,13 @@ fun LauncherScreen(
         keptBrowse.entries = browse
         keptBrowse.query = query
     }
-    val shownApps = remember(browse) { shownApplications(browse) }
-    val railJumps = remember(shownApps) { alphabetJumps(shownApps.map(LauncherResult::title)) }
-    val railDescriptions = railJumps.map { jump ->
-        jump.letter.first() to stringResource(R.string.launcher_alphabet_rail_description, jump.letter)
-    }.toMap()
+    val dialStops = remember(browse) { dialStops(browse) }
+    val dialLetters = remember(dialStops) { dialStops.map(DialStop::letter) }
+    val dialDescriptions = dialLetters.associateWith { letter -> stringResource(R.string.launcher_alphabet_rail_description, letter.toString()) }
     val browseState = rememberLazyListState()
-    val railJump = rememberRailJumpState()
-
-    fun selectRail(letter: Char) {
-        val jump = railJumps.firstOrNull { jump ->
-            jump.letter.firstOrNull()?.uppercaseChar() == letter.uppercaseChar()
-        }
-        val index = if (jump == null) -1 else applicationsEntryIndex(browse, jump.rowIndex)
-        railJump.jump(letter, browseState, index)
-    }
-
-    val railContent: (@Composable () -> Unit)? = if (railJumps.isNotEmpty()) {
-        {
-            V2AZRail(
-                activeLetter = railJump.letter,
-                showBubble = railJump.touching,
-                letters = railJumps.map { jump -> jump.letter.first() },
-                letterDescription = { letter -> railDescriptions[letter].orEmpty() },
-                onSelect = ::selectRail,
-                onTouchChange = { touching -> railJump.touching = touching },
-            )
-        }
-    } else {
-        null
-    }
+    val dialState = rememberV2EdgeDialState()
+    // One lambda for the screen's life: a new one would recompose every row that reads the local.
+    val dialFraction = remember(dialState) { { dialState.fraction } }
 
     var filterSheetOpen by rememberSaveable { mutableStateOf(initialFilterSheetOpen) }
     // The sheet takes focus and lowers the keyboard; it comes back on close only if it was up.
@@ -393,17 +364,11 @@ fun LauncherScreen(
         keyboardBeforeSheet = fieldFocused || imeBottom > 0.dp
         filterSheetOpen = true
     }
-    val showFilterChips = filterActions != null && query.isNotBlank()
-    val chipsScroll = rememberScrollState()
-    LaunchedEffect(showFilterChips) {
-        // Shown again, the chips start at the first one, as a line composed afresh would.
-        if (!showFilterChips) chipsScroll.scrollTo(0)
-    }
 
     val textLayouts = rememberV2TextLayouts()
-    CompositionLocalProvider(LocalV2TextLayouts provides textLayouts) {
+    CompositionLocalProvider(LocalV2TextLayouts provides textLayouts, LocalNumberChoice provides numberChoice) {
     SearchSurfaceV2(
-        modifier = modifier,
+        modifier = modifier.then(numberChoice.modifier),
         query = query,
         mode = pillMode,
         placeholder = placeholder,
@@ -421,26 +386,36 @@ fun LauncherScreen(
         bottomMargin = bottomMargin,
         bottomPadding = bottomPadding,
         horizontalInset = sideInset,
-        railWidth = if (railContent != null) V2Spacing.alphabetRailWidth else 0.dp,
-        rail = railContent,
+        dial = { list ->
+            V2EdgeDial(
+                letters = dialLetters,
+                letterDescription = { letter -> dialDescriptions[letter].orEmpty() },
+                onSelect = { index -> dialStops.getOrNull(index)?.let { stop -> browseState.requestScrollToItem(stop.entry) } },
+                state = dialState,
+            ) {
+                CompositionLocalProvider(LocalDialFraction provides dialFraction, content = list)
+            }
+        },
         aboveField = if (quickActions.isNotEmpty() || filterActions != null) {
             {
-                Column {
-                    if (quickActions.isNotEmpty()) QuickActionPills(actions = quickActions, enterTarget = highlighted, onLaunch = onLaunchRow, icons = icons)
-                    if (filterActions != null) {
-                        // Kept composed while nothing is typed, so the first letter places the
-                        // chips instead of composing them; hidden, the line takes no height.
-                        FilterChipsLine(
-                            filters = filters,
-                            onlineAvailable = onlineAvailable,
-                            onToggle = filterActions.onToggle,
-                            onToggleOnline = filterActions.onToggleOnline,
-                            onOpenSheet = openFilterSheet,
-                            scroll = chipsScroll,
-                            modifier = Modifier.keptHidden(hidden = !showFilterChips),
-                        )
-                    }
-                }
+                SearchFieldLine(
+                    line = fieldLine(
+                        query = query,
+                        mode = listMode,
+                        hasActions = quickActions.isNotEmpty(),
+                        hasFilters = filterActions != null,
+                        wantsFilters = lineChoice.wantsFilters(query),
+                    ),
+                    choice = lineChoice,
+                    actions = quickActions,
+                    enterTarget = highlighted,
+                    onLaunch = onLaunchRow,
+                    icons = icons,
+                    filters = filters,
+                    onlineAvailable = onlineAvailable,
+                    filterActions = filterActions,
+                    onOpenSheet = openFilterSheet,
+                )
             }
         } else {
             null
@@ -450,15 +425,10 @@ fun LauncherScreen(
         } else {
             null
         },
-        pillActions = filterActions?.let { actions ->
-            { tint ->
-                SearchPillFilterButtons(
-                    filters = filters,
-                    tint = tint,
-                    onShowHidden = actions.onShowHidden,
-                    onOpenFilters = openFilterSheet,
-                )
-            }
+        pillActions = if (filterActions != null) {
+            { tint -> SearchPillFilterButton(filters = filters, tint = tint, onOpenFilters = openFilterSheet) }
+        } else {
+            null
         },
         lazyContent = {
             BrowseList(
@@ -466,10 +436,8 @@ fun LauncherScreen(
                 query = keptBrowse.query,
                 entries = keptBrowse.entries,
                 listState = browseState,
-                tags = tagShelf.tags,
-                shownTag = shownTag,
-                onSelectTag = { tag -> selectedTag = tag },
-                onManageTags = onManageTags,
+                dial = dialState,
+                onSelectShelf = { choice -> shelfToken = choice.token },
                 icons = icons,
                 iconStyleKey = iconStyleKey,
                 badgeCount = badgeCount,
@@ -478,7 +446,7 @@ fun LauncherScreen(
                 gridColumns = columns,
                 // With tabs the list starts at the top, so a short tab (a locked space) keeps the tabs where the finger was.
                 anchorTop = profileTabs.isNotEmpty(),
-                onSelectProfile = { kind -> chosenProfile = kind },
+                onToggleProfile = { shown, kind -> chosenProfile = toggledProfile(profileTabs, shown, kind) },
                 onUnlockProfile = onUnlockProfile,
                 filtered = filters.isNarrowed,
                 onResetFilters = filterActions?.onReset,
@@ -488,6 +456,9 @@ fun LauncherScreen(
                     query = query,
                     builtFor = sectionsQuery ?: query,
                     sections = sections,
+                    layout = remember(columns, filters, filterActions != null, onShareMorePhotos != null) {
+                        CardLayout(columns, filters, opensKinds = filterActions != null, sharesSomePhotos = onShareMorePhotos != null)
+                    },
                     highlighted = highlighted,
                     icons = icons,
                     iconStyleKey = iconStyleKey,
@@ -495,8 +466,10 @@ fun LauncherScreen(
                     onLaunch = onLaunchRow,
                     onShowActions = onShowActions,
                     onDismissAccessRow = onDismissAccessRow,
-                    filtered = filters.isNarrowed,
+                    onOpenKind = filterActions?.onToggle,
                     onResetFilters = filterActions?.onReset,
+                    onShareMorePhotos = onShareMorePhotos,
+                    onAllowDocuments = rememberDocumentsAccessAsk(filters, sections),
                 )
             }
         },
@@ -545,10 +518,8 @@ private fun BrowseList(
     query: String,
     entries: List<BrowseEntry>,
     listState: LazyListState,
-    tags: List<String>,
-    shownTag: String?,
-    onSelectTag: (String?) -> Unit,
-    onManageTags: (() -> Unit)?,
+    dial: V2EdgeDialState,
+    onSelectShelf: (ShelfChoice) -> Unit,
     icons: RowIcons,
     iconStyleKey: Any?,
     badgeCount: (LauncherResult) -> Int,
@@ -556,7 +527,7 @@ private fun BrowseList(
     onShowActions: (LauncherResult) -> Unit,
     gridColumns: Int? = null,
     anchorTop: Boolean = false,
-    onSelectProfile: (ProfileKind) -> Unit = {},
+    onToggleProfile: (shown: ProfileKind?, tapped: ProfileKind) -> Unit = { _, _ -> },
     onUnlockProfile: (ProfileKind) -> Unit = {},
     /** Whether the filters are narrowed, so an empty list is their doing and says so. */
     filtered: Boolean = false,
@@ -570,6 +541,15 @@ private fun BrowseList(
         listState.requestScrollToItem(0)
         shownQuery.value = query
     }
+    // A line that arrives above a list resting at its top (the first favourite, a pinned tag) shows, rather
+    // than sitting out of sight above the row the list would hold on to.
+    val shownTop = remember { QueryMark() }
+    val top = entries.firstOrNull()?.key?.toString()
+    if (shownTop.value != top) {
+        val rests = Snapshot.withoutReadObservation { listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0 }
+        if (shownTop.value != null && rests) listState.requestScrollToItem(0)
+        shownTop.value = top
+    }
     val listModifier = Modifier.keptHidden(hidden = !shown).fillMaxSize()
     if (entries.isEmpty() && filtered) {
         Box(modifier = listModifier, contentAlignment = Alignment.BottomCenter) {
@@ -581,6 +561,7 @@ private fun BrowseList(
         }
         return
     }
+    val dimmedAlpha = if (gridColumns != null) OtherTilesAlpha else OtherRowsAlpha
     LazyColumn(
         state = listState,
         modifier = listModifier,
@@ -592,209 +573,122 @@ private fun BrowseList(
             contentType = { index ->
                 when (entries[index]) {
                     is BrowseEntry.Label -> 0
-                    is BrowseEntry.Row, is BrowseEntry.TagRow -> 1
-                    is BrowseEntry.Suggested -> 2
-                    BrowseEntry.TagChips -> 3
+                    is BrowseEntry.Row -> 1
+                    is BrowseEntry.LetterLabel -> 2
+                    is BrowseEntry.Shelf -> 3
                     is BrowseEntry.TagEmpty -> 4
                     is BrowseEntry.GridRow -> 5
-                    is BrowseEntry.ProfileTabs -> 6
-                    is BrowseEntry.ProfileLocked -> 7
+                    is BrowseEntry.ProfileLocked -> 6
                 }
             },
         ) { index ->
             when (val entry = entries[index]) {
-                is BrowseEntry.Label -> BrowseSectionLabel(entry.kind)
-                BrowseEntry.TagChips -> TagChipsRow(tags = tags, selected = shownTag, onSelect = onSelectTag, onManageTags = onManageTags)
+                is BrowseEntry.Label -> BrowseSectionLabel(entry.kind, Modifier.dimmedBy(dial, letter = null, dimmedAlpha))
+                is BrowseEntry.LetterLabel -> V2SectionLabelRow(
+                    title = entry.letter.toString(),
+                    modifier = Modifier.fillMaxWidth().dimmedBy(dial, entry.letter, dimmedAlpha),
+                )
+                is BrowseEntry.Shelf -> BrowseShelfLine(
+                    shelf = entry,
+                    onSelect = onSelectShelf,
+                    onToggleProfile = { kind -> onToggleProfile(entry.profile, kind) },
+                )
                 is BrowseEntry.TagEmpty -> V2Message(stringResource(R.string.launcher_tag_empty))
-                is BrowseEntry.Suggested -> Column {
-                    Spacer(Modifier.height(SuggestedGap))
-                    ProductionSuggestedRow(
-                        apps = entry.apps,
-                        icons = icons,
-                        iconStyleKey = iconStyleKey,
-                        onLaunch = onLaunch,
-                        onShowActions = onShowActions,
-                    )
-                }
-                is BrowseEntry.Row -> BrowseRow(entry.result, icons, iconStyleKey, badgeCount, onLaunch, onShowActions)
-                is BrowseEntry.TagRow -> BrowseRow(entry.result, icons, iconStyleKey, badgeCount, onLaunch, onShowActions)
-                is BrowseEntry.GridRow -> SearchGridLine(
-                    results = entry.results,
-                    columns = gridColumns ?: entry.results.size,
+                is BrowseEntry.Row -> BrowseRow(
+                    entry = entry,
                     icons = icons,
                     iconStyleKey = iconStyleKey,
                     badgeCount = badgeCount,
                     onLaunch = onLaunch,
                     onShowActions = onShowActions,
+                    modifier = Modifier.dimmedBy(dial, dialLetter(entry, entry.result), dimmedAlpha),
                 )
-                is BrowseEntry.ProfileTabs -> ProfileTabsRow(tabs = entry.tabs, selected = entry.selected, onSelect = onSelectProfile)
+                is BrowseEntry.GridRow -> SearchGridLine(
+                    results = entry.results,
+                    columns = gridColumns ?: SHELF_COLUMNS,
+                    icons = icons,
+                    iconStyleKey = iconStyleKey,
+                    badgeCount = badgeCount,
+                    onLaunch = onLaunch,
+                    onShowActions = onShowActions,
+                    // A letter's apps can start mid-line and run on to the next, so each tile answers for itself.
+                    cellModifier = { result -> Modifier.dimmedBy(dial, dialLetter(entry, result), dimmedAlpha) },
+                )
                 is BrowseEntry.ProfileLocked -> ProfileLockedNote(kind = entry.kind, onUnlock = { onUnlockProfile(entry.kind) })
             }
         }
     }
 }
 
+/** How far the shelf's words fade out at a side with more to scroll to. */
+private val ShelfFadeEdge = 24.dp
+
+/** What is left of every other letter's rows while the edge dial is out. */
+private const val OtherRowsAlpha = 0.32f
+
+/** What is left of every other tile. Lower than for rows, as a grid has no headings to show where a letter starts. */
+private const val OtherTilesAlpha = 0.24f
+
+/** Steps back to [dimmed] while [dial] reads a letter other than [letter], and returns as the dial goes. */
+private fun Modifier.dimmedBy(dial: V2EdgeDialState, letter: Char?, dimmed: Float): Modifier = graphicsLayer {
+    val reading = dial.letter
+    alpha = if (reading == null || reading == letter) 1f else 1f - (1f - dimmed) * dial.fraction.coerceIn(0f, 1f)
+}
+
+/** One row of a card, which draws only the corners its place in the card has. */
 @Composable
 private fun BrowseRow(
-    result: LauncherResult,
+    entry: BrowseEntry.Row,
     icons: RowIcons,
     iconStyleKey: Any?,
     badgeCount: (LauncherResult) -> Int,
     onLaunch: (LauncherResult) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    ProductionResultRow(
-        result = result,
-        isHighlighted = false,
-        topHit = false,
-        icons = icons,
-        iconStyleKey = iconStyleKey,
-        badgeCount = badgeCount(result),
-        onLaunch = onLaunch,
-        onShowActions = onShowActions,
-    )
-}
-
-@Composable
-private fun BrowseSectionLabel(kind: ResultSectionKind) {
-    val modifier = Modifier.fillMaxWidth()
-    when (kind) {
-        ResultSectionKind.Favorites -> V2SectionLabelRow(title = stringResource(R.string.launcher_section_favorites), modifier = modifier)
-        ResultSectionKind.Recent -> V2SectionLabelRow(title = stringResource(R.string.launcher_section_recent), modifier = modifier)
-        ResultSectionKind.Suggested -> V2SectionLabelRow(
-            title = stringResource(R.string.launcher_section_suggested),
-            drawnTitle = stringResource(R.string.launcher_section_suggested_now),
-            modifier = modifier,
+    val shape = cardShape(entry.place)
+    Box(modifier.background(LauncherTheme.colors.tile, shape).clip(shape)) {
+        ProductionResultRow(
+            result = entry.result,
+            isHighlighted = false,
+            topHit = false,
+            icons = icons,
+            iconStyleKey = iconStyleKey,
+            badgeCount = badgeCount(entry.result),
+            onLaunch = onLaunch,
+            onShowActions = onShowActions,
+            // Every row here is an app unless it says otherwise.
+            showKind = entry.result !is AppResult,
+            swipeShape = shape,
         )
-        ResultSectionKind.Applications -> V2SectionLabelRow(title = stringResource(R.string.launcher_section_applications), modifier = modifier)
-        ResultSectionKind.Hidden -> V2SectionLabelRow(title = stringResource(R.string.launcher_section_hidden), modifier = modifier)
-        else -> Unit
     }
 }
 
-/**
- * The matches, drawn up from the field: lazily, so a one-letter query with a hundred matches
- * composes only the rows on screen, and keyed by result, so a re-rank moves rows instead of
- * rebuilding them. A new query starts at the field again rather than following the old top row.
- */
 @Composable
-private fun TypedQueryList(
-    query: String,
-    builtFor: String,
-    sections: List<ResultSection>,
-    highlighted: LauncherResult?,
-    icons: RowIcons,
-    iconStyleKey: Any?,
-    badgeCount: (LauncherResult) -> Int,
-    onLaunch: (LauncherResult) -> Unit,
-    onShowActions: (LauncherResult) -> Unit,
-    onDismissAccessRow: () -> Unit,
-    filtered: Boolean = false,
-    onResetFilters: (() -> Unit)? = null,
-) {
-    val entries = remember(sections) { typedEntries(sections) }
-    val listState = rememberLazyListState()
-    val shownQuery = remember { QueryMark() }
-    val shownEntries = remember { EntriesMark() }
-    if (shownQuery.value != builtFor) {
-        // Before the measure that sees the new rows, so the list does not keep the old top row in view.
-        listState.requestScrollToItem(0)
-        shownQuery.value = builtFor
-    } else if (shownEntries.value !== entries && Snapshot.withoutReadObservation { listState.restsAtField() }) {
-        // A section that lands late (rates, an article, a site's card) joins below the rows in view; a
-        // keyed list would keep following the old bottom row and leave it under the fold. Only while
-        // the list still rests at the field: one the user scrolled stays where they left it.
-        listState.requestScrollToItem(0)
+private fun BrowseSectionLabel(kind: ResultSectionKind, modifier: Modifier = Modifier) {
+    val title = when (kind) {
+        ResultSectionKind.Applications -> R.string.launcher_section_applications
+        ResultSectionKind.Hidden -> R.string.launcher_section_hidden
+        else -> return
     }
-    shownEntries.value = entries
-    if (entries.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-            V2Message(
-                text = stringResource(if (filtered) R.string.launcher_no_results_filtered else R.string.launcher_no_results, query),
-                actionLabel = if (filtered) stringResource(R.string.filter_reset) else null,
-                onAction = onResetFilters,
-            )
-        }
-        return
-    }
-    LazyColumn(
-        state = listState,
-        reverseLayout = true,
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        items(
-            count = entries.size,
-            key = { index -> entries[index].key },
-            contentType = { index ->
-                when (val entry = entries[index]) {
-                    is TypedEntry.Row -> if (entry.result is AccessResult) 1 else 0
-                    is TypedEntry.Label -> 2
-                    is TypedEntry.Gap -> 3
-                }
-            },
-        ) { index ->
-            when (val entry = entries[index]) {
-                is TypedEntry.Label -> TypedSectionLabel(entry.section)
-                is TypedEntry.Gap -> Spacer(Modifier.height(V2Spacing.searchGap))
-                is TypedEntry.Row -> {
-                    // The fresh result: the Enter target carries this keystroke's highlights.
-                    val isTarget = entry.result == highlighted
-                    val result = rememberRowResult(entry.result)
-                    val command = (result as? CommandResult)?.command
-                    when {
-                        command is Calculation || command is Conversion || command is CurrencyConversion -> ProductionAnswerCard(
-                            result = result,
-                            command = command,
-                            isHighlighted = isTarget,
-                            onLaunch = onLaunch,
-                            onShowActions = onShowActions,
-                        )
-                        result is AccessResult -> ProductionAccessRow(
-                            result = result,
-                            onAllow = { onLaunch(result) },
-                            onDismiss = onDismissAccessRow,
-                        )
-                        else -> ProductionResultRow(
-                            result = result,
-                            isHighlighted = isTarget,
-                            topHit = isTarget,
-                            icons = icons,
-                            iconStyleKey = iconStyleKey,
-                            badgeCount = badgeCount(result),
-                            onLaunch = onLaunch,
-                            onShowActions = onShowActions,
-                        )
-                    }
-                }
-            }
-        }
-    }
+    V2SectionLabelRow(title = stringResource(title), modifier = modifier.fillMaxWidth())
 }
 
-/** The top hit's glass plate, as [V2ResultRow] draws it, for a row body that draws none. */
+/** The top hit's plate, as [SearchResultRowBody] draws it, for a row body that draws none. */
 @Composable
-private fun Modifier.topHitPlate(shape: Shape): Modifier {
+private fun Modifier.topHitPlate(shape: Shape, inCard: Boolean): Modifier {
     val colors = LauncherTheme.colors
-    return background(colors.glass, shape).border(V2Spacing.hairline, colors.glassLine, shape)
+    return background(if (inCard) colors.tile2 else colors.glass, shape).border(V2Spacing.hairline, colors.glassLine, shape)
 }
 
 /** Whether the keyboard is up or on its way up; false from the moment Back starts to lower it. */
 private fun View.isKeyboardUp(): Boolean =
     ViewCompat.getRootWindowInsets(this)?.isVisible(WindowInsetsCompat.Type.ime()) == true
 
-/** The query a typed list last started from; a plain holder, since changing it must not recompose. */
+/** The query a list last started from; a plain holder, since changing it must not recompose. */
 private class QueryMark {
     var value: String? = null
 }
-
-/** The entries a typed list last drew, held the same way as [QueryMark]. */
-private class EntriesMark {
-    var value: List<TypedEntry>? = null
-}
-
-/** Whether a reversed list sits at its anchor, the field: its first row whole at the bottom, and no finger on it. */
-private fun LazyListState.restsAtField(): Boolean =
-    !isScrollInProgress && firstVisibleItemScrollOffset == 0 && shouldKeepScrollAnchor(firstVisibleItemIndex, previousAnchor = 0)
 
 /** The browse list's state while a query lists matches; see [BrowseList]'s `shown`. */
 private class KeptBrowse {
@@ -808,7 +702,7 @@ private class KeptBrowse {
  * the rail coming and going does not remeasure it.
  */
 @Composable
-private fun Modifier.keptHidden(hidden: Boolean): Modifier {
+internal fun Modifier.keptHidden(hidden: Boolean): Modifier {
     val shownConstraints = remember { ConstraintsMark() }
     return this
         .then(if (hidden) Modifier.clearAndSetSemantics {} else Modifier)
@@ -827,76 +721,6 @@ private class ConstraintsMark {
     var value: Constraints? = null
 }
 
-/** The label over one typed-query section: its name, and for the matches how many there are. */
-@Composable
-private fun TypedSectionLabel(section: ResultSection) {
-    when (section.kind) {
-        ResultSectionKind.Results -> V2SectionLabelRow(
-            title = stringResource(R.string.launcher_section_results),
-            meta = pluralStringResource(R.plurals.launcher_section_results_count, section.results.size, section.results.size),
-            // One match has no order to explain.
-            metaDetail = if (section.results.size > 1) stringResource(R.string.launcher_section_results_detail) else null,
-            modifier = Modifier
-                .fillMaxWidth()
-                .semantics { liveRegion = LiveRegionMode.Polite },
-        )
-        ResultSectionKind.Web -> V2SectionLabelRow(
-            title = stringResource(R.string.launcher_section_web),
-            modifier = Modifier.fillMaxWidth(),
-        )
-        else -> providerSectionTitle(section.kind)?.let { title ->
-            V2SectionLabelRow(title = stringResource(title), modifier = Modifier.fillMaxWidth())
-        }
-    }
-}
-
-/**
- * The Suggested row: up to [SuggestedColumns] app icons, each filling its circle, laid out as
- * fixed columns from the start so two suggestions sit together rather than at either edge.
- */
-@Composable
-private fun ProductionSuggestedRow(
-    apps: List<AppResult>,
-    icons: RowIcons,
-    iconStyleKey: Any?,
-    onLaunch: (LauncherResult) -> Unit,
-    onShowActions: (LauncherResult) -> Unit,
-) {
-    val colors = LauncherTheme.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(V2Spacing.quickActionsHeight)
-            .padding(horizontal = V2Spacing.quickActionInset),
-    ) {
-        apps.take(SuggestedColumns).forEach { appResult ->
-            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
-                ResultTile(result = appResult, onLaunch = onLaunch, onShowActions = onShowActions) {
-                    V2AppCircle(
-                        label = appResult.app.label,
-                        surface = V2AppCircleSurface.Glass,
-                        size = SuggestionIconSize,
-                        iconSize = SuggestionIconSize,
-                        icon = {
-                            AsyncIcon(
-                                key = Pair(appResult.id, iconStyleKey),
-                                size = SuggestionIconSize,
-                                load = { sizePx -> icons.load(appResult, sizePx) },
-                                cached = { sizePx -> icons.cached(appResult, sizePx) },
-                                lastShown = { icons.lastShown(appResult) },
-                                placeholder = { V2Icon(V2Glyphs.Grid, V2Spacing.leadingGlyph, colors.text) },
-                            )
-                        },
-                    )
-                }
-            }
-        }
-        repeat(SuggestedColumns - apps.size.coerceAtMost(SuggestedColumns)) {
-            Spacer(Modifier.weight(1f))
-        }
-    }
-}
-
 @Composable
 internal fun ProductionResultRow(
     result: LauncherResult,
@@ -908,21 +732,33 @@ internal fun ProductionResultRow(
     onLaunch: (LauncherResult) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
     highlight: Boolean = topHit,
+    showKind: Boolean = true,
+    /** What a swiped row is drawn on, opaque, and its place in its card; see [RowSwipe]. */
+    swipeGround: Color = LauncherTheme.colors.tile,
+    swipeShape: Shape = LauncherTheme.shapes.group,
+    /** Set for a row of the typed list's cards, which say the kind over the rows. */
+    card: CardRow? = null,
 ) {
     val actionsLabel = stringResource(R.string.launcher_show_actions)
     val openLabel = stringResource(launchVerb(result))
     val kind = if (result is QuickActionResult) quickActionTitle(result.action) else stringResource(kindLabel(result))
     val dragGuard = remember { DragSlopGuard() }
-    val shape = LauncherTheme.shapes.row
+    val shape = if (card != null) LauncherTheme.shapes.group else LauncherTheme.shapes.row
+    // Without the kind on its row, an app of another profile still says so to TalkBack; its badge shows it.
+    val spokenProfile = kind.takeIf { card != null && result.isFromOtherProfile() }
+    val rowActions = LocalResultRowActions.current
+    val rowFavorites = LocalRowFavorites.current
+    val resources = LocalResources.current
+    RowSwipe(result = result, ground = swipeGround, shape = swipeShape) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .resultRowFeedback(dragGuard, shape)
             // V2ResultRow paints its own top-hit plate; the online bodies have none, so the row does.
-            .then(if (highlight && (result is ArticleResult || result is WebsiteResult)) Modifier.topHitPlate(shape) else Modifier)
+            .then(if (highlight && (result is ArticleResult || result is WebsiteResult)) Modifier.topHitPlate(shape, inCard = card != null) else Modifier)
             .combinedClickable(
                 interactionSource = null,
-                indication = selectionIndication(),
+                indication = if (card != null && highlight) V2FillIndication(LauncherTheme.colors.tile3) else selectionIndication(),
                 role = Role.Button,
                 onClickLabel = openLabel,
                 onLongClickLabel = actionsLabel,
@@ -931,21 +767,31 @@ internal fun ProductionResultRow(
             )
             .semantics {
                 if (isHighlighted) selected = true
+                if (spokenProfile != null) stateDescription = spokenProfile
                 customActions = listOf(
                     CustomAccessibilityAction(actionsLabel) {
                         onShowActions(result)
                         true
                     },
-                )
+                ) + rowSwipeAccessibilityActions(result, rowFavorites, rowActions, resources)
             },
     ) {
-        when (result) {
-            is ArticleResult -> ArticleRowBody(result = result, topHit = topHit, icons = icons, iconStyleKey = iconStyleKey)
-            is WebsiteResult -> WebsiteRowBody(result = result, topHit = topHit, icons = icons, iconStyleKey = iconStyleKey)
+        when {
+            result is ArticleResult -> ArticleRowBody(result = result, topHit = topHit, icons = icons, iconStyleKey = iconStyleKey)
+            result is WebsiteResult -> WebsiteRowBody(result = result, topHit = topHit, icons = icons, iconStyleKey = iconStyleKey)
+            card != null -> CardRowBody(
+                result = result,
+                topHit = topHit,
+                highlight = highlight,
+                card = card,
+                icons = icons,
+                iconStyleKey = iconStyleKey,
+                badgeCount = badgeCount,
+            )
             else -> SearchResultRowBody(
                 title = result.title,
                 subtitle = result.subtitle,
-                kind = kind,
+                kind = kind.takeIf { showKind },
                 topHit = topHit,
                 highlight = highlight,
                 leading = {
@@ -953,18 +799,16 @@ internal fun ProductionResultRow(
                         result = result,
                         icons = icons,
                         iconStyleKey = iconStyleKey,
-                        badgeCount = badgeCount,
+                        // The count stands at the end of the row, so the icon keeps only its profile mark.
+                        badgeCount = 0,
                     )
                 },
-                // A contact with no number or email has no buttons, so a top hit shows its Enter hint.
-                trailing = if (result is ContactResult && contactRowButtons(result.contact).isNotEmpty()) {
-                    { ContactRowActions(result = result, onLaunch = onLaunch) }
-                } else {
-                    null
-                },
+                count = badgeCount,
+                trailing = null,
                 modifier = Modifier.fillMaxWidth(),
             )
         }
+    }
     }
 }
 
@@ -1014,7 +858,7 @@ internal fun ProductionRowIcon(
 }
 
 @Composable
-private fun ProductionAnswerCard(
+internal fun ProductionAnswerCard(
     result: LauncherResult,
     command: Command,
     isHighlighted: Boolean,
@@ -1124,7 +968,14 @@ private fun enterActionLabel(result: LauncherResult?): String? {
     }
 }
 
-private fun kindLabel(result: LauncherResult): Int = when (result) {
+/** Whether [this] is an app or shortcut of a work or private profile. */
+internal fun LauncherResult.isFromOtherProfile(): Boolean = when (this) {
+    is AppResult -> app.profile != ProfileKind.Personal
+    is ShortcutResult -> shortcut.profile != ProfileKind.Personal
+    else -> false
+}
+
+internal fun kindLabel(result: LauncherResult): Int = when (result) {
     // A work or private app names its profile, so the same app in two profiles reads as two rows.
     is AppResult -> when (result.app.profile) {
         ProfileKind.Personal -> R.string.launcher_kind_application
@@ -1162,21 +1013,79 @@ internal fun launchVerb(result: LauncherResult): Int = when (result) {
     }
 }
 
-/** Favourites, then each pinned tag, as filter chips on one scrolling line; the end button opens the tag manager. */
+/**
+ * The shelf's choices as words on one scrolling line, or the name of another profile, then a button
+ * for each profile besides the owner's: pressed in while it shows, and back from there on a second tap.
+ */
 @Composable
-private fun TagChipsRow(
-    tags: List<String>,
-    selected: String?,
-    onSelect: (String?) -> Unit,
-    onManageTags: (() -> Unit)?,
+private fun BrowseShelfLine(
+    shelf: BrowseEntry.Shelf,
+    onSelect: (ShelfChoice) -> Unit,
+    onToggleProfile: (ProfileKind) -> Unit,
 ) {
-    val labels = listOf(stringResource(R.string.launcher_section_favorites)) + tags
-    TagChipsLine(
-        labels = labels,
-        selectedIndex = if (selected == null) 0 else tags.indexOf(selected) + 1,
-        onSelect = { index -> onSelect(tags.getOrNull(index - 1)) },
-        onEdit = { onManageTags?.invoke() },
-        editDescription = stringResource(R.string.tags_chips_manage),
-        showEdit = onManageTags != null,
+    Row(Modifier.fillMaxWidth().heightIn(min = V2Spacing.touchTarget), verticalAlignment = Alignment.CenterVertically) {
+        if (shelf.choices.isEmpty()) {
+            val name = shelf.profile?.takeIf { kind -> kind != ProfileKind.Personal }
+            Box(Modifier.weight(1f)) {
+                if (name != null) V2SectionLabelRow(title = stringResource(profileTabLabel(name)), modifier = Modifier.fillMaxWidth())
+            }
+        } else {
+            ShelfTabs(shelf, onSelect, Modifier.weight(1f))
+        }
+        for (tab in shelf.tabs) {
+            if (tab.kind == ProfileKind.Personal) continue
+            val isShown = tab.kind == shelf.profile
+            V2IconButton(
+                glyph = if (tab.kind == ProfileKind.Private) FilterGlyphs.Lock else ProfileGlyphs.Work,
+                label = stringResource(profileTabLabel(tab.kind)),
+                onClick = { onToggleProfile(tab.kind) },
+                plate = if (isShown) V2IconPlate.Inverse else V2IconPlate.Glass,
+                modifier = Modifier.semantics { selected = isShown },
+            )
+        }
+    }
+}
+
+/** Each choice as a word, the chosen one in full ink; the icons under them say the rest. */
+@Composable
+private fun ShelfTabs(shelf: BrowseEntry.Shelf, onSelect: (ShelfChoice) -> Unit, modifier: Modifier = Modifier) {
+    val colors = LauncherTheme.colors
+    val scroll = rememberScrollState()
+    Row(modifier.horizontalFadingEdges(scroll, ShelfFadeEdge).horizontalScroll(scroll).selectableGroup()) {
+        for (choice in shelf.choices) {
+            val isChosen = choice == shelf.chosen
+            Box(
+                modifier = Modifier
+                    .heightIn(min = V2Spacing.touchTarget)
+                    .selectable(
+                        selected = isChosen,
+                        interactionSource = null,
+                        indication = V2FocusRing,
+                        role = Role.Tab,
+                        onClick = { onSelect(choice) },
+                    )
+                    .padding(horizontal = V2Spacing.resultRowPaddingStart),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = shelfLabel(choice),
+                    style = LauncherTheme.typography.body,
+                    color = if (isChosen) colors.text else colors.text2,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun shelfLabel(choice: ShelfChoice): String = when (choice) {
+    is ShelfChoice.Tag -> choice.name
+    is ShelfChoice.Section -> stringResource(
+        when (choice.kind) {
+            ResultSectionKind.Favorites -> R.string.launcher_section_favorites
+            ResultSectionKind.Recent -> R.string.launcher_section_recent
+            else -> R.string.launcher_section_suggested
+        },
     )
 }

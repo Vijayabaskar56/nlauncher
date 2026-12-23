@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.ui
 
+import android.content.res.Resources
 import android.os.SystemClock
 import android.view.ViewConfiguration
 import androidx.activity.compose.BackHandler
@@ -12,6 +13,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
@@ -81,7 +83,10 @@ fun ResultActionPanel(
     onAnswer: () -> Unit = {},
 ) {
     // Held for this opening, so no entry flips to its opposite under the finger.
-    val actions = remember(result.id) { actionsFor(result, isFavorite = isFavorite, isHidden = isHidden, isOnHome = isOnHome) }
+    val actions = remember(result.id) {
+        actionsFor(result, isFavorite = isFavorite, isHidden = isHidden, isOnHome = isOnHome).entriesFor(result)
+    }
+    val rowActions = LocalResultRowActions.current
     val sheetState = rememberV2SheetState()
     var isEditingTags by rememberSaveable(result.id) { mutableStateOf(false) }
     val tagEditor = rememberSaveable(result.id, saver = TagEditorState.Saver) { TagEditorState(tags) }
@@ -91,15 +96,16 @@ fun ResultActionPanel(
         action()
     }
 
-    fun perform(action: ResultAction) {
+    fun perform(entry: ActionEntry) {
         val app = result.ownerApp()
-        when (action) {
+        when (val action = entry.action) {
             // Copying is what opening an answer's row does, so both run the row.
             ResultAction.Open, ResultAction.Copy -> answer { onOpen(result) }
             ResultAction.Call, ResultAction.Message, ResultAction.Email -> answer {
-                // Run like the row's own buttons: as a quick action, which is never remembered as a pick.
-                (result as? ContactResult)?.let { contact -> contactQuickActionResult(contact.contact, action) }?.let(onOpen)
+                // Run as a quick action, like the row's swipe, which is never remembered as a pick.
+                (result as? ContactResult)?.let { contact -> contactQuickActionResult(contact.contact, action, entry.number?.number) }?.let(onOpen)
             }
+            ResultAction.Share, ResultAction.ShowInFolder, ResultAction.CopyLink, ResultAction.Directions -> answer { rowActions.run(result, action, null) }
             ResultAction.AddToHome -> answer { app?.let(onAddToHome) }
             ResultAction.AddToFavourites, ResultAction.RemoveFromFavourites ->
                 answer { onSetFavorite(result, action == ResultAction.AddToFavourites) }
@@ -152,10 +158,10 @@ private fun actionsFor(result: LauncherResult, isFavorite: Boolean, isHidden: Bo
     )
     is ShortcutResult -> resultActions(ActionTargetKind.Shortcut, isFavorite = isFavorite, isHidden = isHidden, hasOwnerApp = result.app != null)
     is SettingResult -> resultActions(ActionTargetKind.Setting, isFavorite = isFavorite, isHidden = isHidden)
-    is CommandResult -> resultActions(if (result.isAnswer) ActionTargetKind.Answer else ActionTargetKind.Web)
+    is CommandResult -> resultActions(if (result.isAnswer) ActionTargetKind.Answer else ActionTargetKind.Web, own = rowSwipes(result)?.actions.orEmpty())
     is ContactResult -> contactActions(result.contact, isFavorite = isFavorite, isHidden = isHidden)
     is QuickActionResult, is AccessResult -> resultActions(ActionTargetKind.QuickAction)
-    is ProviderResult -> resultActions(ActionTargetKind.Found, isFavorite = isFavorite, isHidden = isHidden)
+    is ProviderResult -> resultActions(ActionTargetKind.Found, own = rowSwipes(result)?.actions.orEmpty(), isFavorite = isFavorite, isHidden = isHidden)
 }
 
 /** Whether opening this row copies an answer, which leaves the user where they are. */
@@ -200,15 +206,16 @@ private val ResultAction.isDestructive: Boolean
 internal fun ActionPanelContent(
     title: String,
     subtitle: String?,
-    actions: List<ResultAction>,
-    onAction: (ResultAction) -> Unit,
+    actions: List<ActionEntry>,
+    onAction: (ActionEntry) -> Unit,
     icon: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val panelLabel = stringResource(R.string.action_panel_label, title)
-    // One round button alone would read as a decoration, so it stays a row.
-    val round = actions.filter { action -> action in RoundActionKinds }.take(MostRoundActions).takeIf { it.size > 1 }.orEmpty()
-    val (destructive, rows) = (actions - round.toSet()).partition { action -> action.isDestructive }
+    // One round button alone would read as a decoration, so it stays a row. So does an entry for one
+    // of several numbers, which needs the room to say which.
+    val round = actions.filter { entry -> entry.action in RoundActionKinds && entry.number == null }.take(MostRoundActions).takeIf { it.size > 1 }.orEmpty()
+    val (destructive, rows) = (actions - round.toSet()).partition { entry -> entry.action.isDestructive }
     V2SheetLayout(
         title = title,
         subtitle = subtitle,
@@ -216,7 +223,7 @@ internal fun ActionPanelContent(
         modifier = modifier.semantics { paneTitle = panelLabel },
     ) {
         if (round.isNotEmpty()) {
-            V2RoundActions(round.map { action -> V2RoundAction(stringResource(action.label()), action.glyph()) { onAction(action) } })
+            V2RoundActions(round.map { entry -> V2RoundAction(stringResource(entry.action.label()), entry.action.glyph()) { onAction(entry) } })
         }
         ActionCard(rows, onAction)
         ActionCard(destructive, onAction)
@@ -224,23 +231,29 @@ internal fun ActionPanelContent(
 }
 
 @Composable
-private fun ActionCard(actions: List<ResultAction>, onAction: (ResultAction) -> Unit) {
+private fun ActionCard(actions: List<ActionEntry>, onAction: (ActionEntry) -> Unit) {
     if (actions.isEmpty()) return
     V2SettingsGroupCard {
-        actions.forEachIndexed { index, action ->
+        actions.forEachIndexed { index, entry ->
             if (index > 0) V2SettingsDivider()
-            ActionRow(action = action, onClick = { onAction(action) })
+            ActionRow(entry = entry, onClick = { onAction(entry) })
         }
     }
 }
 
 @Composable
-private fun ActionRow(action: ResultAction, onClick: () -> Unit) {
+private fun ActionRow(entry: ActionEntry, onClick: () -> Unit) {
     val colors = LauncherTheme.colors
+    val action = entry.action
     val ink = if (action.isDestructive) colors.accent else colors.text
     V2SettingsRow(
-        title = stringResource(action.label()),
-        subtitle = if (action == ResultAction.Hide) stringResource(R.string.action_hide_description) else null,
+        title = entry.title(LocalResources.current),
+        subtitle = when {
+            action == ResultAction.Hide -> stringResource(R.string.action_hide_description)
+            // Without a type the title already is the number.
+            entry.number?.label != null -> entry.number.number
+            else -> null
+        },
         leading = { V2Icon(action.glyph(), V2Spacing.pageGlyph, ink) },
         titleColor = ink,
         trailing = V2SettingsTrailing.None,
@@ -248,12 +261,31 @@ private fun ActionRow(action: ResultAction, onClick: () -> Unit) {
     )
 }
 
+/** What a menu calls this entry: "Share", or "Call mobile" for one of several numbers. */
+internal fun ActionEntry.title(resources: Resources): String {
+    val verb = resources.getString(action.label())
+    val which = number ?: return verb
+    val type = which.label?.lowercase(resources.configuration.locales[0]) ?: which.number
+    return resources.getString(R.string.action_on_number, verb, type)
+}
+
+/** [title] with the number behind it, for TalkBack's menu, which has no second line: two mobiles must not sound the same. */
+internal fun ActionEntry.spokenTitle(resources: Resources): String {
+    val title = title(resources)
+    val which = number?.takeIf { it.label != null } ?: return title
+    return resources.getString(R.string.action_on_number_spoken, title, which.number)
+}
+
 @StringRes
-private fun ResultAction.label(): Int = when (this) {
+internal fun ResultAction.label(): Int = when (this) {
     ResultAction.Open -> R.string.action_open
     ResultAction.Call -> R.string.quick_action_call
     ResultAction.Message -> R.string.quick_action_message
     ResultAction.Email -> R.string.quick_action_email
+    ResultAction.Share -> R.string.action_share
+    ResultAction.ShowInFolder -> R.string.action_show_in_folder
+    ResultAction.CopyLink -> R.string.action_copy_link
+    ResultAction.Directions -> R.string.action_directions
     ResultAction.AddToHome -> R.string.home_add_to_home
     ResultAction.Copy -> R.string.action_copy
     ResultAction.AddToFavourites -> R.string.action_add_favourite
@@ -267,11 +299,15 @@ private fun ResultAction.label(): Int = when (this) {
     ResultAction.UninstallUpdates -> R.string.action_uninstall_updates
 }
 
-private fun ResultAction.glyph(): ImageVector = when (this) {
+internal fun ResultAction.glyph(): ImageVector = when (this) {
     ResultAction.Open -> ActionGlyphs.Open
     ResultAction.Call -> V2Glyphs.Phone
     ResultAction.Message -> V2Glyphs.Message
     ResultAction.Email -> V2Glyphs.Mail
+    ResultAction.Share -> V2Glyphs.Send
+    ResultAction.ShowInFolder -> V2Glyphs.Folder
+    ResultAction.CopyLink -> CommandGlyphs.Link
+    ResultAction.Directions -> V2Glyphs.Navigation
     ResultAction.AddToHome -> V2Glyphs.Plus
     ResultAction.Copy -> V2Glyphs.Copy
     ResultAction.AddToFavourites -> V2Glyphs.Star

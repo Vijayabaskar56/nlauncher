@@ -3,10 +3,10 @@ package com.vijayabaskar.nlauncher.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.search.ContactItem
@@ -18,6 +18,7 @@ import com.vijayabaskar.nlauncher.settingsearch.SettingTarget
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.theme.V2Surface
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,9 +26,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 /**
- * A contact row whose contact has no number and no email has no buttons. Its row once laid out a
- * trailing slot that emitted nothing, read a child that was not there and crashed Search
- * ("Index 3 is out of bounds") on any query that listed such a contact.
+ * A contact with no number and no email has nothing to swipe for. Its row once laid out a trailing
+ * slot that emitted nothing, read a child that was not there and crashed Search ("Index 3 is out of
+ * bounds") on any query that listed such a contact.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp-mdpi")
@@ -88,15 +89,21 @@ class ContactRowLayoutTest {
     }
 
     @Test
-    fun aRowWhoseContactLosesItsButtonsKeepsLayingOut() {
-        var shown by mutableStateOf(contact(phones = listOf("+91 98450 00000")))
+    fun aRowWhoseContactLosesItsNumberKeepsLayingOut() {
+        var shown by mutableStateOf(contact(phones = listOf("+44 20 7946 0958")))
         showSearch { listOf(ResultSection(ResultSectionKind.Results, listOf(wifiSetting, shown))) }
-        rule.onAllNodesWithContentDescription("Call", substring = true).assertCountEquals(1)
+        assertEquals(listOf("Call", "Message"), spokenSwipes())
 
         shown = contact()
         rule.waitForIdle()
 
         rule.onNodeWithText("Gopal").assertIsDisplayed()
-        rule.onAllNodesWithContentDescription("Call", substring = true).assertCountEquals(0)
+        assertEquals(emptyList<String>(), spokenSwipes())
     }
+
+    /** What TalkBack offers on the row for its swipes. */
+    private fun spokenSwipes() = rule.onNodeWithText("Gopal").fetchSemanticsNode().config
+        .getOrNull(SemanticsActions.CustomActions).orEmpty()
+        .map { it.label }
+        .filter { it in listOf("Call", "Message", "Email") }
 }

@@ -1,10 +1,10 @@
 import { afterEach, test } from '@e2e-dev/mobile';
 import type { Screen } from 'e2e';
 import { expect } from 'e2e';
-import { emulatorShell, openSearch, removeTasksOf, rowTitle, searchField, startFresh } from './helpers';
+import { browseApp, emulatorShell, letterHeading, openSearch, removeTasksOf, rowTitle, searchField, startFresh } from './helpers';
 
-// The emulator ships with only eight launcher apps. The rail test borrows a few switched-off
-// system apps to clear its 10-app threshold, and the hook puts them back afterwards.
+// The emulator ships with only eight launcher apps. The dial test borrows a few switched-off
+// system apps so the list is long enough to move, and the hook puts them back afterwards.
 const BORROWED_APPS = [
   'com.google.android.calendar',
   'com.google.android.deskclock',
@@ -44,56 +44,30 @@ async function top(row: { y: number } | null): Promise<number> {
   return row.y;
 }
 
-/**
- * Taps a rail letter at its visible position. Compose expands each letter's accessible touch
- * bounds to the 48 dp minimum, so the tool's boxes for the small rows overlap and are sliced; the
- * last letter's box stays centred on its row, so we step back from it by row height. The letter set
- * depends on which apps are installed, so read it from the rail instead of hardcoding one.
- */
-async function tapRailLetter(screen: Screen, letter: string): Promise<void> {
-  const names = await screen.getByRole('button').allTextContents();
-  const letters = names
-    .filter((name) => name.startsWith('Jump to '))
-    .map((name) => name.slice('Jump to '.length));
-  const index = letters.indexOf(letter);
-  if (index < 0) throw new Error(`The rail has no ${letter} letter`);
-  const last = await screen.getByRole('button', `Jump to ${letters[letters.length - 1]}`).boundingBox();
-  const first = await screen.getByRole('button', `Jump to ${letters[0]}`).boundingBox();
-  if (!last || !first) throw new Error('The alphabet rail has no bounds on screen');
-  await screen.tapAt({
-    x: last.x + last.width / 2,
-    y: last.y + last.height / 2 - (letters.length - 1 - index) * first.height,
-  });
-}
-
-test('the alphabet rail appears with 10+ apps and jumps to a letter', async ({ app, screen }) => {
+test('dragging down the right edge moves the list down its letters, and up moves it back', async ({ app, screen }) => {
   for (const pkg of BORROWED_APPS) {
     if (!wasDisabled(pkg)) continue;
     emulatorShell('pm', 'enable', pkg);
     enabledApps.push(pkg);
   }
   await startFresh(app, screen);
-  await expect(screen.getByRole('heading', 'Apps')).toBeVisible();
-  const jumpToS = screen.getByRole('button', 'Jump to S');
-  await expect(jumpToS).toBeVisible();
-  // The S row is below the fold until the rail jumps to it.
-  await expect(rowTitle(screen, 'Settings')).toHaveCount(0);
+  await expect(screen.getByRole('button', 'Jump to S')).toHaveCount(1);
+  await expect(browseApp(screen, 'Calendar')).toBeVisible();
 
-  await tapRailLetter(screen, 'S');
-  await expect(rowTitle(screen, 'Settings')).toHaveCount(1, { timeout: 5_000 });
-  // The first C row. With few apps the jump ends a screen from the top, where Chrome still shows.
-  await expect(rowTitle(screen, 'Calendar')).toHaveCount(0);
-  await tapRailLetter(screen, 'C');
-  await expect(rowTitle(screen, 'Settings')).toHaveCount(0, { timeout: 5_000 });
-  await expect(rowTitle(screen, 'Calendar')).toBeVisible();
+  // The finger's height is the letter: the foot of the list is its last one, the head its first.
+  await screen.swipe({ from: { x: '98%', y: '45%' }, to: { x: '98%', y: '80%' }, duration: 900 });
+  await expect(browseApp(screen, 'Calendar')).toHaveCount(0, { timeout: 5_000 });
+
+  await screen.swipe({ from: { x: '98%', y: '45%' }, to: { x: '98%', y: '12%' }, duration: 900 });
+  await expect(browseApp(screen, 'Calendar')).toBeVisible({ timeout: 5_000 });
 });
 
 test('the Z to A app list order setting reverses the app list', async ({ app, screen }) => {
   await startFresh(app, screen);
-  await expect(rowTitle(screen, 'Chrome')).toBeVisible();
-  await expect(rowTitle(screen, 'Files')).toBeVisible();
-  expect(await top(await rowTitle(screen, 'Chrome').boundingBox())).toBeLessThan(
-    await top(await rowTitle(screen, 'Files').boundingBox()),
+  await expect(browseApp(screen, 'Chrome')).toBeVisible();
+  await expect(browseApp(screen, 'Files')).toBeVisible();
+  expect(await top(await browseApp(screen, 'Chrome').boundingBox())).toBeLessThan(
+    await top(await browseApp(screen, 'Files').boundingBox()),
   );
 
   await openSearchSettings(screen);
@@ -101,9 +75,11 @@ test('the Z to A app list order setting reverses the app list', async ({ app, sc
   await app.back();
   await expect(screen.getByRole('heading', 'Search')).toHaveCount(0);
   await searchField(screen).fill('');
-  await expect(rowTitle(screen, 'Files')).toBeVisible();
-  expect(await top(await rowTitle(screen, 'Files').boundingBox())).toBeLessThan(
-    await top(await rowTitle(screen, 'Chrome').boundingBox()),
+  // Two near the top of the reversed list, so other apps on the emulator can't push them off screen.
+  await expect(browseApp(screen, 'Settings')).toBeVisible();
+  await expect(browseApp(screen, 'Photos')).toBeVisible();
+  expect(await top(await browseApp(screen, 'Settings').boundingBox())).toBeLessThan(
+    await top(await browseApp(screen, 'Photos').boundingBox()),
   );
 });
 
@@ -121,8 +97,8 @@ test('the Recent section shows a just-launched app', async ({ app, device, scree
   await openSearch(screen);
   await searchField(screen).fill('');
   await expect(screen.getByText('Recent')).toBeVisible();
-  // Listed under Recent and again under Apps.
-  await expect(rowTitle(screen, 'Chrome')).toHaveCount(2);
+  // On the shelf and again in the list.
+  await expect(browseApp(screen, 'Chrome')).toHaveCount(2);
 });
 
 test('turning Learn from my usage off stops reordering search results', async ({ app, device, screen }) => {
@@ -172,5 +148,5 @@ test('Clear learned history empties the Recent section', async ({ app, device, s
   await app.back();
   await searchField(screen).fill('');
   await expect(screen.getByText('Recent')).toHaveCount(0);
-  await expect(rowTitle(screen, 'Chrome')).toHaveCount(1);
+  await expect(browseApp(screen, 'Chrome')).toHaveCount(1);
 });

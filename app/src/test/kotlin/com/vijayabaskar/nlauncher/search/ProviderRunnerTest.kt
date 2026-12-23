@@ -206,6 +206,30 @@ class ProviderRunnerTest {
     }
 
     @Test
+    fun theSameQueryIsAskedAgainWhenTheCapsOrWhatIsReadableChange() = runTest {
+        val asked = mutableListOf<ResultCaps>()
+        val provider = object : SearchProvider<String> {
+            override val id = SearchProviderId.Files
+            override suspend fun search(query: String): ProviderOutput<String> = error("asked without caps")
+            override suspend fun search(query: String, caps: ResultCaps): ProviderOutput<String> {
+                asked += caps
+                return ProviderOutput.empty()
+            }
+        }
+        val requests = MutableStateFlow(ProviderRequest("ma", listOf(provider), readable = "some photos"))
+
+        val job = launch { providerAnswers(requests).collect { } }
+        advanceUntilIdle()
+        requests.value = ProviderRequest("ma", listOf(provider), ResultCaps.Alone, readable = "some photos")
+        advanceUntilIdle()
+        requests.value = ProviderRequest("ma", listOf(provider), ResultCaps.Alone, readable = "every photo")
+        advanceUntilIdle()
+        job.cancel()
+
+        assertEquals(listOf(ResultCaps.Mixed, ResultCaps.Alone, ResultCaps.Alone), asked)
+    }
+
+    @Test
     fun theFlowEndsWhenTheRequestsDo() = runTest {
         val provider = FakeProvider(SearchProviderId.Contacts)
         val requests = kotlinx.coroutines.flow.flowOf(ProviderRequest("ma", listOf(provider)))

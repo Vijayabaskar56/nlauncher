@@ -12,7 +12,13 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** One query and the providers that may answer it: those switched on and with their access. */
-data class ProviderRequest<T>(val query: String, val providers: List<SearchProvider<T>>)
+data class ProviderRequest<T>(
+    val query: String,
+    val providers: List<SearchProvider<T>>,
+    val caps: ResultCaps = ResultCaps.Mixed,
+    /** What else the answers depend on, such as which files may be read: a change asks the same query again. */
+    val readable: Any? = null,
+)
 
 /** What each provider found ([outputs]) and the query each of those answers ([answeredFor]). */
 data class ProviderAnswers<T>(
@@ -57,7 +63,7 @@ fun <T> providerAnswers(requests: Flow<ProviderRequest<T>>): Flow<ProviderAnswer
             request.providers.forEach { provider ->
                 launch {
                     delay(provider.debounceMs)
-                    val output = withTimeoutOrNull(provider.timeoutMs) { searchOrNull(provider, request.query) }
+                    val output = withTimeoutOrNull(provider.timeoutMs) { searchOrNull(provider, request) }
                     lock.withLock {
                         shown = if (output == null) shown - provider.id else shown + (provider.id to output)
                         answeredFor = if (output == null) answeredFor - provider.id else answeredFor + (provider.id to request.query)
@@ -80,8 +86,8 @@ fun extendsQuery(query: String, answered: String): Boolean {
 }
 
 /** The provider's answer, or null when it threw: one broken provider never takes the list down. */
-private suspend fun <T> searchOrNull(provider: SearchProvider<T>, query: String): ProviderOutput<T>? = try {
-    provider.search(query)
+private suspend fun <T> searchOrNull(provider: SearchProvider<T>, request: ProviderRequest<T>): ProviderOutput<T>? = try {
+    provider.search(request.query, request.caps)
 } catch (cancelled: CancellationException) {
     throw cancelled
 } catch (_: Exception) {

@@ -130,6 +130,19 @@ class FiltersTest {
     }
 
     @Test
+    fun aKindMayHaveMoreRowsOnlyWhileItIsTheOnlyOne() {
+        val everything = SearchFilters.fromDefaults(emptySet())
+        val filesOnly = everything.toggled(ResultFilter.Files)
+
+        assertEquals(ResultCaps(contacts = 3, events = 2, photos = 4, files = 2), everything.caps)
+        assertEquals(ResultCaps(contacts = 20, events = 20, photos = 30, files = 20), filesOnly.caps)
+        assertEquals(ResultCaps.Mixed, filesOnly.toggled(ResultFilter.Apps).caps)
+        assertTrue(filesOnly.showsOnly(ResultFilter.Files))
+        assertFalse(filesOnly.showsOnly(ResultFilter.Apps))
+        assertFalse(everything.showsOnly(ResultFilter.Files))
+    }
+
+    @Test
     fun tokensAreStable() {
         assertEquals(
             listOf("apps", "shortcuts", "contacts", "events", "files", "settings", "articles", "websites", "actions"),

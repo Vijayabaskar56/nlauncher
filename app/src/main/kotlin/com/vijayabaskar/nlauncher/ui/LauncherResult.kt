@@ -253,6 +253,11 @@ enum class ResultSectionKind {
     QuickActions,
     Contacts,
     Events,
+
+    /** Photos and videos, drawn as a strip of pictures. */
+    Photos,
+
+    /** Audio, and documents where the phone allows them. */
     Files,
     Articles,
     Websites,
@@ -269,7 +274,13 @@ data class ResultSection(
      * so its section does not blink. Shown, but never the Enter target.
      */
     val heldOver: Boolean = false,
+    /** How many the query matches in all; more than [results] holds when the source stopped at its cap. */
+    val total: Int = results.size,
 )
+
+/** This section with only [kept] of its results; the rows left out no longer count towards the total. */
+internal fun ResultSection.keeping(kept: List<LauncherResult>): ResultSection =
+    copy(results = kept, total = total - (results.size - kept.size))
 
 internal fun LauncherResult.withHighlights(highlights: List<IntRange>): LauncherResult = when (this) {
     is AppResult -> copy(titleHighlights = highlights)

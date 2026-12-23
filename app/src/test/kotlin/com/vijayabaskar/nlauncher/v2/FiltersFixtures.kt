@@ -38,6 +38,7 @@ import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.settingsearch.SettingCategory
 import com.vijayabaskar.nlauncher.settingsearch.SettingDestination
 import com.vijayabaskar.nlauncher.settingsearch.SettingTarget
+import com.vijayabaskar.nlauncher.theme.NLauncherSearchTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.ui.AppResult
@@ -141,6 +142,8 @@ internal fun FilterBrowseFixture(
     columns: Int = LauncherSettings.DEFAULT_APP_GRID_COLUMNS,
     keyboardUp: Boolean = false,
     withRecents: Boolean = false,
+    mode: ThemeMode = ThemeMode.Dark,
+    counts: Map<String, Int> = emptyMap(),
 ) {
     val world = FilterWorld()
     val hidden = listOf(world.app("Old Game"), world.app("Carrier Tools"))
@@ -151,7 +154,7 @@ internal fun FilterBrowseFixture(
         ResultSection(ResultSectionKind.Suggested, listOf("Chrome", "Music", "Drive", "Fit", "Clock").map(world::named)).takeIf { withRecents },
         ResultSection(ResultSectionKind.Applications, world.apps),
     )
-    NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+    NLauncherSearchTheme(ThemeSettings(mode = mode)) {
         Box(Modifier.fillMaxSize()) {
         LauncherScreen(
             query = "",
@@ -168,7 +171,6 @@ internal fun FilterBrowseFixture(
             imeInset = if (keyboardUp) KeyboardHeight.dp else 0.dp,
             focusReady = false,
             tagShelf = TagShelf(tags = listOf("Work", "People"), items = emptyMap()),
-            onManageTags = {},
             filters = filters,
             filterActions = noFilterActions,
             onlineAvailable = true,
@@ -178,6 +180,7 @@ internal fun FilterBrowseFixture(
             profileTabs = if (withTabs) profileTabs(listOf(owner, office, space), emptySet()) else emptyList(),
             initialProfileTab = profileTab,
             initialFilterSheetOpen = sheetOpen,
+            badgeCount = { result -> counts[result.title] ?: 0 },
         )
         if (keyboardUp) V2Keyboard(Modifier.align(Alignment.BottomCenter))
         }
@@ -186,7 +189,11 @@ internal fun FilterBrowseFixture(
 
 /** Typing "ma" with the keyboard up: matches of four kinds, the chip line and the pill above the keys. */
 @Composable
-internal fun FilterTypedFixture(filters: SearchFilters = SearchFilters.fromDefaults(emptySet()), withPills: Boolean = false) {
+internal fun FilterTypedFixture(
+    filters: SearchFilters = SearchFilters.fromDefaults(emptySet()),
+    withPills: Boolean = false,
+    counts: Map<String, Int> = emptyMap(),
+) {
     val world = FilterWorld()
     val web = CommandResult(WebSearch("Google", "ma", "https://www.google.com/search?q=ma"))
     val pills = listOf(
@@ -219,6 +226,7 @@ internal fun FilterTypedFixture(filters: SearchFilters = SearchFilters.fromDefau
                 filters = filters,
                 filterActions = noFilterActions,
                 onlineAvailable = true,
+                badgeCount = { result -> counts[result.title] ?: 0 },
             )
             V2Keyboard(Modifier.align(Alignment.BottomCenter))
         }

@@ -92,7 +92,7 @@ private val ListMargin = V2Spacing.searchMargin
 private val StatusInsetDefault = V2Spacing.statusBarHeight
 
 /**
- * The shared shell of every v2 Search screen: the dimmed backdrop, a bottom-anchored stack of
+ * The shared shell of every v2 Search screen: the solid page, a bottom-anchored stack of
  * content above the ask pill, the pilled search field itself, an optional overlay for the A-Z
  * rail, and optional keyboard and bottom-bar slots for screenshot fixtures.
  */
@@ -120,6 +120,8 @@ internal fun SearchSurfaceV2(
     keyboard: (@Composable () -> Unit)? = null,
     bottomBar: (@Composable BoxScope.() -> Unit)? = null,
     rail: (@Composable () -> Unit)? = null,
+    /** Wraps [lazyContent] out to the screen's edge, such as the edge dial that indexes it. */
+    dial: @Composable (list: @Composable () -> Unit) -> Unit = { list -> list() },
     /** Drawn right above the pill, outside the scrolling list, such as the quick-action pills; it spans the full width. */
     aboveField: (@Composable () -> Unit)? = null,
     /** The message pill, over the list's far end from what matters, so it moves nothing and hides no best match. */
@@ -152,7 +154,7 @@ internal fun SearchSurfaceV2(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.searchVeil),
+            .background(colors.bg),
     ) {
         V2BackdropLayer(state = backdrop, modifier = Modifier.fillMaxSize()) {
             Column(
@@ -167,12 +169,14 @@ internal fun SearchSurfaceV2(
                 ) {
                     val viewportHeight = maxHeight
                     if (lazyContent != null) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(start = ListMargin, end = ListMargin + railWidth),
-                        ) {
-                            lazyContent()
+                        dial {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(start = ListMargin, end = ListMargin + railWidth),
+                            ) {
+                                lazyContent()
+                            }
                         }
                     } else {
                         Column(
@@ -277,7 +281,7 @@ internal fun AllAppsSurfaceV2(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.searchVeil),
+            .background(colors.bg),
     ) {
         V2BackdropLayer(state = backdrop, modifier = Modifier.fillMaxSize()) {
             Column(

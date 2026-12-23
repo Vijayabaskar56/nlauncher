@@ -7,6 +7,7 @@ import androidx.compose.ui.res.stringResource
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.commands.QuickAction
 import com.vijayabaskar.nlauncher.commands.QuickActionKind
+import com.vijayabaskar.nlauncher.files.FileKind
 import com.vijayabaskar.nlauncher.search.ContactItem
 import com.vijayabaskar.nlauncher.search.RequiredAccess
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
@@ -17,7 +18,13 @@ import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 internal fun providerGlyph(result: ProviderResult): ImageVector = when (result) {
     is ContactResult -> V2Glyphs.Contact
     is EventResult -> V2Glyphs.Calendar
-    is FileResult -> V2Glyphs.Document
+    is FileResult -> when (kindOf(result.file)) {
+        FileKind.Image -> V2Glyphs.Gallery
+        FileKind.Video -> V2Glyphs.Video
+        FileKind.Audio -> V2Glyphs.Music
+        FileKind.Spreadsheet -> V2Glyphs.Sheet
+        FileKind.Pdf, FileKind.Document, FileKind.Presentation, FileKind.Archive, FileKind.Apk, FileKind.Other -> V2Glyphs.Document
+    }
     is ArticleResult -> V2Glyphs.Book
     is WebsiteResult -> SettingRowGlyphs.Browser
     is QuickActionResult -> quickActionGlyph(result.action.kind)
@@ -39,9 +46,9 @@ internal fun quickActionGlyph(kind: QuickActionKind): ImageVector = when (kind) 
     QuickActionKind.CustomIntent -> V2Glyphs.Bulb
 }
 
-/** [action] for [contact] as a row to launch, or null when the contact has nothing to act on. */
-internal fun contactQuickActionResult(contact: ContactItem, action: ResultAction): QuickActionResult? =
-    contactQuickAction(contact, action)?.let { quickAction ->
+/** [action] for [contact] as a row to launch, on their first number unless [number] says which; null when they have nothing to act on. */
+internal fun contactQuickActionResult(contact: ContactItem, action: ResultAction, number: String? = null): QuickActionResult? =
+    contactQuickAction(contact, action, number)?.let { quickAction ->
         val display = when (quickAction) {
             is QuickAction.Call -> quickAction.number
             is QuickAction.Message -> quickAction.number
@@ -92,20 +99,6 @@ internal fun quickActionTitle(action: QuickAction): String = when (action) {
 internal fun quickActionDescription(result: QuickActionResult): String = when (val action = result.action) {
     is QuickAction.SearchInApp -> stringResource(R.string.quick_action_search_in_app_description, result.display, action.appLabel)
     else -> stringResource(R.string.quick_action_description, quickActionTitle(action), result.display)
-}
-
-/** The label above a provider section. */
-@StringRes
-internal fun providerSectionTitle(kind: ResultSectionKind): Int? = when (kind) {
-    ResultSectionKind.QuickActions -> R.string.launcher_section_actions
-    ResultSectionKind.Contacts -> R.string.launcher_section_contacts
-    ResultSectionKind.Events -> R.string.launcher_section_events
-    ResultSectionKind.Files -> R.string.launcher_section_files
-    ResultSectionKind.Articles -> R.string.launcher_section_articles
-    ResultSectionKind.Websites -> R.string.launcher_section_websites
-    ResultSectionKind.Favorites, ResultSectionKind.Recent, ResultSectionKind.Suggested, ResultSectionKind.Applications, ResultSectionKind.Hidden,
-    ResultSectionKind.Answer, ResultSectionKind.Results, ResultSectionKind.Web,
-    -> null
 }
 
 /** What the access row asks for, and why. */

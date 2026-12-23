@@ -319,7 +319,6 @@ internal val V2DarkColors = V2ColorSet(
         "v2-glass-2" to 0x17FFFFFF,
         "v2-glass-line" to 0x0FFFFFFF,
         "v2-scrim-glass" to 0x73000000,
-        "v2-search-veil" to 0x73000000,
         "v2-wallpaper-dim" to 0x0D000000,
         "v2-kbd" to 0xFF000000,
         "v2-key" to 0xFF303030,
@@ -353,7 +352,6 @@ internal val V2LightColors = V2ColorSet(
         "v2-glass-line" to 0x14000000,
         "v2-scrim-glass" to 0x40FFFFFF,
         // 90% of v2-bg: over a black wallpaper secondary text still reaches about 4:1.
-        "v2-search-veil" to 0xE6F1F1F1,
         "v2-wallpaper-dim" to 0x0D000000,
         "v2-kbd" to 0xFFE2E2E2,
         "v2-key" to 0xFFFCFCFC,

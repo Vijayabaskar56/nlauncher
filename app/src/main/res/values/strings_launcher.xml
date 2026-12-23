@@ -8,12 +8,10 @@
     <string name="launcher_section_favorites">Favourites</string>
     <string name="launcher_section_recent">Recent</string>
     <string name="launcher_section_suggested">Suggested</string>
-    <string name="launcher_section_suggested_now">Suggested now</string>
     <plurals name="launcher_section_results_count">
         <item quantity="one">%1$d match</item>
         <item quantity="other">%1$d matches</item>
     </plurals>
-    <string name="launcher_section_results_detail">best at the bottom</string>
     <string name="launcher_title_all_apps">All apps</string>
     <plurals name="launcher_all_apps_count">
         <item quantity="one">%1$d app</item>
@@ -35,7 +33,6 @@
     <string name="launcher_all_apps_none">No apps to show</string>
     <string name="launcher_no_results">Nothing matches “%1$s”</string>
     <string name="launcher_section_applications">Apps</string>
-    <string name="launcher_section_results">Results</string>
     <string name="launcher_alphabet_rail_description">Jump to %1$s</string>
     <string name="launcher_kind_application">App</string>
     <string name="launcher_kind_shortcut">Shortcut</string>

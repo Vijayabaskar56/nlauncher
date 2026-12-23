@@ -44,7 +44,7 @@ data class LauncherColors(
     val accent: Color,
     /** v2-on-accent: glyph on the accent. */
     val onAccent: Color,
-    /** v2-inverse: typing pill, selected chip, switch on, lens. */
+    /** v2-inverse: typing pill, selected chip, switch on. */
     val inverse: Color,
     /** v2-on-inverse: text on inverse. */
     val onInverse: Color,
@@ -64,11 +64,6 @@ data class LauncherColors(
     val glassLine: Color,
     /** v2-scrim-glass: backdrop behind an overlay. */
     val scrimGlass: Color,
-    /**
-     * v2-search-veil: Search's ground over the blurred wallpaper. Dark mode keeps [scrimGlass]; light
-     * mode lays the light page grey nearly opaque, so dark section titles and labels read on any wallpaper.
-     */
-    val searchVeil: Color,
     /** v2-wallpaper-dim: laid over the wallpaper first. */
     val wallpaperDim: Color,
     /** Sample keyboard ground. */
@@ -90,6 +85,9 @@ data class LauncherColors(
     /** The background opacity setting, applied only to the legacy [background] alias. */
     val backgroundOpacity: Float = 1f,
 ) {
+    /** The edge dial's line beside the finger: yellow in dark, ink in light, where yellow would not show. */
+    val dialMark: Color get() = if (isDark) DialYellow else text
+
     /** Legacy alias kept for existing screens; v2 screens use [bg]. */
     val background: Color get() = bg.copy(alpha = backgroundOpacity)
 
@@ -282,3 +280,5 @@ data class LauncherMetrics(
     val rowIconGap: Dp,
     val sectionHeaderHeight: Dp,
 )
+
+private val DialYellow = Color(0xFFFFD60A)

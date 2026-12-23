@@ -249,11 +249,11 @@ class ContactRulesTest {
             ),
         ).single()
 
-        assertEquals(listOf("333", "111", "222"), contact.numbersPrimaryFirst)
+        assertEquals(listOf("333", "111", "222"), contact.phonesPrimaryFirst.map(ContactPhone::number))
     }
 
     @Test
     fun `a contact without numbers lists none`() {
-        assertTrue(contact(1, "Anna").numbersPrimaryFirst.isEmpty())
+        assertTrue(contact(1, "Anna").phonesPrimaryFirst.isEmpty())
     }
 }

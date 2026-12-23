@@ -7,13 +7,20 @@ import android.os.Build
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.edit
+import com.vijayabaskar.nlauncher.files.FileAccess
+import com.vijayabaskar.nlauncher.files.fileAccessOf
+import com.vijayabaskar.nlauncher.files.hasAllFilesAccess
 import com.vijayabaskar.nlauncher.search.RequiredAccess
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /** Holds whether Android ever asked the launcher to explain each access; only this device needs it, and backups skip `shared_prefs/`. */
 private const val RATIONALE_PREFERENCES = "access_rationale_seen"
+
+/** What file search may read, and how often the user has picked photos to share since the launcher started. */
+data class ReadableFiles(val access: FileAccess, val picks: Int = 0)
 
 /**
  * Which runtime permissions the user has granted, for search providers and their settings rows.
@@ -31,8 +38,23 @@ class Permissions private constructor(context: Context) {
 
     fun permissionsFor(access: RequiredAccess): List<String> = permissionsFor(access, Build.VERSION.SDK_INT)
 
+    private val readableFilesState = MutableStateFlow(ReadableFiles(readFileAccess()))
+
+    /** What file search may read; moves whenever its results could change for the same query. */
+    val readableFiles: StateFlow<ReadableFiles> = readableFilesState.asStateFlow()
+
     fun refresh() {
         grantedState.value = readGranted()
+        readableFilesState.update { current -> current.copy(access = readFileAccess()) }
+    }
+
+    /**
+     * Call when the user has been asked again which photos to share: more of them can be readable now
+     * while every permission reads the same as before.
+     */
+    fun onPhotosPicked() {
+        readableFilesState.update { current -> current.copy(picks = current.picks + 1) }
+        refresh()
     }
 
     /** What a tap on "Allow" for [access] should do from [activity]. */
@@ -51,9 +73,14 @@ class Permissions private constructor(context: Context) {
     private fun showsRationale(access: RequiredAccess, activity: Activity?): Boolean = activity != null &&
         permissionsFor(access).any { permission -> ActivityCompat.shouldShowRequestPermissionRationale(activity, permission) }
 
-    private fun isGranted(access: RequiredAccess): Boolean = permissionsFor(access).any { permission ->
+    /** All-files access covers media by itself, whatever became of the media permissions. */
+    private fun isGranted(access: RequiredAccess): Boolean =
+        permissionsFor(access).any(::isPermissionGranted) || (access == RequiredAccess.Media && hasAllFilesAccess())
+
+    private fun isPermissionGranted(permission: String): Boolean =
         ContextCompat.checkSelfPermission(appContext, permission) == PackageManager.PERMISSION_GRANTED
-    }
+
+    private fun readFileAccess(): FileAccess = fileAccessOf(Build.VERSION.SDK_INT, hasAllFilesAccess(), ::isPermissionGranted)
 
     private fun readGranted(): Set<RequiredAccess> = RequiredAccess.entries.filterTo(HashSet(), ::isGranted)
 

@@ -7,7 +7,7 @@ import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -20,15 +20,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -36,13 +34,12 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.stateDescription
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.ProfileKind
 import com.vijayabaskar.nlauncher.search.ResultFilter
@@ -60,12 +57,11 @@ import com.vijayabaskar.nlauncher.ui.components.V2FocusRing
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2IconButton
-import com.vijayabaskar.nlauncher.ui.components.V2SegmentedControl
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupCard
 import com.vijayabaskar.nlauncher.ui.components.V2SheetLayout
+import com.vijayabaskar.nlauncher.ui.components.currentV2TextLayouts
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
-import com.vijayabaskar.nlauncher.ui.home.IconBadge
 import com.vijayabaskar.nlauncher.ui.tags.horizontalFadingEdges
 
 /** The kinds the chip line above the keyboard offers, most asked for first. The sheet lists them all. */
@@ -83,9 +79,6 @@ private val QuickFilterKinds = listOf(
 private val LocalFilterKinds = ResultFilter.entries.filterNot(ResultFilter::online)
 private val OnlineFilterKinds = ResultFilter.entries.filter(ResultFilter::online)
 
-/** The funnel's dot, where V2IconButton draws its own: this far from the glyph's centre. */
-private val FilterDotOffset = 7.dp
-private val FilterDotSize = 6.dp
 private val TileCircle = V2Spacing.folderCircle
 
 @StringRes
@@ -102,78 +95,35 @@ internal fun filterLabel(filter: ResultFilter): Int = when (filter) {
 }
 
 /**
- * The funnel after the typed chips, which opens the sheet. Drawn here and not by V2IconButton: that
- * one fades its dot, and this one stands in the typed chip line, where nothing may animate.
+ * The filter button the pill shows beside ⋯ while nothing is typed. Its dot says the filters are
+ * narrowed or hidden items show. The pill leaves its content gap before ⋯; the button gives that gap
+ * up, so the two stand side by side.
  */
 @Composable
-private fun ChipLineFunnel(narrowed: Boolean, description: String, onClick: () -> Unit) {
-    val tint = LauncherTheme.colors.text
-    Box(
-        modifier = Modifier
-            .size(V2Spacing.touchTarget)
-            .v2PressScale()
-            .clickable(interactionSource = null, indication = V2FocusRing, role = Role.Button, onClick = onClick)
-            .clearAndSetSemantics {
-                contentDescription = description
-                role = Role.Button
-                onClick {
-                    onClick()
-                    true
-                }
-            },
-        contentAlignment = Alignment.Center,
-    ) {
-        V2Icon(FilterGlyphs.Filter, V2Spacing.askPillCompactGlyph, tint)
-        if (narrowed) {
-            Box(
-                Modifier
-                    .offset(x = FilterDotOffset, y = FilterDotOffset)
-                    .size(FilterDotSize)
-                    .background(tint, CircleShape),
-            )
-        }
+internal fun SearchPillFilterButton(filters: SearchFilters, tint: Color, onOpenFilters: () -> Unit) {
+    val label = when {
+        filters.isNarrowed && filters.showHidden -> R.string.filter_button_narrowed_hidden
+        filters.isNarrowed -> R.string.filter_button_narrowed
+        filters.showHidden -> R.string.filter_button_hidden
+        else -> R.string.filter_button
     }
-}
-
-/**
- * The eye and filter buttons the pill shows beside ⋯ while nothing is typed. The pill leaves its
- * content gap before ⋯; the row gives that gap up, so the three glyphs stand evenly apart.
- */
-@Composable
-internal fun SearchPillFilterButtons(
-    filters: SearchFilters,
-    tint: Color,
-    onShowHidden: (Boolean) -> Unit,
-    onOpenFilters: () -> Unit,
-) {
-    Row(
+    V2IconButton(
+        glyph = FilterGlyphs.Filter,
+        label = stringResource(label),
+        tint = tint,
+        dot = filters.isNarrowed || filters.showHidden,
+        onClick = onOpenFilters,
         modifier = Modifier.layout { measurable, constraints ->
-            val row = measurable.measure(constraints)
-            layout(row.width - V2Spacing.askPillCompactContentGap.roundToPx(), row.height) { row.placeRelative(0, 0) }
+            val button = measurable.measure(constraints)
+            layout(button.width - V2Spacing.askPillCompactContentGap.roundToPx(), button.height) { button.placeRelative(0, 0) }
         },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        V2IconButton(
-            glyph = if (filters.showHidden) FilterGlyphs.Eye else FilterGlyphs.EyeOff,
-            label = stringResource(if (filters.showHidden) R.string.filter_hide_hidden else R.string.filter_show_hidden),
-            tint = tint,
-            dot = filters.showHidden,
-            onClick = { onShowHidden(!filters.showHidden) },
-        )
-        V2IconButton(
-            glyph = FilterGlyphs.Filter,
-            label = stringResource(if (filters.isNarrowed) R.string.filter_button_narrowed else R.string.filter_button),
-            tint = tint,
-            dot = filters.isNarrowed,
-            onClick = onOpenFilters,
-        )
-    }
+    )
 }
 
 /**
- * The quick filters above the keyboard while typing: Online (only while online results are on),
- * a hairline, then the common kinds, on one line that scrolls sideways; the funnel at the end opens
- * the sheet with every kind.
+ * The quick filters on the line above the field ([SearchFieldLine]): Online (only while online results
+ * are on), a hairline, the common kinds, then a chip that opens the sheet with every kind. They
+ * scroll sideways.
  */
 @Composable
 internal fun FilterChipsLine(
@@ -189,42 +139,32 @@ internal fun FilterChipsLine(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = V2Spacing.searchMargin, end = V2Spacing.searchMargin / 2),
+            .horizontalFadingEdges(scroll, FieldLineFade)
+            .horizontalScroll(scroll),
+        horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier
-                .weight(1f)
-                .horizontalFadingEdges(scroll, ChipLineFade)
-                .horizontalScroll(scroll),
-            horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (onlineAvailable) {
-                V2Chip(
-                    label = stringResource(R.string.filter_online),
-                    selected = filters.picksOnline,
-                    leading = { V2Icon(V2Glyphs.Globe, V2Spacing.iconSmall, androidx.compose.material3.LocalContentColor.current) },
-                    onClick = onToggleOnline,
-                    isCheckbox = true,
-                )
-                Box(Modifier.width(V2Spacing.hairline).height(V2Spacing.askPillCompactGlyph).background(colors.line))
-            }
-            QuickFilterKinds.forEach { filter ->
-                V2Chip(
-                    label = stringResource(filterLabel(filter)),
-                    selected = filters.picks(filter),
-                    onClick = { onToggle(filter) },
-                    isCheckbox = true,
-                )
-            }
+        if (onlineAvailable) {
+            V2Chip(
+                label = stringResource(R.string.filter_online),
+                selected = filters.picksOnline,
+                leading = { V2Icon(V2Glyphs.Globe, V2Spacing.iconSmall, androidx.compose.material3.LocalContentColor.current) },
+                onClick = onToggleOnline,
+                isCheckbox = true,
+            )
+            Box(Modifier.width(V2Spacing.hairline).height(V2Spacing.askPillCompactGlyph).background(colors.line))
         }
-        ChipLineFunnel(narrowed = filters.isNarrowed, description = stringResource(R.string.filter_more), onClick = onOpenSheet)
+        QuickFilterKinds.forEach { filter ->
+            V2Chip(
+                label = stringResource(filterLabel(filter)),
+                selected = filters.picks(filter),
+                onClick = { onToggle(filter) },
+                isCheckbox = true,
+            )
+        }
+        V2Chip(label = stringResource(R.string.filter_all), onClick = onOpenSheet)
     }
 }
-
-/** The line fades over twice its margin, about half a short chip. */
-private val ChipLineFade = V2Spacing.searchMargin * 2
 
 /**
  * The filter sheet: an opaque panel that closes with a pull down, Back or a tap outside. Online
@@ -353,30 +293,10 @@ private fun FilterChip(label: String, glyph: androidx.compose.ui.graphics.vector
 }
 
 @StringRes
-private fun profileTabLabel(kind: ProfileKind): Int = when (kind) {
+internal fun profileTabLabel(kind: ProfileKind): Int = when (kind) {
     ProfileKind.Personal -> R.string.profile_tab_personal
     ProfileKind.Work -> R.string.profile_tab_work
     ProfileKind.Private -> R.string.profile_tab_private
-}
-
-/** Personal / Work / Private over the app list. */
-@Composable
-internal fun ProfileTabsRow(
-    tabs: List<ProfileTab>,
-    selected: ProfileKind,
-    onSelect: (ProfileKind) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val labels = tabs.map { tab -> stringResource(profileTabLabel(tab.kind)) }
-    V2SegmentedControl(
-        options = labels,
-        selectedIndex = tabs.indexOfFirst { tab -> tab.kind == selected }.coerceAtLeast(0),
-        onSelect = { index -> tabs.getOrNull(index)?.let { tab -> onSelect(tab.kind) } },
-        compact = true,
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = V2Spacing.stackGap),
-    )
 }
 
 /** A locked private space or paused work profile: what it means, and the button that opens it. */
@@ -425,6 +345,8 @@ internal fun SearchGridLine(
     badgeCount: (LauncherResult) -> Int,
     onLaunch: (LauncherResult) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
+    /** Goes around a result's whole cell, such as the edge dial's dimming. */
+    cellModifier: (LauncherResult) -> Modifier = { Modifier },
 ) {
     Row(
         modifier = Modifier
@@ -433,7 +355,7 @@ internal fun SearchGridLine(
         verticalAlignment = Alignment.Top,
     ) {
         results.forEach { result ->
-            Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.weight(1f).then(cellModifier(result)), contentAlignment = Alignment.TopCenter) {
                 SearchGridTile(result, icons, iconStyleKey, badgeCount(result), onLaunch, onShowActions)
             }
         }
@@ -484,42 +406,80 @@ internal fun ResultTile(
 }
 
 @Composable
-private fun SearchGridTile(
+internal fun SearchGridTile(
     result: LauncherResult,
     icons: RowIcons,
     iconStyleKey: Any?,
     badgeCount: Int,
     onLaunch: (LauncherResult) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
+    /** The one Enter opens, on a plate of its own. */
+    lit: Boolean = false,
+    /** For a typed match: what the query matched in the name, drawn heavier; see [TitleMarks]. */
+    titleMarks: State<List<IntRange>>? = null,
 ) {
     val colors = LauncherTheme.colors
-    val fillsCircle = result is AppResult || result is ShortcutResult
-    ResultTile(result = result, onLaunch = onLaunch, onShowActions = onShowActions, contentPadding = GridTilePadding) {
-        V2AppCircle(
-            label = result.title,
-            surface = V2AppCircleSurface.Glass,
-            size = TileCircle,
-            iconSize = if (fillsCircle) TileCircle else V2Spacing.leadingGlyph,
-            compactLabel = true,
-            labelGap = V2Spacing.overviewLabelGap,
-            badge = if (badgeCount > 0) {
-                { IconBadge(count = badgeCount) }
-            } else {
-                null
-            },
-        ) { _ ->
-            if (fillsCircle) {
-                AsyncIcon(
-                    key = Pair(result.id, iconStyleKey),
-                    size = TileCircle,
-                    load = { sizePx -> icons.load(result, sizePx) },
-                    cached = { sizePx -> icons.cached(result, sizePx) },
-                    lastShown = { icons.lastShown(result) },
-                    placeholder = { V2Icon(V2Glyphs.Grid, V2Spacing.leadingGlyph, colors.text) },
-                )
-            } else {
-                ProductionRowIcon(result = result, icons = icons, iconStyleKey = iconStyleKey, badgeCount = 0)
+    val shape = LauncherTheme.shapes.row
+    val spokenProfile = if (titleMarks != null && result.isFromOtherProfile()) stringResource(kindLabel(result)) else null
+    val said = if (lit || spokenProfile != null) {
+        Modifier.semantics {
+            if (lit) selected = true
+            if (spokenProfile != null) stateDescription = spokenProfile
+        }
+    } else {
+        Modifier
+    }
+    ResultTile(result = result, onLaunch = onLaunch, onShowActions = onShowActions, modifier = said) {
+        Column(
+            modifier = (if (lit) Modifier.background(colors.tile2, shape).border(V2Spacing.hairline, colors.glassLine, shape) else Modifier).padding(GridTilePadding),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            TileFace(result, icons, iconStyleKey, badgeCount, showLabel = titleMarks == null)
+            if (titleMarks != null) {
+                val typography = LauncherTheme.typography
+                Box(
+                    modifier = Modifier.padding(top = V2Spacing.overviewLabelGap).width(TileCircle + V2Spacing.stackGap),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    RowText(result.title, typography.smallLabel, if (lit) colors.text else colors.text2, ellipsis = true, currentV2TextLayouts(TileTextLayouts), titleMarks)
+                }
             }
+        }
+    }
+}
+
+private const val TileTextLayouts = 12
+
+/** A tile's circle, with its name under it unless the tile draws its own. */
+@Composable
+private fun TileFace(result: LauncherResult, icons: RowIcons, iconStyleKey: Any?, badgeCount: Int, showLabel: Boolean) {
+    val colors = LauncherTheme.colors
+    val fillsCircle = result is AppResult || result is ShortcutResult
+    V2AppCircle(
+        label = result.title,
+        showLabel = showLabel,
+        surface = V2AppCircleSurface.Glass,
+        size = TileCircle,
+        iconSize = if (fillsCircle) TileCircle else V2Spacing.leadingGlyph,
+        compactLabel = true,
+        labelGap = V2Spacing.overviewLabelGap,
+        badge = if (badgeCount > 0) {
+            { TileCount(count = badgeCount) }
+        } else {
+            null
+        },
+    ) { _ ->
+        if (fillsCircle) {
+            AsyncIcon(
+                key = Pair(result.id, iconStyleKey),
+                size = TileCircle,
+                load = { sizePx -> icons.load(result, sizePx) },
+                cached = { sizePx -> icons.cached(result, sizePx) },
+                lastShown = { icons.lastShown(result) },
+                placeholder = { V2Icon(V2Glyphs.Grid, V2Spacing.leadingGlyph, colors.text) },
+            )
+        } else {
+            ProductionRowIcon(result = result, icons = icons, iconStyleKey = iconStyleKey, badgeCount = 0)
         }
     }
 }

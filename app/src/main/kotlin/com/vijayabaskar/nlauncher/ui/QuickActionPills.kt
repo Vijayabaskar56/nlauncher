@@ -28,17 +28,17 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2FocusRing
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
+import com.vijayabaskar.nlauncher.ui.tags.horizontalFadingEdges
 
 /**
- * What the typed query can do, as a row of pills right above the search field: Call and Message
- * for a number, Set alarm for a time, and so on. It scrolls sideways when the actions overflow.
+ * What the typed query can do, as pills on the line above the search field ([SearchFieldLine]): Call and
+ * Message for a number, Set alarm for a time, and so on. They scroll sideways when they overflow.
  * The action Enter runs, if any, is drawn filled, the way the top result is marked in the list.
  */
 @Composable
@@ -47,10 +47,10 @@ internal fun QuickActionPills(
     enterTarget: LauncherResult?,
     onLaunch: (LauncherResult) -> Unit,
     modifier: Modifier = Modifier,
-    contentPadding: Dp = V2Spacing.searchMargin,
     icons: RowIcons? = null,
 ) {
     val spokenRow = stringResource(R.string.quick_actions_row_description)
+    val scroll = rememberScrollState()
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -58,8 +58,8 @@ internal fun QuickActionPills(
                 isTraversalGroup = true
                 contentDescription = spokenRow
             }
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = contentPadding),
+            .horizontalFadingEdges(scroll, FieldLineFade)
+            .horizontalScroll(scroll),
         horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap),
         verticalAlignment = Alignment.CenterVertically,
     ) {

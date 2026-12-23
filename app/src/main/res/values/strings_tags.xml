@@ -39,7 +39,6 @@
     <string name="tags_manager_unavailable">%1$s · Unavailable</string>
     <string name="tags_manager_unavailable_unnamed">Unavailable</string>
     <string name="tags_manager_favourites_empty">No favourites yet. Long-press anything in search and choose Add to favourites.</string>
-    <string name="tags_chips_manage">Manage tags</string>
 
     <!-- What kind of result a row is, under its name in the tag manager and the hidden list -->
     <string name="result_kind_app">App</string>

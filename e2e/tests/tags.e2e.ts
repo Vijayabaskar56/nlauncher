@@ -1,6 +1,6 @@
 import { test } from '@e2e-dev/mobile';
 import { expect } from 'e2e';
-import { nothingMatches, rowTitle, searchField, startFresh } from './helpers';
+import { browseApp, nothingMatches, rowTitle, searchField, startFresh } from './helpers';
 
 const TAG = 'quillwort';
 
@@ -54,8 +54,8 @@ test('a tag made in the tag manager filters the empty Search screen to its app',
   }
   await expect(searchField(screen)).toBeVisible();
 
-  // The pinned tag's chip sits above the favourites.
+  // The pinned tag is one of the shelf's choices.
   await screen.getByText(TAG).tap();
-  // Files is listed under the tag and again under Apps.
-  await expect(rowTitle(screen, 'Files')).toHaveCount(2);
+  // Files shows on the shelf and again in the list.
+  await expect(browseApp(screen, 'Files')).toHaveCount(2);
 });

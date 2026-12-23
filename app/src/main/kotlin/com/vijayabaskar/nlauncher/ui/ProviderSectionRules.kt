@@ -1,12 +1,26 @@
 package com.vijayabaskar.nlauncher.ui
 
+import com.vijayabaskar.nlauncher.files.isPicture
 import com.vijayabaskar.nlauncher.search.ProviderOutput
 import com.vijayabaskar.nlauncher.search.ProviderState
 import com.vijayabaskar.nlauncher.search.RequiredAccess
+import com.vijayabaskar.nlauncher.search.ResultCaps
 import com.vijayabaskar.nlauncher.search.SearchProviderId
 import com.vijayabaskar.nlauncher.search.UsageHistory
 import com.vijayabaskar.nlauncher.search.extendsQuery
 import com.vijayabaskar.nlauncher.search.search
+
+/** The section [result], found by [id], goes in: its provider's, but pictures have one apart from other files. */
+private fun sectionKindOf(id: SearchProviderId, result: LauncherResult): ResultSectionKind =
+    if (result is FileResult && result.file.kind.isPicture) ResultSectionKind.Photos else sectionKindFor(id)
+
+private fun ResultCaps.of(kind: ResultSectionKind): Int = when (kind) {
+    ResultSectionKind.Contacts -> contacts
+    ResultSectionKind.Events -> events
+    ResultSectionKind.Photos -> photos
+    ResultSectionKind.Files -> files
+    else -> Int.MAX_VALUE
+}
 
 /** The section a provider's results go in. Currency rates feed a conversion, which is an answer. */
 internal fun sectionKindFor(id: SearchProviderId): ResultSectionKind = when (id) {
@@ -30,6 +44,9 @@ internal fun sectionKindFor(id: SearchProviderId): ResultSectionKind = when (id)
  * [query] whatever they were found for. A ranked answer to another query is not: an online one
  * shows only while [query] extends the query it was fetched for, and any held-over ranked answer
  * is marked [ResultSection.heldOver], so it never takes Enter.
+ *
+ * [caps] holds the rows a section shows back to its cap even while the answer in hand was found
+ * for a wider one. A section's total counts every match its provider named, less the hidden rows.
  */
 internal fun providerSections(
     query: String,
@@ -40,49 +57,54 @@ internal fun providerSections(
     nowMs: Long,
     showAccessRow: Boolean = true,
     answeredFor: Map<SearchProviderId, String>? = null,
+    caps: ResultCaps = ResultCaps.Mixed,
 ): List<ResultSection> {
     if (query.isBlank()) return emptyList()
     val byKind = LinkedHashMap<ResultSectionKind, MutableList<LauncherResult>>()
+    val totals = HashMap<ResultSectionKind, Int>()
     val heldOverKinds = HashSet<ResultSectionKind>()
     val missingAccess = LinkedHashSet<RequiredAccess>()
     var accessRowKind: ResultSectionKind? = null
     for ((id, state) in states) {
-        val rows = when (state) {
-            is ProviderState.NeedsAccess -> {
-                missingAccess += state.access
-                if (accessRowKind == null) accessRowKind = sectionKindFor(id)
-                emptyList()
-            }
-            ProviderState.Ready -> {
-                val output = answers[id]
-                val answered = answeredFor?.get(id)
-                val heldOver = output is ProviderOutput.Ranked && answered != null && answered.trim() != query.trim()
-                when {
-                    output == null -> emptyList()
-                    heldOver && id.online && !extendsQuery(query, answered.orEmpty()) -> emptyList()
-                    else -> {
-                        if (heldOver) heldOverKinds += sectionKindFor(id)
-                        output.rows(query, usage, nowMs)
-                    }
-                }
-            }
-            ProviderState.Off, ProviderState.NeedsOnline -> emptyList()
+        if (state is ProviderState.NeedsAccess) {
+            missingAccess += state.access
+            if (accessRowKind == null) accessRowKind = sectionKindFor(id)
         }
-        val shown = rows.filterNot { row -> row.resultKey?.serialized in hiddenKeys }
-        if (shown.isNotEmpty()) byKind.getOrPut(sectionKindFor(id)) { ArrayList() }.addAll(shown)
+        val output = answers[id]
+        if (state != ProviderState.Ready || output == null) continue
+        val answered = answeredFor?.get(id)
+        val heldOver = output !is ProviderOutput.Candidates && answered != null && answered.trim() != query.trim()
+        if (heldOver && id.online && !extendsQuery(query, answered.orEmpty())) continue
+        for (part in output.parts(query, usage, nowMs)) {
+            val kind = sectionKindOf(id, part.items.firstOrNull() ?: continue)
+            if (heldOver) heldOverKinds += kind
+            val shown = part.items.filterNot { row -> row.resultKey?.serialized in hiddenKeys }
+            if (shown.isEmpty()) continue
+            byKind.getOrPut(kind) { ArrayList() }.addAll(shown.take(caps.of(kind)))
+            totals.merge(kind, part.total - (part.items.size - shown.size), Int::plus)
+        }
     }
     val rowKind = accessRowKind
     if (showAccessRow && rowKind != null) byKind.getOrPut(rowKind) { ArrayList() }.add(AccessResult(missingAccess.toList()))
     return byKind.entries
         .sortedBy { (kind, _) -> kind.ordinal }
-        .map { (kind, rows) -> ResultSection(kind, rows.distinctBy(LauncherResult::id), heldOver = kind in heldOverKinds) }
+        .map { (kind, rows) ->
+            ResultSection(kind, rows, heldOver = kind in heldOverKinds, total = totals[kind] ?: rows.size)
+                .keeping(rows.distinctBy(LauncherResult::id))
+        }
 }
 
-private fun ProviderOutput<LauncherResult>.rows(query: String, usage: UsageHistory, nowMs: Long): List<LauncherResult> = when (this) {
-    is ProviderOutput.Ranked -> items
-    is ProviderOutput.Candidates -> search(candidates, query, usage, nowMs).map { match ->
-        (match.item as? ProviderResult)?.highlighted(match.labelHighlights) ?: match.item
-    }
+/** What the provider found, as the lists that each fill one section. */
+private fun ProviderOutput<LauncherResult>.parts(query: String, usage: UsageHistory, nowMs: Long): List<ProviderOutput.Ranked<LauncherResult>> = when (this) {
+    is ProviderOutput.Ranked -> listOf(this)
+    is ProviderOutput.Split -> parts
+    is ProviderOutput.Candidates -> listOf(
+        ProviderOutput.Ranked(
+            search(candidates, query, usage, nowMs).map { match ->
+                (match.item as? ProviderResult)?.highlighted(match.labelHighlights) ?: match.item
+            },
+        ),
+    )
 }
 
 /**
@@ -110,7 +132,7 @@ internal fun mergeProviderSections(base: List<ResultSection>, extra: List<Result
     val baseIds = base.flatMapTo(HashSet()) { section -> section.results.map(LauncherResult::id) }
     val added = extra
         .filterNot { section -> section.kind == ResultSectionKind.Answer && ResultSectionKind.Answer in baseKinds }
-        .map { section -> section.copy(results = section.results.filterNot { row -> row.id in baseIds }) }
+        .map { section -> section.keeping(section.results.filterNot { row -> row.id in baseIds }) }
         .filter { section -> section.results.isNotEmpty() }
     // Stable, so two sections of one kind keep base first.
     return (base + added).sortedBy { section -> section.kind.ordinal }

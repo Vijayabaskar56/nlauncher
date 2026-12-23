@@ -87,17 +87,63 @@ class FileRulesTest {
     fun `android 14 counts access to selected photos as photos and videos`() {
         val selected = { permission: String -> permission == READ_MEDIA_VISUAL_USER_SELECTED }
 
-        assertEquals(setOf(MediaCollection.Images, MediaCollection.Video), permittedCollections(34, selected))
-        assertEquals(emptySet<MediaCollection>(), permittedCollections(33, selected))
+        assertEquals(setOf(MediaCollection.Images, MediaCollection.Video), permittedCollections(34, isGranted = selected))
+        assertEquals(emptySet<MediaCollection>(), permittedCollections(33, isGranted = selected))
     }
 
     @Test
     fun `before android 13 storage access covers media, and before 10 every file`() {
         val storage = { permission: String -> permission == READ_EXTERNAL_STORAGE }
 
-        assertEquals(setOf(MediaCollection.Images, MediaCollection.Video, MediaCollection.Audio), permittedCollections(30, storage))
-        assertEquals(MediaCollection.entries.toSet(), permittedCollections(28, storage))
+        assertEquals(setOf(MediaCollection.Images, MediaCollection.Video, MediaCollection.Audio), permittedCollections(30, isGranted = storage))
+        assertEquals(MediaCollection.entries.toSet(), permittedCollections(28, isGranted = storage))
         assertEquals(emptySet<MediaCollection>(), permittedCollections(28) { false })
+    }
+
+    @Test
+    fun `all-files access reaches every file from android 11, with no other permission`() {
+        assertEquals(MediaCollection.entries.toSet(), permittedCollections(35, hasAllFiles = true) { false })
+        assertEquals(MediaCollection.entries.toSet(), permittedCollections(30, hasAllFiles = true) { false })
+        assertEquals(emptySet<MediaCollection>(), permittedCollections(29, hasAllFiles = true) { false })
+    }
+
+    @Test
+    fun `file access names what search can read on each android version`() {
+        fun access(sdkInt: Int, vararg granted: String, hasAllFiles: Boolean = false) =
+            fileAccessOf(sdkInt, hasAllFiles) { permission -> permission in granted }
+
+        assertEquals(FileAccess.None, access(35))
+        assertEquals(FileAccess.Media, access(33, READ_MEDIA_IMAGES))
+        assertEquals(FileAccess.Media, access(35, READ_MEDIA_AUDIO))
+        assertEquals(FileAccess.Media, access(29, READ_EXTERNAL_STORAGE))
+        assertEquals("before Android 10 storage access covers documents", FileAccess.MediaAndDocuments, access(28, READ_EXTERNAL_STORAGE))
+        assertEquals(FileAccess.MediaAndDocuments, access(35, hasAllFiles = true))
+        assertEquals(FileAccess.MediaAndDocuments, access(35, READ_MEDIA_VISUAL_USER_SELECTED, hasAllFiles = true))
+    }
+
+    @Test
+    fun `only some photos is told from every photo, which grants the picked-photos permission too`() {
+        fun access(sdkInt: Int, vararg granted: String) = fileAccessOf(sdkInt, hasAllFiles = false) { permission -> permission in granted }
+
+        assertEquals(FileAccess.SomePhotos, access(34, READ_MEDIA_VISUAL_USER_SELECTED))
+        assertEquals(FileAccess.SomePhotos, access(35, READ_MEDIA_VISUAL_USER_SELECTED, READ_MEDIA_AUDIO))
+        assertEquals(FileAccess.Media, access(34, READ_MEDIA_VISUAL_USER_SELECTED, READ_MEDIA_IMAGES, READ_MEDIA_VIDEO))
+        assertEquals("Android 13 has no such choice", FileAccess.None, access(33, READ_MEDIA_VISUAL_USER_SELECTED))
+    }
+
+    @Test
+    fun `images and videos are pictures, and nothing else is`() {
+        assertEquals(setOf(FileKind.Image, FileKind.Video), FileKind.entries.filter(FileKind::isPicture).toSet())
+    }
+
+    @Test
+    fun `play times are minutes and seconds, with hours only when there are some`() {
+        assertEquals("0:00", formatPlayTime(0, Locale.UK))
+        assertEquals("0:07", formatPlayTime(7_999, Locale.UK))
+        assertEquals("3:04", formatPlayTime(184_000, Locale.UK))
+        assertEquals("59:59", formatPlayTime(3_599_000, Locale.UK))
+        assertEquals("1:02:05", formatPlayTime(3_725_000, Locale.UK))
+        assertEquals("0:00", formatPlayTime(-1, Locale.UK))
     }
 
     @Test

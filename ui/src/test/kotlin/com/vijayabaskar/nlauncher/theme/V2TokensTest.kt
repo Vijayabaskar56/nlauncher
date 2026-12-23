@@ -45,7 +45,6 @@ class V2TokensTest {
         assertArgb(0x17FFFFFF, c.glass2)
         assertArgb(0x0FFFFFFF, c.glassLine)
         assertArgb(0x73000000, c.scrimGlass)
-        assertArgb(0x73000000, c.searchVeil)
         assertArgb(0x0D000000, c.wallpaperDim)
         assertArgb(0xFF000000, c.kbd)
         assertArgb(0xFF303030, c.key)
@@ -87,7 +86,6 @@ class V2TokensTest {
         assertArgb(0x0F000000, c.glass2)
         assertArgb(0x14000000, c.glassLine)
         assertArgb(0x40FFFFFF, c.scrimGlass)
-        assertArgb(0xE6F1F1F1, c.searchVeil)
         assertArgb(0x0D000000, c.wallpaperDim)
         assertArgb(0xFFE2E2E2, c.kbd)
         assertArgb(0xFFFCFCFC, c.key)
@@ -187,6 +185,12 @@ class V2TokensTest {
         assertEquals(24.dp, V2Spacing.switchThumb)
         // 24 + 4 * 82 + 3 * 12 + 24 = 412.
         assertEquals(412.dp, V2Spacing.homeMargin * 2 + V2Spacing.homeCell * 4 + V2Spacing.gridGap * 3)
+    }
+
+    @Test
+    fun theDialsMarkIsYellowInDarkAndInkInLight() {
+        assertArgb(0xFFFFD60A, colors(isDark = true).dialMark)
+        assertEquals(colors(isDark = false).text, colors(isDark = false).dialMark)
     }
 
     @Test

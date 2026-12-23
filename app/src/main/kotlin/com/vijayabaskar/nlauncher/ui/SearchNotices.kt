@@ -51,6 +51,9 @@ class SearchNotices {
 
     fun failed(@StringRes text: Int, query: String) = show(SearchNotice(text, V2HapticType.Reject), query)
 
+    /** An action that left no other trace worked. */
+    fun done(@StringRes text: Int, query: String) = show(SearchNotice(text, V2HapticType.Drop, isSuccess = true), query)
+
     /** Answers a tap on Add to Home, whichever way it went. */
     fun addedToHome(outcome: AddToHomeOutcome, query: String) = when (outcome) {
         AddToHomeOutcome.Added -> show(SearchNotice(R.string.pin_added, V2HapticType.Drop, isSuccess = true), query)

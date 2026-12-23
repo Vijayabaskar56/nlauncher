@@ -53,8 +53,9 @@ class BrowseLayoutRulesTest {
         val withSuggested = listOf(ResultSection(ResultSectionKind.Suggested, personal.take(3))) + sections
         val entries = browseEntries(withSuggested, gridColumns = 4)
 
-        assertTrue(entries.none { entry -> entry is BrowseEntry.Suggested })
-        assertEquals(personal.take(3), entries.filterIsInstance<BrowseEntry.GridRow>().first { row -> row.kind == ResultSectionKind.Suggested }.results)
+        val chosen = browseEntries(withSuggested, shelf = ShelfChoice.Section(ResultSectionKind.Suggested), gridColumns = 4)
+        assertEquals("favourites come first whatever order the sections do", ResultSectionKind.Favorites, entries.filterIsInstance<BrowseEntry.GridRow>().first().kind)
+        assertEquals(personal.take(3), chosen.filterIsInstance<BrowseEntry.GridRow>().first { row -> row.kind == ResultSectionKind.Suggested }.results)
     }
 
     @Test
@@ -66,21 +67,27 @@ class BrowseLayoutRulesTest {
     }
 
     @Test
-    fun theRailJumpsToTheGridRowHoldingTheApp() {
+    fun inTheGridTheDialGoesToTheLineHoldingALettersFirstApp() {
         val entries = browseEntries(sections, gridColumns = 4)
-        val gridRows = entries.filterIsInstance<BrowseEntry.GridRow>().filter { row -> row.kind == ResultSectionKind.Applications }
+        val lines = entries.filterIsInstance<BrowseEntry.GridRow>().filter { row -> row.kind == ResultSectionKind.Applications }.map(entries::indexOf)
 
-        assertEquals(entries.indexOf(gridRows[0]), applicationsEntryIndex(entries, 3))
-        assertEquals(entries.indexOf(gridRows[1]), applicationsEntryIndex(entries, 4))
-        assertEquals(entries.indexOf(gridRows[2]), applicationsEntryIndex(entries, 8))
-        assertEquals(-1, applicationsEntryIndex(entries, 9))
+        // Camera Clock Files Mail | Maps Phone Slack Teams | Trains
+        assertEquals(
+            listOf('C' to lines[0], 'F' to lines[0], 'M' to lines[0], 'P' to lines[1], 'S' to lines[1], 'T' to lines[1]),
+            dialStops(entries).map { stop -> stop.letter to stop.entry },
+        )
     }
 
     @Test
-    fun theAppsShownAreWhatTheRailIsBuiltFrom() {
-        assertEquals(apps, shownApplications(browseEntries(sections, gridColumns = 4)))
-        assertEquals(apps, shownApplications(browseEntries(sections)))
+    fun onlyTheAppListsTilesAnswerToTheDial() {
+        val lines = browseEntries(sections, gridColumns = 4).filterIsInstance<BrowseEntry.GridRow>()
+
+        assertEquals("the shelf steps back whatever the letter", null, dialLetter(lines.first(), personal[0]))
+        assertEquals('C', dialLetter(lines[1], personal[0]))
     }
+
+    private fun shownApplications(entries: List<BrowseEntry>): List<LauncherResult> =
+        entries.filterIsInstance<BrowseEntry.Row>().filter { row -> row.kind == ResultSectionKind.Applications }.map(BrowseEntry.Row::result)
 
     @Test
     fun oneProfileShowsNoTabs() {
@@ -117,14 +124,31 @@ class BrowseLayoutRulesTest {
     }
 
     @Test
-    fun theTabsLeadTheAppListAndShowOnlyThatProfilesApps() {
+    fun anotherProfileShowsItsNameAndItsAppsButNoPersonalShelf() {
         val tabs = profileTabs(listOf(owner, office), emptySet())
         val entries = browseEntries(sections, profileTabs = tabs, profileTab = ProfileKind.Work)
 
-        val tabsIndex = entries.indexOfFirst { entry -> entry is BrowseEntry.ProfileTabs }
-        assertEquals(BrowseEntry.ProfileTabs(tabs, ProfileKind.Work), entries[tabsIndex])
-        assertTrue("the tabs name the list, so no Applications label", entries.none { entry -> entry is BrowseEntry.Label && entry.kind == ResultSectionKind.Applications })
+        assertEquals(BrowseEntry.Shelf(emptyList(), null, tabs, ProfileKind.Work), entries.first())
+        assertTrue("no favourites", entries.none { entry -> entry is BrowseEntry.GridRow })
         assertEquals(work, shownApplications(entries))
+    }
+
+    @Test
+    fun theOwnersProfileKeepsTheShelfBesideTheProfileButtons() {
+        val tabs = profileTabs(listOf(owner, office), emptySet())
+        val shelf = browseEntries(sections, profileTabs = tabs).first() as BrowseEntry.Shelf
+
+        assertEquals(listOf(ShelfChoice.Section(ResultSectionKind.Favorites)), shelf.choices)
+        assertEquals(tabs, shelf.tabs)
+    }
+
+    @Test
+    fun aProfileButtonGoesThereAndBack() {
+        val tabs = profileTabs(listOf(owner, office, lockedSpace), emptySet())
+
+        assertEquals(ProfileKind.Private, toggledProfile(tabs, ProfileKind.Personal, ProfileKind.Private))
+        assertEquals(ProfileKind.Work, toggledProfile(tabs, ProfileKind.Private, ProfileKind.Work))
+        assertEquals(ProfileKind.Personal, toggledProfile(tabs, ProfileKind.Private, ProfileKind.Private))
     }
 
     @Test

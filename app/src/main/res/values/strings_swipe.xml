@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- One of a contact's several numbers: "Call mobile", and with the number for TalkBack -->
+    <string name="action_on_number">%1$s %2$s</string>
+    <string name="action_on_number_spoken">%1$s, %2$s</string>
+    <!-- A row asking which of a contact's numbers to call or text, as TalkBack announces it: "Call Anna: choose a number" -->
+    <string name="number_choice_title">%1$s %2$s: choose a number</string>
+    <string name="number_choice_close">Don’t choose a number</string>
+    <!-- After a swipe, which leaves no other trace -->
+    <string name="action_favourite_added">Added to favourites</string>
+    <string name="action_favourite_removed">Removed from favourites</string>
+</resources>

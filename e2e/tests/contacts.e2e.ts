@@ -1,7 +1,7 @@
 import { afterEach, test } from '@e2e-dev/mobile';
 import { expect } from 'e2e';
 import { APP_ID } from '../e2e.config';
-import { emulatorShell, openSearch, searchField, startHome } from './helpers';
+import { emulatorShell, openSearch, searchField, startHome, WEB_ROW } from './helpers';
 
 const READ_CONTACTS = 'android.permission.READ_CONTACTS';
 const RAW_CONTACTS = 'content://com.android.contacts/raw_contacts';
@@ -61,7 +61,7 @@ test('a contact shows in Search once contacts access is granted', async ({ app, 
 
   await expect(screen.getByRole('heading', 'Contacts')).toBeVisible({ timeout: 10_000 });
   await expect(screen.getByText(NAME)).toBeVisible();
-  await expect(screen.getByLabel(`Call ${NUMBER}`)).toBeVisible();
+  await expect(screen.getByText(NUMBER)).toBeVisible();
 });
 
 test('without access, one row offers to find contacts, events and files', async ({ app, device, screen }) => {
@@ -91,6 +91,6 @@ test('hiding the access row keeps it hidden', async ({ app, device, screen }) =>
   await expect(screen.getByRole('button', 'Find contacts, events and files')).toHaveCount(0);
 
   await searchField(screen).fill('zzq');
-  await expect(screen.getByText('Web search')).toBeVisible();
+  await expect(screen.getByText(WEB_ROW).first()).toBeVisible();
   await expect(screen.getByRole('button', 'Find contacts, events and files')).toHaveCount(0);
 });

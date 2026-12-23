@@ -16,18 +16,23 @@
 
     <string name="filter_button">Filters</string>
     <string name="filter_button_narrowed">Filters, some kinds off</string>
+    <string name="filter_button_hidden">Filters, hidden items shown</string>
+    <string name="filter_button_narrowed_hidden">Filters, some kinds off, hidden items shown</string>
     <string name="filter_sheet_title">Filters</string>
     <string name="filter_sheet_kinds">Show</string>
     <string name="filter_sheet_hint">Tap a kind to show only that; tap more to add them.</string>
     <string name="filter_sheet_reset">Reset</string>
     <string name="filter_reset">Reset filters</string>
     <string name="filter_sheet_online_off">Turn on online results in Settings → Search</string>
-    <string name="filter_more">More filters</string>
+    <string name="filter_all">All filters</string>
+    <string name="filter_all_narrowed">All filters, some kinds off</string>
 
-    <string name="filter_show_hidden">Show hidden items</string>
-    <string name="filter_hide_hidden">Hide hidden items</string>
+    <!-- The button that swaps the line over the field between actions and filters, read by TalkBack -->
+    <string name="filter_line_show">Show filters</string>
+    <string name="filter_line_show_narrowed">Show filters, some kinds off</string>
+    <string name="filter_line_show_actions">Show actions</string>
+
     <string name="launcher_section_hidden">Hidden</string>
-    <string name="launcher_no_results_filtered">Nothing matches “%1$s” with these filters</string>
     <string name="launcher_nothing_filtered">Nothing to show with these filters</string>
 
     <!-- Grid or list -->

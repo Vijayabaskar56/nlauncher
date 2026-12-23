@@ -2,7 +2,6 @@
 <resources>
     <!-- Command rows: answers worked out from the query, and what it can open on the web -->
     <string name="launcher_section_answer">Answer</string>
-    <string name="launcher_section_web">Web</string>
     <string name="launcher_kind_calculator">Calculator</string>
     <string name="launcher_kind_conversion">Conversion</string>
     <string name="launcher_kind_currency">Currency</string>
@@ -20,6 +19,10 @@
     <string name="launcher_search_web">Search</string>
     <string name="launcher_search_web_for">Search %1$s for %2$s</string>
     <string name="action_copy">Copy</string>
+    <string name="action_share">Share</string>
+    <string name="action_show_in_folder">Show in folder</string>
+    <string name="action_copy_link">Copy link</string>
+    <string name="action_directions">Directions</string>
     <!-- What the Copy button says for a moment after it copied the answer -->
     <string name="action_copied">Copied</string>
     <string name="command_copied">Copied %1$s</string>

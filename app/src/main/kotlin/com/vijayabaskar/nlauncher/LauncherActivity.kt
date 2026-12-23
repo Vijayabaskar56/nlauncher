@@ -97,7 +97,17 @@ import com.vijayabaskar.nlauncher.ui.AppResult
 import com.vijayabaskar.nlauncher.ui.LauncherResult
 import com.vijayabaskar.nlauncher.ui.LauncherScreen
 import com.vijayabaskar.nlauncher.ui.LauncherViewModel
+import com.vijayabaskar.nlauncher.ui.LocalAudioPreview
+import com.vijayabaskar.nlauncher.ui.listsFile
+import com.vijayabaskar.nlauncher.ui.rememberAudioPreview
+import com.vijayabaskar.nlauncher.ui.rememberSharePhotosAsk
+import com.vijayabaskar.nlauncher.ui.LocalResultRowActions
+import com.vijayabaskar.nlauncher.ui.LocalRowFavorites
+import com.vijayabaskar.nlauncher.ui.ResultAction
 import com.vijayabaskar.nlauncher.ui.ResultActionPanel
+import com.vijayabaskar.nlauncher.ui.ResultRowActions
+import com.vijayabaskar.nlauncher.ui.RowFavorites
+import com.vijayabaskar.nlauncher.ui.resultRowActions
 import com.vijayabaskar.nlauncher.ui.RowIcons
 import com.vijayabaskar.nlauncher.ui.rememberSheetKeyboard
 import com.vijayabaskar.nlauncher.system.SystemActions
@@ -976,8 +986,43 @@ private fun Launcher(
             notices.failed(text, viewModel.query)
         }
     }
+    // Asked only while a sound plays, and outside composition, so new sections recompose nothing here.
+    val audioPreview = rememberAudioPreview(
+        isListed = { uri ->
+            viewModel.surface == Surface.Search && viewModel.searchPanel == SearchPanel.Search &&
+                !viewModel.isSettingsOpen && listsFile(shownState.value.sections, uri)
+        },
+        onFailed = { fail(R.string.audio_failed) },
+    )
+    // One instance each for the life of the screen, so no row recomposes for them.
+    val currentSettings = rememberUpdatedState(settings)
+    val rowFavorites = remember {
+        RowFavorites { result -> result.resultKey?.let { key -> currentSettings.value.isFavorite(key.serialized) } == true }
+    }
+    val rowActions = remember(viewModel, searchNotices, allAppsNotices, fail) {
+        resultRowActions(
+            onQuickAction = { quickAction -> viewModel.launch(quickAction) },
+            onSetFavorite = { result, adds ->
+                viewModel.setFavorite(result, adds)
+                val notices = if (viewModel.searchPanel == SearchPanel.AllApps) allAppsNotices else searchNotices
+                notices.done(if (adds) R.string.action_favourite_added else R.string.action_favourite_removed, viewModel.query)
+            },
+            onAppInfo = { app -> if (!viewModel.openAppInfo(app)) fail(R.string.action_app_info_failed) },
+            onOwnAction = { result, action -> viewModel.runOwnAction(result, action) { fail(R.string.system_action_unavailable) } },
+        )
+    }
+    // The same actions from the hold menu, whose sheet has to know when one leaves Search.
+    val menuActions = remember(viewModel, rowActions, sheetKeyboard) {
+        ResultRowActions { result, action, number ->
+            if (viewModel.surface == Surface.Search) {
+                rowActions.run(result, action, number)
+                // Copying stays here, so the keyboard comes back as after any other answer.
+                if (action != ResultAction.CopyLink) sheetKeyboard.onLeavingSearch()
+            }
+        }
+    }
     val sheetAnswer = remember { SheetAnswer() }
-    val launch: (LauncherResult) -> Unit = remember(viewModel, fail) {
+    val launch:(LauncherResult) -> Unit = remember(viewModel, fail) {
         { result ->
             if (!sheetAnswer.isDoubleTap()) viewModel.launch(result, onUnavailable = { fail(R.string.action_app_unavailable) })
         }
@@ -1028,6 +1073,7 @@ private fun Launcher(
                 translationY = back * size.height * 0.12f
             },
     ) {
+        CompositionLocalProvider(LocalResultRowActions provides rowActions, LocalRowFavorites provides rowFavorites) {
         RecomposedAlone {
             when (viewModel.searchPanel) {
                 SearchPanel.Search -> {
@@ -1052,6 +1098,7 @@ private fun Launcher(
                             onReset = viewModel::resetFilters,
                         )
                     }
+                    CompositionLocalProvider(LocalAudioPreview provides audioPreview) {
                     LauncherScreen(
                     query = viewModel.query,
                     sections = shown.sections,
@@ -1072,7 +1119,6 @@ private fun Launcher(
                     opensKeyboard = !viewModel.searchKeyboardHidden && settings.searchOpensKeyboard,
                     keyboardHeld = sheetKeyboard.holdsBack(isSheetOpen = viewModel.actionTarget != null || viewModel.customizingApp != null),
                     tagShelf = tagShelf,
-                    onManageTags = viewModel::openTags,
                     onDismissAccessRow = { viewModel.updateSettings { current -> current.copy(searchAccessRow = false) } },
                     filters = viewModel.searchFilters,
                     filterActions = filterActions,
@@ -1087,7 +1133,9 @@ private fun Launcher(
                     profileTabs = searchProfileTabs,
                     onUnlockProfile = unlockProfile,
                     notices = searchNotices,
+                    onShareMorePhotos = rememberSharePhotosAsk(),
                 )
+                    }
                 }
                 SearchPanel.AllApps -> {
                     val apps by viewModel.apps.collectAsStateWithLifecycle()
@@ -1117,6 +1165,7 @@ private fun Launcher(
                 SearchPanel.Tags -> TagManagerPanel(viewModel, settings, onBack = viewModel::closeSearchPanel)
             }
         }
+        }
     }
 
     viewModel.actionTarget?.let { target ->
@@ -1127,6 +1176,7 @@ private fun Launcher(
         fun leaveFor(open: () -> Boolean) {
             if (viewModel.surface == Surface.Search && open()) sheetKeyboard.onLeavingSearch()
         }
+        CompositionLocalProvider(LocalResultRowActions provides menuActions) {
         ResultActionPanel(
             result = target,
             isFavorite = targetKey != null && settings.isFavorite(targetKey),
@@ -1149,6 +1199,7 @@ private fun Launcher(
             onUninstall = { app -> leaveFor { viewModel.uninstall(app).also { asked -> if (!asked) fail(R.string.action_uninstall_failed) } } },
             onDismiss = viewModel::dismissActions,
         )
+        }
     }
 
     viewModel.customizingApp?.let { app ->

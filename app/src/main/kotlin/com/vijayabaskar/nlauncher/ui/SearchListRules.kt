@@ -45,9 +45,26 @@ fun sectionsAnswerQuery(query: String, sections: List<ResultSection>, builtFor: 
 /** What the Search list shows and the query it was built for, emitted together so they never disagree. */
 data class QuerySections(val query: String, val sections: List<ResultSection>)
 
+/** What the shelf over the app list can show: a section of the browse view, or a pinned tag. */
+sealed interface ShelfChoice {
+    /** Keeps the choice across a restart of the screen. */
+    val token: String
+
+    data class Section(val kind: ResultSectionKind) : ShelfChoice {
+        override val token: String get() = "section:$kind"
+    }
+
+    data class Tag(val name: String) : ShelfChoice {
+        override val token: String get() = "tag:$name"
+    }
+}
+
+/** Where a row sits in its card, which says which of its corners are round. */
+enum class CardPlace { Only, First, Middle, Last }
+
 /**
- * One line of the browse view, top down: the tag chips, a section's label, one of its rows, the row
- * of suggested app icons, or what the chosen tag holds.
+ * One line of the browse view, top down: the shelf's choices, a line of its icons, a label, or a
+ * row of a card.
  */
 sealed interface BrowseEntry {
     /** Stable while the line stays in the list. */
@@ -55,15 +72,29 @@ sealed interface BrowseEntry {
 
     data class Label(val kind: ResultSectionKind, override val key: Any = "label:$kind") : BrowseEntry
 
-    data class Row(val kind: ResultSectionKind, val result: LauncherResult, override val key: Any = "$kind-${result.id}") : BrowseEntry
-
-    data class Suggested(val apps: List<AppResult>) : BrowseEntry {
-        override val key: Any get() = "suggested"
+    /** The letter over the card of apps filed under it. */
+    data class LetterLabel(val letter: Char) : BrowseEntry {
+        override val key: Any get() = "letter:$letter"
     }
 
-    /** Favourites and the pinned tags as chips, one scrolling line. */
-    data object TagChips : BrowseEntry {
-        override val key: Any get() = "tag-chips"
+    data class Row(
+        val kind: ResultSectionKind,
+        val result: LauncherResult,
+        override val key: Any = "$kind-${result.id}",
+        val place: CardPlace = CardPlace.Only,
+    ) : BrowseEntry
+
+    /**
+     * What the icons under it are, with the other [choices], and a button for each profile besides
+     * the owner's own. In another profile ([profile]) there are no choices, only its name.
+     */
+    data class Shelf(
+        val choices: List<ShelfChoice>,
+        val chosen: ShelfChoice?,
+        val tabs: List<ProfileTab> = emptyList(),
+        val profile: ProfileKind? = null,
+    ) : BrowseEntry {
+        override val key: Any get() = "shelf"
     }
 
     /** The chosen tag holds nothing the list can show. */
@@ -71,15 +102,8 @@ sealed interface BrowseEntry {
         override val key: Any get() = "empty:tag:$tag"
     }
 
-    data class TagRow(val result: LauncherResult, override val key: Any = "Tag-${result.id}") : BrowseEntry
-
-    /** One line of icon tiles in the grid layout: up to the column count of [kind]'s rows. */
+    /** One line of icon tiles: the shelf's, or in the grid layout up to the column count of [kind]'s rows. */
     data class GridRow(val kind: ResultSectionKind, val results: List<LauncherResult>, override val key: Any) : BrowseEntry
-
-    /** Personal / Work / Private over the app list, in place of its label. */
-    data class ProfileTabs(val tabs: List<ProfileTab>, val selected: ProfileKind) : BrowseEntry {
-        override val key: Any get() = "profile-tabs"
-    }
 
     /** The chosen profile is locked (a private space) or paused (work), with a button to open it. */
     data class ProfileLocked(val kind: ProfileKind) : BrowseEntry {
@@ -108,155 +132,179 @@ fun profileTabs(profiles: List<LauncherProfile>?, hiddenFromSearch: Set<String>)
 fun selectedProfileTab(tabs: List<ProfileTab>, chosen: ProfileKind?): ProfileKind? =
     tabs.firstOrNull { tab -> tab.kind == chosen }?.kind ?: tabs.firstOrNull()?.kind
 
+/** The profile to show after a tap on [tapped]'s button: that one, or back to the first from it. */
+fun toggledProfile(tabs: List<ProfileTab>, shown: ProfileKind?, tapped: ProfileKind): ProfileKind? =
+    if (shown == tapped) tabs.firstOrNull()?.kind else tapped
+
+/** How many icons a line of the shelf holds while the apps below are a list. */
+const val SHELF_COLUMNS = 5
+
+private val ShelfKinds = listOf(ResultSectionKind.Favorites, ResultSectionKind.Recent, ResultSectionKind.Suggested)
+
+/** What the shelf can show of [sections] and [tags]: only what has something in it, and every pinned tag. */
+fun shelfChoices(sections: List<ResultSection>, tags: List<String>): List<ShelfChoice> =
+    ShelfKinds.filter { kind -> sections.shelfResults(kind).isNotEmpty() }.map(ShelfChoice::Section) + tags.map(ShelfChoice::Tag)
+
+/** The one of [choices] to show: the one with [token] while it is still there, else the first. */
+fun shownShelf(choices: List<ShelfChoice>, token: String?): ShelfChoice? =
+    choices.firstOrNull { choice -> choice.token == token } ?: choices.firstOrNull()
+
+private fun List<ResultSection>.shelfResults(kind: ResultSectionKind): List<LauncherResult> {
+    val results = filter { section -> section.kind == kind }.flatMap(ResultSection::results)
+    return if (kind == ResultSectionKind.Suggested) results.filterIsInstance<AppResult>() else results
+}
+
 /**
- * The browse view's lines, top down, in the order the sections come: each non-empty section's
- * label, then its rows. Suggestions are one row of app icons, drawn only when it holds an app.
- * While a tag is pinned ([tags]), its chips lead and the selected one names what is right under it,
- * so neither the favourites there nor a tag's items get a label; a chosen tag ([shownTag], one of [tags])
- * shows [tagged] in place of the favourites. Keys are made unique by [UniqueKeys].
+ * [results] as runs that share a letter, or null when a letter comes up twice, as in a list ordered by
+ * use: headings over such a list would name nothing.
+ */
+private fun letterRuns(results: List<LauncherResult>): List<Pair<Char, List<LauncherResult>>>? {
+    val runs = ArrayList<Pair<Char, MutableList<LauncherResult>>>()
+    for (result in results) {
+        val letter = alphabetRailLetter(result.title).first()
+        if (runs.lastOrNull()?.first == letter) runs.last().second.add(result) else runs.add(letter to mutableListOf(result))
+    }
+    return runs.takeIf { runs.distinctBy { (letter, _) -> letter }.size == runs.size }
+}
+
+/**
+ * The browse view's lines, top down: the shelf (one of favourites, recents, suggestions or a pinned tag,
+ * as icons), hidden items while they show, then every app, as a card for each letter.
+ *
+ * The shelf leads with the first of its choices until [shelf] names another that is still there. While a
+ * profile other than the owner's is chosen it only names that profile, so nobody's personal favourites
+ * sit over their work or private apps. Keys are made unique by [UniqueKeys].
  */
 fun browseEntries(
     sections: List<ResultSection>,
     tags: List<String> = emptyList(),
-    shownTag: String? = null,
+    shelf: ShelfChoice? = null,
+    /** What the chosen tag holds. */
     tagged: List<LauncherResult> = emptyList(),
     /** Draws rows as icon tiles, this many to a line; null draws the list. */
     gridColumns: Int? = null,
-    /** Tabs over the app list; see [profileTabs]. Empty draws every profile's apps under one label. */
+    /** The profiles to choose from; see [profileTabs]. Empty draws every profile's apps together. */
     profileTabs: List<ProfileTab> = emptyList(),
-    /** The chosen tab, as [selectedProfileTab] picks it. */
+    /** The chosen profile, as [selectedProfileTab] picks it. */
     profileTab: ProfileKind? = null,
 ): List<BrowseEntry> {
     val entries = ArrayList<BrowseEntry>()
     val keys = UniqueKeys()
-    val chosenTag = shownTag?.takeIf { tag -> tag in tags }
-    val chosenProfile = selectedProfileTab(profileTabs, profileTab)
+    val hasApplications = sections.any { section -> section.kind == ResultSectionKind.Applications }
+    val profile = selectedProfileTab(profileTabs, profileTab).takeIf { hasApplications }
+    val isOwn = profile == null || profile == ProfileKind.Personal
 
-    fun addRows(kind: ResultSectionKind, results: List<LauncherResult>) {
-        if (gridColumns == null) {
-            for (result in results) entries.add(BrowseEntry.Row(kind, result, keys.of("$kind-${result.id}")))
-            return
-        }
-        for (line in results.chunked(gridColumns.coerceAtLeast(1))) {
+    fun addTiles(kind: ResultSectionKind, results: List<LauncherResult>, columns: Int) {
+        for (line in results.chunked(columns.coerceAtLeast(1))) {
             entries.add(BrowseEntry.GridRow(kind, line, keys.of("grid:$kind-${line.first().id}")))
         }
     }
 
-    if (tags.isNotEmpty()) entries.add(BrowseEntry.TagChips)
-    if (chosenTag != null) {
-        if (tagged.isEmpty()) entries.add(BrowseEntry.TagEmpty(chosenTag))
-        if (gridColumns == null) {
-            for (result in tagged) entries.add(BrowseEntry.TagRow(result, keys.of("Tag-${result.id}")))
-        } else {
-            addRows(ResultSectionKind.Favorites, tagged)
+    fun addCard(kind: ResultSectionKind, results: List<LauncherResult>) {
+        results.forEachIndexed { index, result ->
+            val place = when {
+                results.size == 1 -> CardPlace.Only
+                index == 0 -> CardPlace.First
+                index == results.lastIndex -> CardPlace.Last
+                else -> CardPlace.Middle
+            }
+            entries.add(BrowseEntry.Row(kind, result, keys.of("$kind-${result.id}"), place))
         }
     }
+
+    fun addSection(kind: ResultSectionKind, results: List<LauncherResult>) {
+        entries.add(BrowseEntry.Label(kind, keys.of("label:$kind")))
+        if (gridColumns != null) addTiles(kind, results, gridColumns) else addCard(kind, results)
+    }
+
+    val choices = if (isOwn) shelfChoices(sections, tags) else emptyList()
+    val chosen = choices.firstOrNull { choice -> choice == shelf } ?: choices.firstOrNull()
+    if (choices.isNotEmpty() || profile != null) {
+        entries.add(BrowseEntry.Shelf(choices, chosen, if (profile != null) profileTabs else emptyList(), profile))
+    }
+    when (chosen) {
+        is ShelfChoice.Section -> addTiles(chosen.kind, sections.shelfResults(chosen.kind), gridColumns ?: SHELF_COLUMNS)
+        is ShelfChoice.Tag ->
+            if (tagged.isEmpty()) entries.add(BrowseEntry.TagEmpty(chosen.name))
+            else addTiles(ResultSectionKind.Favorites, tagged, gridColumns ?: SHELF_COLUMNS)
+        null -> Unit
+    }
     for (section in sections) {
-        if (section.kind !in BrowseKinds) continue
-        if (section.kind == ResultSectionKind.Favorites && chosenTag != null) continue
-        if (section.kind == ResultSectionKind.Suggested) {
-            val apps = section.results.filterIsInstance<AppResult>()
-            if (apps.isEmpty()) continue
-            entries.add(BrowseEntry.Label(section.kind, keys.of("label:${section.kind}")))
-            // In the grid the suggestions are tiles on its columns, so they line up with the lines below.
-            if (gridColumns == null) entries.add(BrowseEntry.Suggested(apps)) else addRows(section.kind, apps)
-            continue
+        if (section.kind == ResultSectionKind.Hidden && section.results.isNotEmpty()) addSection(section.kind, section.results)
+        if (section.kind != ResultSectionKind.Applications) continue
+        if (profile != null && profileTabs.first { tab -> tab.kind == profile }.locked) entries.add(BrowseEntry.ProfileLocked(profile))
+        val apps = if (profile == null) section.results else section.results.filter { result -> (result as? AppResult)?.app?.profile == profile }
+        if (apps.isEmpty()) continue
+        val runs = if (gridColumns == null) letterRuns(apps) else null
+        when {
+            runs != null -> for ((letter, results) in runs) {
+                entries.add(BrowseEntry.LetterLabel(letter))
+                addCard(section.kind, results)
+            }
+            isOwn -> addSection(section.kind, apps)
+            // The shelf already names this profile's apps.
+            gridColumns != null -> addTiles(section.kind, apps, gridColumns)
+            else -> addCard(section.kind, apps)
         }
-        if (section.kind == ResultSectionKind.Applications && chosenProfile != null) {
-            entries.add(BrowseEntry.ProfileTabs(profileTabs, chosenProfile))
-            if (profileTabs.first { tab -> tab.kind == chosenProfile }.locked) entries.add(BrowseEntry.ProfileLocked(chosenProfile))
-            addRows(section.kind, section.results.filter { result -> (result as? AppResult)?.app?.profile == chosenProfile })
-            continue
-        }
-        if (section.results.isEmpty()) continue
-        // The selected chip names them while it is right above; under the hidden items they would
-        // read as hidden too.
-        val namedByChip = section.kind == ResultSectionKind.Favorites && entries.lastOrNull() == BrowseEntry.TagChips
-        if (!namedByChip) entries.add(BrowseEntry.Label(section.kind, keys.of("label:${section.kind}")))
-        addRows(section.kind, section.results)
     }
     return entries
 }
 
-/** The Applications rows [entries] draw, in order, single or in grid lines; the rail is built from them. */
-fun shownApplications(entries: List<BrowseEntry>): List<LauncherResult> = entries.flatMap { entry ->
-    when {
-        entry is BrowseEntry.Row && entry.kind == ResultSectionKind.Applications -> listOf(entry.result)
-        entry is BrowseEntry.GridRow && entry.kind == ResultSectionKind.Applications -> entry.results
-        else -> emptyList()
+/** One letter on the edge dial and the line it brings to the top: its label, or the line with its first app. */
+data class DialStop(val letter: Char, val entry: Int)
+
+/**
+ * The edge dial's letters for [entries], in the order the list has them, so a finger moving down the
+ * dial always moves down the list. Empty with fewer than two letters, and for a list ordered by use,
+ * where a letter names no one place.
+ */
+fun dialStops(entries: List<BrowseEntry>): List<DialStop> {
+    val entryByLetter = LinkedHashMap<Char, Int>()
+    val titles = ArrayList<String>()
+    entries.forEachIndexed { index, entry ->
+        if (entry is BrowseEntry.LetterLabel) entryByLetter.putIfAbsent(entry.letter, index)
+        val results = when (entry) {
+            is BrowseEntry.Row -> listOf(entry.result)
+            is BrowseEntry.GridRow -> entry.results
+            else -> emptyList()
+        }
+        for (result in results) {
+            val letter = dialLetter(entry, result) ?: continue
+            entryByLetter.putIfAbsent(letter, index)
+            titles.add(result.title)
+        }
     }
+    if (entryByLetter.size < 2 || !titles.isAlphabetical()) return emptyList()
+    return entryByLetter.map { (letter, entry) -> DialStop(letter, entry) }
+}
+
+/** The letter the edge dial finds [result] under in [entry]: only the app list has one, not the shelf or hidden items. */
+fun dialLetter(entry: BrowseEntry, result: LauncherResult): Char? {
+    val kind = when (entry) {
+        is BrowseEntry.Row -> entry.kind
+        is BrowseEntry.GridRow -> entry.kind
+        else -> null
+    }
+    return if (kind == ResultSectionKind.Applications) alphabetRailLetter(result.title).first() else null
+}
+
+/** Whether these run A to Z or Z to A, by the comparison [orderApplications] sorts with. */
+private fun List<String>.isAlphabetical(): Boolean {
+    val steps = zipWithNext { a, b -> String.CASE_INSENSITIVE_ORDER.compare(a, b) }
+    return steps.all { step -> step <= 0 } || steps.all { step -> step >= 0 }
 }
 
 /**
  * Hands out list keys: a key asked for again gets a count added, since a lazy list must never see
  * two equal keys (a result shown twice, or two sections of one kind).
  */
-private class UniqueKeys {
+internal class UniqueKeys {
     private val seen = HashMap<String, Int>()
 
     fun of(base: String): String {
         val repeat = seen.merge(base, 1, Int::plus) ?: 1
         return if (repeat == 1) base else "$base#$repeat"
     }
-}
-
-/**
- * Where the [rowIndex]th app of [shownApplications] sits in [entries]: its row, or the grid line
- * holding it. -1 when there is none.
- */
-fun applicationsEntryIndex(entries: List<BrowseEntry>, rowIndex: Int): Int {
-    var seen = 0
-    entries.forEachIndexed { index, entry ->
-        val count = when {
-            entry is BrowseEntry.Row && entry.kind == ResultSectionKind.Applications -> 1
-            entry is BrowseEntry.GridRow && entry.kind == ResultSectionKind.Applications -> entry.results.size
-            else -> 0
-        }
-        if (rowIndex < seen + count) return index
-        seen += count
-    }
-    return -1
-}
-
-/** One line of the typed list, bottom up: a row, the label above a section's rows, or a gap above an answer or the access row. */
-sealed interface TypedEntry {
-    /** Stable while the line stays in the list, so a re-rank moves rows instead of rebuilding them. */
-    val key: Any
-
-    data class Row(val result: LauncherResult, override val key: Any) : TypedEntry
-
-    data class Label(val section: ResultSection, override val key: Any = "label:${section.kind}") : TypedEntry
-
-    data class Gap(override val key: Any) : TypedEntry
-}
-
-/**
- * The typed list's lines from the field upward: each section's rows, best first, then its label.
- * An answer, and a section that only asks for access, have a gap above them instead of a label,
- * and only when something else shows: the access row speaks for several sources, so no one
- * section's label goes over it. Quick actions are drawn as pills by the field, not as rows. A
- * row's key is its result id, made unique by [UniqueKeys].
- */
-fun typedEntries(sections: List<ResultSection>): List<TypedEntry> {
-    val drawn = sections.filter { section ->
-        section.results.isNotEmpty() && section.kind !in BrowseKinds && section.kind != ResultSectionKind.QuickActions
-    }
-    val keys = UniqueKeys()
-    val entries = ArrayList<TypedEntry>()
-    for (section in drawn) {
-        // Answers read top down, like a card; every other section is best first from the field.
-        val bottomUp = if (section.kind == ResultSectionKind.Answer) section.results.asReversed() else section.results
-        for (result in bottomUp) {
-            entries.add(TypedEntry.Row(result, keys.of("row:${result.id}")))
-        }
-        val onlyAsksForAccess = section.results.all { result -> result is AccessResult }
-        if (section.kind != ResultSectionKind.Answer && !onlyAsksForAccess) {
-            entries.add(TypedEntry.Label(section, keys.of("label:${section.kind}")))
-        } else if (drawn.size > 1) {
-            entries.add(TypedEntry.Gap(keys.of("gap:${section.kind}")))
-        }
-    }
-    return entries
 }
 
 /**

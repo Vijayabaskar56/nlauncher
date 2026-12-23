@@ -46,11 +46,32 @@ internal fun ProductionAccessRow(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val dismiss = stringResource(R.string.access_row_dismiss)
+    AccessPlate(title = accessRowTitle(result.accesses), onAllow = onAllow, modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .size(V2Spacing.touchTarget)
+                .v2PressScale()
+                .clickable(interactionSource = null, indication = V2FocusRing, role = Role.Button, onClick = onDismiss)
+                .semantics { contentDescription = dismiss },
+            contentAlignment = Alignment.Center,
+        ) {
+            V2Icon(V2Glyphs.Close, V2Spacing.iconSmall, LauncherTheme.colors.text2)
+        }
+    }
+}
+
+/** One line that asks: [title] and an Allow pill, both one button, then [end]. */
+@Composable
+internal fun AccessPlate(
+    title: String,
+    onAllow: () -> Unit,
+    modifier: Modifier = Modifier,
+    end: @Composable () -> Unit,
+) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
-    val title = accessRowTitle(result.accesses)
     val allow = stringResource(R.string.access_allow)
-    val dismiss = stringResource(R.string.access_row_dismiss)
     val shape = LauncherTheme.shapes.row
     Row(
         modifier = modifier
@@ -91,16 +112,7 @@ internal fun ProductionAccessRow(
             // Drawn for the eye; the row is the button and clears its children, so the pill adds no second TalkBack stop.
             V2ActionButton(label = allow, onClick = onAllow, compact = true)
         }
-        Box(
-            modifier = Modifier
-                .size(V2Spacing.touchTarget)
-                .v2PressScale()
-                .clickable(interactionSource = null, indication = V2FocusRing, role = Role.Button, onClick = onDismiss)
-                .semantics { contentDescription = dismiss },
-            contentAlignment = Alignment.Center,
-        ) {
-            V2Icon(V2Glyphs.Close, V2Spacing.iconSmall, colors.text2)
-        }
+        end()
     }
 }
 
