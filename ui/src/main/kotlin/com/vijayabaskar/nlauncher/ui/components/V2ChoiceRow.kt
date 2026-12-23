@@ -77,7 +77,7 @@ private fun ChoiceCheck(fraction: State<Float>) {
         Modifier.graphicsLayer {
             val shown = fraction.value
             alpha = shown
-            val scale = V2Motion.glyphSwapScale + (1f - V2Motion.glyphSwapScale) * shown
+            val scale = V2Motion.startScale + (1f - V2Motion.startScale) * shown
             scaleX = scale
             scaleY = scale
         },

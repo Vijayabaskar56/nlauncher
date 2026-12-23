@@ -3,7 +3,6 @@ package com.vijayabaskar.nlauncher.ui.components
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -292,7 +291,7 @@ internal const val SectionMetaDetailTag = "section_meta_detail"
 
 /**
  * The page indicator dots: the active page is a 16 x 6 pill, the others 6 x 6 dots. The active
- * pill's width and colour spring in the measure and draw phases, so a page change never
+ * pill's width and colour change in the measure and draw phases, so a page change never
  * recomposes per frame. Screen readers get the current page as one phrase.
  */
 @Composable
@@ -338,10 +337,7 @@ private fun V2PageDot(
         if (disabled) {
             progress.snapTo(target)
         } else {
-            progress.animateTo(
-                targetValue = target,
-                animationSpec = tween(V2Motion.indicatorMs, easing = V2Motion.smallStateEasing),
-            )
+            progress.animateTo(target, V2Motion.fast())
         }
     }
     Box(
@@ -366,7 +362,7 @@ private fun V2PageDot(
 /**
  * [rememberV2StateFraction] for a state most controls never change (enabled, or an app circle's
  * selection): it costs one object until the first change, so a grid of circles or an answer card
- * drawn while typing pays for no animation. Same duration, easing and rules.
+ * drawn while typing pays for no animation. Same motion and rules.
  */
 @Stable
 internal class V2RareFraction(private val initial: Boolean) {
@@ -395,7 +391,7 @@ internal class V2RareFraction(private val initial: Boolean) {
             if (animationsDisabled) {
                 fraction.snapTo(target)
             } else {
-                fraction.animateTo(target, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
+                fraction.animateTo(target, V2Motion.fast())
             }
         }
     }
@@ -545,7 +541,7 @@ class V2DotSliderState(initialValue: Float) {
         animate(
             initialValue = shownValue.floatValue,
             targetValue = value,
-            animationSpec = tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing),
+            animationSpec = V2Motion.fast(),
         ) { next, _ ->
             // A finger may take over before the drag's own recomposition cancels this.
             if (!isDragging) shownValue.floatValue = next
@@ -555,8 +551,8 @@ class V2DotSliderState(initialValue: Float) {
     internal suspend fun swell(animationsDisabled: Boolean) {
         when {
             animationsDisabled -> heldProgress.snapTo(0f)
-            isDragging -> heldProgress.animateTo(1f, tween(V2Motion.pressDurationMs, easing = V2Motion.pressEasing))
-            else -> heldProgress.animateTo(0f, V2Motion.pressReleaseSpring)
+            isDragging -> heldProgress.animateTo(1f, V2Motion.fast())
+            else -> heldProgress.animateTo(0f, V2Motion.settle())
         }
     }
 }
@@ -752,10 +748,7 @@ class V2SwitchState(initialChecked: Boolean) {
         if (disabled) {
             progress.snapTo(target)
         } else {
-            progress.animateTo(
-                targetValue = target,
-                animationSpec = V2Motion.smallStateSpring,
-            )
+            progress.animateTo(target, V2Motion.settle())
         }
     }
 }

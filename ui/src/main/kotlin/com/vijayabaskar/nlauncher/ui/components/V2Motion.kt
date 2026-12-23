@@ -7,15 +7,11 @@ import android.os.Looper
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.TargetBasedAnimation
-import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
@@ -23,7 +19,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isUnspecified
@@ -42,7 +37,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -125,19 +119,19 @@ internal fun animationsDisabledNow(context: Context): Boolean = SharedAnimations
 // ---------------------------------------------------------------------------------------------
 
 /**
- * How a whole surface (Settings, its pages, Search's panels) comes in and goes out: the no-bounce
- * springs Search itself opens and closes on, so a transition interrupted part way carries on from
- * where it is. With reduced motion everything snaps.
+ * How a whole surface (Settings, its pages) comes in and goes out: on [V2Motion.settle], as Search
+ * does, so a transition interrupted part way carries on from where it is. With reduced motion
+ * everything snaps.
  */
 object V2SurfaceSpecs {
     fun enter(animationsDisabled: Boolean): FiniteAnimationSpec<Float> =
-        if (animationsDisabled) snap() else V2Motion.backdropSpring
+        if (animationsDisabled) snap() else V2Motion.settle()
 
     fun exit(animationsDisabled: Boolean): FiniteAnimationSpec<Float> =
-        if (animationsDisabled) snap() else V2Motion.sheetExitSpring
+        if (animationsDisabled) snap() else V2Motion.settle()
 
     fun slide(animationsDisabled: Boolean): FiniteAnimationSpec<IntOffset> =
-        if (animationsDisabled) snap() else V2Motion.contentSlideSpring
+        if (animationsDisabled) snap() else V2Motion.settleOffset
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -145,20 +139,16 @@ object V2SurfaceSpecs {
 // ---------------------------------------------------------------------------------------------
 
 /**
- * How far a small state (selected, focused, enabled, in error) has turned on: 0f off, 1f on, over
- * [V2Motion.smallStateDurationMs] with [V2Motion.smallStateEasing]. It starts at [on] without
- * animating, a change part way carries on from where it is, and it snaps with animations disabled.
+ * How far a small state (selected, focused, enabled, in error) has turned on: 0f off, 1f on, on
+ * [V2Motion.fast]. It starts at [on] without animating, a change part way carries on from where it
+ * is, and it snaps with animations disabled.
  * Keep the [State] and read its value only in a draw or layout lambda, so a change never
  * recomposes per frame.
  */
 @Composable
 fun rememberV2StateFraction(on: Boolean): State<Float> = animateFloatAsState(
     targetValue = if (on) 1f else 0f,
-    animationSpec = if (rememberAnimationsDisabled()) {
-        snap()
-    } else {
-        tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing)
-    },
+    animationSpec = if (rememberAnimationsDisabled()) snap() else V2Motion.fast(),
     label = "v2StateFraction",
 )
 
@@ -197,10 +187,7 @@ class V2PressState internal constructor() {
             progress.snapTo(1f)
             return
         }
-        progress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = V2Motion.pressDurationMs, easing = V2Motion.pressEasing),
-        )
+        progress.animateTo(1f, V2Motion.fast())
     }
 
     suspend fun release(animationsDisabled: Boolean = false) {
@@ -208,10 +195,7 @@ class V2PressState internal constructor() {
             progress.snapTo(0f)
             return
         }
-        progress.animateTo(
-            targetValue = 0f,
-            animationSpec = V2Motion.pressReleaseSpring,
-        )
+        progress.animateTo(0f, V2Motion.settle())
     }
 }
 
@@ -220,9 +204,8 @@ fun rememberV2PressState(): V2PressState = remember { V2PressState() }
 
 /**
  * Press feedback for a thing that stands alone (a button, chip, tile or card): on touch down it
- * shrinks by [V2Motion.pressTravel] and fades to [V2Motion.pressAlpha] over
- * [V2Motion.pressDurationMs] with [V2Motion.pressEasing]; on touch up, cancel or the start of a
- * scroll it springs back with [V2Motion.pressReleaseSpring]. Only transform and opacity change,
+ * shrinks by [V2Motion.pressTravel] and fades to [V2Motion.pressAlpha] on [V2Motion.fast]; on
+ * touch up, cancel or the start of a scroll it [V2Motion.settle]s back. Only transform and opacity change,
  * evaluated in the draw phase via graphicsLayer, so pointer moves and animation frames never
  * recompose. Does not consume pointer events, so it composes with `clickable`/gesture handlers.
  *
@@ -328,17 +311,7 @@ class V2LiftState internal constructor(initialLifted: Boolean = false) {
             progress.snapTo(if (lifted) 1f else 0f)
             return
         }
-        if (lifted) {
-            progress.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(durationMillis = V2Motion.dragLiftMs, easing = V2Motion.dragLiftEasing),
-            )
-        } else {
-            progress.animateTo(
-                targetValue = 0f,
-                animationSpec = V2Motion.dragSettleSpring,
-            )
-        }
+        if (lifted) progress.animateTo(1f, V2Motion.fast()) else progress.animateTo(0f, V2Motion.settle())
     }
 }
 
@@ -348,9 +321,8 @@ fun rememberV2LiftState(initialLifted: Boolean = false): V2LiftState =
 
 /**
  * Lift feedback for a held item: scales to [V2Motion.dragLiftScaleFor] its size and raises a
- * [V2Motion.dragLiftElevation] shadow/elevation, animated over [V2Motion.dragLiftMs] with
- * [V2Motion.dragLiftEasing] and settled with [V2Motion.dragSettleSpring]. Everything is written
- * in the graphicsLayer draw lambda (no layout, no per-frame recomposition).
+ * [V2Motion.dragLiftElevation] shadow/elevation on [V2Motion.fast], and [V2Motion.settle]s back.
+ * Everything is written in the graphicsLayer draw lambda (no layout, no per-frame recomposition).
  */
 @Composable
 fun Modifier.v2Lift(
@@ -377,87 +349,6 @@ fun Modifier.v2Lift(
     shadowElevation = elevation.toPx() * fraction
     this.shape = shape
     clip = false
-}
-
-private const val NanosPerMilli = 1_000_000L
-
-// ---------------------------------------------------------------------------------------------
-// Staggered list appearance
-// ---------------------------------------------------------------------------------------------
-
-/**
- * State for [v2ListEnter]. The animation advances only in the graphics layer; progress is never
- * read during composition. [enter] uses the capped stagger delay from
- * [V2Motion.listStaggerDelayMs] and is safe to retarget if the index changes mid-flight.
- * [onSettled] runs when an entrance has played to its end.
- */
-@Stable
-class V2ListEnterState internal constructor(
-    initialProgress: Float = 0f,
-    private val onSettled: () -> Unit = {},
-) {
-    private val progress = Animatable(initialProgress)
-
-    /** 0f fully hidden, 1f in place; read only inside a graphics layer or draw lambda. */
-    val fraction: Float get() = progress.value
-
-    internal suspend fun enter(index: Int) {
-        // Already in place: a row scrolled back in must not wait out its stagger frame by frame.
-        if (progress.value == 1f) return
-        // A spring has no delay, so the stagger is laid on the same frame-clock timeline a
-        // delayed tween uses: the clock starts on the first frame and the spring runs after it.
-        val delayNanos = V2Motion.listStaggerDelayMs(index) * NanosPerMilli
-        val rise = TargetBasedAnimation(
-            animationSpec = V2Motion.listEnterSpring,
-            typeConverter = Float.VectorConverter,
-            initialValue = progress.value,
-            targetValue = 1f,
-        )
-        val startNanos = withFrameNanos { frameNanos -> frameNanos }
-        while (true) {
-            val playNanos = withFrameNanos { frameNanos -> frameNanos } - startNanos - delayNanos
-            if (playNanos < 0L) continue
-            if (rise.isFinishedFromNanos(playNanos)) {
-                progress.snapTo(1f)
-                onSettled()
-                return
-            }
-            progress.snapTo(rise.getValueFromNanos(playNanos))
-        }
-    }
-
-    internal suspend fun snapVisible() {
-        progress.snapTo(1f)
-    }
-}
-
-/**
- * Enter transition for list rows/cards: fade from 0 to 1 and rise [V2Motion.listEnterOffset] on
- * [V2Motion.listEnterSpring], staggered by [V2Motion.listStaggerDelayMs] (capped so long lists
- * never wait). The delay runs on the composition's frame clock and can be stepped by tests. When
- * [enabled] is false or [rememberAnimationsDisabled] is true the item is drawn in its final
- * state and the animation is skipped. Reads happen only in graphicsLayer, so per-frame
- * recomposition is zero.
- */
-@Composable
-fun Modifier.v2ListEnter(
-    index: Int,
-    enabled: Boolean = true,
-    state: V2ListEnterState? = null,
-): Modifier {
-    val disabled = rememberAnimationsDisabled()
-    val active = enabled && !disabled
-    val enterState = state ?: remember(active) {
-        V2ListEnterState(initialProgress = if (active) 0f else 1f)
-    }
-    LaunchedEffect(enterState, index, active) {
-        if (active) enterState.enter(index) else enterState.snapVisible()
-    }
-    return this.graphicsLayer {
-        val fraction = if (active) enterState.fraction else 1f
-        alpha = fraction
-        translationY = (1f - fraction) * V2Motion.listEnterOffset.toPx()
-    }
 }
 
 // ---------------------------------------------------------------------------------------------

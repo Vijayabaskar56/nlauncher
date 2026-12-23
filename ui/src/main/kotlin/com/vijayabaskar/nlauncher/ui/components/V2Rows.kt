@@ -1,7 +1,6 @@
 package com.vijayabaskar.nlauncher.ui.components
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -526,13 +525,6 @@ fun V2MenuItemPill(
     }
 }
 
-/** [V2Motion.smallStateSpring] over whole options rather than pixels, so it must settle finer. */
-private val PillSpring = spring(
-    dampingRatio = V2Motion.smallStateSpring.dampingRatio,
-    stiffness = V2Motion.smallStateSpring.stiffness,
-    visibilityThreshold = 0.001f,
-)
-
 /**
  * State for [V2SegmentedControl]'s sliding selected pill. The pill follows the selected option
  * with a spring, and every value is read in a draw lambda so sliding never recomposes. A resize
@@ -561,7 +553,7 @@ class V2SegmentedState {
             isPlaced = true
             position.snapTo(target)
         } else {
-            position.animateTo(target, PillSpring)
+            position.animateTo(target, V2Motion.settle())
         }
     }
 }
