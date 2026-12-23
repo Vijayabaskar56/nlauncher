@@ -112,6 +112,28 @@ class SheetKeyboardTest {
     }
 
     @Test
+    fun theSearchFieldTakesTheFocusBackAfterAnActionThatStaysInSearch() {
+        showSearchWithPanel(SheetKeyboard { true })
+        longPressCalculator()
+        rule.onNodeWithText("Hide").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("App info").assertDoesNotExist()
+        searchField().assertIsFocused()
+    }
+
+    /** The sheet is dismissed before the action runs, so the hold must pass from one to the other unseen. */
+    @Test
+    fun theSearchFieldStaysOutOfFocusAfterAnActionThatLeavesSearch() {
+        val sheetKeyboard = SheetKeyboard { true }
+        showSearchWithPanel(sheetKeyboard, onAppInfo = sheetKeyboard::onLeavingSearch)
+        longPressCalculator()
+        rule.onNodeWithText("App info").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Hide").assertDoesNotExist()
+        searchField().assertIsNotFocused()
+    }
+
+    @Test
     fun theSearchFieldStaysOutOfFocusAfterTheSheet_ifTheKeyboardWasDown() {
         showSearchWithPanel(SheetKeyboard { false })
         longPressCalculator()
@@ -135,7 +157,7 @@ class SheetKeyboardTest {
     }
 
     /** Search and the sheet wired as the activity wires them. */
-    private fun showSearchWithPanel(sheetKeyboard: SheetKeyboard, opensKeyboard: Boolean = true) {
+    private fun showSearchWithPanel(sheetKeyboard: SheetKeyboard, opensKeyboard: Boolean = true, onAppInfo: () -> Unit = {}) {
         var target by mutableStateOf<LauncherResult?>(null)
         rule.setContent {
             NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
@@ -170,7 +192,7 @@ class SheetKeyboardTest {
                         onSaveTags = { _, _ -> },
                         onCustomize = {},
                         onSetHidden = { _, _ -> },
-                        onAppInfo = {},
+                        onAppInfo = { onAppInfo() },
                         onUninstall = {},
                         onDismiss = { target = null },
                     )

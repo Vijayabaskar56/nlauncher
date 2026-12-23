@@ -90,12 +90,11 @@ class SettingsSharedPartsTest {
 
     /** A caller that forgets what is pending when dismissed, as the backup does, must not be dismissed first. */
     @Test
-    fun aConfirmRunsOnlyTheConfirmOnceTheDialogHasLeft() {
+    fun aConfirmRunsOnTheTapAndIsNotADismissal() {
         setConfirm()
         rule.mainClock.autoAdvance = false
         tap("Replace")
-        rule.mainClock.advanceTimeBy(48)
-        assertEquals("nothing runs while the dialog is leaving", emptyList<String>(), calls)
+        assertEquals("before another frame", listOf("confirm"), calls)
 
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
@@ -123,14 +122,21 @@ class SettingsSharedPartsTest {
     fun backWhileTheDialogLeavesGoesToThePageBehind() {
         setConfirm()
         rule.mainClock.autoAdvance = false
-        tap("Replace")
+        tap("Cancel")
         rule.mainClock.advanceTimeBy(48)
         pressBackInTheDialog()
         assertEquals(listOf("page back"), calls)
 
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
-        assertEquals(listOf("page back", "confirm"), calls)
+        assertEquals(listOf("page back", "dismiss"), calls)
+    }
+
+    /** The system's own fade would keep an answered dialog on screen after it has closed. */
+    @Test
+    fun theDialogsWindowHasNoAnimationOfItsOwn() {
+        setConfirm()
+        assertEquals(0, ShadowDialog.getLatestDialog().window!!.attributes.windowAnimations)
     }
 
     @Test
@@ -142,11 +148,10 @@ class SettingsSharedPartsTest {
     }
 
     @Test
-    fun aSecondTapWhileTheDialogLeavesDoesNothing() {
+    fun aSecondTapBeforeTheDialogIsGoneDoesNothing() {
         setConfirm()
         rule.mainClock.autoAdvance = false
         tap("Replace")
-        rule.mainClock.advanceTimeBy(32)
         tap("Replace")
         rule.mainClock.autoAdvance = true
         rule.waitForIdle()
@@ -181,7 +186,7 @@ class SettingsSharedPartsTest {
     // Picker sheet
 
     @Test
-    fun aPickRunsAfterTheSheetHasLeft() {
+    fun aPickHidesTheSheetAndRunsOnTheTap() {
         val open = mutableStateOf(true)
         rule.setContent {
             NLauncherTheme(ThemeSettings(mode = ThemeMode.Light), surface = V2Surface.Page) {
@@ -200,9 +205,12 @@ class SettingsSharedPartsTest {
             }
         }
         rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
         tap("Square")
-        rule.waitForIdle()
+        assertEquals("before another frame", listOf("dismiss", "Square"), calls)
 
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
         assertEquals(listOf("dismiss", "Square"), calls)
         rule.onNodeWithText("Icon shape").assertDoesNotExist()
     }

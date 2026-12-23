@@ -151,11 +151,11 @@ class ItemSheetsTest {
         rule.onNodeWithText("Hide").assertDoesNotExist()
         tap("Unhide")
         rule.waitForIdle()
-        assertEquals(listOf("unhide", "dismiss"), events)
+        assertEquals(listOf("dismiss", "unhide"), events)
     }
 
     @Test
-    fun aSecondActionWhileTheSheetClosesDoesNothing() {
+    fun aSecondActionOnceTheSheetIsAnsweredDoesNothing() {
         rule.setContent { Themed { Panel() } }
         rule.waitForIdle()
         rule.mainClock.autoAdvance = false
@@ -167,29 +167,27 @@ class ItemSheetsTest {
     }
 
     @Test
-    fun aPickRunsOnceAndOnlyAfterTheSheetHasClosed() {
+    fun aPickClosesTheSheetAndRunsOnTheTap_andOnlyOnce() {
         rule.setContent { Themed { Panel() } }
         rule.waitForIdle()
         rule.mainClock.autoAdvance = false
         tap("Open")
+        assertEquals("before another frame", listOf("dismiss", "open"), events)
         tap("Open")
-        rule.mainClock.advanceTimeBy(32)
-        assertEquals("still closing", emptyList<String>(), events)
         rule.mainClock.advanceTimeBy(1_000)
         assertEquals(listOf("dismiss", "open"), events)
     }
 
     @Test
-    fun aPickSurvivesTheSheetBeingTakenAwayMidClose() {
-        var isShown by mutableStateOf(true)
-        rule.setContent { Themed { if (isShown) Panel() } }
+    fun aPickWhileTheSheetIsBeingDismissedDoesNothing() {
+        rule.setContent { Themed { Panel() } }
         rule.waitForIdle()
         rule.mainClock.autoAdvance = false
-        tap("Customise")
+        pressBack()
         rule.mainClock.advanceTimeBy(32)
-        isShown = false
-        rule.mainClock.advanceTimeBy(100)
-        assertEquals(listOf("customise"), events)
+        tap("Customise")
+        rule.mainClock.advanceTimeBy(1_000)
+        assertEquals(listOf("dismiss"), events)
     }
 
     // The tag editor.
@@ -210,7 +208,7 @@ class ItemSheetsTest {
         rule.onNodeWithText("sums").assertExists()
         tap("Save")
         rule.waitForIdle()
-        assertEquals(listOf("tags [maths, sums, half]", "dismiss"), events)
+        assertEquals(listOf("dismiss", "tags [maths, sums, half]"), events)
     }
 
     @Test

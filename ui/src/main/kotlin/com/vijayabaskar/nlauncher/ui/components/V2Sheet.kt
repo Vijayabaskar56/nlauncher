@@ -59,51 +59,45 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
- * The close of a sheet or dialog: plays the exit once, tells the owner it has closed, then runs the
- * action that asked for the close. Closing again while the exit plays does nothing, so two quick
- * taps run one action. A surface taken out of composition part way through its exit still runs the
- * action, since the user has already made the choice.
+ * The two ways a sheet or dialog closes. A dismissal (Back, the scrim, a pull, Cancel) plays the
+ * exit and then tells the owner. An answer (a pick, Confirm, Save) tells the owner and acts in one
+ * call, with no exit. The first of them wins: a closing surface hears nothing more, so two quick
+ * taps act once, even when the second lands after the owner has hidden it.
  */
 @Stable
 internal class V2SurfaceExit {
     private var playExit: (() -> Unit)? = null
-    private var pendingAction: (() -> Unit)? = null
+    private var leaveAtOnce: (() -> Unit)? = null
 
-    /** Whether the exit has started; false again when the surface is next shown. */
+    /** Whether the surface has begun to close; false again only when it is next shown. */
     var closing by mutableStateOf(false)
         private set
 
-    fun attach(playExit: () -> Unit) {
+    fun attach(playExit: () -> Unit, leaveAtOnce: () -> Unit) {
         closing = false
         this.playExit = playExit
+        this.leaveAtOnce = leaveAtOnce
     }
 
     fun detach() {
         playExit = null
-        takeAction()?.invoke()
+        leaveAtOnce = null
     }
 
-    fun close(action: (() -> Unit)? = null) {
-        val play = playExit
-        if (play == null) {
-            // Nothing on screen to animate away.
-            action?.invoke()
-            return
-        }
+    fun dismiss() {
+        val play = playExit ?: return
         if (closing) return
         closing = true
-        pendingAction = action
         play()
     }
 
-    /** The exit has played. The owner hides the surface first, so [close]'s action may open the next one. */
-    fun finish(onDismiss: () -> Unit) {
-        val action = takeAction()
-        onDismiss()
-        action?.invoke()
+    fun answer(action: () -> Unit) {
+        if (closing) return
+        closing = true
+        // The owner hides the surface first, so the action may open the next one.
+        leaveAtOnce?.invoke()
+        action()
     }
-
-    private fun takeAction(): (() -> Unit)? = pendingAction.also { pendingAction = null }
 }
 
 /**
@@ -114,10 +108,10 @@ internal class V2SurfaceExit {
  */
 @Stable
 class V2SheetState {
-    // Bounded at closed: an exit that carries a fling ends as the panel reaches the edge, instead of
-    // swinging past it while the scrim's owner waits.
-    internal val visible = Animatable(0f).apply { updateBounds(lowerBound = 0f) }
-    internal val scrim = Animatable(0f)
+    internal var visible by mutableStateOf(hiddenSheet())
+        private set
+    internal var scrim by mutableStateOf(Animatable(0f))
+        private set
     internal val pull = V2PullDismissState()
     internal val exit = V2SurfaceExit()
 
@@ -130,22 +124,25 @@ class V2SheetState {
     /** Current extra downward drag offset in pixels; for layout offsets and tests. */
     val dragPx: Float get() = pull.offsetPx
 
-    /** Whether the exit has started. What acts on the tap itself, not through [closeThen], asks first. */
-    val isClosing: Boolean get() = exit.closing
-
     /** Requests the sheet to play its exit and then call the sheet's dismiss callback. */
     fun requestClose() {
-        exit.close()
+        exit.dismiss()
     }
 
     /**
-     * Closes the sheet the way Back does, then runs [action]: for a pick, a confirm or a button that
-     * leads somewhere else. The dismiss callback runs first, so [action] may show the next surface,
-     * with a state of its own. [action] runs once, even if the sheet leaves composition before its exit
-     * ends; at once if the sheet is not showing; and not at all if it is already closing.
+     * Answers the sheet, for a pick, a save or a button that leads somewhere else: calls the dismiss
+     * callback and then [action], both now and with no exit. [action] may show the next surface, with
+     * a state of its own. A sheet that is already closing ignores it.
      */
     fun closeThen(action: () -> Unit) {
-        exit.close(action)
+        exit.answer(action)
+    }
+
+    /** Back to hidden once the sheet is gone, however far it had come in: an answer plays no exit. */
+    internal fun reset() {
+        visible = hiddenSheet()
+        scrim = Animatable(0f)
+        pull.reset()
     }
 
     /** Cancels any in-flight drag-settle spring so a new drag or exit owns the drag offset. */
@@ -200,6 +197,12 @@ class V2SheetState {
     }
 }
 
+/**
+ * Bounded at closed: an exit that carries a fling ends as the panel reaches the edge, instead of
+ * swinging past it while the sheet's owner waits.
+ */
+private fun hiddenSheet() = Animatable(0f).apply { updateBounds(lowerBound = 0f) }
+
 @Composable
 fun rememberV2SheetState(): V2SheetState = remember { V2SheetState() }
 
@@ -208,8 +211,8 @@ fun rememberV2SheetState(): V2SheetState = remember { V2SheetState() }
  * rounded top corners drawn edge to edge under the navigation bar, rising on a no-bounce spring.
  * A downward pull started anywhere on the panel follows the finger and closes on distance or a
  * fling; a scrolling list inside hands over once it is at its top. Back and a scrim tap close it
- * too, and the surface behind blurs while it is open (see [V2BackdropCover]). [onDismiss] runs
- * once the exit has finished (immediately when animations are disabled).
+ * too, and the surface behind blurs while it is open (see [V2BackdropCover]). [onDismiss] must hide
+ * the sheet; it runs once the exit has finished, or at once for an answer ([V2SheetState.closeThen]).
  */
 @Composable
 fun V2BottomSheet(
@@ -230,16 +233,28 @@ fun V2BottomSheet(
     val focusRequester = remember { FocusRequester() }
 
     DisposableEffect(state) {
-        state.exit.attach {
-            // Drop focus/IME before the panel moves so the keyboard does not resize it mid-exit.
+        // Drop focus/IME before the panel moves so the keyboard does not resize it mid-exit.
+        val lowerKeyboard = {
             focusManager.clearFocus()
             keyboard?.hide()
-            scope.launch {
-                state.animateOut(currentDisabled)
-                state.exit.finish(currentOnDismiss)
-            }
         }
-        onDispose { state.exit.detach() }
+        state.exit.attach(
+            playExit = {
+                lowerKeyboard()
+                scope.launch {
+                    state.animateOut(currentDisabled)
+                    currentOnDismiss()
+                }
+            },
+            leaveAtOnce = {
+                lowerKeyboard()
+                currentOnDismiss()
+            },
+        )
+        onDispose {
+            state.exit.detach()
+            state.reset()
+        }
     }
 
     // After the effect above, which clears the last showing's exit from a state that is shown again.
@@ -332,8 +347,10 @@ fun V2SheetHandle(modifier: Modifier = Modifier) {
  */
 @Stable
 class V2DialogState {
-    internal val scaleProgress = Animatable(0f)
-    internal val scrim = Animatable(0f)
+    internal var scaleProgress by mutableStateOf(Animatable(0f))
+        private set
+    internal var scrim by mutableStateOf(Animatable(0f))
+        private set
     internal val exit = V2SurfaceExit()
 
     /** Current enter fraction (0 hidden, 1 shown); for tests and draw lambdas. */
@@ -347,17 +364,18 @@ class V2DialogState {
 
     /** Requests the dialog to play its exit and then call its dismiss callback. */
     fun requestClose() {
-        exit.close()
+        exit.dismiss()
     }
 
-    /**
-     * Closes the dialog the way Back does, then runs [action]: for a pick, a confirm or a button that
-     * leads somewhere else. The dismiss callback runs first, so [action] may show the next surface,
-     * with a state of its own. [action] runs once, even if the dialog leaves composition before its exit
-     * ends; at once if the dialog is not showing; and not at all if it is already closing.
-     */
+    /** Answers the dialog, as [V2SheetState.closeThen] does a sheet: dismisses it, then runs [action], both now. */
     fun closeThen(action: () -> Unit) {
-        exit.close(action)
+        exit.answer(action)
+    }
+
+    /** Back to hidden once the dialog is gone, however far it had come in: an answer plays no exit. */
+    internal fun reset() {
+        scaleProgress = Animatable(0f)
+        scrim = Animatable(0f)
     }
 
     internal suspend fun animateIn(disabled: Boolean) {
@@ -401,8 +419,8 @@ fun rememberV2DialogState(): V2DialogState = remember { V2DialogState() }
  * fades, leaving faster ([V2Motion.menuExitMs] against [V2Motion.menuEnterMs]). The panel caps its
  * height to the space on screen and scrolls, so long messages and buttons stay reachable in
  * landscape and at large font scales. Back, a tap on the scrim and [V2DialogState.requestClose]
- * all close it; [onDismiss] runs after the exit, and [V2DialogState.closeThen] runs an action
- * after that.
+ * dismiss it. [onDismiss] must hide it; it runs once the exit has finished, or at once for an answer
+ * ([V2DialogState.closeThen]).
  */
 @Composable
 fun V2Dialog(
@@ -420,13 +438,19 @@ fun V2Dialog(
     val focusRequester = remember { FocusRequester() }
 
     DisposableEffect(state) {
-        state.exit.attach {
-            scope.launch {
-                state.animateOut(currentDisabled)
-                state.exit.finish(currentOnDismiss)
-            }
+        state.exit.attach(
+            playExit = {
+                scope.launch {
+                    state.animateOut(currentDisabled)
+                    currentOnDismiss()
+                }
+            },
+            leaveAtOnce = { currentOnDismiss() },
+        )
+        onDispose {
+            state.exit.detach()
+            state.reset()
         }
-        onDispose { state.exit.detach() }
     }
 
     // In this order for the reason given in [V2BottomSheet].

@@ -112,7 +112,7 @@ private val IconRefSaver = Saver<IconRef?, String>(
  * Lets the user rename [app] and pick a replacement icon from an installed pack. [app] must carry
  * the app's own label, not the overridden one, so the sheet can tell a rename from no change.
  * Save reports the normalised override through [onSave], null when nothing differs from the app;
- * Reset reports null. Either way the sheet then hides and calls [onDismiss].
+ * Reset reports null. Either way [onDismiss] runs first, on the same tap.
  */
 @Composable
 fun AppCustomizeSheet(
@@ -135,13 +135,6 @@ fun AppCustomizeSheet(
     val title = stringResource(R.string.customize_title)
     var name by rememberSaveable(app.id) { mutableStateOf(override?.label ?: app.label) }
     var chosenIcon by rememberSaveable(app.id, stateSaver = IconRefSaver) { mutableStateOf(override?.icon) }
-
-    // Saved on the tap, so nothing that ends the sheet early can lose it.
-    fun finish(result: AppOverride?) {
-        if (sheetState.isClosing) return
-        onSave(result)
-        sheetState.requestClose()
-    }
 
     V2BottomSheet(
         onDismiss = onDismiss,
@@ -209,12 +202,12 @@ fun AppCustomizeSheet(
         ) {
             V2ActionButton(
                 label = stringResource(R.string.customize_reset),
-                onClick = { finish(null) },
+                onClick = { sheetState.closeThen { onSave(null) } },
                 style = V2ActionStyle.Secondary,
             )
             V2ActionButton(
                 label = stringResource(R.string.customize_save),
-                onClick = { finish(normalizedOverride(app.label, name, chosenIcon)) },
+                onClick = { sheetState.closeThen { onSave(normalizedOverride(app.label, name, chosenIcon)) } },
             )
         }
     }

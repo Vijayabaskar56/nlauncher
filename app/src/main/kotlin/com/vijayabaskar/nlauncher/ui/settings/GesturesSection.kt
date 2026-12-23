@@ -222,7 +222,12 @@ internal fun SettingsSheet(onDismiss: () -> Unit, content: @Composable () -> Uni
         ),
     ) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
-        SideEffect { window?.setDimAmount(0f) }
+        SideEffect {
+            window?.setDimAmount(0f)
+            // The system fades and scales every dialog window, which would run over [content]'s own
+            // motion and hold an answered sheet on screen after it has closed.
+            window?.setWindowAnimations(0)
+        }
         // Before the content, whose own handler comes first while it is open.
         BackHandler { pageBack?.onBackPressed() }
         content()

@@ -101,7 +101,11 @@ class V2SheetExitTest {
         repeat(2) { rule.mainClock.advanceTimeByFrame() }
     }
 
-    private fun onUi(block: () -> Unit) = rule.runOnUiThread(block)
+    private fun onUi(block: () -> Unit) {
+        rule.runOnUiThread(block)
+        // With the clock stepped by hand, nothing else tells the composition that a state changed.
+        Snapshot.sendApplyNotifications()
+    }
 
     private fun withAnimationsDisabled(block: () -> Unit) {
         val resolver = RuntimeEnvironment.getApplication().contentResolver
@@ -115,36 +119,51 @@ class V2SheetExitTest {
     }
 
     @Test
-    fun aPickPlaysTheSheetsExitThenDismissesThenActs() {
+    fun aPickDismissesTheSheetAndActsInTheSameCall() {
         showSheet()
-        onUi { sheet.closeThen { events += "picked" } }
-        rule.mainClock.advanceTimeBy(64)
-        assertTrue("part way out, was ${sheet.visibleFraction}", sheet.visibleFraction in 0.01f..0.99f)
-        assertEquals("nothing runs until the exit has played", emptyList<String>(), events)
-
+        onUi {
+            sheet.closeThen { events += "picked" }
+            assertEquals(listOf("dismissed", "picked"), events)
+        }
         rule.mainClock.advanceTimeBy(600)
-        assertEquals(listOf("dismissed", "picked"), events)
+        assertEquals("and nothing more once the sheet is gone", listOf("dismissed", "picked"), events)
     }
 
     @Test
-    fun onlyTheFirstOfTwoQuickPicksActs() {
+    fun onlyTheFirstOfThreeQuickPicksActs() {
         showSheet()
-        onUi { sheet.closeThen { events += "first" } }
-        rule.mainClock.advanceTimeBy(48)
-        onUi { sheet.closeThen { events += "second" } }
+        onUi {
+            sheet.closeThen { events += "first" }
+            sheet.closeThen { events += "second" }
+        }
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+        // The owner has hidden the sheet by now, and a tap already on its way still finds the row's handler.
+        onUi { sheet.closeThen { events += "third" } }
         rule.mainClock.advanceTimeBy(600)
         assertEquals(listOf("dismissed", "first"), events)
     }
 
     @Test
-    fun aSheetRemovedPartWayOutStillActsOnce() {
+    fun aPickWhileTheSheetIsBeingDismissedDoesNothing() {
+        showSheet()
+        onUi { sheet.requestClose() }
+        rule.mainClock.advanceTimeBy(48)
+        assertTrue("part way out, was ${sheet.visibleFraction}", sheet.visibleFraction in 0.01f..0.99f)
+        onUi { sheet.closeThen { events += "picked" } }
+        rule.mainClock.advanceTimeBy(600)
+        assertEquals(listOf("dismissed"), events)
+    }
+
+    @Test
+    fun aSheetShownAgainAfterAPickRisesFromTheBottom() {
         showSheet()
         onUi { sheet.closeThen { events += "picked" } }
-        rule.mainClock.advanceTimeBy(48)
-        setShown(false)
-        assertEquals("the owner already hid it, so only the action is left", listOf("picked"), events)
-        rule.mainClock.advanceTimeBy(600)
-        assertEquals(listOf("picked"), events)
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+        assertEquals("gone, not left standing open", 0f, sheet.visibleFraction, 0f)
+        setShown(true)
+        assertTrue("on its way up, was ${sheet.visibleFraction}", sheet.visibleFraction < 0.5f)
+        rule.mainClock.advanceTimeBy(1000)
+        assertEquals(1f, sheet.visibleFraction, 0.001f)
     }
 
     @Test
@@ -168,12 +187,15 @@ class V2SheetExitTest {
     }
 
     @Test
-    fun aDialogPlaysItsExitBeforeItActs() {
+    fun aConfirmDismissesTheDialogAndActsInTheSameCall() {
         showDialog()
-        onUi { dialog.closeThen { events += "confirmed" } }
-        rule.mainClock.advanceTimeBy(48)
-        assertTrue("part way out, was ${dialog.progressFraction}", dialog.progressFraction in 0.01f..0.99f)
-        assertEquals(emptyList<String>(), events)
+        onUi {
+            dialog.closeThen { events += "confirmed" }
+            assertEquals(listOf("dismissed", "confirmed"), events)
+        }
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+        assertEquals("gone, not left standing open", 0f, dialog.progressFraction, 0f)
+        onUi { dialog.closeThen { events += "again" } }
         rule.mainClock.advanceTimeBy(400)
         assertEquals(listOf("dismissed", "confirmed"), events)
     }
@@ -189,7 +211,7 @@ class V2SheetExitTest {
         showSheet()
         pressBack()
         assertEquals("the first only closes the sheet", emptyList<String>(), events)
-        assertTrue(sheet.isClosing)
+        assertTrue(sheet.exit.closing)
         pressBack()
         assertEquals(listOf("page back"), events)
     }
@@ -197,23 +219,23 @@ class V2SheetExitTest {
     @Test
     fun backDuringADialogsExitReachesThePage() {
         showDialog()
-        onUi { dialog.closeThen { events += "confirmed" } }
+        onUi { dialog.requestClose() }
         Snapshot.sendApplyNotifications()
         repeat(2) { rule.mainClock.advanceTimeByFrame() }
         pressBack()
         assertEquals(listOf("page back"), events)
         rule.mainClock.advanceTimeBy(400)
-        assertEquals(listOf("page back", "dismissed", "confirmed"), events)
+        assertEquals(listOf("page back", "dismissed"), events)
     }
 
     @Test
-    fun aDialogRemovedPartWayOutStillActsOnce() {
+    fun aConfirmWhileTheDialogIsBeingDismissedDoesNothing() {
         showDialog()
-        onUi { dialog.closeThen { events += "confirmed" } }
+        onUi { dialog.requestClose() }
         rule.mainClock.advanceTimeBy(48)
-        setShown(false)
+        onUi { dialog.closeThen { events += "confirmed" } }
         rule.mainClock.advanceTimeBy(400)
-        assertEquals(listOf("confirmed"), events)
+        assertEquals(listOf("dismissed"), events)
     }
 
     @Test

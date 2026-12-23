@@ -57,9 +57,8 @@ import com.vijayabaskar.nlauncher.ui.components.rememberV2SheetState
  * What a long press on a row opens: a sheet headed by the row, listing what can be done with it
  * (see [resultActions]). Back, a tap on the scrim or a swipe down closes it through [onDismiss].
  *
- * An action that only changes settings (favourite, hide, tags) runs on the tap, so nothing can lose
- * it, and the sheet then closes. One that leads somewhere else runs once the sheet has closed and
- * [onDismiss] has been called; what came of it is the caller's to say (see [SearchNotices]).
+ * An action closes the sheet through [onDismiss] and then runs, both on the tap; what came of it is
+ * the caller's to say (see [SearchNotices]).
  */
 @Composable
 fun ResultActionPanel(
@@ -81,16 +80,13 @@ fun ResultActionPanel(
     onUninstall: (InstalledApp) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    // Held for this opening: a favourite toggled here slides the sheet away, and the entry must not
-    // flip to its opposite while it goes.
+    // Held for this opening, so no entry flips to its opposite under the finger.
     val actions = remember(result.id) { actionsFor(result, isFavorite = isFavorite, isHidden = isHidden, isOnHome = isOnHome) }
     val sheetState = rememberV2SheetState()
     var isEditingTags by rememberSaveable(result.id) { mutableStateOf(false) }
     val tagEditor = rememberSaveable(result.id, saver = TagEditorState.Saver) { TagEditorState(tags) }
 
     fun perform(action: ResultAction) {
-        // The rows stay under the finger while the sheet goes, and one tap has been answered already.
-        if (sheetState.isClosing) return
         val app = result.ownerApp()
         when (action) {
             // Copying is what opening an answer's row does, so both run the row.
@@ -100,16 +96,11 @@ fun ResultActionPanel(
                 (result as? ContactResult)?.let { contact -> contactQuickActionResult(contact.contact, action) }?.let(onOpen)
             }
             ResultAction.AddToHome -> sheetState.closeThen { app?.let(onAddToHome) }
-            ResultAction.AddToFavourites, ResultAction.RemoveFromFavourites -> {
-                onSetFavorite(result, action == ResultAction.AddToFavourites)
-                sheetState.requestClose()
-            }
+            ResultAction.AddToFavourites, ResultAction.RemoveFromFavourites ->
+                sheetState.closeThen { onSetFavorite(result, action == ResultAction.AddToFavourites) }
             ResultAction.EditTags -> isEditingTags = true
             ResultAction.Customise -> sheetState.closeThen { app?.let(onCustomize) }
-            ResultAction.Hide, ResultAction.Unhide -> {
-                onSetHidden(result, action == ResultAction.Hide)
-                sheetState.requestClose()
-            }
+            ResultAction.Hide, ResultAction.Unhide -> sheetState.closeThen { onSetHidden(result, action == ResultAction.Hide) }
             ResultAction.AppInfo -> sheetState.closeThen { app?.let(onAppInfo) }
             ResultAction.Uninstall, ResultAction.UninstallUpdates -> sheetState.closeThen { app?.let(onUninstall) }
         }
@@ -134,12 +125,7 @@ fun ResultActionPanel(
                 TagEditorContent(
                     itemLabel = result.title,
                     state = tagEditor,
-                    onSave = { newTags ->
-                        if (!sheetState.isClosing) {
-                            onSaveTags(result, newTags)
-                            sheetState.requestClose()
-                        }
-                    },
+                    onSave = { newTags -> sheetState.closeThen { onSaveTags(result, newTags) } },
                     onCancel = {
                         tagEditor.reset(tags)
                         isEditingTags = false
