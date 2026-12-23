@@ -536,9 +536,10 @@ internal fun WidgetResizeOverlay(
                     )
                     layout(outline.width, outline.height) { outline.place(0, 0) }
                 }
-                .border(HomeMetrics.selectedStroke, LauncherTheme.homeInk.ink, LauncherTheme.shapes.widget)
                 .testTag("home_resize_outline"),
         ) {
+            // A child of its own, under the handles: as this box's border it would be drawn over them.
+            Box(Modifier.matchParentSize().border(HomeMetrics.selectedStroke, LauncherTheme.homeInk.ink, LauncherTheme.shapes.widget))
             if (canResizeX) {
                 V2ResizeHandle(
                     axis = ResizeHandleAxis.Horizontal,
