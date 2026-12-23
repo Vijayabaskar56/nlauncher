@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.ui
 
+import android.os.SystemClock
 import android.view.View
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
@@ -252,7 +253,7 @@ fun LauncherScreen(
     }
 
     val requestAccess = rememberAccessListRequester()
-    val heldEnter = remember { HeldEnter() }
+    val heldEnter = remember { HeldEnter(SystemClock::uptimeMillis) }
     // The access row asks for its permissions here; the view model has nothing to open for it.
     val onLaunchRow: (LauncherResult) -> Unit = remember(onLaunch, requestAccess) {
         { result ->

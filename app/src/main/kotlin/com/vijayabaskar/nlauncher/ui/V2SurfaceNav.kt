@@ -18,7 +18,6 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -85,7 +84,8 @@ class V2SearchNavState(initialSearch: Boolean = false, private val canType: () -
 
     /** The finger let go of a swipe or a pull at [speed]; [open] or [close] carries it on. */
     fun letGo(speed: Float) {
-        releaseSpeed = speed
+        // A swipe that caught Search part way moves it by that much less than the finger.
+        releaseSpeed = speed * (1f - caughtAt)
     }
 
     /** Search will close: Home answers at once, while [close] takes the layer away. */
@@ -338,12 +338,5 @@ fun v2SearchPulledProgress(progress: Float, pullFraction: Float): Float =
 fun Modifier.blockPassThroughPointerInput(): Modifier = pointerInput(Unit) {
     awaitPointerEventScope {
         while (true) awaitPointerEvent()
-    }
-}
-
-/** Takes every touch before the content inside sees it, for a surface that is on its way out. */
-fun Modifier.swallowPointerInput(): Modifier = pointerInput(Unit) {
-    awaitPointerEventScope {
-        while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { change -> change.consume() }
     }
 }

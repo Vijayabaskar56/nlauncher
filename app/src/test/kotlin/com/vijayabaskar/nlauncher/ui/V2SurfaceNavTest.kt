@@ -423,6 +423,22 @@ class V2SurfaceNavTest {
     }
 
     @Test
+    fun aCaughtSearchIsLetGoAtTheSpeedItMovesNotTheFingers() {
+        val (state, scope) = setStack()
+        follow(scope, state, 0.7f)
+        rule.runOnIdle { scope.launch { state.close(animationsDisabled = false) } }
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnIdle { state.prepareFollow() }
+        val caught = state.progress.value
+        assertTrue("on its way out: $caught", caught in 0.3f..0.7f)
+        rule.runOnIdle {
+            state.letGo(2f)
+            scope.launch(start = CoroutineStart.UNDISPATCHED) { state.open(animationsDisabled = false) }
+        }
+        assertEquals(2f * (1f - caught), state.progress.velocity, 0.01f)
+    }
+
+    @Test
     fun aNewSwipeTakesALeavingSearchOnFromWhereItIs() {
         val (state, scope) = setStack()
         follow(scope, state, 0.4f)

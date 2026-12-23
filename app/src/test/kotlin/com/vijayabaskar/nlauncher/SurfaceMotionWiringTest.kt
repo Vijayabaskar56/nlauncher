@@ -9,12 +9,14 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
+import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.system.LaunchActions
 import com.vijayabaskar.nlauncher.ui.LauncherViewModel
 import com.vijayabaskar.nlauncher.ui.Surface
@@ -194,18 +196,18 @@ class SurfaceMotionWiringTest {
     }
 
     @Test
-    fun settingsOnTheirWayOutTakeNoTaps() {
+    fun homeAnswersATapWhileSettingsAreStillLeaving() {
         waitForHome()
-        compose.runOnUiThread { viewModel.openSettings() }
+        val search = homeSearchButton().center
+        // A page of Settings with nothing of its own that opens Search.
+        compose.runOnUiThread { viewModel.openSettings(LauncherSettingsSection.Appearance) }
         compose.waitForIdle()
-        val pill = settingsPill().fetchSemanticsNode().boundsInRoot.center
 
         compose.mainClock.autoAdvance = false
         compose.runOnUiThread { viewModel.closeSettings() }
         twoFrames()
-        settingsPill().assertExists()
-        compose.onRoot().performTouchInput { click(pill) }
-        compose.mainClock.advanceTimeBy(1_000)
-        assertEquals("the leaving page did not open Search", Surface.Home, viewModel.surface)
+        assertTrue("still leaving", compose.onAllNodesWithText("Appearance").fetchSemanticsNodes().isNotEmpty())
+        compose.onRoot().performTouchInput { click(search) }
+        assertEquals(Surface.Search, viewModel.surface)
     }
 }

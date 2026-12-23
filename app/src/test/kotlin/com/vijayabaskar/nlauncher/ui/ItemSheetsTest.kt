@@ -94,7 +94,9 @@ class ItemSheetsTest {
         isHidden: Boolean = false,
         tags: List<String> = emptyList(),
         app: InstalledApp = calculator,
+        onAnswer: () -> Unit = {},
     ) = ResultActionPanel(
+        onAnswer = onAnswer,
         result = AppResult(app),
         isFavorite = isFavorite,
         isHidden = isHidden,
@@ -200,6 +202,19 @@ class ItemSheetsTest {
     }
 
     // The tag editor.
+
+    @Test
+    fun aRowBehindAnAnsweredSheetIsNotOpenedByTheSameDoubleTap() {
+        var now = 1_000L
+        val answer = SheetAnswer { now }
+        assertEquals("nothing chosen yet", false, answer.isDoubleTap())
+        rule.setContent { Themed { Panel(onAnswer = answer::given) } }
+        tap("Hide")
+        now += 150
+        assertTrue(answer.isDoubleTap())
+        now += 300
+        assertEquals("a later tap opens", false, answer.isDoubleTap())
+    }
 
     @Test
     fun backInTheTagEditorReturnsToTheListAndKeepsTheEdit() {

@@ -2,6 +2,7 @@ package com.vijayabaskar.nlauncher
 
 import com.vijayabaskar.nlauncher.calendar.CalendarSource
 import com.vijayabaskar.nlauncher.localsearch.ContextPermissionChecker
+import com.vijayabaskar.nlauncher.ui.SheetAnswer
 import com.vijayabaskar.nlauncher.ui.home.builtin.BuiltinWidgetEnvironment
 import com.vijayabaskar.nlauncher.ui.home.builtin.CalendarAgendaSource
 import com.vijayabaskar.nlauncher.ui.home.builtin.FavoritesSource
@@ -17,6 +18,7 @@ import com.vijayabaskar.nlauncher.system.LaunchPurpose
 import com.vijayabaskar.nlauncher.system.launchPurpose
 import com.vijayabaskar.nlauncher.ui.home.HomeShortcuts
 import com.vijayabaskar.nlauncher.ui.home.LocalHomeShortcuts
+import com.vijayabaskar.nlauncher.ui.home.touchedBeneath
 import com.vijayabaskar.nlauncher.ui.settings.ProfilesUi
 import android.os.Bundle
 import android.os.PowerManager
@@ -102,7 +104,6 @@ import com.vijayabaskar.nlauncher.ui.V2SearchNavState
 import com.vijayabaskar.nlauncher.ui.V2SearchSurfaceStack
 import com.vijayabaskar.nlauncher.ui.appIsOnHome
 import com.vijayabaskar.nlauncher.ui.resultKey
-import com.vijayabaskar.nlauncher.ui.swallowPointerInput
 import com.vijayabaskar.nlauncher.ui.tags.TagManagerContent
 import com.vijayabaskar.nlauncher.ui.tags.TagManagerScreen
 import com.vijayabaskar.nlauncher.ui.tags.appTagsById
@@ -368,7 +369,7 @@ class LauncherActivity : ComponentActivity() {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .then(if (viewModel.isSettingsOpen) Modifier else Modifier.swallowPointerInput())
+                                    .then(if (viewModel.isSettingsOpen) Modifier else Modifier.touchedBeneath())
                                     .graphicsLayer {
                                         val presence = settingsPresence.value.coerceIn(0f, 1f)
                                         alpha = presence
@@ -939,8 +940,11 @@ private fun Launcher(
             notices.failed(text, viewModel.query)
         }
     }
+    val sheetAnswer = remember { SheetAnswer() }
     val launch: (LauncherResult) -> Unit = remember(viewModel, fail) {
-        { result -> viewModel.launch(result, onUnavailable = { fail(R.string.action_app_unavailable) }) }
+        { result ->
+            if (!sheetAnswer.isDoubleTap()) viewModel.launch(result, onUnavailable = { fail(R.string.action_app_unavailable) })
+        }
     }
     val settingsLabel = stringResource(R.string.launcher_settings)
     val allAppsLabel = stringResource(R.string.launcher_title_all_apps)
@@ -1095,6 +1099,7 @@ private fun Launcher(
             tags = targetKey?.let(settings::tagsOf).orEmpty(),
             icons = rowIcons,
             iconStyleKey = iconReloadKey,
+            onAnswer = sheetAnswer::given,
             onOpen = { result -> leaveFor { viewModel.launch(result, onUnavailable = { fail(R.string.action_app_unavailable) }) } },
             onSetFavorite = viewModel::setFavorite,
             onAddToHome = { app -> scope.launch { notices.addedToHome(viewModel.addToHome(app), viewModel.query) } },

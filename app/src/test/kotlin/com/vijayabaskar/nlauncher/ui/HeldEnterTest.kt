@@ -21,7 +21,8 @@ class HeldEnterTest {
             category = SettingCategory.System,
         ),
     )
-    private val enter = HeldEnter()
+    private var now = 0L
+    private val enter = HeldEnter { now }
 
     @Test
     fun aPressOverItsOwnResultsOpensAtOnce() {
@@ -42,6 +43,26 @@ class HeldEnterTest {
         enter.show("ca", chrome, isAnswered = true)
         assertEquals(chrome, enter.takeHeld(isKeyboardUp = true))
         assertNull("once", enter.takeHeld(isKeyboardUp = true))
+    }
+
+    @Test
+    fun aPressRepeatedAsTheResultsArriveOpensOnce() {
+        enter.show("c", null, isAnswered = false)
+        enter.press(isKeyboardUp = true)
+        enter.show("c", chrome, isAnswered = true)
+        assertEquals(chrome, enter.takeHeld(isKeyboardUp = true))
+        now += 200
+        assertNull("the same request", enter.press(isKeyboardUp = true))
+        now += 400
+        assertEquals("a new one", chrome, enter.press(isKeyboardUp = true))
+    }
+
+    @Test
+    fun aLetterTypedAndDeletedBeforeSearchComposesLeavesEnterWorking() {
+        enter.show("c", chrome, isAnswered = true)
+        enter.typed("ca")
+        enter.typed("c")
+        assertEquals(chrome, enter.press(isKeyboardUp = true))
     }
 
     @Test
