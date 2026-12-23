@@ -868,8 +868,17 @@ class HomeDragTest {
     }
 
     @Test
-    fun lettingGoWhileThePageTurnsPutsTheItemBack() {
-        val before = homeWithEverything().copy(pageCount = 2)
+    fun lettingGoWhileThePageTurnsDropsOnTheComingPage() {
+        dropChromeOnTheTurningPage(homeWithEverything().copy(pageCount = 2))
+    }
+
+    @Test
+    fun lettingGoWhileANewPageComesInKeepsThatPage() {
+        dropChromeOnTheTurningPage(homeWithEverything())
+    }
+
+    /** Holds Chrome at the right edge of page 1 of [before] and lets go as soon as the page starts to turn. */
+    private fun dropChromeOnTheTurningPage(before: HomeSettings) {
         showHome(before)
         press(boundsOf("Chrome").center)
         firstLiftedFrame()
@@ -884,11 +893,14 @@ class HomeDragTest {
         assertEquals("the page is on its way", 1, count(HapticFeedbackType.GestureThresholdActivate))
         release()
         step(2000)
-        assertEquals("nothing on the coming page was offered", before, home)
-        assertEquals("put back, not refused", 0, count(HapticFeedbackType.Reject))
-        assertEquals(0, changes)
+        assertEquals("one write per drop", 1, changes)
+        val landed = home.tiles.orEmpty().single { placed -> placed.appId == chrome.id }
+        assertEquals("on the page that came in", 1, landed.page)
+        assertEquals(2, home.pageCount)
+        assertEquals("the rest stays", before.tiles.orEmpty().drop(1).toSet(), (home.tiles.orEmpty() - landed).toSet())
+        assertEquals(before.widgets, home.widgets)
         assertEquals(null, replica())
-        assertOnPage(1, of = 2)
+        assertOnPage(2, of = 2)
     }
 
     @Test

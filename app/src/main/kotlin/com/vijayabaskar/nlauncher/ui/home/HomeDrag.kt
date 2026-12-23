@@ -174,10 +174,6 @@ internal class HomeDragState {
     /** Judges a drop against the layout Home shows, which only the screen knows. */
     var judge: (DragReplica, DropTarget) -> DropOutcome = { _, _ -> DropOutcome.Refused }
 
-    /** An edge flip is bringing in the page the drag is now over. */
-    var pageMoving = false
-        private set
-
     /** The source cell of the dragged item, on [sourcePage]; null from the dock or out of a folder. */
     var sourceCell: GridCell? = null
         private set
@@ -281,14 +277,13 @@ internal class HomeDragState {
 
     /**
      * Looks again at what is under the held item. Moving does this by itself; it is also needed when
-     * the surface changes under a still finger: a page flip that ended, or a folder that closed.
+     * the surface changes under a still finger: a page that starts to turn, or a folder that closed.
      */
     fun refreshTarget() {
         val held = replica ?: return
         if (!lifecycle.isDragging) return
         hover = targetUnder(position)
-        // A page on its way in shows no target: its cells are not yet where they will be.
-        outcome = if (pageMoving) DropOutcome.PutBack else judge(held, hover)
+        outcome = judge(held, hover)
         // Between the page and the dock, or over the bar, it keeps the size it has.
         if (hover is DropTarget.Cell) overPage = true
         if (hover is DropTarget.Dock) overPage = false
@@ -326,8 +321,7 @@ internal class HomeDragState {
     fun finishDrop(onDrop: (DragReplica, DropTarget) -> Unit) {
         lifecycle.onDrop(dragPointer) {
             val dropped = replica
-            // Let go while a page is still coming in, it goes back: nothing there was offered yet.
-            val target = targetUnder(position).takeIf { it is DropTarget.Bar || !pageMoving } ?: DropTarget.None
+            val target = targetUnder(position)
             clearDragFields()
             if (dropped != null) onDrop(dropped, target)
             if (!settling && !vanishing) replica = null
@@ -339,7 +333,6 @@ internal class HomeDragState {
         moved = false
         hover = DropTarget.None
         outcome = DropOutcome.PutBack
-        pageMoving = false
         barUninstall = null
         barHits = emptyMap()
         edgeFlipRules?.onEnd()
@@ -473,20 +466,17 @@ internal class HomeDragState {
             Offset((hit.left + hit.right) / 2f, (hit.top + hit.bottom) / 2f)
         }
 
-    /** Switches the page the drag is over, as an edge flip starts to move the pager. */
+    /** Switches the page the drag is over, as an edge flip starts: that page takes drops from here on. */
     fun setPage(page: Int) {
         dropLayout = dropLayout.copy(page = page)
-        pageMoving = true
         refreshTarget()
     }
 
     val page: Int get() = dropLayout.page
 
-    /** The flip finished: the edge bands can arm again and the page under the item takes drops. */
+    /** The flip finished: the edge bands can arm again. */
     fun edgeFlipEnded() {
         edgeFlipRules?.onFlipEnded()
-        pageMoving = false
-        refreshTarget()
     }
 
     /** Keeps the edge bands measured against the surface the drag position lives in. */

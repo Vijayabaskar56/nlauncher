@@ -858,10 +858,9 @@ fun HomeScreen(
         } else {
             val before = latestHome
             val landed: suspend () -> Unit = { snapshotFlow { latestHome }.first { now -> now != before } }
-            val pageMoving = dragState.pageMoving
             dragState.finishDrop { dropped, target ->
                 val landedOnPending = hadPendingPage && target is DropTarget.Cell && target.page == pending
-                val outcome = if (pageMoving) DropOutcome.PutBack else judgeDrop(dropped, target)
+                val outcome = judgeDrop(dropped, target)
                 if (outcome is DropOutcome.Accepted) commitDrop(dropped, target, outcome.joins)
                 if (target is DropTarget.Bar) performDropBarAction(dropped, target.action)
                 if (landedOnPending && outcome is DropOutcome.Accepted) {
