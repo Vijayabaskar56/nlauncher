@@ -7,7 +7,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,6 +22,7 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -227,6 +227,8 @@ fun HomeScreen(
     val pagerState = rememberPagerState(
         initialPage = initialPage.coerceIn(0, pageCount - 1),
     ) { currentPageCount.value }
+    // Down to the last pixel: until the pager has settled it takes the next tap for itself.
+    val pageSettle = remember { V2Motion.settle(visibilityThreshold = 1f) }
     val folderBounds = remember { FolderCardBounds() }
     val edgeBandWidthPx = with(density) { HomeMetrics.edgeFlipBandWidth.toPx() }
     val edgeRearmDistancePx = with(density) { HomeMetrics.edgeFlipRearmDistance.toPx() }
@@ -425,17 +427,10 @@ fun HomeScreen(
         held?.let(::settleHome)
     }
 
-    /** Every page change Home makes itself, at one pace; a swipe keeps the pager's own fling. */
+    /** A page change Home makes itself settles like a swipe that was let go of. */
     suspend fun showPage(page: Int) {
         val target = page.coerceIn(0, (pagerState.pageCount - 1).coerceAtLeast(0))
-        if (animationsDisabled) {
-            pagerState.scrollToPage(target)
-        } else {
-            pagerState.animateScrollToPage(
-                target,
-                animationSpec = tween(V2Motion.pageChangeMs, easing = V2Motion.pageChangeEasing),
-            )
-        }
+        if (animationsDisabled) pagerState.scrollToPage(target) else pagerState.animateScrollToPage(target, animationSpec = pageSettle)
     }
 
     LaunchedEffect(pageScroll) {
@@ -1203,6 +1198,7 @@ fun HomeScreen(
                         // One neighbour stays composed so a swipe's destination is ready before its
                         // animation starts; a drag keeps its source page through a pin instead.
                         beyondViewportPageCount = 1,
+                        flingBehavior = PagerDefaults.flingBehavior(pagerState, snapAnimationSpec = pageSettle),
                         userScrollEnabled = HomeGestureArbiter.pageSwipeAllowed(interaction()),
                     ) { page ->
                         val tileHandlers = HomeTileGestureHandlers(

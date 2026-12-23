@@ -1562,6 +1562,16 @@ class HomeDragTest {
     }
 
     @Test
+    fun aTapSoonAfterAPageSwipeLaunches() {
+        showHome(homeWithTwoPages())
+        swipeToTheNextPage()
+        step(272)
+        tap(boundsOf("Maps").center)
+        assertEquals(listOf("Maps"), launched)
+        assertOnPage(2, of = 2)
+    }
+
+    @Test
     fun theHomeButtonWinsOverAPageStillSettling() {
         showHome(homeWithTwoPages())
         val rest = boundsOf("Chrome")
@@ -1582,7 +1592,7 @@ class HomeDragTest {
         val rest = boundsOf("Chrome")
         pickFromHomeMenu("Add page")
         assertEquals(2, home.pageCount)
-        step(V2Motion.pageChangeMs / 2L)
+        step(48)
         val midway = rule.onNodeWithContentDescription("Chrome", useUnmergedTree = true).fetchSemanticsNode().positionInRoot.x
         assertTrue("page 1 is sliding out, at $midway", midway < rest.left - 20f && midway > rest.left - 392f)
         step(400)
@@ -1615,7 +1625,7 @@ class HomeDragTest {
     fun removingAnEmptyPageMovesToItsNeighbourFirst() {
         showEmptyLastPage()
         pickFromHomeMenu("Remove empty page")
-        step(V2Motion.pageChangeMs / 2L)
+        step(48)
         assertEquals("still there while it slides out", 0, changes)
         rule.onNodeWithContentDescription("Maps").assertExists()
         step(400)
@@ -1629,7 +1639,7 @@ class HomeDragTest {
         showEmptyLastPage()
         val before = home
         pickFromHomeMenu("Remove empty page")
-        step(V2Motion.pageChangeMs / 2L)
+        step(48)
         press(Offset(200f, 600f))
         moveTo(Offset(150f, 600f))
         moveTo(Offset(100f, 600f))
