@@ -42,8 +42,9 @@ import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
  * so a sideways swipe is taken only where paging cannot.
  *
  * When Swipe up opens Search and [onSwipeUpFollow] is given, an upward drag is reported
- * continuously as a 0..1 progress (with rubber-band overshoot past 1) and its release as a
- * commit/cancel decision, instead of firing once at the threshold.
+ * continuously as a 0..1 progress (with rubber-band overshoot past 1) and its release to
+ * [onSwipeUpRelease] as a commit/cancel decision with the finger's speed, in full transitions a
+ * second and negative on the way down, instead of firing once at the threshold.
  *
  * The swipe detector runs in the Main pass before the enclosing pager. Until the recognizer claims
  * a touch it consumes nothing, so child taps, tile drags and the pager's own swipe are untouched;
@@ -60,7 +61,7 @@ internal fun Modifier.homePageGestures(
     accessibilityActions: List<CustomAccessibilityAction>,
     onGesture: (HomeGesture, anchor: Offset?) -> Unit,
     onSwipeUpFollow: ((Float) -> Unit)? = null,
-    onSwipeUpRelease: ((Boolean) -> Unit)? = null,
+    onSwipeUpRelease: ((commit: Boolean, speed: Float) -> Unit)? = null,
     isEmptySpace: (Offset) -> Boolean = { true },
     allowed: () -> Boolean = { true },
     pagerRoom: () -> PagerRoom = { PagerRoom.None },
@@ -107,7 +108,7 @@ private data class HomePageGesturesElement(
     val gestures: Map<HomeGesture, GestureAction>,
     val onGesture: (HomeGesture, anchor: Offset?) -> Unit,
     val onSwipeUpFollow: ((Float) -> Unit)?,
-    val onSwipeUpRelease: ((Boolean) -> Unit)?,
+    val onSwipeUpRelease: ((commit: Boolean, speed: Float) -> Unit)?,
     val isEmptySpace: (Offset) -> Boolean,
     val allowed: () -> Boolean,
     val pagerRoom: () -> PagerRoom,
@@ -128,7 +129,7 @@ private class HomePageGesturesNode(
     gestures: Map<HomeGesture, GestureAction>,
     private var onGesture: (HomeGesture, anchor: Offset?) -> Unit,
     private var onSwipeUpFollow: ((Float) -> Unit)?,
-    private var onSwipeUpRelease: ((Boolean) -> Unit)?,
+    private var onSwipeUpRelease: ((commit: Boolean, speed: Float) -> Unit)?,
     private var isEmptySpace: (Offset) -> Boolean,
     private var allowed: () -> Boolean,
     private var pagerRoom: () -> PagerRoom,
@@ -145,7 +146,7 @@ private class HomePageGesturesNode(
         gestures: Map<HomeGesture, GestureAction>,
         onGesture: (HomeGesture, anchor: Offset?) -> Unit,
         onSwipeUpFollow: ((Float) -> Unit)?,
-        onSwipeUpRelease: ((Boolean) -> Unit)?,
+        onSwipeUpRelease: ((commit: Boolean, speed: Float) -> Unit)?,
         isEmptySpace: (Offset) -> Boolean,
         allowed: () -> Boolean,
         pagerRoom: () -> PagerRoom,
@@ -182,7 +183,7 @@ private class HomePageGesturesNode(
                     onGesture = { gesture, anchor -> fire(gesture, anchor) },
                     onFollow = { progress -> onSwipeUpFollow?.invoke(progress) },
                     onCommitPoint = { currentValueOf(LocalHapticFeedback).performV2Haptic(V2HapticType.Threshold) },
-                    onRelease = { commit -> onSwipeUpRelease?.invoke(commit) },
+                    onRelease = { commit, speed -> onSwipeUpRelease?.invoke(commit, speed) },
                 )
             })
         }
@@ -231,7 +232,7 @@ private suspend fun PointerInputScope.detectPageSwipes(
     onGesture: (HomeGesture, anchor: Offset?) -> Unit,
     onFollow: (Float) -> Unit,
     onCommitPoint: () -> Unit,
-    onRelease: (Boolean) -> Unit,
+    onRelease: (commit: Boolean, speed: Float) -> Unit,
 ) {
     awaitEachGesture {
         val heightPx = followHeightPx().takeIf { height -> height > 0f } ?: size.height.toFloat()
@@ -260,7 +261,7 @@ private suspend fun AwaitPointerEventScope.awaitPageSwipe(
     onGesture: (HomeGesture, anchor: Offset?) -> Unit,
     onFollow: (Float) -> Unit,
     onCommitPoint: () -> Unit,
-    onRelease: (Boolean) -> Unit,
+    onRelease: (commit: Boolean, speed: Float) -> Unit,
 ) {
     var pastCommitPoint = false
     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Main)
@@ -304,7 +305,7 @@ private suspend fun AwaitPointerEventScope.awaitPageSwipe(
                     }
                     is GestureStep.EndFollow -> {
                         owned = true
-                        onRelease(step.commit)
+                        onRelease(step.commit, step.upwardVelocityPx / heightPx)
                     }
                 }
             }
@@ -314,7 +315,7 @@ private suspend fun AwaitPointerEventScope.awaitPageSwipe(
     } finally {
         // A consumed stream, lost pointer, Home press or node uninstall must never leave the
         // Search layer stuck half-open: a cancelled follow releases as a cancel.
-        if (recognizer.isFollowing) onRelease(false)
+        if (recognizer.isFollowing) onRelease(false, 0f)
     }
 }
 

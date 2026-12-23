@@ -67,7 +67,7 @@ class WidgetPressGesturesTest {
                         accessibilityActions = emptyList(),
                         onGesture = { gesture, _ -> pageGestures += gesture },
                         onSwipeUpFollow = { progress -> follows += progress },
-                        onSwipeUpRelease = {},
+                        onSwipeUpRelease = { _, _ -> },
                         isEmptySpace = { position -> position.y < 300f || position.y > 500f },
                         allowed = { !held },
                     ),

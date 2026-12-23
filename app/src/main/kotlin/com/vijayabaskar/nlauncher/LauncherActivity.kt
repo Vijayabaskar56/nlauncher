@@ -28,13 +28,8 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -107,6 +102,7 @@ import com.vijayabaskar.nlauncher.ui.V2SearchNavState
 import com.vijayabaskar.nlauncher.ui.V2SearchSurfaceStack
 import com.vijayabaskar.nlauncher.ui.appIsOnHome
 import com.vijayabaskar.nlauncher.ui.resultKey
+import com.vijayabaskar.nlauncher.ui.swallowPointerInput
 import com.vijayabaskar.nlauncher.ui.tags.TagManagerContent
 import com.vijayabaskar.nlauncher.ui.tags.TagManagerScreen
 import com.vijayabaskar.nlauncher.ui.tags.appTagsById
@@ -120,7 +116,6 @@ import com.vijayabaskar.nlauncher.search.ResultKey
 import com.vijayabaskar.nlauncher.search.ResultKind
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowAction
-import com.vijayabaskar.nlauncher.ui.components.V2SurfaceSpecs
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.gridIconSizeDp
 import com.vijayabaskar.nlauncher.ui.home.HomeIcons
@@ -165,7 +160,9 @@ class LauncherActivity : ComponentActivity() {
     private var swipeJob: Job? = null
     private var swipeInProgress = false
     private var swipeCancelled = false
-    private var cancelSwipeUi: (() -> Unit)? = null
+
+    /** Takes Search off the screen in the same call; see [V2SearchNavState.cutToHome]. */
+    private var cutToHome: (() -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -217,10 +214,13 @@ class LauncherActivity : ComponentActivity() {
                     val scope = rememberCoroutineScope()
                     val disabled = rememberAnimationsDisabled()
                     val searchNav = remember {
-                        V2SearchNavState(initialSearch = viewModel.surface == Surface.Search)
+                        V2SearchNavState(
+                            initialSearch = viewModel.surface == Surface.Search,
+                            canType = { viewModel.surface == Surface.Search && !viewModel.isSettingsOpen },
+                        )
                     }
                     remember(searchNav, scope) {
-                        cancelSwipeUi = { scope.launch { searchNav.cancel() } }
+                        cutToHome = { scope.launch(start = CoroutineStart.UNDISPATCHED) { searchNav.cutToHome() } }
                     }
                     val settingsPresence = remember {
                         Animatable(if (viewModel.isSettingsOpen) 1f else 0f)
@@ -228,23 +228,11 @@ class LauncherActivity : ComponentActivity() {
                     var settingsComposed by remember { mutableStateOf(viewModel.isSettingsOpen) }
                     var settingsAtRoot by remember { mutableStateOf(true) }
 
-                    var previousSurface by remember { mutableStateOf(viewModel.surface) }
-                    var previousSettingsOpen by remember { mutableStateOf(viewModel.isSettingsOpen) }
                     LaunchedEffect(viewModel.surface, viewModel.isSettingsOpen) {
-                        val surface = viewModel.surface
-                        val settingsOpen = viewModel.isSettingsOpen
-                        if (surface == Surface.Home || settingsOpen) focusManager.clearFocus()
-                        if (settingsOpen) {
-                            searchNav.focusReady = false
-                        } else if (previousSettingsOpen && surface == Surface.Search && previousSurface == Surface.Search) {
-                            // Back from Settings onto an already-open Search panel restores the field.
-                            searchNav.focusReady = true
-                        }
-                        previousSurface = surface
-                        previousSettingsOpen = settingsOpen
+                        if (viewModel.surface == Surface.Home || viewModel.isSettingsOpen) focusManager.clearFocus()
                     }
-                    LaunchedEffect(viewModel.surface) {
-                        // Springs from wherever the surface is: a tap, Back, or a pull that left it part way.
+                    // Looks again after a cut to Home: Search may have closed and been asked for in one frame.
+                    LaunchedEffect(viewModel.surface, searchNav.homeCuts) {
                         if (viewModel.surface == Surface.Search) {
                             searchNav.open(animationsDisabled = disabled)
                         } else {
@@ -255,9 +243,9 @@ class LauncherActivity : ComponentActivity() {
                         settingsAtRoot = true
                         if (viewModel.isSettingsOpen) {
                             settingsComposed = true
-                            settingsPresence.animateTo(1f, V2SurfaceSpecs.enter(disabled))
+                            settingsPresence.animateTo(1f, if (disabled) snap() else V2Motion.settle())
                         } else {
-                            settingsPresence.animateTo(0f, V2SurfaceSpecs.exit(disabled))
+                            settingsPresence.animateTo(0f, if (disabled) snap() else V2Motion.fast())
                             settingsComposed = false
                         }
                     }
@@ -277,17 +265,19 @@ class LauncherActivity : ComponentActivity() {
                         } finally {
                             if (completed) {
                                 focusManager.clearFocus()
+                                searchNav.leave()
                                 viewModel.closeSearch()
-                            } else {
-                                scope.launch { searchNav.resumeAfterBackCancel(disabled) }
+                            } else if (viewModel.surface == Surface.Search) {
+                                // Not when the Home button ended the gesture: that has cut to Home.
+                                scope.launch { searchNav.open(disabled) }
                             }
                         }
                     }
                     // Back at the Home root is a no-op rather than finishing the Home activity.
                     BackHandler(enabled = viewModel.surface == Surface.Home && !viewModel.isSettingsOpen) { }
 
-                    // Predictive back from the Settings root slides the whole Settings surface
-                    // back down with the finger and cancels cleanly.
+                    // Predictive back from the Settings root takes the whole Settings surface away
+                    // with the finger and cancels cleanly.
                     PredictiveBackHandler(enabled = viewModel.isSettingsOpen && settingsAtRoot) { backProgress ->
                         var completed = false
                         try {
@@ -298,11 +288,9 @@ class LauncherActivity : ComponentActivity() {
                         } finally {
                             if (completed) {
                                 viewModel.closeSettings()
-                            } else {
-                                scope.launch {
-                                    if (disabled) settingsPresence.snapTo(1f)
-                                    else settingsPresence.animateTo(1f, V2Motion.flingSpring)
-                                }
+                            } else if (viewModel.isSettingsOpen) {
+                                // Not when the Home button ended the gesture: Settings is on its way out then.
+                                scope.launch { settingsPresence.animateTo(1f, if (disabled) snap() else V2Motion.settle()) }
                             }
                         }
                     }
@@ -312,19 +300,7 @@ class LauncherActivity : ComponentActivity() {
                     val pinBackdrop = rememberV2BackdropState()
                     Box(modifier = Modifier.fillMaxSize()) {
                         V2BackdropLayer(state = pinBackdrop, modifier = Modifier.fillMaxSize()) {
-                        // Outside the Box that shrinks under Settings, so the dim always reaches the screen's edges.
                         WallpaperDimLayer(settings.theme.wallpaperDimPercent)
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .graphicsLayer {
-                                    val presence = settingsPresence.value.coerceIn(0f, 1f)
-                                    val scale = 1f - 0.03f * presence
-                                    scaleX = scale
-                                    scaleY = scale
-                                    alpha = 1f - 0.2f * presence
-                                },
-                        ) {
                             V2SearchSurfaceStack(
                                 state = searchNav,
                                 fromTop = viewModel.searchFromTop,
@@ -351,7 +327,7 @@ class LauncherActivity : ComponentActivity() {
                                                     }
                                                 }
                                             },
-                                            onSwipeUpRelease = { commit ->
+                                            onSwipeUpRelease = { commit, speed ->
                                                 val cancelled = swipeCancelled
                                                 swipeCancelled = false
                                                 swipeInProgress = false
@@ -360,11 +336,15 @@ class LauncherActivity : ComponentActivity() {
                                                 if (cancelled) {
                                                     // A Home press already dismissed this gesture.
                                                 } else if (commit) {
-                                                    if (viewModel.surface == Surface.Home) viewModel.openSearch()
+                                                    if (viewModel.surface == Surface.Home) {
+                                                        searchNav.letGo(speed)
+                                                        viewModel.openSearch()
+                                                    }
                                                 } else {
+                                                    searchNav.letGo(speed)
                                                     val generation = swipeGeneration
                                                     swipeJob = scope.launch {
-                                                        if (generation == swipeGeneration) searchNav.release(disabled)
+                                                        if (generation == swipeGeneration) searchNav.close(disabled)
                                                     }
                                                 }
                                             },
@@ -384,15 +364,15 @@ class LauncherActivity : ComponentActivity() {
                                     }
                                 },
                             )
-                        }
                         if (settingsComposed) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
+                                    .then(if (viewModel.isSettingsOpen) Modifier else Modifier.swallowPointerInput())
                                     .graphicsLayer {
                                         val presence = settingsPresence.value.coerceIn(0f, 1f)
                                         alpha = presence
-                                        translationY = (1f - presence) * size.height
+                                        translationY = (1f - presence) * V2Motion.slide.toPx()
                                     },
                             ) {
                                 val iconPacks by viewModel.iconPacks.collectAsStateWithLifecycle()
@@ -524,6 +504,7 @@ class LauncherActivity : ComponentActivity() {
 
     private fun onHomeIntent(intent: Intent) {
         cancelSwipe()
+        cutToHome?.invoke()
         pinRequests.dismiss()
         val wasShowingHome = hasWindowFocus() && (intent.flags and Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT) == 0
         // Only the Home button itself, never an icon launch, and only over bare Home.
@@ -543,20 +524,20 @@ class LauncherActivity : ComponentActivity() {
         val power = getSystemService(PowerManager::class.java)
         if (!isChangingConfigurations && (power == null || power.isInteractive) && !isInMultiWindowMode) {
             cancelSwipe()
+            // Here, not as an effect of the next line: no frame comes until the launcher is back.
+            cutToHome?.invoke()
             viewModel.closeSearch()
             viewModel.onOpenFolder(null)
         }
     }
 
-    /** Drops any swipe still driving the surface and snaps the layers back to Home. */
+    /** Takes the surface from any swipe still driving it, and ignores the rest of that swipe. */
     private fun cancelSwipe() {
         swipeGeneration++
-        val hadGesture = swipeInProgress || swipeCancelled
+        swipeCancelled = swipeInProgress || swipeCancelled
         swipeInProgress = false
-        swipeCancelled = hadGesture
         swipeJob?.cancel()
         swipeJob = null
-        if (hadGesture) cancelSwipeUi?.invoke()
     }
 
     override fun onDestroy() {
@@ -565,11 +546,9 @@ class LauncherActivity : ComponentActivity() {
     }
 }
 
-/** How deep each Search panel sits: the results list is the root, browsers open above it. */
-private fun panelDepth(panel: SearchPanel): Int = when (panel) {
-    SearchPanel.Search -> 0
-    SearchPanel.AllApps, SearchPanel.Tags -> 1
-}
+/** A recomposition scope of its own: what [content] reads, such as each keystroke, recomposes only [content]. */
+@Composable
+private fun RecomposedAlone(content: @Composable () -> Unit) = content()
 
 /** Everything that changes an icon's pixels. Rows reload their icons when it changes. */
 private data class IconReloadKey(
@@ -722,7 +701,7 @@ private fun HomeSurface(
     settings: LauncherSettings,
     notices: HomeNotices,
     onSwipeUpFollow: (Float) -> Unit = {},
-    onSwipeUpRelease: (Boolean) -> Unit = {},
+    onSwipeUpRelease: (commit: Boolean, speed: Float) -> Unit = { _, _ -> },
 ) {
     val iconStyle = rememberIconStyle(settings)
     val iconReloadKey = remember(iconStyle, settings.appOverrides, viewModel.appListGeneration, viewModel.iconDay) {
@@ -752,7 +731,6 @@ private fun HomeSurface(
     val adder = LocalWidgetAdder.current
     val context = LocalContext.current
     val view = LocalView.current
-    val animationsDisabled = rememberAnimationsDisabled()
     val shortcuts by viewModel.shortcuts.collectAsStateWithLifecycle()
     val pinnedShortcuts by viewModel.homeShortcuts.collectAsStateWithLifecycle()
     val homeShortcuts = remember(pinnedShortcuts) {
@@ -787,7 +765,7 @@ private fun HomeSurface(
         onPageSettled = viewModel::onHomePageSettled,
         onOpenFolder = viewModel::onOpenFolder,
         onLaunch = { app, icon ->
-            viewModel.launchApp(app, icon?.let { launchOrigin(view, it.roundToIntRect().toAndroidRect(), animationsDisabled) })
+            viewModel.launchApp(app, icon?.let { launchOrigin(view, it.roundToIntRect().toAndroidRect()) })
         },
         onOpenSearch = viewModel::openSearch,
         onHomeChange = { transform -> viewModel.updateSettings { current -> current.copy(home = transform(current.home)) } },
@@ -991,17 +969,11 @@ private fun Launcher(
             }
             completed = true
         } finally {
-            if (completed) {
-                scope.launch { viewModel.closeSearchPanel() }
-                scope.launch {
-                    if (disabled) panelBack.snapTo(0f)
-                    else panelBack.animateTo(0f, V2SurfaceSpecs.exit(animationsDisabled = false))
-                }
-            } else {
-                scope.launch {
-                    if (disabled) panelBack.snapTo(0f)
-                    else panelBack.animateTo(0f, V2Motion.dragSettleSpring)
-                }
+            if (completed) viewModel.closeSearchPanel()
+            // In the same call as the panel closing, so Search is in place on its first frame.
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                if (completed || disabled) panelBack.snapTo(0f)
+                else panelBack.animateTo(0f, V2Motion.settle())
             }
         }
     }
@@ -1016,24 +988,8 @@ private fun Launcher(
                 translationY = back * size.height * 0.12f
             },
     ) {
-        AnimatedContent(
-            targetState = viewModel.searchPanel,
-            modifier = Modifier.fillMaxSize(),
-            transitionSpec = {
-                val forward = panelDepth(targetState) >= panelDepth(initialState)
-                val enter = fadeIn(V2SurfaceSpecs.enter(disabled)) +
-                    slideInVertically(V2SurfaceSpecs.slide(disabled)) { height ->
-                        if (disabled) 0 else if (forward) height / 12 else -height / 14
-                    }
-                val exit = fadeOut(V2SurfaceSpecs.exit(disabled)) +
-                    slideOutVertically(V2SurfaceSpecs.slide(disabled)) { height ->
-                        if (disabled) 0 else if (forward) -height / 16 else height / 12
-                    }
-                enter togetherWith exit
-            },
-            label = "searchPanel",
-        ) { panel ->
-            when (panel) {
+        RecomposedAlone {
+            when (viewModel.searchPanel) {
                 SearchPanel.Search -> {
                     val tagShelf by viewModel.tagShelf.collectAsStateWithLifecycle()
                     val shown = shownState.value

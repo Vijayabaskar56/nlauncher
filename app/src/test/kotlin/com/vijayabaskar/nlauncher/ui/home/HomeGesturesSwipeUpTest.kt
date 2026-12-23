@@ -35,6 +35,7 @@ class HomeGesturesSwipeUpTest {
     private var gestures = 0
     private var follows = mutableListOf<Float>()
     private var releases = mutableListOf<Boolean>()
+    private var releaseSpeed = 0f
     private val haptics = mutableListOf<HapticFeedbackType>()
 
     private fun show() {
@@ -55,7 +56,10 @@ class HomeGesturesSwipeUpTest {
                             accessibilityActions = emptyList(),
                             onGesture = { _, _ -> gestures++ },
                             onSwipeUpFollow = { progress -> follows += progress },
-                            onSwipeUpRelease = { commit -> releases += commit },
+                            onSwipeUpRelease = { commit, speed ->
+                                releases += commit
+                                releaseSpeed = speed
+                            },
                         ),
                 )
             }
@@ -97,6 +101,8 @@ class HomeGesturesSwipeUpTest {
         assertTrue("progress is monotonic near the end", follows.last() >= follows.first())
         assertEquals("only one release", 1, releases.size)
         assertTrue("a long swipe commits", releases.single())
+        // 480 px in 300 ms, on a window 915 px tall.
+        assertEquals("the speed is in the units of the progress it carries on", 1600f / 915f, releaseSpeed, 0.1f)
         assertEquals("Swipe up is driven by follow, not fired at the threshold", 0, gestures)
     }
 

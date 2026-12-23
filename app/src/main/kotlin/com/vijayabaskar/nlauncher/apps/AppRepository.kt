@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -93,13 +94,13 @@ class AppRepository(context: Context) {
     /**
      * Starts [app]'s main activity. False when the system refused: the app was uninstalled or
      * disabled a moment ago, its profile is locked or paused, or this launcher no longer holds
-     * the Home role. A launcher reports that instead of crashing. With an [origin] the app opens out
-     * of the icon that was tapped.
+     * the Home role. A launcher reports that instead of crashing. The app is told [origin], where on
+     * the screen the tapped icon is; how its window opens is the system's own motion.
      */
-    fun launch(app: InstalledApp, origin: LaunchOrigin? = null): Boolean = attemptSystemCall(onFailure = { error ->
+    fun launch(app: InstalledApp, origin: Rect? = null): Boolean = attemptSystemCall(onFailure = { error ->
         Log.w(TAG, "Cannot launch ${app.component.flattenToShortString()}", error)
     }) {
-        launcherApps.startMainActivity(app.component, app.user, origin?.bounds, origin?.options)
+        launcherApps.startMainActivity(app.component, app.user, origin, null)
     }
 
     /**
