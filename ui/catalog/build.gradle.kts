@@ -23,6 +23,18 @@ android {
         versionName = "0.1.0"
     }
 
+    buildTypes {
+        // For judging motion on a phone: R8 and no HotSwan interpreter, like the launcher's staging build.
+        create("staging") {
+            initWith(getByName("release"))
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
+    }
+
     buildFeatures {
         compose = true
     }

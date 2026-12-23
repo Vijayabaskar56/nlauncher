@@ -204,7 +204,9 @@ hotswan reload --device <emulator serial> --module :app   # after each edit; `ho
   `app/build.gradle.kts`. HotSwan instruments a debug library module from the app, and its
   desktop-JVM interpreter then passes a null receiver into kit methods (`PaletteColors.copy`,
   `v2Glyph`) and fails launcher unit tests. `ui/catalog` (`:ui:catalog`) is a gallery app on the
-  kit's debug build, for hot-reloading kit work.
+  kit's debug build, for hot-reloading kit work: a Live page of working components and a Reference
+  page of the sample boards. Add a new component to `LiveSamples.kt`. To judge motion on a phone,
+  build `:ui:catalog:assembleStaging` (R8, no HotSwan).
 - The ecosystem permission is named per signing key: `sdk`'s build types set the
   `nlEcosystemPermission` placeholder (debug and staging share the debug name), and each app's build
   type picks the `sdk` build type of the same name. Two apps that declare one permission name with
