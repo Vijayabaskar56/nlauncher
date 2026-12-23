@@ -52,11 +52,15 @@ None on taps, launches, chips, play or page swipes.
 |---|---|---|
 | Plate on the wallpaper: widget, media card, folder | `shapes.widget` 18 | `glass` |
 | Card on a page | `shapes.group` 16 | `tile`; nested parts `tile2` |
-| Popup or menu | `shapes.group` 16 | `glass(solid = true)`, 16 from the screen edge |
+| Menu, all three kinds | see below | `v2MenuPlate`: opaque, one step up from a card, no outline, 16 from the screen edge |
+| · hold on Home | `shapes.pill` | stacked `V2MenuPill`s, 56 high and 4 apart, just above the finger, Settings last; Home dims |
+| · hold on an item | `shapes.dialog` 28 | actions in a bar over the app's shortcuts in two columns; Home dims and the item stays lit |
+| · three dots | `shapes.dialog` 28 | one card by the button, 52 rows in `title`; nothing behind it dims |
 | Row, artwork, thumbnail | `shapes.row` 12 | |
 | Sheet, dialog | `shapes.sheet` 28 on top, `shapes.dialog` 28 all round | a page's grey (one step up in dark), no outline; cards on it are `tile` |
 | Anything pressed on its own | pill | |
 
+- A menu never blurs what is behind it. Blur is for sheets, dialogs and open folders.
 - Page margin 12, in a sheet too; card padding 18 × 14, dialog padding 24, 24 under a page title whatever comes first.
 - Row heights: one line 52, two lines 71, three lines 90, 40 dp icon rows 60.
 - A row's leading glyph is 22, a real app or person icon 40. Glyphs are 1.5 stroke on the 24 grid, in `text`.

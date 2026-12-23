@@ -9,10 +9,10 @@ import androidx.compose.ui.geometry.Offset
 internal data class HomeMenuPlacement(val x: Float, val y: Float, val pivotX: Float, val pivotY: Float)
 
 /**
- * Anchors the Home menu at the press that opened it, like a context menu: it opens down and to
- * the right of [press], flips left or up where that side has no room, and always stays [margin]
- * inside the bounds. It grows from the press point. With no [press] (an accessibility action) it
- * is centred and grows from its centre.
+ * Centres the Home menu across the screen, [gap] above the [press] that opened it so the finger
+ * hides none of it, or [gap] below where there is no room above, and always [margin] inside the
+ * bounds. It grows from the side the press is on. With no [press] (an accessibility action) it is
+ * centred both ways and grows from its centre.
  */
 internal fun homeMenuPlacement(
     press: Offset?,
@@ -20,22 +20,22 @@ internal fun homeMenuPlacement(
     menuHeight: Float,
     boundsWidth: Float,
     boundsHeight: Float,
+    gap: Float,
     margin: Float,
 ): HomeMenuPlacement {
+    val x = ((boundsWidth - menuWidth) / 2f).coerceAtLeast(0f)
     if (press == null) {
         return HomeMenuPlacement(
-            x = ((boundsWidth - menuWidth) / 2f).coerceAtLeast(0f),
+            x = x,
             y = ((boundsHeight - menuHeight) / 2f).coerceAtLeast(0f),
             pivotX = 0.5f,
             pivotY = 0.5f,
         )
     }
-    val maxX = maxOf(margin, boundsWidth - margin - menuWidth)
+    val above = press.y - gap - menuHeight
+    val below = press.y + gap
     val maxY = maxOf(margin, boundsHeight - margin - menuHeight)
-    val opensLeft = press.x + menuWidth > boundsWidth - margin && press.x - menuWidth >= margin
-    val opensUp = press.y + menuHeight > boundsHeight - margin && press.y - menuHeight >= margin
-    val x = (if (opensLeft) press.x - menuWidth else press.x).coerceIn(margin, maxX)
-    val y = (if (opensUp) press.y - menuHeight else press.y).coerceIn(margin, maxY)
+    val y = if (above < margin && below <= maxY) below else above.coerceIn(margin, maxY)
     return HomeMenuPlacement(
         x = x,
         y = y,

@@ -10,6 +10,7 @@ import com.vijayabaskar.nlauncher.ui.components.samples.V2RowStatesSample
 import com.vijayabaskar.nlauncher.ui.components.samples.V2SheetPartsSample
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.vijayabaskar.nlauncher.theme.ThemeMode
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -218,6 +219,42 @@ class V2ScreenshotTest {
             screen = "home-long-press-fallback-production",
             interact = { openTileMenu(this) },
         ) { ProductionHomeLongPressFixture() }
+    }
+
+    @Test
+    fun homeLongPressShortcutsProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "home-long-press-shortcuts-production",
+            interact = { openTileMenu(this) },
+        ) { ProductionHomeShortcutsFixture() }
+    }
+
+    @Test
+    fun homeLongPressShortcutsLight() {
+        captureLightHome("home-long-press-shortcuts-light", { openTileMenu(this) }) { ProductionHomeShortcutsFixture() }
+    }
+
+    @Test
+    fun homeMenuLight() {
+        captureLightHome("home-menu-light", { openHomeMenu(this) }) { ProductionHomeFixture() }
+    }
+
+    @Test
+    fun homeOverflowMenuLight() {
+        captureLightHome("home-overflow-menu-light", { onNodeWithContentDescription("More options").performClick() }) {
+            ProductionHomeFixture()
+        }
+    }
+
+    private fun captureLightHome(
+        screen: String,
+        interact: ComposeContentTestRule.() -> Unit,
+        content: @Composable () -> Unit,
+    ) {
+        V2Screenshot.capture(rule = composeRule, screen = screen, lightWallpaper = true, interact = interact) {
+            CompositionLocalProvider(LocalFixtureThemeMode provides ThemeMode.Light, content = content)
+        }
     }
 
     @Test

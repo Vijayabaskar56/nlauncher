@@ -31,6 +31,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import com.vijayabaskar.nlauncher.apps.AppShortcut
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeLayout
@@ -274,6 +275,7 @@ internal fun ProductionHome(
     notices: HomeNotices? = null,
     extraTiles: List<HomeTile> = emptyList(),
     badgeCount: (InstalledApp) -> Int = { 0 },
+    shortcutLabels: List<String> = emptyList(),
 ) {
     var home by remember(widgets, layout, clockFace) {
         mutableStateOf(productionHome(widgets, layout, extraTiles).copy(clockFace = clockFace))
@@ -311,9 +313,20 @@ internal fun ProductionHome(
             onOpenSettings = {},
             onDeleteWidget = {},
             notices = notices,
+            shortcutsFor = { app ->
+                shortcutLabels.map { label ->
+                    AppShortcut(app.component.packageName, label, app.user, userSerial = 0L, label = label, activity = null)
+                }
+            },
             modifier = Modifier.fillMaxSize(),
         )
     }
+}
+
+/** The shipped Home for the menu of an app that offers four shortcuts, one of them long. */
+@Composable
+fun ProductionHomeShortcutsFixture() {
+    ProductionHome(shortcutLabels = listOf("Home", "Work", "Nearby restaurants open now", "Share location"))
 }
 
 /** The shipped Home with badges of one digit, of the last one and of more, on the page, a folder and the dock. */

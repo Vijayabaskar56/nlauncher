@@ -174,6 +174,12 @@ internal class HomeDragState {
     var replica by mutableStateOf<DragReplica?>(null)
         private set
 
+    /**
+     * The tile whose popup draws it above the dim, so the page leaves it out. Read where a tile is
+     * drawn, so the tile and its copy trade places in one frame.
+     */
+    var litKey: () -> HomeItemKey? = { null }
+
     /** The folder a dragged member came from, while that drag is active; null for other drags. */
     val folderDragId: String? get() = if (isDragging) replica?.fromFolderId else null
 
