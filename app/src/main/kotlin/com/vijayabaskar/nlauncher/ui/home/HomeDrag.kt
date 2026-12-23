@@ -126,6 +126,14 @@ internal data class DragReplica(
 /** The longest a dropped copy waits for its move to be stored. */
 private const val LandingWaitMs = 500L
 
+/**
+ * Home draws a moved item at its old place until the move is stored, and the copy hides it there.
+ * With animations off, or a slow write, the copy would otherwise go first and show it twice.
+ */
+private suspend fun awaitLanding(landed: (suspend () -> Unit)?) {
+    if (landed != null) withTimeoutOrNull(LandingWaitMs) { landed() }
+}
+
 @Stable
 internal class HomeDragState {
     // Home is not mutated until a drop commits, so a cancel only has to restore the UI to idle;
@@ -429,14 +437,6 @@ internal class HomeDragState {
             awaitLanding(landed)
             if (vanishHolder === holder) replica = null
         }
-    }
-
-    /**
-     * Home draws a moved item at its old place until the move is stored, and the copy hides it there.
-     * With animations off, or a slow write, the copy would otherwise go first and show it twice.
-     */
-    private suspend fun awaitLanding(landed: (suspend () -> Unit)?) {
-        if (landed != null) withTimeoutOrNull(LandingWaitMs) { landed() }
     }
 
     private fun cancelSettle() {
