@@ -1,14 +1,7 @@
 package com.vijayabaskar.nlauncher.ui.home
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -296,17 +289,6 @@ internal fun HomeTileCell(
     )
 
     val animationsDisabled = rememberAnimationsDisabled()
-    val editEnter = if (animationsDisabled) {
-        EnterTransition.None
-    } else {
-        fadeIn(tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing)) +
-            scaleIn(initialScale = 0.8f, animationSpec = tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
-    }
-    val editExit = if (animationsDisabled) {
-        ExitTransition.None
-    } else {
-        fadeOut(tween(V2Motion.pressDurationMs, easing = V2Motion.EaseOut))
-    }
     val tileSemantics = if (enabled) {
         Modifier.clearAndSetSemantics {
             if (label.isNotEmpty()) contentDescription = label
@@ -331,11 +313,7 @@ internal fun HomeTileCell(
     }
     val folderIntent = animateFloatAsState(
         targetValue = if (taking) 1f else 0f,
-        animationSpec = when {
-            animationsDisabled -> snap()
-            taking -> tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing)
-            else -> tween(V2Motion.pressDurationMs, easing = V2Motion.EaseOut)
-        },
+        animationSpec = if (animationsDisabled) snap() else V2Motion.fast(),
         label = "folderIntent",
     )
     Box(
@@ -389,18 +367,13 @@ internal fun HomeTileCell(
                 .indication(interactions, V2FocusRing(view.iconShape())),
         ) {
             // The lifted copy has no edit chrome, so the chrome fades back in once it has landed.
-            EditChromeVisibility(
-                visible = editing && selected && !held,
-                enter = editEnter,
-                exit = editExit,
-            ) {
+            EditChromeVisibility(visible = editing && selected && !held, animationsDisabled) {
                 V2SelectedTileFrame(modifier = Modifier.size(iconSize), shape = view.iconShape())
             }
             val badge = tileRemoveBadge(isCircle = view is HomeTileView.App, shapeSize = iconSize)
             EditChromeVisibility(
                 visible = editing && onRemove != null && !held,
-                enter = editEnter,
-                exit = editExit,
+                animationsDisabled = animationsDisabled,
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     // offset follows the layout direction, so this mirrors itself in RTL.
@@ -678,19 +651,3 @@ private fun tileInteraction(
     return clickModifier.then(dragModifier)
 }
 
-/**
- * Calls the top-level [AnimatedVisibility] from a scope that has no Column/Row receiver, so the
- * edit chrome does not resolve Compose's ColumnScope/RowScope extension by accident.
- */
-@Composable
-private fun EditChromeVisibility(
-    visible: Boolean,
-    enter: EnterTransition,
-    exit: ExitTransition,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    AnimatedVisibility(visible = visible, enter = enter, exit = exit, modifier = modifier) {
-        content()
-    }
-}

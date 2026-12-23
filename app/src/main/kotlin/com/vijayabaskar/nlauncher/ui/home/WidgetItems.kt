@@ -22,7 +22,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -73,6 +72,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
@@ -474,13 +474,13 @@ internal fun WidgetResizeOverlay(
     LaunchedEffect(widget.appWidgetId, visible, animationsDisabled) {
         when {
             animationsDisabled -> presence.snapTo(if (visible) 1f else 0f)
-            visible -> presence.animateTo(1f, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
-            else -> presence.animateTo(0f, tween(V2Motion.pressDurationMs, easing = V2Motion.EaseOut))
+            visible -> presence.animateTo(1f, V2Motion.enter())
+            else -> presence.animateTo(0f, V2Motion.fast())
         }
         if (!visible) onHidden()
     }
     // Read while laying out only, so a step moves the outline without recomposing the frame.
-    val outlineSpring: AnimationSpec<Float> = if (animationsDisabled) snap() else V2Motion.dragSettleSpring
+    val outlineSpring: AnimationSpec<Float> = if (animationsDisabled) snap() else V2Motion.settle(visibilityThreshold = 0.1f)
     val outlineWidth = animateFloatAsState(metrics.widgetWidth(previewSpanX), outlineSpring, label = "resizeWidth")
     val outlineHeight = animateFloatAsState(metrics.widgetHeight(previewSpanY), outlineSpring, label = "resizeHeight")
     val done = {
@@ -612,9 +612,8 @@ internal fun WidgetResizeOverlay(
                         .align(Alignment.CenterEnd)
                         .offset(x = V2Spacing.touchTarget / 2)
                         .graphicsLayer {
-                            val p = presence.value
-                            scaleX = 0.8f + 0.2f * p
-                            scaleY = 0.8f + 0.2f * p
+                            scaleX = lerp(V2Motion.startScale, 1f, presence.value)
+                            scaleY = scaleX
                         },
                     onDragStart = {
                         dragTotal[0] = 0f
@@ -645,9 +644,8 @@ internal fun WidgetResizeOverlay(
                         .align(Alignment.BottomCenter)
                         .offset(y = V2Spacing.touchTarget / 2)
                         .graphicsLayer {
-                            val p = presence.value
-                            scaleX = 0.8f + 0.2f * p
-                            scaleY = 0.8f + 0.2f * p
+                            scaleX = lerp(V2Motion.startScale, 1f, presence.value)
+                            scaleY = scaleX
                         },
                     onDragStart = {
                         dragTotal[1] = 0f

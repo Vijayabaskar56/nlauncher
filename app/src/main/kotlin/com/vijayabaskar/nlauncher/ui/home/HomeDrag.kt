@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.ui.home
 
+import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.LinearEasing
@@ -39,6 +40,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
@@ -115,6 +117,23 @@ internal data class DragReplica(
     val folderCenter: Offset? = null,
     val face: @Composable (onCard: Boolean, V2LiftState) -> Unit = { _, _ -> },
 )
+
+/** A finger that has not moved for this long is at rest: the same gap the velocity tracker takes for a stop. */
+private const val RestedMs = 40L
+
+/** The most a settle may start with, in ways per second: any faster and it would run past its target. */
+private const val MaxSettleSpeed = 38f
+
+/**
+ * [velocity], in pixels per second, as shares per second of the [way] a settle runs, for a settle
+ * that goes from 0 to 1 along it. Only the part along the way counts; it is negative going away.
+ */
+internal fun settleSpeed(way: Offset, velocity: Offset): Float {
+    val distanceSquared = way.getDistanceSquared()
+    if (distanceSquared < 1f) return 0f
+    val speed = (way.x * velocity.x + way.y * velocity.y) / distanceSquared
+    return if (speed.isFinite()) speed.coerceIn(-MaxSettleSpeed, MaxSettleSpeed) else 0f
+}
 
 /** The longest a dropped copy waits for its move to be stored. */
 private const val LandingWaitMs = 500L
@@ -232,6 +251,12 @@ internal class HomeDragState {
     private var startPosition = Offset.Zero
     private var moveSlopPx = 8f
 
+    private val velocityTracker = VelocityTracker()
+    private var lastMoveMs = 0L
+
+    /** How fast the finger went when it let go, in pixels per second; the settle carries it on. */
+    private var releaseVelocity = Offset.Zero
+
     var overlayOriginInWindow: Offset = Offset.Zero
 
     private var barHits: Map<DragBarAction, BarHit> = emptyMap()
@@ -259,6 +284,8 @@ internal class HomeDragState {
         isDragging = true
         moved = false
         startPosition = windowPosition
+        velocityTracker.resetTracking()
+        releaseVelocity = Offset.Zero
         moveSlopPx = slopPx
         this.replica = replica
         this.sourceCell = sourceCell
@@ -307,6 +334,8 @@ internal class HomeDragState {
     fun move(windowPosition: Offset, pageCount: Int, hasPendingPage: Boolean, nowMs: Long): EdgeFlip? {
         if (!lifecycle.isDragging) return null
         position = windowPosition
+        velocityTracker.addPosition(nowMs, windowPosition)
+        lastMoveMs = nowMs
         if (!moved && (windowPosition - startPosition).getDistance() > moveSlopPx) moved = true
         if (targetUnder(windowPosition) != hover) refreshTarget()
         return edgeFlipRules?.onDrag(windowPosition.x, dropLayout.page, pageCount, hasPendingPage, nowMs)
@@ -318,8 +347,14 @@ internal class HomeDragState {
         return edgeFlipRules?.onDrag(position.x, dropLayout.page, pageCount, hasPendingPage, nowMs)
     }
 
-    fun finishDrop(onDrop: (DragReplica, DropTarget) -> Unit) {
+    fun finishDrop(nowMs: Long = SystemClock.uptimeMillis(), onDrop: (DragReplica, DropTarget) -> Unit) {
         lifecycle.onDrop(dragPointer) {
+            // A finger that rested before it let go has no speed left, whatever it did earlier.
+            releaseVelocity = if (nowMs - lastMoveMs > RestedMs) {
+                Offset.Zero
+            } else {
+                velocityTracker.calculateVelocity().let { velocity -> Offset(velocity.x, velocity.y) }
+            }
             val dropped = replica
             val target = targetUnder(position)
             clearDragFields()
@@ -363,6 +398,7 @@ internal class HomeDragState {
      * Springs the item's centre from where it was let go to [target], in window coordinates, and its
      * size to the page's when it lands [onPage], else to full size. It runs a share of the way rather
      * than the distance, so an item let go right on its place still comes down instead of cutting.
+     * It starts at the speed the finger had.
      * A drop that moved it passes [landed], which returns once Home shows the item in its new place.
      */
     fun beginSettle(
@@ -384,8 +420,9 @@ internal class HomeDragState {
         settleFrom = position
         settleTarget = target + grab * surfaceScaleTarget
         settleHolder = holder
+        val speed = if (animationsDisabled) 0f else settleSpeed(settleTarget - settleFrom, releaseVelocity)
         settleJob = scope.launch {
-            holder.animateTo(1f, V2Motion.dragSettleSpring)
+            holder.animateTo(1f, V2Motion.settle(), initialVelocity = speed)
             awaitLanding(landed)
             if (settleHolder === holder) replica = null
         }
@@ -419,15 +456,14 @@ internal class HomeDragState {
         vanishTarget = target
         vanishIntoBar = intoBar
         vanishHolder = holder
+        // Only towards the folder: a share below zero would make the item grow.
+        val speed = if (animationsDisabled) 0f else settleSpeed(vanishTravel, releaseVelocity).coerceAtLeast(0f)
         vanishJob = scope.launch {
-            holder.animateTo(
-                targetValue = 1f,
-                animationSpec = if (intoBar) {
-                    tween(durationMillis = V2Motion.dragVanishMs, easing = V2Motion.dragVanishEasing)
-                } else {
-                    V2Motion.dragSettleSpring
-                },
-            )
+            if (intoBar) {
+                holder.animateTo(1f, V2Motion.fast())
+            } else {
+                holder.animateTo(1f, V2Motion.settle(), initialVelocity = speed)
+            }
             awaitLanding(landed)
             if (vanishHolder === holder) replica = null
         }
@@ -575,7 +611,7 @@ internal fun HomeDragOverlay(state: HomeDragState, modifier: Modifier = Modifier
     }
     LaunchedEffect(state, state.surfaceScale, disabled) {
         snapshotFlow { state.surfaceScaleTarget }.collectLatest { target ->
-            if (disabled) state.surfaceScale.snapTo(target) else state.surfaceScale.animateTo(target, V2Motion.dragSettleSpring)
+            if (disabled) state.surfaceScale.snapTo(target) else state.surfaceScale.animateTo(target, V2Motion.settle())
         }
     }
 
@@ -697,10 +733,8 @@ private fun DropBar(state: HomeDragState) {
         val target = if (barVisible) 1f else 0f
         if (disabled) {
             slide.snapTo(target)
-        } else if (barVisible) {
-            slide.animateTo(target, tween(durationMillis = V2Motion.menuEnterMs, easing = V2Motion.menuEasing))
         } else {
-            slide.animateTo(target, tween(durationMillis = V2Motion.menuExitMs, easing = V2Motion.menuEasing))
+            slide.animateTo(target, if (barVisible) V2Motion.enter() else V2Motion.fast())
         }
         if (!barVisible) shown = false
     }
@@ -776,7 +810,7 @@ private fun DropBarPill(
         if (disabled) {
             hover.snapTo(target)
         } else {
-            hover.animateTo(target, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
+            hover.animateTo(target, V2Motion.fast())
         }
     }
     Box(

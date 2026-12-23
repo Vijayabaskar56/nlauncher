@@ -252,6 +252,40 @@ class HomeMotionTest {
         assertEquals("cancelled settle must not overwrite the new drag", halfway.x, dragState.replicaCenter.x, 0.01f)
     }
 
+    /** Drags right for 80 ms at 1000 px/s, lets go [restMs] later and returns how far the item settled in 32 ms. */
+    private fun settledAfterADrag(scope: () -> CoroutineScope, restMs: Long): Float {
+        dragState.start(replicaAt(Offset(100f, 100f)), Offset(100f, 100f), page = 0, sourceCell = GridCell(0, 0))
+        repeat(11) { i -> dragState.move(Offset(100f + i * 8f, 100f), 2, false, nowMs = 1_000L + i * 8L) }
+        dragState.finishDrop(nowMs = 1_080L + restMs) { _, _ -> dragState.beginSettle(Offset(380f, 100f), scope()) }
+        Snapshot.sendApplyNotifications()
+        frame()
+        val from = dragState.replicaCenter.x
+        step(32)
+        val travelled = dragState.replicaCenter.x - from
+        repeat(30) {
+            frame()
+            if (dragState.replica != null) assertTrue("never past its place", dragState.replicaCenter.x <= 380.5f)
+        }
+        return travelled
+    }
+
+    @Test
+    fun aDropCarriesOnAtTheFingersSpeedUnlessTheFingerRested() {
+        val scope = showDragOverlay()
+        val thrown = settledAfterADrag(scope, restMs = 8L)
+        val rested = settledAfterADrag(scope, restMs = 200L)
+        assertTrue("let go moving it travels further: $thrown against $rested", thrown > rested + 5f)
+    }
+
+    @Test
+    fun aSettleTakesOnlyTheSpeedAlongItsWayAndNeverTooMuch() {
+        assertEquals(5f, settleSpeed(Offset(200f, 0f), Offset(1000f, 700f)), 0.001f)
+        assertEquals("away from its place", -5f, settleSpeed(Offset(200f, 0f), Offset(-1000f, 0f)), 0.001f)
+        assertEquals("capped, so it cannot overshoot", 38f, settleSpeed(Offset(10f, 0f), Offset(9000f, 0f)), 0.001f)
+        assertEquals("let go on its place", 0f, settleSpeed(Offset.Zero, Offset(9000f, 0f)), 0f)
+        assertEquals(0f, settleSpeed(Offset(200f, 0f), Offset(Float.NaN, 0f)), 0f)
+    }
+
     @Test
     fun binHoverAndDropShrinksAndFadesTheReplicaIntoIt() {
         val scope = showDragOverlay()

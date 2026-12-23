@@ -1,6 +1,12 @@
 package com.vijayabaskar.nlauncher.ui.home
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
@@ -54,7 +60,32 @@ internal fun Modifier.drawnOnly(): Modifier = this
         layout(placeable.width, placeable.height) { placeable.place(placeable.width, 0) }
     }
 
-/** Progress of edit mode's page scale and chrome fade; springs and is interruptible. */
+/**
+ * A frame or badge that edit mode lays on an item. It also calls the top-level [AnimatedVisibility]
+ * from a scope with no Column or Row receiver, whose own extension would win by accident.
+ */
+@Composable
+internal fun EditChromeVisibility(
+    visible: Boolean,
+    animationsDisabled: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = if (animationsDisabled) {
+            EnterTransition.None
+        } else {
+            fadeIn(V2Motion.enter()) + scaleIn(V2Motion.enter(), initialScale = V2Motion.startScale)
+        },
+        exit = if (animationsDisabled) ExitTransition.None else fadeOut(V2Motion.fast()),
+        modifier = modifier,
+    ) {
+        content()
+    }
+}
+
+/** Progress of edit mode's page zoom; it has no bounce and is interruptible. */
 @Stable
 internal class EditMotionState {
     private val progress = Animatable(0f)
@@ -67,7 +98,7 @@ internal class EditMotionState {
             progress.snapTo(target)
             return
         }
-        progress.animateTo(targetValue = target, animationSpec = V2Motion.editSpring)
+        progress.animateTo(targetValue = target, animationSpec = V2Motion.settle())
     }
 }
 
