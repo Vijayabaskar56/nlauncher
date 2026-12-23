@@ -28,13 +28,7 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -565,11 +559,9 @@ class LauncherActivity : ComponentActivity() {
     }
 }
 
-/** How deep each Search panel sits: the results list is the root, browsers open above it. */
-private fun panelDepth(panel: SearchPanel): Int = when (panel) {
-    SearchPanel.Search -> 0
-    SearchPanel.AllApps, SearchPanel.Tags -> 1
-}
+/** A recomposition scope of its own: what [content] reads, such as each keystroke, recomposes only [content]. */
+@Composable
+private fun RecomposedAlone(content: @Composable () -> Unit) = content()
 
 /** Everything that changes an icon's pixels. Rows reload their icons when it changes. */
 private data class IconReloadKey(
@@ -991,17 +983,11 @@ private fun Launcher(
             }
             completed = true
         } finally {
-            if (completed) {
-                scope.launch { viewModel.closeSearchPanel() }
-                scope.launch {
-                    if (disabled) panelBack.snapTo(0f)
-                    else panelBack.animateTo(0f, V2SurfaceSpecs.exit(animationsDisabled = false))
-                }
-            } else {
-                scope.launch {
-                    if (disabled) panelBack.snapTo(0f)
-                    else panelBack.animateTo(0f, V2Motion.dragSettleSpring)
-                }
+            if (completed) viewModel.closeSearchPanel()
+            // In the same call as the panel closing, so Search is in place on its first frame.
+            scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                if (completed || disabled) panelBack.snapTo(0f)
+                else panelBack.animateTo(0f, V2Motion.settle())
             }
         }
     }
@@ -1016,24 +1002,8 @@ private fun Launcher(
                 translationY = back * size.height * 0.12f
             },
     ) {
-        AnimatedContent(
-            targetState = viewModel.searchPanel,
-            modifier = Modifier.fillMaxSize(),
-            transitionSpec = {
-                val forward = panelDepth(targetState) >= panelDepth(initialState)
-                val enter = fadeIn(V2SurfaceSpecs.enter(disabled)) +
-                    slideInVertically(V2SurfaceSpecs.slide(disabled)) { height ->
-                        if (disabled) 0 else if (forward) height / 12 else -height / 14
-                    }
-                val exit = fadeOut(V2SurfaceSpecs.exit(disabled)) +
-                    slideOutVertically(V2SurfaceSpecs.slide(disabled)) { height ->
-                        if (disabled) 0 else if (forward) -height / 16 else height / 12
-                    }
-                enter togetherWith exit
-            },
-            label = "searchPanel",
-        ) { panel ->
-            when (panel) {
+        RecomposedAlone {
+            when (viewModel.searchPanel) {
                 SearchPanel.Search -> {
                     val tagShelf by viewModel.tagShelf.collectAsStateWithLifecycle()
                     val shown = shownState.value

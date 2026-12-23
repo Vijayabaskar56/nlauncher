@@ -3,9 +3,11 @@ package com.vijayabaskar.nlauncher
 import android.content.Intent
 import android.window.BackEvent
 import androidx.activity.BackEventCompat
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -21,7 +23,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** How Search comes and goes in the real activity, which decides what cuts. */
+/** How Search and its panels come and go in the real activity, which decides what cuts. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp-mdpi")
 class SurfaceMotionWiringTest {
@@ -37,6 +39,10 @@ class SurfaceMotionWiringTest {
 
     /** Search's field is the only one on these screens. */
     private fun searchShows() = compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().isNotEmpty()
+
+    private fun fieldTop() = compose.onNode(hasSetTextAction()).getUnclippedBoundsInRoot().top.value
+
+    private fun topOf(text: String) = compose.onNodeWithText(text).getUnclippedBoundsInRoot().top.value
 
     private fun openSearchAndHoldTheClock() {
         waitForHome()
@@ -104,5 +110,37 @@ class SurfaceMotionWiringTest {
         assertEquals(Surface.Search, viewModel.surface)
         assertTrue("Search shows", searchShows())
         assertFalse("and Home is behind it", homeAnswers())
+    }
+
+    @Test
+    fun searchsPanelsAreInPlaceOnTheirFirstFrame() {
+        openSearchAndHoldTheClock()
+        compose.runOnUiThread { viewModel.openTags() }
+        twoFrames()
+        assertFalse("Search gives way at once", searchShows())
+        val first = topOf("New tag")
+        compose.mainClock.advanceTimeBy(1_000)
+        assertEquals("the tag manager does not travel", topOf("New tag"), first, 0.01f)
+    }
+
+    @Test
+    fun aPanelLeftByTheBackGestureGivesWayToSearchAlreadyInPlace() {
+        waitForHome()
+        compose.runOnUiThread { viewModel.openSearch() }
+        compose.waitForIdle()
+        val rest = fieldTop()
+        compose.runOnUiThread { viewModel.openTags() }
+        compose.waitForIdle()
+        val dispatcher = compose.activity.onBackPressedDispatcher
+        compose.runOnUiThread {
+            dispatcher.dispatchOnBackStarted(back(0f))
+            dispatcher.dispatchOnBackProgressed(back(0.8f))
+        }
+        compose.waitForIdle()
+
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { dispatcher.onBackPressed() }
+        twoFrames()
+        assertEquals("Search does not spring up from where the panel was", rest, fieldTop(), 0.01f)
     }
 }
