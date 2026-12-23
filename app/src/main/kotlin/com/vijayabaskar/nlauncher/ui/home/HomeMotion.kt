@@ -5,7 +5,11 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.vijayabaskar.nlauncher.theme.V2Motion
 
 /**
@@ -52,69 +56,17 @@ internal fun popAlpha(fraction: Float): Float =
 
 private const val PopOpaqueAt = 0.4f
 
-/** Progress of the folder card's open/close animation; 0f is the tile bounds, 1f is the card. */
-@Stable
-internal class FolderMotionState {
-    private val progress = Animatable(0f)
-
-    val fraction: Float get() = progress.value
-
-    internal suspend fun animateTo(target: Float, durationMillis: Int) {
-        progress.animateTo(
-            targetValue = target,
-            animationSpec = tween(durationMillis = durationMillis, easing = V2Motion.folderEasing),
-        )
+/**
+ * For something on its way out: still drawn where it is, but laid out off to the side, so that touches
+ * and TalkBack go to what is under it.
+ */
+internal fun Modifier.drawnOnly(): Modifier = this
+    .clearAndSetSemantics {}
+    .drawWithContent { translate(left = -size.width) { this@drawWithContent.drawContent() } }
+    .layout { measurable, constraints ->
+        val placeable = measurable.measure(constraints)
+        layout(placeable.width, placeable.height) { placeable.place(placeable.width, 0) }
     }
-
-    internal suspend fun snapTo(value: Float) {
-        progress.snapTo(value)
-    }
-}
-
-@Composable
-internal fun rememberFolderMotionState(): FolderMotionState = remember { FolderMotionState() }
-
-/**
- * The graphics-layer transform, about the card's top-left corner, that grows a folder card out of its
- * icon. One scale for both axes: the header and the icons keep their shape at every size.
- */
-internal data class FolderCardTransform(
-    val scale: Float,
-    val translationX: Float,
-    val translationY: Float,
-    val alpha: Float,
-)
-
-/**
- * Starts as wide as [origin], the folder's icon, and centred on it; ends at [final], the open card.
- * With no icon to come from the card is simply there; not laid out yet, it stays unseen, so it never
- * flashes at full size before it starts to grow.
- */
-internal fun folderCardTransform(origin: Rect?, final: Rect?, progress: Float): FolderCardTransform {
-    if (origin == null) return FolderCardTransform(1f, 0f, 0f, 1f)
-    if (final == null || final.width <= 0f || final.height <= 0f) return FolderCardTransform(1f, 0f, 0f, 0f)
-    val remaining = (1f - progress).coerceIn(0f, 1f)
-    val closedScale = origin.width / final.width
-    val closedLeft = origin.center.x - final.width * closedScale / 2f
-    val closedTop = origin.center.y - final.height * closedScale / 2f
-    return FolderCardTransform(
-        scale = 1f + (closedScale - 1f) * remaining,
-        translationX = (closedLeft - final.left) * remaining,
-        translationY = (closedTop - final.top) * remaining,
-        alpha = (progress * V2Motion.folderAlphaRamp).coerceIn(0f, 1f),
-    )
-}
-
-/** How far the folder has opened by [V2Motion.menuFadeInMs]. */
-private val FolderContentShownBy =
-    V2Motion.folderEasing.transform(V2Motion.menuFadeInMs.toFloat() / V2Motion.folderOpenMs)
-
-/**
- * How much of the folder's title and apps shows at [progress]: all of it within
- * [V2Motion.menuFadeInMs] of opening, long before the card stops growing. Taken from the card's own
- * progress, so a close, or a tap that turns the opening round, takes them away again.
- */
-internal fun folderContentAlpha(progress: Float): Float = (progress / FolderContentShownBy).coerceIn(0f, 1f)
 
 /** Progress of edit mode's page scale and chrome fade; springs and is interruptible. */
 @Stable

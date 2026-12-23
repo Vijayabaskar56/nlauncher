@@ -7,6 +7,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -115,7 +116,6 @@ import com.vijayabaskar.nlauncher.widgets.WidgetLog
 import com.vijayabaskar.nlauncher.widgets.describeCells
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -248,14 +248,14 @@ fun HomeScreen(
     var tileMenuVisible by remember { mutableStateOf(false) }
     var menuVisible by remember { mutableStateOf(false) }
     var menuAnchor by remember { mutableStateOf<Offset?>(null) }
-    var renderedFolderId by remember { mutableStateOf<String?>(null) }
-    val folderMotion = rememberFolderMotionState()
+    // A folder that was pulled closed, while its card fades from where the finger left it.
+    var fadingFolderId by remember { mutableStateOf<String?>(null) }
     // Home's one blurred layer: the folder, the Home menu and the three-dot menu each cover it
     // by how open they are, and the page column blurs by the strongest of them.
     val homeBackdrop = rememberV2BackdropState()
     val editMotion = rememberEditMotionState()
     val tileBounds = remember { HashMap<HomeItemKey, Rect>() }
-    // Where each icon was when it was last tapped: what its folder or its app grows out of.
+    // Where each icon was when it was last tapped: what its app grows out of.
     val openedFrom = remember { HashMap<HomeItemKey, Rect>() }
     val rememberOpenedFrom: (HomeItemKey, Rect) -> Unit = remember { { key, icon -> openedFrom[key] = icon } }
     val currentOnLaunch by rememberUpdatedState(onLaunch)
@@ -344,17 +344,15 @@ fun HomeScreen(
             if (event == Lifecycle.Event.ON_STOP) {
                 resizing = false
                 widgetMenuVisible = false
+                // Frames stop with Home, so the rest of a fade would play when it comes back.
+                fadingFolderId = null
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    var folderCloseInstantly by remember { mutableStateOf(false) }
     var folderHiddenForDrag by remember { mutableStateOf(false) }
     val shownFolderId = openFolderId ?: dragState.folderDragId
-    val resetSeen = remember { intArrayOf(resets) }
-    val resetArrived = resetSeen[0] != resets
-    if (resetArrived) resetSeen[0] = resets
     val resetsState = rememberUpdatedState(resets)
     val followState = rememberUpdatedState(onSwipeUpFollow)
     val releaseState = rememberUpdatedState(onSwipeUpRelease)
@@ -377,7 +375,6 @@ fun HomeScreen(
     } else {
         null
     }
-    val closeFolderInstantly = folderCloseInstantly || (resetArrived && openFolderId == null)
     val resetHandled = remember { booleanArrayOf(false) }
     val currentResetToFirstPage by rememberUpdatedState(resetToFirstPage)
     val currentOnPageSettled by rememberUpdatedState(onPageSettled)
@@ -401,10 +398,6 @@ fun HomeScreen(
             }
             dragState.beginSettleHome(scope, animationsDisabled)
         } else if (currentOpenFolderId.value == folderId && !folderHiddenForDrag) {
-            // Let go while the card was on its way out: it comes back for its member.
-            scope.launch {
-                if (animationsDisabled) folderMotion.snapTo(1f) else folderMotion.animateTo(1f, V2Motion.folderOpenMs)
-            }
             dragState.beginSettleHome(scope, animationsDisabled)
         } else {
             if (dragState.page != dragState.sourcePage) requestPageScroll(dragState.sourcePage)
@@ -473,50 +466,8 @@ fun HomeScreen(
 
     LaunchedEffect(openFolderId) {
         if (openFolderId != null) {
-            folderCloseInstantly = false
+            fadingFolderId = null
             folderHiddenForDrag = false
-        }
-    }
-
-    LaunchedEffect(openFolderId, animationsDisabled) {
-        if (openFolderId != null) {
-            if (renderedFolderId != openFolderId) {
-                renderedFolderId = openFolderId
-                folderMotion.snapTo(0f)
-            }
-            if (animationsDisabled) {
-                folderMotion.snapTo(1f)
-            } else {
-                folderMotion.animateTo(1f, V2Motion.folderOpenMs)
-            }
-        } else {
-            if (renderedFolderId != null) {
-                if (closeFolderInstantly || animationsDisabled) {
-                    folderMotion.snapTo(0f)
-                    if (dragState.folderDragId == null) renderedFolderId = null
-                } else if (dragState.folderDragId == null) {
-                    folderMotion.animateTo(0f, V2Motion.folderCloseMs)
-                    renderedFolderId = null
-                }
-                // A member drag-out animates the card closed in the dwell effect instead of
-                // vanishing it here; renderedFolderId clears when the drag ends.
-            }
-        }
-    }
-
-    LaunchedEffect(dragState.folderDragId) {
-        if (dragState.folderDragId == null && openFolderId == null && renderedFolderId != null) {
-            folderMotion.snapTo(0f)
-            renderedFolderId = null
-        }
-    }
-
-    // An app opened from the folder can cover Home before the card has closed, and frames stop with
-    // it. The rest of the close happens out of sight, or it would play when Home comes back.
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
-        if (openFolderId == null && renderedFolderId != null && dragState.folderDragId == null) {
-            renderedFolderId = null
-            scope.launch { folderMotion.snapTo(0f) }
         }
     }
 
@@ -577,7 +528,7 @@ fun HomeScreen(
         overflowOpen = false
         overflowAnchor = null
         flushUndo()
-        if (currentResetToFirstPage) folderCloseInstantly = true
+        fadingFolderId = null
         val page = when {
             currentResetToFirstPage -> 0
             hadPendingPage -> pending - 1
@@ -1004,16 +955,8 @@ fun HomeScreen(
             val now = SystemClock.uptimeMillis()
             if (outsideSinceMs < 0L) outsideSinceMs = now
             if (now - outsideSinceMs >= V2Motion.folderDragOutMs.toLong()) {
-                if (animationsDisabled) {
-                    folderCloseInstantly = true
-                    folderHiddenForDrag = true
-                    onOpenFolder(null)
-                } else {
-                    folderCloseInstantly = false
-                    folderMotion.animateTo(0f, V2Motion.folderCloseMs)
-                    folderHiddenForDrag = true
-                    onOpenFolder(null)
-                }
+                folderHiddenForDrag = true
+                onOpenFolder(null)
                 // The page under the card takes drops from now on, even if the finger stays still.
                 dragState.refreshTarget()
                 break
@@ -1447,9 +1390,9 @@ fun HomeScreen(
             }
 
             CompositionLocalProvider(LocalV2Backdrop provides homeBackdrop) {
-                // Fall back to openFolderId until the open effect records renderedFolderId, so the
-                // first composition that sees an open folder already has its contents and cannot close it.
-                val folderRenderId = renderedFolderId ?: openFolderId
+                // Closed, a card is gone at once, but for one that was pulled away and still fades, and
+                // one a member was dragged out of: it stays, unseen, to keep the drag's pointer alive.
+                val folderRenderId = openFolderId ?: dragState.folderDragId ?: fadingFolderId
                 val folderFound = folderRenderId?.let { id ->
                     home.tiles.orEmpty().firstNotNullOfOrNull { tile -> tile.folder?.takeIf { it.id == id } }
                 }
@@ -1459,24 +1402,32 @@ fun HomeScreen(
                     apps != null && folderMembers.isEmpty() -> null
                     else -> folderFound
                 }
-                LaunchedEffect(renderedFolder, renderedFolderId, openFolderId) {
-                    if (openFolderId != null && folderRenderId == openFolderId && renderedFolder == null) {
-                        onOpenFolder(null)
-                    }
+                LaunchedEffect(renderedFolder, openFolderId) {
+                    if (openFolderId != null && renderedFolder == null) onOpenFolder(null)
                 }
                 if (renderedFolder != null) {
-                    val hiddenForDrag = openFolderId == null && folderHiddenForDrag
-                    val covered = { if (hiddenForDrag) 0f else folderMotion.fraction }
-                    V2BackdropCover(covered)
+                    val isOpen = openFolderId != null
+                    val hiddenForDrag = !isOpen && dragState.folderDragId != null
+                    val fading = !isOpen && !hiddenForDrag
+                    val presence = remember(renderedFolder.id) { Animatable(if (animationsDisabled) 1f else 0f) }
+                    LaunchedEffect(presence, fading, animationsDisabled) {
+                        val target = if (fading) 0f else 1f
+                        if (animationsDisabled) presence.snapTo(target) else presence.animateTo(target, V2Motion.fast())
+                        if (fading) fadingFolderId = null
+                    }
+                    val shownAlpha = { if (hiddenForDrag) 0f else presence.value }
+                    // The blur does not fade: a new radius every frame is the costliest thing here.
+                    if (isOpen) V2BackdropCover { 1f }
                     V2Scrim(
                         modifier = Modifier.bleedIntoSystemBars(),
-                        onDismiss = if (openFolderId != null) ({ onOpenFolder(null) }) else null,
-                        alpha = covered,
+                        onDismiss = if (isOpen) ({ onOpenFolder(null) }) else null,
+                        alpha = shownAlpha,
                     )
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .graphicsLayer { alpha = if (hiddenForDrag) 0f else 1f },
+                            .then(if (fading) Modifier.drawnOnly() else Modifier)
+                            .graphicsLayer { alpha = shownAlpha() },
                     ) {
                         FolderCard(
                             folder = renderedFolder,
@@ -1488,7 +1439,7 @@ fun HomeScreen(
                             metrics = metrics,
                             showLabels = showLabels,
                             onLaunch = { app ->
-                                // The card still shows while it closes; a second tap opens nothing more.
+                                // Two taps can land in one frame; the second opens nothing more.
                                 if (currentOpenFolderId.value != null) {
                                     onOpenFolder(null)
                                     launchApp(app)
@@ -1512,11 +1463,13 @@ fun HomeScreen(
                             itemMotions = itemMotions,
                             onCardBounds = { bounds -> folderBounds.value = bounds },
                             memberActionsFor = { _, key -> actionsForFolderMember(renderedFolder.id, key) },
-                            closing = openFolderId == null,
-                            motionProgress = { folderMotion.fraction },
-                            originBounds = HomeItemKey.Folder(renderedFolder.id).let { key -> openedFrom[key] ?: tileBounds[key] },
+                            open = isOpen,
                             backEnabled = backEnabled,
                             onDismiss = { onOpenFolder(null) },
+                            onPulledClosed = {
+                                fadingFolderId = renderedFolder.id
+                                onOpenFolder(null)
+                            },
                         )
                         if (hiddenForDrag) {
                             // The card stays composed to keep a drag-out pointer alive; this layer

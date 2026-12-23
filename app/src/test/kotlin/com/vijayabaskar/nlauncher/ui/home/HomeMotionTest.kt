@@ -295,36 +295,6 @@ class HomeMotionTest {
         rule.onNodeWithTag("home_drag_replica", useUnmergedTree = true).assertDoesNotExist()
     }
 
-    @Test
-    fun aFolderCardStartsAsWideAsItsIconAndCentredOnIt() {
-        val icon = Rect(10f, 20f, 70f, 80f)
-        val card = Rect(16f, 400f, 396f, 800f)
-
-        val closed = folderCardTransform(icon, card, 0f)
-        assertEquals(icon.width, card.width * closed.scale, 0.01f)
-        assertEquals(icon.center.x, card.left + closed.translationX + card.width * closed.scale / 2f, 0.01f)
-        assertEquals(icon.center.y, card.top + closed.translationY + card.height * closed.scale / 2f, 0.01f)
-
-        val half = folderCardTransform(icon, card, 0.5f)
-        assertTrue(half.scale > closed.scale && half.scale < 1f)
-        assertTrue(half.translationX > closed.translationX && half.translationX < 0f)
-
-        val open = folderCardTransform(icon, card, 1f)
-        assertEquals(1f, open.scale, 0.0001f)
-        assertEquals(0f, open.translationX, 0.0001f)
-        assertEquals(0f, open.translationY, 0.0001f)
-        assertEquals(1f, open.alpha, 0.0001f)
-    }
-
-    @Test
-    fun aFoldersContentIsAllThereBeforeItsCardStopsGrowing() {
-        fun shownAfter(ms: Int) = folderContentAlpha(V2Motion.folderEasing.transform(ms / V2Motion.folderOpenMs.toFloat()))
-        assertEquals(0f, shownAfter(0), 0f)
-        assertTrue("fading in", shownAfter(20) in 0.1f..0.9f)
-        assertEquals(1f, shownAfter(V2Motion.menuFadeInMs), 0.001f)
-        assertEquals(1f, folderContentAlpha(1f), 0f)
-    }
-
     private fun showHome(
         home: () -> HomeSettings,
         openFolder: () -> String? = { null },
@@ -382,7 +352,7 @@ class HomeMotionTest {
     )
 
     @Test
-    fun folderOpensFromClosedReversesMidOpenAndClosesFasterThanItOpens() {
+    fun aFolderClosedWhileItFadesInIsGoneAndOpensAgain() {
         val open = mutableStateOf<String?>(null)
         rule.mainClock.autoAdvance = false
         showHome(home = ::folderHome, openFolder = { open.value })
@@ -395,29 +365,15 @@ class HomeMotionTest {
         step(48)
         rule.onNodeWithTag("folder_card", useUnmergedTree = true).assertExists()
 
-        // Back mid-open starts closing from the current progress, still on screen at first.
         open.value = null
         Snapshot.sendApplyNotifications()
         frame()
-        step(48)
-        rule.onNodeWithTag("folder_card", useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag("folder_card", useUnmergedTree = true).assertDoesNotExist()
 
-        // Reopen mid-close keeps the same card and finishes opening.
         open.value = "f"
         Snapshot.sendApplyNotifications()
         frame()
-        step(400)
         rule.onNodeWithTag("folder_card", useUnmergedTree = true).assertExists()
-
-        // Close takes ~180 ms: still present at 120 ms, gone after the close finishes.
-        open.value = null
-        Snapshot.sendApplyNotifications()
-        frame()
-        step(120)
-        rule.onNodeWithTag("folder_card", useUnmergedTree = true).assertExists()
-        step(120)
-        frame()
-        rule.onNodeWithTag("folder_card", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

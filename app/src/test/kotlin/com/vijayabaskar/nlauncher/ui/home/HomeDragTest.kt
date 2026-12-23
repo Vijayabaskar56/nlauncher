@@ -1246,52 +1246,131 @@ class HomeDragTest {
     private fun cardShown(): Boolean = rule.onAllNodesWithTag("folder_card").fetchSemanticsNodes().isNotEmpty()
 
     @Test
-    fun aFolderGrowsOutOfItsIconInOnePiece() {
-        showHome()
-        val icon = boundsOf("Tools").topCenter + Offset(0f, 30f)
-        tap(boundsOf("Tools").center)
-        frame()
-        frame()
-        val small = boundsOf("Mail")
-        assertTrue("it starts at the icon: $small from $icon", (small.center - icon).getDistance() < 60f)
-        step(600)
-        val open = boundsOf("Mail")
-        assertTrue(small.width < open.width / 2f)
-        assertEquals("the same shape all the way", open.width / open.height, small.width / small.height, 0.1f)
-    }
-
-    @Test
-    fun anAppOpenedFromAFolderLetsItsCardClose() {
+    fun aFolderOpensInPlaceAndItsAppsAnswerWhileItFadesIn() {
         showHome()
         tap(boundsOf("Tools").center)
-        step(600)
-        val open = boundsOf("Notes")
-        tap(boundsOf("Mail").center)
+        frame()
+        val first = boundsOf("Mail")
+        val icon = Rect(first.center - Offset(4f, 20f), first.center + Offset(4f, 0f))
+        step(32)
+        assertEquals("still fading in", 0, iconPixels(icon))
+        tap(first.center)
         assertEquals(listOf("Mail"), launched)
-        assertEquals(null, openFolder)
-        step(48)
-        assertTrue("on its way back", boundsOf("Notes").width < open.width - 2f)
-        tap(boundsOf("Notes").center)
-        assertEquals("a closing card opens nothing more", listOf("Mail"), launched)
-        step(V2Motion.folderCloseMs + 100L)
-        assertTrue("closed", !cardShown())
+
+        frame()
+        tap(boundsOf("Tools").center)
+        step(200)
+        assertEquals("in its place from the first frame", first, boundsOf("Mail"))
+        assertTrue("and all there", iconPixels(icon) > 0)
     }
 
     @Test
-    fun aFolderStillClosingWhenItsAppCoversHomeIsGoneOnReturn() {
+    fun aFolderIsGoneInTheNextFrameHoweverItCloses() {
         showHome()
-        tap(boundsOf("Tools").center)
-        step(600)
+        fun open() {
+            tap(boundsOf("Tools").center)
+            step(300)
+            assertTrue("open", cardShown())
+        }
+        open()
+        rule.runOnUiThread { back.onBackPressed() }
+        frame()
+        assertTrue("on Back", !cardShown())
+        open()
+        tap(Offset(200f, 60f))
+        frame()
+        assertTrue("on a tap outside", !cardShown())
+        open()
+        val notes = boundsOf("Notes").center
         tap(boundsOf("Mail").center)
         frame()
-        assertTrue(cardShown())
+        assertTrue("on a launch", !cardShown())
+        tap(notes)
+        frame()
+        assertEquals("and it opens nothing more", listOf("Mail"), launched)
+    }
+
+    /** Opens the Tools folder and pulls its card over the dock, leaving the finger down. */
+    private fun pullFolderOverTheDock() {
+        tap(boundsOf("Tools").center)
+        step(300)
+        val card = rule.onNodeWithTag("folder_card").fetchSemanticsNode().boundsInRoot
+        val start = Offset(card.center.x, card.top + 12f)
+        press(start)
+        repeat(12) { i -> moveTo(start + Offset(0f, (i + 1) * 20f)) }
+    }
+
+    @Test
+    fun aFolderPulledClosedFadesWhereItWasLetGoAndTakesNoTouch() {
+        showHome()
+        val dockItem = boundsOf("Maps").center
+        pullFolderOverTheDock()
+        val card = rule.onNodeWithTag("folder_card").fetchSemanticsNode().boundsInRoot
+        assertTrue("the card is over the dock: $card", card.contains(dockItem))
+        val spot = boundsOf("Mail").topCenter + Offset(0f, 20f)
+        release()
+        assertEquals(null, openFolder)
+        step(32)
+        val fading = rule.onRoot().captureToImage().toPixelMap()[spot.x.toInt(), spot.y.toInt()]
+        tap(dockItem)
+        assertEquals("the tap goes to what is under it", listOf("Maps"), launched)
+        step(300)
+        assertTrue("closed", !cardShown())
+        val bare = rule.onRoot().captureToImage().toPixelMap()[spot.x.toInt(), spot.y.toInt()]
+        assertTrue("it was still to be seen: $fading, then $bare", fading != bare)
+    }
+
+    @Test
+    fun aFolderOpenedAgainWhileItFadesComesBackWhole() {
+        showHome()
+        tap(boundsOf("Tools").center)
+        step(300)
+        val rest = boundsOf("Mail")
+        rule.runOnUiThread { back.onBackPressed() }
+        frame()
+        pullFolderOverTheDock()
+        release()
+        step(32)
+        tap(boundsOf("Tools").center)
+        step(600)
+        assertEquals(rest, boundsOf("Mail"))
+    }
+
+    @Test
+    fun aFolderStillFadingWhenAnAppCoversHomeIsGoneOnReturn() {
+        showHome()
+        pullFolderOverTheDock()
+        release()
+        frame()
         rule.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.CREATED }
         frame()
-        assertTrue(!cardShown())
+        assertEquals("nothing is left of it", 0, rule.onAllNodesWithTag("folder_card", useUnmergedTree = true).fetchSemanticsNodes().size)
         rule.runOnUiThread { owner.lifecycle.currentState = Lifecycle.State.RESUMED }
         tap(boundsOf("Tools").center)
         step(600)
         assertTrue("and opens again", cardShown())
+    }
+
+    @Test
+    fun aMemberHeldOutsideItsFolderDropsOnThePageAsSoonAsTheCardGoes() {
+        showOpenFolder()
+        press(boundsOf("Mail").center)
+        firstLiftedFrame()
+        moveTo(emptyCell)
+        assertTrue("the card stays for the dwell", cardShown() && !hasPreview())
+        repeat(40) {
+            if (openFolder != null) {
+                ShadowSystemClock.advanceBy(Duration.ofMillis(50))
+                frame()
+            }
+        }
+        assertEquals("it closed", null, openFolder)
+        frame()
+        assertTrue("and the cell under the finger takes the app at once", hasPreview())
+        release()
+        step(600)
+        assertTrue("dropped on the page", onHome(mail))
+        assertEquals(1, changes)
     }
 
     @Test
