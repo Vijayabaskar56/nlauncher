@@ -576,13 +576,6 @@ class HomeDragTest {
         countPixels(cell.copy(top = cell.bottom - cell.height * 0.08f)) { color -> color.luminance() > 0.03f }
     }
 
-    /** Lit dots left of the middle: the third ring, which lights before the edge. */
-    private fun innerDots(): Int = previewBounds().let { cell ->
-        countPixels(
-            Rect(cell.center.x - 24f, cell.center.y + 30f, cell.center.x + 24f, cell.center.y + 42f),
-        ) { color -> color.luminance() > 0.03f }
-    }
-
     private fun turnAnimationsOff() {
         val resolver = RuntimeEnvironment.getApplication().contentResolver
         Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
@@ -593,31 +586,22 @@ class HomeDragTest {
     private val nextCell = Offset(346f, 195f)
 
     @Test
-    fun aDropCellLightsFromTheMiddleOutAndANewOneStartsDark() {
+    fun aDropCellIsLitInItsFirstFrameAndMovesWithTheFinger() {
         wallpaper = Color.Black
         showHome()
         press(boundsOf("Chrome").center)
         firstLiftedFrame()
         moveTo(emptyCell)
         val first = previewBounds()
-        step(80)
-        assertTrue("the middle is on its way", innerDots() > 0)
-        assertEquals("the edge has not started", 0, edgeDots())
-        step(200)
         val lit = edgeDots()
-        assertTrue("the edge is lit at the end", lit > 0)
-
-        // Another cell before and after the first is done: it always starts from nothing.
-        moveTo(nextCell)
-        step(16)
-        assertTrue("the preview moved", previewBounds().left > first.right)
-        assertEquals("the new cell starts dark", 0, edgeDots())
-        step(64)
-        moveTo(emptyCell)
-        step(16)
-        assertEquals("an interrupted one starts over too", 0, edgeDots())
+        assertTrue("all of it at once", lit > 0)
         step(300)
-        assertEquals(lit, edgeDots())
+        assertEquals("and it stays as it is", lit, edgeDots())
+
+        moveTo(nextCell)
+        assertTrue("the preview moved", previewBounds().left > first.right)
+        assertTrue("lit at once too", edgeDots() > 0)
+        assertEquals("a tick for each", 2, ticks())
         release()
     }
 
