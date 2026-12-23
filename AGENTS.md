@@ -106,7 +106,7 @@ E2E_FULL=1 npx e2e run               # the whole suite, once, at the end
   whatever build is on the emulator.
 - The search and hide tests look for "DotMatrix", a fixture app with no code. Install it once per
   emulator: `e2e/fixtures/install.sh <emulator serial>`.
-- The whole suite takes about 6 minutes. While working, run only the file you are changing, or
+- The whole suite takes about 30 minutes on the Mac emulator (measured 2026-12-23). While working, run only the file you are changing, or
   one test with `npx e2e run tests/<file> --grep "<test name>"`. Run the whole suite once, when
   the work is otherwise done, to catch what the change broke elsewhere.
 - After each merge into an integration branch: the gate, then `tests/smoke.e2e.ts` and
