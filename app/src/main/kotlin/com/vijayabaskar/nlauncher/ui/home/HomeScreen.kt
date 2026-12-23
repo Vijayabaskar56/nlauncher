@@ -980,11 +980,8 @@ fun HomeScreen(
     // in the composition the press arrives in, before the reset that came with it clears menus.
     val nothingOpen = !editing && !menuVisible && !tileMenuVisible && !widgetMenuVisible && !overflowOpen && !overlayOpen &&
         !resizing && !dragState.isHeld
-    val homeIsFree = rememberUpdatedState(nothingOpen && !homeCovered)
     // The pager is only read where it is asked, never by this composition: every swipe would redo it.
     fun restsOnFirstPage(): Boolean = pagerState.currentPage == 0 && !pagerState.isScrollInProgress
-    // One lambda for good: a new one in its static local would recompose every page.
-    val clockMotionAllowed = remember(pagerState) { { homeIsFree.value && restsOnFirstPage() } }
     val atRestWhenPressed = remember(homeButtonPresses) {
         nothingOpen && Snapshot.withoutReadObservation { restsOnFirstPage() }
     }
@@ -1150,7 +1147,6 @@ fun HomeScreen(
                         )
                         CompositionLocalProvider(
                             LocalBuiltinWidgetSnapshots provides builtinSnapshots,
-                            LocalClockMotionAllowed provides clockMotionAllowed,
                         ) {
                             HomePage(
                                 widgetLabel = ::widgetLabel,

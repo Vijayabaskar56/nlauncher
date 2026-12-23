@@ -75,9 +75,6 @@ internal fun formatClockTime(now: ZonedDateTime, locale: Locale, is24Hour: Boole
 /** A fixed clock for screenshots; Home leaves it null and shows the live time. */
 internal val LocalPinnedClock = staticCompositionLocalOf<ClockModel?> { null }
 
-/** Nothing reads this: the clock's minute turn is gone. HomeScreen still provides it; delete both together. */
-internal val LocalClockMotionAllowed = staticCompositionLocalOf<() -> Boolean> { { true } }
-
 /**
  * The Home clock in the chosen [face], fitted into [rowHeight]: the time, the date and, when
  * [showNextAlarm] is on and an alarm is set, the next alarm, all in the phone's own formats.

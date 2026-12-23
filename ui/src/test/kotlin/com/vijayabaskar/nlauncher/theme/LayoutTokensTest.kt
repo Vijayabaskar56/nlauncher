@@ -1,6 +1,5 @@
 package com.vijayabaskar.nlauncher.theme
 
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
@@ -303,19 +302,5 @@ class LayoutTokensTest {
         assertEquals(16.dp, HomeMetrics.pageActiveDotWidth)
         assertEquals(6.dp, HomeMetrics.pageDotGap)
         assertEquals(5.dp, HomeMetrics.badgeOverhang)
-    }
-
-    @Test
-    fun motionTokensHaveTheirDurationsAndEasing() {
-        assertEquals(220, LauncherMotion.searchEnterMs)
-        assertEquals(180, LauncherMotion.searchExitMs)
-        assertEquals(220, LauncherMotion.folderOpenMs)
-        assertEquals(180, LauncherMotion.folderCloseMs)
-        assertEquals(400, LauncherMotion.folderDragOutMs)
-        assertEquals(150, LauncherMotion.scrimInMs)
-        assertEquals(120, LauncherMotion.scrimOutMs)
-        assertEquals(150, LauncherMotion.indicatorMs)
-        assertEquals(500, LauncherMotion.pageFlipDwellMs)
-        assertEquals(FastOutSlowInEasing, LauncherMotion.easing)
     }
 }

@@ -1,7 +1,5 @@
 package com.vijayabaskar.nlauncher.theme
 
-import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
@@ -163,20 +161,6 @@ object HomeMetrics {
     val folderMiniGlyph = 13.dp
     val topBand = 10.dp
     val bottomBand = 10.dp
-}
-
-/** How long each home motion runs, shared by every screen that animates the same way. */
-object LauncherMotion {
-    const val searchEnterMs = V2Motion.surfaceEnterMs
-    const val searchExitMs = V2Motion.surfaceExitMs
-    const val folderOpenMs = V2Motion.folderOpenMs
-    const val folderCloseMs = V2Motion.folderCloseMs
-    const val folderDragOutMs = V2Motion.folderDragOutMs
-    const val scrimInMs = V2Motion.scrimEnterMs
-    const val scrimOutMs = V2Motion.scrimExitMs
-    const val indicatorMs = V2Motion.indicatorMs
-    const val pageFlipDwellMs = V2Motion.pageFlipDwellMs
-    val easing: Easing = FastOutSlowInEasing
 }
 
 /**

@@ -69,7 +69,7 @@ None on taps, launches, chips, play or page swipes.
 | Need | Use | Not |
 |---|---|---|
 | Button | `V2ActionButton`: 44 in sheets and dialogs, `compact` 36 in rows and cards. Trailing edge, primary last | half-width pairs |
-| Round button | `V2IconButton`; its glyph crossfades when it changes | a boxed `Icon` |
+| Round button | `V2IconButton`; a new glyph shows at once | a boxed `Icon` |
 | Chip | `V2Chip` | 48 dp pills |
 | One of a few, always in view | `V2SegmentedControl`; `onCard = true` inside a card | |
 | Pick from a list | a sheet of `V2ChoiceRow` with a trailing check | dialogs with radio dots |
