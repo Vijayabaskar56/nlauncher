@@ -2,6 +2,7 @@ package com.vijayabaskar.nlauncher.ui.settings
 
 import android.content.ContentResolver
 import android.provider.Settings
+import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -249,6 +250,101 @@ class SettingsPageTransitionTest {
         rule.onNodeWithText("Gestures").assertExists()
     }
 
+    // A Back swipe
+
+    /** Draws a Back swipe held at [progress]. */
+    private fun swipeBackTo(progress: Float) {
+        fun at(progress: Float) = BackEventCompat(touchX = 0f, touchY = 500f, progress = progress, swipeEdge = BackEventCompat.EDGE_LEFT)
+        rule.runOnUiThread {
+            rule.activity.onBackPressedDispatcher.dispatchOnBackStarted(at(0f))
+            rule.activity.onBackPressedDispatcher.dispatchOnBackProgressed(at(progress))
+        }
+        rule.waitForIdle()
+    }
+
+    private fun callOffTheSwipe() {
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.dispatchOnBackCancelled() }
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun aPageFollowsABackSwipeAndReturnsWhenItIsCalledOff() {
+        setSettingsScreen(initialSection = null)
+        rule.onNodeWithText("Appearance").performClick()
+        rule.waitForIdle()
+        val opened = topOf("Shape")
+
+        swipeBackTo(0.5f)
+        assertEquals("half the slide down", opened.value + 14f, topOf("Shape").value, 0.5f)
+        rule.onNodeWithText("Gestures").assertExists()
+
+        callOffTheSwipe()
+        assertEquals(opened.value, topOf("Shape").value, 0.5f)
+        rule.onNodeWithText("Gestures").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w412dp-h500dp-mdpi")
+    fun aPageLetGoOfGoesOnFromTheFingerToThePlaceBeneathWasLeftAt() {
+        setSettingsScreen(initialSection = null)
+        rule.onNodeWithText("Backup").performScrollTo()
+        val left = topOf("Backup").value
+        rule.onNodeWithText("Backup").performClick()
+        rule.waitForIdle()
+
+        swipeBackTo(0.5f)
+        val held = topOf("Gestures").value
+        rule.mainClock.autoAdvance = false
+        pressBack()
+        rule.waitForIdle()
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+        assertEquals("no jump when let go", held, topOf("Gestures").value, 6f)
+
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        assertEquals(left, topOf("Backup").value, 0.5f)
+        assertEquals("only the main page is left", 1, rule.onAllNodesWithText("Backup").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun aBackSwipeFromTheColourEditorShowsThePaletteItBelongsTo() {
+        setSettingsScreen()
+        openPaletteEditor()
+        rule.onNodeWithContentDescription("Edit Accent", substring = true).performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Copy as JSON").assertDoesNotExist()
+
+        swipeBackTo(0.5f)
+        rule.onNodeWithText("Copy as JSON").assertExists()
+        callOffTheSwipe()
+        rule.onNodeWithText("Copy as JSON").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Saturation and brightness").assertExists()
+
+        swipeBackTo(0.5f)
+        pressBack()
+        rule.waitForIdle()
+        rule.onNodeWithText("Copy as JSON").assertExists()
+        rule.onNodeWithContentDescription("Saturation and brightness").assertDoesNotExist()
+    }
+
+    @Test
+    fun withAnimationsOffABackSwipeMovesNothingUntilItIsLetGo() {
+        Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        setSettingsScreen(initialSection = null)
+        rule.onNodeWithText("Appearance").performClick()
+        rule.waitForIdle()
+        val opened = topOf("Shape")
+
+        swipeBackTo(0.5f)
+        assertEquals(opened.value, topOf("Shape").value, 0f)
+        rule.onNodeWithText("Gestures").assertDoesNotExist()
+
+        pressBack()
+        rule.waitForIdle()
+        rule.onNodeWithText("Shape").assertDoesNotExist()
+        rule.onNodeWithText("Gestures").assertExists()
+    }
+
     // Which page a tap reaches while one gives way to another
 
     private enum class TestPage { List, Detail }
@@ -264,7 +360,7 @@ class SettingsPageTransitionTest {
                 state = testPage.value,
                 pages = TestPage.entries,
                 depthOf = { it.ordinal },
-                label = "test",
+                back = if (testPage.value == TestPage.Detail) SettingsPageBack(TestPage.List, TestPage.List) { testPage.value = TestPage.List } else null,
                 modifier = Modifier.fillMaxSize(),
             ) { page ->
                 Column(Modifier.fillMaxSize()) {
@@ -305,6 +401,20 @@ class SettingsPageTransitionTest {
     }
 
     @Test
+    fun aPageSwipedBackToTakesATapAtOnceAndTheLeavingOneNone() {
+        setTwoPages()
+        show(TestPage.Detail)
+        rule.mainClock.advanceTimeBy(2_000)
+        swipeBackTo(0.2f)
+        pressBack()
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeByFrame()
+        tapAt(100f)
+        tapAt(300f)
+        assertEquals(listOf("List"), taps)
+    }
+
+    @Test
     fun aPageOpenedAgainWhileItLeavesTakesATapAtOnce() {
         setTwoPages()
         show(TestPage.Detail)
@@ -329,7 +439,7 @@ class SettingsPageTransitionTest {
         rule.setContent {
             Box(Modifier.fillMaxSize()) {
                 BasicText("Beneath", Modifier.fillMaxSize().clickable { taps += "Beneath" })
-                SettingsOverlayPage(visible = visible.value) { BasicText("Over", Modifier.clickable { taps += "Over" }) }
+                SettingsOverlayPage(visible = visible.value, onBack = { visible.value = false }) { BasicText("Over", Modifier.clickable { taps += "Over" }) }
             }
         }
         rule.waitForIdle()
@@ -352,6 +462,22 @@ class SettingsPageTransitionTest {
         rule.mainClock.advanceTimeBy(2_000)
         rule.onNodeWithText("Over").assertDoesNotExist()
         rule.onNodeWithText("Beneath").assertExists()
+    }
+
+    @Test
+    fun anOverlayPageFollowsABackSwipeOffThePageBeneath() {
+        val visible = setOverlay()
+        rule.mainClock.autoAdvance = true
+        visible.set(true)
+        swipeBackTo(0.5f)
+        assertEquals(14f, topOf("Over").value, 0.5f)
+        callOffTheSwipe()
+        assertEquals(0f, topOf("Over").value, 0.5f)
+
+        swipeBackTo(0.5f)
+        pressBack()
+        rule.waitForIdle()
+        rule.onNodeWithText("Over").assertDoesNotExist()
     }
 
     @Test

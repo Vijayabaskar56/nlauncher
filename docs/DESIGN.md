@@ -122,7 +122,7 @@ If no finger moved it, it cuts on the paths used all day and gets one short fade
 |---|---|
 | Press | down on `fast` to 0.95-0.98 by size, back on `settle` |
 | Menu and popup | from its anchor corner, `startScale` to 1 |
-| Settings page | `slide` and fade, mirrored on Back, which returns to the same scroll position |
+| Settings page | `slide` and fade, mirrored on Back, which returns to the same scroll position; a Back swipe draws both pages with the finger |
 | Add to a list or Home | `startScale` to 1 and fade on `enter` |
 | Remove | gone from Home at once; in a list, fades on `fast` while its neighbours close up on `settle` |
 | Lift | from the item's own place and size, 8 dp longer and at most 1.06 |

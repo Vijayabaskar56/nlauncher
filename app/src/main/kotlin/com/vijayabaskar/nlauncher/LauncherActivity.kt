@@ -406,10 +406,10 @@ class LauncherActivity : ComponentActivity() {
                                     )
                                 }
                                 // Over Settings, which stays composed beneath it, so Back lands on the page it left.
-                                if (viewModel.isTagManagerOverSettings) {
-                                    BackHandler { viewModel.closeTagManagerOverSettings() }
-                                }
-                                SettingsOverlayPage(visible = viewModel.isTagManagerOverSettings) {
+                                SettingsOverlayPage(
+                                    visible = viewModel.isTagManagerOverSettings,
+                                    onBack = viewModel::closeTagManagerOverSettings,
+                                ) {
                                     TagManagerPanel(viewModel, settings, onBack = viewModel::closeTagManagerOverSettings)
                                 }
                             }

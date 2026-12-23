@@ -1,6 +1,5 @@
 package com.vijayabaskar.nlauncher.ui.tags
 
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -67,6 +66,7 @@ import com.vijayabaskar.nlauncher.ui.settings.SettingsDialogScope
 import com.vijayabaskar.nlauncher.ui.settings.SettingsDivider
 import com.vijayabaskar.nlauncher.ui.settings.SettingsMessageHost
 import com.vijayabaskar.nlauncher.ui.settings.SettingsMessages
+import com.vijayabaskar.nlauncher.ui.settings.SettingsPageBack
 import com.vijayabaskar.nlauncher.ui.settings.SettingsPageHost
 import com.vijayabaskar.nlauncher.ui.settings.SettingsRowIcon
 import com.vijayabaskar.nlauncher.ui.settings.SettingsRowList
@@ -143,17 +143,15 @@ fun TagManagerScreen(
     fun open(next: TagPage) {
         pageName = nameOf(next)
     }
-    fun goUp() {
-        when (shownPage) {
-            TagPage.List -> onBack()
-            TagPage.Favourites, is TagPage.Tag -> open(TagPage.List)
-            is TagPage.Pick -> {
-                onPickQueryChange("")
-                open(TagPage.Tag(shownPage.tag))
-            }
-        }
+    val beneath = when (shownPage) {
+        TagPage.List -> null
+        TagPage.Favourites, is TagPage.Tag -> TagPage.List
+        is TagPage.Pick -> TagPage.Tag(shownPage.tag)
     }
-    BackHandler(enabled = shownPage != TagPage.List) { goUp() }
+    fun goUp() {
+        if (shownPage is TagPage.Pick) onPickQueryChange("")
+        if (beneath == null) onBack() else open(beneath)
+    }
     PageSystemBars()
     val messages = remember { SettingsMessages() }
 
@@ -169,7 +167,7 @@ fun TagManagerScreen(
             state = TagPageTarget(shownPage, content),
             pages = TagPageKind.entries,
             depthOf = { it.depth },
-            label = "tagPage",
+            back = beneath?.let { page -> SettingsPageBack(page.kind, TagPageTarget(page, content), onBack = ::goUp) },
             modifier = Modifier.fillMaxSize(),
         ) { target ->
             TagPageSlot(

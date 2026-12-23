@@ -2,7 +2,6 @@ package com.vijayabaskar.nlauncher.ui.settings
 
 import android.content.ClipData
 import android.content.pm.PackageManager
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -177,14 +176,34 @@ fun SettingsScreen(
             ?: createdPalette?.takeIf { palette -> palette.id == paletteId }
     }
     val editedRole = editorRoleName?.let { roleName -> PaletteRole.entries.firstOrNull { role -> role.name == roleName } }
-    val page = when {
-        isHiddenAppsOpen -> SettingsPage.HiddenApps
-        isQuickActionsOpen -> SettingsPage.QuickActions
-        editedPalette != null && editedRole != null -> SettingsPage.ColorEditor
-        editedPalette != null -> SettingsPage.PaletteEditor
-        else -> selectedPage ?: rootPage.value
+
+    fun targetWith(
+        role: PaletteRole? = editedRole,
+        palette: CustomPalette? = editedPalette,
+        hiddenApps: Boolean = isHiddenAppsOpen,
+        quickActions: Boolean = isQuickActionsOpen,
+        selected: SettingsPage? = selectedPage,
+    ) = SettingsPageTarget(
+        page = when {
+            hiddenApps -> SettingsPage.HiddenApps
+            quickActions -> SettingsPage.QuickActions
+            palette != null && role != null -> SettingsPage.ColorEditor
+            palette != null -> SettingsPage.PaletteEditor
+            else -> selected ?: rootPage.value
+        },
+        palette = palette,
+        role = role,
+    )
+    val pageTarget = targetWith()
+    // Where goUp leads, for a Back swipe to show before it is let go. Null at a root page.
+    val beneath = when {
+        editorRoleName != null -> targetWith(role = null)
+        editorPaletteId != null -> targetWith(palette = null)
+        isHiddenAppsOpen -> targetWith(hiddenApps = false)
+        isQuickActionsOpen -> targetWith(quickActions = false)
+        selectedPage != null -> targetWith(selected = null)
+        else -> null
     }
-    val pageTarget = SettingsPageTarget(page = page, palette = editedPalette, role = editedRole)
 
     fun goUp() {
         when {
@@ -216,9 +235,8 @@ fun SettingsScreen(
 
     // At a root page the hosting activity owns Back so its predictive gesture can slide the
     // whole Settings surface away; inside Settings the page stack pops one level at a time.
-    val atRoot = selectedPage == null && editorRoleName == null && editorPaletteId == null && !isHiddenAppsOpen && !isQuickActionsOpen
+    val atRoot = beneath == null
     LaunchedEffect(atRoot) { onAtRootChanged(atRoot) }
-    BackHandler(enabled = !atRoot, onBack = ::goUp)
 
     val messages = remember { SettingsMessages() }
     val postMessage = rememberPostMessage(messages)
@@ -301,11 +319,11 @@ fun SettingsScreen(
             .imePadding()
         SettingsMessageHost(messages = messages, modifier = pageModifier.fillMaxSize()) {
         SettingsPageHost(
-            page = page,
+            page = pageTarget.page,
             state = pageTarget,
             pages = SettingsPage.entries,
             depthOf = { it.depth },
-            label = "settingsPage",
+            back = beneath?.let { target -> SettingsPageBack(target.page, target, onBack = ::goUp) },
             modifier = Modifier.fillMaxSize(),
         ) { target ->
         when (target.page) {
