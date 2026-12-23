@@ -3,11 +3,15 @@ package com.vijayabaskar.nlauncher
 import android.content.Intent
 import android.window.BackEvent
 import androidx.activity.BackEventCompat
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.platform.app.InstrumentationRegistry
@@ -23,7 +27,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** How Search and its panels come and go in the real activity, which decides what cuts. */
+/** How Search, its panels and Settings come and go in the real activity, which decides what cuts. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp-mdpi")
 class SurfaceMotionWiringTest {
@@ -42,7 +46,13 @@ class SurfaceMotionWiringTest {
 
     private fun fieldTop() = compose.onNode(hasSetTextAction()).getUnclippedBoundsInRoot().top.value
 
-    private fun topOf(text: String) = compose.onNodeWithText(text).getUnclippedBoundsInRoot().top.value
+    /** The search pill at the foot of Settings' main page, named by its description. */
+    private fun settingsPill() = compose.onNodeWithContentDescription("Search settings")
+
+    private fun settingsTop() = settingsPill().getUnclippedBoundsInRoot().top.value
+
+    private fun homeSearchButton() =
+        compose.onAllNodesWithContentDescription("Open search").fetchSemanticsNodes().first().boundsInRoot
 
     private fun openSearchAndHoldTheClock() {
         waitForHome()
@@ -118,9 +128,10 @@ class SurfaceMotionWiringTest {
         compose.runOnUiThread { viewModel.openTags() }
         twoFrames()
         assertFalse("Search gives way at once", searchShows())
-        val first = topOf("New tag")
+        fun newTagTop() = compose.onNodeWithText("New tag").getUnclippedBoundsInRoot().top.value
+        val first = newTagTop()
         compose.mainClock.advanceTimeBy(1_000)
-        assertEquals("the tag manager does not travel", topOf("New tag"), first, 0.01f)
+        assertEquals("the tag manager does not travel", newTagTop(), first, 0.01f)
     }
 
     @Test
@@ -142,5 +153,59 @@ class SurfaceMotionWiringTest {
         compose.runOnUiThread { dispatcher.onBackPressed() }
         twoFrames()
         assertEquals("Search does not spring up from where the panel was", rest, fieldTop(), 0.01f)
+    }
+
+    @Test
+    fun settingsRiseAShortWayOverAHomeThatStaysStill() {
+        waitForHome()
+        val home = homeSearchButton()
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { viewModel.openSettings() }
+        twoFrames()
+        val first = settingsTop()
+        assertEquals("Home neither shrinks nor moves", home, homeSearchButton())
+        compose.mainClock.advanceTimeBy(1_000)
+        val rest = settingsTop()
+        assertTrue("it comes up from under its place, $first to $rest", first > rest)
+        assertTrue("no further than a settings page travels, $first to $rest", first - rest <= 28f)
+
+        compose.runOnUiThread { viewModel.closeSettings() }
+        twoFrames()
+        compose.mainClock.advanceTimeBy(120)
+        compose.waitForIdle()
+        settingsPill().assertDoesNotExist()
+    }
+
+    @Test
+    fun aHomePressDuringTheBackGestureOnSettingsStillClosesThem() {
+        waitForHome()
+        compose.runOnUiThread { viewModel.openSettings() }
+        compose.waitForIdle()
+        settingsPill().assertExists()
+        val dispatcher = compose.activity.onBackPressedDispatcher
+        compose.runOnUiThread {
+            dispatcher.dispatchOnBackStarted(back(0f))
+            dispatcher.dispatchOnBackProgressed(back(0.4f))
+        }
+        compose.waitForIdle()
+        send(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+        compose.waitForIdle()
+        settingsPill().assertDoesNotExist()
+    }
+
+    @Test
+    fun settingsOnTheirWayOutTakeNoTaps() {
+        waitForHome()
+        compose.runOnUiThread { viewModel.openSettings() }
+        compose.waitForIdle()
+        val pill = settingsPill().fetchSemanticsNode().boundsInRoot.center
+
+        compose.mainClock.autoAdvance = false
+        compose.runOnUiThread { viewModel.closeSettings() }
+        twoFrames()
+        settingsPill().assertExists()
+        compose.onRoot().performTouchInput { click(pill) }
+        compose.mainClock.advanceTimeBy(1_000)
+        assertEquals("the leaving page did not open Search", Surface.Home, viewModel.surface)
     }
 }

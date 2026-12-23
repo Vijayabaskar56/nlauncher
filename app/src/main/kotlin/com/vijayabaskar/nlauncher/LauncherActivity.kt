@@ -29,6 +29,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -101,6 +102,7 @@ import com.vijayabaskar.nlauncher.ui.V2SearchNavState
 import com.vijayabaskar.nlauncher.ui.V2SearchSurfaceStack
 import com.vijayabaskar.nlauncher.ui.appIsOnHome
 import com.vijayabaskar.nlauncher.ui.resultKey
+import com.vijayabaskar.nlauncher.ui.swallowPointerInput
 import com.vijayabaskar.nlauncher.ui.tags.TagManagerContent
 import com.vijayabaskar.nlauncher.ui.tags.TagManagerScreen
 import com.vijayabaskar.nlauncher.ui.tags.appTagsById
@@ -114,7 +116,6 @@ import com.vijayabaskar.nlauncher.search.ResultKey
 import com.vijayabaskar.nlauncher.search.ResultKind
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowAction
-import com.vijayabaskar.nlauncher.ui.components.V2SurfaceSpecs
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.gridIconSizeDp
 import com.vijayabaskar.nlauncher.ui.home.HomeIcons
@@ -242,9 +243,9 @@ class LauncherActivity : ComponentActivity() {
                         settingsAtRoot = true
                         if (viewModel.isSettingsOpen) {
                             settingsComposed = true
-                            settingsPresence.animateTo(1f, V2SurfaceSpecs.enter(disabled))
+                            settingsPresence.animateTo(1f, if (disabled) snap() else V2Motion.settle())
                         } else {
-                            settingsPresence.animateTo(0f, V2SurfaceSpecs.exit(disabled))
+                            settingsPresence.animateTo(0f, if (disabled) snap() else V2Motion.fast())
                             settingsComposed = false
                         }
                     }
@@ -275,8 +276,8 @@ class LauncherActivity : ComponentActivity() {
                     // Back at the Home root is a no-op rather than finishing the Home activity.
                     BackHandler(enabled = viewModel.surface == Surface.Home && !viewModel.isSettingsOpen) { }
 
-                    // Predictive back from the Settings root slides the whole Settings surface
-                    // back down with the finger and cancels cleanly.
+                    // Predictive back from the Settings root takes the whole Settings surface away
+                    // with the finger and cancels cleanly.
                     PredictiveBackHandler(enabled = viewModel.isSettingsOpen && settingsAtRoot) { backProgress ->
                         var completed = false
                         try {
@@ -287,11 +288,9 @@ class LauncherActivity : ComponentActivity() {
                         } finally {
                             if (completed) {
                                 viewModel.closeSettings()
-                            } else {
-                                scope.launch {
-                                    if (disabled) settingsPresence.snapTo(1f)
-                                    else settingsPresence.animateTo(1f, V2Motion.flingSpring)
-                                }
+                            } else if (viewModel.isSettingsOpen) {
+                                // Not when the Home button ended the gesture: Settings is on its way out then.
+                                scope.launch { settingsPresence.animateTo(1f, if (disabled) snap() else V2Motion.settle()) }
                             }
                         }
                     }
@@ -301,19 +300,7 @@ class LauncherActivity : ComponentActivity() {
                     val pinBackdrop = rememberV2BackdropState()
                     Box(modifier = Modifier.fillMaxSize()) {
                         V2BackdropLayer(state = pinBackdrop, modifier = Modifier.fillMaxSize()) {
-                        // Outside the Box that shrinks under Settings, so the dim always reaches the screen's edges.
                         WallpaperDimLayer(settings.theme.wallpaperDimPercent)
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .graphicsLayer {
-                                    val presence = settingsPresence.value.coerceIn(0f, 1f)
-                                    val scale = 1f - 0.03f * presence
-                                    scaleX = scale
-                                    scaleY = scale
-                                    alpha = 1f - 0.2f * presence
-                                },
-                        ) {
                             V2SearchSurfaceStack(
                                 state = searchNav,
                                 fromTop = viewModel.searchFromTop,
@@ -377,15 +364,15 @@ class LauncherActivity : ComponentActivity() {
                                     }
                                 },
                             )
-                        }
                         if (settingsComposed) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
+                                    .then(if (viewModel.isSettingsOpen) Modifier else Modifier.swallowPointerInput())
                                     .graphicsLayer {
                                         val presence = settingsPresence.value.coerceIn(0f, 1f)
                                         alpha = presence
-                                        translationY = (1f - presence) * size.height
+                                        translationY = (1f - presence) * V2Motion.slide.toPx()
                                     },
                             ) {
                                 val iconPacks by viewModel.iconPacks.collectAsStateWithLifecycle()
