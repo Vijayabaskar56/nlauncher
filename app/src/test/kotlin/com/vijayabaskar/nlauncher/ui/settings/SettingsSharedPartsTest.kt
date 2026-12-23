@@ -3,6 +3,8 @@ package com.vijayabaskar.nlauncher.ui.settings
 import android.content.ContentResolver
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.ComponentDialog
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,6 +32,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 
 /** The parts every settings page is built from: how dialogs and sheets answer, messages and dependent rows. */
 @RunWith(RobolectricTestRunner::class)
@@ -64,6 +67,7 @@ class SettingsSharedPartsTest {
         val open = mutableStateOf(true)
         rule.setContent {
             NLauncherTheme(ThemeSettings(mode = ThemeMode.Light), surface = V2Surface.Page) {
+                BackHandler { calls += "page back" }
                 if (open.value) {
                     ConfirmDialog(
                         title = "Replace?",
@@ -107,6 +111,34 @@ class SettingsSharedPartsTest {
 
         assertEquals(listOf("dismiss"), calls)
         rule.onNodeWithText("Replace?").assertDoesNotExist()
+    }
+
+    /** The dialog is a window of its own, so the page behind it hears Back only if it is passed on. */
+    private fun pressBackInTheDialog() {
+        val dialog = ShadowDialog.getLatestDialog() as ComponentDialog
+        rule.runOnUiThread { dialog.onBackPressedDispatcher.onBackPressed() }
+    }
+
+    @Test
+    fun backWhileTheDialogLeavesGoesToThePageBehind() {
+        setConfirm()
+        rule.mainClock.autoAdvance = false
+        tap("Replace")
+        rule.mainClock.advanceTimeBy(48)
+        pressBackInTheDialog()
+        assertEquals(listOf("page back"), calls)
+
+        rule.mainClock.autoAdvance = true
+        rule.waitForIdle()
+        assertEquals(listOf("page back", "confirm"), calls)
+    }
+
+    @Test
+    fun backOnAnOpenDialogOnlyDismissesIt() {
+        setConfirm()
+        pressBackInTheDialog()
+        rule.waitForIdle()
+        assertEquals(listOf("dismiss"), calls)
     }
 
     @Test

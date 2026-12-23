@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -71,6 +72,7 @@ class V2SheetExitTest {
 
     private fun showSheet() {
         setThemed {
+            BackHandler { events += "page back" }
             if (shown.value) {
                 V2BottomSheet(onDismiss = ::dismiss, state = sheet) {
                     Box(Modifier.fillMaxWidth().height(400.dp).testTag("content"))
@@ -82,6 +84,7 @@ class V2SheetExitTest {
 
     private fun showDialog() {
         setThemed {
+            BackHandler { events += "page back" }
             if (shown.value) V2Dialog(onDismiss = ::dismiss, state = dialog) { Box(Modifier.size(120.dp)) }
         }
         rule.mainClock.advanceTimeBy(1000)
@@ -173,6 +176,34 @@ class V2SheetExitTest {
         assertEquals(emptyList<String>(), events)
         rule.mainClock.advanceTimeBy(400)
         assertEquals(listOf("dismissed", "confirmed"), events)
+    }
+
+    private fun pressBack() {
+        onUi { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        Snapshot.sendApplyNotifications()
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+    }
+
+    @Test
+    fun backClosesASheetAndASecondBackDuringItsExitReachesThePage() {
+        showSheet()
+        pressBack()
+        assertEquals("the first only closes the sheet", emptyList<String>(), events)
+        assertTrue(sheet.isClosing)
+        pressBack()
+        assertEquals(listOf("page back"), events)
+    }
+
+    @Test
+    fun backDuringADialogsExitReachesThePage() {
+        showDialog()
+        onUi { dialog.closeThen { events += "confirmed" } }
+        Snapshot.sendApplyNotifications()
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+        pressBack()
+        assertEquals(listOf("page back"), events)
+        rule.mainClock.advanceTimeBy(400)
+        assertEquals(listOf("page back", "dismissed", "confirmed"), events)
     }
 
     @Test

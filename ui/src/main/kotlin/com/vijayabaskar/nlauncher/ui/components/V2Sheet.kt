@@ -252,7 +252,8 @@ fun V2BottomSheet(
         runCatching { focusRequester.requestFocus() }
     }
 
-    BackHandler { state.requestClose() }
+    // Once it is leaving, Back belongs to the page behind it.
+    BackHandler(enabled = !state.exit.closing) { state.requestClose() }
     V2BackdropCover { state.scrim.value * (1f - state.pull.fraction) }
 
     val density = LocalDensity.current
@@ -437,7 +438,8 @@ fun V2Dialog(
         runCatching { focusRequester.requestFocus() }
     }
 
-    BackHandler { state.requestClose() }
+    // Once it is leaving, Back belongs to the page behind it.
+    BackHandler(enabled = !state.exit.closing) { state.requestClose() }
     V2BackdropCover { state.scrim.value }
 
     // The dialog is composed inside scrolling settings pages, where parent constraints have no

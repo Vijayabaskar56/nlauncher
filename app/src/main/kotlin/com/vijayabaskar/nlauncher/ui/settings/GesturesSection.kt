@@ -1,6 +1,8 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
 import android.os.Build
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -204,10 +206,12 @@ private fun actionText(home: HomeSettings, gesture: HomeGesture, appChoices: Ges
 
 /**
  * A bottom sheet in its own window, so it covers the whole Settings page rather than landing at
- * the end of its scrolling column. The window adds no dim, since the sheet draws its own scrim.
+ * the end of its scrolling column. The window adds no dim, since the sheet draws its own scrim. A
+ * Back that [content] does not take, as while it is leaving, goes on to the page behind.
  */
 @Composable
 internal fun SettingsSheet(onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    val pageBack = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
@@ -219,6 +223,8 @@ internal fun SettingsSheet(onDismiss: () -> Unit, content: @Composable () -> Uni
     ) {
         val window = (LocalView.current.parent as? DialogWindowProvider)?.window
         SideEffect { window?.setDimAmount(0f) }
+        // Before the content, whose own handler comes first while it is open.
+        BackHandler { pageBack?.onBackPressed() }
         content()
     }
 }
