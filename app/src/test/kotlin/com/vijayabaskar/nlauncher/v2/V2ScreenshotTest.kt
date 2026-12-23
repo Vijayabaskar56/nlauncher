@@ -10,6 +10,7 @@ import com.vijayabaskar.nlauncher.ui.components.samples.V2RowStatesSample
 import com.vijayabaskar.nlauncher.ui.components.samples.V2SheetPartsSample
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
 import com.vijayabaskar.nlauncher.theme.ThemeMode
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -157,9 +158,8 @@ class V2ScreenshotTest {
     }
 
     /**
-     * Home's overlays at API 30, the scrim fallback with no blur, so Home stays sharp behind each
-     * overlay and its own surface can be judged against it. [homeMenuBlurProduction] is the
-     * API 35 blur.
+     * Home's overlays at API 30, where nothing blurs, so Home stays sharp behind each overlay and its
+     * own surface can be judged against it.
      */
     @Test
     @Config(sdk = [30])
@@ -167,15 +167,6 @@ class V2ScreenshotTest {
         V2Screenshot.capture(
             rule = composeRule,
             screen = "home-menu-production",
-            interact = { openHomeMenu(this) },
-        ) { ProductionHomeFixture() }
-    }
-
-    @Test
-    fun homeMenuBlurProduction() {
-        V2Screenshot.capture(
-            rule = composeRule,
-            screen = "home-menu-blur-production",
             interact = { openHomeMenu(this) },
         ) { ProductionHomeFixture() }
     }
@@ -218,6 +209,59 @@ class V2ScreenshotTest {
             screen = "home-long-press-fallback-production",
             interact = { openTileMenu(this) },
         ) { ProductionHomeLongPressFixture() }
+    }
+
+    @Test
+    fun homeLongPressShortcutsProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "home-long-press-shortcuts-production",
+            interact = { openTileMenu(this) },
+        ) { ProductionHomeShortcutsFixture() }
+    }
+
+    @Test
+    fun homeLongPressShortcutsLight() {
+        captureLightHome("home-long-press-shortcuts-light", { openTileMenu(this) }) { ProductionHomeShortcutsFixture() }
+    }
+
+    @Test
+    fun homeMenuLight() {
+        captureLightHome("home-menu-light", { openHomeMenu(this) }) { ProductionHomeFixture() }
+    }
+
+    @Test
+    fun homeOverflowMenuLight() {
+        captureLightHome("home-overflow-menu-light", { onNodeWithContentDescription("More options").performClick() }) {
+            ProductionHomeFixture()
+        }
+    }
+
+    @Test
+    fun folderMemberLongPressProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "folder-member-long-press-production",
+            interact = {
+                openWorkFolder(this)
+                openTileMenu(this, "Mail")
+            },
+        ) { ProductionFolderOpenFixture() }
+    }
+
+    @Test
+    fun homeWidgetLongPressLight() {
+        captureLightHome("home-widget-long-press-light", { openWidgetMenu(this) }) { ProductionHomeWidgetFixture() }
+    }
+
+    private fun captureLightHome(
+        screen: String,
+        interact: ComposeContentTestRule.() -> Unit,
+        content: @Composable () -> Unit,
+    ) {
+        V2Screenshot.capture(rule = composeRule, screen = screen, lightWallpaper = true, interact = interact) {
+            CompositionLocalProvider(LocalFixtureThemeMode provides ThemeMode.Light, content = content)
+        }
     }
 
     @Test
@@ -711,6 +755,24 @@ class V2ScreenshotTest {
         V2Screenshot.capture(rule = composeRule, screen = "settings-production-dark") {
             V2SettingsProductionMainDark()
         }
+    }
+
+    @Test
+    fun settingsOverflowMenuLight() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "settings-overflow-menu-light",
+            interact = { onNodeWithContentDescription("More options").performClick() },
+        ) { V2SettingsProductionMainLight() }
+    }
+
+    @Test
+    fun settingsOverflowMenuDark() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "settings-overflow-menu-dark",
+            interact = { onNodeWithContentDescription("More options").performClick() },
+        ) { V2SettingsProductionMainDark() }
     }
 
     @Test

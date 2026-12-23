@@ -2,7 +2,6 @@ package com.vijayabaskar.nlauncher.ui.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
@@ -14,14 +13,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -35,10 +35,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
@@ -56,10 +57,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import com.vijayabaskar.nlauncher.uikit.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
-import com.vijayabaskar.nlauncher.theme.V2BackdropCover
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
-import com.vijayabaskar.nlauncher.theme.glass
 import kotlin.math.roundToInt
 
 /** One action in the search pill's overflow menu. */
@@ -72,12 +71,11 @@ data class V2OverflowAction(
 
 /**
  * The overflow (three-dot) menu: one compact solid card of rows anchored to the button that
- * opened it, above it when there is room and below it otherwise, over a scrim, while the surface
- * behind blurs (see [V2BackdropCover]). [anchor] is the button's bounds in window coordinates.
+ * opened it, above it when there is room and below it otherwise. The page behind stays as it is,
+ * neither dimmed nor blurred. [anchor] is the button's bounds in window coordinates.
  *
- * It fades in from [V2Motion.startScale] with the button's corner as the origin. A tap on the
- * scrim, Back, or a pull down started on the menu or the scrim closes it. Picking an item starts
- * the destination while the menu closes.
+ * It fades in from [V2Motion.startScale] with the button's corner as the origin. A tap outside,
+ * Back, or a pull down closes it. Picking an item starts the destination while the menu closes.
  */
 @Composable
 fun V2OverflowMenuOverlay(
@@ -94,22 +92,16 @@ fun V2OverflowMenuOverlay(
     val density = LocalDensity.current
     val disabled = rememberAnimationsDisabled()
     val currentOnDismiss by rememberUpdatedState(onDismiss)
-    // The card, the scrim and the blur come and go together.
     val enterSpec: FiniteAnimationSpec<Float> = if (disabled) snap() else V2Motion.enter()
     val exitSpec: FiniteAnimationSpec<Float> = if (disabled) snap() else V2Motion.fast()
     val menuTitle = stringResource(R.string.launcher_more_options)
     val gapPx = with(density) { V2Spacing.overflowMenuAnchorGap.roundToPx() }
     val marginPx = with(density) { V2Spacing.overflowMenuMargin.roundToPx() }
-    val menuWidthPx = with(density) { V2Spacing.popupMenuWidth.roundToPx() }
     val menuHeightPx = with(density) { popupMenuHeight(actions.size).roundToPx() }
-    val origin = remember { OverflowOrigin() }
+    // State, so the first placement is redone once this layer knows where it is in the window.
+    var origin by remember { mutableStateOf(IntOffset.Zero) }
     val pull = remember { V2PullDismissState() }
-    val presence = remember { Animatable(if (open) 1f else 0f) }
-    LaunchedEffect(open, disabled) {
-        if (open) pull.reset()
-        presence.animateTo(if (open) 1f else 0f, if (open) enterSpec else exitSpec)
-    }
-    V2BackdropCover { presence.value * (1f - pull.fraction) }
+    LaunchedEffect(open) { if (open) pull.reset() }
     LaunchedEffect(menuHeightPx) { pull.extentPx = menuHeightPx.toFloat() }
 
     BackHandler(enabled = open, onBack = onDismiss)
@@ -118,7 +110,7 @@ fun V2OverflowMenuOverlay(
             .fillMaxSize()
             .onGloballyPositioned { coordinates ->
                 val position = coordinates.positionInWindow()
-                origin.value = IntOffset(position.x.roundToInt(), position.y.roundToInt())
+                origin = IntOffset(position.x.roundToInt(), position.y.roundToInt())
             }
             .then(
                 if (open) {
@@ -128,39 +120,36 @@ fun V2OverflowMenuOverlay(
                 },
             ),
     ) {
-        AnimatedVisibility(
-            visible = open,
-            enter = fadeIn(enterSpec),
-            exit = fadeOut(exitSpec),
-        ) {
-            // Only the open scrim takes taps; while it fades out the surface below stays reachable.
-            V2Scrim(
-                onDismiss = if (open) onDismiss else null,
-                alpha = { 1f - pull.fraction },
-            )
-        }
+        // Clear: it only catches the tap outside, and the page below answers again as soon as it closes.
+        if (open) V2Scrim(onDismiss = onDismiss, color = Color.Transparent)
         val localAnchor = PixelRect(
-            left = (anchor.left - origin.value.x).roundToInt(),
-            top = (anchor.top - origin.value.y).roundToInt(),
-            right = (anchor.right - origin.value.x).roundToInt(),
-            bottom = (anchor.bottom - origin.value.y).roundToInt(),
+            left = (anchor.left - origin.x).roundToInt(),
+            top = (anchor.top - origin.y).roundToInt(),
+            right = (anchor.right - origin.x).roundToInt(),
+            bottom = (anchor.bottom - origin.y).roundToInt(),
         )
-        val placement = overflowMenuPlacement(
+        val bounds = constraints
+        fun place(menuWidth: Int) = overflowMenuPlacement(
             anchor = localAnchor,
-            menuWidth = menuWidthPx,
+            menuWidth = menuWidth,
             menuHeight = menuHeightPx,
-            boundsWidth = constraints.maxWidth,
-            boundsHeight = constraints.maxHeight,
+            boundsWidth = bounds.maxWidth,
+            boundsHeight = bounds.maxHeight,
             gap = gapPx,
             margin = marginPx,
         )
-        val opensAbove = placement.y + menuHeightPx <= localAnchor.top
+        val opensAbove = place(menuWidth = 0).y + menuHeightPx <= localAnchor.top
         // Grow from the button's corner: the trailing edge, and the menu edge nearest the button.
         val transformOrigin = TransformOrigin(1f, if (opensAbove) 1f else 0f)
         AnimatedVisibility(
             visible = open,
-            modifier = Modifier.offset {
-                IntOffset(placement.x, placement.y + pull.offsetPx.roundToInt())
+            // The card is as wide as its longest label, so it is placed once it is measured.
+            modifier = Modifier.layout { measurable, constraints ->
+                val card = measurable.measure(constraints)
+                layout(card.width, card.height) {
+                    val placement = place(card.width)
+                    card.place(placement.x, placement.y + pull.offsetPx.roundToInt())
+                }
             },
             enter = fadeIn(enterSpec) + scaleIn(enterSpec, V2Motion.startScale, transformOrigin),
             exit = fadeOut(exitSpec) + scaleOut(exitSpec, V2Motion.startScale, transformOrigin),
@@ -192,19 +181,15 @@ internal fun popupMenuHeight(count: Int): Dp =
     V2Spacing.popupMenuItemHeight * count + V2Spacing.popupMenuPadding * 2
 
 /**
- * The popup menu's card: one compact solid panel with rounded corners and a soft shadow, the same
- * for the three-dot menu and Home's menu. It is opaque, so nothing behind it shows through its rows.
+ * The three-dot menu's card: one compact plate with a sheet's round corners and a soft shadow, as
+ * wide as its longest label. It is opaque, so nothing behind it shows through its rows.
  */
 @Composable
-fun Modifier.v2PopupMenuCard(): Modifier {
-    val shape = LauncherTheme.shapes.group
-    return this
-        .width(V2Spacing.popupMenuWidth)
-        .shadow(V2Spacing.popupMenuElevation, shape, clip = false)
-        .clip(shape)
-        .glass(shape, solid = true)
-        .padding(V2Spacing.popupMenuPadding)
-}
+fun Modifier.v2PopupMenuCard(): Modifier = this
+    .widthIn(min = V2Spacing.popupMenuWidth, max = V2Spacing.popupMenuMaxWidth)
+    .width(IntrinsicSize.Max)
+    .v2MenuPlate(LauncherTheme.shapes.dialog, V2Spacing.popupMenuElevation)
+    .padding(V2Spacing.popupMenuPadding)
 
 /**
  * One menu row: a single leaf button carrying [label], clickable only while the menu is open.
@@ -257,7 +242,8 @@ fun V2PopupMenuItem(
     Row(
         modifier = modifier
             .height(V2Spacing.popupMenuItemHeight)
-            .clip(LauncherTheme.shapes.row)
+            // About the card's corner less its padding, so the pressed fill follows the card.
+            .clip(LauncherTheme.shapes.widget)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .then(if (semanticsOverride != null) Modifier.clearAndSetSemantics(semanticsOverride) else Modifier)
             .padding(horizontal = V2Spacing.popupMenuItemPaddingHorizontal),
@@ -269,16 +255,11 @@ fun V2PopupMenuItem(
         }
         Text(
             text = label,
-            style = typography.menuItem,
+            style = typography.title,
             color = colors.text,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
     }
-}
-
-/** Window origin of the overlay root; written on layout without triggering recomposition. */
-private class OverflowOrigin {
-    var value: IntOffset = IntOffset.Zero
 }

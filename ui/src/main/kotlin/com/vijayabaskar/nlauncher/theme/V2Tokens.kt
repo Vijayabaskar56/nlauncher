@@ -103,11 +103,19 @@ object V2Spacing {
 
     // The compact popup the overflow (three-dot) buttons open: one solid card of rows.
     val popupMenuWidth = 220.dp
-    val popupMenuItemHeight = 48.dp
-    val popupMenuPadding = 6.dp
-    val popupMenuItemPaddingHorizontal = 14.dp
-    val popupMenuItemGap = 12.dp
+    val popupMenuMaxWidth = 320.dp
+    val popupMenuItemHeight = 52.dp
+    val popupMenuPadding = 8.dp
+    val popupMenuItemPaddingHorizontal = 16.dp
+    val popupMenuItemGap = 14.dp
     val popupMenuElevation = 16.dp
+
+    // The stacked pills a hold on Home opens.
+    val menuPillHeight = 56.dp
+    val menuPillGap = 4.dp
+    val menuPillMaxWidth = 420.dp
+    /** Between the held point and the pills, clear of the finger. */
+    val menuPressGap = 24.dp
     val sectionRowHeight = 30.dp
     val sectionPadding = 14.dp
     val sectionLabelGap = 8.dp

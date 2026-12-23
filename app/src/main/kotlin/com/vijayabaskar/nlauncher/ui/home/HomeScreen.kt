@@ -60,10 +60,12 @@ import com.vijayabaskar.nlauncher.ui.components.V2AskPillMode
 import com.vijayabaskar.nlauncher.ui.components.V2EditBarAction
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.V2LiftState
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowAction
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowMenuOverlay
 import com.vijayabaskar.nlauncher.ui.components.V2Scrim
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
+import com.vijayabaskar.nlauncher.ui.components.rememberV2LiftState
 import com.vijayabaskar.nlauncher.ui.components.V2HapticType
 import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
 import com.vijayabaskar.nlauncher.theme.LocalV2Backdrop
@@ -129,7 +131,7 @@ import kotlin.math.roundToInt
 
 private const val FolderDragOutPollMs = 16L
 private const val EdgeDwellPollMs = 50L
-private const val MaxPopupShortcuts = 3
+private const val MaxPopupShortcuts = 4
 private const val NoPage = -1
 
 private data class PageScrollRequest(val page: Int, val sequence: Int)
@@ -139,7 +141,8 @@ private class FolderMemberMenu(val folderId: String, val bounds: Rect)
 
 /**
  * The item popup as it was opened: what it offers stays put while it closes, even when the action it
- * closes on changes Home. [member] is set for an app in the open folder.
+ * closes on changes Home. [member] is set for an app in the open folder, and [face] draws the held
+ * tile again above the dim.
  */
 private class TileMenu(
     val key: HomeItemKey,
@@ -147,7 +150,14 @@ private class TileMenu(
     val member: FolderMemberMenu?,
     val uninstall: ResultAction?,
     val offersEdit: Boolean,
-)
+    val face: (@Composable (onCard: Boolean, V2LiftState) -> Unit)?,
+) {
+    /**
+     * Whether [face] stands in for the tile, which the page then leaves out: until the popup is gone
+     * after a tap outside, but not once a choice acts on the tile.
+     */
+    var lit by mutableStateOf(face != null)
+}
 
 /** Plain holder for the open folder card's window bounds, read only from drag effects. */
 private class FolderCardBounds {
@@ -485,7 +495,10 @@ fun HomeScreen(
             }
         }
         // Closes as it does for a tap outside; the key goes once it is hidden.
-        if (!exists) tileMenuVisible = false
+        if (!exists) {
+            tileMenuVisible = false
+            tileMenu?.lit = false
+        }
     }
 
     LaunchedEffect(home.widgets, widgetMenuId) {
@@ -574,11 +587,32 @@ fun HomeScreen(
         is HomeItemKey.Widget -> widgetLabel(key.appWidgetId)
     }
 
-    /** Opens the popup for a tile, or for a folder's [member]. */
-    fun openTileMenu(key: HomeItemKey, label: String, member: FolderMemberMenu? = null) {
+    /**
+     * Opens the popup for a tile, or for a folder's [member]. Home dims around the tile's [face],
+     * except in edit mode, where the tile wears its own frame.
+     */
+    fun openTileMenu(
+        key: HomeItemKey,
+        label: String,
+        member: FolderMemberMenu? = null,
+        face: (@Composable (onCard: Boolean, V2LiftState) -> Unit)? = null,
+    ) {
         val app = (key as? HomeItemKey.App)?.let { tile -> apps?.get(tile.appId) }
-        tileMenu = TileMenu(key, label, member, app?.let(::uninstallActionFor), offersEdit = member == null && !editing)
+        tileMenu = TileMenu(
+            key = key,
+            label = label,
+            member = member,
+            uninstall = app?.let(::uninstallActionFor),
+            offersEdit = member == null && !editing,
+            face = face.takeUnless { editing },
+        )
         tileMenuVisible = true
+    }
+
+    /** Closes the tile popup for a choice made in it, or for a tile that went away. */
+    fun endTileMenu() {
+        tileMenuVisible = false
+        tileMenu?.lit = false
     }
 
     fun openWidgetMenu(appWidgetId: Int) {
@@ -756,6 +790,7 @@ fun HomeScreen(
         return if (cardOpen) DropOutcome.PutBack else dropOutcome(home, held.key, held.fromFolderId, target, ::isDrawn)
     }
     dragState.judge = ::judgeDrop
+    dragState.litKey = { tileMenu?.takeIf { menu -> menu.lit }?.key }
 
     // Watched here rather than on each move: a page flip or a closing folder changes the target too.
     val currentHaptics by rememberUpdatedState(haptics)
@@ -866,8 +901,10 @@ fun HomeScreen(
                 key = replicaAtRelease.key,
                 label = replicaAtRelease.label,
                 member = replicaAtRelease.fromFolderId?.let { folderId ->
-                    FolderMemberMenu(folderId, replicaAtRelease.place.bounds)
+                    // At rest, not as shrunk by the press: the lit copy needs the cell's full height.
+                    FolderMemberMenu(folderId, replicaAtRelease.place.copy(scale = 1f).bounds)
                 },
+                face = replicaAtRelease.face,
             )
         } else {
             val before = latestHome
@@ -1494,17 +1531,17 @@ fun HomeScreen(
                         actions = listOfNotNull(
                             menuApp?.let { app ->
                                 HomePopupAction(appInfoLabel, V2Glyphs.Info) {
-                                    tileMenuVisible = false
+                                    endTileMenu()
                                     onAppInfo(app)
                                 }
                             },
                             HomePopupAction(editLabel, V2Glyphs.Edit) {
-                                tileMenuVisible = false
+                                endTileMenu()
                                 editing = true
                                 selectedKey = null
                             }.takeIf { shownMenu.offersEdit },
                             HomePopupAction(if (member != null) removeMemberLabel else removeLabel, V2Glyphs.CircleMinus) {
-                                tileMenuVisible = false
+                                endTileMenu()
                                 if (member != null && menuKey is HomeItemKey.App) {
                                     removeFromFolder(member.folderId, menuKey.appId)
                                 } else {
@@ -1513,7 +1550,7 @@ fun HomeScreen(
                             },
                             menuApp?.takeIf { shownMenu.uninstall != null }?.let { app ->
                                 HomePopupAction(uninstallLabel, ActionGlyphs.Uninstall, destructive = true) {
-                                    tileMenuVisible = false
+                                    endTileMenu()
                                     onUninstall(app)
                                 }
                             },
@@ -1531,8 +1568,17 @@ fun HomeScreen(
                                     )
                                 },
                             ) {
-                                tileMenuVisible = false
+                                endTileMenu()
                                 onLaunchShortcut(shortcut)
+                            }
+                        },
+                        spotlight = shownMenu.face?.let { face ->
+                            ItemSpotlight.Face {
+                                // Until the lifted copy has settled it is the one that shows.
+                                val shows = { shownMenu.lit && dragState.replica?.key != menuKey }
+                                Box(Modifier.graphicsLayer { alpha = if (shows()) 1f else 0f }) {
+                                    face(member != null, rememberV2LiftState())
+                                }
                             }
                         },
                         onDismiss = { tileMenuVisible = false },
@@ -1644,6 +1690,7 @@ fun HomeScreen(
                                 removeKey(widgetKey)
                             },
                         ),
+                        spotlight = if (editing) null else ItemSpotlight.Cut(LauncherTheme.shapes.widget),
                         onDismiss = { widgetMenuVisible = false },
                         visible = widgetMenuVisible,
                         onHidden = {

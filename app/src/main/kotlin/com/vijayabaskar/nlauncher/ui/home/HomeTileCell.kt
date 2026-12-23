@@ -360,7 +360,7 @@ internal fun HomeTileCell(
             iconSize = iconSize,
             showLabels = showLabels,
             onCard = onCard,
-            modifier = Modifier.graphicsLayer { alpha = if (held) 0f else 1f },
+            modifier = Modifier.graphicsLayer { alpha = if (held || dragState?.litKey?.invoke() == view.key) 0f else 1f },
             iconModifier = Modifier
                 .onPlaced { icon -> iconCoordinates.value = icon }
                 .folderPlate { folderIntent.value }

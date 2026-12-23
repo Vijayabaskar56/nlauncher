@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -25,6 +26,9 @@ import com.vijayabaskar.nlauncher.settingsearch.SettingTarget
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2BackdropCover
 import com.vijayabaskar.nlauncher.theme.V2Surface
+import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
+import com.vijayabaskar.nlauncher.ui.components.V2OverflowAction
+import com.vijayabaskar.nlauncher.ui.components.V2OverflowMenuOverlay
 import com.vijayabaskar.nlauncher.ui.home.SwipeUpRule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -579,6 +583,39 @@ class V2SurfaceNavTest {
         rule.onNodeWithTag("search").performTouchInput { swipeDown(startY = top + 20f, endY = bottom, durationMillis = 300) }
         rule.mainClock.advanceTimeBy(500)
         assertEquals("a sheet or menu over Search owns the swipe", 0, dismissed)
+    }
+
+    @Test
+    fun aPullOnTheThreeDotMenuClosesTheMenuAndNotSearch() {
+        var searchClosed = 0
+        var menuClosed = 0
+        rule.setContent {
+            NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
+                V2SearchSurfaceStack(
+                    state = remember { V2SearchNavState(initialSearch = true) },
+                    fromTop = false,
+                    onPullDismiss = { searchClosed++ },
+                    home = {},
+                    search = {
+                        Box(Modifier.fillMaxSize().testTag("search"))
+                        V2OverflowMenuOverlay(
+                            open = true,
+                            anchor = Rect(336f, 837f, 384f, 885f),
+                            actions = listOf(V2OverflowAction("Settings", V2Glyphs.Settings) {}),
+                            onDismiss = { menuClosed++ },
+                        )
+                    },
+                )
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Settings").performTouchInput { swipeDown(startY = centerY, endY = centerY + 90f, durationMillis = 100) }
+        rule.waitForIdle()
+        assertEquals("a pull on the card closes the menu", 1, menuClosed)
+        rule.onNodeWithTag("search").performTouchInput { swipeDown(startY = top + 20f, endY = bottom - 20f, durationMillis = 300) }
+        rule.waitForIdle()
+        assertEquals("a pull beside the card closes the menu", 2, menuClosed)
+        assertEquals("the menu owns the swipe", 0, searchClosed)
     }
 
     @Test

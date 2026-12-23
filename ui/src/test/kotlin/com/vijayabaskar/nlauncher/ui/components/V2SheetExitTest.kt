@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTouchInput
@@ -451,13 +452,12 @@ class V2SheetExitTest {
     }
 
     @Test
-    fun theMenusBlurLeavesWithTheMenu() {
+    fun theThreeDotMenuLeavesThePageBehindItSharp() {
         val backdrop = V2BackdropState()
-        val open = mutableStateOf(true)
         setThemed(surface = V2Surface.Launcher) {
             CompositionLocalProvider(LocalV2Backdrop provides backdrop) {
                 V2OverflowMenuOverlay(
-                    open = open.value,
+                    open = true,
                     anchor = Rect(336f, 837f, 384f, 885f),
                     actions = listOf(V2OverflowAction("Settings", V2Glyphs.Settings) {}),
                     onDismiss = {},
@@ -465,11 +465,29 @@ class V2SheetExitTest {
             }
         }
         rule.mainClock.advanceTimeBy(1000)
-        assertEquals(1f, backdrop.fraction, 0.01f)
-        onUi { open.value = false }
+        rule.onNodeWithContentDescription("Settings").assertExists()
+        assertEquals(0f, backdrop.fraction, 0f)
+    }
+
+    @Test
+    fun theThreeDotMenuGrowsToItsLongestLabelAwayFromItsButton() {
+        val label = mutableStateOf("Tags")
+        setThemed(surface = V2Surface.Launcher) {
+            V2OverflowMenuOverlay(
+                open = true,
+                anchor = Rect(256f, 337f, 304f, 385f),
+                actions = listOf(V2OverflowAction(label.value, V2Glyphs.Settings) {}),
+                onDismiss = {},
+            )
+        }
+        rule.mainClock.advanceTimeBy(1000)
+        val short = rule.onNodeWithContentDescription("Tags").fetchSemanticsNode().boundsInRoot
+        onUi { label.value = "Show apps as grid" }
         Snapshot.sendApplyNotifications()
-        rule.mainClock.advanceTimeBy(128)
-        assertTrue("the blur is all but gone with the menu, was ${backdrop.fraction}", backdrop.fraction < 0.15f)
+        rule.mainClock.advanceTimeBy(100)
+        val long = rule.onNodeWithContentDescription(label.value).fetchSemanticsNode().boundsInRoot
+        assertTrue("wider for the long label: $short, $long", long.width > short.width)
+        assertEquals("still lined up with the button", short.right, long.right, 1f)
     }
 
     @Test
