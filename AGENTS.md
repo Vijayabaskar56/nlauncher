@@ -142,6 +142,23 @@ E2E_FULL=1 npx e2e run               # the whole suite, once, at the end
 - The backup tests drive Android's file picker (DocumentsUI), which is another app. Wait for each
   picker screen to settle before tapping; its drawer and list overlap while they move.
 
+## Model tests (tear)
+
+`tear/` plays random actions against the plain-Kotlin rules, compiled straight from `app`'s sources, and
+shrinks a failure to its shortest steps with a replay token. `tear/search` types, pastes, deletes
+and picks among oddly named apps, contacts, files and events: no keystroke may throw, hang or
+highlight outside a name. `tear/home-grid` does the same for Home's grid. Run the matching model
+after changing `search/`, `commands/`, `homegrid/` or a `*Rules.kt` it lists in its `build.gradle.kts`:
+
+```sh
+export TEAR_HOME=~/work/references/tear                                        # the default misses from a worktree
+scripts/gate.sh -p tear/search :installDist -Ptear.android=false               # build under the lock
+cd tear && npm ci && npx tear test --host search/build/install/search/bin/search --runs 1000 --max-steps 12
+```
+
+It runs on the JVM, whose regular expressions differ from Android's: there `\d` also matches other
+scripts' digits. Write `[0-9]`; `ForbiddenApisTest` checks.
+
 ## Hot reload
 
 Compose HotSwan pushes a saved edit into the running debug app and keeps its state. Use it as the
@@ -221,9 +238,20 @@ hotswan reload --device <emulator serial> --module :app   # after each edit; `ho
   `search()` ranks them together. Commands are not searched: `commandsFor()` works them out from
   the query, an answer goes above the matches and web rows below, and they are never remembered
   as picks.
+- While typing, `typedCards()` in `ui/ResultCardRules.kt` lays the sections out as one card per kind,
+  always in `CardKind`'s order from the field upward; `ui/ResultCards.kt` draws them. A row's swipes are
+  `rowSwipes()` in `ui/RowSwipeRules.kt` and its hold menu offers the same actions. The one line over the
+  field is `ui/FieldLineRules.kt`. The letter dial is `V2EdgeDial` in `:ui`. Change a rule test-first.
+- `MANAGE_EXTERNAL_STORAGE` finds documents, and only a tap on the row under the Files filter asks for it.
+  Google Play restricts it: the manifest entry says what to remove for a Play build.
 - `ui/tags/` holds tags, favourites and hiding by result key: `TagRules.kt` (plain Kotlin, JVM tests),
   the snapshots of marked contacts and files (`SavedResults.kt`), and the tag manager screen. Old
   app-keyed fields migrate in `settings/TagMigration.kt`.
+- Nothing catches an exception in the flows that build Search's lists, so each part of a list is built
+  inside `SearchParts.run` (`search/SearchParts.kt`): a part that throws loses its own results, and the
+  launcher stays open. Debug builds and tests still stop on it. Put new list work inside a part,
+  never behind a trailing `Flow.catch`, which ends the flow. It cannot cover drawing: give every
+  lazy list unique keys, and every row a layout test for its missing parts.
 - `search/` and `commands/` are plain Kotlin with no Android imports, so they run in JVM unit
   tests under `app/src/test`. Write the test first when changing how results rank or what a
   command answers.

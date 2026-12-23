@@ -4,7 +4,10 @@
   "description": "tear model tests over the launcher's plain-Kotlin rules",
   "scripts": {
     "build:home-grid": "../gradlew -q -p home-grid installDist -Ptear.android=false",
-    "test:tear": "npm run build:home-grid && tear test --host home-grid/build/install/home-grid/bin/home-grid --runs 300 --max-steps 30"
+    "build:search": "../gradlew -q -p search installDist -Ptear.android=false",
+    "test:home-grid": "npm run build:home-grid && tear test --host home-grid/build/install/home-grid/bin/home-grid --runs 300 --max-steps 30",
+    "test:search": "npm run build:search && tear test --host search/build/install/search/bin/search --runs 2000 --max-steps 12",
+    "test:tear": "npm run test:home-grid && npm run test:search"
   },
   "devDependencies": {
     "@anomaly/tear": "^0.4.0"
