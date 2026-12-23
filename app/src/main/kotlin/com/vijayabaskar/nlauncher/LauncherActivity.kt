@@ -165,7 +165,9 @@ class LauncherActivity : ComponentActivity() {
     private var swipeJob: Job? = null
     private var swipeInProgress = false
     private var swipeCancelled = false
-    private var cancelSwipeUi: (() -> Unit)? = null
+
+    /** Takes Search off the screen in the same call; see [V2SearchNavState.cutToHome]. */
+    private var cutToHome: (() -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -217,10 +219,13 @@ class LauncherActivity : ComponentActivity() {
                     val scope = rememberCoroutineScope()
                     val disabled = rememberAnimationsDisabled()
                     val searchNav = remember {
-                        V2SearchNavState(initialSearch = viewModel.surface == Surface.Search)
+                        V2SearchNavState(
+                            initialSearch = viewModel.surface == Surface.Search,
+                            canType = { viewModel.surface == Surface.Search && !viewModel.isSettingsOpen },
+                        )
                     }
                     remember(searchNav, scope) {
-                        cancelSwipeUi = { scope.launch { searchNav.cancel() } }
+                        cutToHome = { scope.launch(start = CoroutineStart.UNDISPATCHED) { searchNav.cutToHome() } }
                     }
                     val settingsPresence = remember {
                         Animatable(if (viewModel.isSettingsOpen) 1f else 0f)
@@ -228,23 +233,11 @@ class LauncherActivity : ComponentActivity() {
                     var settingsComposed by remember { mutableStateOf(viewModel.isSettingsOpen) }
                     var settingsAtRoot by remember { mutableStateOf(true) }
 
-                    var previousSurface by remember { mutableStateOf(viewModel.surface) }
-                    var previousSettingsOpen by remember { mutableStateOf(viewModel.isSettingsOpen) }
                     LaunchedEffect(viewModel.surface, viewModel.isSettingsOpen) {
-                        val surface = viewModel.surface
-                        val settingsOpen = viewModel.isSettingsOpen
-                        if (surface == Surface.Home || settingsOpen) focusManager.clearFocus()
-                        if (settingsOpen) {
-                            searchNav.focusReady = false
-                        } else if (previousSettingsOpen && surface == Surface.Search && previousSurface == Surface.Search) {
-                            // Back from Settings onto an already-open Search panel restores the field.
-                            searchNav.focusReady = true
-                        }
-                        previousSurface = surface
-                        previousSettingsOpen = settingsOpen
+                        if (viewModel.surface == Surface.Home || viewModel.isSettingsOpen) focusManager.clearFocus()
                     }
-                    LaunchedEffect(viewModel.surface) {
-                        // Springs from wherever the surface is: a tap, Back, or a pull that left it part way.
+                    // Looks again after a cut to Home: Search may have closed and been asked for in one frame.
+                    LaunchedEffect(viewModel.surface, searchNav.homeCuts) {
                         if (viewModel.surface == Surface.Search) {
                             searchNav.open(animationsDisabled = disabled)
                         } else {
@@ -277,9 +270,11 @@ class LauncherActivity : ComponentActivity() {
                         } finally {
                             if (completed) {
                                 focusManager.clearFocus()
+                                searchNav.leave()
                                 viewModel.closeSearch()
-                            } else {
-                                scope.launch { searchNav.resumeAfterBackCancel(disabled) }
+                            } else if (viewModel.surface == Surface.Search) {
+                                // Not when the Home button ended the gesture: that has cut to Home.
+                                scope.launch { searchNav.open(disabled) }
                             }
                         }
                     }
@@ -364,7 +359,7 @@ class LauncherActivity : ComponentActivity() {
                                                 } else {
                                                     val generation = swipeGeneration
                                                     swipeJob = scope.launch {
-                                                        if (generation == swipeGeneration) searchNav.release(disabled)
+                                                        if (generation == swipeGeneration) searchNav.close(disabled)
                                                     }
                                                 }
                                             },
@@ -524,6 +519,7 @@ class LauncherActivity : ComponentActivity() {
 
     private fun onHomeIntent(intent: Intent) {
         cancelSwipe()
+        cutToHome?.invoke()
         pinRequests.dismiss()
         val wasShowingHome = hasWindowFocus() && (intent.flags and Intent.FLAG_ACTIVITY_BROUGHT_TO_FRONT) == 0
         // Only the Home button itself, never an icon launch, and only over bare Home.
@@ -543,20 +539,20 @@ class LauncherActivity : ComponentActivity() {
         val power = getSystemService(PowerManager::class.java)
         if (!isChangingConfigurations && (power == null || power.isInteractive) && !isInMultiWindowMode) {
             cancelSwipe()
+            // Here, not as an effect of the next line: no frame comes until the launcher is back.
+            cutToHome?.invoke()
             viewModel.closeSearch()
             viewModel.onOpenFolder(null)
         }
     }
 
-    /** Drops any swipe still driving the surface and snaps the layers back to Home. */
+    /** Takes the surface from any swipe still driving it, and ignores the rest of that swipe. */
     private fun cancelSwipe() {
         swipeGeneration++
-        val hadGesture = swipeInProgress || swipeCancelled
+        swipeCancelled = swipeInProgress || swipeCancelled
         swipeInProgress = false
-        swipeCancelled = hadGesture
         swipeJob?.cancel()
         swipeJob = null
-        if (hadGesture) cancelSwipeUi?.invoke()
     }
 
     override fun onDestroy() {

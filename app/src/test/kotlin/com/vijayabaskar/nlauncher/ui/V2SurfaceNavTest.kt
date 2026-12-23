@@ -3,7 +3,6 @@ package com.vijayabaskar.nlauncher.ui
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.click
 import androidx.compose.foundation.clickable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
@@ -26,11 +25,11 @@ import com.vijayabaskar.nlauncher.settingsearch.SettingTarget
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2BackdropCover
 import com.vijayabaskar.nlauncher.theme.V2Surface
-import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.ui.home.SwipeUpRule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -108,7 +107,7 @@ class V2SurfaceNavTest {
         val (state, scope) = setStack()
         follow(scope, state, 0.4f)
         rule.mainClock.advanceTimeByFrame()
-        rule.runOnIdle { scope.launch { state.release(animationsDisabled = false) } }
+        rule.runOnIdle { scope.launch { state.close(animationsDisabled = false) } }
         rule.mainClock.advanceTimeBy(48)
         val mid = state.progress.value
         assertTrue("cancel springs back from $mid", mid < 0.4f && mid > 0f)
@@ -126,7 +125,7 @@ class V2SurfaceNavTest {
         val (state, scope) = setStack()
         follow(scope, state, 0.4f)
         rule.mainClock.advanceTimeByFrame()
-        rule.runOnIdle { scope.launch { state.release(animationsDisabled = false) } }
+        rule.runOnIdle { scope.launch { state.close(animationsDisabled = false) } }
         rule.mainClock.advanceTimeBy(48)
         val caught = state.progress.value
         rule.runOnIdle { scope.launch { state.open(animationsDisabled = false) } }
@@ -140,18 +139,17 @@ class V2SurfaceNavTest {
     @Test
     fun backMidTransitionReversesFromCurrentProgressWithoutJumping() {
         val (state, scope) = setStack()
-        val enterSpec = tween<Float>(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing)
-        val exitSpec = tween<Float>(V2Motion.surfaceExitMs, easing = V2Motion.surfaceEasing)
-        rule.runOnIdle { scope.launch { state.animateTo(1f, enterSpec) } }
-        rule.mainClock.advanceTimeBy(80)
+        follow(scope, state, 0.3f)
+        rule.runOnIdle { scope.launch { state.open(animationsDisabled = false) } }
+        rule.mainClock.advanceTimeBy(48)
         val mid = state.progress.value
-        assertTrue("forward transition is mid-way, was $mid", mid > 0.2f && mid < 0.99f)
+        assertTrue("the swipe is settling into Search, was $mid", mid > 0.3f && mid < 0.99f)
 
         // Back arrives mid-transition: reverse from wherever the animation is now.
-        rule.runOnIdle { scope.launch { state.animateTo(0f, exitSpec) } }
+        rule.runOnIdle { scope.launch { state.close(animationsDisabled = false) } }
         val reversedAt = state.progress.value
         assertEquals("reversal must not jump", mid, reversedAt, 0.02f)
-        rule.mainClock.advanceTimeBy(48)
+        rule.mainClock.advanceTimeBy(80)
         val reversing = state.progress.value
         assertTrue("reversing should move toward Home, was $reversing", reversing < reversedAt)
         assertTrue(reversing >= 0f)
@@ -167,7 +165,7 @@ class V2SurfaceNavTest {
         follow(scope, state, 0.45f)
         rule.mainClock.advanceTimeByFrame()
         assertFalse(state.focusReady)
-        rule.runOnIdle { scope.launch { state.resumeAfterBackCancel(animationsDisabled = false) } }
+        rule.runOnIdle { scope.launch { state.open(animationsDisabled = false) } }
         rule.mainClock.advanceTimeBy(32)
         val mid = state.progress.value
         assertTrue("cancelled back springs toward Search from $mid", mid > 0.45f && mid < 1f)
@@ -186,12 +184,12 @@ class V2SurfaceNavTest {
     fun withReducedMotionACancelledSwipeAndACancelledBackSnap() {
         val (state, scope) = setStack()
         follow(scope, state, 0.4f)
-        rule.runOnIdle { scope.launch(start = CoroutineStart.UNDISPATCHED) { state.release(animationsDisabled = true) } }
+        rule.runOnIdle { scope.launch(start = CoroutineStart.UNDISPATCHED) { state.close(animationsDisabled = true) } }
         assertEquals(0f, state.progress.value, 0f)
         assertFalse(state.searchComposed)
 
         follow(scope, state, 0.6f)
-        rule.runOnIdle { scope.launch(start = CoroutineStart.UNDISPATCHED) { state.resumeAfterBackCancel(animationsDisabled = true) } }
+        rule.runOnIdle { scope.launch(start = CoroutineStart.UNDISPATCHED) { state.open(animationsDisabled = true) } }
         assertEquals(1f, state.progress.value, 0f)
         assertTrue(state.focusReady)
     }
@@ -200,8 +198,7 @@ class V2SurfaceNavTest {
     private fun V2SearchNavState.closeAt(speed: Float, frames: Int): Float {
         rule.runOnIdle {
             openStackScope.launch(start = CoroutineStart.UNDISPATCHED) {
-                searchComposed = true
-                snapProgress(0.6f)
+                follow(0.6f)
                 leaveByPull(speed)
                 close(animationsDisabled = false)
             }
@@ -230,13 +227,24 @@ class V2SurfaceNavTest {
     }
 
     @Test
-    fun openSpringsToSearchWithoutOvershootAndTakesTypingAtOnce() {
+    fun aSwipeSettlesIntoSearchAtTheFingersSpeedWithoutOvershootAndTakesTypingAtOnce() {
         val (state, scope) = setStack()
-        var peak = 0f
-        rule.runOnIdle { scope.launch { state.open(animationsDisabled = false) } }
-        rule.mainClock.advanceTimeBy(48)
-        val mid = state.progress.value
-        assertTrue("open is under way, was $mid", mid > 0f && mid < 1f)
+        fun openAt(speed: Float): Float {
+            follow(scope, state, 0.2f)
+            rule.runOnIdle {
+                state.letGo(speed)
+                scope.launch(start = CoroutineStart.UNDISPATCHED) { state.open(animationsDisabled = false) }
+            }
+            repeat(3) { rule.mainClock.advanceTimeByFrame() }
+            return state.progress.value
+        }
+        val still = openAt(speed = 0f)
+        rule.mainClock.advanceTimeBy(1000)
+        val mid = openAt(speed = 5f)
+        assertTrue("a flick opens faster than a swipe let go at rest, $mid vs $still", mid > still)
+
+        rule.mainClock.advanceTimeBy(1000)
+        var peak = openAt(speed = 90f)
         assertTrue(state.searchComposed)
         assertTrue("the field and keyboard never wait for the surface", state.focusReady)
         repeat(60) {
@@ -325,17 +333,133 @@ class V2SurfaceNavTest {
         assertEquals("Search must keep taps from the Home below it", 0, homeTaps)
     }
 
+    /** Search over a Home that is one icon and otherwise empty, both counting what reaches them. */
+    private fun setTappableStack(initialSearch: Boolean, onHomeTap: () -> Unit, onSearchTap: () -> Unit): V2SearchNavState {
+        lateinit var state: V2SearchNavState
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            state = remember { V2SearchNavState(initialSearch) }
+            openStackScope = rememberCoroutineScope()
+            V2SearchSurfaceStack(
+                state = state,
+                fromTop = false,
+                onPullDismiss = { openStackScope.launch { state.close(animationsDisabled = false) } },
+                home = { Box(Modifier.size(120.dp).testTag("icon").clickable(onClick = onHomeTap)) },
+                search = { Box(Modifier.fillMaxSize().testTag("search").clickable(onClick = onSearchTap)) },
+            )
+        }
+        rule.mainClock.advanceTimeByFrame()
+        return state
+    }
+
     @Test
-    fun cancelSnapsBackToHomeAndDropsTheSearchLayer() {
+    fun aHomeIconAnswersOneFrameAfterAPullOnSearchIsReleased() {
+        var homeTaps = 0
+        var searchTaps = 0
+        val state = setTappableStack(initialSearch = true, onHomeTap = { homeTaps++ }, onSearchTap = { searchTaps++ })
+        rule.onNodeWithTag("search").performTouchInput {
+            swipeDown(startY = top + 200f, endY = top + 500f, durationMillis = 200)
+        }
+        rule.mainClock.advanceTimeByFrame()
+        val leaving = state.progress.value
+        assertTrue("Search is still on its way out, at $leaving", state.searchComposed && leaving > 0.1f)
+
+        rule.onRoot().performTouchInput { click(topLeft + androidx.compose.ui.geometry.Offset(60f, 60f)) }
+        rule.mainClock.advanceTimeByFrame()
+        assertEquals("the icon under the finger launches", 1, homeTaps)
+        // Where Home is empty, the leaving rows must not catch the tap either.
+        rule.onRoot().performTouchInput { click(bottomCenter - androidx.compose.ui.geometry.Offset(0f, 40f)) }
+        rule.mainClock.advanceTimeByFrame()
+        assertEquals("a row that is leaving takes nothing", 0, searchTaps)
+        rule.onNodeWithTag("icon").assertExists()
+
+        rule.mainClock.advanceTimeBy(1000)
+        assertFalse(state.searchComposed)
+    }
+
+    @Test
+    fun aHomeIconAnswersOneFrameAfterAShortSwipeIsLetGo() {
+        var homeTaps = 0
+        val state = setTappableStack(initialSearch = false, onHomeTap = { homeTaps++ }, onSearchTap = {})
+        follow(openStackScope, state, 0.14f)
+        rule.mainClock.advanceTimeByFrame()
+        rule.runOnIdle {
+            openStackScope.launch(start = CoroutineStart.UNDISPATCHED) { state.close(animationsDisabled = false) }
+        }
+        rule.mainClock.advanceTimeByFrame()
+        assertTrue("Search is still on its way out", state.searchComposed)
+        rule.onRoot().performTouchInput { click(topLeft + androidx.compose.ui.geometry.Offset(60f, 60f)) }
+        rule.mainClock.advanceTimeByFrame()
+        assertEquals(1, homeTaps)
+    }
+
+    @Test
+    fun aTapOpensAndClosesSearchInOneStep() {
         val (state, scope) = setStack()
-        follow(scope, state, 0.45f)
-        rule.mainClock.advanceTimeByFrame()
+        rule.runOnIdle { scope.launch(start = CoroutineStart.UNDISPATCHED) { state.open(animationsDisabled = false) } }
+        assertEquals("no finger moved it, so it is just there", 1f, state.progress.value, 0f)
         assertTrue(state.searchComposed)
-        rule.runOnIdle { scope.launch { state.cancel() } }
-        rule.mainClock.advanceTimeByFrame()
-        assertEquals(0f, state.progress.value, 0.001f)
+        assertTrue("the field and keyboard are ready in the same pass", state.focusReady)
+
+        rule.runOnIdle { scope.launch(start = CoroutineStart.UNDISPATCHED) { state.close(animationsDisabled = false) } }
+        assertEquals(0f, state.progress.value, 0f)
         assertFalse(state.searchComposed)
         assertFalse(state.focusReady)
+    }
+
+    @Test
+    fun aCutToHomeDropsTheSearchLayerEvenWhileItIsSettling() {
+        val (state, scope) = setStack()
+        follow(scope, state, 0.45f)
+        rule.runOnIdle { scope.launch { state.open(animationsDisabled = false) } }
+        rule.mainClock.advanceTimeBy(32)
+        assertTrue(state.searchComposed)
+        rule.runOnIdle { scope.launch(start = CoroutineStart.UNDISPATCHED) { state.cutToHome() } }
+        rule.mainClock.advanceTimeByFrame()
+        assertEquals(0f, state.progress.value, 0f)
+        assertFalse(state.searchComposed)
+        assertFalse(state.focusReady)
+        assertEquals("whoever drives the surface looks again", 1, state.homeCuts)
+    }
+
+    @Test
+    fun aNewSwipeTakesALeavingSearchOnFromWhereItIs() {
+        val (state, scope) = setStack()
+        follow(scope, state, 0.4f)
+        rule.runOnIdle { scope.launch { state.close(animationsDisabled = false) } }
+        rule.mainClock.advanceTimeBy(48)
+        val caught = state.progress.value
+        follow(scope, state, 0.02f)
+        assertTrue("it must not drop back under the finger, $caught to ${state.progress.value}", state.progress.value >= caught)
+        assertFalse(state.isLeaving)
+        follow(scope, state, 1f)
+        assertEquals(1f, state.progress.value, 0.001f)
+
+        // The next swipe from Home starts from Home.
+        rule.runOnIdle { scope.launch { state.close(animationsDisabled = true) } }
+        rule.mainClock.advanceTimeByFrame()
+        follow(scope, state, 0.02f)
+        assertEquals(0.02f, state.progress.value, 0.001f)
+    }
+
+    @Test
+    fun theFieldIsNeverReadyWhileSomethingCoversSearch() {
+        var covered = true
+        val state = V2SearchNavState(canType = { !covered })
+        runBlocking { state.open(animationsDisabled = false) }
+        assertFalse("Settings opened over it in the same frame", state.focusReady)
+        runBlocking { state.open(animationsDisabled = false) }
+        assertFalse("or during a back gesture that is then cancelled", state.focusReady)
+        covered = false
+        assertTrue("closing it hands the field back", state.focusReady)
+    }
+
+    @Test
+    fun theSettleSpeedIsHeldToWhatTheSpringCanStop() {
+        assertEquals(2f, settleSpeed(2f, remaining = 0.5f), 0f)
+        assertEquals(0.5f * 38.73f, settleSpeed(100f, remaining = 0.5f), 0.01f)
+        assertEquals(-0.5f * 38.73f, settleSpeed(-100f, remaining = -0.5f), 0.01f)
+        assertEquals("moving away from the target needs no limit", -100f, settleSpeed(-100f, remaining = 0.5f), 0f)
     }
 
     @Test

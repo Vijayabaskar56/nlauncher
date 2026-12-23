@@ -1,7 +1,6 @@
 package com.vijayabaskar.nlauncher.ui
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.zIndex
 import com.vijayabaskar.nlauncher.theme.LocalV2Backdrop
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.backdropBlur
@@ -29,19 +30,20 @@ import com.vijayabaskar.nlauncher.ui.components.V2PullDismissState
 import com.vijayabaskar.nlauncher.ui.components.v2PullToDismiss
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.sqrt
 
 /**
- * State for the Home <-> Search transition. [progress] is 0 on Home and 1 on Search, driven
- * directly by an upward finger drag (with rubber-band overshoot past 1), or by the shared-axis
- * animation for taps and Back. It is an [Animatable] read only inside graphicsLayer lambdas, so
- * stepping it never recomposes the surfaces.
+ * State for the Home <-> Search transition. [progress] is 0 on Home and 1 on Search. A finger drives it
+ * directly (with rubber-band overshoot past 1), and it settles from where the finger left it; opened or
+ * closed any other way it is just there. It is an [Animatable] read only inside graphicsLayer lambdas,
+ * so stepping it never recomposes the surfaces.
  *
  * [searchComposed] keeps the Search layer alive while it is visible (during a drag and any
  * transition). [focusReady] lets the field take the focus and raise the keyboard: from the moment
- * Search is chosen, never while a finger is still deciding.
+ * Search is chosen, never while a finger is still deciding, and only while [canType] allows it.
  */
 @Stable
-class V2SearchNavState(initialSearch: Boolean = false) {
+class V2SearchNavState(initialSearch: Boolean = false, private val canType: () -> Boolean = { true }) {
     /**
      * Stops at Home: a flick closes Search faster than its spring, and must not carry it past 0.
      * Setting the bound reads the value, which must not subscribe the composition that remembers this.
@@ -50,43 +52,76 @@ class V2SearchNavState(initialSearch: Boolean = false) {
         Snapshot.withoutReadObservation { updateBounds(lowerBound = 0f) }
     }
     var searchComposed by mutableStateOf(initialSearch)
-    var focusReady by mutableStateOf(initialSearch)
+        private set
+
+    /** Search is what was last asked for, and no finger is moving it. */
+    private var chosen by mutableStateOf(initialSearch)
+    val focusReady: Boolean get() = chosen && canType()
+
+    /** Search was let go of and is on its way out: from here on touches and TalkBack belong to Home. */
+    var isLeaving by mutableStateOf(false)
+        private set
 
     /**
      * Set when Search is pulled down to close: it then leaves downward whichever edge it came
      * from. Cleared when Search shows again.
      */
     var exitsDownward by mutableStateOf(false)
+        private set
+
+    /** Counts [cutToHome], so whoever drives the surface can look again at which one should show. */
+    var homeCuts by mutableIntStateOf(0)
+        private set
 
     /**
-     * How fast progress was falling, in full transitions a second, when the finger let go of the pull
-     * that closes Search, so the close carries on at that speed. 0 for a close no pull started.
+     * How fast progress was moving, in full transitions a second and up towards Search, when the finger
+     * let go, so the settle carries on at that speed. 0 when no finger let go of it.
      */
-    private var pullSpeed = 0f
+    private var releaseSpeed = 0f
 
-    /** Hands a pull that closes Search over: from here it leaves downward, at [speed]. */
+    /** Where a new swipe caught Search on its way out: the swipe goes on from there. */
+    private var caughtAt = 0f
+
+    /** The finger let go of a swipe or a pull at [speed]; [open] or [close] carries it on. */
+    fun letGo(speed: Float) {
+        releaseSpeed = speed
+    }
+
+    /** Search will close: Home answers at once, while [close] takes the layer away. */
+    fun leave() {
+        chosen = false
+        isLeaving = true
+    }
+
+    /** Hands a pull that closes Search over: from here it leaves downward, falling at [speed]. */
     fun leaveByPull(speed: Float) {
+        leave()
         exitsDownward = true
-        pullSpeed = speed.coerceAtLeast(0f)
+        letGo(-speed.coerceAtLeast(0f))
     }
 
     /** Shows the Search layer from the current progress (a drag or a transition starting). */
-    fun reveal() {
+    private fun reveal() {
         searchComposed = true
         exitsDownward = false
-        pullSpeed = 0f
+        isLeaving = false
+        caughtAt = 0f
     }
 
     /** Finger follow setup, written once at drag start rather than on every pointer move. */
     fun prepareFollow() {
         if (!searchComposed) searchComposed = true
-        if (focusReady) focusReady = false
+        if (chosen) chosen = false
         if (exitsDownward) exitsDownward = false
+        if (isLeaving) {
+            isLeaving = false
+            caughtAt = progress.value.coerceAtMost(1f)
+        }
     }
 
-    /** Snaps progress to [value] without touching focus or composition flags. */
+    /** Snaps progress to where a finger has it, without touching focus or composition flags. */
     suspend fun snapProgress(value: Float) {
-        progress.snapTo(value)
+        progress.snapTo(caughtAt + value * (1f - caughtAt))
     }
 
     /** Finger follow: snap progress to [value] without focus or keyboard. */
@@ -95,85 +130,75 @@ class V2SearchNavState(initialSearch: Boolean = false) {
         snapProgress(value)
     }
 
-    /** Drops a lost swipe back to Home and releases the Search layer. */
-    suspend fun cancel() {
-        focusReady = false
+    /** Home, now: the Home button, or leaving for an app, whose exit would otherwise play on return. */
+    suspend fun cutToHome() {
+        homeCuts++
+        chosen = false
+        releaseSpeed = 0f
+        dropSearch()
+    }
+
+    private suspend fun dropSearch() {
         progress.snapTo(0f)
         searchComposed = false
+        isLeaving = false
+        caughtAt = 0f
     }
 
     /**
-     * Drives progress from wherever it is now to [target], at the speed it already has unless
-     * [initialVelocity] says otherwise, then drops the layer if hidden.
-     */
-    suspend fun animateTo(target: Float, spec: AnimationSpec<Float>, initialVelocity: Float = progress.velocity) {
-        if (target > 0f && !searchComposed) reveal()
-        progress.animateTo(target, spec, initialVelocity)
-        if (target <= 0f) {
-            searchComposed = false
-            focusReady = false
-        }
-    }
-
-    suspend fun snapTo(value: Float) {
-        if (value > 0f) searchComposed = true
-        progress.snapTo(value)
-    }
-
-    /**
-     * Opens Search from wherever it is on a no-bounce spring ([V2Motion.backdropSpring], which
-     * also ramps Home's blur), or at once when [animationsDisabled]. The field and the keyboard do not
-     * wait for it, so what is typed straight after the tap or swipe is not lost.
+     * Opens Search: at once when it is not on screen yet or [animationsDisabled], and otherwise from
+     * where a swipe or a cancelled back gesture left it, at the finger's speed. The field and the
+     * keyboard never wait for it.
      */
     suspend fun open(animationsDisabled: Boolean) {
+        val movedByFinger = searchComposed
+        val speed = takeReleaseSpeed()
         reveal()
-        focusReady = true
-        // Either side of 1: a swipe released past the end rubber-bands back down to it.
-        if (abs(progress.value - 1f) > OpenSettledDistance) {
-            if (animationsDisabled) snapTo(1f) else animateTo(1f, V2Motion.backdropSpring)
-        }
+        chosen = true
+        if (movedByFinger && !animationsDisabled) settleTo(1f, speed) else progress.snapTo(1f)
     }
 
     /**
-     * Closes Search on a stiffer no-bounce spring ([V2Motion.sheetExitSpring]) from wherever it is,
-     * so after a pull it continues down from where the finger let go, at the finger's speed; at once
-     * when [animationsDisabled]. The layer is dropped once it reaches Home.
+     * Closes Search: at once when it is fully shown and no finger was moving it, or when
+     * [animationsDisabled]; otherwise from where a pull, a back gesture or a swipe too short to open
+     * it left it, at the finger's speed.
      */
     suspend fun close(animationsDisabled: Boolean) {
-        focusReady = false
-        val speed = pullSpeed
-        pullSpeed = 0f
+        val movedByFinger = progress.value < 1f - SettledDistance || releaseSpeed != 0f
+        val speed = takeReleaseSpeed()
+        chosen = false
         if (!searchComposed) return
-        if (animationsDisabled) {
-            progress.snapTo(0f)
-            searchComposed = false
-        } else {
-            animateTo(0f, V2Motion.sheetExitSpring, initialVelocity = if (speed > 0f) -speed else progress.velocity)
+        if (movedByFinger && !animationsDisabled) {
+            leave()
+            settleTo(0f, speed)
         }
+        dropSearch()
     }
 
-    /**
-     * Settles a swipe up that did not go far enough: back to Home with no bounce, then drops the
-     * Search layer; at once when [animationsDisabled]. A swipe that did goes on through [open].
-     */
-    suspend fun release(animationsDisabled: Boolean) {
-        if (animationsDisabled) progress.snapTo(0f) else progress.animateTo(0f, V2Motion.dragSettleSpring)
-        focusReady = false
-        searchComposed = false
+    /** The speed the finger let go at, once, or the speed progress already has. */
+    private fun takeReleaseSpeed(): Float {
+        val speed = if (releaseSpeed != 0f) releaseSpeed else progress.velocity
+        releaseSpeed = 0f
+        return speed
     }
 
-    /**
-     * A cancelled predictive back gesture: takes the surface back to full Search from wherever the
-     * finger left it, with no bounce past it, or at once when [animationsDisabled]. The field is
-     * ready again straight away.
-     */
-    suspend fun resumeAfterBackCancel(animationsDisabled: Boolean) {
-        focusReady = true
-        if (abs(progress.value - 1f) > OpenSettledDistance) {
-            if (animationsDisabled) snapTo(1f) else animateTo(1f, V2Motion.dragSettleSpring)
-        }
+    private suspend fun settleTo(target: Float, speed: Float) {
+        if (abs(progress.value - target) <= SettledDistance) return
+        progress.animateTo(target, V2Motion.settle(), settleSpeed(speed, remaining = target - progress.value))
     }
 }
+
+/**
+ * [speed] held to what [V2Motion.settle] can stop within [remaining]: a no-bounce spring still runs past
+ * its target when it starts faster than its natural frequency times the distance left.
+ */
+internal fun settleSpeed(speed: Float, remaining: Float): Float {
+    val most = SettleFrequency * remaining
+    return if (remaining >= 0f) speed.coerceAtMost(most) else speed.coerceAtLeast(most)
+}
+
+/** The natural frequency of [V2Motion.settle], about 38.7 a second. */
+private val SettleFrequency = sqrt(V2Motion.settle().stiffness)
 
 /** Scale of the Home layer under an incoming Search surface: settles to 0.96 at full progress. */
 fun v2SearchHomeScale(progress: Float): Float = 1f - 0.04f * progress.coerceIn(0f, 1f)
@@ -198,6 +223,9 @@ fun v2SearchTranslationY(progress: Float, height: Float, fromTop: Boolean): Floa
  * [onPullDismiss] and Search continues down from where the finger left it. The pull is off while
  * a sheet or menu is open over Search.
  *
+ * Once let go of, Search only leaves ([V2SearchNavState.isLeaving]): Home lies above it and takes
+ * every touch, and a screen reader finds Home alone.
+ *
  * The Search slot gets a [LocalV2Backdrop], so a sheet or menu composed beside a Search
  * surface's [com.vijayabaskar.nlauncher.theme.V2BackdropLayer] blurs that surface. The Home slot
  * gets none: Home's own menus and folders are composed inside it and must not blur themselves.
@@ -216,11 +244,18 @@ fun V2SearchSurfaceStack(
     val scope = rememberCoroutineScope()
     val currentOnPullDismiss by rememberUpdatedState(onPullDismiss)
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val homeHidden = state.searchComposed
+        val leaving = state.isLeaving
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (homeHidden) Modifier.clearAndSetSemantics {} else Modifier)
+                .then(
+                    when {
+                        // Above the rows that are leaving, and covering them where Home itself is empty.
+                        leaving -> Modifier.zIndex(1f).blockPassThroughPointerInput()
+                        state.searchComposed -> Modifier.clearAndSetSemantics {}
+                        else -> Modifier
+                    },
+                )
                 .graphicsLayer {
                     val progress = v2SearchPulledProgress(state.progress.value, pull.fraction)
                     scaleX = v2SearchHomeScale(progress)
@@ -237,9 +272,9 @@ fun V2SearchSurfaceStack(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .blockPassThroughPointerInput()
+                    .then(if (leaving) Modifier.clearAndSetSemantics {} else Modifier.blockPassThroughPointerInput())
                     .then(
-                        if (onPullDismiss != null) {
+                        if (onPullDismiss != null && !leaving) {
                             Modifier.v2PullToDismiss(
                                 state = pull,
                                 // The field sits at the bottom edge, with little room to pull below it.
@@ -286,8 +321,8 @@ val LocalV2SearchPresence = staticCompositionLocalOf<() -> Float> { { 1f } }
 /** Progress at or above which Search counts as fully shown, so a pull may start. */
 private const val FullyShownProgress = 0.99f
 
-/** How close to 1 progress must be for an open to have nothing left to animate. */
-private const val OpenSettledDistance = 0.001f
+/** How close progress must be to where it is going to have nothing left to animate. */
+private const val SettledDistance = 0.001f
 
 /** The transition progress while Search is pulled down by [pullFraction] of its height. */
 fun v2SearchPulledProgress(progress: Float, pullFraction: Float): Float =
