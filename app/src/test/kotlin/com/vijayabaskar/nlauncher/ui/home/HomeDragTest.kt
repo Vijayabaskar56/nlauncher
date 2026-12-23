@@ -1293,7 +1293,11 @@ class HomeDragTest {
         assertTrue("on a launch", !cardShown())
         tap(notes)
         frame()
-        assertTrue("and it opens nothing more: $launched", launched.first() == "Mail" && "Notes" !in launched)
+        assertEquals("a second tap opens nothing, not even what the card covered", listOf("Mail"), launched)
+        step(400)
+        tap(notes)
+        frame()
+        assertEquals("a later tap does", 2, launched.size)
     }
 
     /** Opens the Tools folder and pulls its card over the dock, leaving the finger down. */

@@ -3,6 +3,7 @@ package com.vijayabaskar.nlauncher.ui.home
 import android.content.ComponentName
 import android.os.SystemClock
 import android.os.UserHandle
+import android.view.ViewConfiguration
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
@@ -114,6 +115,7 @@ import com.vijayabaskar.nlauncher.widgets.describeCells
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
@@ -256,7 +258,17 @@ fun HomeScreen(
     val openedFrom = remember { HashMap<HomeItemKey, Rect>() }
     val rememberOpenedFrom: (HomeItemKey, Rect) -> Unit = remember { { key, icon -> openedFrom[key] = icon } }
     val currentOnLaunch by rememberUpdatedState(onLaunch)
-    val launchApp: (InstalledApp) -> Unit = remember { { app -> currentOnLaunch(app, openedFrom[HomeItemKey.App(app.id)]) } }
+    // The second tap of a double tap opens nothing: a folder's card is gone by then, and it would
+    // land on whatever was behind it.
+    val secondTap = remember { mutableStateOf<Job?>(null) }
+    val launchApp: (InstalledApp) -> Unit = remember {
+        { app ->
+            if (secondTap.value?.isActive != true) {
+                secondTap.value = scope.launch { delay(ViewConfiguration.getDoubleTapTimeout().toLong()) }
+                currentOnLaunch(app, openedFrom[HomeItemKey.App(app.id)])
+            }
+        }
+    }
     val rootOrigin = remember { mutableStateOf(Offset.Zero) }
     // Where the page dots' band starts, in this surface's pixels: the message pill sits over it.
     val indicatorTop = remember { mutableFloatStateOf(Float.NaN) }
@@ -1410,11 +1422,8 @@ fun HomeScreen(
                             metrics = metrics,
                             showLabels = showLabels,
                             onLaunch = { app ->
-                                // Two taps can land in one frame; the second opens nothing more.
-                                if (currentOpenFolderId.value != null) {
-                                    onOpenFolder(null)
-                                    launchApp(app)
-                                }
+                                onOpenFolder(null)
+                                launchApp(app)
                             },
                             onOpenFrom = rememberOpenedFrom,
                             onRename = { title ->
