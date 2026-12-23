@@ -9,6 +9,18 @@ import org.junit.Test
 
 class MotionTokensTest {
     @Test
+    fun leavingIsFasterThanArrivingAndNothingBounces() {
+        assertTrue(V2Motion.fastMs < V2Motion.enterMs)
+        assertTrue(V2Motion.enterMs <= 150)
+        assertEquals(V2Motion.fastMs, V2Motion.fast<Float>().durationMillis)
+        assertEquals(V2Motion.enterMs, V2Motion.enter<Float>().durationMillis)
+        assertEquals(V2Motion.EaseOut, V2Motion.enter<Float>().easing)
+        assertEquals(1f, V2Motion.settle().dampingRatio, 0f)
+        assertEquals(1f, V2Motion.settleOffset.dampingRatio, 0f)
+        assertEquals(1f, V2Motion.settleSize.dampingRatio, 0f)
+    }
+
+    @Test
     fun theThreeCurvesAreTheStrongCustomCurvesFromTheGuidance() {
         assertEquals(CubicBezierEasing(0.23f, 1f, 0.32f, 1f), V2Motion.EaseOut)
         assertEquals(CubicBezierEasing(0.77f, 0f, 0.175f, 1f), V2Motion.EaseInOut)

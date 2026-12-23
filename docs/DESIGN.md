@@ -84,28 +84,34 @@ None on taps, launches, chips, play or page swipes.
 
 ## Motion
 
+How often something is used decides whether it moves. What a person does all day must feel instant.
+
+**The rule.** If a finger moved it, it settles from where the finger left it, at the finger's speed.
+If no finger moved it, it cuts on the paths used all day and gets one short fade elsewhere.
+
+| How often | What | Motion |
+|---|---|---|
+| 100 times a day | open Search, type, pick, launch, Back, Home | none, unless a finger is dragging it |
+| Tens of times | folders, All apps, A-Z rail, chips, badges, page swipes | follow the finger; else a cut or one `fast` fade |
+| A few times | menus, sheets, dialogs, settings pages, messages | in on `enter`, out on `fast`; a sheet and a page travel on `settle` |
+| Rarely | drag, drop, edit mode, reorder, slider | `settle`, 1:1 with the finger |
+
+- **Nothing waits.** The action runs on the tap: launch, save, focus, keyboard, page change. No delay, no stagger.
+- **An answer cuts, a dismissal animates.** A pick, Confirm or Save closes its sheet or dialog at once and acts in the same call. Back, the scrim, a pull or Cancel plays the exit, and what is leaving takes no input.
+- **Nothing bounces.**
+- Six values in `V2Motion` cover everything: `EaseOut`, `fast` 100 ms, `enter` 150 ms, `settle`, `startScale` 0.95, `slide` 28 dp. A new one needs a reason that these cannot meet.
+
 | Moment | Spec |
 |---|---|
-| Select, toggle, tint | 160 ms `smallStateEasing`, or `smallStateSpring` when something slides |
-| Menu and popup | from the anchor corner, 0.95 to 1; out 140 ms |
-| Sheet | springs up; out faster, carrying the finger's speed. Cancel, confirm and picks close it the same way as Back |
-| Page | 28 dp and fade, mirrored on Back; Back returns to the same scroll position. Contents do not stagger inside it |
-| Add to a list or Home | 0.95 to 1 and fade, 160 ms |
-| Remove | fade 140 ms, to 0.65 on Home and 0.95 in lists; neighbours close the gap on `itemPlacementSpring` at once |
-| Swap a glyph | old out 80 ms, new in 120 ms from 0.9 |
-| Lift and settle | from the item's own place and size, 8 dp longer and at most 1.06; back to its real place on `dragSettleSpring` |
-
-**Signature moments**, and nothing else in this class:
-
-1. The dot clock's minute turns: only dots that differ change, top row to bottom, 238 ms.
-2. The slider's dot swells to 1.6 under the finger and its neighbours to 1.2.
-3. The drop cell lights from the middle out, 200 ms, one `Tick` per new target.
-4. The dot check draws itself in the message pill after a success that is off screen.
-5. A settings page's title scans on, left to right, 160 ms, going forward only.
+| Press | down on `fast` to 0.95-0.98 by size, back on `settle` |
+| Menu and popup | from its anchor corner, `startScale` to 1 |
+| Settings page | `slide` and fade, mirrored on Back, which returns to the same scroll position |
+| Add to a list or Home | `startScale` to 1 and fade on `enter` |
+| Remove | gone from Home at once; in a list, fades on `fast` while its neighbours close up on `settle` |
+| Lift | from the item's own place and size, 8 dp longer and at most 1.06 |
 
 **What never moves**
 
-- Result rows, the chip line, the A–Z rail and the answer while a query is being typed.
+- Result rows, the answer, the chip line and the Enter button while a query is being typed.
 - An idle Home or Search. A loop may run only while something real is in progress and on screen.
 - Anything already placed, text being read, the search pill's height, and red.
-- Back: it never waits for a flourish.

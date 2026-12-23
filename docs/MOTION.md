@@ -22,9 +22,9 @@ target is 120 fps on the owner's 120 Hz phone.
 - Animate in the draw or layout phase: `Modifier.graphicsLayer { }` with lambda reads,
   `Modifier.offset { }`, `drawBehind`. Never read an animating value in composition.
 - No recomposition per frame. Hoist `Animatable`s and read `.value` only inside those lambdas.
-- Use springs (`spring()` with `Spring.DampingRatio*` and `StiffnessMedium`/`StiffnessLow`) for
-  anything a finger drives or that can be interrupted. Use the motion tokens (`V2Motion`) for
-  durations otherwise.
+- `V2Motion.settle` for anything a finger drives, with the release velocity; `V2Motion.fast()` and
+  `V2Motion.enter()` for the rest. Do not write a spring, a duration or an easing in a screen.
+- Nothing the user asked for waits for an animation: no focus, launch, save, page change or next tap.
 - Every animation is interruptible: a new gesture or tap mid-animation takes over from the current
   value, and never jumps or restarts.
 - Use haptics sparingly and with meaning (`HapticFeedbackType.*`): drag lift, drop, crossing the

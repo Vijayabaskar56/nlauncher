@@ -5,8 +5,10 @@ import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
+import androidx.compose.animation.core.TweenSpec
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -33,6 +35,45 @@ import androidx.compose.ui.unit.dp
  * now delegates its durations here, so the two never disagree.
  */
 object V2Motion {
+    // The whole motion language. Everything below these is an old name on its way out.
+    //
+    // A finger moved it: it settles from where the finger left it, at the finger's speed ([settle]).
+    // No finger moved it: on the paths used all day it cuts; elsewhere it gets one short fade
+    // ([fast] or [enter]). Nothing the user asked for waits for any of it.
+
+    /** Leaving, press down and small state changes: a chip, a check, a tint. */
+    const val fastMs = 100
+
+    /** Arriving, when it was not a finger that brought it: a menu, a dialog, a message, an added item. */
+    const val enterMs = 150
+
+    /** What an arriving popup, dialog or added item grows from. */
+    const val startScale = 0.95f
+
+    /** How far a settings page travels. */
+    val slide = 28.dp
+
+    /** A fade of [fastMs]. */
+    fun <T> fast(): TweenSpec<T> = tween(fastMs, easing = EaseOut)
+
+    /** A fade of [enterMs]. */
+    fun <T> enter(): TweenSpec<T> = tween(enterMs, easing = EaseOut)
+
+    /**
+     * Whatever travels or was let go of, with no bounce: nine tenths of the way in 100 ms. Pass it the
+     * speed the finger had. For pixels, use a [visibilityThreshold] of 1.
+     */
+    fun settle(visibilityThreshold: Float = 0.001f): SpringSpec<Float> =
+        spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium, visibilityThreshold = visibilityThreshold)
+
+    /** [settle] for a position. */
+    val settleOffset: SpringSpec<IntOffset> =
+        spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium, visibilityThreshold = IntOffset.VisibilityThreshold)
+
+    /** [settle] for a size. */
+    val settleSize: SpringSpec<IntSize> =
+        spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium, visibilityThreshold = IntSize.VisibilityThreshold)
+
     // Easing curves. `animate` and `emil-design-eng` say built-in CSS easings are too weak and
     // prescribe these three custom curves instead of inventing one.
     /** Strong ease-out (0.23, 1, 0.32, 1): entering, exiting and direct feedback. */
