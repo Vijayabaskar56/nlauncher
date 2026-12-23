@@ -5,7 +5,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.snap
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -76,10 +75,9 @@ data class V2OverflowAction(
  * opened it, above it when there is room and below it otherwise, over a scrim, while the surface
  * behind blurs (see [V2BackdropCover]). [anchor] is the button's bounds in window coordinates.
  *
- * It grows out of the button: full opacity within [V2Motion.menuFadeInMs] and a scale spring from
- * [V2Motion.menuInitialScale] with the button's corner as the origin, so it never reads as a
- * translucent half-state over the list. A tap on the scrim, Back, or a pull down started on the
- * menu or the scrim closes it. Picking an item starts the destination while the menu closes.
+ * It fades in from [V2Motion.startScale] with the button's corner as the origin. A tap on the
+ * scrim, Back, or a pull down started on the menu or the scrim closes it. Picking an item starts
+ * the destination while the menu closes.
  */
 @Composable
 fun V2OverflowMenuOverlay(
@@ -96,8 +94,9 @@ fun V2OverflowMenuOverlay(
     val density = LocalDensity.current
     val disabled = rememberAnimationsDisabled()
     val currentOnDismiss by rememberUpdatedState(onDismiss)
-    val scrimEnter = tween<Float>(if (disabled) 0 else V2Motion.scrimEnterMs, easing = V2Motion.menuEasing)
-    val scrimExit = tween<Float>(if (disabled) 0 else V2Motion.scrimExitMs, easing = V2Motion.menuEasing)
+    // The card, the scrim and the blur come and go together.
+    val enterSpec: FiniteAnimationSpec<Float> = if (disabled) snap() else V2Motion.enter()
+    val exitSpec: FiniteAnimationSpec<Float> = if (disabled) snap() else V2Motion.fast()
     val menuTitle = stringResource(R.string.launcher_more_options)
     val gapPx = with(density) { V2Spacing.overflowMenuAnchorGap.roundToPx() }
     val marginPx = with(density) { V2Spacing.overflowMenuMargin.roundToPx() }
@@ -108,13 +107,7 @@ fun V2OverflowMenuOverlay(
     val presence = remember { Animatable(if (open) 1f else 0f) }
     LaunchedEffect(open, disabled) {
         if (open) pull.reset()
-        val target = if (open) 1f else 0f
-        if (disabled) {
-            presence.snapTo(target)
-        } else {
-            // The blur leaves with the menu, not after it.
-            presence.animateTo(target, if (open) V2Motion.backdropSpring else V2Motion.sheetExitSpring)
-        }
+        presence.animateTo(if (open) 1f else 0f, if (open) enterSpec else exitSpec)
     }
     V2BackdropCover { presence.value * (1f - pull.fraction) }
     LaunchedEffect(menuHeightPx) { pull.extentPx = menuHeightPx.toFloat() }
@@ -137,8 +130,8 @@ fun V2OverflowMenuOverlay(
     ) {
         AnimatedVisibility(
             visible = open,
-            enter = fadeIn(scrimEnter),
-            exit = fadeOut(scrimExit),
+            enter = fadeIn(enterSpec),
+            exit = fadeOut(exitSpec),
         ) {
             // Only the open scrim takes taps; while it fades out the surface below stays reachable.
             V2Scrim(
@@ -164,24 +157,13 @@ fun V2OverflowMenuOverlay(
         val opensAbove = placement.y + menuHeightPx <= localAnchor.top
         // Grow from the button's corner: the trailing edge, and the menu edge nearest the button.
         val transformOrigin = TransformOrigin(1f, if (opensAbove) 1f else 0f)
-        val scaleSpec: FiniteAnimationSpec<Float> = if (disabled) snap() else V2Motion.menuScaleSpring
         AnimatedVisibility(
             visible = open,
             modifier = Modifier.offset {
                 IntOffset(placement.x, placement.y + pull.offsetPx.roundToInt())
             },
-            enter = fadeIn(tween(if (disabled) 0 else V2Motion.menuFadeInMs, easing = V2Motion.menuEasing)) +
-                scaleIn(
-                    animationSpec = scaleSpec,
-                    initialScale = V2Motion.menuInitialScale,
-                    transformOrigin = transformOrigin,
-                ),
-            exit = fadeOut(tween(if (disabled) 0 else V2Motion.menuExitMs, easing = V2Motion.menuEasing)) +
-                scaleOut(
-                    animationSpec = tween(if (disabled) 0 else V2Motion.menuExitMs, easing = V2Motion.menuEasing),
-                    targetScale = V2Motion.menuInitialScale,
-                    transformOrigin = transformOrigin,
-                ),
+            enter = fadeIn(enterSpec) + scaleIn(enterSpec, V2Motion.startScale, transformOrigin),
+            exit = fadeOut(exitSpec) + scaleOut(exitSpec, V2Motion.startScale, transformOrigin),
         ) {
             Column(
                 modifier = Modifier

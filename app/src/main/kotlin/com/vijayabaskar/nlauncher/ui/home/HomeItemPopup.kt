@@ -143,7 +143,7 @@ internal fun HomeItemPopup(
                 .onSizeChanged { size -> popupSize = size }
                 .graphicsLayer {
                     val fraction = pop.fraction
-                    alpha = if (measured) popAlpha(fraction) else 0f
+                    alpha = if (measured) fraction else 0f
                     val scale = popScale(fraction)
                     scaleX = scale
                     scaleY = scale

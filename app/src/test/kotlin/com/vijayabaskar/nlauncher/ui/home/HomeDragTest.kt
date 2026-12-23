@@ -1600,6 +1600,24 @@ class HomeDragTest {
     }
 
     @Test
+    fun homeAnswersAgainWhileItsMenuLeaves() {
+        showHome()
+        press(nextCell)
+        step(700)
+        release()
+        step(600)
+        rule.onNodeWithTag("home_menu").assertExists()
+        // The dock is under the scrim: the first tap closes the menu, the next one is Home's.
+        val maps = boundsOf("Maps").center
+        tap(maps)
+        frame()
+        assertEquals(emptyList<String>(), launched)
+        tap(maps)
+        frame()
+        assertEquals(listOf("Maps"), launched)
+    }
+
+    @Test
     fun pullingTheHomeMenuDownClosesIt() {
         showHome()
         press(nextCell)

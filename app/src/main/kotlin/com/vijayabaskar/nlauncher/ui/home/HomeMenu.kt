@@ -46,8 +46,8 @@ import kotlin.math.roundToInt
  * The menu a long press on empty home space opens: add a widget, add a page, remove an empty
  * page, enter edit mode or open settings. It is the same compact solid card as the three-dot
  * menu, anchored at [anchor] (the press, in this layer's pixels) and kept inside the screen,
- * and it grows from the press on a spring while Home blurs behind it (see [V2BackdropCover]).
- * Back, a tap outside, a pull down or picking an item closes it.
+ * and it fades in at the press while Home blurs behind it (see [V2BackdropCover]). Back, a tap
+ * outside, a pull down or picking an item closes it, and Home answers again from then on.
  */
 @Composable
 internal fun HomeMenu(
@@ -91,7 +91,7 @@ internal fun HomeMenu(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .v2PullToDismiss(pull, enabled = visible, onDismiss = { currentOnDismiss() }),
+            .then(if (visible) Modifier.v2PullToDismiss(pull, onDismiss = { currentOnDismiss() }) else Modifier),
     ) {
         val measured = menuSize != IntSize.Zero
         val placement = homeMenuPlacement(
@@ -106,7 +106,7 @@ internal fun HomeMenu(
         V2Scrim(
             modifier = Modifier.bleedIntoSystemBars(),
             onDismiss = if (visible) onDismiss else null,
-            alpha = { pop.fraction.coerceIn(0f, 1f) * (1f - pull.fraction) },
+            alpha = { pop.fraction * (1f - pull.fraction) },
         )
         Column(
             modifier = Modifier
@@ -114,7 +114,7 @@ internal fun HomeMenu(
                 .onSizeChanged { size -> menuSize = size }
                 .graphicsLayer {
                     val fraction = pop.fraction
-                    alpha = if (measured) popAlpha(fraction) else 0f
+                    alpha = if (measured) fraction else 0f
                     val scale = popScale(fraction)
                     scaleX = scale
                     scaleY = scale
