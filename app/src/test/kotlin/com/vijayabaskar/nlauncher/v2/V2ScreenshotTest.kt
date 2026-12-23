@@ -158,9 +158,8 @@ class V2ScreenshotTest {
     }
 
     /**
-     * Home's overlays at API 30, the scrim fallback with no blur, so Home stays sharp behind each
-     * overlay and its own surface can be judged against it. [homeMenuBlurProduction] is the
-     * API 35 blur.
+     * Home's overlays at API 30, where nothing blurs, so Home stays sharp behind each overlay and its
+     * own surface can be judged against it.
      */
     @Test
     @Config(sdk = [30])
@@ -168,15 +167,6 @@ class V2ScreenshotTest {
         V2Screenshot.capture(
             rule = composeRule,
             screen = "home-menu-production",
-            interact = { openHomeMenu(this) },
-        ) { ProductionHomeFixture() }
-    }
-
-    @Test
-    fun homeMenuBlurProduction() {
-        V2Screenshot.capture(
-            rule = composeRule,
-            screen = "home-menu-blur-production",
             interact = { openHomeMenu(this) },
         ) { ProductionHomeFixture() }
     }
@@ -245,6 +235,23 @@ class V2ScreenshotTest {
         captureLightHome("home-overflow-menu-light", { onNodeWithContentDescription("More options").performClick() }) {
             ProductionHomeFixture()
         }
+    }
+
+    @Test
+    fun folderMemberLongPressProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "folder-member-long-press-production",
+            interact = {
+                openWorkFolder(this)
+                openTileMenu(this, "Mail")
+            },
+        ) { ProductionFolderOpenFixture() }
+    }
+
+    @Test
+    fun homeWidgetLongPressLight() {
+        captureLightHome("home-widget-long-press-light", { openWidgetMenu(this) }) { ProductionHomeWidgetFixture() }
     }
 
     private fun captureLightHome(
@@ -748,6 +755,24 @@ class V2ScreenshotTest {
         V2Screenshot.capture(rule = composeRule, screen = "settings-production-dark") {
             V2SettingsProductionMainDark()
         }
+    }
+
+    @Test
+    fun settingsOverflowMenuLight() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "settings-overflow-menu-light",
+            interact = { onNodeWithContentDescription("More options").performClick() },
+        ) { V2SettingsProductionMainLight() }
+    }
+
+    @Test
+    fun settingsOverflowMenuDark() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "settings-overflow-menu-dark",
+            interact = { onNodeWithContentDescription("More options").performClick() },
+        ) { V2SettingsProductionMainDark() }
     }
 
     @Test

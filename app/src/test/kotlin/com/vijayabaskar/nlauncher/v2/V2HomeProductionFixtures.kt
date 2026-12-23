@@ -474,9 +474,9 @@ fun openWidgetResize(rule: ComposeContentTestRule) {
     rule.waitForIdle()
 }
 
-/** Long-presses the dock's Maps app to open its menu. */
-fun openTileMenu(rule: ComposeContentTestRule) {
-    rule.onNodeWithContentDescription("Maps").performTouchInput {
+/** Long-presses the app called [label], by default the dock's Maps, to open its menu. */
+fun openTileMenu(rule: ComposeContentTestRule, label: String = "Maps") {
+    rule.onNodeWithContentDescription(label).performTouchInput {
         down(center)
         advanceEventTime(1_000)
         // The drag detector reports its end after a tiny move; under slop it is still a long press.

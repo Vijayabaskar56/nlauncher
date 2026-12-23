@@ -226,12 +226,12 @@ fun v2SearchTranslationY(progress: Float, height: Float, fromTop: Boolean): Floa
  * With [onPullDismiss], a downward pull on Search (on the field, or on results scrolled to their
  * top) moves Search down and brings Home back with the finger; a far enough pull or a flick calls
  * [onPullDismiss] and Search continues down from where the finger left it. The pull is off while
- * a sheet or menu is open over Search.
+ * a sheet is open over Search, and an open menu takes the pull for itself.
  *
  * Once let go of, Search only leaves ([V2SearchNavState.isLeaving]): Home lies above it and takes
  * every touch, and a screen reader finds Home alone.
  *
- * The Search slot gets a [LocalV2Backdrop], so a sheet or menu composed beside a Search
+ * The Search slot gets a [LocalV2Backdrop], so a sheet or dialog composed beside a Search
  * surface's [com.vijayabaskar.nlauncher.theme.V2BackdropLayer] blurs that surface. The Home slot
  * gets none: Home's own menus and folders are composed inside it and must not blur themselves.
  */

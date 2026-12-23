@@ -50,7 +50,7 @@ fun Modifier.glass(shape: Shape, solid: Boolean = false): Modifier {
 }
 
 /**
- * The overlays open over one surface: sheets, menus and dialogs add how present they are (0
+ * The overlays open over one surface: sheets, dialogs and folders add how present they are (0
  * closed, 1 fully open) while composed, and the surface blurs itself by the largest of them.
  * Read [fraction] only in a draw lambda, so an overlay animating in never recomposes the surface.
  */

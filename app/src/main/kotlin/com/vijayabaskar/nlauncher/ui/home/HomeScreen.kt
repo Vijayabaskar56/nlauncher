@@ -901,7 +901,8 @@ fun HomeScreen(
                 key = replicaAtRelease.key,
                 label = replicaAtRelease.label,
                 member = replicaAtRelease.fromFolderId?.let { folderId ->
-                    FolderMemberMenu(folderId, replicaAtRelease.place.bounds)
+                    // At rest, not as shrunk by the press: the lit copy needs the cell's full height.
+                    FolderMemberMenu(folderId, replicaAtRelease.place.copy(scale = 1f).bounds)
                 },
                 face = replicaAtRelease.face,
             )
