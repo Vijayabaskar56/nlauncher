@@ -184,7 +184,8 @@ fun HomeScreen(
     onGesture: (HomeGesture, anchor: Offset?) -> Unit,
     onPageSettled: (Int) -> Unit,
     onOpenFolder: (String?) -> Unit,
-    onLaunch: (InstalledApp) -> Unit,
+    /** Opens an app; `icon` is where its tapped icon is in the window. */
+    onLaunch: (InstalledApp, icon: Rect?) -> Unit,
     onOpenSearch: () -> Unit,
     onHomeChange: ((HomeSettings) -> HomeSettings) -> Unit,
     onAppInfo: (InstalledApp) -> Unit,
@@ -258,6 +259,8 @@ fun HomeScreen(
     // Where each icon was when it was last tapped: what its folder or its app grows out of.
     val openedFrom = remember { HashMap<HomeItemKey, Rect>() }
     val rememberOpenedFrom: (HomeItemKey, Rect) -> Unit = remember { { key, icon -> openedFrom[key] = icon } }
+    val currentOnLaunch by rememberUpdatedState(onLaunch)
+    val launchApp: (InstalledApp) -> Unit = remember { { app -> currentOnLaunch(app, openedFrom[HomeItemKey.App(app.id)]) } }
     val rootOrigin = remember { mutableStateOf(Offset.Zero) }
     // Where the page dots' band starts, in this surface's pixels: the message pill sits over it.
     val indicatorTop = remember { mutableFloatStateOf(Float.NaN) }
@@ -1250,7 +1253,7 @@ fun HomeScreen(
                                 icons = icons,
                                 iconStyleKey = iconStyleKey,
                                 badgeCount = badgeCount,
-                                onLaunch = onLaunch,
+                                onLaunch = launchApp,
                                 onOpenFolder = { folder -> onOpenFolder(folder.id) },
                                 tileGestureHandlers = tileHandlers,
                                 widgetGestureHandlers = widgetHandlers,
@@ -1383,7 +1386,7 @@ fun HomeScreen(
                         onTap = { resizing = false },
                         onLaunch = { app ->
                             resizing = false
-                            onLaunch(app)
+                            launchApp(app)
                         },
                         onOpenFolder = { folder ->
                             resizing = false
@@ -1506,7 +1509,7 @@ fun HomeScreen(
                                 // The card still shows while it closes; a second tap opens nothing more.
                                 if (currentOpenFolderId.value != null) {
                                     onOpenFolder(null)
-                                    onLaunch(app)
+                                    launchApp(app)
                                 }
                             },
                             onOpenFrom = rememberOpenedFrom,
@@ -1868,7 +1871,7 @@ private fun HomePreview(mode: ThemeMode, openFolderId: String? = null) {
                 onGesture = { _, _ -> },
                 onPageSettled = {},
                 onOpenFolder = {},
-                onLaunch = {},
+                onLaunch = { _, _ -> },
                 onOpenSearch = {},
                 onHomeChange = {},
                 onAppInfo = {},

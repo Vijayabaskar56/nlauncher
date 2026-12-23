@@ -97,12 +97,13 @@ class AppRepository(context: Context) {
     /**
      * Starts [app]'s main activity. False when the system refused: the app was uninstalled or
      * disabled a moment ago, its profile is locked or paused, or this launcher no longer holds
-     * the Home role. A launcher reports that instead of crashing.
+     * the Home role. A launcher reports that instead of crashing. With an [origin] the app opens out
+     * of the icon that was tapped.
      */
-    fun launch(app: InstalledApp): Boolean = attemptSystemCall(onFailure = { error ->
+    fun launch(app: InstalledApp, origin: LaunchOrigin? = null): Boolean = attemptSystemCall(onFailure = { error ->
         Log.w(TAG, "Cannot launch ${app.component.flattenToShortString()}", error)
     }) {
-        launcherApps.startMainActivity(app.component, app.user, null, null)
+        launcherApps.startMainActivity(app.component, app.user, origin?.bounds, origin?.options)
     }
 
     /**

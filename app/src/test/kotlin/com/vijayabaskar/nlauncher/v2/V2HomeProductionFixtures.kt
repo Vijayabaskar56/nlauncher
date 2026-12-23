@@ -297,7 +297,7 @@ internal fun ProductionHome(
             onGesture = { _, _ -> },
             onPageSettled = {},
             onOpenFolder = onOpenFolder,
-            onLaunch = {},
+            onLaunch = { _, _ -> },
             onOpenSearch = {},
             onHomeChange = { change ->
                 if (onHomeChanged != null) {

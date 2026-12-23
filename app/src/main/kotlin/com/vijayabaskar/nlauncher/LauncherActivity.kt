@@ -51,16 +51,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toAndroidRect
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import com.vijayabaskar.nlauncher.apps.ProfileKind
+import com.vijayabaskar.nlauncher.apps.launchOrigin
 import com.vijayabaskar.nlauncher.settings.AllAppsLayout
 import com.vijayabaskar.nlauncher.ui.SearchFilterActions
 import com.vijayabaskar.nlauncher.ui.profileTabs
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.roundToIntRect
 import kotlinx.coroutines.CoroutineStart
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -747,6 +751,8 @@ private fun HomeSurface(
     val host = LocalWidgetHost.current
     val adder = LocalWidgetAdder.current
     val context = LocalContext.current
+    val view = LocalView.current
+    val animationsDisabled = rememberAnimationsDisabled()
     val shortcuts by viewModel.shortcuts.collectAsStateWithLifecycle()
     val pinnedShortcuts by viewModel.homeShortcuts.collectAsStateWithLifecycle()
     val homeShortcuts = remember(pinnedShortcuts) {
@@ -780,7 +786,9 @@ private fun HomeSurface(
         onGesture = { gesture, _ -> viewModel.onGesture(gesture) },
         onPageSettled = viewModel::onHomePageSettled,
         onOpenFolder = viewModel::onOpenFolder,
-        onLaunch = viewModel::launchApp,
+        onLaunch = { app, icon ->
+            viewModel.launchApp(app, icon?.let { launchOrigin(view, it.roundToIntRect().toAndroidRect(), animationsDisabled) })
+        },
         onOpenSearch = viewModel::openSearch,
         onHomeChange = { transform -> viewModel.updateSettings { current -> current.copy(home = transform(current.home)) } },
         onAppInfo = { app ->

@@ -17,6 +17,7 @@ import com.vijayabaskar.nlauncher.apps.AppSystemFlags
 import com.vijayabaskar.nlauncher.apps.AppShortcut
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.apps.LabelTransliterator
+import com.vijayabaskar.nlauncher.apps.LaunchOrigin
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.ShortcutRepository
 import com.vijayabaskar.nlauncher.commands.Calculation
@@ -830,10 +831,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
      * Opens [result] and remembers that the user picked it for what they typed. A command is run
      * and not remembered: it is worked out from the query, so there is nothing to rank next time.
      */
-    fun launch(result: LauncherResult) {
+    fun launch(result: LauncherResult) = launchFrom(result, origin = null)
+
+    /** [launch], where Home gives an app the [origin] its window opens from. Search leaves that to the system. */
+    private fun launchFrom(result: LauncherResult, origin: LaunchOrigin?) {
         val typed = query
         val launched = when (result) {
-            is AppResult -> appRepository.launch(result.app)
+            is AppResult -> appRepository.launch(result.app, origin)
             is ShortcutResult -> {
                 shortcutRepository.launch(result.shortcut)
                 true
@@ -883,9 +887,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    /** Launches a home tile's app and remembers the pick, as a search row does. */
-    fun launchApp(app: InstalledApp) {
-        launch(AppResult(app))
+    /** Launches a home tile's app out of [origin] and remembers the pick, as a search row does. */
+    fun launchApp(app: InstalledApp, origin: LaunchOrigin? = null) {
+        launchFrom(AppResult(app), origin)
     }
 
     /** Launches one of an app's shortcuts from its long-press menu. */

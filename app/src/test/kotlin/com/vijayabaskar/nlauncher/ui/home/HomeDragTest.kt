@@ -131,6 +131,7 @@ class HomeDragTest {
     }
     private val haptics = mutableListOf<HapticFeedbackType>()
     private val launched = mutableListOf<String>()
+    private var launchedFrom: Rect? = null
     private val uninstalled = mutableListOf<String>()
     private var systemFlags: AppSystemFlags? = null
     private val landing = WidgetLanding()
@@ -214,7 +215,10 @@ class HomeDragTest {
                             onGesture = { _, _ -> },
                             onPageSettled = {},
                             onOpenFolder = { id -> openFolder = id },
-                            onLaunch = { app -> launched += app.label },
+                            onLaunch = { app, icon ->
+                                launched += app.label
+                                launchedFrom = icon
+                            },
                             onOpenSearch = {},
                             onHomeChange = { transform ->
                                 changes++
@@ -1520,6 +1524,27 @@ class HomeDragTest {
         rule.onRoot().performKeyInput { pressKey(Key.Tab) }
         frame()
         assertEquals("it leaves with the focus", 0, countPixels(icon, bright))
+    }
+
+    @Test
+    fun anAppSaysWhichIconItWasOpenedFrom() {
+        fun openFrom(name: String) {
+            launchedFrom = null
+            val tile = boundsOf(name)
+            tap(tile.center)
+            step(400)
+            val icon = checkNotNull(launchedFrom) { "$name opened from nowhere" }
+            assertTrue("$name: $icon in $tile", icon.left >= tile.left && icon.right <= tile.right)
+            assertTrue("$name: $icon in $tile", icon.top >= tile.top && icon.bottom <= tile.bottom)
+            assertEquals("the icon alone, a square", icon.width, icon.height, 1f)
+        }
+        showHome()
+        openFrom("Chrome")
+        openFrom("Maps")
+        openFolder = "f"
+        step(1500)
+        openFrom("Mail")
+        assertEquals(listOf("Chrome", "Maps", "Mail"), launched)
     }
 
     @Test

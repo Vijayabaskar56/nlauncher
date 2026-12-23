@@ -66,7 +66,7 @@ class HomeChromeLayoutTest {
                     onGesture = { _, _ -> },
                     onPageSettled = {},
                     onOpenFolder = {},
-                    onLaunch = {},
+                    onLaunch = { _, _ -> },
                     onOpenSearch = {},
                     onHomeChange = {},
                     onAppInfo = {},
