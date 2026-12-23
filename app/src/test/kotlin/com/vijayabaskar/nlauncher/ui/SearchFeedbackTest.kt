@@ -94,6 +94,8 @@ class SearchFeedbackTest {
 
     private fun hideWifi(undo: () -> Unit = {}) {
         rule.runOnUiThread { notices.hidden("Wi-Fi", query, undo) }
+        // Idling delivers the write; the clock stands still until it is stepped.
+        rule.waitForIdle()
         rule.mainClock.advanceTimeBy(400)
     }
 
@@ -125,6 +127,7 @@ class SearchFeedbackTest {
             query = "6*71"
             sections = answer("426")
         }
+        rule.waitForIdle()
         rule.mainClock.advanceTimeByFrame()
         rule.mainClock.advanceTimeByFrame()
         assertNoText("Copied")
@@ -255,14 +258,12 @@ class SearchFeedbackTest {
     fun addToHomeAnswersInTheSamePillWithNothingToUndo() {
         showSearch()
         rule.runOnUiThread { notices.addedToHome(AddToHomeOutcome.Added, query) }
+        rule.waitForIdle()
         rule.mainClock.advanceTimeBy(400)
         rule.onNodeWithText("Added to Home").assertExists()
         assertNoText("Undo")
 
         hideWifi()
-        // Idling delivers the write; the clock stands still until it is stepped.
-        rule.waitForIdle()
-        rule.mainClock.advanceTimeBy(400)
         rule.onNodeWithText("Undo").assertExists()
         assertNoText("Added to Home")
     }

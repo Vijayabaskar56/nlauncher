@@ -1,6 +1,5 @@
 package com.vijayabaskar.nlauncher.ui
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.selection.selectableGroup
@@ -41,7 +40,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,10 +68,8 @@ import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.LocalV2Backdrop
 import com.vijayabaskar.nlauncher.theme.V2BackdropLayer
 import com.vijayabaskar.nlauncher.theme.rememberV2BackdropState
-import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2AZRail
-import com.vijayabaskar.nlauncher.ui.components.V2SurfaceSpecs
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircle
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
 import com.vijayabaskar.nlauncher.ui.components.V2AskPill
@@ -89,10 +85,6 @@ import com.vijayabaskar.nlauncher.ui.components.V2OverflowAction
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowMenuOverlay
 import com.vijayabaskar.nlauncher.ui.components.V2PageTitle
 import com.vijayabaskar.nlauncher.ui.components.V2SegmentedControl
-import com.vijayabaskar.nlauncher.ui.components.V2EnterOnce
-import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
-import com.vijayabaskar.nlauncher.ui.components.rememberV2EnterOnce
-import com.vijayabaskar.nlauncher.ui.components.v2ListEnter
 import com.vijayabaskar.nlauncher.ui.tags.TagChipsLine
 import kotlinx.coroutines.flow.collectLatest
 
@@ -481,9 +473,7 @@ internal fun V2FavouritesCard(
                 BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
                     val columns = if (maxWidth < 360.dp) 4 else GridColumns
                     Column(verticalArrangement = Arrangement.spacedBy(V2Spacing.overviewGap)) {
-                        val enter = rememberV2EnterOnce()
-                        val rows = apps.chunked(columns)
-                        rows.forEachIndexed { rowIndex, rowApps ->
+                        apps.chunked(columns).forEach { rowApps ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap),
@@ -495,12 +485,7 @@ internal fun V2FavouritesCard(
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         if (app != null) {
-                                            val enterKey = "fav-${rowIndex * columns + column}-${app.label}"
                                             V2AppCircle(
-                                                modifier = Modifier.v2ListEnter(
-                                                    index = enter.indexFor(enterKey),
-                                                    state = enter.stateFor(enterKey),
-                                                ),
                                                 label = app.label,
                                                 surface = V2AppCircleSurface.OnGlass,
                                                 size = V2Spacing.folderCircle,
@@ -673,7 +658,6 @@ internal fun AllAppsScreenV2(
     /** Tiles to a line of the grid: the same setting Search's own grid follows. */
     gridColumns: Int = LauncherSettings.DEFAULT_APP_GRID_COLUMNS,
     overflowActions: List<V2OverflowAction> = emptyList(),
-    enter: V2EnterOnce = rememberV2EnterOnce(),
     /** What was just hidden, for the pill that offers Undo. */
     notices: SearchNotices = remember { SearchNotices() },
 ) {
@@ -701,21 +685,20 @@ internal fun AllAppsScreenV2(
     val descriptions = railJumps.map { jump ->
         jump.letter.first() to stringResource(R.string.launcher_alphabet_rail_description, jump.letter)
     }.toMap()
-    // Built on first use for the layout showing, so switching or filtering never pays for both.
-    val listEntries by remember(visibleApps) { derivedStateOf { listEntriesFor(visibleApps) } }
-    val gridEntries by remember(visibleApps, gridColumns) { derivedStateOf { gridEntriesFor(visibleApps, gridColumns) } }
+    val entries = remember(visibleApps, layout, gridColumns) {
+        if (layout == AllAppsLayout.Grid) gridEntriesFor(visibleApps, gridColumns) else listEntriesFor(visibleApps)
+    }
+    // Each layout keeps its own place.
     val listState = rememberLazyListState()
     val gridState = rememberLazyListState()
-    val animationsOff = rememberAnimationsDisabled()
+    val shownState = if (layout == AllAppsLayout.Grid) gridState else listState
     val railJump = rememberRailJumpState()
     fun selectRail(letter: Char) {
-        val entries = if (layout == AllAppsLayout.Grid) gridEntries else listEntries
         val index = entries.indexOfFirst { entry ->
             entry is AllAppsEntry.Letter && entry.letter.equals(letter.toString(), ignoreCase = true)
         }
-        railJump.jump(letter, if (layout == AllAppsLayout.Grid) gridState else listState, index, animationsOff)
+        railJump.jump(letter, shownState, index)
     }
-    val placementSpec = V2Motion.itemPlacementSpring
     AllAppsSurfaceV2(
         title = stringResource(R.string.launcher_title_all_apps),
         countLabel = pluralStringResource(R.plurals.launcher_all_apps_count, visibleApps.size, visibleApps.size),
@@ -755,15 +738,8 @@ internal fun AllAppsScreenV2(
                     V2Message(stringResource(if (selectedIndex == 0) R.string.launcher_all_apps_none else R.string.launcher_tag_empty))
                 }
             } else {
-            Crossfade(
-                targetState = layout,
-                animationSpec = V2SurfaceSpecs.enter(animationsOff),
-                label = "allAppsLayout",
-            ) { shownLayout ->
-                val state = if (shownLayout == AllAppsLayout.Grid) gridState else listState
-                val entries = if (shownLayout == AllAppsLayout.Grid) gridEntries else listEntries
                 LazyColumn(
-                    state = state,
+                    state = shownState,
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(end = V2Spacing.alphabetRailWidth),
@@ -787,54 +763,29 @@ internal fun AllAppsScreenV2(
                         },
                     ) { index ->
                         when (val entry = entries[index]) {
-                            is AllAppsEntry.Letter -> V2LetterHeader(
-                                entry.letter,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .animateItem(placementSpec = placementSpec),
+                            is AllAppsEntry.Letter -> V2LetterHeader(entry.letter)
+                            is AllAppsEntry.App -> ProductionResultRow(
+                                result = entry.result,
+                                isHighlighted = false,
+                                topHit = false,
+                                icons = icons,
+                                iconStyleKey = iconStyleKey,
+                                badgeCount = badgeCount(entry.result),
+                                onLaunch = onLaunch,
+                                onShowActions = onShowActions,
                             )
-                            is AllAppsEntry.App -> {
-                                val result = entry.result
-                                val enterKey = result.id
-                                ProductionResultRow(
-                                    result = result,
-                                    isHighlighted = false,
-                                    topHit = false,
-                                    icons = icons,
-                                    iconStyleKey = iconStyleKey,
-                                    badgeCount = badgeCount(result),
-                                    onLaunch = onLaunch,
-                                    onShowActions = onShowActions,
-                                    modifier = Modifier
-                                        .animateItem(placementSpec = placementSpec)
-                                        .v2ListEnter(
-                                            index = enter.indexFor(enterKey),
-                                            state = enter.stateFor(enterKey),
-                                        ),
-                                )
-                            }
-                            is AllAppsEntry.Row -> {
-                                val enterKey = "grid-row-${entry.results.first().id}"
-                                SearchGridLine(
-                                    results = entry.results,
-                                    columns = gridColumns,
-                                    icons = icons,
-                                    iconStyleKey = iconStyleKey,
-                                    badgeCount = badgeCount,
-                                    onLaunch = onLaunch,
-                                    onShowActions = onShowActions,
-                                    modifier = Modifier
-                                        .animateItem(placementSpec = placementSpec)
-                                        .v2ListEnter(
-                                            index = enter.indexFor(enterKey),
-                                            state = enter.stateFor(enterKey),
-                                        ),
-                                )
-                            }
+                            is AllAppsEntry.Row -> SearchGridLine(
+                                results = entry.results,
+                                columns = gridColumns,
+                                icons = icons,
+                                iconStyleKey = iconStyleKey,
+                                badgeCount = badgeCount,
+                                onLaunch = onLaunch,
+                                onShowActions = onShowActions,
+                            )
                         }
                     }
                 }
-            }
             }
         },
     ) {}

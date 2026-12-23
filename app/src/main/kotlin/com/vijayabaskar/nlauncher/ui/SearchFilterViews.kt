@@ -2,6 +2,8 @@ package com.vijayabaskar.nlauncher.ui
 
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -47,6 +49,7 @@ import com.vijayabaskar.nlauncher.apps.ProfileKind
 import com.vijayabaskar.nlauncher.search.ResultFilter
 import com.vijayabaskar.nlauncher.search.SearchFilters
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
@@ -60,9 +63,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2IconButton
 import com.vijayabaskar.nlauncher.ui.components.V2SegmentedControl
 import com.vijayabaskar.nlauncher.ui.components.V2SheetHeader
-import com.vijayabaskar.nlauncher.ui.components.V2SurfaceSpecs
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
-import com.vijayabaskar.nlauncher.ui.components.v2Lift
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 import com.vijayabaskar.nlauncher.ui.home.IconBadge
 import com.vijayabaskar.nlauncher.ui.tags.horizontalFadingEdges
@@ -274,8 +275,8 @@ internal fun FilterSheetContent(
             action = {
                 AnimatedVisibility(
                     visible = filters.isNarrowed || filters.showHidden,
-                    enter = fadeIn(V2SurfaceSpecs.enter(animationsDisabled)),
-                    exit = fadeOut(V2SurfaceSpecs.exit(animationsDisabled)),
+                    enter = if (animationsDisabled) EnterTransition.None else fadeIn(V2Motion.enter()),
+                    exit = if (animationsDisabled) ExitTransition.None else fadeOut(V2Motion.fast()),
                 ) {
                     V2ActionButton(
                         label = stringResource(R.string.filter_sheet_reset),
@@ -434,10 +435,9 @@ internal fun SearchGridLine(
     badgeCount: (LauncherResult) -> Int,
     onLaunch: (LauncherResult) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = GridLineGap / 2),
         verticalAlignment = Alignment.Top,
@@ -456,7 +456,7 @@ private val GridTilePadding = PaddingValues(horizontal = V2Spacing.hairline * 2,
 
 /**
  * A result drawn as an icon with its name under it: a tap opens it, a long press opens its actions
- * at once while the tile lifts and settles. The whole tile is one button; [content] only draws.
+ * at once. The whole tile is one button; [content] only draws.
  */
 @Composable
 internal fun ResultTile(
@@ -469,11 +469,8 @@ internal fun ResultTile(
 ) {
     val shape = LauncherTheme.shapes.card
     val actionsLabel = stringResource(R.string.launcher_show_actions)
-    val lift = rememberLongPressLift()
-    val animationsDisabled = rememberAnimationsDisabled()
     Box(
         modifier = modifier
-            .v2Lift(lift.state, shape)
             .v2PressScale()
             .combinedClickable(
                 interactionSource = null,
@@ -481,10 +478,7 @@ internal fun ResultTile(
                 role = Role.Button,
                 onClickLabel = stringResource(launchVerb(result)),
                 onLongClickLabel = actionsLabel,
-                onLongClick = {
-                    onShowActions(result)
-                    lift.play(animationsDisabled)
-                },
+                onLongClick = { onShowActions(result) },
                 onClick = { onLaunch(result) },
             )
             .semantics {

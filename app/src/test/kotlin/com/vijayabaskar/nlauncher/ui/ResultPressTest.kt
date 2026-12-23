@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -19,10 +18,7 @@ import com.vijayabaskar.nlauncher.settingsearch.SettingDestination
 import com.vijayabaskar.nlauncher.settingsearch.SettingTarget
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.ThemeMode
-import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Surface
-import com.vijayabaskar.nlauncher.ui.components.V2LiftState
-import com.vijayabaskar.nlauncher.ui.components.rememberV2LiftState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -99,8 +95,8 @@ class ResultPressTest {
     }
 
     private fun assertActionsDidNotWait(heldMs: Long) {
-        val limit = ViewConfiguration.getLongPressTimeout() + V2Motion.dragLiftMs / 2
-        assertTrue("actions must open when the hold is recognised, not after the lift; took $heldMs ms", heldMs <= limit)
+        val limit = ViewConfiguration.getLongPressTimeout() + 2 * FrameMs
+        assertTrue("actions must open when the hold is recognised; took $heldMs ms", heldMs <= limit)
     }
 
     @Test
@@ -122,17 +118,18 @@ class ResultPressTest {
     }
 
     @Test
-    fun aLongPressOnARowOpensItsActionsAtOnceAndTheLiftPlaysMeanwhile() {
+    fun aLongPressOnARowOpensItsActionsAtOnceAndTheRowStaysPut() {
         var actions = 0
         var launches = 0
         showRow(onLaunch = { launches++ }, onShowActions = { actions++ })
         val rest = shownWidth()
         assertActionsDidNotWait(holdUntil { actions > 0 })
-        rule.mainClock.advanceTimeBy(V2Motion.dragLiftMs / 2L)
-        assertTrue("the row lifts under the sheet", shownWidth() > rest)
+        repeat(20) {
+            rule.mainClock.advanceTimeByFrame()
+            assertEquals("the sheet covers it, so it does not lift", rest, shownWidth(), 0f)
+        }
         rule.onNodeWithText("Wi-Fi").performTouchInput { up() }
-        rule.mainClock.advanceTimeBy(2_000)
-        assertEquals("and settles back", rest, shownWidth(), 0.05f)
+        rule.mainClock.advanceTimeByFrame()
         assertEquals(1, actions)
         assertEquals("a long press is not a tap", 0, launches)
     }
@@ -145,38 +142,7 @@ class ResultPressTest {
         assertEquals(1, actions)
     }
 
-    private fun showLift(): Pair<LongPressLift, V2LiftState> {
-        lateinit var state: V2LiftState
-        lateinit var lift: LongPressLift
-        show {
-            state = rememberV2LiftState()
-            lift = LongPressLift(state, rememberCoroutineScope())
-        }
-        return lift to state
-    }
-
-    @Test
-    fun aSecondLongPressPicksTheLiftUpFromWhereItIs() {
-        val (lift, state) = showLift()
-        rule.runOnUiThread { lift.play(animationsDisabled = false) }
-        rule.mainClock.advanceTimeBy(V2Motion.dragLiftMs / 2L)
-        val halfway = state.fraction
-        assertTrue("part way up, was $halfway", halfway > 0f && halfway < 1f)
-
-        rule.runOnUiThread { lift.play(animationsDisabled = false) }
-        rule.mainClock.advanceTimeByFrame()
-        assertTrue("goes on from $halfway, was ${state.fraction}", state.fraction >= halfway - 0.001f)
-        rule.mainClock.advanceTimeBy(2_000)
-        assertEquals(0f, state.fraction, 0.001f)
-    }
-
-    @Test
-    fun withAnimationsOffALongPressLiftsNothing() {
-        val (lift, state) = showLift()
-        rule.runOnUiThread { lift.play(animationsDisabled = true) }
-        repeat(20) {
-            rule.mainClock.advanceTimeByFrame()
-            assertEquals(0f, state.fraction, 0f)
-        }
+    private companion object {
+        const val FrameMs = 16
     }
 }

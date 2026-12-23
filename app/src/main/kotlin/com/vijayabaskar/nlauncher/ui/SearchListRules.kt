@@ -50,7 +50,7 @@ data class QuerySections(val query: String, val sections: List<ResultSection>)
  * of suggested app icons, or what the chosen tag holds.
  */
 sealed interface BrowseEntry {
-    /** Stable while the line stays in the list; a row's matches its entrance key, so the first-open stagger plays once. */
+    /** Stable while the line stays in the list. */
     val key: Any
 
     data class Label(val kind: ResultSectionKind, override val key: Any = "label:$kind") : BrowseEntry
