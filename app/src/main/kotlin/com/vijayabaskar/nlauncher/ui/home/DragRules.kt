@@ -130,7 +130,11 @@ internal object DropRules {
         layout: DropLayout,
     ): DropTarget {
         barAt(fingerX, fingerY, layout)?.let { bar -> return bar }
-        return when (val under = surfaceAt(centerX, centerY, layout)) {
+        // The side margins belong to the column beside them: an item held at the edge to turn the
+        // page has its middle there.
+        val pageRight = layout.pageLeft + layout.columns * (layout.cellWidth + layout.gap) - layout.gap
+        val besideColumn = centerX.coerceAtMost(pageRight).coerceAtLeast(layout.pageLeft)
+        return when (val under = surfaceAt(besideColumn, centerY, layout)) {
             DropTarget.None, is DropTarget.Bar -> under
             is DropTarget.Dock -> DropTarget.Dock(
                 nearestIndex(centerX - layout.dockLeft - layout.dockSlotWidth / 2f, layout.dockCellPitch, layout.dockSlots),
