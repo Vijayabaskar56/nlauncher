@@ -82,6 +82,9 @@ class WidgetAdder(
 ) {
     private val state = ViewModelProvider(activity)[PendingWidgetViewModel::class.java]
 
+    /** Told once if the add in progress places nothing. Not in [state]: it belongs to this activity. */
+    private var onRefused: () -> Unit = {}
+
     private val bindPrompt = activity.registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) configureOrPlace() else cancelPending()
     }
@@ -89,8 +92,14 @@ class WidgetAdder(
     /** The id an add in progress owns, which reconciling must leave alone. */
     val pendingIds: Set<Int> get() = setOfNotNull(state.pending?.appWidgetId)
 
-    fun add(widget: AvailableWidget, page: Int = 0) {
-        addBound(widget, page, pinRequest = null)
+    /**
+     * Adds [widget] on [page] or the first later one with room. [onRefused] runs, on the main thread,
+     * if nothing is placed after all: the user backed out of the prompt or the setup screen, the
+     * system said no, or every page is full. An add this one replaces is refused too, before this
+     * one starts.
+     */
+    fun add(widget: AvailableWidget, page: Int = 0, onRefused: () -> Unit = {}) {
+        addBound(widget, page, pinRequest = null, onRefused)
     }
 
     /**
@@ -113,9 +122,15 @@ class WidgetAdder(
         addBound(widget, page, pinRequest = request)
     }
 
-    private fun addBound(widget: AvailableWidget, page: Int, pinRequest: LauncherApps.PinItemRequest?) {
+    private fun addBound(
+        widget: AvailableWidget,
+        page: Int,
+        pinRequest: LauncherApps.PinItemRequest?,
+        onRefused: () -> Unit = {},
+    ) {
         // A second add replaces the first, whose prompt the user left without answering.
         cancelPending()
+        this.onRefused = onRefused
         val info = widget.info
         val option = widget.option
         val appWidgetId = host.appWidgetHost.allocateAppWidgetId()
@@ -193,7 +208,7 @@ class WidgetAdder(
             return
         }
         if (placement.currentHome() == null) {
-            host.deleteWidget(pending.appWidgetId)
+            refuse(pending)
             placement.onNoRoom()
             return
         }
@@ -209,7 +224,7 @@ class WidgetAdder(
                     WidgetLog.info("add: no room for ${pending.appWidgetId}")
                     if (settled.compareAndSet(false, true)) {
                         activity.runOnUiThread {
-                            host.deleteWidget(pending.appWidgetId)
+                            refuse(pending)
                             placement.onNoRoom()
                         }
                     }
@@ -218,7 +233,7 @@ class WidgetAdder(
                 // An id the system just allocated is never placed already; free it rather than leak it.
                 is HomeResult.AlreadyThere -> {
                     if (settled.compareAndSet(false, true)) {
-                        activity.runOnUiThread { host.deleteWidget(pending.appWidgetId) }
+                        activity.runOnUiThread { refuse(pending) }
                     }
                     currentHome
                 }
@@ -258,11 +273,20 @@ class WidgetAdder(
         return HomeGrid.addingWidget(home, probe, page) !is HomeResult.NoRoom
     }
 
-    private fun cancelPending() {
+    /** Ends the add in progress, if any, freeing its id. */
+    fun cancelPending() {
         state.pinRequest = null
         val pending = state.pending ?: return
         state.pending = null
+        refuse(pending)
+    }
+
+    /** Frees the id of an add that placed nothing, and says so once. */
+    private fun refuse(pending: PendingWidget) {
         host.deleteWidget(pending.appWidgetId)
+        val told = onRefused
+        onRefused = {}
+        told()
     }
 }
 

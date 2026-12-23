@@ -830,8 +830,10 @@ private fun HomeSurface(
                 pageCount = settings.home.pageCount,
                 initialPage = addWidgetPage,
                 onPick = { widget, page ->
+                    // First, so refusing the add this one replaces does not cancel the new landing.
+                    adder?.cancelPending()
                     widgetLanding.expect(settings.home.widgets)
-                    adder?.add(widget, page)
+                    adder?.add(widget, page, onRefused = widgetLanding::cancel)
                 },
                 onPickBuiltin = { kind, page ->
                     widgetLanding.expect(settings.home.widgets)

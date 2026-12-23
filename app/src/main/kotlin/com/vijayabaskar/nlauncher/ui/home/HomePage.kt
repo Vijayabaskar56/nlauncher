@@ -42,6 +42,8 @@ import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.rememberV2LiftState
+import com.vijayabaskar.nlauncher.ui.home.builtin.LocalWidgetLanding
+import com.vijayabaskar.nlauncher.ui.home.builtin.widgetLanding
 import kotlin.math.roundToInt
 
 /** Callbacks the widget cells use to join the shared home drag. */
@@ -188,6 +190,7 @@ internal fun HomePage(
                     val widgetKey = HomeItemKey.Widget(widget.appWidgetId)
                     val heldWidget by remember(dragState, widgetKey) { derivedStateOf { dragState?.replica?.key == widgetKey } }
                     val coordinates = remember { ItemCoordinates() }
+                    val widgetLanding = LocalWidgetLanding.current
                     // The long press answers before the drag does: a widget's drag waits for the first
                     // movement, and until then the widget itself rises. The replica takes over its size.
                     var pressed by remember { mutableStateOf(false) }
@@ -198,7 +201,8 @@ internal fun HomePage(
                             .fillMaxSize()
                             // The place it rests in: its menu must not sit off a widget that has risen.
                             .onGloballyPositioned { layout -> onTileBounds(widgetKey, layout.boundsInWindow()) }
-                            .itemMotion(itemMotions, widgetKey),
+                            .itemMotion(itemMotions, widgetKey)
+                            .widgetLanding(widgetLanding, widget.appWidgetId),
                     ) {
                         if (heldWidget && dragState?.isDragging == true) {
                             OriginPlaceholder(shape = LauncherTheme.shapes.widget, modifier = Modifier.matchParentSize())

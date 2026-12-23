@@ -71,6 +71,8 @@ import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Surface
+import com.vijayabaskar.nlauncher.ui.home.builtin.LocalWidgetLanding
+import com.vijayabaskar.nlauncher.ui.home.builtin.WidgetLanding
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -131,6 +133,7 @@ class HomeDragTest {
     private val launched = mutableListOf<String>()
     private val uninstalled = mutableListOf<String>()
     private var systemFlags: AppSystemFlags? = null
+    private val landing = WidgetLanding()
 
     /** Every widget id given back to the system, and whether Home still kept the widget then. */
     private val freed = mutableListOf<Pair<Int, Boolean>>()
@@ -189,7 +192,11 @@ class HomeDragTest {
             NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
                 inputMode = LocalInputModeManager.current
                 back = checkNotNull(LocalOnBackPressedDispatcherOwner.current).onBackPressedDispatcher
-                CompositionLocalProvider(LocalHapticFeedback provides feedback, LocalLifecycleOwner provides countingOwner) {
+                CompositionLocalProvider(
+                    LocalHapticFeedback provides feedback,
+                    LocalLifecycleOwner provides countingOwner,
+                    LocalWidgetLanding provides landing,
+                ) {
                     Box(Modifier.fillMaxSize().background(wallpaper))
                     if (shown) {
                         HomeScreen(
@@ -1513,6 +1520,21 @@ class HomeDragTest {
         rule.onRoot().performKeyInput { pressKey(Key.Tab) }
         frame()
         assertEquals("it leaves with the focus", 0, countPixels(icon, bright))
+    }
+
+    @Test
+    fun aPickedWidgetTurnsHomeToItsPageAndLandsThere() {
+        showHome(homeWithEverything().copy(pageCount = 2))
+        landing.expect(home.widgets)
+        home = home.copy(widgets = home.widgets + home.widgets.single().copy(appWidgetId = 8, page = 1))
+        step(32)
+        assertEquals("it waits for its page", 8, landing.arrival?.appWidgetId)
+        assertEquals("unseen until then", 0f, landing.arrival?.presence?.value)
+        assertEquals(0, count(HapticFeedbackType.Confirm))
+        step(2000)
+        assertOnPage(2, of = 2)
+        assertEquals("landed", null, landing.arrival)
+        assertEquals(1, count(HapticFeedbackType.Confirm))
     }
 
     /**

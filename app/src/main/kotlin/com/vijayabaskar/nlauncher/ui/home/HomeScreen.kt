@@ -107,6 +107,8 @@ import com.vijayabaskar.nlauncher.ui.uninstallAction
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
 import com.vijayabaskar.nlauncher.ui.home.builtin.BuiltinWidgetSnapshots
 import com.vijayabaskar.nlauncher.ui.home.builtin.LocalBuiltinWidgetSnapshots
+import com.vijayabaskar.nlauncher.ui.home.builtin.LocalWidgetLanding
+import com.vijayabaskar.nlauncher.ui.home.builtin.WidgetLandingEffect
 import com.vijayabaskar.nlauncher.ui.home.builtin.builtinWidgetLabel
 import com.vijayabaskar.nlauncher.widgets.WidgetLog
 import com.vijayabaskar.nlauncher.widgets.describeCells
@@ -440,6 +442,13 @@ fun HomeScreen(
         showPage(request.page)
         dragState.edgeFlipEnded()
     }
+
+    WidgetLandingEffect(
+        landing = LocalWidgetLanding.current,
+        widgets = home.widgets,
+        settledPage = { pagerState.settledPage },
+        onShowPage = ::requestPageScroll,
+    )
 
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }
