@@ -109,6 +109,7 @@ class HomeDragTest {
     private var shown by mutableStateOf(true)
     private var wallpaper = Color.White
     private var changes = 0
+    private var homePresses by mutableStateOf(0)
     private lateinit var inputMode: InputModeManager
     private lateinit var back: OnBackPressedDispatcher
     private val owner = object : LifecycleOwner {
@@ -211,8 +212,8 @@ class HomeDragTest {
                             iconStyleKey = 0,
                             badgeCount = { 0 },
                             initialPage = 0,
-                            resets = 0,
-                            resetToFirstPage = false,
+                            resets = homePresses,
+                            resetToFirstPage = homePresses > 0,
                             openFolderId = openFolder,
                             gestureActions = mapOf(HomeGesture.LongPress to GestureAction.HomeMenu),
                             onGesture = { _, _ -> },
@@ -1532,6 +1533,49 @@ class HomeDragTest {
         rule.onNodeWithContentDescription("Page $page of $of").assertExists()
     }
 
+    /** Two pages, with Maps on the second. */
+    private fun homeWithTwoPages(): HomeSettings {
+        val base = homeWithEverything()
+        return base.copy(
+            pageCount = 2,
+            tiles = base.tiles.orEmpty().filter { placed -> placed.appId != maps.id } + tile(maps, x = 1, page = 1),
+        )
+    }
+
+    private fun swipeToTheNextPage() =
+        rule.onRoot().performTouchInput { swipe(Offset(330f, 600f), Offset(60f, 600f), durationMillis = 100) }
+
+    @Test
+    fun theHomeButtonCutsToTheFirstPageAndTheNextTapLaunches() {
+        showHome(homeWithTwoPages())
+        val rest = boundsOf("Chrome")
+        swipeToTheNextPage()
+        step(1200)
+        assertOnPage(2, of = 2)
+        homePresses++
+        frame()
+        frame()
+        assertOnPage(1, of = 2)
+        assertEquals("in place, not on its way", rest, boundsOf("Chrome"))
+        tap(rest.center)
+        assertEquals(listOf("Chrome"), launched)
+    }
+
+    @Test
+    fun theHomeButtonWinsOverAPageStillSettling() {
+        showHome(homeWithTwoPages())
+        val rest = boundsOf("Chrome")
+        swipeToTheNextPage()
+        step(48)
+        homePresses++
+        frame()
+        frame()
+        assertEquals(rest, boundsOf("Chrome"))
+        step(600)
+        assertOnPage(1, of = 2)
+        assertEquals(rest, boundsOf("Chrome"))
+    }
+
     @Test
     fun addPageScrollsToTheNewPage() {
         showHome()
@@ -1557,14 +1601,8 @@ class HomeDragTest {
 
     /** Three pages with Maps on the second, showing the empty third. */
     private fun showEmptyLastPage() {
-        val base = homeWithEverything()
-        showHome(
-            base.copy(
-                pageCount = 2,
-                tiles = base.tiles.orEmpty().filter { placed -> placed.appId != maps.id } + tile(maps, x = 1, page = 1),
-            ),
-        )
-        rule.onRoot().performTouchInput { swipe(Offset(330f, 600f), Offset(60f, 600f), durationMillis = 100) }
+        showHome(homeWithTwoPages())
+        swipeToTheNextPage()
         step(1200)
         assertOnPage(2, of = 2)
         pickFromHomeMenu("Add page")

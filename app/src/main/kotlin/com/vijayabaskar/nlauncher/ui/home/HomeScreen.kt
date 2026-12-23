@@ -582,12 +582,15 @@ fun HomeScreen(
         overflowOpen = false
         overflowAnchor = null
         flushUndo()
-        if (currentResetToFirstPage) {
-            folderCloseInstantly = true
-            requestPageScroll(0)
-        } else if (hadPendingPage) {
-            requestPageScroll(pending - 1)
+        if (currentResetToFirstPage) folderCloseInstantly = true
+        val page = when {
+            currentResetToFirstPage -> 0
+            hadPendingPage -> pending - 1
+            else -> return@LaunchedEffect
         }
+        // A cut: a page on the move would take the next tap for itself.
+        pageScroll = null
+        pagerState.requestScrollToPage(page)
     }
 
     /** What the system lets the user do with [app]: uninstall it, only its updates, or neither. */
