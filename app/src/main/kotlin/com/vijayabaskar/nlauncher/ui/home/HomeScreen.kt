@@ -412,15 +412,11 @@ fun HomeScreen(
         held?.let(::settleHome)
     }
 
-    /** A page change Home makes itself settles like a swipe that was let go of. */
-    suspend fun showPage(page: Int) {
-        val target = page.coerceIn(0, (pagerState.pageCount - 1).coerceAtLeast(0))
-        if (animationsDisabled) pagerState.scrollToPage(target) else pagerState.animateScrollToPage(target, animationSpec = pageSettle)
-    }
-
+    // A page change Home makes itself settles like a swipe that was let go of.
     LaunchedEffect(pageScroll) {
         val request = pageScroll ?: return@LaunchedEffect
-        showPage(request.page)
+        val target = request.page.coerceIn(0, (pagerState.pageCount - 1).coerceAtLeast(0))
+        if (animationsDisabled) pagerState.scrollToPage(target) else pagerState.animateScrollToPage(target, animationSpec = pageSettle)
         dragState.edgeFlipEnded()
     }
 
@@ -1613,14 +1609,9 @@ fun HomeScreen(
                         },
                         onRemoveEmptyPage = {
                             menuVisible = false
-                            scope.launch {
-                                try {
-                                    // Off the page first, so it does not vanish from under the finger.
-                                    showPage(currentMenuPage - 1)
-                                } finally {
-                                    currentOnHomeChange { current -> HomeGrid.removingEmptyPage(current, currentMenuPage) }
-                                }
-                            }
+                            pageScroll = null
+                            pagerState.requestScrollToPage(currentMenuPage - 1)
+                            onHomeChange { current -> HomeGrid.removingEmptyPage(current, currentMenuPage) }
                         },
                         onOpenSettings = {
                             menuVisible = false

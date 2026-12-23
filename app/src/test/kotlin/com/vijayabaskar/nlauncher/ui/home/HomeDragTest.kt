@@ -1729,24 +1729,22 @@ class HomeDragTest {
     }
 
     @Test
-    fun removingAnEmptyPageMovesToItsNeighbourFirst() {
-        showEmptyLastPage()
-        pickFromHomeMenu("Remove empty page")
-        step(48)
-        assertEquals("still there while it slides out", 0, changes)
-        rule.onNodeWithContentDescription("Maps").assertExists()
-        step(400)
-        assertEquals(2, home.pageCount)
-        assertOnPage(2, of = 2)
-        rule.onNodeWithContentDescription("Maps").assertExists()
-    }
-
-    @Test
-    fun aFingerOnThePageMidSlideStillRemovesItAndLosesNothing() {
+    fun removingAnEmptyPageShowsItsNeighbourAtOnce() {
         showEmptyLastPage()
         val before = home
         pickFromHomeMenu("Remove empty page")
-        step(48)
+        assertEquals("written on the tap", before.copy(pageCount = 2), home)
+        frame()
+        assertOnPage(2, of = 2)
+        assertEquals(1, changes)
+    }
+
+    @Test
+    fun aFingerOnTheNeighbourRightAfterAPageGoesLosesNothing() {
+        showEmptyLastPage()
+        val before = home
+        pickFromHomeMenu("Remove empty page")
+        frame()
         press(Offset(200f, 600f))
         moveTo(Offset(150f, 600f))
         moveTo(Offset(100f, 600f))
