@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.ui
 
+import android.view.View
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,12 +27,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
@@ -63,8 +64,11 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.ProfileKind
 import com.vijayabaskar.nlauncher.commands.Calculation
@@ -206,7 +210,7 @@ fun LauncherScreen(
     onManageTags: (() -> Unit)? = null,
     /** Hides the row asking for access until Settings → Search turns it back on. */
     onDismissAccessRow: () -> Unit = {},
-    /** The query [sections] were built for, when known; Enter waits until it is [query]. */
+    /** The query [sections] were built for, when known; an Enter pressed sooner is held until it is [query]. */
     sectionsQuery: String? = null,
     /** This session's filters; [sections] already follow them. */
     filters: SearchFilters = SearchFilters.fromDefaults(emptySet()),
@@ -248,17 +252,33 @@ fun LauncherScreen(
     }
 
     val requestAccess = rememberAccessListRequester()
+    val heldEnter = remember { HeldEnter() }
     // The access row asks for its permissions here; the view model has nothing to open for it.
     val onLaunchRow: (LauncherResult) -> Unit = remember(onLaunch, requestAccess) {
-        { result -> if (result is AccessResult) requestAccess(result.accesses) else onLaunch(result) }
+        { result ->
+            // Whatever opens now is what was asked for last.
+            heldEnter.drop()
+            if (result is AccessResult) requestAccess(result.accesses) else onLaunch(result)
+        }
     }
     val listMode = searchListMode(query, sections)
     val target = searchTarget(query, sections, builtFor = sectionsQuery)
-    val launchTarget = target.armed
     val highlighted = target.shown
-    // Read when run, so the field and the Enter button keep one callback across keystrokes.
-    val currentLaunchTarget by rememberUpdatedState(launchTarget)
-    val runLaunchTarget = remember(onLaunchRow) { { currentLaunchTarget?.let(onLaunchRow); Unit } }
+    heldEnter.show(query, target.armed, isAnswered = sectionsAnswerQuery(query, sections, sectionsQuery))
+    if (heldEnter.isHeld) {
+        if (!focusReady) heldEnter.drop()
+        SideEffect { heldEnter.takeHeld(view.isKeyboardUp())?.let(onLaunchRow) }
+    }
+    // A press the app is stopped on must not open something when it comes back.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { heldEnter.drop() }
+    // Both read [heldEnter] when run, so the field and the Enter button keep one callback across keystrokes.
+    val pressEnter = remember(onLaunchRow, view) { { heldEnter.press(view.isKeyboardUp())?.let(onLaunchRow); Unit } }
+    val onType: (String) -> Unit = remember(onQueryChange) {
+        { text ->
+            heldEnter.typed(text)
+            onQueryChange(text)
+        }
+    }
     val searchLabel = stringResource(R.string.launcher_search_label)
     val settingsLabel = stringResource(R.string.launcher_settings)
     val allAppsLabel = stringResource(R.string.launcher_title_all_apps)
@@ -387,9 +407,9 @@ fun LauncherScreen(
         mode = pillMode,
         placeholder = placeholder,
         actionLabel = actionLabel,
-        onQueryChange = onQueryChange,
-        onEnter = runLaunchTarget,
-        onGo = runLaunchTarget,
+        onQueryChange = onType,
+        onEnter = pressEnter,
+        onGo = pressEnter,
         overflowActions = overflowActions,
         fieldModifier = Modifier
             .focusRequester(focusRequester)
@@ -756,6 +776,10 @@ private fun Modifier.topHitPlate(shape: Shape): Modifier {
     val colors = LauncherTheme.colors
     return background(colors.glass, shape).border(V2Spacing.hairline, colors.glassLine, shape)
 }
+
+/** Whether the keyboard is up or on its way up; false from the moment Back starts to lower it. */
+private fun View.isKeyboardUp(): Boolean =
+    ViewCompat.getRootWindowInsets(this)?.isVisible(WindowInsetsCompat.Type.ime()) == true
 
 /** The query a typed list last started from; a plain holder, since changing it must not recompose. */
 private class QueryMark {

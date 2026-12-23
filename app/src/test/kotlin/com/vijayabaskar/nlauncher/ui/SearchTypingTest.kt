@@ -3,11 +3,15 @@ package com.vijayabaskar.nlauncher.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import com.vijayabaskar.nlauncher.commands.Calculation
 import com.vijayabaskar.nlauncher.settings.AllAppsLayout
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
@@ -25,7 +29,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** The path used all day: what is typed shows in place on its first frame. */
+/** The path used all day: what is typed shows in place on its first frame, and Enter is never lost. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp-mdpi")
 class SearchTypingTest {
@@ -50,6 +54,8 @@ class SearchTypingTest {
 
     private var query by mutableStateOf("")
     private var shown by mutableStateOf(QuerySections("", browse))
+    private var focusReady by mutableStateOf(true)
+    private val launched = mutableListOf<LauncherResult>()
 
     private fun showSearch() {
         rule.mainClock.autoAdvance = false
@@ -60,13 +66,13 @@ class SearchTypingTest {
                     sections = shown.sections,
                     sectionsQuery = shown.query,
                     onQueryChange = { query = it },
-                    onLaunch = {},
+                    onLaunch = { launched += it },
                     icons = icons,
                     iconStyleKey = 0,
                     onOpenSettings = {},
                     onShowActions = {},
                     onClose = {},
-                    focusReady = true,
+                    focusReady = focusReady,
                     opensKeyboard = false,
                 )
             }
@@ -84,6 +90,11 @@ class SearchTypingTest {
     }
 
     private fun arrive(forQuery: String, sections: List<ResultSection>) = frameAfter { shown = QuerySections(forQuery, sections) }
+
+    private fun pressGo() {
+        rule.onNode(hasSetTextAction()).performSemanticsAction(SemanticsActions.OnImeAction)
+        rule.waitForIdle()
+    }
 
     private fun boundsOf(vararg texts: String) = texts.map { text -> rule.onNodeWithText(text).fetchSemanticsNode().boundsInRoot }
 
@@ -154,6 +165,76 @@ class SearchTypingTest {
         }
         rule.onNodeWithContentDescription("Open Chrome").assertExists()
         rule.onNodeWithContentDescription("More options").assertDoesNotExist()
+    }
+
+    @Test
+    fun enterPressedBeforeItsResultsLaunchesTheTopHitOnceTheyArrive() {
+        showSearch()
+        frameAfter { query = "c" }
+        pressGo()
+        assertEquals("the list on screen is not for c", emptyList<LauncherResult>(), launched)
+        arrive("c", matches(chrome, calendar))
+        assertEquals(listOf<LauncherResult>(chrome), launched)
+        // A slower provider adds a section for the same query.
+        arrive("c", matches(calendar, chrome))
+        assertEquals("it launches once", listOf<LauncherResult>(chrome), launched)
+    }
+
+    @Test
+    fun enterPressedOnTheLastQuerysTopHitWaitsForItsOwn() {
+        query = "c"
+        shown = QuerySections("c", matches(chrome, calendar))
+        showSearch()
+        frameAfter { query = "ca" }
+        // The pill still names the row on screen, which is no answer to "ca".
+        rule.onNodeWithContentDescription("Open Chrome").performClick()
+        rule.waitForIdle()
+        assertEquals(emptyList<LauncherResult>(), launched)
+        arrive("ca", matches(calendar))
+        assertEquals(listOf<LauncherResult>(calendar), launched)
+    }
+
+    @Test
+    fun resultsForAnEarlierQueryDoNotAnswerAHeldEnter() {
+        showSearch()
+        frameAfter { query = "ca" }
+        pressGo()
+        arrive("c", matches(chrome))
+        assertEquals(emptyList<LauncherResult>(), launched)
+        arrive("ca", matches(calendar))
+        assertEquals(listOf<LauncherResult>(calendar), launched)
+    }
+
+    @Test
+    fun typingOnDropsAHeldEnterEvenBackToTheSameQuery() {
+        showSearch()
+        frameAfter { query = "c" }
+        pressGo()
+        frameAfter { query = "ca" }
+        frameAfter { query = "c" }
+        arrive("c", matches(chrome))
+        assertEquals(emptyList<LauncherResult>(), launched)
+    }
+
+    @Test
+    fun leavingSearchDropsAHeldEnter() {
+        showSearch()
+        frameAfter { query = "c" }
+        pressGo()
+        frameAfter { focusReady = false }
+        arrive("c", matches(chrome))
+        frameAfter { focusReady = true }
+        assertEquals(emptyList<LauncherResult>(), launched)
+    }
+
+    @Test
+    fun aTapOnARowTakesTheHeldEntersPlace() {
+        showSearch()
+        frameAfter { query = "c" }
+        pressGo()
+        rule.onNodeWithText("Camera").performClick()
+        arrive("c", matches(chrome))
+        assertEquals("one thing opens, the last one asked for", listOf<LauncherResult>(camera), launched)
     }
 
     @Test
