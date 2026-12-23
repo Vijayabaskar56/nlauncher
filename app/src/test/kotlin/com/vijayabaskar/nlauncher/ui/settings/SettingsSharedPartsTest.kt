@@ -190,7 +190,7 @@ class SettingsSharedPartsTest {
     }
 
     private fun SettingsMessages.post(text: String, actionLabel: String? = null) {
-        rule.runOnUiThread { show(text, actionLabel = actionLabel, onAction = { calls += "action" }) }
+        rule.runOnUiThread { show(text, actionLabel = actionLabel, onExpired = { calls += "expired" }, onAction = { calls += "action" }) }
         rule.waitForIdle()
         rule.mainClock.advanceTimeByFrame()
     }
@@ -227,6 +227,36 @@ class SettingsSharedPartsTest {
 
         assertEquals(listOf("action"), calls)
         rule.onNodeWithText("Removed Chrome").assertDoesNotExist()
+    }
+
+    @Test
+    fun aMessageNobodyActedOnExpiresOnce() {
+        val messages = setMessages()
+        messages.post("Removed Chrome", actionLabel = "Undo")
+        rule.mainClock.advanceTimeBy(V2MessageWindowMs + 500)
+        assertEquals(listOf("expired"), calls)
+
+        messages.post("Removed Maps", actionLabel = "Undo")
+        messages.post("Removed Clock", actionLabel = "Undo")
+        assertEquals("a newer message takes the last one's button away", listOf("expired", "expired"), calls)
+    }
+
+    @Test
+    fun aMessageExpiresWhenItsPageLeaves() {
+        val messages = SettingsMessages()
+        val isOpen = mutableStateOf(true)
+        rule.setContent {
+            NLauncherTheme(ThemeSettings(mode = ThemeMode.Light), surface = V2Surface.Page) {
+                if (isOpen.value) SettingsMessageHost(messages = messages) { Box(Modifier.fillMaxSize()) }
+            }
+        }
+        rule.mainClock.autoAdvance = false
+        messages.post("Removed Chrome", actionLabel = "Undo")
+        rule.runOnUiThread { isOpen.value = false }
+        rule.mainClock.advanceTimeByFrame()
+        rule.waitForIdle()
+
+        assertEquals(listOf("expired"), calls)
     }
 
     @Test
@@ -302,19 +332,11 @@ class SettingsSharedPartsTest {
                 Column {
                     SwitchRow(label = "Weather", checked = false, onCheckedChange = { calls += "switch" }, description = "Turn on online results", enabled = false)
                     NavigationRow(label = "City", onClick = { calls += "open" }, enabled = false)
-                    ChoiceRow(
-                        label = "Units",
-                        options = listOf("Metric", "Imperial"),
-                        selected = "Metric",
-                        optionLabel = { it },
-                        onSelect = { calls += it },
-                        enabled = false,
-                    )
                     SettingsNote("Only a note")
                 }
             }
         }
-        for (text in listOf("Weather", "City", "Imperial")) {
+        for (text in listOf("Weather", "City")) {
             rule.onNodeWithText(text).assertIsNotEnabled().performClick()
         }
         rule.waitForIdle()
@@ -322,5 +344,29 @@ class SettingsSharedPartsTest {
         assertEquals(emptyList<String>(), calls)
         rule.onNodeWithText("Turn on online results", substring = true).assertExists()
         rule.onNodeWithText("Only a note").assertHasNoClickAction()
+    }
+
+    @Test
+    fun aWaitingRowStillTakesTheChoice() {
+        rule.setContent {
+            NLauncherTheme(ThemeSettings(mode = ThemeMode.Light), surface = V2Surface.Page) {
+                Column {
+                    SwitchRow(label = "Weather", checked = false, onCheckedChange = { calls += "switch" }, waiting = true)
+                    NavigationRow(label = "City", onClick = { calls += "open" }, waiting = true)
+                    ChoiceRow(
+                        label = "Units",
+                        options = listOf("Metric", "Imperial"),
+                        selected = "Metric",
+                        optionLabel = { it },
+                        onSelect = { calls += it },
+                        waiting = true,
+                    )
+                }
+            }
+        }
+        for (text in listOf("Weather", "City", "Imperial")) rule.onNodeWithText(text).performClick()
+        rule.waitForIdle()
+
+        assertEquals(listOf("switch", "open", "Imperial"), calls)
     }
 }

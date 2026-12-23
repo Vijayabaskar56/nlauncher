@@ -124,7 +124,6 @@ internal fun QuickActionsPage(
     SettingsRowList(
         items = actions,
         key = { entry -> entry.kind },
-        enabled = enabled,
         onMove = { entry, move -> onActionMove(entry.kind, move.by) },
     ) { entry ->
         V2SettingsRow(
@@ -134,7 +133,7 @@ internal fun QuickActionsPage(
             checked = entry.enabled,
             onCheckedChange = { on -> onActionEnabledChange(entry.kind, on) },
             leading = { V2Icon(quickActionGlyph(entry.kind), V2Spacing.pageGlyph, LauncherTheme.colors.text) },
-            enabled = enabled,
+            waiting = !enabled,
             modifier = rowModifier,
             action = { Handle() },
         )
@@ -257,7 +256,7 @@ private fun WebEngineDialog(
     var prefix by rememberSaveable { mutableStateOf(engine?.prefix.orEmpty()) }
     var triedSave by rememberSaveable { mutableStateOf(false) }
     // Leaving to ask about a delete is not a dismissal: the draft stays for when the answer is no.
-    var isDeleting by remember { mutableStateOf(false) }
+    val answer = rememberDialogAnswer(onDismiss)
 
     val template = engineTemplateFrom(address)
     val storedPrefix = enginePrefixFrom(prefix)
@@ -271,7 +270,7 @@ private fun WebEngineDialog(
     val valid = nameError == null && addressError == null && prefixError == null
 
     SettingsDialog(
-        onDismissRequest = { if (!isDeleting) onDismiss() },
+        onDismissRequest = answer::leave,
         title = stringResource(if (engine == null) R.string.settings_web_engine_add else R.string.settings_web_engine_edit),
         confirmButton = {
             V2ActionButton(
@@ -286,7 +285,7 @@ private fun WebEngineDialog(
                             prefix = storedPrefix,
                             enabled = engine?.enabled ?: true,
                         )
-                        closeThen { onSave(saved) }
+                        closeThen { answer.give { onSave(saved) } }
                     }
                 },
             )
@@ -296,10 +295,7 @@ private fun WebEngineDialog(
                 if (onDelete != null) {
                     V2ActionButton(
                         label = stringResource(R.string.settings_web_engine_delete),
-                        onClick = {
-                            isDeleting = true
-                            closeThen(onDelete)
-                        },
+                        onClick = { closeThen { answer.give(onDelete) } },
                         style = V2ActionStyle.Secondary,
                         destructive = true,
                     )

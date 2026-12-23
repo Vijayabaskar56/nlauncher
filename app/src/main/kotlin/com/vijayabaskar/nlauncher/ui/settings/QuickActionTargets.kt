@@ -259,7 +259,7 @@ private fun CustomActionDialog(
     var packageName by rememberSaveable { mutableStateOf(action?.packageName.orEmpty()) }
     var triedSave by rememberSaveable { mutableStateOf(false) }
     // Leaving to ask about a delete is not a dismissal: the draft stays for when the answer is no.
-    var isDeleting by remember { mutableStateOf(false) }
+    val answer = rememberDialogAnswer(onDismiss)
 
     val draft = CustomIntentAction(
         id = action?.id ?: NEW_ACTION,
@@ -280,7 +280,7 @@ private fun CustomActionDialog(
     val packageError = stringResource(R.string.settings_custom_action_error_package).takeIf { errorFor(CustomActionProblem.InvalidPackage) }
 
     SettingsDialog(
-        onDismissRequest = { if (!isDeleting) onDismiss() },
+        onDismissRequest = answer::leave,
         title = stringResource(if (action == null) R.string.settings_custom_actions_add else R.string.settings_custom_actions_edit),
         confirmButton = {
             V2ActionButton(
@@ -289,7 +289,7 @@ private fun CustomActionDialog(
                     triedSave = true
                     if (problems.isEmpty()) {
                         val saved = draft.copy(id = action?.id ?: UUID.randomUUID().toString())
-                        closeThen { onSave(saved) }
+                        closeThen { answer.give { onSave(saved) } }
                     }
                 },
             )
@@ -299,10 +299,7 @@ private fun CustomActionDialog(
                 if (onDelete != null) {
                     V2ActionButton(
                         label = stringResource(R.string.settings_web_engine_delete),
-                        onClick = {
-                            isDeleting = true
-                            closeThen(onDelete)
-                        },
+                        onClick = { closeThen { answer.give(onDelete) } },
                         style = V2ActionStyle.Secondary,
                         destructive = true,
                     )

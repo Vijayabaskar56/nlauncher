@@ -8,7 +8,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.semantics
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.LauncherProfile
 import com.vijayabaskar.nlauncher.apps.ProfileKind
@@ -111,8 +110,7 @@ private fun ProfileStateRow(profile: LauncherProfile, onToggleLock: () -> Unit) 
                 )
             }
         },
-        // Read as one: the name, then its state. The button stays a node of its own.
-        modifier = Modifier.fillMaxWidth().semantics(mergeDescendants = true) {},
+        modifier = Modifier.fillMaxWidth(),
     )
 }
 

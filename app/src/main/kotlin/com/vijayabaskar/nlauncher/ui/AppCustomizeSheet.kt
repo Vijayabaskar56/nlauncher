@@ -138,6 +138,7 @@ fun AppCustomizeSheet(
 
     // Saved on the tap, so nothing that ends the sheet early can lose it.
     fun finish(result: AppOverride?) {
+        if (sheetState.isClosing) return
         onSave(result)
         sheetState.requestClose()
     }

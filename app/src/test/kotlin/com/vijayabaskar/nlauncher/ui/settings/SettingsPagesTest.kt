@@ -14,8 +14,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasContentDescription
@@ -195,13 +195,14 @@ class SettingsPagesTest {
     }
 
     @Test
-    fun themedIconsForEveryAppWaitsForMonochromeIcons() {
+    fun themedIconsForEveryAppCanBeChosenBeforeMonochromeIcons() {
         val start = LauncherSettings(theme = light)
-        setScreen(start = start.copy(icons = start.icons.copy(themedIcons = false)), section = LauncherSettingsSection.Appearance)
+        val settings = setScreen(start = start.copy(icons = start.icons.copy(themedIcons = false)), section = LauncherSettingsSection.Appearance)
 
-        rule.onNodeWithText("Themed icons for every app").assertIsNotEnabled()
-        tap("Monochrome icons")
-        rule.onNodeWithText("Themed icons for every app").assertIsEnabled()
+        val was = settings.value.icons.forceThemedIcons
+        tap("Themed icons for every app")
+
+        assertEquals(!was, settings.value.icons.forceThemedIcons)
     }
 
     // The colour picker
@@ -272,31 +273,41 @@ class SettingsPagesTest {
     }
 
     @Test
-    fun aProviderWithoutAccessOffersAllowInsteadOfItsSwitch() {
+    fun aProviderWithoutAccessOffersAllowAndCanStillBeTurnedOff() {
         val asked = mutableListOf<RequiredAccess>()
-        val switched = mutableListOf<SearchProviderId>()
+        val switched = mutableListOf<Pair<SearchProviderId, Boolean>>()
         setSection {
             Search(
                 providers = listOf(SearchProviderId.Contacts to ProviderState.NeedsAccess(RequiredAccess.Contacts)),
-                onProviderEnabledChange = { id, _ -> switched += id },
+                onProviderEnabledChange = { id, isOn -> switched += id to isOn },
                 onAllowAccess = { access -> asked += access },
             )
         }
 
-        rule.onNodeWithText("Contacts").performScrollTo().performClick()
-        rule.waitForIdle()
-        assertEquals("the row itself does nothing", emptyList<SearchProviderId>(), switched)
-
-        rule.onNodeWithContentDescription("Allow access to contacts").performClick()
+        rule.onNodeWithContentDescription("Allow access to contacts").performScrollTo().performClick()
         rule.waitForIdle()
         assertEquals(listOf(RequiredAccess.Contacts), asked)
+        assertEquals("Allow is not the switch", emptyList<Any>(), switched)
+
+        rule.onNodeWithText("Contacts").assertIsOn().performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(SearchProviderId.Contacts to false), switched)
     }
 
     @Test
-    fun anOnlineProviderWaitsForOnlineResultsAndSaysSo() {
-        setSection { Search(providers = listOf(SearchProviderId.Currency to ProviderState.NeedsOnline)) }
+    fun anOnlineProviderSaysWhatItWaitsForAndCanStillBeChosen() {
+        val switched = mutableListOf<Pair<SearchProviderId, Boolean>>()
+        setSection {
+            Search(
+                providers = listOf(SearchProviderId.Currency to ProviderState.NeedsOnline),
+                onProviderEnabledChange = { id, isOn -> switched += id to isOn },
+            )
+        }
 
-        rule.onNodeWithText("Turn on online results to use it").performScrollTo().assertIsNotEnabled()
+        rule.onNodeWithText("Turn on online results to use it").performScrollTo().performClick()
+        rule.waitForIdle()
+
+        assertEquals(listOf(SearchProviderId.Currency to false), switched)
     }
 
     @Test
@@ -401,16 +412,17 @@ class SettingsPagesTest {
     }
 
     @Test
-    fun theWeatherWidgetWaitsForOnlineResults() {
-        val online = mutableStateOf(false)
-        setSection { WeatherSettingsSection(home = HomeSettings(tiles = emptyList()), onlineResults = online.value, onHomeChange = {}) }
+    fun theWeatherWidgetSaysItWaitsForOnlineResultsAndCanStillBeChosen() {
+        val home = mutableStateOf(HomeSettings(tiles = emptyList()))
+        setSection {
+            WeatherSettingsSection(home = home.value, onlineResults = false, onHomeChange = { transform -> home.value = transform(home.value) })
+        }
+        val was = home.value.weather.enabled
 
-        rule.onNodeWithText("Weather widget").assertIsNotEnabled()
         rule.onNodeWithText("Turn on online results in Search to use it").assertExists()
+        tap("Weather widget")
 
-        rule.runOnUiThread { online.value = true }
-        rule.waitForIdle()
-        rule.onNodeWithText("Weather widget").assertIsEnabled()
+        assertEquals(!was, home.value.weather.enabled)
     }
 
     // Backup and profiles

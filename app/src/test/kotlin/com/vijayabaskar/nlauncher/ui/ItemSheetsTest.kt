@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -24,7 +25,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
-import com.vijayabaskar.nlauncher.apps.AppSystemFlags
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.icons.IconPack
 import com.vijayabaskar.nlauncher.settings.AppOverride
@@ -75,7 +75,6 @@ class ItemSheetsTest {
         userSerial = 0L,
         label = "Calculator",
     )
-    private val userApp = AppSystemFlags(isSystemApp = false, isUpdatedSystemApp = false)
     private val icons = RowIcons(cached = { _, _ -> null }, lastShown = { null }, load = { _, _ -> null })
 
     /** Everything the sheet told its host, in order. */
@@ -88,14 +87,15 @@ class ItemSheetsTest {
     @Composable
     private fun Panel(
         isFavorite: Boolean = false,
+        isHidden: Boolean = false,
         tags: List<String> = emptyList(),
-        loadSystemFlags: suspend (InstalledApp) -> AppSystemFlags? = { null },
+        app: InstalledApp = calculator,
     ) = ResultActionPanel(
-        result = AppResult(calculator),
+        result = AppResult(app),
         isFavorite = isFavorite,
+        isHidden = isHidden,
         isOnHome = false,
         tags = tags,
-        loadSystemFlags = loadSystemFlags,
         icons = icons,
         iconStyleKey = 0,
         onOpen = { events += "open" },
@@ -103,7 +103,7 @@ class ItemSheetsTest {
         onAddToHome = { events += "add to home" },
         onSaveTags = { _, saved -> events += "tags $saved" },
         onCustomize = { events += "customise" },
-        onHide = { events += "hide" },
+        onSetHidden = { _, hidden -> events += if (hidden) "hide" else "unhide" },
         onAppInfo = { events += "app info" },
         onUninstall = { events += "uninstall" },
         onDismiss = { events += "dismiss" },
@@ -116,50 +116,54 @@ class ItemSheetsTest {
     // The action list.
 
     @Test
-    fun theSheetDrawsBeforeTheSystemAnswers_andUninstallGrowsInWhenItDoes() {
-        val flags = CompletableDeferred<AppSystemFlags?>()
-        rule.setContent { Themed { Panel(loadSystemFlags = { flags.await() }) } }
-        rule.onNodeWithText("Open").assertExists()
+    fun everyActionIsThereFromTheFirstFrame() {
+        // One that joined later would push the others up from under the finger.
+        rule.mainClock.autoAdvance = false
+        rule.setContent { Themed { Panel() } }
+        rule.mainClock.advanceTimeByFrame()
+        rule.onNodeWithText("App info").assertExists()
+        rule.onNodeWithText("Uninstall").assertExists()
+    }
+
+    @Test
+    fun anAppThatCameWithThePhoneOffersOnlyWhatAndroidAllows() {
+        var app by mutableStateOf(calculator.copy(isSystemApp = true))
+        rule.setContent { Themed { key(app) { Panel(app = app) } } }
         rule.onNodeWithText("App info").assertExists()
         rule.onNodeWithText("Uninstall").assertDoesNotExist()
 
-        rule.mainClock.autoAdvance = false
-        val restingTop = topOf("Open")
-        flags.complete(userApp)
-        rule.waitUntilExists("Uninstall")
-        rule.mainClock.advanceTimeBy(48)
-        val midTop = topOf("Open")
-        rule.mainClock.advanceTimeBy(400)
-        val settledTop = topOf("Open")
-        assertEquals("one row taller", heightOf("Uninstall").value, (restingTop - settledTop).value, 1f)
-        assertTrue("part way there, was $midTop", midTop < restingTop && midTop > settledTop)
+        app = app.copy(isUpdatedSystemApp = true)
+        rule.onNodeWithText("Uninstall updates").assertExists()
     }
 
     @Test
-    fun uninstallIsThereAtOnceWithAnimationsOff() {
-        disableAnimations()
-        val flags = CompletableDeferred<AppSystemFlags?>()
-        rule.setContent { Themed { Panel(loadSystemFlags = { flags.await() }) } }
-        rule.waitForIdle()
-        rule.mainClock.autoAdvance = false
-        val restingTop = topOf("Open")
-        flags.complete(userApp)
-        rule.waitUntilExists("Uninstall")
-        rule.mainClock.advanceTimeByFrame()
-        assertEquals(heightOf("Uninstall").value, (restingTop - topOf("Open")).value, 1f)
-    }
-
-    @Test
-    fun aLateAnswerDoesNotFlipTheFavouriteEntry() {
-        val flags = CompletableDeferred<AppSystemFlags?>()
+    fun theFavouriteEntryDoesNotFlipWhileTheSheetIsOpen() {
         var isFavorite by mutableStateOf(false)
-        rule.setContent { Themed { Panel(isFavorite = isFavorite, loadSystemFlags = { flags.await() }) } }
+        rule.setContent { Themed { Panel(isFavorite = isFavorite) } }
         isFavorite = true
         rule.waitForIdle()
-        flags.complete(userApp)
-        rule.waitForIdle()
-        rule.onNodeWithText("Uninstall").assertExists()
         rule.onNodeWithText("Add to favourites").assertExists()
+    }
+
+    @Test
+    fun aHiddenRowOffersToUnhideIt() {
+        rule.setContent { Themed { Panel(isHidden = true) } }
+        rule.onNodeWithText("Hide").assertDoesNotExist()
+        tap("Unhide")
+        rule.waitForIdle()
+        assertEquals(listOf("unhide", "dismiss"), events)
+    }
+
+    @Test
+    fun aSecondActionWhileTheSheetClosesDoesNothing() {
+        rule.setContent { Themed { Panel() } }
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        tap("App info")
+        tap("Hide")
+        tap("Add to favourites")
+        rule.mainClock.advanceTimeBy(1_000)
+        assertEquals(listOf("dismiss", "app info"), events)
     }
 
     @Test

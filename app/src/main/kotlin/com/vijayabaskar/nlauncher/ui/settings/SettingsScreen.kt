@@ -397,7 +397,7 @@ fun SettingsScreen(
                 onBack = ::goUp,
                 modifier = Modifier.fillMaxSize(),
             ) {
-                WidgetsSection(home = settings.home, onHomeChange = ::changeHome, showTitle = false, onMessage = postMessage)
+                WidgetsSection(home = settings.home, onHomeChange = ::changeHome, showTitle = false)
             }
             SettingsPage.Notifications -> SettingsSectionPage(
                 title = stringResource(R.string.settings_section_notifications),

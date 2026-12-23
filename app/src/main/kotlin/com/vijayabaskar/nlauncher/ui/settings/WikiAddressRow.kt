@@ -24,10 +24,10 @@ import com.vijayabaskar.nlauncher.ui.components.V2TextField
 
 /**
  * Which wiki Wikipedia search asks: the user's language's Wikipedia, or a MediaWiki site of their
- * own. Not [enabled] while Wikipedia search cannot run; the row above it says why.
+ * own. It is [waiting] while Wikipedia search cannot run; the row above it says why.
  */
 @Composable
-internal fun WikiAddressRow(url: String, enabled: Boolean, onChange: (String) -> Unit) {
+internal fun WikiAddressRow(url: String, waiting: Boolean, onChange: (String) -> Unit) {
     var isEditing by rememberSaveable { mutableStateOf(false) }
     NavigationRow(
         label = stringResource(R.string.settings_wiki_address),
@@ -35,7 +35,7 @@ internal fun WikiAddressRow(url: String, enabled: Boolean, onChange: (String) ->
         onClick = { isEditing = true },
         // It opens a dialog, not a page.
         showChevron = false,
-        enabled = enabled,
+        waiting = waiting,
         leading = { SettingsRowIcon(SettingRow.WikiAddress) },
     )
     if (isEditing) {

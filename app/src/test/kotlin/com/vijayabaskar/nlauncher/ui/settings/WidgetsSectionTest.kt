@@ -3,6 +3,7 @@ package com.vijayabaskar.nlauncher.ui.settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -42,7 +43,14 @@ class WidgetsSectionTest {
     private val music = builtin(-1, BuiltinWidgetKind.Music, page = 0, y = 2, spanY = 1)
     private val calendar = builtin(-2, BuiltinWidgetKind.Calendar, page = 0, y = 3, spanY = 2)
     private val home = mutableStateOf(HomeSettings(tiles = emptyList(), pageCount = 2, widgets = listOf(music, calendar)))
-    private val messages = mutableListOf<Pair<String, (() -> Unit)?>>()
+    private val messages = SettingsMessages()
+
+    private val clock = PlacedWidget(appWidgetId = 7, provider = "com.a/.Clock", page = 0, x = 0, y = 2, spanX = 2, spanY = 1)
+
+    private fun undo() {
+        rule.runOnUiThread { messages.act() }
+        rule.waitForIdle()
+    }
 
     private fun builtin(id: Int, kind: BuiltinWidgetKind, page: Int, y: Int, spanY: Int) = PlacedWidget(
         appWidgetId = id,
@@ -58,13 +66,14 @@ class WidgetsSectionTest {
         home.value = start
         rule.setContent {
             NLauncherTheme(ThemeSettings(mode = ThemeMode.Light), surface = V2Surface.Page) {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    WidgetsSection(
-                        home = home.value,
-                        onHomeChange = { transform -> home.value = transform(home.value) },
-                        showTitle = false,
-                        onMessage = { text, undo -> messages += text to undo },
-                    )
+                CompositionLocalProvider(LocalSettingsMessages provides messages) {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        WidgetsSection(
+                            home = home.value,
+                            onHomeChange = { transform -> home.value = transform(home.value) },
+                            showTitle = false,
+                        )
+                    }
                 }
             }
         }
@@ -124,25 +133,53 @@ class WidgetsSectionTest {
         rule.onNodeWithContentDescription("Remove Music").performClick()
         rule.waitForIdle()
 
-        val (text, undo) = messages.single()
-        assertEquals("Removed Music", text)
-        rule.runOnUiThread { undo!!() }
-        rule.waitForIdle()
+        assertEquals("Removed Music", messages.current?.text)
+        undo()
 
         assertEquals(setOf(music, calendar), home.value.widgets.toSet())
         assertTrue("the Music row is drawn", rule.onNodeWithText("Music").isDrawn())
     }
 
     @Test
-    fun anAppWidgetIsRemovedWithNoUndoSinceItsIdIsFreed() {
-        val clock = PlacedWidget(appWidgetId = 7, provider = "com.a/.Clock", page = 0, x = 0, y = 1, spanX = 2, spanY = 1)
+    fun aRemovedAppWidgetComesBackWithItsId() {
         setSection(HomeSettings(tiles = emptyList(), pageCount = 1, widgets = listOf(clock)))
 
         rule.onNodeWithContentDescription("Remove Widget no longer available").performClick()
         rule.waitForIdle()
 
-        assertEquals("Removed Widget no longer available" to null, messages.single())
         rule.onNodeWithText("No widgets on the home pages yet").assertExists()
+        undo()
+        assertEquals(listOf(clock), home.value.widgets)
+    }
+
+    @Test
+    fun anUndoWithNoRoomLeftSaysSo() {
+        setSection(HomeSettings(tiles = emptyList(), pageCount = HomeSettings.MAX_PAGES, widgets = listOf(clock)))
+        rule.onNodeWithContentDescription("Remove Widget no longer available").performClick()
+        rule.waitForIdle()
+
+        val full = (0 until HomeSettings.MAX_PAGES).map { page ->
+            clock.copy(appWidgetId = 100 + page, page = page, x = 0, y = 0, spanX = home.value.layout.columns, spanY = home.value.layout.rows)
+        }
+        rule.runOnUiThread { home.value = home.value.copy(widgets = full) }
+        rule.waitForIdle()
+        undo()
+
+        assertEquals(full, home.value.widgets)
+        assertEquals("No room on Home", messages.current?.text)
+    }
+
+    @Test
+    fun aRemovedWidgetsRowKeepsItsNameWhileItCloses() {
+        setSection()
+        rule.mainClock.autoAdvance = false
+
+        rule.onNodeWithContentDescription("Remove Music").performClick()
+        repeat(3) { rule.mainClock.advanceTimeByFrame() }
+
+        // A row on its way out is no stop for a screen reader any more.
+        rule.onNodeWithText("Music", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("Widget no longer available", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test
@@ -153,7 +190,7 @@ class WidgetsSectionTest {
         rule.onNode(hasText("Page 1") and hasClickAction()).performClick()
         rule.waitForIdle()
 
-        assertEquals(emptyList<Any>(), messages)
+        assertEquals(null, messages.current)
         assertTrue("the Music row is drawn", rule.onNodeWithText("Music").isDrawn())
     }
 

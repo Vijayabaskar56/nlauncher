@@ -1,6 +1,5 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
-import android.widget.Toast
 import com.vijayabaskar.nlauncher.ui.home.builtin.addBuiltinWidget
 import com.vijayabaskar.nlauncher.ui.home.builtin.builtinSpanRanges
 import com.vijayabaskar.nlauncher.ui.home.builtin.builtinWidgetGlyph
@@ -31,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -65,18 +65,17 @@ import com.vijayabaskar.nlauncher.widgets.cellsFor
 import kotlin.math.roundToInt
 
 /**
- * The app widgets on the home grid, grouped by page: add, resize, move between pages and remove.
- * Without [onMessage] its messages are toasts.
+ * The widgets on the home grid, grouped by page: add, resize, move between pages and remove.
  */
 @Composable
 internal fun WidgetsSection(
     home: HomeSettings,
     onHomeChange: HomeChange,
     showTitle: Boolean = true,
-    onMessage: PostMessage? = null,
 ) {
-    val context = LocalContext.current
-    val post = onMessage ?: { text, _ -> Toast.makeText(context, text, Toast.LENGTH_SHORT).show() }
+    val messages = LocalSettingsMessages.current
+    val undoLabel = stringResource(R.string.home_undo)
+    val latestHome by rememberUpdatedState(home)
     val host = LocalWidgetHost.current
     val adder = LocalWidgetAdder.current
     var isPickerOpen by rememberSaveable { mutableStateOf(false) }
@@ -84,14 +83,17 @@ internal fun WidgetsSection(
     val resources = LocalResources.current
     // Keyed on the ids, not the spans, so stepping a span reads no labels.
     val widgetIds = home.widgets.map { widget -> widget.appWidgetId }
-    val builtinKinds = home.widgets.filter(PlacedWidget::isBuiltin).associate { widget -> widget.appWidgetId to widget.builtinKind }
-    val labels = remember(host, widgetIds, missingLabel, resources) {
-        widgetIds.associateWith { id ->
-            if (id in builtinKinds) resources.getString(builtinWidgetLabel(builtinKinds[id])) else host?.labelFor(id) ?: missingLabel
+    val shown = remember(host, missingLabel, resources) { HashMap<Int, ShownWidget>() }
+    remember(shown, widgetIds) {
+        // A removed one stays: its row still says what it was while it closes.
+        home.widgets.forEach { widget ->
+            val id = widget.appWidgetId
+            shown[id] = if (widget.isBuiltin) {
+                ShownWidget(resources.getString(builtinWidgetLabel(widget.builtinKind)), providerInfo = null)
+            } else {
+                ShownWidget(host?.labelFor(id) ?: missingLabel, host?.infoFor(id))
+            }
         }
-    }
-    val providerInfos = remember(host, widgetIds) {
-        widgetIds.associateWith { id -> host?.infoFor(id) }
     }
     val pages = home.widgets.groupBy { widget -> widget.page }.toList().sortedBy { (page, _) -> page }
 
@@ -110,7 +112,7 @@ internal fun WidgetsSection(
                 SettingsSectionLabel(title = stringResource(R.string.widgets_page_heading, page + 1), isFirst = true)
                 SettingsRowList(items = widgets, key = PlacedWidget::appWidgetId) { widget ->
                     val id = widget.appWidgetId
-                    val label = labels[id] ?: missingLabel
+                    val label = shown[id]?.label ?: missingLabel
                     val removed = stringResource(R.string.home_removed, label)
                     PlacedWidgetRow(
                         widget = widget,
@@ -118,7 +120,7 @@ internal fun WidgetsSection(
                         pageCount = home.pageCount,
                         maxColumns = home.layout.columns,
                         maxRows = home.layout.rows,
-                        providerInfo = providerInfos[id],
+                        providerInfo = shown[id]?.providerInfo,
                         hasRoomOn = { targetPage -> moveWidgetToPage(home, id, targetPage) != home },
                         onMoveToPage = { targetPage ->
                             onHomeChange { current -> moveWidgetToPage(current, id, targetPage) }
@@ -130,13 +132,18 @@ internal fun WidgetsSection(
                             }
                         },
                         onRemove = {
+                            // An app widget comes back only by its id, so the host keeps that until the Undo is gone.
+                            host?.hold(id)
                             onHomeChange { current -> HomeGrid.removing(current, HomeItemKey.Widget(id)) }
-                            if (widget.isBuiltin) {
-                                post(removed) { onHomeChange { current -> HomeGrid.restoringWidget(current, widget) } }
-                            } else {
-                                // The host forgets an app widget's id with it, so there is nothing left to put back.
-                                host?.deleteWidget(id)
-                                post(removed, null)
+                            messages.show(removed, actionLabel = undoLabel, onExpired = { host?.deleteWidget(id) }) {
+                                // Still listed: the removal is not stored yet, and the restore comes after it.
+                                val isListed = latestHome.widgets.any { placed -> placed.appWidgetId == id }
+                                if (!isListed && HomeGrid.restoringWidget(latestHome, widget) == latestHome) {
+                                    host?.deleteWidget(id)
+                                    messages.show(resources.getString(R.string.action_add_to_home_no_room))
+                                } else {
+                                    onHomeChange { current -> HomeGrid.restoringWidget(current, widget) }
+                                }
                             }
                         },
                     )
@@ -168,10 +175,10 @@ internal fun WidgetsSection(
                         kind = kind,
                         page = page,
                         updateHome = onHomeChange,
-                        onNoRoom = { post(resources.getString(R.string.action_add_to_home_no_room), null) },
+                        onNoRoom = { messages.show(resources.getString(R.string.action_add_to_home_no_room)) },
                         onAlreadyThere = {
                             val name = resources.getString(builtinWidgetLabel(kind))
-                            post(resources.getString(R.string.action_add_to_home_already_named, name), null)
+                            messages.show(resources.getString(R.string.action_add_to_home_already_named, name))
                         },
                     )
                 },
@@ -180,6 +187,9 @@ internal fun WidgetsSection(
         }
     }
 }
+
+/** What a widget's row says and shows; neither can be read again once its id is freed. */
+private class ShownWidget(val label: String, val providerInfo: AppWidgetProviderInfo?)
 
 @Composable
 private fun AddWidgetRow(onClick: () -> Unit) {
@@ -241,7 +251,7 @@ private fun PlacedWidgetRow(
                     WidgetProviderIcon(providerInfo)
                 }
             },
-            modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "$label, $spokenDetail" },
+            modifier = Modifier.semantics { contentDescription = "$label, $spokenDetail" },
             action = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (pageCount > 1) {
@@ -249,8 +259,6 @@ private fun PlacedWidgetRow(
                             label = stringResource(R.string.widgets_move_page),
                             spokenLabel = stringResource(R.string.widgets_move_page_spoken, label),
                             onClick = { isChoosingPage = true },
-                            // Or the row, which is read as one, would take the button in and hide it.
-                            modifier = Modifier.semantics(mergeDescendants = true) {},
                             compact = true,
                             style = V2ActionStyle.Secondary,
                         )

@@ -130,6 +130,9 @@ class V2SheetState {
     /** Current extra downward drag offset in pixels; for layout offsets and tests. */
     val dragPx: Float get() = pull.offsetPx
 
+    /** Whether the exit has started. What acts on the tap itself, not through [closeThen], asks first. */
+    val isClosing: Boolean get() = exit.closing
+
     /** Requests the sheet to play its exit and then call the sheet's dismiss callback. */
     fun requestClose() {
         exit.close()

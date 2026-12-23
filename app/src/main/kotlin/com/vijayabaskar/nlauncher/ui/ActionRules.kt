@@ -42,6 +42,9 @@ enum class ResultAction {
     EditTags,
     Customise,
     Hide,
+
+    /** Hidden, and listed because hidden items are being shown. */
+    Unhide,
     AppInfo,
     Uninstall,
 
@@ -56,11 +59,13 @@ enum class ResultAction {
  * ([isOnHome]). A shortcut, a setting and a found row (a contact, an event, a file) can be opened,
  * starred, tagged and hidden; a shortcut also shows its app's details when it has an app in the
  * list ([hasOwnerApp]). A web search, a typed address and a quick action can only be opened, and
- * an answer only copied. The uninstall entry follows [uninstallAction].
+ * an answer only copied. A row that is hidden already ([isHidden]) can be unhidden instead. The
+ * uninstall entry follows [uninstallAction].
  */
 fun resultActions(
     kind: ActionTargetKind,
     isFavorite: Boolean = false,
+    isHidden: Boolean = false,
     isOnHome: Boolean = false,
     hasOwnerApp: Boolean = false,
     isSystemApp: Boolean = false,
@@ -68,15 +73,15 @@ fun resultActions(
 ): List<ResultAction> = when (kind) {
     ActionTargetKind.Web, ActionTargetKind.QuickAction -> listOf(ResultAction.Open)
     ActionTargetKind.Answer -> listOf(ResultAction.Copy)
-    ActionTargetKind.Setting, ActionTargetKind.Found -> listOf(ResultAction.Open) + markActions(isFavorite)
-    ActionTargetKind.Shortcut -> listOf(ResultAction.Open) + markActions(isFavorite) + listOfNotNull(ResultAction.AppInfo.takeIf { hasOwnerApp })
+    ActionTargetKind.Setting, ActionTargetKind.Found -> listOf(ResultAction.Open) + markActions(isFavorite, isHidden)
+    ActionTargetKind.Shortcut -> listOf(ResultAction.Open) + markActions(isFavorite, isHidden) + listOfNotNull(ResultAction.AppInfo.takeIf { hasOwnerApp })
     ActionTargetKind.App -> listOfNotNull(
         ResultAction.Open,
         if (isOnHome) null else ResultAction.AddToHome,
         if (isFavorite) ResultAction.RemoveFromFavourites else ResultAction.AddToFavourites,
         ResultAction.EditTags,
         ResultAction.Customise,
-        ResultAction.Hide,
+        hideAction(isHidden),
         ResultAction.AppInfo,
         uninstallAction(isSystemApp, isUpdatedSystemApp),
     )
@@ -89,10 +94,10 @@ val ContactQuickActions = listOf(ResultAction.Call, ResultAction.Message, Result
  * What a contact's long press offers: Open, each of [ContactQuickActions] the contact has a number
  * or address for, then star, tag and hide like any found row.
  */
-fun contactActions(contact: ContactItem, isFavorite: Boolean = false): List<ResultAction> =
+fun contactActions(contact: ContactItem, isFavorite: Boolean = false, isHidden: Boolean = false): List<ResultAction> =
     listOf(ResultAction.Open) +
         ContactQuickActions.filter { action -> contactQuickAction(contact, action) != null } +
-        markActions(isFavorite)
+        markActions(isFavorite, isHidden)
 
 /**
  * The buttons on a contact's row: Call and Message for a contact with a number, else Email for one
@@ -115,11 +120,13 @@ fun contactQuickAction(contact: ContactItem, action: ResultAction): QuickAction?
     else -> null
 }
 
-private fun markActions(isFavorite: Boolean): List<ResultAction> = listOf(
+private fun markActions(isFavorite: Boolean, isHidden: Boolean): List<ResultAction> = listOf(
     if (isFavorite) ResultAction.RemoveFromFavourites else ResultAction.AddToFavourites,
     ResultAction.EditTags,
-    ResultAction.Hide,
+    hideAction(isHidden),
 )
+
+private fun hideAction(isHidden: Boolean): ResultAction = if (isHidden) ResultAction.Unhide else ResultAction.Hide
 
 /** What asking for an app to be placed on Home did, for the action panel to report. */
 enum class AddToHomeOutcome { Added, AlreadyThere, NoRoom }

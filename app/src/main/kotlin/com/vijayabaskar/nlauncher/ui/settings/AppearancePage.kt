@@ -125,7 +125,7 @@ internal fun SettingsAppearancePage(
                 checked = icons.forceThemedIcons,
                 onCheckedChange = { checked -> onIconsChange { current -> current.copy(forceThemedIcons = checked) } },
                 leading = { SettingsRowIcon(SettingRow.ForceThemedIcons) },
-                enabled = icons.themedIcons,
+                waiting = !icons.themedIcons,
             )
         }
 

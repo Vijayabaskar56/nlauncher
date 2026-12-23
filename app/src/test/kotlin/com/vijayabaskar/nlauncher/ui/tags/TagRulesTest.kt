@@ -194,9 +194,9 @@ class TagRulesTest {
             resultTags = mapOf(app to listOf("Work"), contact to listOf("Work"), file to listOf("Work", "Home")),
         )
 
-        val restored = settings.withoutItemInTag("Work", contact).withItemTaggedAfter("Work", contact, after = app)
-        val restoredFirst = settings.withoutItemInTag("Work", app).withItemTaggedAfter("Work", app, after = null)
-        val stillTagged = settings.withoutItemInTag("Work", file).withItemTaggedAfter("Work", file, after = null)
+        val restored = settings.withoutItemInTag("Work", contact).withItemTaggedAfter(TagEntry("Work"), contact, after = app, saved = null)
+        val restoredFirst = settings.withoutItemInTag("Work", app).withItemTaggedAfter(TagEntry("Work"), app, after = null, saved = null)
+        val stillTagged = settings.withoutItemInTag("Work", file).withItemTaggedAfter(TagEntry("Work"), file, after = null, saved = null)
 
         assertEquals(listOf(app, contact, file), restored.taggedKeys("Work"))
         assertEquals(listOf(app, contact, file), restoredFirst.taggedKeys("Work"))
@@ -208,7 +208,29 @@ class TagRulesTest {
     fun anItemPutBackGoesLastWhenTheOneAboveItLeftToo() {
         val settings = LauncherSettings(tagList = listOf(TagEntry("Work")), resultTags = mapOf(file to listOf("Work")))
 
-        assertEquals(listOf(file, contact), settings.withItemTaggedAfter("Work", contact, after = app).taggedKeys("Work"))
+        assertEquals(listOf(file, contact), settings.withItemTaggedAfter(TagEntry("Work"), contact, after = app, saved = null).taggedKeys("Work"))
+    }
+
+    @Test
+    fun anItemPutBackHasItsSavedNameAgain() {
+        // Storing drops what no mark names, so an Undo finds the name gone.
+        val saved = SavedResult(title = "Ada")
+        val stored = LauncherSettings(tagList = listOf(TagEntry("Work")))
+
+        assertEquals(mapOf(contact to saved), stored.withItemTaggedAfter(TagEntry("Work"), contact, after = null, saved = saved).savedResults)
+        assertEquals(mapOf(contact to saved), stored.withFavoritePlacedAfter(contact, after = null, saved = saved).savedResults)
+        assertEquals("the one above it left too", mapOf(contact to saved), stored.withFavoritePlacedAfter(contact, after = app, saved = saved).savedResults)
+    }
+
+    @Test
+    fun aTagThatLeftWithItsLastItemComesBackPinnedAsItWas() {
+        val settings = LauncherSettings(resultTags = mapOf(app to listOf("Work")))
+        val tag = settings.effectiveTags().single()
+
+        val restored = settings.withoutItemInTag("Work", app).withItemTaggedAfter(tag, app, after = null, saved = null)
+
+        assertEquals(listOf(TagEntry("Work", pinned = true)), restored.effectiveTags())
+        assertEquals(listOf(app), restored.taggedKeys("Work"))
     }
 
     @Test

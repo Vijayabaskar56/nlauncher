@@ -15,7 +15,7 @@ import androidx.compose.ui.res.stringResource
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.ui.components.V2HapticType
 import com.vijayabaskar.nlauncher.ui.components.V2MessagePill
-import com.vijayabaskar.nlauncher.ui.components.V2MessageWindowMs
+import com.vijayabaskar.nlauncher.ui.components.v2MessageWindowMs
 import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
 import kotlinx.coroutines.delay
 
@@ -90,11 +90,12 @@ internal fun SearchNoticePill(notices: SearchNotices, modifier: Modifier = Modif
     // Told a frame late, so a pill composed for this notice has a hidden state to rise from.
     var shown by remember { mutableStateOf<SearchNotice?>(null) }
     val notice = notices.current
+    val windowMs = v2MessageWindowMs(hasAction = notice?.undo != null)
     LaunchedEffect(notice) {
         shown = notice
         if (notice == null) return@LaunchedEffect
         haptics.performV2Haptic(notice.haptic)
-        delay(V2MessageWindowMs)
+        delay(windowMs)
         notices.expire(notice)
     }
     DisposableEffect(notices) { onDispose { notices.clear() } }

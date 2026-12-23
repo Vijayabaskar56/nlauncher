@@ -201,7 +201,7 @@ internal fun SearchSection(
                 ProviderRow(id = id, state = state, onEnabledChange = onProviderEnabledChange, onAllowAccess = onAllowAccess)
                 if (id == SearchProviderId.Wikipedia) {
                     SettingsDivider()
-                    WikiAddressRow(url = wikipediaUrl, enabled = state == ProviderState.Ready, onChange = onWikipediaUrlChange)
+                    WikiAddressRow(url = wikipediaUrl, waiting = state != ProviderState.Ready, onChange = onWikipediaUrlChange)
                 }
             }
         }
@@ -377,9 +377,8 @@ private fun allAppsLayoutLabel(layout: AllAppsLayout): String = stringResource(
 )
 
 /**
- * One provider's switch. Its second line says what it searches, or what it still needs: access,
- * with an Allow button in the switch's place, or the online-results switch above, which it waits
- * for disabled.
+ * One provider's switch. Its second line says what it searches, or what it still needs: access, with
+ * an Allow button before the switch, or the online-results switch above.
  */
 @Composable
 private fun ProviderRow(
@@ -393,33 +392,29 @@ private fun ProviderRow(
         ProviderState.NeedsOnline -> stringResource(R.string.settings_provider_needs_online)
         ProviderState.Ready, ProviderState.Off -> stringResource(providerDescription(id))
     }
-    val label = stringResource(providerLabel(id))
-    if (state is ProviderState.NeedsAccess) {
-        V2SettingsRow(
-            title = label,
-            subtitle = description,
-            trailing = V2SettingsTrailing.None,
-            leading = { SettingsRowIcon(providerRow(id)) },
-            action = {
+    V2SettingsRow(
+        title = stringResource(providerLabel(id)),
+        subtitle = description,
+        trailing = V2SettingsTrailing.Switch,
+        checked = state != ProviderState.Off,
+        onCheckedChange = { enabled -> onEnabledChange(id, enabled) },
+        waiting = state == ProviderState.NeedsOnline,
+        leading = { SettingsRowIcon(providerRow(id)) },
+        actionLeads = true,
+        action = if (state is ProviderState.NeedsAccess) {
+            {
                 NamedActionButton(
                     label = stringResource(R.string.access_allow),
                     spokenLabel = stringResource(accessTitle(state.access)),
                     onClick = { onAllowAccess(state.access) },
                     compact = true,
                 )
-            },
-            modifier = Modifier.fillMaxWidth(),
-        )
-    } else {
-        SwitchRow(
-            label = label,
-            description = description,
-            checked = state != ProviderState.Off,
-            onCheckedChange = { enabled -> onEnabledChange(id, enabled) },
-            enabled = state != ProviderState.NeedsOnline,
-            leading = { SettingsRowIcon(providerRow(id)) },
-        )
-    }
+            }
+        } else {
+            null
+        },
+        modifier = Modifier.fillMaxWidth(),
+    )
 }
 
 private fun providerRow(id: SearchProviderId): SettingRow = when (id) {

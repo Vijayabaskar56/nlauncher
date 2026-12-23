@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -44,6 +45,15 @@ import com.vijayabaskar.nlauncher.theme.glass
 /** How long a caller keeps a message up before it clears it, long enough to reach an Undo. */
 const val V2MessageWindowMs = 4_000L
 
+/** [V2MessageWindowMs], or longer when the user has asked Android for more time to read and to act. */
+@Composable
+fun v2MessageWindowMs(hasAction: Boolean): Long =
+    LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(
+        originalTimeoutMillis = V2MessageWindowMs,
+        containsText = true,
+        containsControls = hasAction,
+    ) ?: V2MessageWindowMs
+
 /**
  * The one way to tell the user something inside the app: "Removed Chrome" with [actionLabel]
  * "Undo", "Added to Home" with [success], or what went wrong and what to do. Opaque, so it reads
@@ -51,7 +61,7 @@ const val V2MessageWindowMs = 4_000L
  *
  * It shows while [message] is set and leaves when that goes null, still showing the last message,
  * so the text does not vanish before the pill. The caller places it (margins go in [modifier]),
- * clears [message] after [V2MessageWindowMs], and plays the haptic: only it knows whether a
+ * clears [message] after [v2MessageWindowMs], and plays the haptic: only it knows whether a
  * finger asked for this.
  *
  * [success] is for a result that is off screen; the check draws itself once as the pill arrives.

@@ -37,7 +37,6 @@ import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.AsyncIcon
 import com.vijayabaskar.nlauncher.ui.SettingRow
-import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2BottomSheet
 import com.vijayabaskar.nlauncher.ui.components.V2ChoiceRow
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
@@ -140,8 +139,10 @@ internal fun GesturesSection(
                     trailing = V2SettingsTrailing.None,
                     leading = { SettingsRowIcon(SettingRow.LockScreenAccess) },
                     action = {
-                        V2ActionButton(
-                            label = stringResource(R.string.access_allow),
+                        val allow = stringResource(R.string.access_allow)
+                        NamedActionButton(
+                            label = allow,
+                            spokenLabel = "$allow, ${stringResource(R.string.settings_lock_screen_access)}",
                             onClick = { openLockScreenAccessSettings(context) },
                             compact = true,
                         )

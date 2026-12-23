@@ -156,14 +156,13 @@ class ShortcutRepository(context: Context) {
         readRequests.tryEmit(Unit)
     }
 
-    fun launch(shortcut: AppShortcut) {
+    fun launch(shortcut: AppShortcut): Boolean =
         attemptSystemCall(onFailure = { failure ->
             // A stale shortcut, a locked profile, a lost Home role or a binder failure all land here.
             Log.w(TAG, "Cannot open shortcut ${shortcut.id} now", failure)
         }) {
             launcherApps.startShortcut(shortcut.packageName, shortcut.shortcutId, null, null, shortcut.user)
         }
-    }
 
     /** The shortcut's own icon at [sizePx] square, or null when it has none or it cannot be read. */
     suspend fun loadIcon(shortcut: AppShortcut, sizePx: Int): ImageBitmap? {

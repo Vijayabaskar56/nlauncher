@@ -140,8 +140,8 @@ internal fun RowLabel(label: String, description: String?, modifier: Modifier = 
 }
 
 /**
- * A row that opens something: another page, or a dialog. While [enabled] is false, [description]
- * stays readable to say why.
+ * A row that opens something: another page, or a dialog. While [enabled] is false, or it is
+ * [waiting] for another setting and still works, [description] stays readable to say why.
  */
 @Composable
 internal fun NavigationRow(
@@ -154,6 +154,7 @@ internal fun NavigationRow(
     labelColor: Color? = null,
     needsAttention: Boolean = false,
     enabled: Boolean = true,
+    waiting: Boolean = false,
 ) {
     V2SettingsRow(
         title = label,
@@ -165,10 +166,14 @@ internal fun NavigationRow(
         titleColor = labelColor,
         attention = needsAttention,
         enabled = enabled,
+        waiting = waiting,
     )
 }
 
-/** While [enabled] is false, [description] stays readable to say why. */
+/**
+ * While [enabled] is false, or it is [waiting] for another setting and still works, [description]
+ * stays readable to say why.
+ */
 @Composable
 internal fun SwitchRow(
     label: String,
@@ -178,6 +183,7 @@ internal fun SwitchRow(
     description: String? = null,
     leading: (@Composable () -> Unit)? = null,
     enabled: Boolean = true,
+    waiting: Boolean = false,
 ) {
     V2SettingsRow(
         title = label,
@@ -187,11 +193,15 @@ internal fun SwitchRow(
         onCheckedChange = onCheckedChange,
         leading = leading,
         enabled = enabled,
+        waiting = waiting,
         modifier = modifier.fillMaxWidth(),
     )
 }
 
-/** A setting with a few named values, shown as one v2 segmented control under its label. */
+/**
+ * A setting with a few named values, shown as one v2 segmented control under its label. [waiting]
+ * dims it while another setting must go on first; it can still be chosen.
+ */
 @Composable
 internal fun <T> ChoiceRow(
     label: String,
@@ -201,11 +211,11 @@ internal fun <T> ChoiceRow(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     leading: (@Composable () -> Unit)? = null,
-    enabled: Boolean = true,
+    waiting: Boolean = false,
 ) {
     val labels = options.map { option -> optionLabel(option) }
     val selectedIndex = options.indexOf(selected).coerceAtLeast(0)
-    val enabledFraction = rememberV2StateFraction(enabled)
+    val readyFraction = rememberV2StateFraction(!waiting)
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -214,7 +224,7 @@ internal fun <T> ChoiceRow(
     ) {
         Row(
             modifier = Modifier.graphicsLayer {
-                alpha = V2Spacing.disabledAlpha + (1f - V2Spacing.disabledAlpha) * enabledFraction.value
+                alpha = V2Spacing.disabledAlpha + (1f - V2Spacing.disabledAlpha) * readyFraction.value
             },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageRowGap),
@@ -232,7 +242,7 @@ internal fun <T> ChoiceRow(
             options = labels,
             selectedIndex = selectedIndex,
             onSelect = { index -> onSelect(options[index]) },
-            enabled = enabled,
+            waiting = waiting,
             onCard = true,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -334,6 +344,38 @@ internal class SettingsDialogScope(private val state: V2DialogState) {
     fun closeThen(action: () -> Unit) = state.closeThen(action)
 }
 
+/**
+ * Tells a dialog that was answered from one that was dismissed, for a caller whose dismissal drops
+ * what the answer needs. Pass [leave] as the dialog's `onDismissRequest` and give the answer inside
+ * `closeThen`.
+ */
+@Stable
+internal class DialogAnswer {
+    internal var hasLeft by mutableStateOf(false)
+        private set
+    internal var isGiven = false
+        private set
+
+    fun leave() {
+        hasLeft = true
+    }
+
+    fun give(answer: () -> Unit) {
+        isGiven = true
+        answer()
+    }
+}
+
+/** A [DialogAnswer] that runs [onDismiss] when its dialog has left without one. */
+@Composable
+internal fun rememberDialogAnswer(onDismiss: () -> Unit): DialogAnswer {
+    val answer = remember { DialogAnswer() }
+    // A dialog reports that it has left just before it runs its answer, in one call. An effect cannot
+    // run before that call ends, so by now it is known whether an answer came.
+    LaunchedEffect(answer.hasLeft) { if (answer.hasLeft && !answer.isGiven) onDismiss() }
+    return answer
+}
+
 /** "Cancel", which leaves a dialog as Back does. */
 @Composable
 internal fun SettingsDialogScope.CancelButton() {
@@ -398,24 +440,15 @@ internal fun ConfirmDialog(
     onDismiss: () -> Unit,
     destructive: Boolean = false,
 ) {
-    var isConfirmed by remember { mutableStateOf(false) }
-    var hasLeft by remember { mutableStateOf(false) }
-    // The dialog reports that it has left just before it runs the confirm, in one call. An effect
-    // cannot run before that call ends, so it knows whether a confirm came: some callers drop what is
-    // being confirmed when they are dismissed.
-    LaunchedEffect(hasLeft) { if (hasLeft && !isConfirmed) onDismiss() }
+    // Some callers drop what is being confirmed when they are dismissed.
+    val answer = rememberDialogAnswer(onDismiss)
     SettingsDialog(
-        onDismissRequest = { hasLeft = true },
+        onDismissRequest = answer::leave,
         title = title,
         confirmButton = {
             V2ActionButton(
                 label = confirmLabel,
-                onClick = {
-                    closeThen {
-                        isConfirmed = true
-                        onConfirm()
-                    }
-                },
+                onClick = { closeThen { answer.give(onConfirm) } },
                 destructive = destructive,
             )
         },

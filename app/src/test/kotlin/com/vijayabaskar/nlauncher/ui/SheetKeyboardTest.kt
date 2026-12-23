@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
@@ -120,8 +121,21 @@ class SheetKeyboardTest {
         searchField().assertIsNotFocused()
     }
 
+    @Test
+    fun theFieldTakesTheFocusBackEvenWhenSearchOpensWithoutTheKeyboard() {
+        showSearchWithPanel(SheetKeyboard { true }, opensKeyboard = false)
+        searchField().assertIsNotFocused()
+        searchField().performClick()
+        searchField().assertIsFocused()
+        longPressCalculator()
+        searchField().assertIsNotFocused()
+        rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        rule.waitForIdle()
+        searchField().assertIsFocused()
+    }
+
     /** Search and the sheet wired as the activity wires them. */
-    private fun showSearchWithPanel(sheetKeyboard: SheetKeyboard) {
+    private fun showSearchWithPanel(sheetKeyboard: SheetKeyboard, opensKeyboard: Boolean = true) {
         var target by mutableStateOf<LauncherResult?>(null)
         rule.setContent {
             NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark), surface = V2Surface.Launcher) {
@@ -138,15 +152,16 @@ class SheetKeyboardTest {
                         target = result
                     },
                     onClose = {},
-                    focusReady = !sheetKeyboard.holdsBack(isSheetOpen = target != null),
+                    opensKeyboard = opensKeyboard,
+                    keyboardHeld = sheetKeyboard.holdsBack(isSheetOpen = target != null),
                 )
                 target?.let { result ->
                     ResultActionPanel(
                         result = result,
                         isFavorite = false,
+                        isHidden = false,
                         isOnHome = false,
                         tags = emptyList(),
-                        loadSystemFlags = { null },
                         icons = icons,
                         iconStyleKey = 0,
                         onOpen = {},
@@ -154,7 +169,7 @@ class SheetKeyboardTest {
                         onAddToHome = {},
                         onSaveTags = { _, _ -> },
                         onCustomize = {},
-                        onHide = {},
+                        onSetHidden = { _, _ -> },
                         onAppInfo = {},
                         onUninstall = {},
                         onDismiss = { target = null },

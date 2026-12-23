@@ -51,7 +51,6 @@ class SettingsRowListTest {
 
     /** Whether the store answers a move at once, as the tests that are not about it want. */
     private var answersAtOnce = true
-    private var isEnabled = true
 
     private val resolver = RuntimeEnvironment.getApplication().contentResolver
     private var previousScale = 1f
@@ -79,7 +78,6 @@ class SettingsRowListTest {
                         items = stored.value,
                         key = { it },
                         emptyText = "Nothing here",
-                        enabled = isEnabled,
                         footer = { V2SettingsRow(title = "Footer") },
                         onMove = { item, move ->
                             assertEquals(item, move.key)
@@ -361,22 +359,6 @@ class SettingsRowListTest {
         settle()
         assertEquals(target, y("C"), 0.6f)
         assertEquals(home, y("B"), 0.6f)
-    }
-
-    @Test
-    fun aListThatIsOffCannotBeArranged() {
-        isEnabled = false
-        setList("A", "B")
-        val home = y("A")
-        lift("A")
-        moveBy(ROW)
-        assertEquals(home, y("A"), 0.1f)
-        release()
-        settle()
-
-        assertEquals(emptyList<ListMove>(), moves)
-        val actions = rule.onNodeWithTag("row A").fetchSemanticsNode().config.getOrNull(SemanticsActions.CustomActions).orEmpty()
-        assertEquals(emptyList<String>(), actions.map { it.label })
     }
 
     @Test

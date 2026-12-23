@@ -112,10 +112,12 @@ fun LauncherSettings.withoutItemInTag(tag: String, key: String): LauncherSetting
 
 /**
  * [key] tagged [tag] again after [withoutItemInTag], back under [after], or first when that is null.
- * An item with another tag never lost its place.
+ * An item with another tag never lost its place. [saved] is what was stored for the item, which goes
+ * with its last mark; [tag] is the entry as it was, since one only on items goes with its last item.
  */
-fun LauncherSettings.withItemTaggedAfter(tag: String, key: String, after: String?): LauncherSettings {
-    val tagged = withItemsTagged(tag, mapOf(key to null))
+fun LauncherSettings.withItemTaggedAfter(tag: TagEntry, key: String, after: String?, saved: SavedResult?): LauncherSettings {
+    val listed = if (spellingOf(tag.name) == null) copy(tagList = tagList + tag) else this
+    val tagged = listed.withItemsTagged(tag.name, mapOf(key to saved))
     if (key in resultTags || (after != null && after !in resultTags)) return tagged
     val order = resultTags.keys.toList().withPlacedAfter(key, after)
     return tagged.copy(resultTags = order.associateWith(tagged.resultTags::getValue))
@@ -148,10 +150,11 @@ fun LauncherSettings.withFavorite(key: String, isFavorite: Boolean, saved: Saved
 /**
  * [key] right after [after] in the favourites, or first when that is null: a dragged row, or a
  * removed one put back. With [after] gone, a favourite keeps its place and a removed one goes last.
+ * A removed one needs its [saved] back too: what is stored for an item goes with its last mark.
  */
-fun LauncherSettings.withFavoritePlacedAfter(key: String, after: String?): LauncherSettings {
-    if (after != null && after !in favoriteResults) return withFavorite(key, isFavorite = true, saved = null)
-    return copy(favoriteResults = (favoriteResults - key).withPlacedAfter(key, after))
+fun LauncherSettings.withFavoritePlacedAfter(key: String, after: String?, saved: SavedResult? = null): LauncherSettings {
+    if (after != null && after !in favoriteResults) return withFavorite(key, isFavorite = true, saved = saved)
+    return copy(favoriteResults = (favoriteResults - key).withPlacedAfter(key, after), savedResults = savedResults.with(key, saved))
 }
 
 /** An app is hidden by its id, which Home reads too; every other kind by its key. */

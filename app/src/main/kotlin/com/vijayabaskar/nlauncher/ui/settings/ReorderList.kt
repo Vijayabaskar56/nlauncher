@@ -91,8 +91,7 @@ private data object EmptyRow
  * [ListRowScope.rowModifier] on the row itself.
  *
  * [emptyText] shows while there are no items. [footer] is a last row that stays put, such as "Add
- * engine". While [enabled] is false the order cannot be changed. [isCard] false leaves the ground
- * out, for items that are whole cards themselves.
+ * engine". [isCard] false leaves the ground out, for items that are whole cards themselves.
  */
 @Composable
 internal fun <T : Any> SettingsRowList(
@@ -101,7 +100,6 @@ internal fun <T : Any> SettingsRowList(
     modifier: Modifier = Modifier,
     onMove: ((item: T, move: ListMove) -> Unit)? = null,
     emptyText: String? = null,
-    enabled: Boolean = true,
     isCard: Boolean = true,
     footer: (@Composable () -> Unit)? = null,
     row: @Composable ListRowScope.(T) -> Unit,
@@ -157,7 +155,6 @@ internal fun <T : Any> SettingsRowList(
                                 state = state,
                                 row = listRow,
                                 isReorderable = onMove != null,
-                                isEnabled = enabled,
                                 onMoved = { move -> latestStore(item, move) },
                             )
                             rowScope.row(item)
@@ -200,7 +197,6 @@ internal class ListRowScope(
     private val state: RowListState,
     private val row: ListRow,
     private val isReorderable: Boolean,
-    private val isEnabled: Boolean,
     private val onMoved: (ListMove?) -> Unit,
 ) {
     /** The screen reader's moves. They go on the row's own node, which holds its switch or click. */
@@ -213,7 +209,7 @@ internal class ListRowScope(
         }
 
     private fun moveAction(label: String, by: Int): CustomAccessibilityAction? {
-        if (!isEnabled || !state.canMove(row, by)) return null
+        if (!state.canMove(row, by)) return null
         return CustomAccessibilityAction(label) {
             onMoved(state.move(row, by))
             true
@@ -229,7 +225,7 @@ internal class ListRowScope(
                 .rowEndControl()
                 .size(V2Spacing.touchTarget)
                 .testTag(REORDER_HANDLE_TAG)
-                .then(if (isEnabled) Modifier.dragsRow(state, row, onMoved) else Modifier),
+                .dragsRow(state, row, onMoved),
             contentAlignment = Alignment.Center,
         ) {
             V2Icon(V2Glyphs.DragHandle, V2Spacing.leadingGlyph, LauncherTheme.colors.text2)

@@ -21,6 +21,8 @@ plainly, briefly and by one shared rule. Nothing moves to decorate.
 - Every target is at least 48 dp, even when the visible pill is 36.
 - Disabled: `enabled = false` on the component. Glyph, title and control go to `V2Spacing.disabledAlpha` 0.38.
   A line that explains why stays at full `text2`.
+- Waiting: `waiting = true` looks the same but still works, for a choice that counts once another setting is on
+  or access is given. Disable only what cannot be chosen at all.
 
 ### Haptics
 

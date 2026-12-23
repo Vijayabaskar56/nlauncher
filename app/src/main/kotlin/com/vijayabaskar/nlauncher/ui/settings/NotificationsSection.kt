@@ -63,7 +63,7 @@ internal fun NotificationsSection(home: HomeSettings, onHomeChange: HomeChange, 
             description = if (hasAccess) stringResource(R.string.settings_home_badges_description) else needsAccess,
             checked = home.showBadges,
             onCheckedChange = { isOn -> onHomeChange { current -> current.copy(showBadges = isOn) } },
-            enabled = hasAccess,
+            waiting = !hasAccess,
             leading = { SettingsRowIcon(SettingRow.Badges) },
         )
         SettingsDivider()
@@ -72,7 +72,7 @@ internal fun NotificationsSection(home: HomeSettings, onHomeChange: HomeChange, 
             description = if (hasAccess) stringResource(R.string.settings_home_media_description) else needsAccess,
             checked = home.showMedia,
             onCheckedChange = { isOn -> onHomeChange { current -> current.copy(showMedia = isOn) } },
-            enabled = hasAccess,
+            waiting = !hasAccess,
             leading = { SettingsRowIcon(SettingRow.MediaCard) },
         )
     }

@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.core.view.WindowCompat
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.LauncherSettings
+import com.vijayabaskar.nlauncher.settings.SavedResult
 import com.vijayabaskar.nlauncher.settings.TagEntry
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
@@ -406,8 +407,12 @@ private fun TagPageContent(
                     onMessage = onMessage,
                     onRemove = {
                         val after = items.keyBefore(key)
-                        onEdit { current -> current.withoutItemInTag(tag.name, key) }
-                        return@RemoveItemButton { onEdit { current -> current.withItemTaggedAfter(tag.name, key, after) } }
+                        var saved: SavedResult? = null
+                        onEdit { current ->
+                            saved = current.savedResults[key]
+                            current.withoutItemInTag(tag.name, key)
+                        }
+                        return@RemoveItemButton { onEdit { current -> current.withItemTaggedAfter(tag, key, after, saved) } }
                     },
                     modifier = Modifier.rowEndControl(),
                 )
@@ -502,8 +507,12 @@ private fun FavouritesPage(
                         onMessage = onMessage,
                         onRemove = {
                             val after = favorites.keyBefore(key)
-                            onEdit { current -> current.withFavorite(key, isFavorite = false, saved = null) }
-                            return@RemoveItemButton { onEdit { current -> current.withFavoritePlacedAfter(key, after) } }
+                            var saved: SavedResult? = null
+                            onEdit { current ->
+                                saved = current.savedResults[key]
+                                current.withFavorite(key, isFavorite = false, saved = null)
+                            }
+                            return@RemoveItemButton { onEdit { current -> current.withFavoritePlacedAfter(key, after, saved) } }
                         },
                     )
                     Handle()

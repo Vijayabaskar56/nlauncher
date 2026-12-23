@@ -47,7 +47,7 @@ internal fun WeatherSettingsSection(home: HomeSettings, onlineResults: Boolean, 
             ),
             checked = weather.enabled,
             onCheckedChange = { isOn -> change { current -> current.copy(enabled = isOn) } },
-            enabled = onlineResults,
+            waiting = !onlineResults,
             leading = { SettingsRowIcon(SettingRow.Weather) },
         )
         SettingsDivider()
@@ -60,7 +60,7 @@ internal fun WeatherSettingsSection(home: HomeSettings, onlineResults: Boolean, 
                 if (mode == WeatherLocationMode.Manual && weather.place == null) choosingCity = true
                 change { current -> current.copy(locationMode = mode) }
             },
-            enabled = onlineResults,
+            waiting = !onlineResults,
             leading = { SettingsRowIcon(SettingRow.WeatherLocation) },
         )
         DependentRows(visible = weather.locationMode == WeatherLocationMode.Manual) {
@@ -71,7 +71,7 @@ internal fun WeatherSettingsSection(home: HomeSettings, onlineResults: Boolean, 
                 onClick = { choosingCity = true },
                 // It opens a dialog, not a page.
                 showChevron = false,
-                enabled = onlineResults,
+                waiting = !onlineResults,
                 leading = { SettingsRowIcon(SettingRow.WeatherCity) },
             )
         }
@@ -82,7 +82,7 @@ internal fun WeatherSettingsSection(home: HomeSettings, onlineResults: Boolean, 
             selected = weather.units,
             optionLabel = { choice -> unitLabel(choice, temperatureUnitFor(locale)) },
             onSelect = { choice -> change { current -> current.copy(units = choice) } },
-            enabled = onlineResults,
+            waiting = !onlineResults,
             leading = { SettingsRowIcon(SettingRow.WeatherUnits) },
         )
     }
