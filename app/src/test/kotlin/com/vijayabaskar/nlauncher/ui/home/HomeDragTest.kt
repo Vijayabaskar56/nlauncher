@@ -883,6 +883,7 @@ class HomeDragTest {
         release()
         step(2000)
         assertEquals("nothing on the coming page was offered", before, home)
+        assertEquals("put back, not refused", 0, count(HapticFeedbackType.Reject))
         assertEquals(0, changes)
         assertEquals(null, replica())
         assertOnPage(1, of = 2)
@@ -1321,6 +1322,16 @@ class HomeDragTest {
         assertTrue("closed by the tap outside", !cardShown())
         assertEquals("Work", home.tiles.orEmpty().firstNotNullOf { placed -> placed.folder }.title)
         assertEquals("written once", 1, changes)
+
+        tap(boundsOf("Work").center)
+        step(600)
+        rule.onNodeWithText("Work").performClick()
+        step(600)
+        rule.onNodeWithContentDescription("Rename folder").performTextReplacement("")
+        frame()
+        tap(Offset(200f, 60f))
+        step(1000)
+        assertEquals("an emptied field on the way out clears nothing", "Work", home.tiles.orEmpty().firstNotNullOf { it.folder }.title)
     }
 
     @Test
@@ -1340,6 +1351,17 @@ class HomeDragTest {
         rule.onNodeWithTag("home_resize_outline").performKeyInput { pressKey(Key.DirectionLeft) }
         step(600)
         assertEquals("the arrow keys step it too", 2 to 1, widget().spanX to widget().spanY)
+        storeIsSlow = true
+        rule.onNodeWithTag("home_resize_outline").performKeyInput {
+            pressKey(Key.DirectionRight)
+            pressKey(Key.DirectionDown)
+        }
+        storeIsSlow = false
+        unstored.forEach { change -> home = change(home) }
+        step(600)
+        assertEquals("quick steps add up before the first is stored", 3 to 2, widget().spanX to widget().spanY)
+        act("Shorter")
+        act("Narrower")
         haptics.clear()
         act("Shorter")
         assertEquals("one row is the least", 2 to 1, widget().spanX to widget().spanY)

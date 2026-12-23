@@ -25,6 +25,7 @@ import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -44,6 +45,10 @@ class WidgetsSectionTest {
     private val calendar = builtin(-2, BuiltinWidgetKind.Calendar, page = 0, y = 3, spanY = 2)
     private val home = mutableStateOf(HomeSettings(tiles = emptyList(), pageCount = 2, widgets = listOf(music, calendar)))
     private val messages = SettingsMessages()
+
+    /** While true a change waits in [unstored], as it does while the settings file is written. */
+    private var storeIsSlow = false
+    private val unstored = mutableListOf<(HomeSettings) -> HomeSettings>()
 
     private val clock = PlacedWidget(appWidgetId = 7, provider = "com.a/.Clock", page = 0, x = 0, y = 2, spanX = 2, spanY = 1)
 
@@ -70,7 +75,7 @@ class WidgetsSectionTest {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
                         WidgetsSection(
                             home = home.value,
-                            onHomeChange = { transform -> home.value = transform(home.value) },
+                            onHomeChange = { transform -> if (storeIsSlow) unstored += transform else home.value = transform(home.value) },
                             showTitle = false,
                         )
                     }
@@ -167,6 +172,26 @@ class WidgetsSectionTest {
 
         assertEquals(full, home.value.widgets)
         assertEquals("No room on Home", messages.current?.text)
+    }
+
+    @Test
+    fun aSecondTapOnRemoveLeavesTheFirstUndoAlone() {
+        setSection()
+        storeIsSlow = true
+        rule.onNodeWithContentDescription("Remove Music").performClick()
+        val first = messages.current
+        rule.onNodeWithContentDescription("Remove Music").performClick()
+        assertSame("the first message would free the widget as it goes", first, messages.current)
+        assertEquals(1, unstored.size)
+
+        undo()
+        storeIsSlow = false
+        rule.runOnUiThread { unstored.forEach { change -> home.value = change(home.value) } }
+        rule.waitForIdle()
+        assertEquals(setOf(music, calendar), home.value.widgets.toSet())
+        rule.onNodeWithContentDescription("Remove Music").performClick()
+        rule.waitForIdle()
+        assertEquals("and it can be removed again", listOf(calendar), home.value.widgets)
     }
 
     @Test

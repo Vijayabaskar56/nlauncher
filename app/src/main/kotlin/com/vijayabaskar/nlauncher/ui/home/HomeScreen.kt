@@ -801,9 +801,9 @@ fun HomeScreen(
         )
     }
 
-    /** What dropping [held] on [target] would do to the Home that shows now. */
     fun isDrawn(tile: HomeTile): Boolean = homeTileView(tile, apps, hiddenApps, homeShortcuts.byId) != null
 
+    /** What dropping [held] on [target] would do to the Home that shows now. */
     fun judgeDrop(held: DragReplica, target: DropTarget): DropOutcome {
         // The page under an open card is not a drop surface: the card must have closed after the
         // dwell outside it before a member can land on the grid or the dock.
@@ -927,9 +927,10 @@ fun HomeScreen(
         } else {
             val before = latestHome
             val landed: suspend () -> Unit = { snapshotFlow { latestHome }.first { now -> now != before } }
+            val pageMoving = dragState.pageMoving
             dragState.finishDrop { dropped, target ->
                 val landedOnPending = hadPendingPage && target is DropTarget.Cell && target.page == pending
-                val outcome = judgeDrop(dropped, target)
+                val outcome = if (pageMoving) DropOutcome.PutBack else judgeDrop(dropped, target)
                 if (outcome is DropOutcome.Accepted) commitDrop(dropped, target, outcome.joins)
                 if (target is DropTarget.Bar) performDropBarAction(dropped, target.action)
                 if (landedOnPending && outcome is DropOutcome.Accepted) {

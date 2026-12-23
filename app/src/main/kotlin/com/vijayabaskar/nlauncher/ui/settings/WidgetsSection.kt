@@ -95,6 +95,8 @@ internal fun WidgetsSection(
             }
         }
     }
+    // A second tap on a row's X must not run out the Undo that the first one offers.
+    val removing = remember { mutableSetOf<Int>() }
     val pages = home.widgets.groupBy { widget -> widget.page }.toList().sortedBy { (page, _) -> page }
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -131,11 +133,16 @@ internal fun WidgetsSection(
                                 if (stored == null) current else HomeGrid.resizingWidget(current, id, stored.spanX + columns, stored.spanY + rows)
                             }
                         },
-                        onRemove = {
+                        onRemove = remove@{
+                            if (!removing.add(id)) return@remove
                             // An app widget comes back only by its id, so the host keeps that until the Undo is gone.
                             host?.hold(id)
                             onHomeChange { current -> HomeGrid.removing(current, HomeItemKey.Widget(id)) }
-                            messages.show(removed, actionLabel = undoLabel, onExpired = { host?.deleteWidget(id) }) {
+                            messages.show(removed, actionLabel = undoLabel, onExpired = {
+                                removing -= id
+                                host?.deleteWidget(id)
+                            }) {
+                                removing -= id
                                 // Still listed: the removal is not stored yet, and the restore comes after it.
                                 val isListed = latestHome.widgets.any { placed -> placed.appWidgetId == id }
                                 if (!isListed && HomeGrid.restoringWidget(latestHome, widget) == latestHome) {

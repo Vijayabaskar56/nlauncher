@@ -150,7 +150,8 @@ internal fun FolderCard(
 
     BackHandler(enabled = backEnabled && isEditing) { commitRename() }
 
-    val keepName by rememberUpdatedState(::commitRename)
+    // Only Done and Back may clear a name: an empty field on the way out is more likely a name half retyped.
+    val keepName by rememberUpdatedState { if (draft.isNotBlank()) commitRename() else isEditing = false }
     LaunchedEffect(closing) {
         if (closing) keepName()
     }

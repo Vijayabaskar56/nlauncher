@@ -532,9 +532,19 @@ private fun RemoveItemButton(
 ) {
     val name = entryName(entry)
     val removed = stringResource(R.string.home_removed, name)
+    // Once per Undo: a second removal would find the item gone and leave its Undo nothing to restore.
+    val removing = remember { booleanArrayOf(false) }
     ListRemoveButton(
         label = stringResource(R.string.tags_manager_remove_item, name),
-        onRemove = { onMessage(removed, onRemove()) },
+        onRemove = remove@{
+            if (removing[0]) return@remove
+            removing[0] = true
+            val putBack = onRemove()
+            onMessage(removed) {
+                removing[0] = false
+                putBack()
+            }
+        },
         modifier = modifier,
     )
 }

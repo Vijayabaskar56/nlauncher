@@ -501,9 +501,10 @@ internal fun WidgetResizeOverlay(
 
     /** One step of [deltaX] or [deltaY] cells, for TalkBack's actions and the arrow keys. */
     fun step(deltaX: Int, deltaY: Int): Boolean {
-        val spanX = ResizeRules.spanFor(widget.spanX, deltaX.toFloat(), minSpanX, maxSpanX, columns - widget.x)
-        val spanY = ResizeRules.spanFor(widget.spanY, deltaY.toFloat(), minSpanY, maxSpanY, rows - widget.y)
-        if (spanX == widget.spanX && spanY == widget.spanY || !onResize(spanX, spanY)) {
+        // From the size asked for last: the widget itself may not have been stored at it yet.
+        val spanX = ResizeRules.spanFor(previewSpanX, deltaX.toFloat(), minSpanX, maxSpanX, columns - widget.x)
+        val spanY = ResizeRules.spanFor(previewSpanY, deltaY.toFloat(), minSpanY, maxSpanY, rows - widget.y)
+        if (spanX == previewSpanX && spanY == previewSpanY || !onResize(spanX, spanY)) {
             haptics.performV2Haptic(V2HapticType.Reject)
             return false
         }

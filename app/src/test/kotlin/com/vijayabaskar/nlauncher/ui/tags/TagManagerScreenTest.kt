@@ -286,6 +286,18 @@ class TagManagerScreenTest {
     }
 
     @Test
+    fun aSecondTapOnRemoveIsNotASecondRemoval() {
+        setManager(threeFavourites)
+        openFavourites()
+        holdEdits = true
+        rule.onNodeWithContentDescription("Remove Item mail").performClick()
+        rule.onNodeWithContentDescription("Remove Item mail").performClick()
+        assertEquals("its Undo would have nothing left to put back", 1, heldEdits.size)
+        answerEdits()
+        assertEquals(threeFavourites.favoriteResults - mail, settings.value.favoriteResults)
+    }
+
+    @Test
     fun theMessageLeavesByItself() {
         setManager(initialTag = "Work")
         rule.mainClock.autoAdvance = false

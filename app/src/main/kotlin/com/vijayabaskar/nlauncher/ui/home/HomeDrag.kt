@@ -116,13 +116,6 @@ internal data class DragReplica(
     val face: @Composable (onCard: Boolean, V2LiftState) -> Unit = { _, _ -> },
 )
 
-/**
- * One drag on Home, shared by tile long presses and widget wrapper intercepts. The live finger
- * position and the settle/vanish animatables are read only in the replica's layout (offset) and
- * draw (graphicsLayer) lambdas, so moving or settling a drag never recomposes the page. Drop
- * geometry is plain data, written when views are positioned and in the same window coordinates as
- * [position].
- */
 /** The longest a dropped copy waits for its move to be stored. */
 private const val LandingWaitMs = 500L
 
@@ -134,6 +127,13 @@ private suspend fun awaitLanding(landed: (suspend () -> Unit)?) {
     if (landed != null) withTimeoutOrNull(LandingWaitMs) { landed() }
 }
 
+/**
+ * One drag on Home, shared by tile long presses and widget wrapper intercepts. The live finger
+ * position and the settle/vanish animatables are read only in the replica's layout (offset) and
+ * draw (graphicsLayer) lambdas, so moving or settling a drag never recomposes the page. Drop
+ * geometry is plain data, written when views are positioned and in the same window coordinates as
+ * [position].
+ */
 @Stable
 internal class HomeDragState {
     // Home is not mutated until a drop commits, so a cancel only has to restore the UI to idle;
@@ -175,7 +175,8 @@ internal class HomeDragState {
     var judge: (DragReplica, DropTarget) -> DropOutcome = { _, _ -> DropOutcome.Refused }
 
     /** An edge flip is bringing in the page the drag is now over. */
-    private var pageMoving = false
+    var pageMoving = false
+        private set
 
     /** The source cell of the dragged item, on [sourcePage]; null from the dock or out of a folder. */
     var sourceCell: GridCell? = null
