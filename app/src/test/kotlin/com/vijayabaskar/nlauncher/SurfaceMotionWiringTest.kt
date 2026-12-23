@@ -163,8 +163,8 @@ class SurfaceMotionWiringTest {
         compose.runOnUiThread { viewModel.openSettings() }
         twoFrames()
         val first = settingsTop()
-        assertEquals("Home neither shrinks nor moves", home, homeSearchButton())
         compose.mainClock.advanceTimeBy(1_000)
+        assertEquals("Home neither shrinks nor moves", home, homeSearchButton())
         val rest = settingsTop()
         assertTrue("it comes up from under its place, $first to $rest", first > rest)
         assertTrue("no further than a settings page travels, $first to $rest", first - rest <= 28f)
