@@ -186,9 +186,7 @@ fun V2AnswerFigureRow(
             color = colors.text,
             maxLines = 2,
             textAlign = TextAlign.End,
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .v2AnswerSettle(),
+            modifier = Modifier.weight(1f, fill = false),
         )
     }
 }
