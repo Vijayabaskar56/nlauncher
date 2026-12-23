@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -433,17 +432,15 @@ private fun AppGroup(
             enter = if (disabled) {
                 EnterTransition.None
             } else {
-                fadeIn(tween(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing)) +
-                    expandVertically(tween(V2Motion.surfaceEnterMs, easing = V2Motion.surfaceEasing))
+                fadeIn(V2Motion.enter()) + expandVertically(V2Motion.settleSize)
             },
             exit = if (disabled) {
                 ExitTransition.None
             } else {
-                fadeOut(tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing)) +
-                    shrinkVertically(tween(V2Motion.menuExitMs, easing = V2Motion.menuEasing))
+                fadeOut(V2Motion.fast()) + shrinkVertically(V2Motion.settleSize)
             },
         ) {
-            Column {
+            Column(if (expanded) Modifier else Modifier.outOfReach()) {
                 widgets.forEach { widget ->
                     val option = widget.option
                     val cells = cellsFor(option.minWidthDp, option.minHeightDp, option.targetColumns, option.targetRows)
@@ -485,7 +482,7 @@ private fun ProviderPreview(host: WidgetHost, widget: AvailableWidget) {
             } else if (disabled) {
                 alpha.snapTo(1f)
             } else {
-                alpha.animateTo(1f, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
+                alpha.animateTo(1f, V2Motion.enter())
             }
         }
         val loaded = preview

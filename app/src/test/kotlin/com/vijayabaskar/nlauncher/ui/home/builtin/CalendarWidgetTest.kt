@@ -38,7 +38,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The Calendar widget: when it reads again, what a tap opens, and what fades when its state changes. */
+/** The Calendar widget: when it reads again, what a tap opens, and that a new state shows at once. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp-mdpi")
@@ -145,38 +145,22 @@ class CalendarWidgetTest {
         assertEquals(allDay.value, timed.value, 0.5f)
     }
 
-    // Motion
+    // State change
 
     @Test
-    fun givenAccessTheAgendaFadesInAndNewEventsDoNotReplayIt() {
+    fun theAgendaTheMessageAndNewEventsAreEachThereInOneFrame() {
         val state = setWidget(CalendarWidgetState.NoAccess)
         rule.mainClock.autoAdvance = false
         change { state.value = ready(event(1, "Lunch", LocalTime.of(13, 30))) }
-        rule.mainClock.advanceTimeBy(40)
-        rule.onNodeWithText("See your events").assertExists()
-        rule.onNodeWithContentDescription("Lunch, Today 13:30").assertExists()
+        rule.onNodeWithText("See your events").assertDoesNotExist()
+        assertTrue(rule.onNodeWithContentDescription("Lunch, Today 13:30").getUnclippedBoundsInRoot().bottom <= 220.dp)
 
-        // Turned back part way: the message returns and the agenda leaves.
-        change { state.value = CalendarWidgetState.NoAccess }
-        rule.mainClock.advanceTimeBy(1_000)
-        rule.waitForIdle()
-        rule.onAllNodesWithContentDescription("Lunch, Today 13:30").assertCountEquals(0)
-
-        change { state.value = ready(event(1, "Lunch", LocalTime.of(13, 30))) }
-        rule.mainClock.advanceTimeBy(1_000)
         change { state.value = ready(event(2, "Dinner", LocalTime.of(20, 0))) }
         rule.onAllNodesWithContentDescription("Lunch, Today 13:30").assertCountEquals(0)
         rule.onAllNodesWithContentDescription("Dinner, Today 20:00").assertCountEquals(1)
-    }
 
-    @Test
-    fun withAnimationsOffTheAgendaIsThereAtOnce() {
-        Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
-        val state = setWidget(CalendarWidgetState.NoAccess)
-        rule.mainClock.autoAdvance = false
-        change { state.value = ready(event(1, "Lunch", LocalTime.of(13, 30))) }
-        rule.mainClock.advanceTimeByFrame()
-        rule.onNodeWithText("See your events").assertDoesNotExist()
-        assertTrue(rule.onNodeWithContentDescription("Lunch, Today 13:30").getUnclippedBoundsInRoot().bottom <= 220.dp)
+        change { state.value = CalendarWidgetState.NoAccess }
+        rule.onNodeWithText("See your events").assertExists()
+        rule.onAllNodesWithContentDescription("Dinner, Today 20:00").assertCountEquals(0)
     }
 }

@@ -3,19 +3,28 @@ package com.vijayabaskar.nlauncher.ui.settings
 import android.content.ContentResolver
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
 import com.vijayabaskar.nlauncher.settings.CustomPalette
 import com.vijayabaskar.nlauncher.settings.LauncherSettings
@@ -224,6 +233,89 @@ class SettingsPageTransitionTest {
         assertEquals(topOf("Shape").value, first.value, 0f)
     }
 
+    @Test
+    fun aRowTappedRightAfterBackOpensItsPage() {
+        setSettingsScreen(initialSection = null)
+        rule.mainClock.autoAdvance = false
+        rule.onNodeWithText("Appearance").performClick()
+        rule.mainClock.advanceTimeBy(64)
+        pressBack()
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+
+        rule.onNodeWithText("Gestures").performClick()
+        rule.mainClock.advanceTimeBy(2_000)
+
+        rule.onNodeWithText("Appearance").assertDoesNotExist()
+        rule.onNodeWithText("Gestures").assertExists()
+    }
+
+    // Which page a tap reaches while one gives way to another
+
+    private enum class TestPage { List, Detail }
+
+    private val testPage = mutableStateOf(TestPage.List)
+    private val taps = mutableListOf<String>()
+
+    /** Two pages with one button each, both across the top; [TestPage.Detail] has another below it. */
+    private fun setTwoPages() {
+        rule.setContent {
+            SettingsPageHost(
+                page = testPage.value,
+                state = testPage.value,
+                pages = TestPage.entries,
+                depthOf = { it.ordinal },
+                label = "test",
+                modifier = Modifier.fillMaxSize(),
+            ) { page ->
+                Column(Modifier.fillMaxSize()) {
+                    Box(Modifier.fillMaxWidth().height(200.dp).clickable { taps += page.name })
+                    if (page == TestPage.Detail) Box(Modifier.fillMaxWidth().height(200.dp).clickable { taps += "Detail, lower" })
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+    }
+
+    private fun show(page: TestPage) {
+        rule.runOnUiThread { testPage.value = page }
+        rule.waitForIdle()
+        rule.mainClock.advanceTimeByFrame()
+    }
+
+    private fun tapAt(y: Float) = rule.onRoot().performTouchInput { click(Offset(100f, y)) }
+
+    @Test
+    fun aPageTakesATapFromItsFirstFrame() {
+        setTwoPages()
+        show(TestPage.Detail)
+        tapAt(100f)
+        assertEquals(listOf("Detail"), taps)
+    }
+
+    @Test
+    fun aPageTurnedBackToTakesATapAtOnceAndTheLeavingOneNone() {
+        setTwoPages()
+        show(TestPage.Detail)
+        rule.mainClock.advanceTimeBy(64)
+        show(TestPage.List)
+        tapAt(100f)
+        tapAt(300f)
+        assertEquals("the lower button is on the leaving page alone", listOf("List"), taps)
+    }
+
+    @Test
+    fun aPageOpenedAgainWhileItLeavesTakesATapAtOnce() {
+        setTwoPages()
+        show(TestPage.Detail)
+        rule.mainClock.advanceTimeBy(2_000)
+        show(TestPage.List)
+        rule.mainClock.advanceTimeBy(48)
+        show(TestPage.Detail)
+        tapAt(100f)
+        assertEquals(listOf("Detail"), taps)
+    }
+
     // The tag manager over Settings
 
     /** Sets [value] where composition will see it: a write from the test thread is only noticed on the next idle. */
@@ -237,7 +329,7 @@ class SettingsPageTransitionTest {
         rule.setContent {
             Box(Modifier.fillMaxSize()) {
                 BasicText("Beneath")
-                SettingsOverlayPage(visible = visible.value) { BasicText("Over") }
+                SettingsOverlayPage(visible = visible.value) { BasicText("Over", Modifier.clickable { taps += "Over" }) }
             }
         }
         rule.waitForIdle()
@@ -260,6 +352,21 @@ class SettingsPageTransitionTest {
         rule.mainClock.advanceTimeBy(2_000)
         rule.onNodeWithText("Over").assertDoesNotExist()
         rule.onNodeWithText("Beneath").assertExists()
+    }
+
+    @Test
+    fun anOverlayPageTakesATapAtOnceAndNoneWhileItLeaves() {
+        val visible = setOverlay()
+        visible.set(true)
+        rule.mainClock.advanceTimeByFrame()
+        rule.onNodeWithText("Over").performClick()
+        assertEquals(listOf("Over"), taps)
+
+        rule.mainClock.advanceTimeBy(2_000)
+        visible.set(false)
+        repeat(2) { rule.mainClock.advanceTimeByFrame() }
+        rule.onNodeWithText("Over").performClick()
+        assertEquals("leaving", listOf("Over"), taps)
     }
 
     @Test

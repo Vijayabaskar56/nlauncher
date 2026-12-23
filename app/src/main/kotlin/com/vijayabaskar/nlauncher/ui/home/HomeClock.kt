@@ -10,20 +10,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.core.os.ConfigurationCompat
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.vijayabaskar.nlauncher.settings.ClockFace
 import com.vijayabaskar.nlauncher.ui.home.clock.ClockModel
 import com.vijayabaskar.nlauncher.ui.home.clock.HomeClockFace
 import com.vijayabaskar.nlauncher.ui.home.clock.nextAlarmText
-import com.vijayabaskar.nlauncher.ui.home.clock.turnedMinute
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -79,11 +75,7 @@ internal fun formatClockTime(now: ZonedDateTime, locale: Locale, is24Hour: Boole
 /** A fixed clock for screenshots; Home leaves it null and shows the live time. */
 internal val LocalPinnedClock = staticCompositionLocalOf<ClockModel?> { null }
 
-/**
- * Whether Home is free for the clock's minute turn: nothing covers it, and nobody is arranging or
- * dragging on it. Asked on a tick and on each frame of a turn, never in composition, so a change
- * recomposes nothing.
- */
+/** Nothing reads this: the clock's minute turn is gone. HomeScreen still provides it; delete both together. */
 internal val LocalClockMotionAllowed = staticCompositionLocalOf<() -> Boolean> { { true } }
 
 /**
@@ -105,31 +97,11 @@ fun HomeClock(
     }
     val context = LocalContext.current
     val locale = ConfigurationCompat.getLocales(LocalConfiguration.current)[0] ?: Locale.getDefault()
-    val motionAllowed = rememberClockMotionAllowed()
-    val reading = rememberClockReading(context, motionAllowed)
-    val now = reading.now
+    val now = rememberClockTime(context)
     val alarmAt = if (showNextAlarm) nextAlarm(context) else null
     val is24Hour = DateFormat.is24HourFormat(context)
     val model = remember(now, alarmAt, locale, is24Hour) { clockModel(now, alarmAt, locale, is24Hour) }
-    HomeClockFace(
-        face = face,
-        model = model,
-        rowHeight = rowHeight,
-        modifier = modifier,
-        editFraction = editFraction,
-        turnedTo = reading.turnedTo,
-        motionAllowed = motionAllowed,
-    )
-}
-
-/** [LocalClockMotionAllowed], and Home is resumed. */
-@Composable
-internal fun rememberClockMotionAllowed(): () -> Boolean {
-    val homeIsFree = LocalClockMotionAllowed.current
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    return remember(homeIsFree, lifecycle) {
-        { homeIsFree() && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) }
-    }
+    HomeClockFace(face, model, rowHeight, modifier, editFraction)
 }
 
 /** Everything a face shows for [now], with the next alarm when [alarmAt] is set. */
@@ -158,39 +130,22 @@ internal fun clockModel(now: ZonedDateTime, alarmAt: ZonedDateTime?, locale: Loc
 private fun formatterFor(locale: Locale, skeleton: String): DateTimeFormatter =
     DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
 
-/** The time, and the minute it just turned to when the change may be animated; see [turnedMinute]. */
-internal data class ClockReading(val now: ZonedDateTime, val turnedTo: Long?)
-
 /**
  * The current time, renewed when the minute, the clock or the time zone changes. The system's
  * tick broadcast drives it, so nothing runs between minutes or while the screen is off.
- *
- * Whether a tick turns the figure is settled here, as it arrives: a reading composed only when Home
- * is next resumed would otherwise play a turn nobody was there for.
  */
 @Composable
-internal fun rememberClockReading(
+internal fun rememberClockTime(
     context: Context,
-    motionAllowed: () -> Boolean,
     readTime: () -> ZonedDateTime = { ZonedDateTime.now() },
-): ClockReading {
+): ZonedDateTime {
     // A plain state, not a delegated var: HotSwan's interpreter drops the accessor a delegated var
     // needs when the receiver below writes it, and the debug build crashed on every minute tick.
-    val reading = remember { mutableStateOf(ClockReading(readTime(), turnedTo = null)) }
-    val currentMotionAllowed = rememberUpdatedState(motionAllowed)
+    val now = remember { mutableStateOf(readTime()) }
     DisposableEffect(context) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                val now = readTime()
-                reading.value = ClockReading(
-                    now = now,
-                    turnedTo = turnedMinute(
-                        previous = reading.value.now,
-                        next = now,
-                        ticked = intent.action == Intent.ACTION_TIME_TICK,
-                        motionAllowed = currentMotionAllowed.value(),
-                    ),
-                )
+                now.value = readTime()
             }
         }
         val filter = IntentFilter().apply {
@@ -200,10 +155,10 @@ internal fun rememberClockReading(
         }
         context.registerReceiver(receiver, filter)
         // The minute may have turned between the first read and the registration.
-        reading.value = ClockReading(readTime(), turnedTo = null)
+        now.value = readTime()
         onDispose { context.unregisterReceiver(receiver) }
     }
-    return reading.value
+    return now.value
 }
 
 /**

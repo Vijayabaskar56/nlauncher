@@ -41,7 +41,6 @@ import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.ui.home.MediaCard
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -76,8 +75,6 @@ class MusicWidgetTest {
     fun restoreAnimations() {
         Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, previousScale)
     }
-
-    private fun disableAnimations() = Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
 
     private fun picture(color: Int): ImageBitmap =
         Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888).apply { eraseColor(color) }.asImageBitmap()
@@ -132,36 +129,15 @@ class MusicWidgetTest {
     // Track change
 
     @Test
-    fun anotherTrackCrossfadesAndCanTurnBack() {
-        val first = MusicWidgetState.Playing(track("First", picture(Red)))
-        val second = MusicWidgetState.Playing(track("Second", picture(Blue)))
-        val state = setWidget(first)
+    fun anotherTrackAndItsPictureAreThereInOneFrame() {
+        val state = setWidget(MusicWidgetState.Playing(track("First", picture(Red))))
         rule.mainClock.autoAdvance = false
 
-        change { state.value = second }
-        rule.mainClock.advanceTimeBy(40)
-        val midway = pixel(ArtworkX, ArtworkY)
-        rule.onAllNodesWithText("First").assertCountEquals(1)
-        rule.onAllNodesWithText("Second").assertCountEquals(1)
-        assertTrue("the new picture is part way in: ${midway.toUInt().toString(16)}", blue(midway) in 20..250)
-
-        change { state.value = first }
-        assertEquals("no jump when turned back", blue(midway).toFloat(), blue(pixel(ArtworkX, ArtworkY)).toFloat(), 70f)
-        rule.mainClock.advanceTimeBy(1_000)
-        rule.waitForIdle()
-        rule.onAllNodesWithText("Second").assertCountEquals(0)
-        assertTrue(red(pixel(ArtworkX, ArtworkY)) > 250)
-    }
-
-    @Test
-    fun withAnimationsOffAnotherTrackIsThereAtOnce() {
-        disableAnimations()
-        val state = setWidget(MusicWidgetState.Playing(track("First")))
-        rule.mainClock.autoAdvance = false
-        change { state.value = MusicWidgetState.Playing(track("Second")) }
-        rule.mainClock.advanceTimeByFrame()
+        change { state.value = MusicWidgetState.Playing(track("Second", picture(Blue))) }
         rule.onAllNodesWithText("First").assertCountEquals(0)
         rule.onAllNodesWithText("Second").assertCountEquals(1)
+        val shown = pixel(ArtworkX, ArtworkY)
+        assertTrue("only the new picture: ${shown.toUInt().toString(16)}", blue(shown) > 250 && red(shown) < 5)
     }
 
     @Test
@@ -196,32 +172,22 @@ class MusicWidgetTest {
     }
 
     @Test
-    fun aPictureThatArrivesLateFadesInOverTheDisc() {
+    fun aPictureThatArrivesLateTakesTheDiscsPlaceInOneFrame() {
         val state = setWidget(MusicWidgetState.Playing(track()))
         rule.mainClock.autoAdvance = false
         change { state.value = MusicWidgetState.Playing(track(artwork = picture(Blue))) }
-        rule.mainClock.advanceTimeBy(32)
-        val midway = blue(pixel(ArtworkX, ArtworkY))
-        rule.mainClock.advanceTimeBy(1_000)
-        rule.waitForIdle()
-        val settled = blue(pixel(ArtworkX, ArtworkY))
-        assertTrue("part way in at $midway of $settled", midway in 60 until settled)
-        assertTrue(settled > 250)
+        assertTrue(blue(pixel(ArtworkX, ArtworkY)) > 250)
     }
 
     // State change
 
     @Test
-    fun givenAccessTheTrackFadesInWhereTheMessageWas() {
+    fun givenAccessTheTrackIsThereInOneFrame() {
         val state = setWidget(MusicWidgetState.NoAccess)
         rule.mainClock.autoAdvance = false
         change { state.value = MusicWidgetState.Playing(track()) }
-        rule.mainClock.advanceTimeBy(40)
-        rule.onNodeWithText("See what's playing").assertExists()
-        rule.onNodeWithText("Slow Light").assertExists()
-        rule.mainClock.advanceTimeBy(1_000)
-        rule.waitForIdle()
         rule.onNodeWithText("See what's playing").assertDoesNotExist()
+        rule.onNodeWithText("Slow Light").assertExists()
     }
 
     // Layout and taps
@@ -265,36 +231,13 @@ class MusicWidgetTest {
     }
 
     @Test
-    fun onlyMoreThanADotIsAJump() {
-        assertFalse(progressJumps(shown = 3f, target = 3.9f))
-        assertFalse(progressJumps(shown = 3f, target = 4f))
-        assertTrue(progressJumps(shown = 3f, target = 4.1f))
-        assertTrue(progressJumps(shown = 9f, target = 0f))
-    }
-
-    @Test
-    fun aSeekRunsTheLineAndANewSeekTakesOverFromThere() {
-        val fraction = setLine(0f)
-        rule.mainClock.autoAdvance = false
-        change { fraction.floatValue = 1f }
-        rule.mainClock.advanceTimeBy(24)
-        val midway = litDots()
-        assertTrue("part way: $midway", midway in 1..19)
-
-        change { fraction.floatValue = 0f }
-        assertTrue("turns back from $midway, now ${litDots()}", litDots() in 1..19)
-        rule.mainClock.advanceTimeBy(1_000)
-        rule.waitForIdle()
-        assertEquals(0, litDots())
-    }
-
-    @Test
-    fun aStepWithinADotAndASeekWithAnimationsOffShowAtOnce() {
-        disableAnimations()
+    fun aSeekShowsInOneFrame() {
         val fraction = setLine(0f)
         rule.mainClock.autoAdvance = false
         change { fraction.floatValue = 1f }
         assertEquals(20, litDots())
+        change { fraction.floatValue = 0f }
+        assertEquals(0, litDots())
     }
 
     @Test

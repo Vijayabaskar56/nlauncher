@@ -1,6 +1,5 @@
 package com.vijayabaskar.nlauncher.ui.home
 
-import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,13 +19,11 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.IntSize
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.ThemeMode
-import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -34,7 +31,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -65,10 +61,6 @@ class HomeMarksTest {
     }
 
     private fun frame() = step(16)
-
-    private fun turnAnimationsOff() {
-        Settings.Global.putFloat(RuntimeEnvironment.getApplication().contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
-    }
 
     private fun badgeShown(): Boolean =
         rule.onAllNodes(hasContentDescription("notification", substring = true)).fetchSemanticsNodes().isNotEmpty()
@@ -126,53 +118,20 @@ class HomeMarksTest {
     }
 
     @Test
-    fun aBadgePopsInEachTimeItArrives() {
+    fun aBadgeComesAndGoesInOneFrame() {
         show { IconBadge(count) }
         assertTrue(!badgeShown())
-        repeat(2) { arrival ->
+        repeat(2) {
             count = 1
             frame()
-            frame()
-            frame()
-            val early = drawnBadge()
+            val first = drawnBadge()
             step(600)
-            val settled = drawnBadge()
-            assertTrue("arrival $arrival starts small: $early of $settled", early in 1 until settled)
+            assertTrue("drawn", first > 0)
+            assertEquals("whole at once", drawnBadge(), first)
             count = 0
             frame()
-            assertTrue("it fades, it does not cut", badgeShown())
-            step(400)
             assertTrue(!badgeShown())
         }
-    }
-
-    @Test
-    fun aBadgeClearedMidPopLeavesFromThere() {
-        show { IconBadge(count) }
-        count = 1
-        step(48)
-        count = 0
-        step(400)
-        assertTrue(!badgeShown())
-        count = 1
-        step(600)
-        assertTrue(badgeShown())
-    }
-
-    @Test
-    fun withAnimationsOffABadgeIsThereAtOnce() {
-        turnAnimationsOff()
-        show { IconBadge(count) }
-        count = 1
-        frame()
-        frame()
-        val first = drawnBadge()
-        step(600)
-        assertEquals(drawnBadge(), first)
-        count = 0
-        frame()
-        frame()
-        assertTrue(!badgeShown())
     }
 
     @Test
@@ -191,34 +150,20 @@ class HomeMarksTest {
     private fun dots(): Rect? = rule.onAllNodesWithTag("home_page_dots").fetchSemanticsNodes().singleOrNull()?.boundsInRoot
 
     @Test
-    fun aNewPagesDotFadesInAndMakesItsRoom() {
-        count = 2
-        show { HomePageDots(count = count, position = { position }, label = "Page 1 of 2") }
-        val two = checkNotNull(dots()).width
-        count = 3
-        frame()
-        step(32)
-        val growing = checkNotNull(dots()).width
-        step(V2Motion.indicatorMs.toLong())
-        val three = checkNotNull(dots()).width
-        assertTrue("$two, $growing, $three", growing > two && growing < three)
+    fun aPageAddedOrRemovedChangesTheDotsInOneFrame() {
         count = 1
-        frame()
-        assertTrue("the last dots fade too", dots() != null)
-        step(V2Motion.indicatorMs + 50L)
+        show { HomePageDots(count = count, position = { position }, label = "Page 1 of 2") }
         assertEquals("one page needs none", null, dots())
-    }
-
-    @Test
-    fun withAnimationsOffDotsAreThereAtOnce() {
-        turnAnimationsOff()
-        count = 1
-        show { HomePageDots(count = count, position = { position }, label = "Page 1 of 2") }
-        assertEquals(null, dots())
         count = 2
-        frame()
         frame()
         assertEquals(listOf(16, 6), litRuns().map(::widthOf))
-        rule.onNodeWithTag("home_page_dots").assertExists()
+        assertEquals(28f, checkNotNull(dots()).width, 0f)
+        count = 3
+        frame()
+        assertEquals(listOf(16, 6, 6), litRuns().map(::widthOf))
+        assertEquals(40f, checkNotNull(dots()).width, 0f)
+        count = 1
+        frame()
+        assertEquals(null, dots())
     }
 }

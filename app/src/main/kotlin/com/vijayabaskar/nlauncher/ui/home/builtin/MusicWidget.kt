@@ -3,8 +3,6 @@ package com.vijayabaskar.nlauncher.ui.home.builtin
 import android.content.Context
 import android.os.SystemClock
 import android.text.format.DateUtils
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -39,7 +37,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -58,13 +55,11 @@ import com.vijayabaskar.nlauncher.notifications.NotificationState
 import com.vijayabaskar.nlauncher.notifications.hasNotificationAccess
 import com.vijayabaskar.nlauncher.notifications.openNotificationAccessSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
-import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.MinTouchTarget
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2IconButton
 import com.vijayabaskar.nlauncher.ui.components.V2IconPlate
-import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.home.MediaGlyphs
 import com.vijayabaskar.nlauncher.ui.home.appLabel
 import com.vijayabaskar.nlauncher.ui.home.openPlayer
@@ -181,27 +176,25 @@ internal fun MusicWidgetContent(
         val width = maxWidth
         val height = maxHeight
         BuiltinPlate(padding = PaddingValues(0.dp)) {
-            WidgetStateFade(state, kind = { shown -> shown::class }) { shown ->
-                when (shown) {
-                    MusicWidgetState.NoAccess -> WidgetMessageBody(
-                        width = width,
-                        height = height,
-                        glyph = V2Glyphs.Music,
-                        title = stringResource(R.string.builtin_music_access),
-                        hint = stringResource(R.string.builtin_music_access_hint),
-                        actionLabel = stringResource(R.string.builtin_widget_allow),
-                        onAction = onAllow,
-                        narrowTitle = stringResource(R.string.builtin_widget_music),
-                    )
-                    MusicWidgetState.Idle -> WidgetMessageBody(
-                        width = width,
-                        height = height,
-                        glyph = V2Glyphs.Music,
-                        title = stringResource(R.string.builtin_music_nothing),
-                        hint = stringResource(R.string.builtin_music_nothing_hint),
-                    )
-                    is MusicWidgetState.Playing -> NowPlayingWidget(shown.track, width, height, onOpen, onCommand)
-                }
+            when (state) {
+                MusicWidgetState.NoAccess -> WidgetMessageBody(
+                    width = width,
+                    height = height,
+                    glyph = V2Glyphs.Music,
+                    title = stringResource(R.string.builtin_music_access),
+                    hint = stringResource(R.string.builtin_music_access_hint),
+                    actionLabel = stringResource(R.string.builtin_widget_allow),
+                    onAction = onAllow,
+                    narrowTitle = stringResource(R.string.builtin_widget_music),
+                )
+                MusicWidgetState.Idle -> WidgetMessageBody(
+                    width = width,
+                    height = height,
+                    glyph = V2Glyphs.Music,
+                    title = stringResource(R.string.builtin_music_nothing),
+                    hint = stringResource(R.string.builtin_music_nothing_hint),
+                )
+                is MusicWidgetState.Playing -> NowPlayingWidget(state.track, width, height, onOpen, onCommand)
             }
         }
     }
@@ -258,15 +251,11 @@ private fun CompactPlayer(
     onCommand: (MediaCommand) -> Unit,
 ) {
     Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-        TrackSwap(track, modifier = Modifier.weight(1f)) { shown ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (showArtwork) {
-                    TrackArtwork(shown.artwork, size = RowArtworkSize)
-                    Spacer(Modifier.width(WidgetGap))
-                }
-                WidgetText(shown.title, shown.subtitle ?: shown.source, titleLines = 1, modifier = Modifier.weight(1f))
-            }
+        if (showArtwork) {
+            TrackArtwork(track.artwork, size = RowArtworkSize)
+            Spacer(Modifier.width(WidgetGap))
         }
+        WidgetText(track.title, track.subtitle ?: track.source, titleLines = 1, modifier = Modifier.weight(1f))
         // The tiniest span keeps the words; a tap still opens the player.
         if (showControls) {
             Spacer(Modifier.width(V2Spacing.suggestedGap))
@@ -285,23 +274,21 @@ private fun CompactPlayer(
 @Composable
 private fun TallPlayer(track: MusicTrack, artworkSize: Dp, onCommand: (MediaCommand) -> Unit) {
     Column(modifier = Modifier.fillMaxSize()) {
-        TrackSwap(track, modifier = Modifier.weight(1f).fillMaxWidth()) { shown ->
-            Row(modifier = Modifier.fillMaxSize(), verticalAlignment = Alignment.Top) {
-                TrackArtwork(shown.artwork, size = artworkSize)
-                Spacer(Modifier.width(WidgetGap))
-                Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                    if (shown.source != null) {
-                        Text(
-                            text = shown.source.uppercase(),
-                            style = dotLabelStyle(),
-                            color = LauncherTheme.colors.text2,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Spacer(Modifier.height(SourceGap))
-                    }
-                    WidgetText(shown.title, shown.subtitle ?: shown.source, titleLines = 2, modifier = Modifier.fillMaxWidth())
+        Row(modifier = Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            TrackArtwork(track.artwork, size = artworkSize)
+            Spacer(Modifier.width(WidgetGap))
+            Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                if (track.source != null) {
+                    Text(
+                        text = track.source.uppercase(),
+                        style = dotLabelStyle(),
+                        color = LauncherTheme.colors.text2,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(SourceGap))
                 }
+                WidgetText(track.title, track.subtitle ?: track.source, titleLines = 2, modifier = Modifier.fillMaxWidth())
             }
         }
         Spacer(Modifier.height(WidgetGap))
@@ -337,14 +324,12 @@ private fun StackedPlayer(track: MusicTrack, innerWidth: Dp, innerHeight: Dp, on
     // The three targets may reach into the padding on both sides, where their glyphs do not go.
     val allControls = innerWidth + SkipOverhangTall * 2 >= MinTouchTarget * 3
     Column(modifier = Modifier.fillMaxSize()) {
-        TrackSwap(track, modifier = Modifier.weight(1f).fillMaxWidth()) { shown ->
-            Column(modifier = Modifier.fillMaxSize()) {
-                if (artworkSize != null) {
-                    TrackArtwork(shown.artwork, size = artworkSize)
-                    Spacer(Modifier.height(V2Spacing.stackGap))
-                }
-                WidgetText(shown.title, shown.subtitle ?: shown.source, titleLines = 1, modifier = Modifier.fillMaxWidth())
+        Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            if (artworkSize != null) {
+                TrackArtwork(track.artwork, size = artworkSize)
+                Spacer(Modifier.height(V2Spacing.stackGap))
             }
+            WidgetText(track.title, track.subtitle ?: track.source, titleLines = 1, modifier = Modifier.fillMaxWidth())
         }
         if (progress != null) DotProgress(progress, Modifier.fillMaxWidth(), spoken = track.spokenProgress)
         Spacer(Modifier.height(WidgetGap))
@@ -364,44 +349,14 @@ private val SourceGap = 6.dp
 private val SkipOverhangTall = 12.dp
 internal val SkipOverhangRow = 8.dp
 
-/** What makes a track another one. Not its artwork: each report brings the same picture as a new bitmap. */
-private data class TrackIdentity(val title: String, val subtitle: String?, val source: String?)
-
-/** A track's artwork and words, which change places when another track starts, and only then. */
-@Composable
-private fun TrackSwap(track: MusicTrack, modifier: Modifier, content: @Composable (MusicTrack) -> Unit) {
-    WidgetStateFade(
-        state = track,
-        kind = { shown -> TrackIdentity(shown.title, shown.subtitle, shown.source) },
-        modifier = modifier,
-        initialScale = V2Motion.contentFadeScale,
-        content = content,
-    )
-}
-
-/** The track's picture, or the dot disc without one. A picture that arrives late fades in over the disc. */
+/** The track's picture, or the dot disc without one. */
 @Composable
 internal fun TrackArtwork(artwork: ImageBitmap?, size: Dp, modifier: Modifier = Modifier) {
-    val disabled = rememberAnimationsDisabled()
-    val presence = remember { Animatable(if (artwork != null) 1f else 0f) }
-    val isCovered by remember { derivedStateOf { presence.value == 1f } }
-    LaunchedEffect(artwork != null, disabled) {
-        when {
-            artwork == null -> presence.snapTo(0f)
-            disabled -> presence.snapTo(1f)
-            else -> presence.animateTo(1f, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
-        }
-    }
-    Box(modifier = modifier.size(size).clip(LauncherTheme.shapes.row)) {
-        if (artwork == null || !isCovered) DotDisc(Modifier.fillMaxSize())
-        if (artwork != null) {
-            Image(
-                bitmap = artwork,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = presence.value },
-            )
-        }
+    val framed = modifier.size(size).clip(LauncherTheme.shapes.row)
+    if (artwork == null) {
+        DotDisc(framed)
+    } else {
+        Image(bitmap = artwork, contentDescription = null, contentScale = ContentScale.Crop, modifier = framed)
     }
 }
 

@@ -3,7 +3,6 @@ package com.vijayabaskar.nlauncher.ui.settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -319,18 +318,16 @@ internal fun ColumnScope.DependentRows(visible: Boolean, content: @Composable Co
         enter = if (animationsDisabled) {
             EnterTransition.None
         } else {
-            expandVertically(V2Motion.contentSizeSpring) +
-                fadeIn(tween(V2Motion.contentFadeInMs, easing = V2Motion.smallStateEasing))
+            expandVertically(V2Motion.settleSize) + fadeIn(V2Motion.enter())
         },
         exit = if (animationsDisabled) {
             ExitTransition.None
         } else {
-            shrinkVertically(V2Motion.contentSizeSpring) +
-                fadeOut(tween(V2Motion.removeMs, easing = V2Motion.smallStateEasing))
+            shrinkVertically(V2Motion.settleSize) + fadeOut(V2Motion.fast())
         },
         label = "dependentRows",
     ) {
-        Column(content = content)
+        Column(if (visible) Modifier else Modifier.outOfReach(), content = content)
     }
 }
 

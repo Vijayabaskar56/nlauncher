@@ -1,15 +1,5 @@
 package com.vijayabaskar.nlauncher.ui.home.builtin
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,10 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -40,8 +26,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -50,49 +34,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
-import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
-import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.home.clock.DOT_FILL
-import kotlin.math.abs
 import kotlin.math.floor
 import kotlin.math.hypot
-import kotlinx.coroutines.flow.collectLatest
-
-/** The new content fades in as the old, faster, fades out. [initialScale] below 1 also grows the new one in. */
-private fun widgetContentSwap(animationsDisabled: Boolean, initialScale: Float): ContentTransform {
-    if (animationsDisabled) return ContentTransform(EnterTransition.None, ExitTransition.None, sizeTransform = null)
-    var enter = fadeIn(tween(V2Motion.contentFadeInMs, easing = V2Motion.EaseOut))
-    if (initialScale < 1f) {
-        enter += scaleIn(tween(V2Motion.contentFadeInMs, easing = V2Motion.EaseOut), initialScale = initialScale)
-    }
-    val exit = fadeOut(tween(V2Motion.contentFadeOutMs, easing = V2Motion.EaseOut))
-    return ContentTransform(enter, exit, sizeTransform = SizeTransform(clip = false))
-}
-
-/**
- * [state] drawn by [content], fading over when its [kind] changes: access was given, the first read
- * arrived, another track started. New data of the same kind only redraws. It fades inside a plate
- * that stays put; [initialScale] below 1 also grows the new content in.
- */
-@Composable
-internal fun <S> WidgetStateFade(
-    state: S,
-    kind: (S) -> Any,
-    modifier: Modifier = Modifier,
-    initialScale: Float = 1f,
-    content: @Composable (S) -> Unit,
-) {
-    val disabled = rememberAnimationsDisabled()
-    AnimatedContent(
-        targetState = state,
-        modifier = modifier,
-        transitionSpec = { widgetContentSwap(disabled, initialScale) },
-        contentKey = kind,
-        label = "widgetState",
-    ) { shown -> content(shown) }
-}
 
 /**
  * What a widget shows instead of its content: a glyph, a title, a hint and, when the widget needs
@@ -291,17 +237,13 @@ internal fun DotFigure(art: DotArt, color: Color, modifier: Modifier = Modifier)
 /** The gap from one progress dot to the next. */
 internal val ProgressPitch = 6.dp
 
-/** Whether a line that shows [shown] of its dots lit should run to [target] rather than step there. */
-internal fun progressJumps(shown: Float, target: Float): Boolean = abs(target - shown) > 1f
-
 /** How lit dot [index] is, 0 to 1, on a line with [litDots] lit: the leading dot takes the remainder. */
 internal fun progressDotLevel(index: Int, litDots: Float): Float = (litDots - index).coerceIn(0f, 1f)
 
 /**
  * A row of dots lit from the start up to [fraction], the way Nothing's widgets draw a level. The
- * leading dot brightens as the track moves through it. A step within a dot shows at once; a seek or
- * a new track runs to its place. [fraction] is read off composition, so a moving line never
- * recomposes the widget, and the line animates only when the value moves.
+ * leading dot brightens as the track moves through it. A seek or a new track shows at once.
+ * [fraction] is read only while drawing, so a moving line never recomposes the widget.
  *
  * [spoken] is the line's state for a screen reader. Keep its text from changing often: TalkBack
  * reads out each change while the widget holds its focus.
@@ -310,29 +252,15 @@ internal fun progressDotLevel(index: Int, litDots: Float): Float = (litDots - in
 internal fun DotProgress(fraction: () -> Float, modifier: Modifier = Modifier, spoken: (() -> String)? = null) {
     val lit = LauncherTheme.colors.text
     val off = LauncherTheme.colors.dotOff
-    val disabled = rememberAnimationsDisabled()
-    val shown = remember { Animatable(fraction().coerceIn(0f, 1f)) }
-    val pitchPx = with(LocalDensity.current) { ProgressPitch.toPx() }
-    val dotCount = remember { mutableIntStateOf(1) }
-    LaunchedEffect(fraction, disabled) {
-        snapshotFlow { fraction().coerceIn(0f, 1f) }.collectLatest { target ->
-            val dots = dotCount.intValue
-            if (!disabled && progressJumps(shown.value * dots, target * dots)) {
-                shown.animateTo(target, tween(V2Motion.smallStateDurationMs, easing = V2Motion.smallStateEasing))
-            } else {
-                shown.snapTo(target)
-            }
-        }
-    }
     val state = if (spoken == null) Modifier else Modifier.semantics { stateDescription = spoken() }
     Spacer(
         modifier = modifier
             .height(ProgressPitch)
             .then(state)
-            .onSizeChanged { size -> dotCount.intValue = progressDotCount(size.width.toFloat(), pitchPx) }
             .drawBehind {
-                val count = progressDotCount(size.width, pitchPx)
-                val litDots = shown.value * count
+                val pitchPx = ProgressPitch.toPx()
+                val count = floor(size.width / pitchPx).toInt().coerceAtLeast(1)
+                val litDots = fraction().coerceIn(0f, 1f) * count
                 val radius = pitchPx * V2Spacing.sliderDotScale / 2f
                 val start = (size.width - pitchPx * count) / 2 + pitchPx / 2
                 for (index in 0 until count) {
@@ -341,5 +269,3 @@ internal fun DotProgress(fraction: () -> Float, modifier: Modifier = Modifier, s
             },
     )
 }
-
-private fun progressDotCount(width: Float, pitch: Float): Int = floor(width / pitch).toInt().coerceAtLeast(1)

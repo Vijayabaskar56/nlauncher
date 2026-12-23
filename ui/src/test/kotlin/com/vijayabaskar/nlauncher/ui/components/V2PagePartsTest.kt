@@ -2,14 +2,12 @@ package com.vijayabaskar.nlauncher.ui.components
 
 import android.graphics.Bitmap
 import android.graphics.Canvas
-import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -27,7 +25,6 @@ import androidx.compose.ui.test.performClick
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.theme.ThemeSpec
-import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -38,7 +35,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The title scan, page and sheet headers, fields and the empty message. 1 dp is 1 px here. */
+/** Page and sheet titles and headers, fields and the empty message. 1 dp is 1 px here. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp-mdpi")
@@ -65,79 +62,13 @@ class V2PagePartsTest {
         return (lastLit + 1 - area.left) / area.width
     }
 
-    private fun afterTheDelay(ms: Int) = rule.mainClock.advanceTimeBy(V2Motion.titleScanDelayMs.toLong() + ms)
-
     @Test
-    fun theTitleScansFromLeftToRightAtOneSpeed() {
-        rule.mainClock.autoAdvance = false
-        setContent { V2PageTitle("HHHHHHHH", scan = true) }
-        rule.mainClock.advanceTimeByFrame()
-        assertEquals("unlit while its page arrives", 0f, litShare(), 0f)
-        afterTheDelay(V2Motion.titleScanMs / 2)
-        assertEquals("half lit halfway through", 0.5f, litShare(), 0.15f)
-        rule.mainClock.advanceTimeBy(V2Motion.titleScanMs.toLong())
-        assertTrue("fully lit, was ${litShare()}", litShare() > 0.95f)
-        rule.onNodeWithText("HHHHHHHH").assert(isHeading())
-    }
-
-    @Test
-    fun aScanInterruptedByItsCallerFinishesFromWhereItIs() {
-        rule.mainClock.autoAdvance = false
-        val scan = mutableStateOf(true)
-        setContent { V2PageTitle("HHHHHHHH", scan = scan.value) }
-        afterTheDelay(V2Motion.titleScanMs / 2)
-        val midway = litShare()
-        // Back starts: the page leaving is no longer the one that arrived.
-        scan.value = false
-        Snapshot.sendApplyNotifications()
-        rule.mainClock.advanceTimeByFrame()
-        val after = litShare()
-        assertTrue("carries on from $midway, was $after", after >= midway && after < midway + 0.3f)
-        rule.mainClock.advanceTimeBy(V2Motion.titleScanMs.toLong())
-        assertTrue(litShare() > 0.95f)
-        scan.value = true
-        Snapshot.sendApplyNotifications()
-        rule.mainClock.advanceTimeByFrame()
-        assertTrue("a title in place does not scan again", litShare() > 0.95f)
-    }
-
-    @Test
-    fun aTitleRestoredWithItsPageIsAlreadyLit() {
-        rule.mainClock.autoAdvance = false
-        val isPageShown = mutableStateOf(true)
-        setContent {
-            val pages = rememberSaveableStateHolder()
-            if (isPageShown.value) pages.SaveableStateProvider("page") { V2PageTitle("HHHHHHHH", scan = true) }
-        }
-        afterTheDelay(V2Motion.titleScanMs * 2)
-        for (shown in listOf(false, true)) {
-            isPageShown.value = shown
-            Snapshot.sendApplyNotifications()
-            rule.mainClock.advanceTimeByFrame()
-        }
-        assertTrue("lit from its first frame, was ${litShare()}", litShare() > 0.95f)
-    }
-
-    @Test
-    fun aTitleIsLitAtOnceWithoutAnimationsAndByDefault() {
-        val resolver = rule.activity.contentResolver
-        Settings.Secure.putInt(resolver, "reduce_motion", 1)
-        try {
-            rule.mainClock.autoAdvance = false
-            setContent { V2PageTitle("HHHHHHHH", scan = true) }
-            rule.mainClock.advanceTimeByFrame()
-            assertTrue(litShare() > 0.95f)
-        } finally {
-            Settings.Secure.putInt(resolver, "reduce_motion", 0)
-        }
-    }
-
-    @Test
-    fun aTitleDoesNotScanUnlessAsked() {
+    fun aTitleIsWholeOnItsFirstFrame() {
         rule.mainClock.autoAdvance = false
         setContent { V2PageTitle("HHHHHHHH") }
         rule.mainClock.advanceTimeByFrame()
         assertTrue(litShare() > 0.95f)
+        rule.onNodeWithText("HHHHHHHH").assert(isHeading())
     }
 
     @Test

@@ -32,7 +32,6 @@ import com.vijayabaskar.nlauncher.notifications.NotificationState
 import com.vijayabaskar.nlauncher.notifications.NowPlaying
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
-import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.glass
 import com.vijayabaskar.nlauncher.ui.home.builtin.CompactWidgetPlatePadding
@@ -40,7 +39,6 @@ import com.vijayabaskar.nlauncher.ui.home.builtin.SkipOverhangRow
 import com.vijayabaskar.nlauncher.ui.home.builtin.TrackArtwork
 import com.vijayabaskar.nlauncher.ui.home.builtin.TrackControls
 import com.vijayabaskar.nlauncher.ui.home.builtin.WidgetGap
-import com.vijayabaskar.nlauncher.ui.home.builtin.WidgetStateFade
 import com.vijayabaskar.nlauncher.ui.home.builtin.WidgetText
 import com.vijayabaskar.nlauncher.ui.home.builtin.widgetOverhang
 
@@ -101,20 +99,9 @@ internal fun MediaCard(
             .padding(CompactWidgetPlatePadding),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        WidgetStateFade(
-            state = MediaCardContent(title = title, subtitle = subtitle, artwork = artwork),
-            // Not the artwork: each report from the player brings the same picture as a new bitmap,
-            // so the card would fade again on every pause and seek.
-            kind = { content -> content.title to content.subtitle },
-            modifier = Modifier.weight(1f),
-            initialScale = V2Motion.contentFadeScale,
-        ) { shown ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TrackArtwork(shown.artwork, size = HomeMetrics.baseIcon)
-                Spacer(modifier = Modifier.width(WidgetGap))
-                WidgetText(shown.title, shown.subtitle, titleLines = 2, modifier = Modifier.weight(1f))
-            }
-        }
+        TrackArtwork(artwork, size = HomeMetrics.baseIcon)
+        Spacer(modifier = Modifier.width(WidgetGap))
+        WidgetText(title, subtitle, titleLines = 2, modifier = Modifier.weight(1f))
         Spacer(modifier = Modifier.width(V2Spacing.suggestedGap))
         TrackControls(
             controls = controls,
@@ -124,12 +111,6 @@ internal fun MediaCard(
         )
     }
 }
-
-private data class MediaCardContent(
-    val title: String,
-    val subtitle: String?,
-    val artwork: ImageBitmap?,
-)
 
 internal fun appLabel(packageManager: PackageManager, packageName: String): String? = try {
     packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString()

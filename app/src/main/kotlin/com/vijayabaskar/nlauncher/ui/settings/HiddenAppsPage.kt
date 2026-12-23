@@ -3,7 +3,6 @@ package com.vijayabaskar.nlauncher.ui.settings
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.background
@@ -174,8 +173,7 @@ internal fun <T> HiddenAppsList(
                     enter = if (disabled) {
                         EnterTransition.None
                     } else {
-                        fadeIn(tween(V2Motion.addMs, easing = V2Motion.EaseOut)) +
-                            scaleIn(tween(V2Motion.addMs, easing = V2Motion.EaseOut), initialScale = V2Motion.addInitialScale)
+                        fadeIn(V2Motion.enter()) + scaleIn(V2Motion.enter(), initialScale = V2Motion.startScale)
                     },
                 ) {
                     SettingsCard(modifier = Modifier.padding(horizontal = V2Spacing.pageMargin)) {
@@ -190,9 +188,9 @@ internal fun <T> HiddenAppsList(
                 val endsRun = index == items.lastIndex || run != group?.invoke(items[index + 1])
                 Column(
                     modifier = Modifier.animateItem(
-                        fadeInSpec = tween(V2Motion.addMs, easing = V2Motion.EaseOut),
-                        placementSpec = V2Motion.itemPlacementSpring,
-                        fadeOutSpec = tween(V2Motion.removeMs, easing = V2Motion.EaseOut),
+                        fadeInSpec = V2Motion.enter(),
+                        placementSpec = V2Motion.settleOffset,
+                        fadeOutSpec = V2Motion.fast(),
                     ),
                 ) {
                     if (run != null && startsRun) {

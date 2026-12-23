@@ -1,7 +1,5 @@
 package com.vijayabaskar.nlauncher.ui.components
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -22,10 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,10 +47,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.uikit.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
-import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Radii
 import com.vijayabaskar.nlauncher.theme.V2Spacing
-import kotlin.math.floor
 
 /** The back arrow's visible size inside its 48 dp touch target. */
 private val BackArrow = 24.dp
@@ -82,7 +75,6 @@ fun V2BackButton(
 /**
  * A page's header: the back arrow, the dot title under it, then [V2Spacing.pageTitleBottomGap]
  * whatever comes first on the page. With no [onBack] it is a main page: no arrow, a larger title.
- * [scanTitle] is [V2PageTitle]'s `scan`, for a page opened going forward.
  */
 @Composable
 fun V2PageHeader(
@@ -90,7 +82,6 @@ fun V2PageHeader(
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     backDescription: String = "",
-    scanTitle: Boolean = false,
 ) {
     Column(modifier = modifier.fillMaxWidth().padding(bottom = V2Spacing.pageTitleBottomGap)) {
         if (onBack != null) {
@@ -106,56 +97,14 @@ fun V2PageHeader(
         V2PageTitle(
             title = title,
             compact = onBack != null,
-            scan = scanTitle,
             maxLines = 2,
             modifier = Modifier.padding(horizontal = V2Spacing.pageTitleInset),
         )
     }
 }
 
-/** One column of the dot face, as a share of its font size: every glyph sits on this grid. */
-private const val DotColumnEm = 0.1f
-
 /**
- * A page title scanning on: the whole title shows in `dotOff` from the first frame, and [color]
- * fills it column by column from the left, once. A title restored with its page is already lit.
- */
-@Composable
-internal fun V2ScanningTitle(
-    drawnTitle: String,
-    style: TextStyle,
-    color: Color,
-    maxLines: Int,
-    modifier: Modifier = Modifier,
-) {
-    val hasScanned = rememberSaveable { mutableStateOf(false) }
-    val disabled = rememberAnimationsDisabled()
-    val lit = remember { Animatable(if (hasScanned.value || disabled) 1f else 0f) }
-    LaunchedEffect(disabled) {
-        hasScanned.value = true
-        if (disabled) {
-            lit.snapTo(1f)
-        } else {
-            lit.animateTo(1f, tween(V2Motion.titleScanMs, V2Motion.titleScanDelayMs, V2Motion.titleScanEasing))
-        }
-    }
-    V2TwoInkText(
-        text = drawnTitle,
-        style = style,
-        ink = color,
-        rest = LauncherTheme.colors.dotOff,
-        maxLines = maxLines,
-        modifier = modifier,
-        inkSpan = {
-            val column = style.fontSize.toPx() * DotColumnEm
-            val end = if (lit.value >= 1f) size.width else floor(size.width * lit.value / column) * column
-            0f..end
-        },
-    )
-}
-
-/**
- * A text in two inks: [ink] across the span of x positions [inkSpan] returns, [rest] either side of
+ * One line in two inks: [ink] across the span of x positions [inkSpan] returns, [rest] either side of
  * it. The span is read while drawing, so moving it neither recomposes nor lays the text out again.
  */
 @Composable
@@ -166,7 +115,6 @@ internal fun V2TwoInkText(
     rest: Color,
     inkSpan: DrawScope.() -> ClosedFloatingPointRange<Float>,
     modifier: Modifier = Modifier,
-    maxLines: Int = 1,
 ) {
     val pass = remember { InkPass() }
     BasicText(
@@ -174,7 +122,7 @@ internal fun V2TwoInkText(
         style = style,
         // Asked again on each drawContent() below, so one text layout draws in either ink.
         color = { if (pass.isInked) ink else rest },
-        maxLines = maxLines,
+        maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier.drawWithContent {
             val span = inkSpan()

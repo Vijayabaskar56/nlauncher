@@ -203,21 +203,19 @@ internal fun CalendarWidgetContent(
         val width = maxWidth
         val height = maxHeight
         BuiltinPlate(padding = PaddingValues(0.dp)) {
-            WidgetStateFade(state, kind = { shown -> shown == CalendarWidgetState.NoAccess }) { shown ->
-                if (shown == CalendarWidgetState.NoAccess) {
-                    WidgetMessageBody(
-                        width = width,
-                        height = height,
-                        glyph = V2Glyphs.Calendar,
-                        title = stringResource(R.string.builtin_calendar_access),
-                        hint = stringResource(R.string.builtin_calendar_access_hint),
-                        actionLabel = stringResource(R.string.builtin_widget_allow),
-                        onAction = onAllow,
-                        narrowTitle = stringResource(R.string.builtin_widget_calendar),
-                    )
-                } else {
-                    AgendaContent((shown as? CalendarWidgetState.Ready)?.days, format, width, height, onOpen, onOpenDay)
-                }
+            if (state == CalendarWidgetState.NoAccess) {
+                WidgetMessageBody(
+                    width = width,
+                    height = height,
+                    glyph = V2Glyphs.Calendar,
+                    title = stringResource(R.string.builtin_calendar_access),
+                    hint = stringResource(R.string.builtin_calendar_access_hint),
+                    actionLabel = stringResource(R.string.builtin_widget_allow),
+                    onAction = onAllow,
+                    narrowTitle = stringResource(R.string.builtin_widget_calendar),
+                )
+            } else {
+                AgendaContent((state as? CalendarWidgetState.Ready)?.days, format, width, height, onOpen, onOpenDay)
             }
         }
     }
@@ -264,10 +262,10 @@ private fun AgendaContent(
             }
             DateHeader(today, format.locale, dateTap)
         }
-        WidgetStateFade(days, kind = { shown -> shown == null }, modifier = Modifier.weight(1f).fillMaxWidth()) { shown ->
+        Box(modifier = Modifier.weight(1f).fillMaxWidth(), propagateMinConstraints = true) {
             when {
-                shown == null -> Unit
-                shown.isEmpty() -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
+                days == null -> Unit
+                days.isEmpty() -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
                     Text(
                         text = stringResource(R.string.builtin_calendar_empty),
                         style = LauncherTheme.typography.subtitle,
@@ -278,7 +276,7 @@ private fun AgendaContent(
                 else -> {
                     val listHeight = height - ListChrome - if (showDate) DateHeaderHeight else 0.dp
                     val lines = (listHeight / rowHeight).toInt()
-                    Agenda(fitAgenda(shown, lines), today, format, stacked, onOpen)
+                    Agenda(fitAgenda(days, lines), today, format, stacked, onOpen)
                 }
             }
         }
