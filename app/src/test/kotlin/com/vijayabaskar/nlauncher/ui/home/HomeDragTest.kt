@@ -35,6 +35,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -535,7 +536,7 @@ class HomeDragTest {
         frame()
         frame()
         val first = boundsOf("Folder")
-        assertEquals("starts a little small", rest.width * NewFolderScale, first.width, 2.5f)
+        assertEquals("starts a little small", rest.width * V2Motion.startScale, first.width, 2.5f)
         step(64)
         assertTrue("grows from there", boundsOf("Folder").width > first.width)
         step(1500)
@@ -930,46 +931,60 @@ class HomeDragTest {
     private fun onHome(app: InstalledApp): Boolean = home.tiles.orEmpty().any { placed -> placed.appId == app.id }
 
     @Test
-    fun aRemovedTileShrinksAwayWithUndoAlreadyOffered() {
+    fun aRemovedTileIsGoneOnTheTapWithUndoOffered() {
         showHome()
-        val rest = boundsOf("Chrome")
         removeFromPopup("Chrome")
-        rule.onNodeWithText("Removed Chrome").assertExists()
-        step(48)
-        val midway = boundsOf("Chrome").width / rest.width
-        assertTrue("shrinking, was $midway", midway < 0.95f && midway > V2Motion.dragVanishScale)
-        assertEquals("nothing is written before it has gone", 0, changes)
-        step(120)
-        assertEquals(1, changes)
+        assertEquals("written on the tap", 1, changes)
         assertTrue(!onHome(chrome))
-        step(1000)
         rule.onNodeWithContentDescription("Chrome").assertDoesNotExist()
+        rule.onNodeWithText("Removed Chrome").assertExists()
+        step(1000)
         rule.onNodeWithText("Undo").assertExists()
         step(4000)
         rule.onNodeWithText("Undo").assertDoesNotExist()
+        assertEquals(1, changes)
     }
 
     @Test
-    fun undoDuringTheShrinkWritesNothingAndSpringsBackFromThere() {
+    fun aRemovedTileTakesNoTouchWhileItsWriteIsOnItsWay() {
         showHome()
         val before = home
         val rest = boundsOf("Chrome")
+        storeIsSlow = true
         removeFromPopup("Chrome")
-        step(48)
-        val caught = boundsOf("Chrome").width
+        rule.onNodeWithContentDescription("Chrome").assertIsNotDisplayed()
+        // Past the popup's own exit, and well within the wait for the write.
+        step(250)
+        tap(rest.center)
+        frame()
+        assertEquals("nothing is there to launch", emptyList<String>(), launched)
+        assertEquals("one removal", 1, unstored.size)
+
+        // Undone before the removal has even landed: it comes back exactly where it was.
         tapUndo()
         frame()
-        val next = boundsOf("Chrome").width
-        assertTrue("from its size now, not from the start: $caught then $next", next > caught - 1f && next < rest.width - 1f)
         assertEquals(1, count(HapticFeedbackType.Confirm))
+        for (write in unstored) home = write(home)
         step(1500)
+        assertEquals(before.tiles.orEmpty().toSet(), home.tiles.orEmpty().toSet())
         assertEquals(rest, boundsOf("Chrome"))
-        assertEquals(0, changes)
-        assertEquals(before, home)
     }
 
     @Test
-    fun undoPopsTheItemBackInItsPlace() {
+    fun aSecondTapOnTheBadgeRemovesNothingMore() {
+        showHome()
+        enterEditMode()
+        val badge = rule.onNodeWithContentDescription("Remove Chrome").fetchSemanticsNode().boundsInRoot.center
+        storeIsSlow = true
+        tap(badge)
+        frame()
+        tap(badge)
+        frame()
+        assertEquals("one removal", 1, unstored.size)
+    }
+
+    @Test
+    fun undoBringsTheItemBackInItsPlace() {
         showHome()
         val before = home
         val rest = boundsOf("Chrome")
@@ -978,7 +993,7 @@ class HomeDragTest {
         tapUndo()
         frame()
         val first = boundsOf("Chrome")
-        assertTrue("starts small, was ${first.width}", first.width < rest.width * 0.85f)
+        assertTrue("starts a little small, was ${first.width}", first.width < rest.width * 0.97f)
         assertEquals("in its own place", rest.center.x, first.center.x, 1f)
         assertEquals("it landed", 1, count(HapticFeedbackType.Confirm))
         step(1500)
@@ -1002,15 +1017,15 @@ class HomeDragTest {
     }
 
     @Test
-    fun leavingHomeMidShrinkStillRemovesTheItemAndFreesItsId() {
+    fun leavingHomeClosesTheUndoWindowAndFreesTheWidgetsId() {
         showHome()
         removeFromPopup("Widget")
-        step(48)
-        assertEquals(0, changes)
+        assertEquals(1, changes)
+        assertEquals(emptyList<PlacedWidget>(), home.widgets)
+        assertEquals("Undo can still bring it back", emptyList<Pair<Int, Boolean>>(), freed)
         shown = false
         step(200)
         assertEquals(1, changes)
-        assertEquals(emptyList<PlacedWidget>(), home.widgets)
         assertEquals(listOf(7 to false), freed)
     }
 
@@ -1055,17 +1070,12 @@ class HomeDragTest {
     }
 
     @Test
-    fun aMemberTakenOutOfItsFolderShrinksAwayToo() {
+    fun aMemberTakenOutOfItsFolderIsGoneOnTheTapToo() {
         showOpenFolder()
-        val rest = boundsOf("Mail")
         removeFromPopup("Mail", action = "Remove from folder")
-        step(48)
-        val midway = boundsOf("Mail").width / rest.width
-        assertTrue("shrinking, was $midway", midway < 0.95f && midway > V2Motion.dragVanishScale)
-        assertEquals(0, changes)
-        step(200)
         assertEquals(1, changes)
         rule.onNodeWithContentDescription("Mail").assertDoesNotExist()
+        rule.onNodeWithText("Removed Mail").assertExists()
     }
 
     @Test
@@ -1080,7 +1090,7 @@ class HomeDragTest {
         tapUndo()
         frame()
         val first = boundsOf("Mail")
-        assertTrue("it grows back, was ${first.width}", first.width < rest.width * 0.85f)
+        assertTrue("it starts a little small, was ${first.width}", first.width < rest.width * 0.97f)
         assertEquals("it landed", 1, count(HapticFeedbackType.Confirm))
         step(1500)
         assertEquals(before.tiles.orEmpty().toSet(), home.tiles.orEmpty().toSet())
@@ -1103,7 +1113,7 @@ class HomeDragTest {
         val midway = boundsOf("Tools").width
         step(1500)
         assertEquals(before.tiles.orEmpty().toSet(), home.tiles.orEmpty().toSet())
-        assertTrue("the folder pops back up: $midway", midway < boundsOf("Tools").width)
+        assertTrue("the folder is what comes back: $midway", midway < boundsOf("Tools").width)
         rule.onNodeWithContentDescription("Notes").assertDoesNotExist()
     }
 
