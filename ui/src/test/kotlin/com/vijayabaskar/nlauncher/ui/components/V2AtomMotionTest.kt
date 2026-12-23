@@ -1,6 +1,7 @@
 package com.vijayabaskar.nlauncher.ui.components
 
 import android.provider.Settings
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.mutableFloatStateOf
@@ -8,12 +9,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -24,8 +26,9 @@ import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.theme.ThemeSpec
 import com.vijayabaskar.nlauncher.theme.V2Motion
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertSame
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -33,6 +36,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** The atoms' own motion, stepped by hand: midway, interrupted, and with animations disabled. */
 @RunWith(RobolectricTestRunner::class)
@@ -170,25 +174,6 @@ class V2AtomMotionTest {
 
     // --- The icon button's glyph ----------------------------------------------------------------
 
-    private val glyph = mutableStateOf<ImageVector>(V2Glyphs.Play)
-    private lateinit var swap: V2GlyphSwapState
-
-    private fun showGlyph() {
-        rule.mainClock.autoAdvance = false
-        swap = V2GlyphSwapState(glyph.value)
-        rule.setContent {
-            NLauncherTheme(ThemeSpec(mode = ThemeMode.Dark)) {
-                V2SwappingGlyph(glyph = glyph.value, size = 20.dp, tint = { Color.White }, state = swap)
-            }
-        }
-        rule.mainClock.advanceTimeByFrame()
-    }
-
-    private fun want(next: ImageVector) {
-        glyph.value = next
-        settleState()
-    }
-
     /**
      * Applies a state change made by the test or a finger, then runs three frames: one recomposes,
      * the next is where an animation starts, and the third is the first that shows it moving.
@@ -198,87 +183,42 @@ class V2AtomMotionTest {
         repeat(3) { rule.mainClock.advanceTimeByFrame() }
     }
 
-    @Test
-    fun theOldGlyphLeavesBeforeTheNewOneGrowsIn() {
-        showGlyph()
-        assertEquals("a button appears with its glyph in place", 1f, swap.presence, 0.001f)
-
-        want(V2Glyphs.Check)
-        rule.mainClock.advanceTimeBy(16)
-        assertSame(V2Glyphs.Play, swap.shown)
-        assertTrue("the old one is leaving, was ${swap.presence}", swap.presence < 1f)
-
-        rule.mainClock.advanceTimeBy(V2Motion.glyphSwapOutMs.toLong())
-        assertSame(V2Glyphs.Check, swap.shown)
-        assertTrue("the new one is coming in, was ${swap.presence}", swap.presence < 1f)
-        assertTrue(swap.scale >= V2Motion.glyphSwapScale && swap.scale < 1f)
-
-        rule.mainClock.advanceTimeBy(200)
-        assertEquals(1f, swap.presence, 0.001f)
-        assertEquals(1f, swap.scale, 0.001f)
-    }
+    private fun buttonPixels() = rule.onNodeWithTag("button").captureToImage().toPixelMap().buffer.copyOf()
 
     @Test
-    fun aChangeStraightBackBringsTheSameGlyphBackFromWhereItIs() {
-        showGlyph()
-        want(V2Glyphs.Check)
-        val leaving = swap.presence
-        assertTrue("on its way out, was $leaving", leaving > 0f && leaving < 1f)
-
-        want(V2Glyphs.Play)
-        assertSame(V2Glyphs.Play, swap.shown)
-        assertTrue("never jumps to gone, was ${swap.presence}", swap.presence > 0f)
-        rule.mainClock.advanceTimeBy(200)
-        assertSame(V2Glyphs.Play, swap.shown)
-        assertEquals(1f, swap.presence, 0.001f)
-    }
-
-    @Test
-    fun theGlyphChangesInOneStepWithAnimationsDisabled() = withReducedMotion {
-        showGlyph()
-        want(V2Glyphs.Check)
-        assertSame(V2Glyphs.Check, swap.shown)
-        assertEquals(1f, swap.presence, 0.001f)
-    }
-
-    // --- The message pill and its check ---------------------------------------------------------
-
-    private lateinit var check: V2DotCheckState
-
-    private fun showCheck() {
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun theGlyphChangesInOneFrame() {
+        val glyph = mutableStateOf<ImageVector>(V2Glyphs.Play)
         rule.mainClock.autoAdvance = false
-        check = V2DotCheckState()
-        rule.setContent { NLauncherTheme(ThemeSpec(mode = ThemeMode.Dark)) { V2DotCheck(state = check) } }
+        rule.setContent {
+            NLauncherTheme(ThemeSpec(mode = ThemeMode.Dark)) {
+                V2IconButton(glyph.value, "Play", onClick = {}, modifier = Modifier.testTag("button"))
+            }
+        }
         rule.mainClock.advanceTimeByFrame()
+        val play = buttonPixels()
+
+        glyph.value = V2Glyphs.Check
+        Snapshot.sendApplyNotifications()
+        rule.mainClock.advanceTimeByFrame()
+        val first = buttonPixels()
+        assertFalse("the glyph is another one", play.contentEquals(first))
+        rule.mainClock.advanceTimeBy(500)
+        assertArrayEquals("and it is whole at once", buttonPixels(), first)
     }
 
-    @Test
-    fun theCheckLightsDotByDotAfterThePillArrives() {
-        showCheck()
-        rule.mainClock.advanceTimeBy(V2Motion.dotCheckDelayMs - 16L)
-        assertEquals("it waits for the pill", 0f, check.lit(0), 0.001f)
-
-        rule.mainClock.advanceTimeBy(80)
-        assertTrue("a pen's order: ${(0..6).map(check::lit)}", check.lit(0) > check.lit(3) && check.lit(3) > check.lit(6))
-
-        rule.mainClock.advanceTimeBy(200)
-        for (dot in 0..6) assertEquals(1f, check.lit(dot), 0.001f)
-    }
-
-    @Test
-    fun theCheckIsDrawnWholeWithAnimationsDisabled() = withReducedMotion {
-        showCheck()
-        for (dot in 0..6) assertEquals(1f, check.lit(dot), 0.001f)
-    }
+    // --- The message pill -----------------------------------------------------------------------
 
     private val message = mutableStateOf<String?>("Removed Chrome")
     private var undone = 0
+    private var tapsBehind = 0
 
     private fun showPill() {
         rule.mainClock.autoAdvance = false
         rule.setContent {
             NLauncherTheme(ThemeSpec(mode = ThemeMode.Dark)) {
                 Box {
+                    Box(Modifier.matchParentSize().clickable { tapsBehind++ })
                     V2MessagePill(message = message.value, actionLabel = "Undo", onAction = { undone++ }, success = true)
                 }
             }
@@ -295,7 +235,19 @@ class V2AtomMotionTest {
     }
 
     @Test
-    fun thePillKeepsItsTextWhileItLeavesAndItsActionIsThenInert() {
+    fun itsActionTakesATapOnThePillsFirstFrame() {
+        message.value = null
+        showPill()
+        message.value = "Removed Chrome"
+        Snapshot.sendApplyNotifications()
+        rule.mainClock.advanceTimeByFrame()
+        rule.onNodeWithText("Undo").performClick()
+        assertEquals(1, undone)
+        assertEquals("the pill has the tap to itself", 0, tapsBehind)
+    }
+
+    @Test
+    fun thePillKeepsItsTextWhileItLeavesAndATapGoesToWhatIsBehindIt() {
         showPill()
         message.value = null
         settleState()
@@ -303,6 +255,7 @@ class V2AtomMotionTest {
         rule.onNodeWithText("Removed Chrome").assertExists()
         rule.onNodeWithText("Undo").performClick()
         assertEquals("there is nothing left to undo", 0, undone)
+        assertEquals(1, tapsBehind)
 
         rule.mainClock.advanceTimeBy(300)
         rule.onNodeWithText("Removed Chrome").assertDoesNotExist()

@@ -1,15 +1,9 @@
 package com.vijayabaskar.nlauncher.ui.components
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -18,7 +12,6 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -26,7 +19,6 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
-import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 
 /** The round plate behind a [V2IconButton]'s glyph. */
@@ -55,8 +47,8 @@ enum class V2IconPlate {
 
 /**
  * A round icon button read as [label], in a 48 dp target whatever its [plateSize]. Plate and glyph
- * shrink together on a press. When [glyph] changes (play to pause) the old one leaves before the
- * new one grows in, so the two are never both readable; change [label] with it.
+ * shrink together on a press. When [glyph] changes (play to pause) it swaps in one frame, since that
+ * is the answer to the tap; change [label] with it.
  *
  * [tint] is the plate's own ink unless given. [dot] marks a button whose setting is not at rest,
  * such as a filter that hides something; say so in [label] too.
@@ -132,7 +124,13 @@ fun V2IconButton(
             },
             contentAlignment = Alignment.Center,
         ) {
-            V2SwappingGlyph(glyph = glyph, size = glyphSize, tint = ::currentInk)
+            val painter = rememberVectorPainter(glyph)
+            // Not a V2Icon: the ink fades as the button is enabled, and is read only as it draws.
+            Box(
+                Modifier.size(glyphSize).drawBehind {
+                    with(painter) { draw(size, colorFilter = ColorFilter.tint(currentInk())) }
+                },
+            )
         }
     }
 }
@@ -140,62 +138,3 @@ fun V2IconButton(
 /** The state dot, under the glyph's lower end corner. */
 private val IconDotSize = 6.dp
 private val IconDotOffset = 7.dp
-
-/**
- * State for [V2SwappingGlyph]: one glyph at a time, and how present it is. A swap takes the glyph
- * on show out from where it is and brings the wanted one in, so a second change part way, or a
- * change straight back, carries on instead of jumping.
- */
-@Stable
-internal class V2GlyphSwapState(initial: ImageVector) {
-    private val shownGlyph = mutableStateOf(initial)
-    private val progress = Animatable(1f)
-
-    /** The glyph being drawn, which follows the wanted one half way through a swap. */
-    val shown: ImageVector get() = shownGlyph.value
-
-    /** 0f gone, 1f in place; read only in draw lambdas or tests. */
-    val presence: Float get() = progress.value
-
-    /** Size of the glyph at its current [presence]; read only in draw lambdas or tests. */
-    val scale: Float get() = V2Motion.glyphSwapScale + (1f - V2Motion.glyphSwapScale) * progress.value
-
-    suspend fun show(glyph: ImageVector, animationsDisabled: Boolean) {
-        if (animationsDisabled) {
-            shownGlyph.value = glyph
-            progress.snapTo(1f)
-            return
-        }
-        if (shownGlyph.value != glyph) {
-            progress.animateTo(0f, tween(V2Motion.glyphSwapOutMs, easing = V2Motion.EaseOut))
-            shownGlyph.value = glyph
-        }
-        if (progress.value < 1f) progress.animateTo(1f, tween(V2Motion.glyphSwapInMs, easing = V2Motion.EaseOut))
-    }
-}
-
-/**
- * A glyph that swaps in place when [glyph] changes, drawn without a layer: its fade, size and
- * [tint] are all read as it draws.
- */
-@Composable
-internal fun V2SwappingGlyph(
-    glyph: ImageVector,
-    size: Dp,
-    tint: () -> Color,
-    modifier: Modifier = Modifier,
-    state: V2GlyphSwapState = remember { V2GlyphSwapState(glyph) },
-) {
-    val animationsDisabled = rememberAnimationsDisabled()
-    LaunchedEffect(state, glyph, animationsDisabled) { state.show(glyph, animationsDisabled) }
-    val painter = rememberVectorPainter(state.shown)
-    Box(
-        modifier.size(size).drawBehind {
-            val presence = state.presence
-            if (presence <= 0f) return@drawBehind
-            scale(state.scale) {
-                with(painter) { draw(this@drawBehind.size, alpha = presence, colorFilter = ColorFilter.tint(tint())) }
-            }
-        },
-    )
-}

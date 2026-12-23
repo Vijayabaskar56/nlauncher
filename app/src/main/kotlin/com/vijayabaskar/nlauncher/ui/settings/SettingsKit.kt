@@ -39,18 +39,10 @@ import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupCard
 /** How far scrolled content fades out at the page's top and bottom edges. */
 private val FadeEdge = 28.dp
 
-/**
- * A settings page's header, with the space under it. The title scans on as the page opens. Going
- * Back finds the page's saved state, where the scan has already played, so it is still then.
- */
+/** A settings page's header, with the space under it. */
 @Composable
 internal fun SettingsPageHeader(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier) {
-    V2PageHeader(
-        title = title,
-        onBack = onBack,
-        modifier = modifier,
-        scanTitle = true,
-    )
+    V2PageHeader(title = title, onBack = onBack, modifier = modifier)
 }
 
 /**
