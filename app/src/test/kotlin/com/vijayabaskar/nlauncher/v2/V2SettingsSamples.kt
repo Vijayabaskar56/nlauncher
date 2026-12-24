@@ -421,11 +421,15 @@ fun V2SettingsAboutDark() = AboutPage(dark = true)
 @Composable
 private fun HiddenAppsSample(dark: Boolean) {
     ProductionPage(dark) {
+        val listState = androidx.compose.foundation.lazy.rememberLazyListState()
         com.vijayabaskar.nlauncher.ui.settings.SettingsDetailPage(
             title = androidx.compose.ui.res.stringResource(com.vijayabaskar.nlauncher.R.string.hidden_apps_title),
             onBack = {},
-        ) {
+            state = listState,
+        ) { bigTitle ->
             com.vijayabaskar.nlauncher.ui.settings.HiddenAppsList(
+                listState = listState,
+                bigTitle = bigTitle,
                 items = listOf("Camera", "Maps", "Chrome"),
                 key = { label -> label },
                 label = { label -> label },
@@ -469,8 +473,11 @@ private fun samplePalette(dark: Boolean): com.vijayabaskar.nlauncher.settings.Cu
 private fun PaletteEditorSample(dark: Boolean) {
     val palette = samplePalette(dark)
     ProductionPage(dark) {
-        com.vijayabaskar.nlauncher.ui.settings.SettingsDetailPage(title = palette.name, onBack = {}) {
+        val scrollState = androidx.compose.foundation.rememberScrollState()
+        com.vijayabaskar.nlauncher.ui.settings.SettingsDetailPage(title = palette.name, onBack = {}, state = scrollState) { bigTitle ->
             com.vijayabaskar.nlauncher.ui.settings.PaletteEditorPage(
+                scrollState = scrollState,
+                bigTitle = bigTitle,
                 palette = palette,
                 isInUse = true,
                 onRename = {},
@@ -495,11 +502,15 @@ private fun ColorEditorSample(dark: Boolean) {
     val palette = samplePalette(dark)
     val role = com.vijayabaskar.nlauncher.settings.PaletteRole.Accent
     ProductionPage(dark) {
+        val scrollState = androidx.compose.foundation.rememberScrollState()
         com.vijayabaskar.nlauncher.ui.settings.SettingsDetailPage(
             title = androidx.compose.ui.res.stringResource(com.vijayabaskar.nlauncher.R.string.settings_role_accent),
             onBack = {},
-        ) {
+            state = scrollState,
+        ) { bigTitle ->
             com.vijayabaskar.nlauncher.ui.settings.ColorEditorPage(
+                scrollState = scrollState,
+                bigTitle = bigTitle,
                 palette = palette,
                 role = role,
                 onColorChange = {},

@@ -36,7 +36,7 @@ None on taps, launches, chips, play or page swipes.
 
 | Job | Style |
 |---|---|
-| Page title | `pageTitleCompact` in dots; only the main Settings page uses `pageTitle` |
+| Page title | `pageTitleCompact` in dots; only the main Settings page uses `pageTitle`. A page with a back arrow pins it in `V2PageBar` and scrolls `V2PageBigTitle` first in its content: the big title fades as it goes under the bar, then `pageBarTitle` fades in beside the arrow (`SettingsScrollPage`, `SettingsDetailPage`) |
 | Sheet or dialog title | `cardHeader`, centred, through `V2SheetLayout` or `V2SheetHeader`. A folder's name stays `folderTitle`: it is content |
 | Label over a group, on every surface | `V2SectionLabelRow`: `subtitle` 14, sentence case, `text2` |
 | Row title / second line | `title` / `subtitle` in `text2` |

@@ -1,6 +1,7 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
 import com.vijayabaskar.nlauncher.ui.SettingRow
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -74,11 +75,12 @@ internal fun PaletteEditorPage(
     onShare: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
+    scrollState: ScrollState = rememberScrollState(),
+    bigTitle: @Composable () -> Unit = {},
 ) {
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
     val colors = LauncherTheme.colors
 
-    val scrollState = rememberScrollState()
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -86,6 +88,7 @@ internal fun PaletteEditorPage(
             .verticalScroll(scrollState)
             .padding(horizontal = V2Spacing.pageMargin),
     ) {
+        bigTitle()
         Column(verticalArrangement = Arrangement.spacedBy(V2Spacing.pageGroupGap)) {
             PalettePreviewPanel(colors = palette.colors)
             PaletteNameField(paletteId = palette.id, name = palette.name, onRename = onRename)
@@ -215,6 +218,8 @@ internal fun ColorEditorPage(
     role: PaletteRole,
     onColorChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    scrollState: ScrollState = rememberScrollState(),
+    bigTitle: @Composable () -> Unit = {},
 ) {
     // Every change is saved as it is made, so this is the way back to the colour the page opened with.
     val initialArgb = rememberSaveable(palette.id, role) { palette.colors.colorFor(role) }
@@ -226,41 +231,42 @@ internal fun ColorEditorPage(
         palette.colors.withColor(role, workingArgb)
     }
 
-    val scrollState = rememberScrollState()
     Column(
         modifier = modifier
             .fillMaxWidth()
             .settingsFadingEdges(scrollState)
             .verticalScroll(scrollState)
             .padding(horizontal = V2Spacing.pageMargin),
-        verticalArrangement = Arrangement.spacedBy(V2Spacing.pageGroupGap),
     ) {
-        PalettePreviewPanel(colors = previewColors)
-        BeforeAndNowSwatch(
-            before = initialArgb,
-            now = workingArgb,
-            onGoBack = {
-                hsv = argbToHsv(initialArgb)
-                hexText = formatHexColor(initialArgb)
-                onColorChange(initialArgb)
-            },
-        )
-        ColorPickerControls(
-            hsv = hsv,
-            hexText = hexText,
-            onHsvChange = { newHsv ->
-                hsv = newHsv
-                hexText = formatHexColor(hsvToArgb(newHsv))
-            },
-            onHexTextChange = { newText ->
-                hexText = newText
-                parseHexColor(newText)?.let { parsed ->
-                    hsv = argbToHsv(parsed)
-                    onColorChange(parsed)
-                }
-            },
-            onGestureFinished = { onColorChange(hsvToArgb(hsv)) },
-        )
-        Spacer(modifier = Modifier.height(V2Spacing.pageTailSection))
+        bigTitle()
+        Column(verticalArrangement = Arrangement.spacedBy(V2Spacing.pageGroupGap)) {
+            PalettePreviewPanel(colors = previewColors)
+            BeforeAndNowSwatch(
+                before = initialArgb,
+                now = workingArgb,
+                onGoBack = {
+                    hsv = argbToHsv(initialArgb)
+                    hexText = formatHexColor(initialArgb)
+                    onColorChange(initialArgb)
+                },
+            )
+            ColorPickerControls(
+                hsv = hsv,
+                hexText = hexText,
+                onHsvChange = { newHsv ->
+                    hsv = newHsv
+                    hexText = formatHexColor(hsvToArgb(newHsv))
+                },
+                onHexTextChange = { newText ->
+                    hexText = newText
+                    parseHexColor(newText)?.let { parsed ->
+                        hsv = argbToHsv(parsed)
+                        onColorChange(parsed)
+                    }
+                },
+                onGestureFinished = { onColorChange(hsvToArgb(hsv)) },
+            )
+            Spacer(modifier = Modifier.height(V2Spacing.pageTailSection))
+        }
     }
 }

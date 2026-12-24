@@ -3,6 +3,8 @@ package com.vijayabaskar.nlauncher.ui.settings
 import android.content.ClipData
 import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
@@ -439,12 +441,16 @@ fun SettingsScreen(
                 modifier = Modifier.fillMaxSize(),
             )
             SettingsPage.PaletteEditor -> target.palette?.let { palette ->
+                val scrollState = rememberScrollState()
                 SettingsDetailPage(
                     title = palette.name,
                     onBack = ::goUp,
+                    state = scrollState,
                     modifier = Modifier.fillMaxSize(),
-                ) {
+                ) { bigTitle ->
                     PaletteEditorPage(
+                        scrollState = scrollState,
+                        bigTitle = bigTitle,
                         palette = palette,
                         isInUse = settings.theme.paletteIdFor(palette.isDark) == palette.id,
                         onRename = { name -> changeTheme { theme -> theme.renameCustomPalette(palette.id, name) } },
@@ -462,12 +468,16 @@ fun SettingsScreen(
             SettingsPage.ColorEditor -> if (target.palette != null && target.role != null) {
                 val palette = target.palette
                 val role = target.role
+                val scrollState = rememberScrollState()
                 SettingsDetailPage(
                     title = paletteRoleName(role),
                     onBack = ::goUp,
+                    state = scrollState,
                     modifier = Modifier.fillMaxSize(),
-                ) {
+                ) { bigTitle ->
                     ColorEditorPage(
+                        scrollState = scrollState,
+                        bigTitle = bigTitle,
                         palette = palette,
                         role = role,
                         onColorChange = { argb -> changeTheme { theme -> theme.setCustomPaletteColor(palette.id, role, argb) } },
@@ -486,12 +496,16 @@ fun SettingsScreen(
                     onShowInSearchChange = { kind, shown -> onSettingsChange { current -> current.withProfileInSearch(kind, shown) } },
                 )
             }
-            SettingsPage.HiddenApps -> SettingsDetailPage(
-                title = stringResource(R.string.hidden_apps_title),
-                onBack = ::goUp,
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                HiddenAppsPage(hiddenApps = hiddenApps, modifier = Modifier.weight(1f))
+            SettingsPage.HiddenApps -> {
+                val listState = rememberLazyListState()
+                SettingsDetailPage(
+                    title = stringResource(R.string.hidden_apps_title),
+                    onBack = ::goUp,
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                ) { bigTitle ->
+                    HiddenAppsPage(hiddenApps = hiddenApps, modifier = Modifier.weight(1f), listState = listState, bigTitle = bigTitle)
+                }
             }
         }
         }
