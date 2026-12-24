@@ -12,7 +12,6 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.TemperatureUnitChoice
 import com.vijayabaskar.nlauncher.theme.ThemeMode
@@ -87,7 +86,7 @@ class WeatherSettingsScreenshotTest(private val theme: ThemeMode) {
         composeRule.onNode(hasSetTextAction()).performTextInput("Springfield")
         composeRule.onNode(hasText("Search")).performClick()
         composeRule.waitForIdle()
-        captureScreenRoboImage(filePath = V2Screenshot.outputFile("weather-city-dialog-$suffix").path)
+        V2Screenshot.captureScreen("weather-city-dialog-$suffix")
     }
 
     companion object {

@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.icons.IconPack
 import com.vijayabaskar.nlauncher.settings.AppOverride
@@ -53,7 +54,12 @@ class CustomizeSheetScreenshotTest {
     fun customiseLoadingDark() = capture("item-customise-loading-dark", ThemeMode.Dark, isLoading = true)
 
     private fun capture(screen: String, mode: ThemeMode, isLoading: Boolean) =
-        V2Screenshot.capture(rule = composeRule, screen = screen) { CustomizeSheetFixture(mode, isLoading) }
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = screen,
+            // The pack is read off the main thread, which waiting for idle does not cover.
+            interact = { if (!isLoading) waitUntil(timeoutMillis = 10_000) { onAllNodesWithContentDescription("icon 1").fetchSemanticsNodes().isNotEmpty() } },
+        ) { CustomizeSheetFixture(mode, isLoading) }
 }
 
 private const val PACK = "com.example.pack"
