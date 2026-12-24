@@ -84,6 +84,11 @@ or `installDebug` on a machine with the owner's phone attached).
 Never measure jank or frame times on the emulator: it renders on a software GPU and drops most
 frames whatever the code does. Measure the staging build on a phone.
 
+## Release build
+
+`scripts/release.sh` builds the signed release APK on the owner's Mac. [docs/RELEASE.md](docs/RELEASE.md)
+says where the key lives and how to release. Never commit the key or its password: the repo is public.
+
 ## Merge check
 
 An orchestrator runs `scripts/merge-check.sh <emulator serial>` after every merge into an
