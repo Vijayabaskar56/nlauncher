@@ -6,7 +6,28 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class FiltersTest {
-    private val all = ResultFilter.entries.toSet()
+    private val all = ResultFilter.entries.toSet() - ResultFilter.Notes
+
+    @Test
+    fun notesAreAKindOnlyWhileTheirAppIsInstalled() {
+        val without = SearchFilters.fromDefaults(emptySet())
+        val with = SearchFilters.fromDefaults(emptySet(), hasNotes = true)
+
+        assertFalse(ResultFilter.Notes in without.kinds)
+        assertFalse(without.runs(SearchProviderId.Notes))
+        assertTrue(ResultFilter.Notes in with.kinds)
+        assertTrue(with.runs(SearchProviderId.Notes))
+        assertFalse(with.isNarrowed)
+        assertEquals(with, with.toggled(ResultFilter.Notes).reset())
+    }
+
+    @Test
+    fun removingNotesNeverLeavesSearchWithoutAKind() {
+        val onlyNotes = all.map(ResultFilter::token).toSet()
+
+        assertEquals(setOf(ResultFilter.Notes), SearchFilters.fromDefaults(onlyNotes, hasNotes = true).shown)
+        assertEquals(all, SearchFilters.fromDefaults(onlyNotes, hasNotes = false).shown)
+    }
 
     @Test
     fun withNothingStoredEveryKindShows() {
@@ -115,6 +136,7 @@ class FiltersTest {
         assertEquals(ResultFilter.Articles, ResultKind.Article.filter)
         assertEquals(ResultFilter.Websites, ResultKind.Website.filter)
         assertEquals(ResultFilter.Actions, ResultKind.QuickAction.filter)
+        assertEquals(ResultFilter.Notes, ResultKind.Note.filter)
     }
 
     @Test
@@ -134,8 +156,8 @@ class FiltersTest {
         val everything = SearchFilters.fromDefaults(emptySet())
         val filesOnly = everything.toggled(ResultFilter.Files)
 
-        assertEquals(ResultCaps(contacts = 3, events = 2, photos = 4, files = 2), everything.caps)
-        assertEquals(ResultCaps(contacts = 20, events = 20, photos = 30, files = 20), filesOnly.caps)
+        assertEquals(ResultCaps(contacts = 3, events = 2, photos = 4, files = 2, notes = 3), everything.caps)
+        assertEquals(ResultCaps(contacts = 20, events = 20, photos = 30, files = 20, notes = 20), filesOnly.caps)
         assertEquals(ResultCaps.Mixed, filesOnly.toggled(ResultFilter.Apps).caps)
         assertTrue(filesOnly.showsOnly(ResultFilter.Files))
         assertFalse(filesOnly.showsOnly(ResultFilter.Apps))
@@ -145,7 +167,7 @@ class FiltersTest {
     @Test
     fun tokensAreStable() {
         assertEquals(
-            listOf("apps", "shortcuts", "contacts", "events", "files", "settings", "articles", "websites", "actions"),
+            listOf("apps", "shortcuts", "contacts", "events", "files", "settings", "articles", "websites", "actions", "notes"),
             ResultFilter.entries.map(ResultFilter::token),
         )
     }

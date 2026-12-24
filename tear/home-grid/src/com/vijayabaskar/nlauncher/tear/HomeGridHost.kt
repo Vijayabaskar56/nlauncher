@@ -5,6 +5,7 @@ import com.vijayabaskar.nlauncher.homegrid.HomeGrid
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
 import com.vijayabaskar.nlauncher.homegrid.HomeResult
 import com.vijayabaskar.nlauncher.homegrid.normalized
+import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
@@ -33,7 +34,8 @@ import dev.tear.host.json.jsonStr
  * folder ids are random UUIDs, and a replay must pick the same item.
  */
 class HomeGridHost : TearHostApp {
-    var home: HomeSettings = HomeSettings(tiles = emptyList())
+    /** A new install's home, whose clock is already a widget at the top of page 0. */
+    var home: HomeSettings = HomeSettings(tiles = emptyList()).normalized(emptyList())
         private set
 
     /** "op:outcome" of the last action, for the run's coverage labels. */
@@ -142,16 +144,20 @@ class HomeGridHost : TearHostApp {
             }
             "addPage" -> HomeGrid.addingPage(before)
             "removePage" -> HomeGrid.removingEmptyPage(before, a.int("page"))
-            "toggleClock" -> before.copy(showClock = !before.showClock)
+            "addClock" -> when (val r = HomeGrid.addingBuiltin(before, BuiltinWidgetKind.Clock, a.int("page"))) {
+                is HomeResult.Placed -> r.home
+                is HomeResult.AlreadyThere -> before.also { outcome = "already" }
+                HomeResult.NoRoom -> before.also { outcome = "noRoom" }
+            }
             "toggleMedia" -> before.copy(showMedia = !before.showMedia)
             else -> throw HostError.defect("unknown op $op")
         }
         home = written.normalized(emptyList())
         lastOutcome = "$op:${if (written == before) "unchanged" else outcome}"
         if (written == before && outcome == "changed") outcome = "unchanged"
-        // Header toggles shrink or grow page 0 and rely on the read to re-lay it out; every grid
-        // edit must write a home the read leaves alone, or the UI shows items jump after it.
-        val readMoved = op != "toggleClock" && op != "toggleMedia" && home != written
+        // The media card's switch takes or frees its row and relies on the read to re-lay page 0; every
+        // grid edit must write a home the read leaves alone, or the UI shows items jump after it.
+        val readMoved = op != "toggleMedia" && home != written
 
         val lostApps = (appsOn(before) - appsOn(home) - removed).sorted()
         val lostWidgets = (widgetIds(before) - widgetIds(home) - removed.mapNotNull { it.removePrefix("widget:").toIntOrNull() }.toSet()).sorted()
@@ -183,7 +189,7 @@ class HomeGridHost : TearHostApp {
 
 /** A short, id-free picture of the layout for failure messages. */
 internal fun HomeSettings.describe(): String = buildString {
-    append("${layout.columns}x${layout.rows} pages=$pageCount clock=$showClock media=$showMedia |")
+    append("${layout.columns}x${layout.rows} pages=$pageCount media=${if (showMedia) "row$mediaRow" else "off"} |")
     tiles.orEmpty().forEach { tile ->
         val name = if (tile.kind == TileKind.App) tile.appId else "folder${tile.folder?.appIds}"
         append(" $name@${tile.page}:(${tile.x},${tile.y})")
@@ -194,10 +200,10 @@ internal fun HomeSettings.describe(): String = buildString {
 private fun folderAt(home: HomeSettings, index: Int) =
     home.tiles.orEmpty().filter { it.kind == TileKind.Folder }.getOrNull(index)?.folder
 
-/** A page cell inside the grid (below page 0's header) that no tile or widget covers. */
+/** A page cell inside the grid (outside the media card's row) that no tile or widget covers. */
 private fun isEmptyCell(home: HomeSettings, page: Int, x: Int, y: Int): Boolean {
     val spec = GridSpec.of(home)
-    if (page !in 0 until home.pageCount || x !in 0 until spec.columns || y !in spec.rowsOn(page)) return false
+    if (page !in 0 until home.pageCount || x !in 0 until spec.columns || y !in 0 until spec.rows || !spec.takesRows(page, y)) return false
     val tileThere = home.tiles.orEmpty().any { it.page == page && it.x == x && it.y == y }
     val widgetThere = home.widgets.any { w -> w.page == page && x in w.x until w.x + w.spanX && y in w.y until w.y + w.spanY }
     return !tileThere && !widgetThere

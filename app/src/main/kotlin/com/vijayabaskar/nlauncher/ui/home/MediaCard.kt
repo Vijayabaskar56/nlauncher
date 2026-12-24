@@ -18,7 +18,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -33,7 +32,7 @@ import com.vijayabaskar.nlauncher.notifications.NowPlaying
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
-import com.vijayabaskar.nlauncher.theme.glass
+import com.vijayabaskar.nlauncher.theme.WallpaperPlate
 import com.vijayabaskar.nlauncher.ui.home.builtin.CompactWidgetPlatePadding
 import com.vijayabaskar.nlauncher.ui.home.builtin.SkipOverhangRow
 import com.vijayabaskar.nlauncher.ui.home.builtin.TrackArtwork
@@ -87,28 +86,25 @@ internal fun MediaCard(
     onCommand: (MediaCommand) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val shape = LauncherTheme.shapes.widget
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = CardVerticalMargin)
-            .clip(shape)
-            .glass(shape)
-            .clickable(role = Role.Button, onClickLabel = openLabel, onClick = onOpen)
-            .padding(CompactWidgetPlatePadding),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        TrackArtwork(artwork, size = HomeMetrics.baseIcon)
-        Spacer(modifier = Modifier.width(WidgetGap))
-        WidgetText(title, subtitle, titleLines = 2, modifier = Modifier.weight(1f))
-        Spacer(modifier = Modifier.width(V2Spacing.suggestedGap))
-        TrackControls(
-            controls = controls,
-            isPlaying = isPlaying,
-            onCommand = onCommand,
-            modifier = if (controls.next) Modifier.widgetOverhang(end = SkipOverhangRow) else Modifier,
-        )
+    WallpaperPlate(LauncherTheme.shapes.widget, modifier.fillMaxWidth().padding(vertical = CardVerticalMargin)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(role = Role.Button, onClickLabel = openLabel, onClick = onOpen)
+                .padding(CompactWidgetPlatePadding),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TrackArtwork(artwork, size = HomeMetrics.baseIcon)
+            Spacer(modifier = Modifier.width(WidgetGap))
+            WidgetText(title, subtitle, titleLines = 2, modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.width(V2Spacing.suggestedGap))
+            TrackControls(
+                controls = controls,
+                isPlaying = isPlaying,
+                onCommand = onCommand,
+                modifier = if (controls.next) Modifier.widgetOverhang(end = SkipOverhangRow) else Modifier,
+            )
+        }
     }
 }
 

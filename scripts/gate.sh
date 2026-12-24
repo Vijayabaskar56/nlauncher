@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The gate, one Gradle build at a time across every agent and worktree on this machine.
-#   scripts/gate.sh                                                   # unit tests (sdk + ui + app) + debug builds (app, ui catalog)
+#   scripts/gate.sh                                                   # unit tests (sdk + ui + app + notes) + debug builds (app, notes, ui catalog)
 #   scripts/gate.sh :app:testDebugUnitTest --tests '*LauncherLaunchTest*'
 #   scripts/gate.sh :app:assembleStaging
 # Waits for the shared lock, runs Gradle with two workers and a capped heap, stops the daemons on
@@ -42,5 +42,5 @@ trap release EXIT
 # No task given (only flags such as -q, or nothing): run the default gate tasks.
 has_task=0
 for arg in "$@"; do case "$arg" in :*) has_task=1 ;; esac; done
-if [ "$has_task" -eq 0 ]; then set -- "$@" :sdk:testDebugUnitTest :ui:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug :ui:catalog:assembleDebug; fi
+if [ "$has_task" -eq 0 ]; then set -- "$@" :sdk:testDebugUnitTest :ui:testDebugUnitTest :app:testDebugUnitTest :apps:notes:testDebugUnitTest :app:assembleDebug :apps:notes:assembleDebug :ui:catalog:assembleDebug; fi
 ./gradlew "$@" --max-workers=2 -Dorg.gradle.jvmargs=-Xmx2560m

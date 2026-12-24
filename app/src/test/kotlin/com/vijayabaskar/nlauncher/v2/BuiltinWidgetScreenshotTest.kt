@@ -259,7 +259,7 @@ class BuiltinWidgetScreenshotTest(private val theme: ThemeMode, private val ligh
         CompositionLocalProvider(LocalBuiltinWidgets provides environment, LocalPinnedNow provides FixtureNow) {
             ProductionHome()
             NLauncherTheme(ThemeSettings(mode = theme), surface = V2Surface.Page) {
-                WidgetPickerSheet(host = null, pageCount = 3, initialPage = 1, onPick = { _, _ -> }, onPickBuiltin = { _, _ -> }, onDismiss = {})
+                WidgetPickerSheet(host = null, pageCount = 3, initialPage = 1, columns = 4, onPick = { _, _ -> }, onPickBuiltin = { _, _ -> }, onDismiss = {})
             }
         }
     }
@@ -280,7 +280,7 @@ class BuiltinWidgetScreenshotTest(private val theme: ThemeMode, private val ligh
         CompositionLocalProvider(LocalBuiltinWidgets provides environment, LocalPinnedNow provides FixtureNow) {
             ProductionHome()
             NLauncherTheme(ThemeSettings(mode = theme), surface = V2Surface.Page) {
-                WidgetPickerSheet(host = null, pageCount = 3, initialPage = 1, onPick = { _, _ -> }, onPickBuiltin = { _, _ -> }, onDismiss = {})
+                WidgetPickerSheet(host = null, pageCount = 3, initialPage = 1, columns = 4, onPick = { _, _ -> }, onPickBuiltin = { _, _ -> }, onDismiss = {})
             }
         }
     }

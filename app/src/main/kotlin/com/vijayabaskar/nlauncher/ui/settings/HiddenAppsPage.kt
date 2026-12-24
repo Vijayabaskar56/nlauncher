@@ -145,6 +145,7 @@ private fun kindGroupLabel(kind: ResultKind): Int = when (kind) {
     ResultKind.Article -> R.string.hidden_group_articles
     ResultKind.Website -> R.string.hidden_group_websites
     ResultKind.QuickAction -> R.string.hidden_group_actions
+    ResultKind.Note -> R.string.filter_notes
 }
 
 /**

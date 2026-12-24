@@ -17,6 +17,7 @@ enum class MediaCommand { Previous, PlayPause, Next }
 object NotificationState {
     private val badgeCounts = MutableStateFlow<Map<NotifyingApp, Int>>(emptyMap())
     private val playing = MutableStateFlow<NowPlaying?>(null)
+    private val seenPlayers = MutableStateFlow<Set<String>>(emptySet())
 
     /** Set while the listener tracks a session; it carries the card's buttons to that session. */
     @Volatile
@@ -27,6 +28,12 @@ object NotificationState {
 
     /** The session the media card shows, or null while none is playing or paused. */
     val nowPlaying: StateFlow<NowPlaying?> = playing
+
+    /**
+     * Packages that have had a media session since the listener connected, followed or not. Settings
+     * offers them beside the apps that say they play media, since a browser or video app does not.
+     */
+    val players: StateFlow<Set<String>> = seenPlayers
 
     fun sendMediaCommand(command: MediaCommand) {
         mediaCommandHandler?.invoke(command)
@@ -41,8 +48,13 @@ object NotificationState {
         playing.value = nowPlaying
     }
 
+    internal fun addPlayers(packageNames: List<String>) {
+        seenPlayers.value += packageNames
+    }
+
     /** Access was withdrawn or the listener stopped: forget everything. */
     internal fun clear() {
+        seenPlayers.value = emptySet()
         publishBadges(emptyMap())
         publishMedia(nowPlaying = null, onCommand = null)
     }

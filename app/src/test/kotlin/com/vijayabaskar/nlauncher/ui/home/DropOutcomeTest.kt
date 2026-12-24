@@ -3,6 +3,7 @@ package com.vijayabaskar.nlauncher.ui.home
 import com.vijayabaskar.nlauncher.apps.shortcutTileId
 import com.vijayabaskar.nlauncher.homegrid.HomeGrid
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
+import com.vijayabaskar.nlauncher.homegrid.normalized
 import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.settings.HomeSettings
@@ -54,7 +55,7 @@ class DropOutcomeTest {
             app("d1", 0, 0, HomeTile.DOCK_PAGE),
         ),
         widgets = listOf(widget(7, 0, 3)),
-    )
+    ).normalized(emptyList())
 
     private fun cell(x: Int, y: Int, page: Int = 0) = DropTarget.Cell(page, x, y)
 

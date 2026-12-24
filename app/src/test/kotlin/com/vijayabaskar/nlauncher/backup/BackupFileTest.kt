@@ -92,6 +92,7 @@ class BackupFileTest {
             showClock = false,
             showMedia = false,
             showBadges = false,
+            glassWidgets = true,
             widgets = listOf(
                 PlacedWidget(
                     appWidgetId = 7,
@@ -129,7 +130,7 @@ class BackupFileTest {
     }
 
     private val migrated = LauncherSettings(
-        home = HomeSettings(tiles = emptyList()),
+        home = HomeSettings(showClock = false, tiles = emptyList()),
         resultTags = mapOf(
             "1:app:app/one" to listOf("work", "chat"),
             "1:contact:k1" to listOf("people"),
@@ -400,7 +401,7 @@ class BackupFileTest {
                 """{"home":{"widgets":[{"appWidgetId":1,"provider":"a/b","heightDp":100},{"appWidgetId":2,"provider":"a/c"},{"appWidgetId":"x"}]}}""",
             ),
         )
-        assertEquals(listOf(1, 2), widgetsBackup.settings.home.widgets.map { it.appWidgetId })
+        assertEquals(listOf(1, 2), widgetsBackup.settings.home.widgets.filterNot(PlacedWidget::isBuiltin).map { it.appWidgetId })
         assertEquals(1, widgetsBackup.leftOutEntries)
 
         val favoritesBackup = readOrFail(envelope("""{"favoriteApps":["app/one",7,"app/two"]}"""))
@@ -453,7 +454,7 @@ class BackupFileTest {
                     spanY = 5,
                 ),
             ),
-            backup.settings.home.widgets,
+            backup.settings.home.widgets.filterNot(PlacedWidget::isBuiltin),
         )
         assertEquals(listOf("a", "b"), backup.settings.home.tiles!!.map { tile -> tile.appId })
         assertEquals(1, backup.leftOutEntries)

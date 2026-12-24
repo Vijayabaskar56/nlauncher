@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -18,10 +19,19 @@ import com.vijayabaskar.nlauncher.notifications.hasNotificationAccess
 import com.vijayabaskar.nlauncher.notifications.openNotificationAccessSettings
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 
-/** Badges and the media card. Both read the phone's notifications, so access comes first. */
+/**
+ * Badges, the media card and the players it follows. All read the phone's notifications, so access
+ * comes first. [players] names and draws the apps whose playback can be left out.
+ */
 @Composable
-internal fun NotificationsSection(home: HomeSettings, onHomeChange: HomeChange, showTitle: Boolean = true) {
+internal fun NotificationsSection(
+    home: HomeSettings,
+    onHomeChange: HomeChange,
+    showTitle: Boolean = true,
+    players: SearchAppChoices = SearchAppChoices.None,
+) {
     val context = LocalContext.current
+    var choosingPlayers by rememberSaveable { mutableStateOf(false) }
     var hasAccess by remember { mutableStateOf(hasNotificationAccess(context)) }
     // The user grants access on a system page, so look again whenever they come back.
     LifecycleResumeEffect(context) {
@@ -74,6 +84,29 @@ internal fun NotificationsSection(home: HomeSettings, onHomeChange: HomeChange, 
             onCheckedChange = { isOn -> onHomeChange { current -> current.copy(showMedia = isOn) } },
             waiting = !hasAccess,
             leading = { SettingsRowIcon(SettingRow.MediaCard) },
+        )
+        SettingsDivider()
+        NavigationRow(
+            label = stringResource(R.string.settings_music_players),
+            description = if (hasAccess) musicPlayersSummary(home.ignoredPlayers, players) else needsAccess,
+            onClick = { choosingPlayers = true },
+            showChevron = false,
+            waiting = !hasAccess,
+            leading = { SettingsRowIcon(SettingRow.MusicPlayers) },
+        )
+    }
+
+    if (choosingPlayers) {
+        MusicPlayersSheet(
+            ignored = home.ignoredPlayers,
+            apps = players,
+            onFollowedChange = { packageName, isFollowed ->
+                onHomeChange { current ->
+                    val ignored = current.ignoredPlayers
+                    current.copy(ignoredPlayers = if (isFollowed) ignored - packageName else ignored + packageName)
+                }
+            },
+            onDismiss = { choosingPlayers = false },
         )
     }
 }

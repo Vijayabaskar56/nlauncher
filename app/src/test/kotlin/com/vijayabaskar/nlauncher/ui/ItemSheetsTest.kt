@@ -25,6 +25,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -493,6 +494,119 @@ class ItemSheetsTest {
         assertEquals(1, saved.size)
         assertTrue("was ${saved.single()}", saved.single()?.label.orEmpty().contains("Quick"))
         assertEquals(listOf("dismiss"), events)
+    }
+
+    private fun showCustomise(override: AppOverride?, hasShortcuts: Boolean, onSave: (AppOverride?) -> Unit = {}) = rule.setContent {
+        Themed {
+            AppCustomizeSheet(
+                app = calculator,
+                override = override,
+                iconPacks = emptyList(),
+                preferredPack = null,
+                loadAppIcon = { _, _ -> null },
+                cachedAppIcon = { _, _ -> null },
+                packIcons = { emptyList() },
+                loadPackIcon = { _, _ -> null },
+                cachedPackIcon = { _, _ -> null },
+                onSave = onSave,
+                onDismiss = {},
+                hasShortcuts = hasShortcuts,
+            )
+        }
+    }
+
+    @Test
+    fun customiseTurnsAnAppsShortcutsOffOnSave() {
+        val saved = mutableListOf<AppOverride?>()
+        showCustomise(override = null, hasShortcuts = true) { override -> saved += override }
+        tap("Shortcuts in Search")
+        rule.waitForIdle()
+        assertEquals("nothing until Save", emptyList<AppOverride?>(), saved)
+        tap("Save")
+        rule.waitForIdle()
+        assertEquals(listOf<AppOverride?>(AppOverride(shortcutsInSearch = false)), saved)
+    }
+
+    @Test
+    fun anAppWithoutShortcutsHasNoSwitchForThem() {
+        showCustomise(override = null, hasShortcuts = false)
+        rule.onNodeWithText("Shortcuts in Search").assertDoesNotExist()
+    }
+
+    @Test
+    fun shortcutsTurnedOffCanBeTurnedOnWhileTheyCannotBeRead() {
+        showCustomise(override = AppOverride(shortcutsInSearch = false), hasShortcuts = false)
+        rule.onNodeWithText("Shortcuts in Search").assertExists()
+    }
+
+    // Rename.
+
+    private val sam = ContactResult(ContactItem(lookupKey = "sam", lookupUri = "content://contacts/sam", name = "Sam"))
+
+    private fun showRename(savedName: String?) = rule.setContent {
+        Themed {
+            ResultRenameSheet(
+                result = sam,
+                savedName = savedName,
+                icons = icons,
+                iconStyleKey = 0,
+                onSave = { name -> events += "name $name" },
+                onDismiss = { events += "dismiss" },
+            )
+        }
+    }
+
+    private fun type(text: String) = rule.onNode(hasImeAction(ImeAction.Done)).performTextReplacement(text)
+
+    @Test
+    fun aContactsMenuRenamesIt() {
+        assertEquals(listOf("dismiss", "customise"), pickOwnAction(sam, "Rename"))
+    }
+
+    @Test
+    fun anEventsMenuHasNoRename() {
+        rule.setContent { Themed { Panel(result = EventResult(EventItem(eventId = 1, title = "Dinner", beginMs = 0, endMs = 1))) } }
+        rule.onNodeWithText("Rename").assertDoesNotExist()
+    }
+
+    @Test
+    fun renameSavesTheTypedName() {
+        showRename(savedName = null)
+        type(" Brother ")
+        tap("Save")
+        rule.waitForIdle()
+        assertEquals(listOf("dismiss", "name Brother"), events)
+    }
+
+    @Test
+    fun anEmptiedFieldBringsTheOwnNameBack() {
+        showRename(savedName = "Brother")
+        type("")
+        tap("Save")
+        rule.waitForIdle()
+        assertEquals(listOf("dismiss", "name null"), events)
+    }
+
+    @Test
+    fun resetBringsTheOwnNameBack() {
+        showRename(savedName = "Brother")
+        tap("Reset")
+        rule.waitForIdle()
+        assertEquals(listOf("dismiss", "name null"), events)
+    }
+
+    @Test
+    fun aNumberAsAContactsNameIsRefusedInWordsUntilTheNextKey() {
+        showRename(savedName = null)
+        type("+44 20 7946 0999")
+        tap("Save")
+        rule.waitForIdle()
+        assertEquals(emptyList<String>(), events)
+        rule.onNodeWithText("Use a name, not a number or address").assertExists()
+        type("Sam 2")
+        tap("Save")
+        rule.waitForIdle()
+        assertEquals(listOf("dismiss", "name Sam 2"), events)
     }
 
     // What the host does around the sheet.

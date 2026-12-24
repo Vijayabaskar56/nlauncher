@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.homegrid.CellRect
 import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
+import com.vijayabaskar.nlauncher.homegrid.HomeGrid
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
 import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeSettings
@@ -37,6 +38,8 @@ import com.vijayabaskar.nlauncher.ui.components.rememberV2LiftState
 import com.vijayabaskar.nlauncher.ui.home.builtin.LocalWidgetLanding
 import com.vijayabaskar.nlauncher.ui.home.builtin.widgetLanding
 import kotlin.math.roundToInt
+
+private const val MediaCardKey = "media-card"
 
 /** Callbacks the widget cells use to join the shared home drag. */
 internal class HomeWidgetGestureHandlers(
@@ -51,8 +54,8 @@ internal class HomeWidgetGestureHandlers(
 
 /**
  * One page of the home grid: a single custom [Layout] that places its children by cell `(x, y)`
- * and span. Page 0's header rows hold the clock and the media card, placed across the grid width;
- * the rest are app and folder tiles and widgets at their stored spans. The placement rects are
+ * and span: app and folder tiles, widgets at their stored spans and, on page 0, the media card
+ * across its own row. The placement rects are
  * read only in the measure/place block, never to size or draw a child itself.
  */
 @Composable
@@ -86,6 +89,7 @@ internal fun HomePage(
     onOpenFrom: (HomeItemKey, Rect) -> Unit = { _, _ -> },
     itemMotions: HomeItemMotions? = null,
     widgetLabel: (appWidgetId: Int) -> String = { "" },
+    isShowing: () -> Boolean = { true },
 ) {
     val columns = home.layout.columns
     val rows = home.layout.rows
@@ -95,42 +99,21 @@ internal fun HomePage(
     val pinnedShortcuts = LocalHomeShortcuts.current.byId
 
     val entries = buildList {
-        if (page == 0) {
-            var headerRow = 0
-            if (home.showClock) {
-                val row = headerRow++
-                add(
-                    HomePageItem(
-                        key = "header:clock",
-                        rect = CellRect(x = 0, y = row, spanX = columns, spanY = 1),
+        val mediaRow = HomeGrid.reservedRow(home)
+        if (page == 0 && mediaRow != null) {
+            add(
+                HomePageItem(
+                    key = MediaCardKey,
+                    rect = CellRect(x = 0, y = mediaRow, spanX = columns, spanY = 1),
+                ) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.CenterStart,
                     ) {
-                        Box(modifier = Modifier.fillMaxWidth()) {
-                            HomeClock(
-                                face = home.clockFace,
-                                showNextAlarm = home.showNextAlarm,
-                                rowHeight = metrics.cellHeight.dp,
-                                editFraction = editFraction,
-                            )
-                        }
-                    },
-                )
-            }
-            if (home.showMedia) {
-                val row = headerRow++
-                add(
-                    HomePageItem(
-                        key = "header:media",
-                        rect = CellRect(x = 0, y = row, spanX = columns, spanY = 1),
-                    ) {
-                        Box(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentAlignment = Alignment.CenterStart,
-                        ) {
-                            NowPlayingCard()
-                        }
-                    },
-                )
-            }
+                        NowPlayingCard()
+                    }
+                },
+            )
         }
 
         val pageTiles = home.tiles.orEmpty()
@@ -230,6 +213,16 @@ internal fun HomePage(
                             onMenuRequested = { onWidgetMenuRequested(widget.appWidgetId) },
                             onSelect = if (editing) ({ onSelectTile(widgetKey) }) else null,
                             canStartDrag = widgetGestureHandlers.canStartDrag,
+                            clock = {
+                                HomeClock(
+                                    face = home.clockFace,
+                                    showNextAlarm = home.showNextAlarm,
+                                    showBattery = home.showBattery,
+                                    isShowing = isShowing,
+                                    rowHeight = metrics.widgetHeight(widget.spanY).dp,
+                                    editFraction = editFraction,
+                                )
+                            },
                             onHeld = { held ->
                                 pressed = held
                                 widgetGestureHandlers.onHeld(held)
@@ -238,17 +231,18 @@ internal fun HomePage(
                         EditChromeVisibility(
                             visible = editing && selectedKey == widgetKey && !heldWidget,
                             animationsDisabled = animationsDisabled,
-                            modifier = Modifier.matchParentSize(),
+                            modifier = Modifier.matchParentSize().outset(widget.frameOutset),
                         ) {
                             V2SelectedTileFrame(Modifier.matchParentSize())
                         }
                         EditChromeVisibility(
                             visible = editing && selectedKey != widgetKey && !heldWidget,
                             animationsDisabled = animationsDisabled,
-                            modifier = Modifier.matchParentSize(),
+                            modifier = Modifier.matchParentSize().outset(widget.frameOutset),
                         ) {
                             EditWidgetFrame(Modifier.matchParentSize())
                         }
+                        val badgeShift = widget.removeBadgeShift()
                         val badge = widgetRemoveBadge(
                             width = metrics.widgetWidth(widget.spanX).dp,
                             height = metrics.widgetHeight(widget.spanY).dp,
@@ -258,7 +252,7 @@ internal fun HomePage(
                             animationsDisabled = animationsDisabled,
                             modifier = Modifier
                                 .align(Alignment.TopStart)
-                                .offset(x = badge.offset, y = badge.offset),
+                                .offset(x = badge.offset + badgeShift.x, y = badge.offset + badgeShift.y),
                         ) {
                             V2RemoveBadge(
                                 itemLabel = remember(widget.appWidgetId) { widgetLabel(widget.appWidgetId) },
@@ -313,9 +307,8 @@ internal fun HomePage(
             val rect = placements[index]
             val itemWidth = metrics.widgetWidth(rect.spanX).dp.toPx().roundToInt()
             val childWidth = itemWidth.coerceAtMost(constraints.maxWidth)
-            if (entries[index].key.startsWith("header:")) {
-                // The clock with its date line is taller than one cell row; header rows keep
-                // their content's own height so the lowest dots are not clipped.
+            if (entries[index].key == MediaCardKey) {
+                // The card keeps its own height, which may pass one cell row's.
                 measurable.measure(Constraints(minWidth = childWidth, maxWidth = childWidth))
             } else {
                 val itemHeight = metrics.widgetHeight(rect.spanY).dp.toPx().roundToInt()

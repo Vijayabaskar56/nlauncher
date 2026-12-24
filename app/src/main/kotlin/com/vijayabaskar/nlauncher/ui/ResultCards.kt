@@ -359,6 +359,7 @@ private fun cardLabel(kind: CardKind): Int = when (kind) {
     CardKind.Settings -> R.string.card_label_settings
     CardKind.Contacts -> R.string.launcher_section_contacts
     CardKind.Events -> R.string.launcher_section_events
+    CardKind.Notes -> R.string.filter_notes
     CardKind.Photos -> R.string.launcher_section_photos
     CardKind.Files -> R.string.launcher_section_files
     CardKind.Articles -> R.string.launcher_section_articles
@@ -593,7 +594,7 @@ internal fun CardRowBody(
         },
         trailing = when {
             audio != null && preview != null -> {
-                { AudioPlayButton(audio, preview, Modifier.offset(x = PlayButtonOverhang), onLitRow = topHit) }
+                { AudioPlayButton(audio, preview, Modifier.offset(x = PlayButtonOverhang), onLitRow = topHit, name = result.title) }
             }
             end != null -> {
                 { RowEnd(end, topHit) }

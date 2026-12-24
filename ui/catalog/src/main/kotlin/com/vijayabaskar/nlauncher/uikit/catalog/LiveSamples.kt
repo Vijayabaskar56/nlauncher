@@ -30,6 +30,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.theme.LauncherFonts
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
@@ -309,6 +311,8 @@ private fun SearchParts(state: LiveCatalogState) {
     Column(Modifier.v2PopupMenuCard()) {
         V2PopupMenuItem("App info", V2Glyphs.Info, onClick = {})
         V2PopupMenuItem("Remove", V2Glyphs.Remove, onClick = {})
+        V2PopupMenuItem("A choice that is on", V2Glyphs.Grid, onClick = {}, selected = true)
+        V2PopupMenuItem("Shown as it does", glyph = null, onClick = {}, labelStyle = SpanStyle(fontWeight = FontWeight.Bold))
     }
 }
 

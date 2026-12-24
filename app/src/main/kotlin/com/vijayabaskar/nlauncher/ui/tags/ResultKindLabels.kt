@@ -24,6 +24,7 @@ fun kindLabelOf(kind: ResultKind): Int = when (kind) {
     ResultKind.Article -> R.string.result_kind_article
     ResultKind.Website -> R.string.result_kind_website
     ResultKind.QuickAction -> R.string.result_kind_action
+    ResultKind.Note -> R.string.launcher_kind_note
 }
 
 /** The glyph a placeholder row shows for a marked result that cannot be drawn now. */
@@ -37,4 +38,5 @@ internal fun kindGlyph(kind: ResultKind): ImageVector = when (kind) {
     ResultKind.Article -> V2Glyphs.Book
     ResultKind.Website -> SettingRowGlyphs.Browser
     ResultKind.QuickAction -> V2Glyphs.Bulb
+    ResultKind.Note -> V2Glyphs.Note
 }

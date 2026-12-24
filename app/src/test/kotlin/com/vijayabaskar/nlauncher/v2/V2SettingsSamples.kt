@@ -287,16 +287,16 @@ fun V2SettingsSearchDark() = SearchPage(dark = true)
 private fun providerRows(onlineResults: Boolean): List<Pair<com.vijayabaskar.nlauncher.search.SearchProviderId, com.vijayabaskar.nlauncher.search.ProviderState>> {
     val granted = setOf(com.vijayabaskar.nlauncher.search.RequiredAccess.Calendar, com.vijayabaskar.nlauncher.search.RequiredAccess.Media)
     val off = setOf(com.vijayabaskar.nlauncher.search.SearchProviderId.Files, com.vijayabaskar.nlauncher.search.SearchProviderId.Currency)
-    return com.vijayabaskar.nlauncher.search.SearchProviderId.entries.map { id ->
+    return (com.vijayabaskar.nlauncher.search.SearchProviderId.entries - com.vijayabaskar.nlauncher.search.SearchProviderId.Notes).map { id ->
         id to com.vijayabaskar.nlauncher.search.providerState(id, enabled = id !in off, onlineResults = onlineResults, granted = granted)
     }
 }
 
-/** What ships today: the registered sources only, contacts not yet allowed, calendar ready, files switched off. */
+/** What ships today: the registered sources only, contacts not yet allowed, calendar ready, files switched off, and no Notes app. */
 private fun registeredRows(): List<Pair<com.vijayabaskar.nlauncher.search.SearchProviderId, com.vijayabaskar.nlauncher.search.ProviderState>> {
     val granted = setOf(com.vijayabaskar.nlauncher.search.RequiredAccess.Calendar)
-    return com.vijayabaskar.nlauncher.ui.providerRegistry.map { registration ->
-        val id = registration.id
+    val shown = com.vijayabaskar.nlauncher.ui.providerRegistry.map { registration -> registration.id } - com.vijayabaskar.nlauncher.search.SearchProviderId.Notes
+    return shown.map { id ->
         id to com.vijayabaskar.nlauncher.search.providerState(
             id,
             enabled = id != com.vijayabaskar.nlauncher.search.SearchProviderId.Files,
@@ -340,6 +340,10 @@ fun V2SettingsWidgetsLight() = WidgetsPage(dark = false)
 
 @Composable
 fun V2SettingsWidgetsDark() = WidgetsPage(dark = true)
+
+/** "Glass widgets" on, before the user gives access to the wallpaper. */
+@Composable
+fun V2SettingsWidgetsGlassLight() = WidgetsPage(dark = false, home = HomeSettings(glassWidgets = true))
 
 /** Two widgets from one provider on page 1: same glyph and label, told apart by size and spot. */
 private val TwinWidgetsHome = HomeSettings(

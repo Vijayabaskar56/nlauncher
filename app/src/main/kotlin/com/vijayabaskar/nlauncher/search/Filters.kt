@@ -3,8 +3,9 @@ package com.vijayabaskar.nlauncher.search
 /**
  * A kind of result Search can be filtered to. [token] is stored in the default filters, so it
  * never changes once shipped. [online] kinds are fetched from the web, behind the online results gate.
+ * A [sibling] kind comes from another NLauncher app, and is offered only while that app is installed.
  */
-enum class ResultFilter(val token: String, val online: Boolean = false) {
+enum class ResultFilter(val token: String, val online: Boolean = false, val sibling: Boolean = false) {
     Apps("apps"),
     Shortcuts("shortcuts"),
     Contacts("contacts"),
@@ -16,6 +17,12 @@ enum class ResultFilter(val token: String, val online: Boolean = false) {
 
     /** Answers (sums, conversions, currency), quick actions and the web search and link rows. */
     Actions("actions"),
+    Notes("notes", sibling = true);
+
+    companion object {
+        /** The kinds Search can show on this phone. */
+        fun available(hasNotes: Boolean): Set<ResultFilter> = entries.filterTo(LinkedHashSet()) { filter -> !filter.sibling || hasNotes }
+    }
 }
 
 /** The filter a result of this kind falls under. */
@@ -30,6 +37,7 @@ val ResultKind.filter: ResultFilter
         ResultKind.Article -> ResultFilter.Articles
         ResultKind.Website -> ResultFilter.Websites
         ResultKind.QuickAction -> ResultFilter.Actions
+        ResultKind.Note -> ResultFilter.Notes
     }
 
 /** The filter this provider's results fall under; currency feeds an answer, so it is an action. */
@@ -42,19 +50,20 @@ val SearchProviderId.filter: ResultFilter
         SearchProviderId.Wikipedia -> ResultFilter.Articles
         SearchProviderId.Websites -> ResultFilter.Websites
         SearchProviderId.Currency -> ResultFilter.Actions
+        SearchProviderId.Notes -> ResultFilter.Notes
     }
 
 /** At most how many rows Search shows of each kind that comes from the phone's own data. */
-data class ResultCaps(val contacts: Int, val events: Int, val photos: Int, val files: Int) {
+data class ResultCaps(val contacts: Int, val events: Int, val photos: Int, val files: Int, val notes: Int) {
     companion object {
         /** Among other kinds, where a longer run would bury the rest. */
-        val Mixed = ResultCaps(contacts = 3, events = 2, photos = 4, files = 2)
+        val Mixed = ResultCaps(contacts = 3, events = 2, photos = 4, files = 2, notes = 3)
 
         /** When one kind is all that shows. */
-        val Alone = ResultCaps(contacts = 20, events = 20, photos = 30, files = 20)
+        val Alone = ResultCaps(contacts = 20, events = 20, photos = 30, files = 20, notes = 20)
 
-        /** In the tag manager's Add items, a plain list of everything found. */
-        val Picker = ResultCaps(contacts = 5, events = 5, photos = 5, files = 5)
+        /** In the tag manager's Add items, a plain list of everything found. Notes are never tagged. */
+        val Picker = ResultCaps(contacts = 5, events = 5, photos = 5, files = 5, notes = 0)
     }
 }
 
@@ -67,6 +76,8 @@ data class SearchFilters(
     val shown: Set<ResultFilter>,
     val defaults: Set<ResultFilter>,
     val showHidden: Boolean = false,
+    /** Every kind there is to pick from. */
+    val kinds: Set<ResultFilter> = ResultFilter.available(hasNotes = false),
 ) {
     /** True while the session shows less or more than the defaults, so the filter button reads as on. */
     val isNarrowed: Boolean get() = shown != defaults
@@ -121,7 +132,7 @@ data class SearchFilters(
     fun withHiddenShown(show: Boolean): SearchFilters = copy(showHidden = show)
 
     /** The session as Search opens it: the defaults, with hidden items hidden. */
-    fun reset(): SearchFilters = SearchFilters(shown = defaults, defaults = defaults)
+    fun reset(): SearchFilters = copy(shown = defaults, showHidden = false)
 
     companion object {
         /**
@@ -129,10 +140,10 @@ data class SearchFilters(
          * kind added later show for users who never touched the filters; defaults that turn every
          * kind off would show nothing, so they show everything instead.
          */
-        fun fromDefaults(turnedOff: Set<String>): SearchFilters {
-            val defaults = ResultFilter.entries.filterNot { filter -> filter.token in turnedOff }.toSet()
-                .ifEmpty { ResultFilter.entries.toSet() }
-            return SearchFilters(shown = defaults, defaults = defaults)
+        fun fromDefaults(turnedOff: Set<String>, hasNotes: Boolean = false): SearchFilters {
+            val kinds = ResultFilter.available(hasNotes)
+            val defaults = kinds.filterNot { filter -> filter.token in turnedOff }.toSet().ifEmpty { kinds }
+            return SearchFilters(shown = defaults, defaults = defaults, kinds = kinds)
         }
     }
 }

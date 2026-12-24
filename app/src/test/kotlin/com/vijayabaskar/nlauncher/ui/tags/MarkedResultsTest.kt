@@ -58,4 +58,14 @@ class MarkedResultsTest {
     fun anUninstalledAppIsLeftOutOfTheManager() {
         assertEquals(emptyList<MarkedEntry>(), marked(live = true).entries(listOf(goneAppKey)))
     }
+
+    @Test
+    fun theUsersNameShowsOnTheRowAndOnItsPlaceholder() {
+        fun named(live: Map<String, ContactResult>) =
+            MarkedResults(emptyList(), emptyList(), emptyList(), mapOf(adaKey to SavedResult("Ada")), live, names = mapOf(adaKey to "Mum"))
+
+        assertEquals("Mum", named(mapOf(adaKey to ada)).resolve(adaKey)?.title)
+        assertEquals("Mum", named(emptyMap()).entries(listOf(adaKey)).single().title)
+        assertEquals("Mum", named(emptyMap()).savedTitle(adaKey))
+    }
 }

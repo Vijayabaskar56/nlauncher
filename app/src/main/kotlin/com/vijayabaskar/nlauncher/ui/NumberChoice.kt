@@ -131,6 +131,7 @@ internal val LocalNumberChoice = staticCompositionLocalOf<NumberChoice?> { null 
  */
 @Composable
 internal fun NumberChoiceRow(
+    name: String,
     contact: ContactItem,
     action: ResultAction,
     shape: Shape,
@@ -139,7 +140,7 @@ internal fun NumberChoiceRow(
 ) {
     val colors = LauncherTheme.colors
     val verb = stringResource(action.label())
-    val title = stringResource(R.string.number_choice_title, verb, contact.name)
+    val title = stringResource(R.string.number_choice_title, verb, name)
     val scroll = rememberScrollState()
     // With the keyboard up the first Back lowers it, as anywhere in Search; the next one comes here.
     BackHandler { choice.cancel() }

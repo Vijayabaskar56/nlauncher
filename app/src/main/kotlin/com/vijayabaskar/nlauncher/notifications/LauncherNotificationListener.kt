@@ -5,6 +5,9 @@ import android.content.ComponentName
 import android.os.UserManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import com.vijayabaskar.nlauncher.settings.DataStoreSettingsRepository
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /**
  * The system binds this once the user grants notification access. It keeps a small record per
@@ -25,8 +28,13 @@ class LauncherNotificationListener : NotificationListenerService() {
         publishBadges()
 
         mediaTracker?.stop()
-        mediaTracker = MediaTracker(this, ComponentName(this, LauncherNotificationListener::class.java))
-            .also { tracker -> tracker.start() }
+        mediaTracker = MediaTracker(
+            context = this,
+            listener = ComponentName(this, LauncherNotificationListener::class.java),
+            ignoredPlayers = DataStoreSettingsRepository.getInstance(this).settings
+                .map { settings -> settings.home.ignoredPlayers }
+                .distinctUntilChanged(),
+        ).also { tracker -> tracker.start() }
     }
 
     override fun onListenerDisconnected() = forgetEverything()

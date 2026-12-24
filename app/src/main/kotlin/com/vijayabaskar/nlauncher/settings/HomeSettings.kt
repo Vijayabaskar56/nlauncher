@@ -8,16 +8,32 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 data class HomeSettings(
-    /** The clock row at the top of page 0. */
+    /**
+     * The clock row older builds drew at the top of page 0. The clock is a [BuiltinWidgetKind.Clock]
+     * widget now: reading a home with this on (older files, where it defaults to on, and a new
+     * install) places that widget and turns this off, so a clock removed later never comes back.
+     */
     val showClock: Boolean = true,
-    /** How the clock row draws the time. An unknown face from a newer build reads as the default. */
+    /** How the clock draws the time. An unknown face from a newer build reads as the default. */
     val clockFace: ClockFace = ClockFace.DotDigital,
     /** The next alarm beside the clock's date, while one is set. */
     val showNextAlarm: Boolean = true,
-    /** The media card row at the top of page 0. */
+    /** The battery level beside the clock's date, and whether it is charging. */
+    val showBattery: Boolean = false,
+    /** Hides the status bar while Home itself shows. Home keeps the bar's space, so nothing moves. */
+    val hideStatusBar: Boolean = false,
+    /** The media card on page 0. */
     val showMedia: Boolean = true,
+    /** Page 0's row the media card keeps while it is on. Moving or removing the clock leaves it there. */
+    val mediaRow: Int = 0,
+    /** Packages whose playback the media card and Music widget leave out. A new player is followed. */
+    val ignoredPlayers: Set<String> = emptySet(),
+    /** All-day events in the Calendar widget. Search always finds them. */
+    val showAllDayEvents: Boolean = true,
     /** A count on an app's icon while it has notifications. Needs notification access. */
     val showBadges: Boolean = true,
+    /** Built-in widgets and the media card as frosted glass over the wallpaper, instead of on the theme's plate. */
+    val glassWidgets: Boolean = false,
     /** Flat, as before: BackupFile counts this array and old builds still restore it as a stack. */
     val widgets: List<PlacedWidget> = emptyList(),
     /** Only the gestures the user changed. Read through [actionFor], which fills in the defaults. */
@@ -121,6 +137,7 @@ enum class BuiltinWidgetKind(val token: String) {
     Calendar("calendar"),
     Favorites("favorites"),
     Notes("notes"),
+    Clock("clock"),
 }
 
 /**

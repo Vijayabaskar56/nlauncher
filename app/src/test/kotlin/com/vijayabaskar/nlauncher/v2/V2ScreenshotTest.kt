@@ -73,6 +73,16 @@ class V2ScreenshotTest {
     }
 
     @Test
+    fun productionHomeClockMoved() {
+        V2Screenshot.capture(rule = composeRule, screen = "home-clock-moved") { ProductionHomeClockAtFixture(x = 0, y = 4, spanX = 4, spanY = 1) }
+    }
+
+    @Test
+    fun productionHomeClockResized() {
+        V2Screenshot.capture(rule = composeRule, screen = "home-clock-resized") { ProductionHomeClockAtFixture(x = 2, y = 3, spanX = 2, spanY = 2) }
+    }
+
+    @Test
     fun productionHomeBadges() {
         V2Screenshot.capture(rule = composeRule, screen = "home-badges-prod") { ProductionHomeBadgesFixture() }
     }
@@ -280,6 +290,16 @@ class V2ScreenshotTest {
             screen = "home-widget-resize-prod",
             interact = { openWidgetResize(this) },
         ) { ProductionHomeWidgetFixture() }
+    }
+
+    /** The clock has no plate, so its frame stands off it: no line through the date or the dots. */
+    @Test
+    fun homeClockResizeProduction() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "home-clock-resize-prod",
+            interact = { openClockResize(this) },
+        ) { ProductionHomeClockAtFixture(x = 0, y = 4, spanX = 4, spanY = 1) }
     }
 
     @Test
@@ -813,6 +833,15 @@ class V2ScreenshotTest {
         }
     }
 
+    /** Tall enough for the clock, status bar, calendar and weather rows, which sit below the fold. */
+    @Test
+    @Config(qualifiers = "w412dp-h1700dp-mdpi")
+    fun settingsHomeScreenWhole() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-home-screen-whole", heightDp = 1700) {
+            V2SettingsProductionHomeScreenLight()
+        }
+    }
+
     @Test
     fun settingsGestures() {
         V2Screenshot.capture(rule = composeRule, screen = "settings-gestures") { V2SettingsGesturesLight() }
@@ -836,6 +865,11 @@ class V2ScreenshotTest {
     @Test
     fun settingsWidgets() {
         V2Screenshot.capture(rule = composeRule, screen = "settings-widgets") { V2SettingsWidgetsLight() }
+    }
+
+    @Test
+    fun settingsWidgetsGlass() {
+        V2Screenshot.capture(rule = composeRule, screen = "settings-widgets-glass") { V2SettingsWidgetsGlassLight() }
     }
 
     @Test

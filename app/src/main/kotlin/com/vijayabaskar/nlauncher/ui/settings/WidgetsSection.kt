@@ -38,12 +38,15 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.homegrid.GridSpec
 import com.vijayabaskar.nlauncher.homegrid.HomeGrid
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
+import com.vijayabaskar.nlauncher.search.RequiredAccess
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
+import com.vijayabaskar.nlauncher.system.SystemActions
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.SettingRow
@@ -57,6 +60,8 @@ import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.V2SheetLayout
 import com.vijayabaskar.nlauncher.ui.components.V2Stepper
 import com.vijayabaskar.nlauncher.ui.components.rememberV2SheetState
+import com.vijayabaskar.nlauncher.ui.home.canReadWallpaper
+import com.vijayabaskar.nlauncher.ui.rememberAccessRequester
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetAdder
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
 import com.vijayabaskar.nlauncher.widgets.cellsFor
@@ -162,6 +167,8 @@ internal fun WidgetsSection(
                 AddWidgetRow(onClick = { isPickerOpen = true })
             }
         }
+        SettingsCardGap()
+        GlassWidgetsCard(home.glassWidgets) { isOn -> onHomeChange { current -> current.copy(glassWidgets = isOn) } }
     }
 
     if (isPickerOpen) {
@@ -170,6 +177,7 @@ internal fun WidgetsSection(
                 host = host,
                 pageCount = home.pageCount,
                 initialPage = 0,
+                columns = home.layout.columns,
                 onPick = { widget, page ->
                     isPickerOpen = false
                     adder?.add(widget, page)
@@ -195,6 +203,55 @@ internal fun WidgetsSection(
 
 /** What a widget's row says and shows; neither can be read again once its id is freed. */
 private class ShownWidget(val label: String, val providerInfo: AppWidgetProviderInfo?)
+
+/** The "Glass widgets" switch and, while it is on without the access it needs, the row that asks for that. */
+@Composable
+private fun GlassWidgetsCard(isOn: Boolean, onChange: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    val requestAccess = rememberAccessRequester()
+    var hasAccess by remember { mutableStateOf(canReadWallpaper(context)) }
+    // The user gives access outside this page, so look again whenever they come back.
+    LifecycleResumeEffect(context) {
+        hasAccess = canReadWallpaper(context)
+        onPauseOrDispose {}
+    }
+    SettingsCard {
+        SwitchRow(
+            label = stringResource(R.string.widgets_glass),
+            description = stringResource(R.string.widgets_glass_description),
+            checked = isOn,
+            onCheckedChange = onChange,
+            waiting = !hasAccess,
+            leading = { SettingsRowIcon(SettingRow.GlassWidgets) },
+        )
+        if (isOn && !hasAccess) {
+            SettingsDivider()
+            val title = stringResource(R.string.widgets_glass_access)
+            V2SettingsRow(
+                title = title,
+                subtitle = stringResource(R.string.widgets_glass_access_description),
+                trailing = V2SettingsTrailing.None,
+                leading = { SettingsRowIcon(SettingRow.WallpaperAccess) },
+                action = {
+                    val allow = stringResource(R.string.access_allow)
+                    NamedActionButton(
+                        label = allow,
+                        spokenLabel = "$allow, $title",
+                        onClick = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                SystemActions(context).openAllFilesAccess()
+                            } else {
+                                requestAccess(RequiredAccess.Media)
+                            }
+                        },
+                        compact = true,
+                    )
+                },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
 
 @Composable
 private fun AddWidgetRow(onClick: () -> Unit) {

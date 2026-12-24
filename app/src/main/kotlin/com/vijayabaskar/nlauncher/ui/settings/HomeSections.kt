@@ -138,36 +138,52 @@ internal fun SettingsHomeScreenPage(
             )
         }
         SettingsSectionLabel(
-            title = stringResource(R.string.settings_section_home),
+            title = stringResource(R.string.builtin_widget_clock),
             modifier = Modifier.onPlaced { coordinates -> clockAnchor = coordinates.positionInParent().y.roundToInt() },
         )
         SettingsCard {
-            SwitchRow(
-                label = stringResource(R.string.settings_home_clock),
-                description = stringResource(R.string.settings_home_clock_description),
-                checked = home.showClock,
-                onCheckedChange = { isOn -> onHomeChange { current -> current.copy(showClock = isOn) } },
-                leading = { SettingsRowIcon(SettingRow.Clock) },
+            ChoiceRow(
+                label = stringResource(R.string.settings_home_clock_face),
+                options = ClockFace.entries,
+                selected = home.clockFace,
+                optionLabel = { face -> stringResource(clockFaceLabel(face)) },
+                onSelect = { face -> onHomeChange { current -> current.copy(clockFace = face) } },
+                leading = { SettingsRowIcon(SettingRow.ClockFace) },
             )
-            DependentRows(visible = home.showClock) {
-                SettingsDivider()
-                ChoiceRow(
-                    label = stringResource(R.string.settings_home_clock_face),
-                    options = ClockFace.entries,
-                    selected = home.clockFace,
-                    optionLabel = { face -> stringResource(clockFaceLabel(face)) },
-                    onSelect = { face -> onHomeChange { current -> current.copy(clockFace = face) } },
-                    leading = { SettingsRowIcon(SettingRow.ClockFace) },
-                )
-                SettingsDivider()
-                SwitchRow(
-                    label = stringResource(R.string.settings_home_next_alarm),
-                    description = stringResource(R.string.settings_home_next_alarm_description),
-                    checked = home.showNextAlarm,
-                    onCheckedChange = { isOn -> onHomeChange { current -> current.copy(showNextAlarm = isOn) } },
-                    leading = { SettingsRowIcon(SettingRow.NextAlarm) },
-                )
-            }
+            SettingsDivider()
+            SwitchRow(
+                label = stringResource(R.string.settings_home_next_alarm),
+                description = stringResource(R.string.settings_home_next_alarm_description),
+                checked = home.showNextAlarm,
+                onCheckedChange = { isOn -> onHomeChange { current -> current.copy(showNextAlarm = isOn) } },
+                leading = { SettingsRowIcon(SettingRow.NextAlarm) },
+            )
+            SettingsDivider()
+            SwitchRow(
+                label = stringResource(R.string.settings_home_battery),
+                description = stringResource(R.string.settings_home_battery_description),
+                checked = home.showBattery,
+                onCheckedChange = { isOn -> onHomeChange { current -> current.copy(showBattery = isOn) } },
+                leading = { SettingsRowIcon(SettingRow.ClockBattery) },
+            )
+        }
+        SettingsSection(title = stringResource(R.string.settings_section_home)) {
+            SwitchRow(
+                label = stringResource(R.string.settings_home_hide_status_bar),
+                description = stringResource(R.string.settings_home_hide_status_bar_description),
+                checked = home.hideStatusBar,
+                onCheckedChange = { isOn -> onHomeChange { current -> current.copy(hideStatusBar = isOn) } },
+                leading = { SettingsRowIcon(SettingRow.HideStatusBar) },
+            )
+        }
+        SettingsSection(title = stringResource(R.string.builtin_widget_calendar)) {
+            SwitchRow(
+                label = stringResource(R.string.settings_home_all_day_events),
+                description = stringResource(R.string.settings_home_all_day_events_description),
+                checked = home.showAllDayEvents,
+                onCheckedChange = { isOn -> onHomeChange { current -> current.copy(showAllDayEvents = isOn) } },
+                leading = { SettingsRowIcon(SettingRow.AllDayEvents) },
+            )
         }
         WeatherSettingsSection(home = home, onlineResults = onlineResults, onHomeChange = onHomeChange)
         Spacer(Modifier.height(V2Spacing.pageTailHome))

@@ -361,4 +361,10 @@ class LauncherRulesTest {
         val icons = listOf(icon("camera"), icon("camera"), icon("clock"))
         assertEquals(listOf(icon("camera"), icon("clock")), filterPackIcons(icons, ""))
     }
+
+    @Test
+    fun normalizedOverride_keepsShortcutsTurnedOffOnTheirOwn() {
+        assertEquals(AppOverride(shortcutsInSearch = false), normalizedOverride("Camera", "", icon = null, shortcutsInSearch = false))
+        assertNull(normalizedOverride("Camera", "", icon = null, shortcutsInSearch = true))
+    }
 }

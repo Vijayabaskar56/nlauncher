@@ -29,8 +29,8 @@ class HomeGridWidgetKeepTest {
             HomeTile(kind = TileKind.App, page = HomeTile.DOCK_PAGE, x = 0, y = 0, appId = "d"),
         ),
         widgets = listOf(search, clock),
-    )
-    private val ids = setOf(search.appWidgetId, clock.appWidgetId)
+    ).normalized(emptyList())
+    private val ids = home.widgets.map { widget -> widget.appWidgetId }.toSet()
 
     private fun HomeSettings.widgetIds() = widgets.map { widget -> widget.appWidgetId }.toSet()
 
@@ -100,9 +100,10 @@ class HomeGridWidgetKeepTest {
     }
 
     @Test
-    fun `page zero's clock and media rows refuse a widget dragged up into them`() {
+    fun `page zero's clock and media card refuse a widget dragged up into them`() {
         val key = HomeItemKey.Widget(search.appWidgetId)
-        // Row 2 is page 0's first free row with the clock and media card on; row 2 has an app.
+        // The clock widget covers row 0, the media card keeps row 1 and row 2 has an app.
+        assertSame(home, HomeGrid.moving(home, key, page = 0, x = 0, y = 0))
         assertSame(home, HomeGrid.moving(home, key, page = 0, x = 0, y = 1))
         assertSame(home, HomeGrid.moving(home, key, page = 0, x = 0, y = 2))
         assertEquals(4, HomeGrid.moving(home, key, page = 0, x = 0, y = 4).widgets.first { it.appWidgetId == 7 }.y)

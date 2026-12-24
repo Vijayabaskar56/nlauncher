@@ -188,9 +188,11 @@ internal enum class SettingRow(val page: SettingsGlyphPage) {
     LegacyIconInset(SettingsGlyphPage.Appearance),
 
     AppLabels(SettingsGlyphPage.HomeScreen),
-    Clock(SettingsGlyphPage.HomeScreen),
     ClockFace(SettingsGlyphPage.HomeScreen),
     NextAlarm(SettingsGlyphPage.HomeScreen),
+    ClockBattery(SettingsGlyphPage.HomeScreen),
+    HideStatusBar(SettingsGlyphPage.HomeScreen),
+    AllDayEvents(SettingsGlyphPage.HomeScreen),
     Columns(SettingsGlyphPage.HomeScreen),
     Rows(SettingsGlyphPage.HomeScreen),
     IconSize(SettingsGlyphPage.HomeScreen),
@@ -207,6 +209,7 @@ internal enum class SettingRow(val page: SettingsGlyphPage) {
     ContactsSearch(SettingsGlyphPage.Search),
     CalendarSearch(SettingsGlyphPage.Search),
     FilesSearch(SettingsGlyphPage.Search),
+    NotesSearch(SettingsGlyphPage.Search),
     QuickActions(SettingsGlyphPage.Search),
     OnlineResults(SettingsGlyphPage.Search),
     WikipediaSearch(SettingsGlyphPage.Search),
@@ -227,10 +230,13 @@ internal enum class SettingRow(val page: SettingsGlyphPage) {
     HomeButton(SettingsGlyphPage.Gestures),
 
     AddWidget(SettingsGlyphPage.Widgets),
+    GlassWidgets(SettingsGlyphPage.Widgets),
+    WallpaperAccess(SettingsGlyphPage.Widgets),
 
     NotificationAccess(SettingsGlyphPage.Notifications),
     Badges(SettingsGlyphPage.Notifications),
     MediaCard(SettingsGlyphPage.Notifications),
+    MusicPlayers(SettingsGlyphPage.Notifications),
 
     SaveBackup(SettingsGlyphPage.Backup),
     RestoreBackup(SettingsGlyphPage.Backup),
@@ -464,22 +470,7 @@ internal object SettingRowGlyphs {
         lineTo(12f, 20f)
     }
 
-    val Trash: ImageVector = v2Glyph("setting_trash") {
-        moveTo(4.5f, 7f)
-        lineTo(19.5f, 7f)
-        moveTo(9.5f, 7f)
-        lineTo(9.5f, 4.5f)
-        lineTo(14.5f, 4.5f)
-        lineTo(14.5f, 7f)
-        moveTo(6.5f, 7f)
-        lineTo(7.5f, 20f)
-        lineTo(16.5f, 20f)
-        lineTo(17.5f, 7f)
-        moveTo(10.5f, 11f)
-        lineTo(10.5f, 16f)
-        moveTo(13.5f, 11f)
-        lineTo(13.5f, 16f)
-    }
+    val Trash: ImageVector = V2Glyphs.Trash
 
     /** A padlock: the screen-lock permission. */
     val Lock: ImageVector = v2Glyph("setting_lock") {
@@ -538,7 +529,14 @@ internal object SettingRowGlyphs {
         circle(12f, 12f, 1.5f)
     }
 
-    /** A lightning bolt: something done straight from what was typed. */
+    /** A phone with a line across its top: the status bar. */
+    val StatusBar: ImageVector = v2Glyph("setting_status_bar") {
+        roundedRect(left = 6.5f, top = 3f, width = 11f, height = 18f, radius = 2.5f)
+        moveTo(6.5f, 7.5f)
+        lineTo(17.5f, 7.5f)
+    }
+
+    /** A lightning bolt: something done straight from what was typed, and a charging battery. */
     val Bolt: ImageVector = v2Glyph("setting_bolt") {
         moveTo(13.5f, 3f)
         lineTo(6f, 13.5f)
@@ -638,9 +636,11 @@ internal object SettingRowGlyphs {
         SettingRow.PaletteDark -> Moon
         SettingRow.PaletteLight -> Sun
         SettingRow.AppLabels -> Caption
-        SettingRow.Clock -> V2Glyphs.Clock
         SettingRow.ClockFace -> V2Glyphs.DotMatrix
         SettingRow.NextAlarm -> V2Glyphs.Bell
+        SettingRow.ClockBattery -> V2Glyphs.Battery
+        SettingRow.HideStatusBar -> StatusBar
+        SettingRow.AllDayEvents -> V2Glyphs.Calendar
         SettingRow.Columns -> Columns
         SettingRow.Rows -> Rows
         SettingRow.IconSize -> V2Glyphs.Resize
@@ -656,6 +656,7 @@ internal object SettingRowGlyphs {
         SettingRow.ContactsSearch -> V2Glyphs.Contact
         SettingRow.CalendarSearch -> V2Glyphs.Calendar
         SettingRow.FilesSearch -> V2Glyphs.Folder
+        SettingRow.NotesSearch -> V2Glyphs.Note
         SettingRow.QuickActions -> Bolt
         SettingRow.OnlineResults -> V2Glyphs.Cloud
         SettingRow.WikipediaSearch -> V2Glyphs.Book
@@ -672,9 +673,12 @@ internal object SettingRowGlyphs {
         SettingRow.EdgeSwipeRight -> SwipeRight
         SettingRow.HomeButton -> HomeButton
         SettingRow.AddWidget -> V2Glyphs.Plus
+        SettingRow.GlassWidgets -> Blur
+        SettingRow.WallpaperAccess -> V2Glyphs.ShieldCheck
         SettingRow.NotificationAccess -> V2Glyphs.ShieldCheck
         SettingRow.Badges -> Badge
         SettingRow.MediaCard -> V2Glyphs.Play
+        SettingRow.MusicPlayers -> V2Glyphs.Music
         SettingRow.SaveBackup -> Export
         SettingRow.RestoreBackup -> Import
         SettingRow.Version -> V2Glyphs.Info

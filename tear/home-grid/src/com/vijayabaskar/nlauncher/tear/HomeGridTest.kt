@@ -63,7 +63,7 @@ class HomeGridTest : TearTest<Unit> {
                 2,
             ),
             Choice.generated("toggleMedia", op("toggleMedia")),
-            Choice.generated("toggleClock", op("toggleClock")),
+            Choice.generated("addClock", op("addClock", "page" to g.int(0, 2))),
             Choice.generated("grid", op("grid", "columns" to g.int(3, 6), "rows" to g.int(4, 7)), 2),
             Choice.generated("addPage", op("addPage")),
             Choice.generated("removePage", op("removePage", "page" to g.int(1, 3))),
@@ -152,11 +152,10 @@ internal fun checkLayout(home: HomeSettings) {
             assertCond(y == 0 && spanY == 1 && x + spanX <= spec.columns, "in-bounds", "$name outside the dock at ($x,$y)")
         } else {
             assertCond(page in 0 until home.pageCount, "on-a-page", "$name on page $page of ${home.pageCount}")
-            val rows = spec.rowsOn(page)
             assertCond(
-                y >= rows.first && y + spanY <= rows.last + 1 && x + spanX <= spec.columns,
+                spec.takesRows(page, y, spanY) && x + spanX <= spec.columns,
                 "in-bounds",
-                "$name at page $page ($x,$y) ${spanX}x$spanY outside rows $rows, ${spec.columns} columns",
+                "$name at page $page ($x,$y) ${spanX}x$spanY outside ${spec.columns}x${spec.rows} or on the reserved row ${spec.reservedRow}",
             )
         }
         for (cx in x until x + spanX) for (cy in y until y + spanY) {

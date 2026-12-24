@@ -27,6 +27,20 @@ class QuickActionSettingsTest {
     }
 
     @Test
+    fun aKindThePageHidesKeepsItsPlaceAndIsSteppedOver() {
+        val hidden = setOf(QuickActionKind.NewNote)
+        val settings = LauncherSettings()
+
+        val moved = settings.withQuickActionMoved(QuickActionKind.SearchWeb, by = -1, hidden).kinds()
+
+        assertEquals(settings.kinds().indexOf(QuickActionKind.NewNote), moved.indexOf(QuickActionKind.NewNote))
+        assertEquals(
+            listOf(QuickActionKind.SearchWeb, QuickActionKind.NewNote, QuickActionKind.ScheduleEvent),
+            moved.subList(moved.indexOf(QuickActionKind.SearchWeb), moved.indexOf(QuickActionKind.ScheduleEvent) + 1),
+        )
+    }
+
+    @Test
     fun switchingAKindOffKeepsItsPlace() {
         val off = LauncherSettings().withQuickActionEnabled(QuickActionKind.Share, enabled = false)
 

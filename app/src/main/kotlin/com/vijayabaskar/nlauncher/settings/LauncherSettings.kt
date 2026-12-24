@@ -63,6 +63,8 @@ data class LauncherSettings(
     val tagList: List<TagEntry> = emptyList(),
     /** How each tagged, starred or hidden result looked, keyed by `ResultKey.serialized`; entries nothing marks are dropped on write. */
     val savedResults: Map<String, SavedResult> = emptyMap(),
+    /** The user's own names for results of [RenameableKinds], keyed by `ResultKey.serialized`. An app's is in [appOverrides]. */
+    val resultNames: Map<String, String> = emptyMap(),
     /** The user's own MediaWiki to search instead of their language's Wikipedia; blank for Wikipedia. */
     val wikipediaUrl: String = "",
     /**
@@ -215,4 +217,6 @@ data class IconRef(
 data class AppOverride(
     val label: String? = null,
     val icon: IconRef? = null,
+    /** Whether typing in Search finds the app's shortcuts. Its long-press menu lists them either way. */
+    val shortcutsInSearch: Boolean = true,
 )

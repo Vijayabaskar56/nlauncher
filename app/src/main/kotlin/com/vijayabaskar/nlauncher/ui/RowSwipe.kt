@@ -111,7 +111,7 @@ internal fun RowSwipe(result: LauncherResult, ground: Color, shape: Shape, conte
             content()
             val choice = state.numberChoice
             if (asking != null && contact != null && choice != null) {
-                NumberChoiceRow(contact = contact, action = asking, shape = shape, choice = choice, asker = state)
+                NumberChoiceRow(name = result.title, contact = contact, action = asking, shape = shape, choice = choice, asker = state)
             } else if (swipe != null) {
                 SwipePlate(swipe = swipe, shape = shape)
                 Spacer(Modifier.background(ground, shape))

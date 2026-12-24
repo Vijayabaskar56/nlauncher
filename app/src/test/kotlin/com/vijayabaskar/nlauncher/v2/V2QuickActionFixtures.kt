@@ -153,7 +153,7 @@ private fun appIcon(packageName: String): ImageBitmap? {
     return bitmap.asImageBitmap()
 }
 
-private val searchAppChoices = SearchAppChoices(
+internal val searchAppChoices =SearchAppChoices(
     installed = listOf(youTubeApp, playApp, spotifyApp, contactsApp),
     // The picker leaves out the two already added, so it lists Contacts and Spotify.
     loadSearchable = { listOf(contactsApp, playApp, spotifyApp, youTubeApp) },

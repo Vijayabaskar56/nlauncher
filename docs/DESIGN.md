@@ -52,6 +52,7 @@ None on taps, launches, chips, play or page swipes.
 | Surface | Corner | Ground |
 |---|---|---|
 | Plate on the wallpaper: widget, media card, folder | `shapes.widget` 18 | `glass` |
+| · with "Glass widgets" on: built-in widgets and media card | the same | `WallpaperPlate`: the blurred wallpaper under 60% or more of `glass`'s colour, as much as 4.5:1 needs |
 | Card on a page | `shapes.group` 16 | `tile`; nested parts `tile2` |
 | Menu, all three kinds | see below | `v2MenuPlate`: opaque, one step up from a card, no outline, 16 from the screen edge |
 | · hold on Home | `shapes.pill` | stacked `V2MenuPill`s, 56 high and 4 apart, just above the finger, Settings last; Home dims |

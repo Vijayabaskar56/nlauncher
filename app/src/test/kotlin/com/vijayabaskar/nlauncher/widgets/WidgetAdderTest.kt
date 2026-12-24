@@ -26,7 +26,7 @@ import org.robolectric.annotation.Config
 class WidgetAdderTest {
     private lateinit var activity: ComponentActivity
     private lateinit var adder: WidgetAdder
-    private var home = HomeSettings(widgets = emptyList(), tiles = emptyList())
+    private var home = HomeSettings(showClock = false, widgets = emptyList(), tiles = emptyList())
     private var isHomeRead = true
     private val refused = mutableListOf<String>()
 

@@ -61,10 +61,11 @@ class HomeGridTest {
         }
 
     @Test
-    fun `firstFreeSpot is row-major and respects headers and the dock`() {
-        val spec = GridSpec(columns = 3, rows = 4, headerRows = 2)
+    fun `firstFreeSpot is row-major and respects the media row and the dock`() {
+        val spec = GridSpec(columns = 3, rows = 4, reservedRow = 1)
 
-        assertEquals(CellRect(0, 2), HomeGrid.firstFreeSpot(spec, emptySet(), 0))
+        assertEquals(CellRect(0, 0), HomeGrid.firstFreeSpot(spec, emptySet(), 0))
+        assertEquals("two rows never straddle the card", CellRect(0, 2, spanY = 2), HomeGrid.firstFreeSpot(spec, emptySet(), 0, spanX = 1, spanY = 2))
         assertEquals(CellRect(0, 0), HomeGrid.firstFreeSpot(spec, emptySet(), 1))
         assertNull(HomeGrid.firstFreeSpot(spec, emptySet(), 0, spanX = 1, spanY = 3))
         assertEquals(CellRect(0, 0), HomeGrid.firstFreeSpot(spec, emptySet(), HomeTile.DOCK_PAGE))
@@ -165,7 +166,7 @@ class HomeGridTest {
     }
 
     @Test
-    fun `header rows block page zero and toggling showMedia spills colliding items`() {
+    fun `the clock and the media card take their rows and turning the card on spills colliding items`() {
         val before = home(
             showClock = true,
             showMedia = false,
@@ -541,9 +542,9 @@ class HomeGridTest {
             val normalized = toggled.normalized(emptyList())
 
             assertEquals(tileCount, normalized.tiles!!.size)
-            assertEquals(1, normalized.widgets.size)
+            assertTrue(normalized.widgets.any { widget -> widget.appWidgetId == 1 })
             assertTrue(normalized.tiles!!.any { tile -> tile.x == PlacedWidget.UNPLACED })
-            assertEquals(PlacedWidget.UNPLACED, normalized.widgets.single().x)
+            assertEquals(PlacedWidget.UNPLACED, normalized.widgets.first { widget -> widget.appWidgetId == 1 }.x)
             assertEquals(normalized, normalized.normalized(emptyList()))
         }
     }
@@ -561,9 +562,10 @@ class HomeGridTest {
             widgets = listOf(widget(1, page = 0, x = 0, y = 0)),
         )
         val first = crowded.normalized(emptyList())
-        assertEquals(PlacedWidget.UNPLACED, first.widgets.single().x)
+        val unplaced = first.widgets.single { widget -> !widget.isBuiltin }
+        assertEquals(PlacedWidget.UNPLACED, unplaced.x)
 
-        val room = first.copy(tiles = first.tiles!!.drop(HomeSettings.MAX_PAGES), showClock = false)
+        val room = first.copy(tiles = first.tiles!!.drop(HomeSettings.MAX_PAGES), widgets = listOf(unplaced))
         val second = room.normalized(emptyList())
         assertEquals(0, second.widgets.single().page)
         assertEquals(0, second.widgets.single().x)

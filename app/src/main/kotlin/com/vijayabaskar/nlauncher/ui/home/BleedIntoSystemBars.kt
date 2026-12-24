@@ -1,15 +1,12 @@
 package com.vijayabaskar.nlauncher.ui.home
 
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Constraints
+import com.vijayabaskar.nlauncher.ui.restingSystemBars
 
 /**
  * Grows a full-size layer past Home's system-bar padding, so a dim drawn behind a menu or folder
@@ -17,7 +14,7 @@ import androidx.compose.ui.unit.Constraints
  */
 @Composable
 internal fun Modifier.bleedIntoSystemBars(): Modifier {
-    val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    val insets = restingSystemBars()
     val density = LocalDensity.current
     val direction = LocalLayoutDirection.current
     val start = insets.getLeft(density, direction)

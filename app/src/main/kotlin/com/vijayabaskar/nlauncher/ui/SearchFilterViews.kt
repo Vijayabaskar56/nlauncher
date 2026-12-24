@@ -75,10 +75,6 @@ private val QuickFilterKinds = listOf(
     ResultFilter.Actions,
 )
 
-/** The kinds in the sheet: on the phone first, then the online ones under the Online chip. */
-private val LocalFilterKinds = ResultFilter.entries.filterNot(ResultFilter::online)
-private val OnlineFilterKinds = ResultFilter.entries.filter(ResultFilter::online)
-
 private val TileCircle = V2Spacing.folderCircle
 
 @StringRes
@@ -92,6 +88,7 @@ internal fun filterLabel(filter: ResultFilter): Int = when (filter) {
     ResultFilter.Articles -> R.string.filter_articles
     ResultFilter.Websites -> R.string.filter_websites
     ResultFilter.Actions -> R.string.filter_actions
+    ResultFilter.Notes -> R.string.filter_notes
 }
 
 /**
@@ -235,8 +232,9 @@ internal fun FilterSheetContent(
             }
         }
         FilterCard(hint = stringResource(R.string.filter_sheet_hint)) {
-            LocalFilterKinds.forEach { filter -> KindChip(filter, filters, onToggle) }
-            if (onlineAvailable) OnlineFilterKinds.forEach { filter -> KindChip(filter, filters, onToggle) }
+            val (online, onPhone) = filters.kinds.partition(ResultFilter::online)
+            onPhone.forEach { filter -> KindChip(filter, filters, onToggle) }
+            if (onlineAvailable) online.forEach { filter -> KindChip(filter, filters, onToggle) }
         }
         FilterCard {
             FilterChip(

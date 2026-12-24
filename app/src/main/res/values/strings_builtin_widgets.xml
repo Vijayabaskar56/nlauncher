@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Widgets the launcher draws itself. Each name is also what TalkBack reads for the widget. -->
+    <string name="builtin_widget_clock">Clock</string>
     <string name="builtin_widget_music">Music</string>
     <string name="builtin_widget_calendar">Calendar</string>
     <string name="builtin_widget_favorites">Favourites</string>
@@ -11,6 +12,7 @@
     <string name="builtin_widget_allow">Allow</string>
 
     <!-- What each built-in widget offers, under its name in the picker. -->
+    <string name="builtin_widget_clock_summary">The time, the date and your next alarm</string>
     <string name="builtin_widget_music_summary">What\'s playing, with its controls</string>
     <string name="builtin_widget_calendar_summary">Today and the week ahead</string>
     <string name="builtin_widget_favorites_summary">Everything you starred in Search</string>

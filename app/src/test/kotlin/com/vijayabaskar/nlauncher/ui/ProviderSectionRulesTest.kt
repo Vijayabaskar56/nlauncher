@@ -33,7 +33,8 @@ class ProviderSectionRulesTest {
         showAccessRow: Boolean = true,
         answeredFor: Map<SearchProviderId, String>? = null,
         caps: ResultCaps = ResultCaps.Mixed,
-    ) = providerSections(query, states, answers, UsageHistory(), hidden, nowMs = 0, showAccessRow = showAccessRow, answeredFor = answeredFor, caps = caps)
+        names: Map<String, String> = emptyMap(),
+    ) = providerSections(query, states, answers, UsageHistory(), hidden, nowMs = 0, showAccessRow = showAccessRow, answeredFor = answeredFor, caps = caps, names = names)
 
     private val article = ArticleResult(ArticleItem(title = "Currency pair", url = "https://en.wikipedia.org/wiki/Currency_pair", source = "Wikipedia"))
 
@@ -319,5 +320,18 @@ class ProviderSectionRulesTest {
     fun everyProviderHasASectionTheTypedListDraws() {
         val drawn = ResultSectionKind.entries.toSet() - BrowseKinds
         assertTrue(SearchProviderId.entries.all { id -> sectionKindFor(id) in drawn })
+    }
+
+    @Test
+    fun aRowItsProviderFoundShowsTheUsersNameForIt() {
+        val found = maya.copy(titleHighlights = listOf(0..1))
+        val rows = sections(
+            mapOf(SearchProviderId.Contacts to ProviderState.Ready),
+            mapOf(SearchProviderId.Contacts to ProviderOutput.Ranked(listOf(found, mark))),
+            names = mapOf(maya.id to "Sis"),
+        ).single().results
+
+        assertEquals(listOf("Sis", "Mark Ruiz"), rows.map(LauncherResult::title))
+        assertEquals("marks of the old name", emptyList<IntRange>(), rows.first().titleHighlights)
     }
 }

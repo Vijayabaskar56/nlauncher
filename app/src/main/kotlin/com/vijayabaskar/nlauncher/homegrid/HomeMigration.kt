@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.homegrid
 
+import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
 import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
@@ -46,6 +47,21 @@ internal fun seededDock(favoriteApps: List<String>, columns: Int): List<HomeTile
         )
     }
 }
+
+/** The row the media card had under the header clock of older builds, and keeps when that becomes a widget. */
+internal const val HEADER_MEDIA_ROW = 1
+
+/** The header clock of older builds as a widget: page 0's first row, across all [columns]. */
+internal fun headerClockWidget(widgets: List<PlacedWidget>, columns: Int): PlacedWidget = PlacedWidget(
+    appWidgetId = PlacedWidget.nextBuiltinId(widgets),
+    provider = PlacedWidget.builtinProvider(BuiltinWidgetKind.Clock),
+    heightDp = syncedHeightDp(1),
+    page = 0,
+    x = 0,
+    y = 0,
+    spanX = columns,
+    spanY = 1,
+)
 
 /** Keeps layout fields inside the ranges the screens and cell math are built for. */
 internal fun HomeLayout.clamped(): HomeLayout = copy(

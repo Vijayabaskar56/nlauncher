@@ -25,6 +25,9 @@ enum class QuickActionKind {
 
     /** One row per intent the user set up. */
     CustomIntent,
+
+    /** A note in the sibling Notes app; not offered while none is installed. */
+    NewNote,
 }
 
 /**
@@ -106,5 +109,10 @@ sealed interface QuickAction {
     ) : QuickAction {
         override val kind: QuickActionKind get() = QuickActionKind.CustomIntent
         override val identity: String get() = "${kind.name}:$actionId"
+    }
+
+    /** A new note holding [text] in the sibling app [packageName]. */
+    data class NewNote(val packageName: String, val text: String) : QuickAction {
+        override val kind: QuickActionKind get() = QuickActionKind.NewNote
     }
 }

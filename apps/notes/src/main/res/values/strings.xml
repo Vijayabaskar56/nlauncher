@@ -1,0 +1,167 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NL Notes</string>
+    <string name="notes_title">Notes</string>
+    <string name="notes_empty">No notes yet</string>
+    <string name="notes_none_found">No note says “%s”</string>
+    <string name="notes_search">Search notes</string>
+    <string name="notes_save_failed">Couldn’t save. Check the free space on this phone</string>
+    <string name="note_new">New note</string>
+    <string name="note_placeholder">Write something</string>
+    <!-- Stands for the title of a note that is only a picture. -->
+    <string name="note_picture_only">Picture</string>
+    <string name="note_undo">Undo</string>
+    <!-- Search listed a note that has been deleted since. -->
+    <string name="note_missing">That note was deleted</string>
+    <string name="note_copied">Copied</string>
+    <string name="note_picture_failed">Couldn’t add that picture</string>
+    <string name="note_exported">Exported</string>
+    <string name="note_export_failed">Couldn’t write that file</string>
+    <!-- A checkbox on a line with no words yet, read by TalkBack. -->
+    <string name="note_checkbox_empty">Empty line</string>
+    <!-- The handle that drags a list item, read by TalkBack. -->
+    <string name="note_drag">Move item</string>
+    <plurals name="note_characters">
+        <item quantity="one">%,d character</item>
+        <item quantity="other">%,d characters</item>
+    </plurals>
+
+    <string name="trash_title">Recently deleted</string>
+    <string name="trash_empty">Nothing here. Deleted notes stay for 30 days.</string>
+    <string name="trash_delete_all">Delete all for good</string>
+
+    <string name="actions_title">Actions</string>
+    <string name="action_duplicate">Duplicate</string>
+    <string name="action_pin">Pin</string>
+    <string name="action_unpin">Unpin</string>
+    <string name="action_find">Find</string>
+    <string name="action_copy_as">Copy as</string>
+    <string name="action_share">Share</string>
+    <string name="action_export">Export</string>
+    <string name="action_add_image">Add a picture</string>
+    <string name="action_move_up">Move item up</string>
+    <string name="action_move_down">Move item down</string>
+    <string name="action_add_to_home">Add to Home screen</string>
+    <string name="action_hide">Hide in recents and screenshots</string>
+    <string name="action_delete">Delete</string>
+
+    <string name="format_markdown">Markdown</string>
+    <string name="format_plain">Plain text</string>
+    <string name="format_html">HTML</string>
+    <string name="format_file_markdown">Markdown file</string>
+    <string name="format_file_text">Text file</string>
+
+    <string name="size_smaller">Smaller text</string>
+    <string name="size_larger">Larger text</string>
+    <string name="size_percent">%d%%</string>
+
+    <string name="find_label">Find in note</string>
+    <string name="find_next">Next match</string>
+    <string name="find_previous">Previous match</string>
+    <string name="find_close">Close find</string>
+    <!-- Which match is shown, of how many: 2 of 7. -->
+    <string name="find_count">%1$d of %2$d</string>
+    <string name="find_none">None</string>
+
+    <string name="format_open">Format text</string>
+    <string name="format_close">Close formatting</string>
+    <string name="format_heading">Heading</string>
+    <string name="format_heading1">Heading 1</string>
+    <string name="format_heading2">Heading 2</string>
+    <string name="format_heading3">Heading 3</string>
+    <string name="format_text">Text</string>
+    <string name="format_style">Text style</string>
+    <string name="format_bold">Bold</string>
+    <string name="format_italic">Italic</string>
+    <string name="format_strikethrough">Strikethrough</string>
+    <string name="format_underline">Underline</string>
+    <string name="format_highlight">Highlight</string>
+    <string name="format_code">Inline code</string>
+    <string name="format_list">List</string>
+    <string name="format_numbered">Numbers</string>
+    <string name="format_bullet">Bullets</string>
+    <string name="format_task">Tasks</string>
+    <string name="format_indent">Move in</string>
+    <string name="format_outdent">Move out</string>
+    <string name="format_link">Link</string>
+    <string name="format_image">Picture</string>
+    <string name="format_quote">Quote</string>
+    <string name="format_code_block">Code block</string>
+
+    <!-- TalkBack's action for a link in the note. The words are the link's own. -->
+    <string name="link_action">Open the link %1$s</string>
+    <string name="link_title">Link</string>
+    <string name="link_address">Address</string>
+    <string name="link_remove">Remove</string>
+    <string name="link_save">Save</string>
+
+    <string name="dialog_cancel">Cancel</string>
+    <string name="delete_all_about">They stay in Recently deleted for 30 days.</string>
+    <string name="delete_all_confirm">Delete all</string>
+    <string name="purge_title">Delete for good?</string>
+    <string name="purge_about">This can’t be undone.</string>
+    <string name="purge_confirm">Delete</string>
+
+    <!-- The pad: a tear strip, a page and the number of pages. -->
+    <string name="all_open">All notes</string>
+    <string name="pad_next">Next note</string>
+    <string name="pad_previous">Previous note</string>
+    <!-- Which page this is, read by TalkBack for "1/5". -->
+    <string name="pad_place">Note %1$d of %2$d</string>
+    <string name="pad_hint">Pull down to tear off</string>
+    <string name="pad_keep_pulling">Keep pulling</string>
+    <string name="pad_let_go">Let go to tear off</string>
+    <string name="note_redo">Redo</string>
+    <string name="note_picture_missing">This picture is missing</string>
+    <string name="shortcut_deleted">Deleted note</string>
+
+    <string name="notes_search_clear">Clear search</string>
+    <string name="notes_start_one">Start one</string>
+    <string name="pick_start">Select</string>
+    <string name="pick_stop">Stop selecting</string>
+    <string name="pick_none">Select notes</string>
+    <string name="pick_count">%d selected</string>
+    <string name="pick_all">All</string>
+    <string name="pick_clear">None</string>
+    <string name="card_current">Current</string>
+    <string name="card_pinned">Pinned</string>
+    <string name="opened_today">Opened today</string>
+    <string name="opened_yesterday">Opened yesterday</string>
+    <!-- The day of the week. -->
+    <string name="opened_weekday">Opened on %s</string>
+    <plurals name="opened_weeks"><item quantity="one">Opened %d week ago</item><item quantity="other">Opened %d weeks ago</item></plurals>
+    <plurals name="opened_months"><item quantity="one">Opened %d month ago</item><item quantity="other">Opened %d months ago</item></plurals>
+    <plurals name="opened_years"><item quantity="one">Opened %d year ago</item><item quantity="other">Opened %d years ago</item></plurals>
+    <string name="torn_today">Torn off today</string>
+    <string name="torn_yesterday">Torn off yesterday</string>
+    <!-- The day of the week. -->
+    <string name="torn_weekday">Torn off on %s</string>
+    <plurals name="torn_weeks"><item quantity="one">Torn off %d week ago</item><item quantity="other">Torn off %d weeks ago</item></plurals>
+    <plurals name="torn_months"><item quantity="one">Torn off %d month ago</item><item quantity="other">Torn off %d months ago</item></plurals>
+    <plurals name="torn_years"><item quantity="one">Torn off %d year ago</item><item quantity="other">Torn off %d years ago</item></plurals>
+
+    <string name="torn_title">Torn off</string>
+    <string name="torn_empty">Nothing here. Sheets you tear off are kept here.</string>
+    <string name="pile_put_back">Put back</string>
+    <string name="pile_put_back_note">Put back %1$s</string>
+    <string name="pile_delete_note">Delete %1$s</string>
+    <plurals name="trash_days_left"><item quantity="one">%d day left</item><item quantity="other">%d days left</item></plurals>
+    <string name="action_tear_off">Tear off</string>
+    <string name="action_copy">Copy</string>
+
+    <!-- What the pill says. -->
+    <string name="said_torn">Torn off</string>
+    <plurals name="said_torn_many"><item quantity="one">%d torn off</item><item quantity="other">%d torn off</item></plurals>
+    <string name="said_deleted">Deleted</string>
+    <plurals name="said_deleted_many"><item quantity="one">%d deleted</item><item quantity="other">%d deleted</item></plurals>
+    <string name="said_deleted_all">All notes deleted</string>
+    <string name="said_put_back">Put back on the pad</string>
+    <string name="said_duplicated">Duplicated</string>
+    <string name="said_too_long">Too long to pass on. Export it instead</string>
+    <string name="said_unreadable">Couldn’t read the notes file. A copy was kept</string>
+    <string name="said_ok">OK</string>
+
+    <string name="link_edit">Edit</string>
+    <string name="link_follow">Open</string>
+    <plurals name="delete_all_title"><item quantity="one">Delete %d note?</item><item quantity="other">Delete all %d notes?</item></plurals>
+</resources>
