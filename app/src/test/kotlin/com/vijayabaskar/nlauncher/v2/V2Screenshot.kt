@@ -23,7 +23,6 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.dropbox.differ.SimpleImageComparator
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -49,10 +48,10 @@ object V2Screenshot {
 
     /**
      * The baselines are recorded on a Mac and must match exactly there. GitHub checks them on Linux,
-     * which rounds shadows and blends up to 5 of 255 away per channel; 0.04 allows about 6.
+     * which rounds shadows and blends up to 5 of 255 away per channel.
      */
     private val compareOptions = if (System.getProperty("os.name") == "Linux") {
-        RoborazziOptions.CompareOptions(imageComparator = SimpleImageComparator(maxDistance = 0.04f))
+        RoborazziOptions.CompareOptions(imageComparator = ChannelComparator(tolerance = 6))
     } else {
         RoborazziOptions.CompareOptions()
     }
