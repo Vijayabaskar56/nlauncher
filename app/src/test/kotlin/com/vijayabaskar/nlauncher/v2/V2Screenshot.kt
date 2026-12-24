@@ -24,8 +24,10 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.dropbox.differ.SimpleImageComparator
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.File
 
 /**
@@ -131,6 +133,13 @@ object V2Screenshot {
             roborazziOptions = RoborazziOptions(compareOptions = compareOptions),
         )
     }
+
+    /** Captures every window on screen: a dialog or sheet is its own window, which [capture]'s root node misses. */
+    @OptIn(ExperimentalRoborazziApi::class)
+    fun captureScreen(screen: String) = captureScreenRoboImage(
+        filePath = outputFile(screen).path,
+        roborazziOptions = RoborazziOptions(compareOptions = compareOptions),
+    )
 
     private fun wallpaperSuffix(light: Boolean, mixed: MixedWallpaper?): String = when {
         mixed == MixedWallpaper.LightTop -> "-mixed-wallpaper"
