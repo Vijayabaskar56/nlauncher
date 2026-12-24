@@ -11,10 +11,8 @@ Read it before changing `sdk`, adding a sibling app or working on extensions.
 [docs/FUTURE.md](docs/FUTURE.md) holds the later roadmap: sibling apps, the plugin SDK and the
 extension store.
 
-[docs/DESIGN.md](docs/DESIGN.md) says which component, size, colour and motion to use for each thing the UI
-repeats. Read it before changing any screen, and add what is missing to `:ui` instead of the screen.
-Before designing a new app, widget or screen, read [docs/DESIGN_THINKING.md](docs/DESIGN_THINKING.md): whether it
-should exist and which instrument it borrows. [docs/DOT_THEME.md](docs/DOT_THEME.md) holds the Dot theme's look.
+Use the shared components in `:ui` for anything a screen repeats; add what is missing to the kit
+instead of the screen.
 
 ## Gate
 
@@ -33,7 +31,7 @@ scripts/gate.sh   # ./gradlew :sdk:testDebugUnitTest :ui:testDebugUnitTest :apps
 `:app:testDebugUnitTest` also verifies the Roborazzi screenshot baselines committed under
 `app/src/test/screenshots/v2/` and fails on any changed pixel. After an intended UI change,
 re-record them with `scripts/gate.sh :app:recordRoborazziDebug` and commit the updated
-PNGs with the code. `scripts/v2-diff.sh <screen>` compares a v2 screen to the design reference.
+PNGs with the code.
 
 - Unit tests run compiled code, not HotSwan's interpreter: `app/src/test/AndroidManifest.xml`
   removes HotSwan's startup initializer from the manifest Robolectric loads. Don't add HotSwan
@@ -122,10 +120,9 @@ E2E_FULL=1 npx e2e run               # the whole suite, once, at the end
   `tests/home.e2e.ts`, then at most three files for the flow that merge changed. Merge several
   small branches before one such run. Never the whole suite per merge: "changed" runs grew to 10–12
   of the 19 files, 20–30 minutes each. The whole suite runs once, at the end, before the final report.
-- A project hook (`scripts/guard-e2e-full.sh`, wired in `.claude/settings.json`) enforces this in
-  Claude Code. It judges only segments that start a run (`npx e2e run`, `e2e run`, or `npm test` in
-  `e2e/`), and blocks one that names no test file or more than three, unless that segment carries
-  `E2E_FULL=1`. Its cases are in `scripts/guard-e2e-full.test.sh`.
+- `scripts/guard-e2e-full.sh` enforces this. It judges only segments that start a run (`npx e2e run`,
+  `e2e run`, or `npm test` in `e2e/`), and blocks one that names no test file or more than three,
+  unless that segment carries `E2E_FULL=1`. Its cases are in `scripts/guard-e2e-full.test.sh`.
 - `e2e.config.ts` pins the engine to `emulator-5554`. Without a `device`, it pools every booted
   Android device, including a phone attached over adb. Keep the pin, and check `npx e2e doctor`
   lists only the emulator before a run. Raw `adb` calls in tests go through `emulatorShell()` in
@@ -200,14 +197,15 @@ hotswan reload --device <emulator serial> --module :app   # after each edit; `ho
   `adb -s <serial> shell run-as com.vijayabaskar.nlauncher.debug rm -r cache/icons cache/picker-icons cache/icon-pickers`.
 - `android preview` renders blank under HotSwan. To see a composable without a device, write a
   Roborazzi test (see `BuiltinWidgetScreenshotTest`).
-- Animation follows [docs/MOTION.md](docs/MOTION.md): draw-phase reads, springs for anything a
-  finger drives, interruptible motion, and how to test it.
+- Animation keeps motion interruptible, reads animated values in the draw phase, and uses springs
+  for anything a finger drives.
 
 ## Editing and commits
 
 - Edit Kotlin with the Edit tool, not python or sed splices. After any scripted edit, compile
   right away (`scripts/gate.sh :app:compileDebugKotlin`).
 - Every commit builds: a worker or a bisect may start from any of them.
+- Open pull requests against `dev`, never `main`; `main` is the release branch.
 
 ## Code layout
 

@@ -3,6 +3,9 @@
 A release is a signed APK built on the owner's Mac by `scripts/release.sh`. GitHub runs the checks
 (`.github/workflows/checks.yml`) on every push to `main` and every pull request. It never holds the key.
 
+Development merges into `dev` first. `main` is the release branch: only merge `dev` into `main`
+when cutting a release.
+
 ## The key
 
 One key signs every app in the family, because the ecosystem permission is granted only between apps that

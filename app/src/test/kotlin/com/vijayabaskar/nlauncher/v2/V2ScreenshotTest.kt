@@ -31,8 +31,7 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * v2 screen screenshots. `testDebugUnitTest` verifies the baselines under
  * `app/src/test/screenshots/v2/`; re-record with
- * `./gradlew :app:recordRoborazziDebug --tests '*V2ScreenshotTest*'`. `scripts/v2-diff.sh <screen>`
- * still compares a recorded screen against the design reference.
+ * `./gradlew :app:recordRoborazziDebug --tests '*V2ScreenshotTest*'`.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
