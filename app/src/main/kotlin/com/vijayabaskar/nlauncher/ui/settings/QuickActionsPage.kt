@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -14,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import com.vijayabaskar.nlauncher.R
@@ -21,6 +23,7 @@ import com.vijayabaskar.nlauncher.commands.QuickActionKind
 import com.vijayabaskar.nlauncher.commands.engineTemplateForEditing
 import com.vijayabaskar.nlauncher.commands.engineTemplateFrom
 import com.vijayabaskar.nlauncher.commands.enginePrefixFrom
+import com.vijayabaskar.nlauncher.plugins.SiblingApps
 import com.vijayabaskar.nlauncher.search.SearchProviderId
 import com.vijayabaskar.nlauncher.settings.LauncherSettings
 import com.vijayabaskar.nlauncher.settings.QuickActionEntry
@@ -61,13 +64,16 @@ internal fun QuickActionsSettingsContent(
     searchApps: SearchAppChoices = SearchAppChoices.None,
     onMessage: PostMessage = { _, _ -> },
 ) {
+    val context = LocalContext.current
+    val siblings by remember(context) { SiblingApps.getInstance(context) }.installed.collectAsState()
+    val hidden = if (siblings.hasNotes) emptySet() else setOf(QuickActionKind.NewNote)
     QuickActionsPage(
         enabled = settings.isProviderEnabled(SearchProviderId.QuickActions),
-        actions = settings.effectiveQuickActions(),
+        actions = settings.effectiveQuickActions().filterNot { entry -> entry.kind in hidden },
         engines = settings.webEngines,
         onEnabledChange = { on -> onSettingsChange { current -> current.withProviderEnabled(SearchProviderId.QuickActions, on) } },
         onActionEnabledChange = { kind, on -> onSettingsChange { current -> current.withQuickActionEnabled(kind, on) } },
-        onActionMove = { kind, by -> onSettingsChange { current -> current.withQuickActionMoved(kind, by) } },
+        onActionMove = { kind, by -> onSettingsChange { current -> current.withQuickActionMoved(kind, by, hidden) } },
         onEngineSave = { engine -> onSettingsChange { current -> current.withWebEngineSaved(engine) } },
         onEngineDelete = { id -> onSettingsChange { current -> current.withoutWebEngine(id) } },
         onEngineMove = { id, by -> onSettingsChange { current -> current.withWebEngineMoved(id, by) } },
@@ -356,4 +362,5 @@ private fun quickActionWhen(kind: QuickActionKind): Int = when (kind) {
     QuickActionKind.Share -> R.string.quick_action_when_share
     QuickActionKind.SearchInApp -> R.string.quick_action_when_search_in_app
     QuickActionKind.CustomIntent -> R.string.quick_action_when_custom_intent
+    QuickActionKind.NewNote -> R.string.quick_action_when_share
 }

@@ -2,19 +2,32 @@
 <resources>
     <!-- Home: what the list shows above its sections while nothing is typed -->
     <string name="settings_section_home">Home</string>
-    <string name="settings_home_clock">Clock</string>
-    <string name="settings_home_clock_description">The time and date at the top of the first page</string>
     <string name="settings_home_clock_face">Clock face</string>
     <string name="settings_home_clock_face_dot">Dot</string>
     <string name="settings_home_clock_face_analog">Analog</string>
     <string name="settings_home_clock_face_minimal">Minimal</string>
     <string name="settings_home_next_alarm">Next alarm</string>
     <string name="settings_home_next_alarm_description">Show the next alarm beside the date</string>
+    <string name="settings_home_battery">Battery</string>
+    <string name="settings_home_battery_description">Show the battery level beside the date</string>
+    <string name="settings_home_hide_status_bar">Hide status bar</string>
+    <string name="settings_home_hide_status_bar_description">On Home only. Swipe from the top edge to see it</string>
+    <string name="settings_home_all_day_events">Show all-day events</string>
+    <string name="settings_home_all_day_events_description">In the Calendar widget</string>
+    <!-- The clock's spoken text (time and date), then its battery level. -->
+    <string name="clock_battery_spoken">%1$s, battery %2$d percent</string>
+    <string name="clock_battery_charging_spoken">%1$s, battery %2$d percent, charging</string>
     <string name="settings_section_notifications">Notifications</string>
     <string name="settings_home_badges">Notification badges</string>
     <string name="settings_home_badges_description">Show a count on an app with notifications</string>
     <string name="settings_home_media">Media controls</string>
     <string name="settings_home_media_description">Show what is playing above the list, with its controls</string>
+    <string name="settings_music_players">Music players</string>
+    <string name="settings_music_players_all">All apps</string>
+    <!-- The apps that are left out, such as "All but YouTube, Chrome". -->
+    <string name="settings_music_players_all_but">All but %1$s</string>
+    <string name="settings_music_players_note">The media card and Music widget follow the apps that are on. An app not listed here shows up once it plays something.</string>
+    <string name="settings_music_players_none">No players found. An app shows up here once it plays something.</string>
 
     <!-- Home screen -->
     <string name="home_search">Search</string>

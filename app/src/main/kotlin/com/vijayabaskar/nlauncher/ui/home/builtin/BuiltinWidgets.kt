@@ -31,6 +31,7 @@ import com.vijayabaskar.nlauncher.homegrid.BuiltinWidgetSpecs
 import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.WallpaperPlate
 import com.vijayabaskar.nlauncher.theme.glass
 import com.vijayabaskar.nlauncher.ui.LauncherResult
 import com.vijayabaskar.nlauncher.ui.RowIcons
@@ -64,6 +65,8 @@ class CalendarAgendaSource(
     /** Events from the start of yesterday on; null while calendar access is not granted. */
     val upcoming: suspend () -> List<CalendarEvent>?,
     val onOpen: (CalendarEvent) -> Unit,
+    /** Whether the widget lists all-day events. Read while it composes, so a change shows at once. */
+    val showsAllDay: () -> Boolean = { true },
 )
 
 /** What built-in widgets read from the activity. Null in previews, where they draw their empty states. */
@@ -99,6 +102,7 @@ fun builtinWidgetLabel(kind: BuiltinWidgetKind?): Int = when (kind) {
     BuiltinWidgetKind.Favorites -> R.string.builtin_widget_favorites
     BuiltinWidgetKind.Weather -> R.string.builtin_widget_weather
     BuiltinWidgetKind.Notes -> R.string.builtin_widget_notes
+    BuiltinWidgetKind.Clock -> R.string.builtin_widget_clock
     null -> R.string.home_widget_placeholder
 }
 
@@ -110,6 +114,7 @@ internal fun builtinWidgetSummary(kind: BuiltinWidgetKind): Int? = when (kind) {
     BuiltinWidgetKind.Favorites -> R.string.builtin_widget_favorites_summary
     BuiltinWidgetKind.Weather -> R.string.builtin_widget_weather_summary
     BuiltinWidgetKind.Notes -> null
+    BuiltinWidgetKind.Clock -> R.string.builtin_widget_clock_summary
 }
 
 fun builtinWidgetGlyph(kind: BuiltinWidgetKind?): ImageVector = when (kind) {
@@ -118,6 +123,7 @@ fun builtinWidgetGlyph(kind: BuiltinWidgetKind?): ImageVector = when (kind) {
     BuiltinWidgetKind.Favorites -> V2Glyphs.Star
     BuiltinWidgetKind.Weather -> V2Glyphs.Weather
     BuiltinWidgetKind.Notes -> V2Glyphs.Note
+    BuiltinWidgetKind.Clock -> V2Glyphs.Clock
     null -> V2Glyphs.Widgets
 }
 
@@ -132,14 +138,15 @@ fun builtinSpanRanges(widget: PlacedWidget, columns: Int, rows: Int): Pair<IntRa
     return spec.columnRange(columns) to spec.rowRange(rows)
 }
 
-/** One placed built-in widget, filling the cells it spans. */
+/** One placed built-in widget, filling the cells it spans. The page draws a clock through [clock]. */
 @Composable
-internal fun BuiltinWidget(widget: PlacedWidget, modifier: Modifier = Modifier) {
+internal fun BuiltinWidget(widget: PlacedWidget, modifier: Modifier = Modifier, clock: @Composable () -> Unit) {
     when (val kind = widget.builtinKind) {
         BuiltinWidgetKind.Music -> MusicWidget(modifier)
         BuiltinWidgetKind.Calendar -> CalendarWidget(modifier)
         BuiltinWidgetKind.Favorites -> FavoritesWidget(modifier)
         BuiltinWidgetKind.Weather -> WeatherWidget(modifier, widget.spanX, widget.spanY)
+        BuiltinWidgetKind.Clock -> clock()
         // Notes is stored by the foundation but not drawn yet, like a kind from a newer build.
         BuiltinWidgetKind.Notes, null -> UnknownBuiltinWidget(kind, modifier)
     }
@@ -147,7 +154,8 @@ internal fun BuiltinWidget(widget: PlacedWidget, modifier: Modifier = Modifier) 
 
 /**
  * The widget plate: the same theme plate as folders and the dock, so it is white in light mode
- * and dark glass in dark mode on any wallpaper, with its text in the plate's ink.
+ * and dark glass in dark mode on any wallpaper, with its text in the plate's ink. With "Glass
+ * widgets" on it is frosted glass over the wallpaper instead, so read colours inside [content].
  */
 @Composable
 internal fun BuiltinPlate(
@@ -155,15 +163,9 @@ internal fun BuiltinPlate(
     padding: PaddingValues = PaddingValues(WidgetPlatePadding),
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val shape = LauncherTheme.shapes.widget
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .clip(shape)
-            .glass(shape)
-            .padding(padding),
-        content = content,
-    )
+    WallpaperPlate(LauncherTheme.shapes.widget, modifier.fillMaxSize()) {
+        Box(modifier = Modifier.fillMaxSize().padding(padding), content = content)
+    }
 }
 
 /** Dot type for small headers on a widget: the page title's round-dot face at label size. */
@@ -190,8 +192,8 @@ internal fun WidgetGlyph(glyph: ImageVector, size: Dp = 40.dp, modifier: Modifie
 
 @Composable
 private fun UnknownBuiltinWidget(kind: BuiltinWidgetKind?, modifier: Modifier) {
-    val colors = LauncherTheme.colors
     BuiltinPlate(modifier = modifier, padding = PaddingValues(CompactWidgetPlatePadding)) {
+        val colors = LauncherTheme.colors
         Column(
             modifier = Modifier.align(Alignment.CenterStart),
             verticalArrangement = Arrangement.spacedBy(4.dp),

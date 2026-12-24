@@ -39,7 +39,7 @@ fun rowSwipes(result: LauncherResult, isFavorite: Boolean = false): RowSwipes? =
     )
     is ArticleResult, is WebsiteResult -> LinkSwipes
     is CommandResult -> if (result.command is OpenLink) LinkSwipes else null
-    is ShortcutResult, is SettingResult, is QuickActionResult, is AccessResult -> null
+    is ShortcutResult, is SettingResult, is NoteResult, is QuickActionResult, is AccessResult -> null
 }
 
 private val LinkSwipes = RowSwipes(right = ResultAction.CopyLink, left = ResultAction.Share)

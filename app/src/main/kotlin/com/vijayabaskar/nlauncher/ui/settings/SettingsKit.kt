@@ -30,7 +30,10 @@ import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.SettingRow
 import com.vijayabaskar.nlauncher.ui.SettingRowGlyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.V2PageBar
+import com.vijayabaskar.nlauncher.ui.components.V2PageBigTitle
 import com.vijayabaskar.nlauncher.ui.components.V2PageHeader
+import com.vijayabaskar.nlauncher.ui.components.rememberV2PageScroll
 import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
 import com.vijayabaskar.nlauncher.ui.components.V2SectionTone
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsDivider
@@ -47,7 +50,8 @@ internal fun SettingsPageHeader(title: String, onBack: (() -> Unit)?, modifier: 
 
 /**
  * A scrolling settings page: the header, then [content] on the page ground. Content fades out at
- * whichever edge has more to scroll to, instead of being cut flat.
+ * whichever edge has more to scroll to, instead of being cut flat. With [onBack], the arrow stays
+ * pinned and the big title scrolls under it, handing over to a small title in the bar.
  */
 @Composable
 internal fun SettingsScrollPage(
@@ -57,6 +61,23 @@ internal fun SettingsScrollPage(
     scrollState: ScrollState = rememberScrollState(),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    if (onBack != null) {
+        SettingsDetailPage(title = title, onBack = onBack, state = scrollState, modifier = modifier) { bigTitle ->
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .settingsFadingEdges(scrollState)
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = V2Spacing.pageMargin),
+            ) {
+                bigTitle()
+                content()
+                Spacer(Modifier.height(V2Spacing.pageTailSection))
+            }
+        }
+        return
+    }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -68,6 +89,31 @@ internal fun SettingsScrollPage(
         SettingsPageHeader(title = title, onBack = onBack)
         content()
         Spacer(Modifier.height(V2Spacing.pageTailSection))
+    }
+}
+
+/**
+ * A page with a pinned [V2PageBar] over [content], which scrolls with [state] and puts the big title
+ * it is given first in what it scrolls; the palette editor scrolls its own content this way. The
+ * arrow and the big title sit where [SettingsPageHeader] puts them.
+ */
+@Composable
+internal fun SettingsDetailPage(
+    title: String,
+    onBack: () -> Unit,
+    state: ScrollableState,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.(bigTitle: @Composable () -> Unit) -> Unit,
+) {
+    val scroll = rememberV2PageScroll(state)
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(LauncherTheme.colors.bg)
+            .padding(top = V2Spacing.pageTopPadding),
+    ) {
+        V2PageBar(title = title, onBack = onBack, scroll = scroll, modifier = Modifier.padding(horizontal = V2Spacing.pageMargin))
+        content { V2PageBigTitle(title = title, scroll = scroll) }
     }
 }
 

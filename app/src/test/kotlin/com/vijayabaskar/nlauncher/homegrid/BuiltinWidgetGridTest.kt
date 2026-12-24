@@ -47,7 +47,7 @@ class BuiltinWidgetGridTest {
 
     @Test
     fun `every kind's spans are ordered and its minimum fits the smallest page`() {
-        // The smallest grid is 3 columns by 4 rows, and page 0 can give two rows to the clock and media card.
+        // The smallest grid is 3 columns by 4 rows, and page 0 can keep its second row for the media card.
         for (kind in BuiltinWidgetKind.entries) {
             val spec = BuiltinWidgetSpecs.of(kind)
             assertTrue("$kind min ≤ default", spec.min.columns <= spec.default.columns && spec.min.rows <= spec.default.rows)
@@ -81,7 +81,7 @@ class BuiltinWidgetGridTest {
         val apps = (0 until 2).map { y -> HomeTile(kind = TileKind.App, page = 0, x = 3, y = 2 + y, appId = "a$y") }
         val start = home(layout = HomeLayout(columns = 4, rows = 4), showClock = true, showMedia = true, tiles = apps)
         val result = placed(HomeGrid.addingBuiltin(start, BuiltinWidgetKind.Calendar, preferredPage = 0))
-        val added = result.home.widgets.single()
+        val added = result.home.widgets.last()
         assertEquals(0, result.page)
         assertEquals(3, added.spanX)
         assertEquals(2, added.spanY)
@@ -157,7 +157,7 @@ class BuiltinWidgetGridTest {
     @Test
     fun `the picker offers only kinds this build draws`() {
         assertEquals(
-            listOf(BuiltinWidgetKind.Music, BuiltinWidgetKind.Calendar, BuiltinWidgetKind.Favorites, BuiltinWidgetKind.Weather),
+            listOf(BuiltinWidgetKind.Clock, BuiltinWidgetKind.Music, BuiltinWidgetKind.Calendar, BuiltinWidgetKind.Favorites, BuiltinWidgetKind.Weather),
             BuiltinWidgetSpecs.offered,
         )
     }

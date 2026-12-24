@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -94,7 +95,12 @@ private sealed interface HiddenEntry {
 
 /** Lists everything hidden, grouped by kind with apps first, each with an Unhide button, or says that nothing is hidden. */
 @Composable
-internal fun HiddenAppsPage(hiddenApps: HiddenApps, modifier: Modifier = Modifier) {
+internal fun HiddenAppsPage(
+    hiddenApps: HiddenApps,
+    modifier: Modifier = Modifier,
+    listState: LazyListState = rememberLazyListState(),
+    bigTitle: (@Composable () -> Unit)? = null,
+) {
     val iconSize = V2Spacing.leadingPlate
     val entries = remember(hiddenApps.apps, hiddenApps.others) {
         hiddenApps.apps.map(HiddenEntry::App) + hiddenApps.others.map(HiddenEntry::Other).sortedBy { entry -> entry.kind.ordinal }
@@ -123,6 +129,8 @@ internal fun HiddenAppsPage(hiddenApps: HiddenApps, modifier: Modifier = Modifie
             }
         },
         modifier = modifier,
+        listState = listState,
+        bigTitle = bigTitle,
     )
 }
 
@@ -137,6 +145,7 @@ private fun kindGroupLabel(kind: ResultKind): Int = when (kind) {
     ResultKind.Article -> R.string.hidden_group_articles
     ResultKind.Website -> R.string.hidden_group_websites
     ResultKind.QuickAction -> R.string.hidden_group_actions
+    ResultKind.Note -> R.string.filter_notes
 }
 
 /**
@@ -153,14 +162,21 @@ internal fun <T> HiddenAppsList(
     modifier: Modifier = Modifier,
     /** The heading of the run an item belongs to; a new run starts a new card under its heading. Null draws one card. */
     group: ((T) -> String)? = null,
+    listState: LazyListState = rememberLazyListState(),
+    /** The page's big title, drawn as the list's first item so it scrolls under the page bar. */
+    bigTitle: (@Composable () -> Unit)? = null,
 ) {
     val disabled = rememberAnimationsDisabled()
     // Lazy, so a phone with many hidden apps loads only the icons on screen. Each row clips its own
     // part of the card, since a lazy list cannot wrap its rows in one clipped column.
-    val listState = rememberLazyListState()
     // The note fades in when the last app is unhidden, not when the page opens on an empty list: the page itself is moving then.
     val openedEmpty = remember { items.isEmpty() }
     LazyColumn(state = listState, modifier = modifier.fillMaxWidth().settingsFadingEdges(listState)) {
+        if (bigTitle != null) {
+            item(key = "title") {
+                Box(modifier = Modifier.padding(horizontal = V2Spacing.pageMargin)) { bigTitle() }
+            }
+        }
         if (items.isEmpty()) {
             item(key = "empty") {
                 val visible = remember { MutableTransitionState(openedEmpty).apply { targetState = true } }

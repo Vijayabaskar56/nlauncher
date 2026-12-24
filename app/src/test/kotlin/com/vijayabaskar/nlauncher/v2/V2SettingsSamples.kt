@@ -287,16 +287,16 @@ fun V2SettingsSearchDark() = SearchPage(dark = true)
 private fun providerRows(onlineResults: Boolean): List<Pair<com.vijayabaskar.nlauncher.search.SearchProviderId, com.vijayabaskar.nlauncher.search.ProviderState>> {
     val granted = setOf(com.vijayabaskar.nlauncher.search.RequiredAccess.Calendar, com.vijayabaskar.nlauncher.search.RequiredAccess.Media)
     val off = setOf(com.vijayabaskar.nlauncher.search.SearchProviderId.Files, com.vijayabaskar.nlauncher.search.SearchProviderId.Currency)
-    return com.vijayabaskar.nlauncher.search.SearchProviderId.entries.map { id ->
+    return (com.vijayabaskar.nlauncher.search.SearchProviderId.entries - com.vijayabaskar.nlauncher.search.SearchProviderId.Notes).map { id ->
         id to com.vijayabaskar.nlauncher.search.providerState(id, enabled = id !in off, onlineResults = onlineResults, granted = granted)
     }
 }
 
-/** What ships today: the registered sources only, contacts not yet allowed, calendar ready, files switched off. */
+/** What ships today: the registered sources only, contacts not yet allowed, calendar ready, files switched off, and no Notes app. */
 private fun registeredRows(): List<Pair<com.vijayabaskar.nlauncher.search.SearchProviderId, com.vijayabaskar.nlauncher.search.ProviderState>> {
     val granted = setOf(com.vijayabaskar.nlauncher.search.RequiredAccess.Calendar)
-    return com.vijayabaskar.nlauncher.ui.providerRegistry.map { registration ->
-        val id = registration.id
+    val shown = com.vijayabaskar.nlauncher.ui.providerRegistry.map { registration -> registration.id } - com.vijayabaskar.nlauncher.search.SearchProviderId.Notes
+    return shown.map { id ->
         id to com.vijayabaskar.nlauncher.search.providerState(
             id,
             enabled = id != com.vijayabaskar.nlauncher.search.SearchProviderId.Files,
@@ -340,6 +340,10 @@ fun V2SettingsWidgetsLight() = WidgetsPage(dark = false)
 
 @Composable
 fun V2SettingsWidgetsDark() = WidgetsPage(dark = true)
+
+/** "Glass widgets" on, before the user gives access to the wallpaper. */
+@Composable
+fun V2SettingsWidgetsGlassLight() = WidgetsPage(dark = false, home = HomeSettings(glassWidgets = true))
 
 /** Two widgets from one provider on page 1: same glyph and label, told apart by size and spot. */
 private val TwinWidgetsHome = HomeSettings(
@@ -421,11 +425,15 @@ fun V2SettingsAboutDark() = AboutPage(dark = true)
 @Composable
 private fun HiddenAppsSample(dark: Boolean) {
     ProductionPage(dark) {
+        val listState = androidx.compose.foundation.lazy.rememberLazyListState()
         com.vijayabaskar.nlauncher.ui.settings.SettingsDetailPage(
             title = androidx.compose.ui.res.stringResource(com.vijayabaskar.nlauncher.R.string.hidden_apps_title),
             onBack = {},
-        ) {
+            state = listState,
+        ) { bigTitle ->
             com.vijayabaskar.nlauncher.ui.settings.HiddenAppsList(
+                listState = listState,
+                bigTitle = bigTitle,
                 items = listOf("Camera", "Maps", "Chrome"),
                 key = { label -> label },
                 label = { label -> label },
@@ -469,8 +477,11 @@ private fun samplePalette(dark: Boolean): com.vijayabaskar.nlauncher.settings.Cu
 private fun PaletteEditorSample(dark: Boolean) {
     val palette = samplePalette(dark)
     ProductionPage(dark) {
-        com.vijayabaskar.nlauncher.ui.settings.SettingsDetailPage(title = palette.name, onBack = {}) {
+        val scrollState = androidx.compose.foundation.rememberScrollState()
+        com.vijayabaskar.nlauncher.ui.settings.SettingsDetailPage(title = palette.name, onBack = {}, state = scrollState) { bigTitle ->
             com.vijayabaskar.nlauncher.ui.settings.PaletteEditorPage(
+                scrollState = scrollState,
+                bigTitle = bigTitle,
                 palette = palette,
                 isInUse = true,
                 onRename = {},
@@ -495,11 +506,15 @@ private fun ColorEditorSample(dark: Boolean) {
     val palette = samplePalette(dark)
     val role = com.vijayabaskar.nlauncher.settings.PaletteRole.Accent
     ProductionPage(dark) {
+        val scrollState = androidx.compose.foundation.rememberScrollState()
         com.vijayabaskar.nlauncher.ui.settings.SettingsDetailPage(
             title = androidx.compose.ui.res.stringResource(com.vijayabaskar.nlauncher.R.string.settings_role_accent),
             onBack = {},
-        ) {
+            state = scrollState,
+        ) { bigTitle ->
             com.vijayabaskar.nlauncher.ui.settings.ColorEditorPage(
+                scrollState = scrollState,
+                bigTitle = bigTitle,
                 palette = palette,
                 role = role,
                 onColorChange = {},

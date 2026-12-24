@@ -12,10 +12,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -676,7 +673,7 @@ internal fun AllAppsScreenV2(
     notices: SearchNotices = remember { SearchNotices() },
 ) {
     val density = LocalDensity.current
-    val systemBars = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    val systemBars = restingSystemBars()
     val statusTop = statusBarInset ?: with(density) { systemBars.getTop(this).toDp() }
     val navBottom = navigationBarInset ?: with(density) { systemBars.getBottom(this).toDp() }
     val sideInset = with(density) {
@@ -831,7 +828,7 @@ internal fun SearchTagsScreenV2(
     overflowActions: List<V2OverflowAction> = emptyList(),
 ) {
     val density = LocalDensity.current
-    val systemBars = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    val systemBars = restingSystemBars()
     val statusTop = statusBarInset ?: with(density) { systemBars.getTop(this).toDp() }
     val imeBottom = imeInset ?: with(density) { WindowInsets.ime.getBottom(this).toDp() }
     val navBottom = navigationBarInset ?: with(density) { systemBars.getBottom(this).toDp() }

@@ -22,6 +22,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -32,11 +33,15 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
+import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
@@ -91,6 +96,33 @@ internal fun tileRemoveBadge(isCircle: Boolean, shapeSize: Dp): RemoveBadgePlace
 /** A widget's remove badge: inside its top-start corner, on the widget, never above it. */
 internal fun widgetRemoveBadge(width: Dp, height: Dp): RemoveBadgePlacement =
     removeBadgePlacement(WidgetRemoveBadgeCentre, min(width, height))
+
+/**
+ * How far a widget's edit and resize frames stand off it. A widget with a plate is framed at its edge;
+ * the clock has none, and its words and dots reach its edges, so its frame goes round them.
+ */
+internal val PlacedWidget.frameOutset: DpOffset
+    get() = if (builtinKind == BuiltinWidgetKind.Clock) ClockFrameOutset else DpOffset.Zero
+
+private val ClockFrameOutset = DpOffset(10.dp, 4.dp)
+
+/** Moves a badge from inside a widget's corner onto the corner of a frame that stands off it. */
+internal fun PlacedWidget.removeBadgeShift(): DpOffset {
+    val outset = frameOutset
+    if (outset == DpOffset.Zero) return outset
+    return DpOffset(FrameCornerInset - outset.x - WidgetRemoveBadgeCentre, FrameCornerInset - outset.y - WidgetRemoveBadgeCentre)
+}
+
+/** From the corner of a frame's box to where its rounded line passes, near enough. */
+private val FrameCornerInset = 2.dp
+
+/** Makes this larger than its place by [outset] on every side, without taking more room. */
+internal fun Modifier.outset(outset: DpOffset): Modifier = layout { measurable, constraints ->
+    val x = outset.x.roundToPx()
+    val y = outset.y.roundToPx()
+    val placeable = measurable.measure(Constraints.fixed(constraints.maxWidth + 2 * x, constraints.maxHeight + 2 * y))
+    layout(constraints.maxWidth, constraints.maxHeight) { placeable.place(-x, -y) }
+}
 
 /** A design sample's badge, centred [centre] in from its item's corner, at the full touch size. */
 internal fun sampleRemoveBadgeOffset(centre: Dp): Dp = centre - RemoveBadgeMaxHit / 2

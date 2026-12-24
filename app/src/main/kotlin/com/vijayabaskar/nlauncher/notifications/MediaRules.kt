@@ -14,6 +14,8 @@ enum class PlaybackStatus {
 data class SessionCandidate(
     /** The session's place in the system's list, which comes most recently active first. */
     val id: Int,
+    /** The app the session belongs to. */
+    val packageName: String,
     val status: PlaybackStatus,
     /** When the session last reported its state, on the elapsed-realtime clock. */
     val lastUpdatedAt: Long,
@@ -52,12 +54,16 @@ private val sessionOrder = compareBy<SessionCandidate> { candidate -> candidate.
     .thenByDescending { candidate -> candidate.lastUpdatedAt }
 
 /**
- * The session the card shows. A stopped session or one with no title has nothing to show. Of the
- * rest, a playing session beats a paused one, then the most recently updated wins, then the
- * system's own order.
+ * The session the card shows. A stopped session or one with no title has nothing to show, and the
+ * user turned [ignoredPlayers] off. Of the rest, a playing session beats a paused one, then the
+ * most recently updated wins, then the system's own order.
  */
-fun chooseSession(candidates: List<SessionCandidate>): SessionCandidate? = candidates
+fun chooseSession(
+    candidates: List<SessionCandidate>,
+    ignoredPlayers: Set<String> = emptySet(),
+): SessionCandidate? = candidates
     .filter { candidate -> candidate.status != PlaybackStatus.Stopped && candidate.hasTitle }
+    .filterNot { candidate -> candidate.packageName in ignoredPlayers }
     // A stable sort, so a full tie keeps the system's order.
     .sortedWith(sessionOrder)
     .firstOrNull()

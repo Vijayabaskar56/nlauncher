@@ -6,6 +6,12 @@ local.properties
 *.iml
 captures/
 .DS_Store
+.hotswan/
 
-# Reference screenshots from the owner's phone: personal data, never committed.
+# Local agent tooling, scratch artifacts and design references are never committed.
+.agents/
+.claude/
+skills-lock.json
+artifacts/
+taste/
 docs/reference/

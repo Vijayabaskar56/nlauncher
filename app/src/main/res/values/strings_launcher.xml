@@ -49,6 +49,8 @@
     <!-- Customise sheet -->
     <string name="customize_title">Customise app</string>
     <string name="customize_name_label">Name</string>
+    <string name="customize_name_is_number">Use a name, not a number or address</string>
+    <string name="customize_shortcuts_in_search">Shortcuts in Search</string>
     <string name="customize_icon_label">Icon</string>
     <string name="customize_icon_pack_label">Icon pack</string>
     <string name="customize_no_icon_packs">No icon pack is installed. Install one to pick a replacement icon.</string>

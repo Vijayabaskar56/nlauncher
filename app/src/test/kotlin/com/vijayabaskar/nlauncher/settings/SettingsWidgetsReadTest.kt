@@ -13,7 +13,7 @@ class SettingsWidgetsReadTest {
         // Legacy and unplaced entries are laid out on read, never dropped.
         PlacedWidget(appWidgetId = 9, provider = "notes/.Widget"),
     )
-    private val settings = LauncherSettings(home = HomeSettings(pageCount = 2, tiles = emptyList(), widgets = widgets))
+    private val settings = LauncherSettings(home = HomeSettings(showClock = false, pageCount = 2, tiles = emptyList(), widgets = widgets))
 
     @Test
     fun `a written document reads back with every widget`() {
@@ -23,7 +23,7 @@ class SettingsWidgetsReadTest {
 
     @Test
     fun `an entry this build cannot read is the only one lost, and the read reports it`() = runTest {
-        val text = """{"home":{"pageCount":2,"tiles":[],"widgets":[
+        val text = """{"home":{"showClock":false,"pageCount":2,"tiles":[],"widgets":[
             {"appWidgetId":7,"provider":"search/.Widget","page":0,"x":0,"y":3,"spanX":4,"spanY":1},
             {"appWidgetId":"broken","provider":"clock/.Widget"}
         ]}}"""

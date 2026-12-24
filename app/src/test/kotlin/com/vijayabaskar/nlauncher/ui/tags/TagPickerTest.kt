@@ -17,6 +17,7 @@ import com.vijayabaskar.nlauncher.ui.FileResult
 import com.vijayabaskar.nlauncher.ui.LauncherResult
 import com.vijayabaskar.nlauncher.ui.QuickActionResult
 import com.vijayabaskar.nlauncher.ui.SettingResult
+import com.vijayabaskar.nlauncher.ui.withName
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -57,5 +58,14 @@ class TagPickerTest {
 
         assertEquals(listOf<LauncherResult>(maya, mapFile), rows("ma", providerRows))
         assertEquals(listOf<LauncherResult>(wallpaper), rows("wall", providerRows = emptyList()))
+    }
+
+    @Test
+    fun aRenamedContactIsOfferedByItsNewNameWhichItsProviderDoesNotKnow() {
+        val renamed = maya.withName("Sis")
+        val candidate = SearchCandidate<LauncherResult>(renamed, id = maya.id, label = "Sis", originalLabel = maya.title)
+
+        assertEquals(listOf(renamed), pickerRows("sis", emptyList(), listOf(candidate), providerRows = emptyList(), usage = UsageHistory(), nowMs = 0L))
+        assertEquals(listOf(renamed), pickerRows("maya", emptyList(), listOf(candidate), providerRows = listOf(renamed), usage = UsageHistory(), nowMs = 0L))
     }
 }

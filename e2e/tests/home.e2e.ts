@@ -68,15 +68,24 @@ test('the clock shows on Home and is gone once Search opens', async ({ app, devi
   await expect(screen.getByRole('button', 'Open Chrome')).toBeVisible();
 });
 
-test('the clock can be switched off in settings', async ({ app, screen }) => {
-  await startFresh(app, screen);
-  await searchField(screen).fill('home clock');
-  await screen.getByText('Home clock').tap();
-  await screen.getByText('Clock').tap();
+test('the clock is a widget: Remove takes it off Home and the picker adds it back', async ({ app, device, screen }) => {
+  await startHome(app, device, screen);
+  const clock = screen.getByLabel(weekday(), { exact: false });
+  await clock.longPress();
+  await screen.getByText('Remove').tap();
+  await expect(clock).toHaveCount(0);
+
+  await openSearch(screen);
+  await searchField(screen).fill('widgets');
+  await screen.getByText('Widgets').tap();
+  await screen.getByText('Add widget').tap();
+  // Built-in widgets lead the picker and the clock leads them; a card adds in one tap.
+  await screen.getByRole('button', /^Clock, /).tap();
+  await expect(screen.getByLabel('Remove Clock')).toBeVisible();
   await app.back();
   await goHome(app, screen);
 
-  await expect(screen.getByLabel(weekday(), { exact: false })).toHaveCount(0);
+  await expect(clock).toBeVisible();
 });
 
 test('Open search shows the field with the keyboard up', async ({ app, device, screen }) => {

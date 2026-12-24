@@ -55,6 +55,8 @@ private const val PAGE_TITLE_TEXT_SP = 36f
 private const val PAGE_TITLE_LINE_HEIGHT_SP = 41f
 private const val PAGE_TITLE_COMPACT_SP = 30f
 private const val PAGE_TITLE_COMPACT_LINE_HEIGHT_SP = 35f
+private const val PAGE_BAR_TITLE_SP = 18f
+private const val PAGE_BAR_TITLE_LINE_HEIGHT_SP = 22f
 private const val FOLDER_TITLE_SP = 24f
 private const val FOLDER_TITLE_LINE_HEIGHT_SP = 30f
 private const val SHEET_TITLE_SP = 24f
@@ -266,6 +268,7 @@ internal fun typographyFor(font: FontChoice, textScale: Float): LauncherTypograp
         badge = style(BADGE_TEXT_SP, FontWeight.Medium, BADGE_TEXT_SP),
         pageTitle = dotTitle(PAGE_TITLE_TEXT_SP, PAGE_TITLE_LINE_HEIGHT_SP),
         pageTitleCompact = dotTitle(PAGE_TITLE_COMPACT_SP, PAGE_TITLE_COMPACT_LINE_HEIGHT_SP),
+        pageBarTitle = dotTitle(PAGE_BAR_TITLE_SP, PAGE_BAR_TITLE_LINE_HEIGHT_SP),
         folderTitle = header(FOLDER_TITLE_SP, FOLDER_TITLE_LINE_HEIGHT_SP),
         sheetTitle = header(SHEET_TITLE_SP, SHEET_TITLE_LINE_HEIGHT_SP),
         cardHeader = header(CARD_HEADER_TEXT_SP, CARD_HEADER_LINE_HEIGHT_SP),

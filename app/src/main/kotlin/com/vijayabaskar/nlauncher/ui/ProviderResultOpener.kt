@@ -13,6 +13,7 @@ internal fun SystemActions.open(result: ProviderResult): Boolean = when (result)
     is FileResult -> openFile(result.file.contentUri, result.file.mimeType)
     is ArticleResult -> openLink(result.article.url)
     is WebsiteResult -> openLink(result.website.url)
+    is NoteResult -> openNote(result.packageName, result.noteId)
     is QuickActionResult -> run(result.action)
 }
 
@@ -30,4 +31,5 @@ internal fun SystemActions.run(action: QuickAction): Boolean = when (action) {
     is QuickAction.OpenLink -> openLink(action.url)
     is QuickAction.SearchInApp -> searchInApp(action.packageName, action.query)
     is QuickAction.CustomIntent -> startCustomIntent(action.intentAction, action.uri, action.packageName)
+    is QuickAction.NewNote -> newNote(action.packageName, action.text)
 }

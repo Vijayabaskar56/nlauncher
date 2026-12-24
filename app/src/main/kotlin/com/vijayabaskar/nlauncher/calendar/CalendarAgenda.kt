@@ -11,12 +11,19 @@ data class AgendaDay(val date: LocalDate, val events: List<CalendarEvent>)
 /**
  * The events still ahead from [now], soonest first, grouped by the day they show under. An event
  * already under way shows under today, whenever it began. All-day events open their day, as the
- * calendar app lists them. At most [maxEvents] are kept.
+ * calendar app lists them, unless [showAllDay] is off. At most [maxEvents] are kept.
  */
-fun agendaDays(events: List<CalendarEvent>, now: Instant, zone: ZoneId, maxEvents: Int): List<AgendaDay> {
+fun agendaDays(
+    events: List<CalendarEvent>,
+    now: Instant,
+    zone: ZoneId,
+    maxEvents: Int,
+    showAllDay: Boolean = true,
+): List<AgendaDay> {
     if (maxEvents <= 0) return emptyList()
     val today = now.atZone(zone).toLocalDate()
     return events
+        .filter { event -> showAllDay || !event.isAllDay }
         .filterNot { event -> isPast(event, now, zone) }
         .sortedWith(
             compareBy<CalendarEvent> { event -> agendaDate(event, today, zone) }

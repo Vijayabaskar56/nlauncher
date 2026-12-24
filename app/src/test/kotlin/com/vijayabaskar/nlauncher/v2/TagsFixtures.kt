@@ -265,8 +265,11 @@ fun HiddenItemsFixture(mode: ThemeMode) {
         HiddenResult(key = key, label = row.title, result = row)
     }
     PageSurface(mode) {
-        SettingsDetailPage(title = "Hidden items", onBack = {}) {
+        val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+        SettingsDetailPage(title = "Hidden items", onBack = {}, state = listState) { bigTitle ->
             HiddenAppsPage(
+                listState = listState,
+                bigTitle = bigTitle,
                 hiddenApps = HiddenApps(
                     apps = listOf(world.camera.app, world.clock.app),
                     loadIcon = { app, _ -> world.apps.bitmaps[app.id] },

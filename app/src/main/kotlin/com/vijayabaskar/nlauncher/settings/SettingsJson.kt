@@ -37,6 +37,7 @@ private const val TILES_KEY = "tiles"
 private const val LAYOUT_KEY = "layout"
 private const val GESTURE_TARGETS_KEY = "gestureTargets"
 private const val WEATHER_KEY = "weather"
+private const val IGNORED_PLAYERS_KEY = "ignoredPlayers"
 private const val SEARCH_PROVIDERS_KEY = "searchProviders"
 private const val ONLINE_RESULTS_KEY = "onlineResults"
 private const val WEB_ENGINES_KEY = "webEngines"
@@ -48,6 +49,7 @@ private const val SEARCH_IN_APPS_KEY = "searchInApps"
 private const val CUSTOM_INTENT_ACTIONS_KEY = "customIntentActions"
 private const val TAG_LIST_KEY = "tagList"
 private const val SAVED_RESULTS_KEY = "savedResults"
+private const val RESULT_NAMES_KEY = "resultNames"
 private const val WIKIPEDIA_URL_KEY = "wikipediaUrl"
 private const val SEARCH_ACCESS_ROW_KEY = "searchAccessRow"
 private const val SEARCH_OPENS_KEYBOARD_KEY = "searchOpensKeyboard"
@@ -164,6 +166,10 @@ object SettingsJson {
             ?.mapNotNull { (key, value) -> decodeOrNull(SavedResult.serializer(), value)?.let { key to it } }
             ?.toMap()
             .orEmpty()
+        val resultNames = (root[RESULT_NAMES_KEY] as? JsonObject)
+            ?.mapNotNull { (key, value) -> decodeOrNull(String.serializer(), value)?.let { key to it } }
+            ?.toMap()
+            .orEmpty()
         val searchAccessRow = root[SEARCH_ACCESS_ROW_KEY]
             ?.let { element -> decodeOrNull(Boolean.serializer(), element) }
             ?: true
@@ -190,6 +196,7 @@ object SettingsJson {
             customIntentActions = customIntentActions,
             tagList = tagList,
             savedResults = savedResults,
+            resultNames = resultNames,
             wikipediaUrl = root[WIKIPEDIA_URL_KEY]?.let { element -> decodeOrNull(String.serializer(), element) }.orEmpty(),
             searchAccessRow = searchAccessRow,
             searchOpensKeyboard = root[SEARCH_OPENS_KEYBOARD_KEY]
@@ -234,7 +241,7 @@ object SettingsJson {
         val weather = (homeObject[WEATHER_KEY] as? JsonObject)
             ?.let { weatherObject -> salvageFields(weatherObject, WeatherSettings.serializer()) }
             ?: WeatherSettings()
-        val otherFields = JsonObject(homeObject - WIDGETS_KEY - GESTURES_KEY - TILES_KEY - LAYOUT_KEY - GESTURE_TARGETS_KEY - WEATHER_KEY)
+        val otherFields = JsonObject(homeObject - WIDGETS_KEY - GESTURES_KEY - TILES_KEY - LAYOUT_KEY - GESTURE_TARGETS_KEY - WEATHER_KEY - IGNORED_PLAYERS_KEY)
         return salvageFields(otherFields, HomeSettings.serializer()).copy(
             widgets = widgets,
             gestures = gestures,
@@ -242,6 +249,7 @@ object SettingsJson {
             layout = layout,
             gestureTargets = gestureTargets,
             weather = weather,
+            ignoredPlayers = salvageStrings(homeObject[IGNORED_PLAYERS_KEY]).toSet(),
         )
     }
 
@@ -268,6 +276,9 @@ object SettingsJson {
     } catch (_: SerializationException) {
         null
     } catch (_: IllegalArgumentException) {
+        null
+    } catch (_: IndexOutOfBoundsException) {
+        // What the library throws, instead of its own error, for a list or object where a lone string belongs.
         null
     }
 }
@@ -304,8 +315,17 @@ fun LauncherSettings.sanitized(): LauncherSettings {
             .filterKeys { key -> key in favoriteResults || key in resultTags || key in hiddenResults }
             // Older builds saved a nameless contact under its number or address.
             .filterNot { (key, saved) -> ResultKey.parse(key)?.kind == ResultKind.Contact && isNumberOrAddress(saved.title) },
+        resultNames = resultNames.sanitizedNames(),
     )
 }
+
+/** A key of a kind this build does not know keeps its name, for the newer build that wrote it. */
+private fun Map<String, String>.sanitizedNames(): Map<String, String> =
+    mapValues { (_, name) -> name.trim() }.filter { (key, name) ->
+        val kind = ResultKey.parse(key)?.kind
+        val isNamed = key.isNotBlank() && name.isNotEmpty()
+        isNamed && (kind == null || kind in RenameableKinds) && !(kind == ResultKind.Contact && isNumberOrAddress(name))
+    }
 
 private fun Map<String, List<String>>.sanitizedTags(): Map<String, List<String>> =
     mapValues { (_, tags) -> tags.map(String::trim).filter(String::isNotEmpty).distinct() }
@@ -317,6 +337,7 @@ private fun HomeSettings.sanitized(favoriteApps: List<String>): HomeSettings {
         pageCount = pageCount.coerceIn(1, HomeSettings.MAX_PAGES),
         layout = keptLayout,
         weather = weather.sanitized(),
+        ignoredPlayers = ignoredPlayers.filter(::isPackageName).toSet(),
         // A widget id names one view, and a list key must be unique.
         widgets = widgets
             .filter { widget -> widget.provider.isNotBlank() }

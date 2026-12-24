@@ -2,6 +2,7 @@ package com.vijayabaskar.nlauncher.ui.home
 
 import com.vijayabaskar.nlauncher.homegrid.HomeGrid
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
+import com.vijayabaskar.nlauncher.homegrid.normalized
 import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.HomeTile
@@ -12,7 +13,7 @@ import org.junit.Test
 
 class UndoRulesTest {
     private val widget = PlacedWidget(appWidgetId = 7, provider = "search/.Widget", page = 0, x = 0, y = 3, spanX = 4, spanY = 1)
-    private val home = HomeSettings(showClock = true, showMedia = true, tiles = emptyList(), widgets = listOf(widget))
+    private val home = HomeSettings(showClock = true, showMedia = true, tiles = emptyList(), widgets = listOf(widget)).normalized(emptyList())
 
     private fun pending(widget: PlacedWidget) = PendingUndo(label = "Search", tile = null, widget = widget, sequence = 1)
 
@@ -101,8 +102,8 @@ class UndoRulesTest {
     @Test
     fun `Undo with every page full has no room`() {
         val full = (0 until HomeSettings.MAX_PAGES).flatMap { page ->
-            val firstRow = if (page == 0) 2 else 0
-            (firstRow until 5).map { row ->
+            // Page 0 keeps row 1 for the media card.
+            (0 until 5).filterNot { row -> page == 0 && row == 1 }.map { row ->
                 PlacedWidget(appWidgetId = 100 + page * 10 + row, provider = "other/.Widget", page = page, x = 0, y = row, spanX = 4, spanY = 1)
             }
         }

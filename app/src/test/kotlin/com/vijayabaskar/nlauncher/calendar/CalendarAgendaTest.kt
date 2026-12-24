@@ -86,6 +86,19 @@ class CalendarAgendaTest {
     }
 
     @Test
+    fun `with all-day events off they take no place from the timed ones`() {
+        val events = listOf(
+            allDay(1, today),
+            allDay(2, today.plusDays(1)),
+            timed(3, at(today, 11), at(today, 12)),
+            timed(4, at(today.plusDays(2), 9), at(today.plusDays(2), 10)),
+        )
+        val days = agendaDays(events, now, zone, maxEvents = 2, showAllDay = false)
+        assertEquals(listOf(today, today.plusDays(2)), days.map(AgendaDay::date))
+        assertEquals(listOf(3L, 4L), days.flatMap(AgendaDay::events).map(CalendarEvent::eventId))
+    }
+
+    @Test
     fun `nothing ahead gives no days`() {
         assertTrue(agendaDays(listOf(timed(1, at(today, 7), at(today, 8))), now, zone, maxEvents = 5).isEmpty())
     }

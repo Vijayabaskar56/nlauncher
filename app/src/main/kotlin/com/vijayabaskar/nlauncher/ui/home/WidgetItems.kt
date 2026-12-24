@@ -76,6 +76,7 @@ import androidx.compose.ui.util.lerp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
+import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
@@ -199,6 +200,7 @@ internal fun Modifier.widgetPressGestures(callbacks: WidgetPressCallbacks): Modi
  * [android.appwidget.AppWidgetHostView]; a preview with no widget host draws a plate at the same
  * span instead. Both take their long press and drag from [widgetPressGestures]. With [onSelect] set,
  * as in edit mode, the whole widget is one button: a tap selects it and never reaches its content.
+ * [clock] draws a clock widget, whose looks are Home's settings.
  */
 @Composable
 internal fun WidgetCell(
@@ -213,6 +215,7 @@ internal fun WidgetCell(
     canStartDrag: () -> Boolean = { true },
     onHeld: (Boolean) -> Unit = {},
     onSelect: (() -> Unit)? = null,
+    clock: @Composable () -> Unit = {},
 ) {
     val host = LocalWidgetHost.current
     val placeholderLabel = stringResource(R.string.home_widget_placeholder)
@@ -268,14 +271,21 @@ internal fun WidgetCell(
             modifier = modifier
                 .fillMaxSize()
                 .then(pressGestures)
-                // Named like a hosted widget's view, which carries its provider's label.
-                .then(if (onSelect == null) Modifier.semantics { contentDescription = label } else Modifier)
+                // Named like a hosted widget's view, which carries its provider's label. The clock
+                // already says the time and date as one phrase.
+                .then(
+                    if (onSelect == null && widget.builtinKind != BuiltinWidgetKind.Clock) {
+                        Modifier.semantics { contentDescription = label }
+                    } else {
+                        Modifier
+                    },
+                )
                 .drawWithContent {
                     drawing.record { this@drawWithContent.drawContent() }
                     drawLayer(drawing)
                 },
         ) {
-            BuiltinWidget(widget, Modifier.fillMaxSize())
+            BuiltinWidget(widget, Modifier.fillMaxSize(), clock)
             if (onSelect != null) WidgetSelectLayer(label, onSelect)
         }
         return
@@ -483,6 +493,7 @@ internal fun WidgetResizeOverlay(
     val outlineSpring: AnimationSpec<Float> = if (animationsDisabled) snap() else V2Motion.settle(visibilityThreshold = 0.1f)
     val outlineWidth = animateFloatAsState(metrics.widgetWidth(previewSpanX), outlineSpring, label = "resizeWidth")
     val outlineHeight = animateFloatAsState(metrics.widgetHeight(previewSpanY), outlineSpring, label = "resizeHeight")
+    val outset = widget.frameOutset
     val done = {
         if (openedWith != widget.spanX to widget.spanY) haptics.performV2Haptic(V2HapticType.Drop)
         onDone()
@@ -546,8 +557,8 @@ internal fun WidgetResizeOverlay(
             modifier = Modifier.layout { measurable, constraints ->
                 val pill = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
                 val top = ResizeRules.donePillTop(
-                    widgetTop = (widget.y * strideYDp).dp.toPx(),
-                    widgetBottom = (widget.y * strideYDp + outlineHeight.value).dp.toPx(),
+                    widgetTop = ((widget.y * strideYDp).dp - outset.y).toPx(),
+                    widgetBottom = ((widget.y * strideYDp + outlineHeight.value).dp + outset.y).toPx(),
                     handleReach = (V2Spacing.touchTarget / 2).toPx(),
                     pillHeight = pill.height.toFloat(),
                     gap = HomeMetrics.labelGap.toPx(),
@@ -604,13 +615,13 @@ internal fun WidgetResizeOverlay(
                 },
         ) {
             // A child of its own, under the handles: as this box's border it would be drawn over them.
-            Box(Modifier.matchParentSize().border(HomeMetrics.selectedStroke, LauncherTheme.homeInk.ink, LauncherTheme.shapes.widget))
+            Box(Modifier.matchParentSize().outset(outset).border(HomeMetrics.selectedStroke, LauncherTheme.homeInk.ink, LauncherTheme.shapes.widget))
             if (canResizeX) {
                 V2ResizeHandle(
                     axis = ResizeHandleAxis.Horizontal,
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
-                        .offset(x = V2Spacing.touchTarget / 2)
+                        .offset(x = V2Spacing.touchTarget / 2 + outset.x)
                         .graphicsLayer {
                             scaleX = lerp(V2Motion.startScale, 1f, presence.value)
                             scaleY = scaleX
@@ -642,7 +653,7 @@ internal fun WidgetResizeOverlay(
                     axis = ResizeHandleAxis.Vertical,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .offset(y = V2Spacing.touchTarget / 2)
+                        .offset(y = V2Spacing.touchTarget / 2 + outset.y)
                         .graphicsLayer {
                             scaleX = lerp(V2Motion.startScale, 1f, presence.value)
                             scaleY = scaleX

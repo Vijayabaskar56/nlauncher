@@ -379,6 +379,20 @@ class SettingsPagesTest {
         rule.onNodeWithText("Not enough room on ${HomeSettings.MAX_PAGES} pages. The grid stays as it is.").assertExists()
     }
 
+    @Test
+    fun homesSwitchesEachSaveTheirOwnSetting() {
+        val home = mutableStateOf(HomeSettings())
+        setPage {
+            SettingsHomeScreenPage(home = home.value, onHomeChange = { transform -> home.value = transform(home.value) }, onBack = {})
+        }
+        listOf("Battery", "Hide status bar", "Show all-day events").forEach { label ->
+            rule.onNodeWithText(label).performScrollTo().performClick()
+            rule.waitForIdle()
+        }
+
+        assertEquals(HomeSettings(showBattery = true, hideStatusBar = true, showAllDayEvents = false), home.value)
+    }
+
     /** The weather widget opens this dialog too, and hides it in both callbacks. */
     @Test
     fun aCityHidesItsDialogAndIsUsedOnTheTap() {

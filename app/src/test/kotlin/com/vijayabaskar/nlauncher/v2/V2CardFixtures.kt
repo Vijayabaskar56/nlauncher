@@ -43,6 +43,7 @@ import com.vijayabaskar.nlauncher.ui.FileResult
 import com.vijayabaskar.nlauncher.ui.LauncherResult
 import com.vijayabaskar.nlauncher.ui.LauncherScreen
 import com.vijayabaskar.nlauncher.ui.LocalAudioPreview
+import com.vijayabaskar.nlauncher.ui.NoteResult
 import com.vijayabaskar.nlauncher.ui.QuickActionResult
 import com.vijayabaskar.nlauncher.ui.ResultSection
 import com.vijayabaskar.nlauncher.ui.ResultSectionKind
@@ -227,6 +228,30 @@ fun CardsPersonFixture() = CardSearch(
         ResultSection(ResultSectionKind.Contacts, contacts.take(1)),
         ResultSection(ResultSectionKind.Events, events),
         ResultSection(ResultSectionKind.Web, listOf(web("maya"))),
+    ),
+)
+
+/** Notes from the sibling app, one of them a title alone, and the action that starts another. */
+@Composable
+fun CardsNotesFixture(dark: Boolean) = CardSearch(
+    query = "market",
+    dark = dark,
+    filters = SearchFilters.fromDefaults(emptySet(), hasNotes = true),
+    sections = listOf(
+        ResultSection(ResultSectionKind.Results, listOf(apps[3])),
+        ResultSection(
+            ResultSectionKind.Notes,
+            listOf(
+                NoteResult("com.example.notes", "1", "Market list", "Bread, tomatoes and a bunch of coriander"),
+                NoteResult("com.example.notes", "2", "Weekend", "Walk to the farmers' market before ten"),
+                NoteResult("com.example.notes", "3", "Marketing ideas", null),
+            ),
+        ),
+        ResultSection(
+            ResultSectionKind.QuickActions,
+            listOf(QuickActionResult(QuickAction.NewNote("com.example.notes", "market"), "market"), QuickActionResult(QuickAction.ShowOnMap("market"), "market")),
+        ),
+        ResultSection(ResultSectionKind.Web, listOf(web("market"))),
     ),
 )
 

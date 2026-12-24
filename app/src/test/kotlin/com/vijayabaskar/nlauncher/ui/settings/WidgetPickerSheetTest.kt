@@ -42,6 +42,7 @@ class WidgetPickerSheetTest {
                         host = null,
                         pageCount = pageCount,
                         initialPage = initialPage,
+                        columns = 4,
                         onPick = { _, _ -> },
                         onPickBuiltin = { kind: BuiltinWidgetKind, page -> calls += "${kind.token} on $page" },
                         onDismiss = {

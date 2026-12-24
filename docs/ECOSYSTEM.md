@@ -43,9 +43,12 @@ declaration form. **Files** needs `MANAGE_EXTERNAL_STORAGE`, which Play reviews 
 
 ## Status
 
-This page describes where each part lives in this repo. The launcher (`app`), the shared contract
-(`sdk`) and the shared UI kit (`ui`) exist so far. Add each other module when its first real code
-arrives, not before.
+See [FUTURE.md](FUTURE.md) for the roadmap: the next sibling apps, the plugin SDK and the JS
+extension store. This page describes where each part lives in this repo. The launcher (`app`), the
+shared contract (`sdk`), the shared UI kit (`ui`) and a deliberately small Notes app (`apps/notes`)
+exist so far. Notes proves the contract: the launcher finds it, searches it, opens a note and
+starts a new one. Its Home card and its ContentProvider come next. Add each other module when its
+first real code arrives, not before.
 
 ## Target layout
 
@@ -54,7 +57,7 @@ nlauncher/
 ├─ app/                  the launcher (exists)
 ├─ sdk/                  the shared contract every app builds against (exists)
 ├─ apps/
-│  ├─ notes/             :apps:notes     first sibling app (planned)
+│  ├─ notes/             :apps:notes     first sibling app (exists)
 │  ├─ music/             :apps:music     (planned)
 │  └─ …                  one Gradle module per app, each its own APK
 ├─ ui/                   :ui             shared Compose design system (exists, see below)
@@ -72,7 +75,10 @@ when they are built, through `:sdk` and `:ui`. On the phone they talk through th
 |---|---|
 | Signature permission (`nlEcosystemPermission`, set per build type in `sdk/build.gradle.kts`) | Granted only to apps signed with our key. Every exported service and provider requires it. |
 | `Ecosystem.ACTION_PLUGIN` | The action of the plugin service each app exposes. The launcher finds siblings with `Ecosystem.installedPlugins()`. |
-| `INlPlugin.aidl` | The service interface. It starts with `apiVersion()`; search, quick actions and cards come next. |
+| `Ecosystem.installedPlugins()`, `noteTaker()` | The installed siblings signed with our key, and the one that takes a new note. |
+| `INlPlugin.aidl` | The service interface: `apiVersion()`, then `search(query, limit)` (API 2). Cards come next. |
+| `PluginItem.aidl`, `PluginSearch` | One found item: a kind (`note`), an id, a title and a one-line snippet. The caps in `PluginSearch` keep an answer far below binder's 1 MB; build items with `pluginItem()` and answer through `capped()`. |
+| `Ecosystem.ACTION_OPEN_ITEM`, `ACTION_NEW_NOTE` | Activity intents the launcher starts itself, so Android's background-launch limits never apply: open an item by id, or start a note holding `EXTRA_TEXT`. The activity (or its alias) requires the permission. |
 | `<queries>` for the action | Merged into every app, so each one can see its siblings on Android 11 and later. |
 
 Rules:
@@ -84,6 +90,9 @@ Rules:
   the permission.
 - **Compatibility**: apps update separately. Only append AIDL methods, and check
   `apiVersion()` before calling one newer than the caller's SDK.
+- **A broken sibling costs only its own rows.** The launcher binds once, asks off the main thread, waits a
+  short time, and treats an old, slow, crashed or missing app as no results (`app/…/plugins/`).
+- **What an app holds is private.** Never log, store or remember an item's title, its snippet or the query.
 - **A missing sibling** is normal: hide the feature, or fall back to the Google app through a normal intent.
 - **Permission names** differ per signing key (debug vs release); `:sdk`'s build types set them.
 
@@ -92,8 +101,11 @@ Rules:
 1. `include(":apps:<name>")` in `settings.gradle.kts`, `implementation(project(":sdk"))`, and
    `:ui` pinned to its release build as `app/build.gradle.kts` does (see "The shared UI kit").
 2. Give it `debug`, `staging` and `release` build types (or `matchingFallbacks` to them), so it picks the matching `:sdk` permission name.
+   A library's manifest placeholder does not reach the app's own manifest, so set `nlEcosystemPermission` in
+   each build type too, as `apps/notes/build.gradle.kts` does, and test the merged manifest (`ManifestTest`).
 3. Export a service with action `Ecosystem.ACTION_PLUGIN` and
    `android:permission="${nlEcosystemPermission}"` that returns an `INlPlugin.Stub`.
+   Handle the open intent in an activity alias with the same permission.
 4. Add its unit test task and its build to `scripts/gate.sh`.
 
 ## JS extensions (in the launcher)

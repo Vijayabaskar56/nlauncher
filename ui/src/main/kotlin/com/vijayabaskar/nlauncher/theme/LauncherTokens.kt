@@ -215,6 +215,8 @@ data class LauncherTypography(
     val pageTitle: TextStyle,
     /** A launcher page's title, in capitals on round dots: Doto 900 30. */
     val pageTitleCompact: TextStyle,
+    /** A page's title in its bar once the big title has scrolled away: Doto 900 18. */
+    val pageBarTitle: TextStyle,
     /** A folder title: ui 24. */
     val folderTitle: TextStyle,
     /** A sheet or dialog title: ui 24. */

@@ -3,9 +3,17 @@ package com.vijayabaskar.nlauncher.ui.components
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.runBlocking
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
@@ -49,13 +57,15 @@ class V2PagePartsTest {
         }
     }
 
+    private fun windowShot(): Bitmap = rule.runOnUiThread {
+        val view = rule.activity.window.decorView
+        Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
+    }
+
     /** How far across the title its full ink reaches, 0f to 1f. Dots that are off are far dimmer. */
     private fun litShare(): Float {
         val area = rule.onNodeWithText("HHHHHHHH").fetchSemanticsNode().boundsInWindow
-        val shot = rule.runOnUiThread {
-            val view = rule.activity.window.decorView
-            Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888).also { view.draw(Canvas(it)) }
-        }
+        val shot = windowShot()
         val lastLit = (area.left.toInt() until area.right.toInt()).lastOrNull { x ->
             (area.top.toInt() until area.bottom.toInt()).any { y -> android.graphics.Color.red(shot.getPixel(x, y)) > 150 }
         } ?: return 0f
@@ -80,6 +90,75 @@ class V2PagePartsTest {
         assertEquals(24f, header.bottom - title.bottom, 0.5f)
         rule.onNodeWithContentDescription("Back").performClick()
         assertEquals(1, backs)
+    }
+
+    /** Lit pixels in the page bar right of its arrow, where only the small title draws. */
+    private fun barInk(): Int {
+        val bar = rule.onNodeWithTag("bar").fetchSemanticsNode().boundsInWindow
+        val shot = windowShot()
+        return (bar.left.toInt() + 48 until bar.right.toInt()).sumOf { x ->
+            (bar.top.toInt() until bar.bottom.toInt()).count { y -> android.graphics.Color.red(shot.getPixel(x, y)) > 150 }
+        }
+    }
+
+    /** Scrolls, then waits for the bar's fade to finish. */
+    private fun scrollTo(state: ScrollState, px: Int) {
+        rule.runOnIdle { runBlocking { state.scrollTo(px) } }
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun theBarTitleShowsOnlyOnceTheBigTitleHasScrolledUnderIt() {
+        lateinit var scrollState: ScrollState
+        lateinit var scroll: V2PageScroll
+        setContent {
+            scrollState = rememberScrollState()
+            scroll = rememberV2PageScroll(scrollState)
+            Column(Modifier.fillMaxSize()) {
+                V2PageBar("Tags", onBack = {}, scroll = scroll, modifier = Modifier.testTag("bar"))
+                Column(Modifier.weight(1f).verticalScroll(scrollState)) {
+                    V2PageBigTitle("Tags", scroll = scroll)
+                    Spacer(Modifier.height(2000.dp))
+                }
+            }
+        }
+        rule.waitForIdle()
+        assertEquals(0f, scroll.collapse, 0f)
+        assertEquals(0, barInk())
+        // The big title stays the page's one heading; the bar's copy is drawn only.
+        rule.onNodeWithText("Tags").assert(isHeading())
+
+        scrollTo(scrollState, 10)
+        assertTrue(scroll.collapse in 0.01f..0.99f)
+        assertEquals("the small title waits until the big one is gone", 0, barInk())
+
+        scrollTo(scrollState, 400)
+        assertEquals(1f, scroll.collapse, 0f)
+        assertTrue(barInk() > 0)
+
+        scrollTo(scrollState, 0)
+        assertEquals(0, barInk())
+        rule.onNodeWithContentDescription("Scroll to top").assertDoesNotExist()
+    }
+
+    @Test
+    fun aTapOnTheBarTitleScrollsThePageBackToTheTop() {
+        lateinit var scrollState: ScrollState
+        setContent {
+            scrollState = rememberScrollState()
+            val scroll = rememberV2PageScroll(scrollState)
+            Column(Modifier.fillMaxSize()) {
+                V2PageBar("Tags", onBack = {}, scroll = scroll)
+                Column(Modifier.weight(1f).verticalScroll(scrollState)) {
+                    V2PageBigTitle("Tags", scroll = scroll)
+                    Spacer(Modifier.height(2000.dp))
+                }
+            }
+        }
+        scrollTo(scrollState, 600)
+        rule.onNodeWithContentDescription("Scroll to top").performClick()
+        rule.waitForIdle()
+        assertEquals(0, scrollState.value)
     }
 
     @Test

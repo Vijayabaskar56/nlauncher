@@ -65,6 +65,8 @@ data class AppShortcut(
 ) {
     /** Stable across restarts, so the usage history can refer to a shortcut by it. */
     val id: String = shortcutTileId(packageName, shortcutId, userSerial)
+
+    fun belongsTo(app: InstalledApp): Boolean = packageName == app.component.packageName && userSerial == app.userSerial
 }
 
 /**

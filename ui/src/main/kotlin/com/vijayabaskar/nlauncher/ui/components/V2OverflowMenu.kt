@@ -51,7 +51,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -226,15 +229,18 @@ private fun OverflowMenuItem(
 /**
  * A row of a [v2PopupMenuCard]: a glyph and a one-line label, with a pressed fill clipped to the
  * row's rounded shape. Its label stays in the merged semantics unless [semanticsOverride]
- * replaces them.
+ * replaces them. In a menu of choices, [selected] says which ones are on: a check at the end, and spoken.
+ * Without a [glyph] the words start at the edge, and [labelStyle] can show what they do, such as bold.
  */
 @Composable
 fun V2PopupMenuItem(
     label: String,
-    glyph: ImageVector,
+    glyph: ImageVector?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    selected: Boolean? = null,
+    labelStyle: SpanStyle? = null,
     semanticsOverride: (SemanticsPropertyReceiver.() -> Unit)? = null,
 ) {
     val colors = LauncherTheme.colors
@@ -245,21 +251,25 @@ fun V2PopupMenuItem(
             // About the card's corner less its padding, so the pressed fill follows the card.
             .clip(LauncherTheme.shapes.widget)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .then(if (selected != null) Modifier.semantics { this.selected = selected } else Modifier)
             .then(if (semanticsOverride != null) Modifier.clearAndSetSemantics(semanticsOverride) else Modifier)
             .padding(horizontal = V2Spacing.popupMenuItemPaddingHorizontal),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(V2Spacing.popupMenuItemGap),
     ) {
-        Box(Modifier.size(V2Spacing.leadingGlyph), contentAlignment = Alignment.Center) {
-            V2Icon(glyph, V2Spacing.leadingGlyph, colors.text)
+        if (glyph != null) {
+            Box(Modifier.size(V2Spacing.leadingGlyph), contentAlignment = Alignment.Center) {
+                V2Icon(glyph, V2Spacing.leadingGlyph, colors.text)
+            }
         }
         Text(
-            text = label,
+            text = if (labelStyle == null) AnnotatedString(label) else AnnotatedString(label, labelStyle),
             style = typography.title,
             color = colors.text,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
+        if (selected == true) V2Icon(V2Glyphs.Check, V2Spacing.iconSmall, colors.text)
     }
 }

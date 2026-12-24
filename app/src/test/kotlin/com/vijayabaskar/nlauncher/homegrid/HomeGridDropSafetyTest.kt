@@ -37,7 +37,7 @@ class HomeGridDropSafetyTest {
         layout = HomeLayout(columns = 4, rows = 6, iconScalePercent = 100, showLabels = true),
         tiles = tiles,
         widgets = widgets,
-    )
+    ).normalized(emptyList())
 
     @Test
     fun aMoveKeepsEveryItem() {
@@ -127,12 +127,12 @@ class HomeGridDropSafetyTest {
     @Test
     fun restoringAWidgetPutsItBackOrFindsRoom() {
         val before = home()
-        val placed = before.widgets.single()
+        val placed = before.widgets.first { it.appWidgetId == 7 }
         val removed = HomeGrid.removing(before, HomeItemKey.Widget(7))
-        assertEquals(placed, HomeGrid.restoringWidget(removed, placed).widgets.single())
+        assertEquals(placed, HomeGrid.restoringWidget(removed, placed).widgets.first { it.appWidgetId == 7 })
 
         val blocked = removed.copy(tiles = removed.tiles.orEmpty() + app("z", 0, 0, 3))
-        val moved = HomeGrid.restoringWidget(blocked, placed).widgets.single()
+        val moved = HomeGrid.restoringWidget(blocked, placed).widgets.first { it.appWidgetId == 7 }
         assertTrue(moved.x >= 0 && moved.y >= 0)
         assertTrue(HomeGrid.keepsEveryItem(blocked, HomeGrid.restoringWidget(blocked, placed)))
     }
@@ -142,6 +142,6 @@ class HomeGridDropSafetyTest {
         val before = home()
         val tile = before.tiles.orEmpty().first { it.appId == "a" }
         assertSame(before, HomeGrid.restoringTile(before, tile))
-        assertSame(before, HomeGrid.restoringWidget(before, before.widgets.single()))
+        assertSame(before, HomeGrid.restoringWidget(before, before.widgets.first { it.appWidgetId == 7 }))
     }
 }

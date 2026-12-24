@@ -20,6 +20,7 @@ private fun ResultCaps.of(kind: ResultSectionKind): Int = when (kind) {
     ResultSectionKind.Events -> events
     ResultSectionKind.Photos -> photos
     ResultSectionKind.Files -> files
+    ResultSectionKind.Notes -> notes
     else -> Int.MAX_VALUE
 }
 
@@ -32,6 +33,7 @@ internal fun sectionKindFor(id: SearchProviderId): ResultSectionKind = when (id)
     SearchProviderId.Wikipedia -> ResultSectionKind.Articles
     SearchProviderId.Websites -> ResultSectionKind.Websites
     SearchProviderId.Currency -> ResultSectionKind.Answer
+    SearchProviderId.Notes -> ResultSectionKind.Notes
 }
 
 /**
@@ -48,6 +50,7 @@ internal fun sectionKindFor(id: SearchProviderId): ResultSectionKind = when (id)
  *
  * [caps] holds the rows a section shows back to its cap even while the answer in hand was found
  * for a wider one. A section's total counts every match its provider named, less the hidden rows.
+ * Rows show the name the user gave them ([names], by `ResultKey.serialized`).
  * Each provider is read apart in [searchParts], so one whose rows break leaves the others.
  */
 internal fun providerSections(
@@ -61,6 +64,7 @@ internal fun providerSections(
     answeredFor: Map<SearchProviderId, String>? = null,
     caps: ResultCaps = ResultCaps.Mixed,
     searchParts: SearchParts = SearchParts.Loud,
+    names: Map<String, String> = emptyMap(),
 ): List<ResultSection> {
     if (query.isBlank()) return emptyList()
     val byKind = LinkedHashMap<ResultSectionKind, MutableList<LauncherResult>>()
@@ -84,7 +88,7 @@ internal fun providerSections(
                 if (heldOver) heldOverKinds += kind
                 val shown = part.items.filterNot { row -> row.resultKey?.serialized in hiddenKeys }
                 if (shown.isEmpty()) continue
-                byKind.getOrPut(kind) { ArrayList() }.addAll(shown.take(caps.of(kind)))
+                byKind.getOrPut(kind) { ArrayList() }.addAll(shown.take(caps.of(kind)).map { row -> row.named(names) })
                 totals.merge(kind, part.total - (part.items.size - shown.size), Int::plus)
             }
         }

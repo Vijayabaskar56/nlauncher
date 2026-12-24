@@ -15,6 +15,7 @@ class FoundationSettingsJsonTest {
 
     private val customised = LauncherSettings(
         home = HomeSettings(
+            showClock = false,
             tiles = emptyList(),
             gestures = mapOf(HomeGesture.EdgeSwipeLeft to GestureAction.LaunchResult, HomeGesture.HomeButton to GestureAction.Recents),
             gestureTargets = mapOf(HomeGesture.EdgeSwipeLeft to "1:app:com.example/.Main@0"),
@@ -23,7 +24,6 @@ class FoundationSettingsJsonTest {
                     appWidgetId = -1,
                     provider = PlacedWidget.builtinProvider(BuiltinWidgetKind.Weather),
                     page = 0,
-                    // Below the clock rows page 0 keeps for itself.
                     x = 0,
                     y = 2,
                     spanX = 2,
@@ -111,6 +111,7 @@ class FoundationSettingsJsonTest {
               "hiddenResults": ["1:setting:wifi", null],
               "quickActions": [{"kind": "Email", "enabled": false}, {"kind": "Teleport"}, {"kind": "Call"}],
               "home": {
+                "showClock": false,
                 "gestures": {"EdgeSwipeRight": "PowerMenu", "EdgeSwipeLeft": "Levitate"},
                 "gestureTargets": {"EdgeSwipeRight": "1:app:a/.B@0", "Nod": "1:app:c/.D@0", "EdgeSwipeLeft": 4},
                 "widgets": [
@@ -185,7 +186,7 @@ class FoundationSettingsJsonTest {
             x = 0,
             y = 2,
         )
-        val home = read(SettingsJson.encode(LauncherSettings(home = HomeSettings(tiles = emptyList(), widgets = listOf(appWidget, builtin))))).home
+        val home = read(SettingsJson.encode(LauncherSettings(home = HomeSettings(showClock = false, tiles = emptyList(), widgets = listOf(appWidget, builtin))))).home
 
         assertEquals(listOf(1, -1), home.widgets.map { widget -> widget.appWidgetId })
         assertEquals(BuiltinWidgetKind.Calendar, home.widgets.last().builtinKind)

@@ -27,6 +27,11 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="geo" />
         </intent>
+        <!-- Live wallpapers: Android names the one in use only to an app that can see its package, and
+             the glass widgets must know not to use an old picture under it. -->
+        <intent>
+            <action android:name="android.service.wallpaper.WallpaperService" />
+        </intent>
     </queries>
 
     <!-- Lets the launcher ask the system to uninstall an app; the system still asks the user to confirm. -->
@@ -50,11 +55,13 @@
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
-    <!-- Documents in file search, on Android 11 and later. Off until the user turns it on from the row
-         that offers it; the launcher never asks on its own.
+    <!-- Documents in file search, on Android 11 and later, and the wallpaper's picture for the glass
+         widgets, on Android 13 and later. Off until the user turns it on from a row that offers it;
+         the launcher never asks on its own.
          Google Play allows this permission only to a few kinds of app, after a review. For a Play build
          remove this entry and make canGrantAllFiles() in files/FileRules.kt return false, which also
-         takes the row away; search then finds photos, videos and audio only. -->
+         takes the row away; search then finds photos, videos and audio only. Remove the "Glass widgets"
+         card in Settings with it, since the widgets would keep their plain plates. -->
     <uses-permission
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />

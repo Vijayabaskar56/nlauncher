@@ -18,6 +18,7 @@ import androidx.annotation.RequiresApi
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.localsearch.queryOrNull
 import com.vijayabaskar.nlauncher.localsearch.stringOrNull
+import com.vijayabaskar.nlauncher.sdk.Ecosystem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -175,6 +176,12 @@ class SystemActions(context: Context) {
         packageName?.let(intent::setPackage)
         return start(intent)
     }
+
+    /** Opens the note [id] in the sibling app [packageName]. */
+    fun openNote(packageName: String, id: String): Boolean = start(Ecosystem.openItemIntent(packageName, id))
+
+    /** Starts a note holding [text] in the sibling app [packageName]. */
+    fun newNote(packageName: String, text: String): Boolean = start(Ecosystem.newNoteIntent(packageName, text))
 
     /** The system share sheet for [text]. */
     fun share(text: String): Boolean = start(shareTextIntent(text))

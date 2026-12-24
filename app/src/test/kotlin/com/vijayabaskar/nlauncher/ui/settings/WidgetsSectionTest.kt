@@ -1,5 +1,7 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
+import android.app.Application
+import android.provider.Settings
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -17,6 +19,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ApplicationProvider
 import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
@@ -24,6 +28,7 @@ import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.theme.V2Surface
+import com.vijayabaskar.nlauncher.ui.home.AllFilesAccess
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -31,6 +36,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -43,7 +49,7 @@ class WidgetsSectionTest {
 
     private val music = builtin(-1, BuiltinWidgetKind.Music, page = 0, y = 2, spanY = 1)
     private val calendar = builtin(-2, BuiltinWidgetKind.Calendar, page = 0, y = 3, spanY = 2)
-    private val home = mutableStateOf(HomeSettings(tiles = emptyList(), pageCount = 2, widgets = listOf(music, calendar)))
+    private val home = mutableStateOf(HomeSettings(showClock = false, tiles = emptyList(), pageCount = 2, widgets = listOf(music, calendar)))
     private val messages = SettingsMessages()
 
     /** While true a change waits in [unstored], as it does while the settings file is written. */
@@ -111,7 +117,7 @@ class WidgetsSectionTest {
 
     @Test
     fun thePageAfterAnEmptiedOneStaysVisible() {
-        setSection(HomeSettings(tiles = emptyList(), pageCount = 2, widgets = listOf(music, calendar.copy(page = 1, y = 0))))
+        setSection(HomeSettings(showClock = false, tiles = emptyList(), pageCount = 2, widgets = listOf(music, calendar.copy(page = 1, y = 0))))
 
         rule.onNodeWithContentDescription("Remove Music").performClick()
         rule.waitForIdle()
@@ -122,7 +128,7 @@ class WidgetsSectionTest {
     @Test
     fun aFullPageSaysSoAndCannotBePicked() {
         val filler = builtin(-3, BuiltinWidgetKind.Notes, page = 1, y = 0, spanY = 5)
-        val start = HomeSettings(tiles = emptyList(), pageCount = 2, widgets = listOf(music, filler))
+        val start = HomeSettings(showClock = false, tiles = emptyList(), pageCount = 2, widgets = listOf(music, filler))
         setSection(start)
 
         rule.onNodeWithContentDescription("Move Music to another page").performClick()
@@ -147,7 +153,7 @@ class WidgetsSectionTest {
 
     @Test
     fun aRemovedAppWidgetComesBackWithItsId() {
-        setSection(HomeSettings(tiles = emptyList(), pageCount = 1, widgets = listOf(clock)))
+        setSection(HomeSettings(showClock = false, tiles = emptyList(), pageCount = 1, widgets = listOf(clock)))
 
         rule.onNodeWithContentDescription("Remove Widget no longer available").performClick()
         rule.waitForIdle()
@@ -159,7 +165,7 @@ class WidgetsSectionTest {
 
     @Test
     fun anUndoWithNoRoomLeftSaysSo() {
-        setSection(HomeSettings(tiles = emptyList(), pageCount = HomeSettings.MAX_PAGES, widgets = listOf(clock)))
+        setSection(HomeSettings(showClock = false, tiles = emptyList(), pageCount = HomeSettings.MAX_PAGES, widgets = listOf(clock)))
         rule.onNodeWithContentDescription("Remove Widget no longer available").performClick()
         rule.waitForIdle()
 
@@ -237,5 +243,26 @@ class WidgetsSectionTest {
         rule.waitForIdle()
 
         rule.onNode(isDialog()).assertExists()
+    }
+
+    @Test
+    fun glassWithoutWallpaperAccessOffersIt() {
+        setSection()
+        rule.onNodeWithText("Wallpaper access").assertDoesNotExist()
+
+        rule.onNodeWithText("Glass widgets").performScrollTo().performClick()
+
+        assertTrue(home.value.glassWidgets)
+        rule.onNodeWithContentDescription("Allow, Wallpaper access").performScrollTo().performClick()
+        val opened = shadowOf(ApplicationProvider.getApplicationContext<Application>()).nextStartedActivity
+        assertEquals(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, opened.action)
+    }
+
+    @Test
+    @Config(shadows = [AllFilesAccess::class])
+    fun glassWithWallpaperAccessOffersNothingMore() {
+        setSection(home.value.copy(glassWidgets = true))
+
+        rule.onNodeWithText("Wallpaper access").assertDoesNotExist()
     }
 }

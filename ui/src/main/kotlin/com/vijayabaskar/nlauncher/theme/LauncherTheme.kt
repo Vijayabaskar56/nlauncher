@@ -187,8 +187,14 @@ fun NLauncherHomeTheme(
 ) {
     val isDark = isDarkAppearance(spec.mode, isSystemInDarkTheme())
     ProvideLauncherTheme(spec, V2Surface.Launcher, isDark) {
-        CompositionLocalProvider(LocalHomeInk provides homeInkFor(wallpaperTone), content = content)
+        ProvideHomeInk(wallpaperTone, content)
     }
+}
+
+/** [LauncherTheme.homeInk] for a surface of [tone], as the wallpaper is on Home. */
+@Composable
+fun ProvideHomeInk(tone: WallpaperTone, content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalHomeInk provides homeInkFor(tone), content = content)
 }
 
 /**
@@ -246,6 +252,14 @@ private fun ProvideLauncherTheme(
             content = content,
         )
     }
+}
+
+/** The current theme with [colors] in place of its own, for content on an unusual ground. */
+@Composable
+internal fun ProvideLauncherColors(colors: LauncherColors, content: @Composable () -> Unit) {
+    val current = LocalLauncherTokens.current
+    val tokens = remember(current, colors) { current.copy(colors = colors) }
+    CompositionLocalProvider(LocalLauncherTokens provides tokens, content = content)
 }
 
 internal fun isDarkAppearance(mode: ThemeMode, systemIsDark: Boolean): Boolean = when (mode) {

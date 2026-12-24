@@ -130,12 +130,9 @@ fun alphabetJumps(labels: List<String>): List<AlphabetJump> {
  * The override to store after the customise sheet is saved. A blank name, or the app's own name,
  * keeps the app's label. Null when nothing differs from the app, so no empty override is stored.
  */
-fun normalizedOverride(appLabel: String, typedName: String, icon: IconRef?): AppOverride? {
-    val name = typedName.trim()
-    val label = name.takeUnless { it.isEmpty() || it == appLabel }
-    if (label == null && icon == null) return null
-    return AppOverride(label = label, icon = icon)
-}
+fun normalizedOverride(appLabel: String, typedName: String, icon: IconRef?, shortcutsInSearch: Boolean = true): AppOverride? =
+    AppOverride(label = chosenName(appLabel, typedName), icon = icon, shortcutsInSearch = shortcutsInSearch)
+        .takeUnless { override -> override == AppOverride() }
 
 /**
  * The drawables to show in the icon picker for [filter], without duplicates so each grid cell

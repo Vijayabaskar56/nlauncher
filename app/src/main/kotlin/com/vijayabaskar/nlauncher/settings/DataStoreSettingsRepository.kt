@@ -39,7 +39,7 @@ class DataStoreSettingsRepository internal constructor(
     override val settings: Flow<LauncherSettings> = dataStore.data.map(TagMigration::migrate).catch { error ->
         if (error is CancellationException) throw error
         Log.w(LOG_TAG, "Settings could not be read; showing defaults", error)
-        emit(LauncherSettings())
+        emit(LauncherSettings().sanitized())
     }.distinctUntilChanged()
 
     override suspend fun update(transform: (LauncherSettings) -> LauncherSettings) {
@@ -82,8 +82,8 @@ class DataStoreSettingsRepository internal constructor(
     }
 }
 
-/** The document a fresh install starts from: an empty Home that never seeds its dock from favourites. */
-private val FreshSettings = LauncherSettings(home = HomeSettings(tiles = emptyList()))
+/** The document a fresh install starts from: a Home with only the clock, that never seeds its dock from favourites. */
+private val FreshSettings = LauncherSettings(home = HomeSettings(tiles = emptyList())).sanitized()
 
 /**
  * Creates a DataStore for settings. Call it once per file per process; [DataStoreSettingsRepository.getInstance] does.

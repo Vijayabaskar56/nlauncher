@@ -1,10 +1,6 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,7 +13,6 @@ import com.vijayabaskar.nlauncher.settings.IconSettings
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.settings.resetAppearance
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
-import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.SettingRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
@@ -31,28 +26,6 @@ internal fun SettingsSectionPage(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     SettingsScrollPage(title = title, onBack = onBack, modifier = modifier, content = content)
-}
-
-/** A detail page whose own composable scrolls its content, such as the palette editor. */
-@Composable
-internal fun SettingsDetailPage(
-    title: String,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Column(modifier = modifier.fillMaxSize().background(LauncherTheme.colors.bg)) {
-        SettingsPageHeader(
-            title = title,
-            onBack = onBack,
-            modifier = Modifier.padding(
-                start = V2Spacing.pageMargin,
-                end = V2Spacing.pageMargin,
-                top = V2Spacing.pageTopPadding,
-            ),
-        )
-        content()
-    }
 }
 
 private enum class PendingReset { Appearance, Icons }

@@ -40,7 +40,7 @@ test('a removed widget leaves Home and frees its id', async ({ app, screen }) =>
   await openSearch(screen);
   await openWidgetSettings(screen);
   await screen.getByLabel(`Remove ${SEARCH_WIDGET}`).tap();
-  await expect(screen.getByText('No widgets on the home pages yet')).toBeVisible();
+  await expect(screen.getByLabel(`Remove ${SEARCH_WIDGET}`)).toHaveCount(0);
   await app.back();
   await goHome(app, screen);
 

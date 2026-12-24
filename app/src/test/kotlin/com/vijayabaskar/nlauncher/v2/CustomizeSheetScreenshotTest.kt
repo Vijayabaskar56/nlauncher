@@ -23,7 +23,11 @@ import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.theme.V2Surface
+import com.vijayabaskar.nlauncher.search.ContactItem
 import com.vijayabaskar.nlauncher.ui.AppCustomizeSheet
+import com.vijayabaskar.nlauncher.ui.ContactResult
+import com.vijayabaskar.nlauncher.ui.ResultRenameSheet
+import com.vijayabaskar.nlauncher.ui.RowIcons
 import kotlinx.coroutines.awaitCancellation
 import org.junit.Rule
 import org.junit.Test
@@ -53,13 +57,23 @@ class CustomizeSheetScreenshotTest {
     @Test
     fun customiseLoadingDark() = capture("item-customise-loading-dark", ThemeMode.Dark, isLoading = true)
 
-    private fun capture(screen: String, mode: ThemeMode, isLoading: Boolean) =
+    /** An app that publishes shortcuts, which can be kept out of Search. */
+    @Test
+    fun customiseShortcutsDark() = capture("item-customise-shortcuts-dark", ThemeMode.Dark, isLoading = false, hasShortcuts = true)
+
+    @Test
+    fun renameDark() = V2Screenshot.capture(rule = composeRule, screen = "item-rename-dark") { RenameSheetFixture(ThemeMode.Dark) }
+
+    @Test
+    fun renameLight() = V2Screenshot.capture(rule = composeRule, screen = "item-rename-light") { RenameSheetFixture(ThemeMode.Light) }
+
+    private fun capture(screen: String, mode: ThemeMode, isLoading: Boolean, hasShortcuts: Boolean = false) =
         V2Screenshot.capture(
             rule = composeRule,
             screen = screen,
             // The pack is read off the main thread, which waiting for idle does not cover.
             interact = { if (!isLoading) waitUntil(timeoutMillis = 10_000) { onAllNodesWithContentDescription("icon 1").fetchSemanticsNodes().isNotEmpty() } },
-        ) { CustomizeSheetFixture(mode, isLoading) }
+        ) { CustomizeSheetFixture(mode, isLoading, hasShortcuts) }
 }
 
 private const val PACK = "com.example.pack"
@@ -72,7 +86,23 @@ private fun disc(color: Int): ImageBitmap {
 }
 
 @Composable
-private fun CustomizeSheetFixture(mode: ThemeMode, isLoading: Boolean) {
+private fun RenameSheetFixture(mode: ThemeMode) {
+    NLauncherTheme(ThemeSettings(mode = mode), surface = V2Surface.Page) {
+        Box(Modifier.fillMaxSize().background(LauncherTheme.colors.bg)) {
+            ResultRenameSheet(
+                result = ContactResult(ContactItem(lookupKey = "k", lookupUri = "content://contacts/k", name = "Maya Patel")),
+                savedName = "Sis",
+                icons = RowIcons(cached = { _, _ -> null }, lastShown = { null }, load = { _, _ -> null }),
+                iconStyleKey = 0,
+                onSave = {},
+                onDismiss = {},
+            )
+        }
+    }
+}
+
+@Composable
+private fun CustomizeSheetFixture(mode: ThemeMode, isLoading: Boolean, hasShortcuts: Boolean) {
     val discs = IconColors.map(::disc)
     val packIcons = List(40) { index -> IconRef(PACK, "icon_$index") }
     val iconOf: (IconRef) -> ImageBitmap = { icon -> discs[packIcons.indexOf(icon).mod(discs.size)] }
@@ -93,6 +123,7 @@ private fun CustomizeSheetFixture(mode: ThemeMode, isLoading: Boolean) {
                 packIcons = { if (isLoading) awaitCancellation() else packIcons },
                 loadPackIcon = { icon, _ -> iconOf(icon) },
                 cachedPackIcon = { icon, _ -> iconOf(icon) },
+                hasShortcuts = hasShortcuts,
                 onSave = {},
                 onDismiss = {},
             )

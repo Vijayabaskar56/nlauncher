@@ -52,9 +52,11 @@ data class ShortcutResult(
     /** The app the shortcut belongs to; null when it has no entry in the app list. */
     val app: InstalledApp?,
     override val titleHighlights: List<IntRange> = emptyList(),
+    /** The name the user gave it, shown instead of its own; see [withName]. */
+    val customName: String? = null,
 ) : LauncherResult {
     override val id: String get() = shortcut.id
-    override val title: String get() = shortcut.label
+    override val title: String get() = customName ?: shortcut.label
     override val subtitle: String? get() = app?.label
 }
 
@@ -62,9 +64,11 @@ data class ShortcutResult(
 data class SettingResult(
     val setting: SettingDestination,
     override val titleHighlights: List<IntRange> = emptyList(),
+    /** The name the user gave it, shown instead of its own; see [withName]. */
+    val customName: String? = null,
 ) : LauncherResult {
     override val id: String get() = setting.id
-    override val title: String get() = setting.title
+    override val title: String get() = customName ?: setting.title
     override val subtitle: String? get() = null
 }
 
@@ -129,9 +133,11 @@ sealed interface ProviderResult : LauncherResult {
 data class ContactResult(
     val contact: ContactItem,
     override val titleHighlights: List<IntRange> = emptyList(),
+    /** The name the user gave it, shown instead of its own; see [withName]. */
+    val customName: String? = null,
 ) : ProviderResult {
     override val key: ResultKey get() = ResultKey(ResultKind.Contact, contact.lookupKey)
-    override val title: String get() = contact.name
+    override val title: String get() = customName ?: contact.name
     override val subtitle: String? get() = contact.phones.firstOrNull() ?: contact.emails.firstOrNull()
     override val hasImage: Boolean get() = contact.photoUri != null
     override fun highlighted(highlights: List<IntRange>) = copy(titleHighlights = highlights)
@@ -153,9 +159,11 @@ data class EventResult(
 data class FileResult(
     val file: FileItem,
     override val titleHighlights: List<IntRange> = emptyList(),
+    /** The name the user gave it, shown instead of its own; see [withName]. */
+    val customName: String? = null,
 ) : ProviderResult {
     override val key: ResultKey get() = ResultKey(ResultKind.File, file.contentUri)
-    override val title: String get() = file.name
+    override val title: String get() = customName ?: file.name
     override val subtitle: String? get() = file.detail
 
     /** Photos and videos show the system's thumbnail. */
@@ -186,6 +194,23 @@ data class WebsiteResult(
     override val subtitle: String? get() = website.description ?: website.url.removePrefix("https://").removePrefix("http://")
     override val hasImage: Boolean get() = website.iconUrl != null
     override fun highlighted(highlights: List<IntRange>) = copy(titleHighlights = highlights)
+}
+
+/**
+ * A note in the sibling app [packageName]. What it says is private: opening it is not remembered,
+ * since the usage history keeps what was typed, and it cannot be starred, tagged or hidden.
+ */
+@Immutable
+data class NoteResult(
+    val packageName: String,
+    val noteId: String,
+    override val title: String,
+    override val subtitle: String?,
+) : ProviderResult {
+    override val key: ResultKey get() = ResultKey(ResultKind.Note, noteId)
+    override val titleHighlights: List<IntRange> get() = emptyList()
+    override val remembersPick: Boolean get() = false
+    override fun highlighted(highlights: List<IntRange>) = this
 }
 
 /**
@@ -253,6 +278,7 @@ enum class ResultSectionKind {
     QuickActions,
     Contacts,
     Events,
+    Notes,
 
     /** Photos and videos, drawn as a strip of pictures. */
     Photos,

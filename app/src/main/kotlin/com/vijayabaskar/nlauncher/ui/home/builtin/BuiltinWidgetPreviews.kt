@@ -3,10 +3,12 @@ package com.vijayabaskar.nlauncher.ui.home.builtin
 import android.os.Handler
 import android.os.Looper
 import android.text.format.DateFormat
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -17,8 +19,14 @@ import com.vijayabaskar.nlauncher.homegrid.HomeGrid
 import com.vijayabaskar.nlauncher.homegrid.HomeResult
 import com.vijayabaskar.nlauncher.notifications.MediaControls
 import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
+import com.vijayabaskar.nlauncher.settings.ClockFace
 import com.vijayabaskar.nlauncher.settings.HomeSettings
+import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.ProvideHomeInk
+import com.vijayabaskar.nlauncher.theme.WallpaperTone
 import com.vijayabaskar.nlauncher.ui.LocalPinnedNow
+import com.vijayabaskar.nlauncher.ui.home.clock.HomeClockFace
+import com.vijayabaskar.nlauncher.ui.home.clockModel
 import com.vijayabaskar.nlauncher.weather.WeatherCell
 import com.vijayabaskar.nlauncher.weather.WeatherCondition
 import com.vijayabaskar.nlauncher.weather.WeatherGlyph
@@ -76,6 +84,15 @@ fun BuiltinWidgetPreview(kind: BuiltinWidgetKind, cells: WidgetCells, modifier: 
             )
         }
         BuiltinWidgetKind.Notes -> Unit
+        BuiltinWidgetKind.Clock -> {
+            val format = previewFormat()
+            val model = remember(format.now) { clockModel(format.now.atZone(format.zone), alarmAt = null, format.locale, format.is24Hour) }
+            // On the picker's card rather than the wallpaper, so its ink follows the card.
+            val tone = if (LauncherTheme.colors.background.luminance() > 0.5f) WallpaperTone.Light else WallpaperTone.Dark
+            ProvideHomeInk(tone) {
+                BoxWithConstraints(modifier) { HomeClockFace(ClockFace.DotDigital, model, rowHeight = maxHeight) }
+            }
+        }
     }
 }
 

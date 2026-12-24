@@ -166,7 +166,7 @@ internal fun CalendarWidget(modifier: Modifier = Modifier) {
         !hasAccess -> CalendarWidgetState.NoAccess
         source == null -> CalendarWidgetState.Ready(emptyList())
         loaded == null -> CalendarWidgetState.Loading
-        else -> CalendarWidgetState.Ready(agendaDays(loaded, format.now, format.zone, MAX_EVENTS))
+        else -> CalendarWidgetState.Ready(agendaDays(loaded, format.now, format.zone, MAX_EVENTS, source.showsAllDay()))
     }
     CalendarWidgetContent(
         state = state,

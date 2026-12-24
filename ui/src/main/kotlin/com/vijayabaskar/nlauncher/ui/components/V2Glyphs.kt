@@ -451,6 +451,13 @@ object V2Glyphs {
         moveTo(5f, 12f); lineTo(19f, 12f)
     }
 
+    val Trash: ImageVector = v2Glyph("trash") {
+        moveTo(4.5f, 7f); lineTo(19.5f, 7f)
+        moveTo(9.5f, 7f); lineTo(9.5f, 4.5f); lineTo(14.5f, 4.5f); lineTo(14.5f, 7f)
+        moveTo(6.5f, 7f); lineTo(7.5f, 20f); lineTo(16.5f, 20f); lineTo(17.5f, 7f)
+        moveTo(10.5f, 11f); lineTo(10.5f, 16f); moveTo(13.5f, 11f); lineTo(13.5f, 16f)
+    }
+
     val Resize: ImageVector = v2Glyph("resize") {
         moveTo(4.5f, 9f); lineTo(4.5f, 4.5f); lineTo(9f, 4.5f)
         moveTo(15f, 4.5f); lineTo(19.5f, 4.5f); lineTo(19.5f, 9f)

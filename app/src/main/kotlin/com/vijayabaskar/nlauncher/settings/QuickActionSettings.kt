@@ -10,9 +10,13 @@ import com.vijayabaskar.nlauncher.commands.QuickActionKind
 /**
  * [kind] moved [by] places in the quick-action order (negative moves it up). The whole order is
  * stored from then on, so it no longer follows the default. A move past either end changes nothing.
+ * Kinds in [hidden] are not on the page, so they keep their place and do not count as places.
  */
-fun LauncherSettings.withQuickActionMoved(kind: QuickActionKind, by: Int): LauncherSettings =
-    copy(quickActions = effectiveQuickActions().movedBy(by) { entry -> entry.kind == kind })
+fun LauncherSettings.withQuickActionMoved(kind: QuickActionKind, by: Int, hidden: Set<QuickActionKind> = emptySet()): LauncherSettings {
+    val all = effectiveQuickActions()
+    val moved = all.filterNot { entry -> entry.kind in hidden }.movedBy(by) { entry -> entry.kind == kind }.iterator()
+    return copy(quickActions = all.map { entry -> if (entry.kind in hidden) entry else moved.next() })
+}
 
 /** [kind] switched on or off, keeping its place. */
 fun LauncherSettings.withQuickActionEnabled(kind: QuickActionKind, enabled: Boolean): LauncherSettings =

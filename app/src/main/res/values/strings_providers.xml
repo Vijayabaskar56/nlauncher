@@ -8,6 +8,7 @@
     <string name="launcher_kind_file">File</string>
     <string name="launcher_kind_article">Article</string>
     <string name="launcher_kind_website">Website</string>
+    <string name="launcher_kind_note">Note</string>
 
     <!-- An event's or a file's date next to today, before its time: "Today 14:00". -->
     <string name="relative_day_today">Today</string>
@@ -36,6 +37,7 @@
     <string name="quick_action_set_alarm">Set alarm</string>
     <string name="quick_action_start_timer">Start timer</string>
     <string name="quick_action_schedule_event">New event</string>
+    <string name="quick_action_new_note">New note</string>
     <string name="quick_action_show_on_map">Show on map</string>
     <string name="quick_action_share">Share</string>
     <!-- What Enter or a tap does with a quick action row, such as "Call 555 0100". -->
@@ -79,6 +81,7 @@
     <string name="settings_provider_wikipedia_description">A summary of the article your search names</string>
     <string name="settings_provider_websites_description">A preview of a site address you type</string>
     <string name="settings_provider_currency_description">Daily exchange rates for conversions</string>
+    <string name="settings_provider_notes_description">What you wrote in the Notes app</string>
     <string name="settings_provider_needs_access">Needs access</string>
     <string name="settings_provider_needs_online">Turn on online results to use it</string>
     <string name="settings_online_results">Online results</string>

@@ -50,6 +50,9 @@ enum class ResultAction {
     RemoveFromFavourites,
     EditTags,
     Customise,
+
+    /** Gives anything but an app a name of the user's own; an app's name is part of [Customise]. */
+    Rename,
     Hide,
 
     /** Hidden, and listed because hidden items are being shown. */
@@ -70,7 +73,8 @@ enum class ResultAction {
  * list ([hasOwnerApp]). A web search, a typed address and a quick action can be opened but not
  * marked, and an answer only copied. A found row and a typed address also list their [own] actions,
  * the ones their row is swiped for (see [rowSwipes]). A row that is hidden already ([isHidden]) can
- * be unhidden instead. The uninstall entry follows [uninstallAction].
+ * be unhidden instead, and one that can have a name of its own ([canRename]) renamed. The uninstall
+ * entry follows [uninstallAction].
  */
 fun resultActions(
     kind: ActionTargetKind,
@@ -78,6 +82,7 @@ fun resultActions(
     isFavorite: Boolean = false,
     isHidden: Boolean = false,
     isOnHome: Boolean = false,
+    canRename: Boolean = false,
     hasOwnerApp: Boolean = false,
     isSystemApp: Boolean = false,
     isUpdatedSystemApp: Boolean = false,
@@ -85,8 +90,8 @@ fun resultActions(
     ActionTargetKind.Web -> listOf(ResultAction.Open) + own
     ActionTargetKind.QuickAction -> listOf(ResultAction.Open)
     ActionTargetKind.Answer -> listOf(ResultAction.Copy)
-    ActionTargetKind.Setting, ActionTargetKind.Found -> listOf(ResultAction.Open) + own + markActions(isFavorite, isHidden)
-    ActionTargetKind.Shortcut -> listOf(ResultAction.Open) + markActions(isFavorite, isHidden) + listOfNotNull(ResultAction.AppInfo.takeIf { hasOwnerApp })
+    ActionTargetKind.Setting, ActionTargetKind.Found -> listOf(ResultAction.Open) + own + markActions(isFavorite, isHidden, canRename)
+    ActionTargetKind.Shortcut -> listOf(ResultAction.Open) + markActions(isFavorite, isHidden, canRename) + listOfNotNull(ResultAction.AppInfo.takeIf { hasOwnerApp })
     ActionTargetKind.App -> listOfNotNull(
         ResultAction.Open,
         if (isOnHome) null else ResultAction.AddToHome,
@@ -104,12 +109,12 @@ val ContactQuickActions = listOf(ResultAction.Call, ResultAction.Message, Result
 
 /**
  * What a contact's long press offers: Open, each of [ContactQuickActions] the contact has a number
- * or address for, then star, tag and hide like any found row.
+ * or address for, then star, tag, rename and hide like any found row.
  */
 fun contactActions(contact: ContactItem, isFavorite: Boolean = false, isHidden: Boolean = false): List<ResultAction> =
     listOf(ResultAction.Open) +
         ContactQuickActions.filter { action -> contactQuickAction(contact, action) != null } +
-        markActions(isFavorite, isHidden)
+        markActions(isFavorite, isHidden, canRename = true)
 
 /** One entry of a menu: what it does and, for a contact with several numbers, to which. */
 data class ActionEntry(val action: ResultAction, val number: ContactNumber? = null)
@@ -137,9 +142,10 @@ fun contactQuickAction(contact: ContactItem, action: ResultAction, number: Strin
     else -> null
 }
 
-private fun markActions(isFavorite: Boolean, isHidden: Boolean): List<ResultAction> = listOf(
+private fun markActions(isFavorite: Boolean, isHidden: Boolean, canRename: Boolean): List<ResultAction> = listOfNotNull(
     if (isFavorite) ResultAction.RemoveFromFavourites else ResultAction.AddToFavourites,
     ResultAction.EditTags,
+    ResultAction.Rename.takeIf { canRename },
     hideAction(isHidden),
 )
 

@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.BatteryManager
 import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -14,11 +15,16 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.core.os.ConfigurationCompat
+import androidx.lifecycle.compose.LifecycleStartEffect
+import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.ClockFace
+import com.vijayabaskar.nlauncher.ui.home.clock.ClockBattery
 import com.vijayabaskar.nlauncher.ui.home.clock.ClockModel
 import com.vijayabaskar.nlauncher.ui.home.clock.HomeClockFace
+import com.vijayabaskar.nlauncher.ui.home.clock.clockBattery
 import com.vijayabaskar.nlauncher.ui.home.clock.nextAlarmText
 import java.time.Instant
 import java.time.ZoneId
@@ -77,7 +83,8 @@ internal val LocalPinnedClock = staticCompositionLocalOf<ClockModel?> { null }
 
 /**
  * The Home clock in the chosen [face], fitted into [rowHeight]: the time, the date and, when
- * [showNextAlarm] is on and an alarm is set, the next alarm, all in the phone's own formats.
+ * [showNextAlarm] is on and an alarm is set, the next alarm, all in the phone's own formats. With
+ * [showBattery] on it also shows the battery, followed only while [isShowing] says Home is in front.
  */
 @Composable
 fun HomeClock(
@@ -85,6 +92,8 @@ fun HomeClock(
     showNextAlarm: Boolean,
     rowHeight: Dp,
     modifier: Modifier = Modifier,
+    showBattery: Boolean = false,
+    isShowing: () -> Boolean = { true },
     editFraction: () -> Float = { 0f },
 ) {
     val pinned = LocalPinnedClock.current
@@ -98,7 +107,15 @@ fun HomeClock(
     val alarmAt = if (showNextAlarm) nextAlarm(context) else null
     val is24Hour = DateFormat.is24HourFormat(context)
     val model = remember(now, alarmAt, locale, is24Hour) { clockModel(now, alarmAt, locale, is24Hour) }
-    HomeClockFace(face, model, rowHeight, modifier, editFraction)
+    val battery = if (showBattery) batteryNow(context, isShowing()) else null
+    HomeClockFace(face, if (battery == null) model else model.withBattery(battery), rowHeight, modifier, editFraction)
+}
+
+/** The clock with [battery] on its date line and at the end of what a screen reader says. */
+@Composable
+private fun ClockModel.withBattery(battery: ClockBattery): ClockModel {
+    val spoken = if (battery.charging) R.string.clock_battery_charging_spoken else R.string.clock_battery_spoken
+    return copy(battery = battery, description = stringResource(spoken, description, battery.percent))
 }
 
 /** Everything a face shows for [now], with the next alarm when [alarmAt] is set. */
@@ -176,6 +193,41 @@ private fun nextAlarm(context: Context): ZonedDateTime? {
         onDispose { context.unregisterReceiver(receiver) }
     }
     return alarm.value
+}
+
+/**
+ * The battery, renewed by the system's broadcast while Home is in front ([isShowing]) and the
+ * launcher is on screen, and by nothing at any other time. The broadcast is sticky, so the level is
+ * known the moment the receiver registers. Null on a phone that reports no level.
+ */
+@Composable
+private fun batteryNow(context: Context, isShowing: Boolean): ClockBattery? {
+    val battery = remember { mutableStateOf(batteryIn(context.registerReceiver(null, BatteryChanges))) }
+    if (isShowing) {
+        LifecycleStartEffect(context) {
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    battery.value = batteryIn(intent)
+                }
+            }
+            battery.value = batteryIn(context.registerReceiver(receiver, BatteryChanges))
+            onStopOrDispose { context.unregisterReceiver(receiver) }
+        }
+    }
+    return battery.value
+}
+
+private val BatteryChanges = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
+
+private fun batteryIn(change: Intent?): ClockBattery? {
+    if (change == null) return null
+    val status = change.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
+    return clockBattery(
+        level = change.getIntExtra(BatteryManager.EXTRA_LEVEL, -1),
+        scale = change.getIntExtra(BatteryManager.EXTRA_SCALE, -1),
+        // Full is reported only while the phone is still plugged in.
+        charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL,
+    )
 }
 
 private fun readNextAlarm(context: Context): ZonedDateTime? {

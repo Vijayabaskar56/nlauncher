@@ -68,7 +68,7 @@ class WidgetPressGesturesTest {
                         onGesture = { gesture, _ -> pageGestures += gesture },
                         onSwipeUpFollow = { progress -> follows += progress },
                         onSwipeUpRelease = { _, _ -> },
-                        isEmptySpace = { position -> position.y < 300f || position.y > 500f },
+                        isEmptySpace = { _, position -> position.y < 300f || position.y > 500f },
                         allowed = { !held },
                     ),
             ) {
