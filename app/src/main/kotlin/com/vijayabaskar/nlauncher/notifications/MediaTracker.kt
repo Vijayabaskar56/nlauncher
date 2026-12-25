@@ -12,6 +12,7 @@ import com.vijayabaskar.nlauncher.icons.orNullOnFailure
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -27,6 +28,7 @@ internal class MediaTracker(context: Context, private val listener: ComponentNam
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val gate = PublishGate()
     private var controllers: List<MediaController> = emptyList()
+    private var stopped = false
 
     private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { active ->
         follow(active.orEmpty())
@@ -52,14 +54,23 @@ internal class MediaTracker(context: Context, private val listener: ComponentNam
     }
 
     fun stop() {
+        if (stopped) return
+        stopped = true
         runCatching { sessionManager.removeOnActiveSessionsChangedListener(sessionsListener) }
-        follow(emptyList())
+        controllers.forEach { controller -> controller.unregisterCallback(controllerCallback) }
+        controllers = emptyList()
+        // Invalidate in-flight reads and cancel them so a stale result cannot land after stop.
+        gate.next()
+        scope.cancel()
+        // Clear synchronously on the main thread; the replacement tracker publishes after this.
+        NotificationState.publishMedia(nowPlaying = null, onCommand = null)
     }
 
     private fun activeSessions(): List<MediaController> =
         runCatching { sessionManager.getActiveSessions(listener) }.getOrNull().orEmpty()
 
     private fun follow(active: List<MediaController>) {
+        if (stopped) return
         controllers.forEach { controller -> controller.unregisterCallback(controllerCallback) }
         controllers = active
         active.forEach { controller -> controller.registerCallback(controllerCallback, handler) }
@@ -67,6 +78,7 @@ internal class MediaTracker(context: Context, private val listener: ComponentNam
     }
 
     private fun publish() {
+        if (stopped) return
         val token = gate.next()
         val active = controllers
         scope.launch {
