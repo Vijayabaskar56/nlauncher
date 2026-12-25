@@ -23,7 +23,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -300,10 +299,12 @@ class WidgetHost(private val activity: Activity) {
     suspend fun reconcile(stored: List<PlacedWidget>, pendingIds: Set<Int>): ReconcileOutcome =
         reconcileMutex.withLock {
             // Read the stored list under the lock: a reconcile from before a rotation or a restore
-            // must not run against ids another pass already changed.
-            val current = systemCallOr<List<PlacedWidget>?>(fallback = null, onFailure = { error ->
-                Log.w(TAG, "Cannot read stored widgets", error)
-            }) { settingsRepository.settings.first().home.widgets } ?: stored
+            // must not run against ids another pass already changed. A failed read must not look
+            // empty, or every widget the host holds would be freed.
+            val current = settingsRepository.storedOrNull()?.home?.widgets
+                ?: return@withLock ReconcileOutcome(emptyMap(), emptySet()).also {
+                    WidgetLog.info("reconcile skipped: settings unreadable; kept ${stored.size}")
+                }
             val outcome = reconcileLocked(current, pendingIds)
             if (outcome.changesList) {
                 settingsRepository.update { settings ->

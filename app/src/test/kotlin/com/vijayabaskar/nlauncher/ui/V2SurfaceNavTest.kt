@@ -1,5 +1,15 @@
 package com.vijayabaskar.nlauncher.ui
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.InputModeManager
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.click
 import androidx.compose.foundation.clickable
@@ -66,6 +76,58 @@ class V2SurfaceNavTest {
         rule.mainClock.advanceTimeByFrame()
         return state to scope
     }
+
+    @Test
+    fun aKeyboardCannotReachHomeWhileSearchCoversIt() {
+        lateinit var focus: FocusManager
+        lateinit var inputMode: InputModeManager
+        lateinit var state: V2SearchNavState
+        lateinit var scope: CoroutineScope
+        rule.setContent {
+            focus = LocalFocusManager.current
+            inputMode = LocalInputModeManager.current
+            state = remember { V2SearchNavState() }
+            scope = rememberCoroutineScope()
+            V2SearchSurfaceStack(
+                state = state,
+                fromTop = false,
+                home = { Box(Modifier.size(100.dp).onFocusChanged { homeFocused = it.isFocused }.clickable {}) },
+                search = {
+                    Column {
+                        repeat(2) { row -> Box(Modifier.size(100.dp).testTag("row$row").clickable {}) }
+                    }
+                },
+            )
+        }
+        rule.runOnUiThread { inputMode.requestInputMode(InputMode.Keyboard) }
+        rule.runOnUiThread { focus.moveFocus(FocusDirection.Next) }
+        rule.waitForIdle()
+        assertTrue("alone, Home takes the focus", homeFocused)
+
+        rule.runOnUiThread {
+            focus.clearFocus()
+            scope.launch { state.open(animationsDisabled = true) }
+        }
+        rule.waitForIdle()
+        val visited = mutableSetOf<String>()
+        for (direction in listOf(FocusDirection.Next, FocusDirection.Previous, FocusDirection.Up, FocusDirection.Down)) {
+            repeat(4) {
+                rule.runOnUiThread { focus.moveFocus(direction) }
+                rule.waitForIdle()
+                assertFalse("$direction left Search for Home", homeFocused)
+                visited += rule.onNode(isFocused()).fetchSemanticsNode().config[SemanticsProperties.TestTag]
+            }
+        }
+        assertEquals("both rows are still reached", setOf("row0", "row1"), visited)
+
+        rule.runOnUiThread { scope.launch { state.close(animationsDisabled = true) } }
+        rule.waitForIdle()
+        rule.runOnUiThread { focus.moveFocus(FocusDirection.Next) }
+        rule.waitForIdle()
+        assertTrue("with Search gone, Home takes it again", homeFocused)
+    }
+
+    private var homeFocused = false
 
     private fun follow(scope: CoroutineScope, state: V2SearchNavState, progress: Float) {
         rule.runOnIdle {

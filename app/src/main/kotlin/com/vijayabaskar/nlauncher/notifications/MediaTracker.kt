@@ -11,8 +11,8 @@ import android.os.Looper
 import com.vijayabaskar.nlauncher.icons.orNullOnFailure
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -34,10 +34,10 @@ internal class MediaTracker(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val gate = PublishGate()
     private var controllers: List<MediaController> = emptyList()
+    private var stopped = false
 
     /** Null until the setting is read; nothing is published before, so an ignored player never flashes up. */
     private var ignored: Set<String>? = null
-    private var ignoredJob: Job? = null
 
     private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { active ->
         follow(active.orEmpty())
@@ -60,7 +60,7 @@ internal class MediaTracker(
         }
         if (registered.isFailure) return
         follow(activeSessions())
-        ignoredJob = scope.launch {
+        scope.launch {
             ignoredPlayers.collect { players ->
                 ignored = players
                 publish()
@@ -69,15 +69,23 @@ internal class MediaTracker(
     }
 
     fun stop() {
-        ignoredJob?.cancel()
+        if (stopped) return
+        stopped = true
         runCatching { sessionManager.removeOnActiveSessionsChangedListener(sessionsListener) }
-        follow(emptyList())
+        controllers.forEach { controller -> controller.unregisterCallback(controllerCallback) }
+        controllers = emptyList()
+        // Invalidate in-flight reads and cancel them so a stale result cannot land after stop.
+        gate.next()
+        scope.cancel()
+        // Clear synchronously on the main thread; the replacement tracker publishes after this.
+        NotificationState.publishMedia(nowPlaying = null, onCommand = null)
     }
 
     private fun activeSessions(): List<MediaController> =
         runCatching { sessionManager.getActiveSessions(listener) }.getOrNull().orEmpty()
 
     private fun follow(active: List<MediaController>) {
+        if (stopped) return
         controllers.forEach { controller -> controller.unregisterCallback(controllerCallback) }
         controllers = active
         NotificationState.addPlayers(active.map(MediaController::getPackageName))
@@ -86,6 +94,7 @@ internal class MediaTracker(
     }
 
     private fun publish() {
+        if (stopped) return
         val ignored = ignored ?: return
         val token = gate.next()
         val active = controllers

@@ -93,7 +93,7 @@ internal fun AppPickerSheet(
                     contentPadding = PaddingValues(start = V2Spacing.pageMargin, end = V2Spacing.pageMargin, bottom = V2Spacing.pageMargin),
                 ) {
                     if (shown.isNullOrEmpty()) {
-                        item(key = "message") {
+                        item(key = "message", contentType = "message") {
                             V2Message(
                                 text = when {
                                     groups == null -> stringResource(R.string.app_picker_loading)
@@ -105,9 +105,13 @@ internal fun AppPickerSheet(
                     }
                     shown?.forEach { group ->
                         if (group.title != null) {
-                            item(key = "title:${group.title}") { V2SectionLabelRow(title = group.title, tone = V2SectionTone.Page) }
+                            item(key = "title:${group.title}", contentType = "title") { V2SectionLabelRow(title = group.title, tone = V2SectionTone.Page) }
                         }
-                        itemsIndexed(group.choices, key = { _, choice -> choice.key }) { index, choice ->
+                        itemsIndexed(
+                            group.choices,
+                            key = { _, choice -> choice.key },
+                            contentType = { _, _ -> "choice" },
+                        ) { index, choice ->
                             V2SettingsGroupPart(isFirst = index == 0, isLast = index == group.choices.lastIndex) {
                                 V2ChoiceRow(
                                     title = choice.label,

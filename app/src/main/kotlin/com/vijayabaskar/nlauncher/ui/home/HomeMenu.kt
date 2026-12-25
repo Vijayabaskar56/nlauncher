@@ -1,6 +1,5 @@
 package com.vijayabaskar.nlauncher.ui.home
 
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -15,8 +14,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -39,6 +36,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2Scrim
 import com.vijayabaskar.nlauncher.ui.components.menuDimColor
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.v2PullToDismiss
+import com.vijayabaskar.nlauncher.ui.components.v2ModalFocus
 import kotlin.math.roundToInt
 
 /**
@@ -69,7 +67,6 @@ internal fun HomeMenu(
     val pop = motion ?: rememberPopMotion(initialOpen = false)
     val disabled = rememberAnimationsDisabled()
     val density = LocalDensity.current
-    val focusRequester = remember { FocusRequester() }
     var menuSize by remember { mutableStateOf(IntSize.Zero) }
     val pull = remember { V2PullDismissState() }
     val currentOnDismiss by rememberUpdatedState(onDismiss)
@@ -82,9 +79,6 @@ internal fun HomeMenu(
             if (disabled) pop.snapTo(0f) else pop.close()
             onHidden()
         }
-    }
-    LaunchedEffect(visible) {
-        if (visible) runCatching { focusRequester.requestFocus() }
     }
     BoxWithConstraints(
         modifier = modifier
@@ -123,8 +117,7 @@ internal fun HomeMenu(
                     transformOrigin = TransformOrigin(placement.pivotX, placement.pivotY)
                 }
                 .width((maxWidth - V2Spacing.overflowMenuMargin * 2).coerceAtMost(V2Spacing.menuPillMaxWidth))
-                .focusRequester(focusRequester)
-                .focusable()
+                .v2ModalFocus(open = visible)
                 .semantics {
                     paneTitle = title
                     isTraversalGroup = true

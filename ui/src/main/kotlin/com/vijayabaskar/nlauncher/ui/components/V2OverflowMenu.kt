@@ -3,6 +3,7 @@ package com.vijayabaskar.nlauncher.ui.components
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -26,7 +27,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -89,9 +89,10 @@ fun V2OverflowMenuOverlay(
     modifier: Modifier = Modifier,
 ) {
     if (anchor == null || actions.isEmpty()) return
-    var everOpened by remember { mutableStateOf(open) }
-    SideEffect { if (open) everOpened = true }
-    if (!open && !everOpened) return
+    val visibility = remember { MutableTransitionState(false) }
+    visibility.targetState = open
+    // Before the first open, and after the exit animation finishes, leave composition entirely.
+    if (!visibility.currentState && !visibility.targetState) return
     val density = LocalDensity.current
     val disabled = rememberAnimationsDisabled()
     val currentOnDismiss by rememberUpdatedState(onDismiss)
@@ -145,7 +146,7 @@ fun V2OverflowMenuOverlay(
         // Grow from the button's corner: the trailing edge, and the menu edge nearest the button.
         val transformOrigin = TransformOrigin(1f, if (opensAbove) 1f else 0f)
         AnimatedVisibility(
-            visible = open,
+            visibleState = visibility,
             // The card is as wide as its longest label, so it is placed once it is measured.
             modifier = Modifier.layout { measurable, constraints ->
                 val card = measurable.measure(constraints)
@@ -160,6 +161,7 @@ fun V2OverflowMenuOverlay(
             Column(
                 modifier = Modifier
                     .v2PopupMenuCard()
+                    .v2ModalFocus(open = open, onlyFromKeys = true)
                     .semantics { paneTitle = menuTitle },
             ) {
                 actions.forEach { action ->

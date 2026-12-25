@@ -9,7 +9,6 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,8 +38,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -242,7 +239,6 @@ fun V2BottomSheet(
     val currentDisabled by rememberUpdatedState(disabled)
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
-    val focusRequester = remember { FocusRequester() }
 
     DisposableEffect(state) {
         // Drop focus/IME before the panel moves so the keyboard does not resize it mid-exit.
@@ -273,10 +269,6 @@ fun V2BottomSheet(
     // Turning animations off part way through an exit must not bring the sheet back.
     LaunchedEffect(state, currentDisabled) {
         if (!state.exit.closing) state.animateIn(currentDisabled)
-    }
-
-    LaunchedEffect(focusRequester) {
-        runCatching { focusRequester.requestFocus() }
     }
 
     // Once it is leaving, Back and touches belong to the page behind it.
@@ -333,8 +325,7 @@ fun V2BottomSheet(
                         if (title != null) paneTitle = title
                         isTraversalGroup = true
                     }
-                    .focusRequester(focusRequester)
-                    .focusable()
+                    .v2ModalFocus()
                     .v2PullToDismiss(
                         state = state.pull,
                         onDismiss = { state.requestClose() },
@@ -431,7 +422,6 @@ fun V2Dialog(
     val scope = rememberCoroutineScope()
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     val currentDisabled by rememberUpdatedState(disabled)
-    val focusRequester = remember { FocusRequester() }
 
     DisposableEffect(state) {
         state.exit.attach(
@@ -452,10 +442,6 @@ fun V2Dialog(
     // In this order for the reason given in [V2BottomSheet].
     LaunchedEffect(state, currentDisabled) {
         if (!state.exit.closing) state.animateIn(currentDisabled)
-    }
-
-    LaunchedEffect(focusRequester) {
-        runCatching { focusRequester.requestFocus() }
     }
 
     // Once it is leaving, Back and touches belong to the page behind it.
@@ -507,8 +493,7 @@ fun V2Dialog(
                     if (title != null) paneTitle = title
                     isTraversalGroup = true
                 }
-                .focusRequester(focusRequester)
-                .focusable()
+                .v2ModalFocus()
                 .verticalScroll(rememberScrollState())
                 .padding(V2Spacing.dialogPadding),
             verticalArrangement = Arrangement.spacedBy(V2Spacing.dialogSpacing),

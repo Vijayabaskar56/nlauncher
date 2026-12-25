@@ -30,7 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -365,7 +365,7 @@ internal class V2RareFraction(private val initial: Boolean) {
     /** Whether [value] has crossed half way, for what can only flip (a slot's tint); safe in composition. */
     val isMostlyOn: Boolean get() = if (animation.value == null) initial else pastHalf.value
 
-    private val pastHalf by lazy(LazyThreadSafetyMode.NONE) { derivedStateOf { value >= 0.5f } }
+    private val pastHalf by lazy(LazyThreadSafetyMode.NONE) { computedStateOf { value >= 0.5f } }
 
     /** A plain field: only composition asks, and it has just been told the new state. */
     private var hasChanged = false

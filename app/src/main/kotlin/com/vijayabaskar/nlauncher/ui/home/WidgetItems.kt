@@ -535,6 +535,7 @@ internal fun WidgetResizeOverlay(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .then(if (visible) Modifier else Modifier.drawnOnly())
             .graphicsLayer { alpha = presence.value },
     ) {
         // A long press outside ends it too: it must not reach the page's Home menu gesture.

@@ -3,6 +3,9 @@ package com.vijayabaskar.nlauncher.pinning
 import com.vijayabaskar.nlauncher.homegrid.HomeGrid
 import com.vijayabaskar.nlauncher.homegrid.HomeResult
 import com.vijayabaskar.nlauncher.settings.HomeSettings
+import com.vijayabaskar.nlauncher.settings.HomeTile
+import com.vijayabaskar.nlauncher.settings.PlacedWidget
+import com.vijayabaskar.nlauncher.settings.TileKind
 
 /** What pinning a shortcut would do to Home, worked out before the app's request is accepted. */
 sealed interface ShortcutPinPlan {
@@ -28,3 +31,17 @@ fun planShortcutPin(home: HomeSettings?, tileId: String, preferredPage: Int): Sh
         HomeResult.NoRoom -> ShortcutPinPlan.NoRoom
     }
 }
+
+/**
+ * [home] with a shortcut whose request was accepted. Its app now believes it is on Home, so if Home
+ * filled up since the plan was made, the tile waits unplaced for a free cell instead of being lost.
+ */
+fun withAcceptedShortcut(home: HomeSettings, tileId: String, preferredPage: Int): HomeSettings =
+    when (val plan = planShortcutPin(home, tileId, preferredPage)) {
+        is ShortcutPinPlan.Place -> plan.home
+        ShortcutPinPlan.AlreadyThere -> home
+        ShortcutPinPlan.NoRoom -> {
+            val waiting = HomeTile(TileKind.App, preferredPage, PlacedWidget.UNPLACED, PlacedWidget.UNPLACED, appId = tileId)
+            home.copy(tiles = home.tiles.orEmpty() + waiting)
+        }
+    }

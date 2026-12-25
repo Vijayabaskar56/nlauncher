@@ -354,8 +354,8 @@ class NotesActivityTest {
                 setSelection(middle, middle)
                 repeat(50) { commitText("x", 1) }
             }
-            // A generous limit: it only catches work that grows with every letter.
-            assertTrue(System.nanoTime() - started < 5_000_000_000)
+            // A generous limit: it only catches work that grows with every letter. GitHub's runner needs over 5 seconds.
+            assertTrue(System.nanoTime() - started < 20_000_000_000)
             assertEquals(long.length + 50, text().length)
             assertEquals(readBack(), shown())
         }

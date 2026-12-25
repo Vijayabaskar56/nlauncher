@@ -1,16 +1,22 @@
 package com.vijayabaskar.nlauncher.ui
 
 import android.graphics.Bitmap
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.vijayabaskar.nlauncher.icons.LiveIconExpiry
+import kotlinx.coroutines.awaitCancellation
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -70,6 +76,27 @@ class LiveIconRefreshTest {
         rule.runOnUiThread { owner.registry.currentState = Lifecycle.State.RESUMED }
         rule.mainClock.advanceTimeBy(MINUTE_MS + FRAME_MS)
         assertEquals(2, loads)
+    }
+
+    @Test
+    fun aStyleChangeKeepsTheIconUntilTheNewOneLoads() {
+        val inMemory = icon()
+        var style by mutableStateOf("plain")
+        rule.setContent {
+            AsyncIcon(
+                key = style,
+                size = 24.dp,
+                load = { awaitCancellation() },
+                cached = { if (style == "plain") inMemory else null },
+                placeholder = { Text("blank") },
+            )
+        }
+        rule.onNodeWithText("blank").assertDoesNotExist()
+
+        style = "themed"
+        rule.waitForIdle()
+
+        rule.onNodeWithText("blank").assertDoesNotExist()
     }
 
     private companion object {

@@ -6,6 +6,7 @@ import android.content.Intent
 import com.vijayabaskar.nlauncher.search.RequiredAccess
 import com.vijayabaskar.nlauncher.settings.DataStoreSettingsRepository
 import com.vijayabaskar.nlauncher.settings.LauncherSettings
+import com.vijayabaskar.nlauncher.settings.SettingsRepository
 import com.vijayabaskar.nlauncher.settings.TemperatureUnitChoice
 import com.vijayabaskar.nlauncher.settings.WeatherLocationMode
 import com.vijayabaskar.nlauncher.settings.WeatherPlace
@@ -24,6 +25,7 @@ import com.vijayabaskar.nlauncher.weather.yrForecastUrl
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -42,16 +44,15 @@ internal data class WeatherSnapshot(val inputs: WeatherInputs, val units: Temper
  * one location lookup and the shared online client. Nothing is sent until a widget asks
  * ([keepFresh]), and never while weather or online results are off.
  */
-internal class WeatherService private constructor(context: Context) {
-    private val appContext = context.applicationContext
-    private val online = OnlineServices.get(appContext)
-    private val settingsRepository = DataStoreSettingsRepository.getInstance(appContext)
-    private val permissions = Permissions.getInstance(appContext)
-    private val locator = DeviceLocator(appContext)
-    private val forecasts = MetForecastSource(online.http, WeatherStore(File(appContext.noBackupFilesDir, FORECAST_FILE)))
+internal class WeatherService(
+    private val settingsRepository: SettingsRepository,
+    private val granted: StateFlow<Set<RequiredAccess>>,
+    private val refreshGranted: () -> Unit,
+    private val currentCell: suspend () -> WeatherCell?,
+    private val forecasts: MetForecastSource,
+    val places: PlaceSearchSource,
+) {
     private val refreshLock = Mutex()
-
-    val places = PlaceSearchSource(online.http)
 
     private data class Progress(
         val deviceCell: WeatherCell? = null,
@@ -64,7 +65,7 @@ internal class WeatherService private constructor(context: Context) {
 
     private val progress = MutableStateFlow(Progress())
 
-    val snapshot: Flow<WeatherSnapshot> = combine(settingsRepository.settings, permissions.granted, progress) { settings, granted, current ->
+    val snapshot: Flow<WeatherSnapshot> = combine(settingsRepository.settings, granted, progress) { settings, granted, current ->
         val weather = settings.home.weather
         WeatherSnapshot(
             inputs = WeatherInputs(
@@ -88,8 +89,8 @@ internal class WeatherService private constructor(context: Context) {
      * until the stored forecast's time is up.
      */
     suspend fun keepFresh() {
-        permissions.refresh()
-        val triggers = combine(settingsRepository.settings, permissions.granted) { settings, granted ->
+        refreshGranted()
+        val triggers = combine(settingsRepository.settings, granted) { settings, granted ->
             val weather = settings.home.weather
             listOf(settings.weatherReady(), weather.locationMode, weather.place, RequiredAccess.Location in granted)
         }.distinctUntilChanged()
@@ -112,7 +113,7 @@ internal class WeatherService private constructor(context: Context) {
         val weather = settings.home.weather
         val cell = when (weather.locationMode) {
             WeatherLocationMode.Manual -> weather.place?.let(WeatherCell::of)
-            WeatherLocationMode.Device -> if (RequiredAccess.Location in permissions.granted.value) locate() else null
+            WeatherLocationMode.Device -> if (RequiredAccess.Location in granted.value) locate() else null
         } ?: return@withLock
         progress.update { current -> current.copy(fetching = true) }
         val outcome = try {
@@ -138,7 +139,7 @@ internal class WeatherService private constructor(context: Context) {
     private suspend fun locate(): WeatherCell? {
         progress.update { current -> current.copy(locating = true) }
         val found = try {
-            locator.currentCell()
+            currentCell()
         } finally {
             progress.update { current -> current.copy(locating = false) }
         }
@@ -155,7 +156,20 @@ internal class WeatherService private constructor(context: Context) {
         private var instance: WeatherService? = null
 
         fun get(context: Context): WeatherService = instance ?: synchronized(this) {
-            instance ?: WeatherService(context.applicationContext).also { built -> instance = built }
+            instance ?: create(context.applicationContext).also { built -> instance = built }
+        }
+
+        private fun create(appContext: Context): WeatherService {
+            val http = OnlineServices.get(appContext).http
+            val permissions = Permissions.getInstance(appContext)
+            return WeatherService(
+                settingsRepository = DataStoreSettingsRepository.getInstance(appContext),
+                granted = permissions.granted,
+                refreshGranted = permissions::refresh,
+                currentCell = DeviceLocator(appContext)::currentCell,
+                forecasts = MetForecastSource(http, WeatherStore(File(appContext.noBackupFilesDir, FORECAST_FILE))),
+                places = PlaceSearchSource(http),
+            )
         }
     }
 }

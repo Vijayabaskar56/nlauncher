@@ -53,8 +53,9 @@ class SurfaceMotionWiringTest {
 
     private fun settingsTop() = settingsPill().getUnclippedBoundsInRoot().top.value
 
+    /** In the unmerged tree, which still holds what a screen reader is kept from under Settings. */
     private fun homeSearchButton() =
-        compose.onAllNodesWithContentDescription("Open search").fetchSemanticsNodes().first().boundsInRoot
+        compose.onAllNodesWithContentDescription("Open search", useUnmergedTree = true).fetchSemanticsNodes().first().boundsInRoot
 
     private fun openSearchAndHoldTheClock() {
         waitForHome()

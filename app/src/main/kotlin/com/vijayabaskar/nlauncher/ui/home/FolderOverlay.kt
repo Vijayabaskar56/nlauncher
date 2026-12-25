@@ -73,6 +73,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2PullDismissState
 import com.vijayabaskar.nlauncher.ui.components.v2PullToDismiss
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
+import com.vijayabaskar.nlauncher.ui.components.v2ModalFocus
 
 private const val FOLDER_COLUMNS = 4
 
@@ -187,6 +188,7 @@ internal fun FolderCard(
             V2GlassCard(
                 modifier = Modifier
                     .testTag("folder_card")
+                    .v2ModalFocus(open = open, onlyFromKeys = true)
                     .graphicsLayer { translationY = pull.offsetPx }
                     .width(cardWidth)
                     .heightIn(max = cardMaxHeight),

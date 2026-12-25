@@ -350,7 +350,10 @@ fun LauncherScreen(
     }
     val dialStops = remember(browse) { dialStops(browse) }
     val dialLetters = remember(dialStops) { dialStops.map(DialStop::letter) }
-    val dialDescriptions = dialLetters.associateWith { letter -> stringResource(R.string.launcher_alphabet_rail_description, letter.toString()) }
+    val resources = LocalResources.current
+    val dialDescriptions = remember(dialLetters, resources) {
+        dialLetters.associateWith { letter -> resources.getString(R.string.launcher_alphabet_rail_description, letter.toString()) }
+    }
     val browseState = rememberLazyListState()
     val dialState = rememberV2EdgeDialState()
     // One lambda for the screen's life: a new one would recompose every row that reads the local.
@@ -362,7 +365,10 @@ fun LauncherScreen(
     var keyboardRestores by remember { mutableIntStateOf(0) }
     var fieldFocused by remember { mutableStateOf(false) }
     val openFilterSheet = {
-        keyboardBeforeSheet = fieldFocused || imeBottom > 0.dp
+        // Ask the window whether the IME is actually showing: a focused field with a hardware
+        // keyboard or a dismissed soft keyboard must not raise it again when the sheet closes.
+        val window = view.rootView
+        keyboardBeforeSheet = ViewCompat.getRootWindowInsets(window)?.isVisible(WindowInsetsCompat.Type.ime()) == true
         filterSheetOpen = true
     }
 

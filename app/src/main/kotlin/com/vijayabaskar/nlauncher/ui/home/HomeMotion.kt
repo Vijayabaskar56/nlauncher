@@ -68,7 +68,7 @@ internal fun EditChromeVisibility(
             fadeIn(V2Motion.enter()) + scaleIn(V2Motion.enter(), initialScale = V2Motion.startScale)
         },
         exit = if (animationsDisabled) ExitTransition.None else fadeOut(V2Motion.fast()),
-        modifier = modifier,
+        modifier = modifier.then(if (visible) Modifier else Modifier.drawnOnly()),
     ) {
         content()
     }

@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -28,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.commands.SearchEngine
 import com.vijayabaskar.nlauncher.commands.defaultSearchEngines
@@ -265,9 +265,9 @@ internal fun SearchSettingsContent(
 ) {
     val context = LocalContext.current
     val permissions = remember(context) { Permissions.getInstance(context) }
-    val granted by permissions.granted.collectAsState()
+    val granted by permissions.granted.collectAsStateWithLifecycle()
     val requestAccess = rememberAccessRequester()
-    val siblings by remember(context) { SiblingApps.getInstance(context) }.installed.collectAsState()
+    val siblings by remember(context) { SiblingApps.getInstance(context) }.installed.collectAsStateWithLifecycle()
     val offered = (providerRegistry.map { registration -> registration.id } + commandSourceIds)
         .filter { id -> id != SearchProviderId.Notes || siblings.hasNotes }
     val providers = offered.map { id ->

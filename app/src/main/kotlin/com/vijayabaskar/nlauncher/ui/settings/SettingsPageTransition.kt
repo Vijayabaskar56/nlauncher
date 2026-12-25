@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
+import com.vijayabaskar.nlauncher.ui.components.v2ModalFocus
 import com.vijayabaskar.nlauncher.ui.touchedBeneath
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -204,5 +205,11 @@ private class LastState<S>(var state: S)
 internal fun SettingsOverlayPage(visible: Boolean, onBack: () -> Unit, content: @Composable () -> Unit) {
     val motion = remember { PageMotion(shown = visible) }
     SettingsPageBackHandler(enabled = visible, leaving = motion, beneath = null, onBack = onBack)
-    SettingsPageSlot(motion = motion, visible = visible, forward = visible, content = content)
+    SettingsPageSlot(
+        motion = motion,
+        visible = visible,
+        forward = visible,
+        modifier = Modifier.v2ModalFocus(open = visible, onlyFromKeys = true),
+        content = content,
+    )
 }

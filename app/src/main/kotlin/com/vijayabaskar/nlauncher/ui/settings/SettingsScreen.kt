@@ -151,9 +151,9 @@ fun SettingsScreen(
     SystemBarsEffect()
     val rootPage = rememberSaveable { mutableStateOf(rootPageFor(initialSection)) }
     var selectedPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
-    val initialAnchor = remember { initialSection?.takeIf { it in setOf(LauncherSettingsSection.Panel, LauncherSettingsSection.Text, LauncherSettingsSection.Icons) } }
-    val scrollToHiddenApps = remember { initialSection == LauncherSettingsSection.Apps }
-    val initialHomeScroll = remember { initialSection == LauncherSettingsSection.Home }
+    val initialAnchor = remember(initialSection) { initialSection?.takeIf { it in setOf(LauncherSettingsSection.Panel, LauncherSettingsSection.Text, LauncherSettingsSection.Icons) } }
+    val scrollToHiddenApps = remember(initialSection) { initialSection == LauncherSettingsSection.Apps }
+    val initialHomeScroll = remember(initialSection) { initialSection == LauncherSettingsSection.Home }
     var editorPaletteId by rememberSaveable { mutableStateOf<String?>(null) }
     var editorRoleName by rememberSaveable { mutableStateOf<String?>(null) }
     var isHiddenAppsOpen by rememberSaveable { mutableStateOf(false) }
