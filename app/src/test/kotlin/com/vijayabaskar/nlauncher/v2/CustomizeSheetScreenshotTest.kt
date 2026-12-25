@@ -1,6 +1,7 @@
 package com.vijayabaskar.nlauncher.v2
 
 import android.content.ComponentName
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -12,7 +13,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.test.core.app.ApplicationProvider
+import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.icons.IconPack
 import com.vijayabaskar.nlauncher.settings.AppOverride
@@ -53,7 +58,17 @@ class CustomizeSheetScreenshotTest {
     fun customiseLoadingDark() = capture("item-customise-loading-dark", ThemeMode.Dark, isLoading = true)
 
     private fun capture(screen: String, mode: ThemeMode, isLoading: Boolean) =
-        V2Screenshot.capture(rule = composeRule, screen = screen) { CustomizeSheetFixture(mode, isLoading) }
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = screen,
+            interact = { if (!isLoading) waitForIcons() },
+        ) { CustomizeSheetFixture(mode, isLoading) }
+
+    /** The picker filters its icons on a background thread, which `waitForIdle` does not wait for. */
+    private fun ComposeContentTestRule.waitForIcons() {
+        val loading = ApplicationProvider.getApplicationContext<Context>().getString(R.string.customize_loading_icons)
+        waitUntil(timeoutMillis = 30_000) { onAllNodesWithText(loading).fetchSemanticsNodes().isEmpty() }
+    }
 }
 
 private const val PACK = "com.example.pack"

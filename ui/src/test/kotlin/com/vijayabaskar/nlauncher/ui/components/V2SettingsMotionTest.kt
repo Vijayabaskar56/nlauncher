@@ -167,7 +167,7 @@ class V2SettingsMotionTest {
         val afterSelect = compositions
         repeat(12) { rule.mainClock.advanceTimeByFrame() }
         assertEquals("sliding pill must not recompose per frame", afterSelect, compositions)
-        assertTrue("selection itself recomposes once", afterSelect >= baseline)
+        assertEquals("selection itself recomposes once", baseline + 1, afterSelect)
     }
 
     @Test

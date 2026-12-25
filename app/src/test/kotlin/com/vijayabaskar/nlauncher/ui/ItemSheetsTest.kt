@@ -370,7 +370,10 @@ class ItemSheetsTest {
         rule.mainClock.advanceTimeByFrame()
         rule.mainClock.advanceTimeByFrame()
         val turned = leftOfRemove("second")
-        assertTrue("no jump back, was $turned after $midway", turned < midway + slid / 2)
+        assertTrue(
+            "no jump back, was $turned after $midway",
+            kotlin.math.abs((turned - midway).value) < slid.value / 2,
+        )
         rule.mainClock.advanceTimeBy(1_500)
         assertEquals(secondPlace.value, leftOfRemove("second").value, 1f)
         assertEquals(firstPlace.value, leftOfRemove("first").value, 1f)
