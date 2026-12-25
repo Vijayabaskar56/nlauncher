@@ -353,7 +353,10 @@ fun LauncherScreen(
     }
     val dialStops = remember(browse) { dialStops(browse) }
     val dialLetters = remember(dialStops) { dialStops.map(DialStop::letter) }
-    val dialDescriptions = dialLetters.associateWith { letter -> stringResource(R.string.launcher_alphabet_rail_description, letter.toString()) }
+    val resources = LocalResources.current
+    val dialDescriptions = remember(dialLetters, resources) {
+        dialLetters.associateWith { letter -> resources.getString(R.string.launcher_alphabet_rail_description, letter.toString()) }
+    }
     val browseState = rememberLazyListState()
     val dialState = rememberV2EdgeDialState()
     // One lambda for the screen's life: a new one would recompose every row that reads the local.

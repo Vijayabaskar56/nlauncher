@@ -1098,9 +1098,11 @@ fun HomeScreen(
             val metrics = metricsAndDock.first
             val dockHeightDp = metricsAndDock.second
             val showLabels = home.layout.showLabels
-            val dockTiles = home.tiles.orEmpty()
-                .filter { tile -> tile.page == HomeTile.DOCK_PAGE && tile.x in 0 until columns }
-                .sortedBy { tile -> tile.x }
+            val dockTiles = remember(home.tiles, columns) {
+                home.tiles.orEmpty()
+                    .filter { tile -> tile.page == HomeTile.DOCK_PAGE && tile.x in 0 until columns }
+                    .sortedBy { tile -> tile.x }
+            }
 
             val currentHome by rememberUpdatedState(home)
             val currentMetrics by rememberUpdatedState(metrics)

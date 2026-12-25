@@ -287,6 +287,8 @@ private fun AgendaContent(
 private fun DateHeader(today: LocalDate, locale: Locale, tap: Modifier) {
     val colors = LauncherTheme.colors
     val dayOfMonth = today.dayOfMonth.toString()
+    val weekdayFormat = remember(locale) { DateTimeFormatter.ofPattern("EEEE", locale) }
+    val monthFormat = remember(locale) { DateTimeFormatter.ofPattern("MMMM", locale) }
     Row(
         modifier = Modifier
             .height(DateHeaderHeight)
@@ -302,14 +304,14 @@ private fun DateHeader(today: LocalDate, locale: Locale, tap: Modifier) {
         Spacer(Modifier.width(WidgetGap))
         Column {
             Text(
-                text = DateTimeFormatter.ofPattern("EEEE", locale).format(today).uppercase(locale),
+                text = weekdayFormat.format(today).uppercase(locale),
                 style = LauncherTheme.typography.section,
                 color = colors.text,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = DateTimeFormatter.ofPattern("MMMM", locale).format(today).uppercase(locale),
+                text = monthFormat.format(today).uppercase(locale),
                 style = LauncherTheme.typography.section,
                 color = colors.text2,
                 maxLines = 1,
@@ -373,10 +375,13 @@ private fun timeText(event: CalendarEvent, format: AgendaFormat): String = if (e
 }
 
 @Composable
-private fun dayLabel(date: LocalDate, today: LocalDate, locale: Locale): String = when (date) {
-    today -> stringResource(R.string.relative_day_today)
-    today.plusDays(1) -> stringResource(R.string.relative_day_tomorrow)
-    else -> DateTimeFormatter.ofPattern("EEE d MMM", locale).format(date)
+private fun dayLabel(date: LocalDate, today: LocalDate, locale: Locale): String {
+    val format = remember(locale) { DateTimeFormatter.ofPattern("EEE d MMM", locale) }
+    return when (date) {
+        today -> stringResource(R.string.relative_day_today)
+        today.plusDays(1) -> stringResource(R.string.relative_day_tomorrow)
+        else -> format.format(date)
+    }
 }
 
 @Composable

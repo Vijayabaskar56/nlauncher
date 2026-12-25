@@ -21,7 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -306,10 +306,10 @@ internal fun HomeTileCell(
     // Until its copy has landed the drag overlay draws this tile; the cell keeps only a dotted
     // outline while the finger is down, so there is never a second copy at the origin. Derived, so
     // a lift recomposes the lifted tile and not every tile on Home.
-    val held by remember(dragState, view.key) { derivedStateOf { dragState?.replica?.key == view.key } }
+    val held by remember(dragState, view.key) { computedStateOf { dragState?.replica?.key == view.key } }
     // This tile would take the held app in: a folder's plate grows behind it.
     val taking by remember(dragState, view.key) {
-        derivedStateOf { (dragState?.outcome as? DropOutcome.Accepted)?.joins == view.key }
+        computedStateOf { (dragState?.outcome as? DropOutcome.Accepted)?.joins == view.key }
     }
     val folderIntent = animateFloatAsState(
         targetValue = if (taking) 1f else 0f,

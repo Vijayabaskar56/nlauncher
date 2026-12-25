@@ -172,12 +172,12 @@ internal fun <T> HiddenAppsList(
     val openedEmpty = remember { items.isEmpty() }
     LazyColumn(state = listState, modifier = modifier.fillMaxWidth().settingsFadingEdges(listState)) {
         if (bigTitle != null) {
-            item(key = "title") {
+            item(key = "title", contentType = "title") {
                 Box(modifier = Modifier.padding(horizontal = V2Spacing.pageMargin)) { bigTitle() }
             }
         }
         if (items.isEmpty()) {
-            item(key = "empty") {
+            item(key = "empty", contentType = "empty") {
                 val visible = remember { MutableTransitionState(openedEmpty).apply { targetState = true } }
                 AnimatedVisibility(
                     visibleState = visible,
@@ -193,7 +193,11 @@ internal fun <T> HiddenAppsList(
                 }
             }
         } else {
-            itemsIndexed(items, key = { _, item -> key(item) }) { index, item ->
+            itemsIndexed(
+                items,
+                key = { _, item -> key(item) },
+                contentType = { _, item -> group?.invoke(item) ?: "row" },
+            ) { index, item ->
                 val run = group?.invoke(item)
                 val startsRun = index == 0 || run != group?.invoke(items[index - 1])
                 val endsRun = index == items.lastIndex || run != group?.invoke(items[index + 1])
@@ -223,7 +227,7 @@ internal fun <T> HiddenAppsList(
                 }
             }
         }
-        item { Spacer(modifier = Modifier.height(V2Spacing.pageTailSection)) }
+        item(key = "tail", contentType = "tail") { Spacer(modifier = Modifier.height(V2Spacing.pageTailSection)) }
     }
 }
 
