@@ -365,7 +365,10 @@ fun LauncherScreen(
     var keyboardRestores by remember { mutableIntStateOf(0) }
     var fieldFocused by remember { mutableStateOf(false) }
     val openFilterSheet = {
-        keyboardBeforeSheet = fieldFocused || imeBottom > 0.dp
+        // Ask the window whether the IME is actually showing: a focused field with a hardware
+        // keyboard or a dismissed soft keyboard must not raise it again when the sheet closes.
+        val window = view.rootView
+        keyboardBeforeSheet = ViewCompat.getRootWindowInsets(window)?.isVisible(WindowInsetsCompat.Type.ime()) == true
         filterSheetOpen = true
     }
 

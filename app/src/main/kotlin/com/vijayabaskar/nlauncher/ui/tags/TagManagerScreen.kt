@@ -690,7 +690,6 @@ private fun TagNameDialog(
         if (problem == null) closeThen { onConfirm(trimmed) } else triedSave = true
     }
     val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focusRequester.requestFocus() }
     SettingsDialog(
         onDismissRequest = onDismiss,
         title = title,
@@ -699,6 +698,9 @@ private fun TagNameDialog(
         },
         dismissButton = { CancelButton() },
     ) {
+        // Owned inside the dialog content: the dialog lives in its own window, so an effect in the
+        // parent page can run before the field attaches and fail with an uninitialized requester.
+        LaunchedEffect(Unit) { focusRequester.requestFocus() }
         V2TextField(
             value = name,
             onValueChange = { typed ->

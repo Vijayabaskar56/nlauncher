@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -237,8 +238,9 @@ class LauncherActivity : ComponentActivity() {
                             canType = { viewModel.surface == Surface.Search && !viewModel.isSettingsOpen },
                         )
                     }
-                    remember(searchNav, scope) {
+                    DisposableEffect(searchNav, scope) {
                         cutToHome = { scope.launch(start = CoroutineStart.UNDISPATCHED) { searchNav.cutToHome() } }
+                        onDispose { cutToHome = null }
                     }
                     val settingsPresence = remember {
                         Animatable(if (viewModel.isSettingsOpen) 1f else 0f)
