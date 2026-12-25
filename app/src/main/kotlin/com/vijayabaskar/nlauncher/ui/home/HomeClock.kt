@@ -7,7 +7,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -16,6 +15,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.core.os.ConfigurationCompat
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.vijayabaskar.nlauncher.settings.ClockFace
 import com.vijayabaskar.nlauncher.ui.home.clock.ClockModel
 import com.vijayabaskar.nlauncher.ui.home.clock.HomeClockFace
@@ -136,26 +136,28 @@ internal fun rememberClockTime(
     context: Context,
     readTime: () -> ZonedDateTime = { ZonedDateTime.now() },
 ): ZonedDateTime {
+    val actions = remember { listOf(Intent.ACTION_TIME_TICK, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED) }
+    return rememberBroadcastValue(context, actions, readTime)
+}
+
+/** What [read] gives, read again on each of [actions] and on return to the launcher; nothing is heard while it is hidden. */
+@Composable
+private fun <T> rememberBroadcastValue(context: Context, actions: List<String>, read: () -> T): T {
     // A plain state, not a delegated var: HotSwan's interpreter drops the accessor a delegated var
     // needs when the receiver below writes it, and the debug build crashed on every minute tick.
-    val now = remember { mutableStateOf(readTime()) }
-    DisposableEffect(context) {
+    val shown = remember { mutableStateOf(read()) }
+    LifecycleStartEffect(context, actions) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
-                now.value = readTime()
+                shown.value = read()
             }
         }
-        val filter = IntentFilter().apply {
-            addAction(Intent.ACTION_TIME_TICK)
-            addAction(Intent.ACTION_TIME_CHANGED)
-            addAction(Intent.ACTION_TIMEZONE_CHANGED)
-        }
-        context.registerReceiver(receiver, filter)
-        // The minute may have turned between the first read and the registration.
-        now.value = readTime()
-        onDispose { context.unregisterReceiver(receiver) }
+        context.registerReceiver(receiver, IntentFilter().apply { actions.forEach(::addAction) })
+        // It may have changed between the last read and the registration.
+        shown.value = read()
+        onStopOrDispose { context.unregisterReceiver(receiver) }
     }
-    return now.value
+    return shown.value
 }
 
 /**
@@ -164,18 +166,8 @@ internal fun rememberClockTime(
  */
 @Composable
 private fun nextAlarm(context: Context): ZonedDateTime? {
-    val alarm = remember { mutableStateOf(readNextAlarm(context)) }
-    DisposableEffect(context) {
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                alarm.value = readNextAlarm(context)
-            }
-        }
-        context.registerReceiver(receiver, IntentFilter(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED))
-        alarm.value = readNextAlarm(context)
-        onDispose { context.unregisterReceiver(receiver) }
-    }
-    return alarm.value
+    val actions = remember { listOf(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED) }
+    return rememberBroadcastValue(context, actions) { readNextAlarm(context) }
 }
 
 private fun readNextAlarm(context: Context): ZonedDateTime? {
