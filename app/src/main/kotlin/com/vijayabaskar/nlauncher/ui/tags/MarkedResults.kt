@@ -70,7 +70,8 @@ class MarkedResults(
         ResultKind.App -> appsById[key.value]?.let(::AppResult)
         ResultKind.Shortcut -> shortcutsById[key.value]?.let { shortcut -> ShortcutResult(shortcut, ownerOf(shortcut)) }
         ResultKind.Setting -> settingsById[key.value]?.let(::SettingResult)
-        else -> live[serializedKey] ?: saved[serializedKey]?.let { snapshot -> rowFromKey(key, snapshot.title) }
+        ResultKind.Contact, ResultKind.Event, ResultKind.File, ResultKind.Article,
+        ResultKind.Website, ResultKind.QuickAction -> live[serializedKey] ?: saved[serializedKey]?.let { snapshot -> rowFromKey(key, snapshot.title) }
     }
 
     private fun ownerOf(shortcut: AppShortcut): InstalledApp? {

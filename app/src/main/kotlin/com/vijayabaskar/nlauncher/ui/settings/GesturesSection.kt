@@ -73,7 +73,8 @@ class GestureAppChoices(
         return when (key.kind) {
             ResultKind.App -> apps.firstOrNull { app -> app.id == key.value }?.label
             ResultKind.Shortcut -> shortcuts.firstOrNull { shortcut -> shortcut.id == key.value }?.label
-            else -> null
+            ResultKind.Setting, ResultKind.Contact, ResultKind.Event, ResultKind.File,
+            ResultKind.Article, ResultKind.Website, ResultKind.QuickAction -> null
         }
     }
 

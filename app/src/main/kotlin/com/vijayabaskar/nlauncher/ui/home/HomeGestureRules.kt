@@ -511,7 +511,10 @@ internal val GestureAction.needsAccessService: Boolean
 internal fun HomeSettings.gestureDoesSomething(gesture: HomeGesture): Boolean = when (actionFor(gesture)) {
     GestureAction.None, GestureAction.WidgetPanel -> false
     GestureAction.LaunchResult -> gestureTargets[gesture] != null
-    else -> true
+    GestureAction.Notifications, GestureAction.QuickSettings, GestureAction.LauncherSettings,
+    GestureAction.LockScreen, GestureAction.OpenSearch, GestureAction.HomeMenu,
+    GestureAction.PowerMenu, GestureAction.Recents, GestureAction.OpenSearchKeyboardHidden,
+    GestureAction.TagManager, GestureAction.WidgetPicker -> true
 }
 
 /**

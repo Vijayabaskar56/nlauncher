@@ -3,6 +3,7 @@ package com.vijayabaskar.nlauncher
 import com.vijayabaskar.nlauncher.calendar.CalendarSource
 import com.vijayabaskar.nlauncher.localsearch.ContextPermissionChecker
 import com.vijayabaskar.nlauncher.ui.SheetAnswer
+import com.vijayabaskar.nlauncher.ui.isHiddenBy
 import com.vijayabaskar.nlauncher.ui.home.builtin.BuiltinWidgetEnvironment
 import com.vijayabaskar.nlauncher.ui.home.builtin.CalendarAgendaSource
 import com.vijayabaskar.nlauncher.ui.home.builtin.FavoritesSource
@@ -725,9 +726,7 @@ private fun rememberBuiltinWidgets(viewModel: LauncherViewModel, settings: Launc
                     val lookup by viewModel.markedResults.collectAsStateWithLifecycle()
                     val marks = currentSettings
                     remember(lookup, marks.favoriteResults, marks.hiddenApps, marks.hiddenResults) {
-                        lookup.resolveAll(marks.favoriteResults).filterNot { row ->
-                            if (row is AppResult) row.app.id in marks.hiddenApps else row.resultKey?.serialized in marks.hiddenResults
-                        }
+                        lookup.resolveAll(marks.favoriteResults).filterNot { row -> row.isHiddenBy(marks.hiddenApps, marks.hiddenResults) }
                     }
                 },
                 icons = RowIcons(
