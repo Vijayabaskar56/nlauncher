@@ -793,55 +793,72 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
      * derived from the current settings on every emission, so palette changes never warm under
      * an old style; the sizes fall back to stored settings and densities computed here.
      */
+    /** What the warm-up derives off the main thread before scheduling the icon loads. */
+    private class IconWarmPlan(
+        val iconStyle: IconStyle,
+        val gridSizePx: Int,
+        val rowSizePx: Int,
+        val key: IconWarmKey,
+        val gridApps: List<InstalledApp>,
+        val visibleApps: List<InstalledApp>,
+    )
+
     fun warmSearch(rowIconSizePx: Int, gridIconSizePx: Int) {
         if (warmStarted) return
         warmStarted = true
         val context = getApplication<Application>()
+        val density = context.resources.displayMetrics.density
         viewModelScope.launch {
             iconSource.trimDiskCache()
             combine(
                 settings.filterNotNull(),
                 installedApps.filterNotNull(),
                 appearanceIsDark,
-            ) { currentSettings, installed, isDark -> Triple(currentSettings, installed, isDark) }
+            ) { currentSettings, installed, isDark ->
                 // Relabelling and sorting every app runs off the main thread; settings change on
                 // every drag and Home edit, so this must not parse or sort on the UI thread.
+                val theme = currentSettings.theme
+                val palette = resolvePalette(
+                    context = context,
+                    paletteId = theme.paletteIdFor(isDark = isDark),
+                    customPalettes = theme.customPalettes,
+                    isDark = isDark,
+                )
+                val colors = resolveTokens(palette, theme, isDark = isDark, surface = V2Surface.Launcher).colors
+                val iconStyle = IconStyle(
+                    settings = currentSettings.icons,
+                    themedBackgroundArgb = colors.backgroundSecondary.toArgb(),
+                    themedForegroundArgb = colors.text.toArgb(),
+                )
+                val gridSizePx = (gridIconSizeDp(currentSettings.home) * density).roundToInt()
+                    .takeIf { size -> size > 0 } ?: gridIconSizePx
+                val rowSizePx = (metricsFor(currentSettings.theme.density).rowIconSize.value * density).roundToInt()
+                    .takeIf { size -> size > 0 } ?: rowIconSizePx
+                val apps = installed.withOverriddenLabels(currentSettings.appOverrides)
+                val key = IconWarmKey(
+                    style = iconStyle,
+                    rowSizePx = rowSizePx,
+                    gridSizePx = gridSizePx,
+                    appIds = installed.mapTo(HashSet()) { app -> app.id },
+                )
+                val appsById = apps.associateBy { app -> app.id }
+                IconWarmPlan(
+                    iconStyle = iconStyle,
+                    gridSizePx = gridSizePx,
+                    rowSizePx = rowSizePx,
+                    key = key,
+                    gridApps = homeWarmOrder(currentSettings.home, homePage).mapNotNull(appsById::get),
+                    visibleApps = apps.filterNot { app -> app.id in currentSettings.hiddenApps },
+                )
+            }
                 .flowOn(Dispatchers.Default)
-                .collect { (currentSettings, installed, isDark) ->
-                    val theme = currentSettings.theme
-                    val palette = resolvePalette(
-                        context = context,
-                        paletteId = theme.paletteIdFor(isDark = isDark),
-                        customPalettes = theme.customPalettes,
-                        isDark = isDark,
-                    )
-                    val colors = resolveTokens(palette, theme, isDark = isDark, surface = V2Surface.Launcher).colors
-                    val iconStyle = IconStyle(
-                        settings = currentSettings.icons,
-                        themedBackgroundArgb = colors.backgroundSecondary.toArgb(),
-                        themedForegroundArgb = colors.text.toArgb(),
-                    )
-                    val density = getApplication<Application>().resources.displayMetrics.density
-                    val gridSizePx = (gridIconSizeDp(currentSettings.home) * density).roundToInt()
-                        .takeIf { size -> size > 0 } ?: gridIconSizePx
-                    val rowSizePx = (metricsFor(currentSettings.theme.density).rowIconSize.value * density).roundToInt()
-                        .takeIf { size -> size > 0 } ?: rowIconSizePx
-                    val apps = installed.withOverriddenLabels(currentSettings.appOverrides)
-                    val key = IconWarmKey(
-                        style = iconStyle,
-                        rowSizePx = rowSizePx,
-                        gridSizePx = gridSizePx,
-                        appIds = installed.mapTo(HashSet()) { app -> app.id },
-                    )
-                    if (key == lastIconWarmKey) return@collect
-                    lastIconWarmKey = key
+                .collect { plan ->
+                    if (plan.key == lastIconWarmKey) return@collect
+                    lastIconWarmKey = plan.key
                     iconWarmJob?.cancel()
-                    val appsById = apps.associateBy { app -> app.id }
-                    val gridApps = homeWarmOrder(currentSettings.home, homePage).mapNotNull(appsById::get)
-                    val visibleApps = apps.filterNot { app -> app.id in currentSettings.hiddenApps }
                     iconWarmJob = viewModelScope.launch {
-                        warmInOrder(apps = gridApps, sizePx = gridSizePx, style = iconStyle)
-                        warmIcons(visibleApps, rowSizePx, iconStyle)
+                        warmInOrder(apps = plan.gridApps, sizePx = plan.gridSizePx, style = plan.iconStyle)
+                        warmIcons(plan.visibleApps, plan.rowSizePx, plan.iconStyle)
                         startSectionsWarm()
                     }
                 }
@@ -1480,9 +1497,12 @@ private data class Marks(
 }
 
 /** True when the user hid this row: an app by its id, anything else by its key. */
-private fun LauncherResult.isHiddenBy(hiddenApps: Set<String>, hiddenResults: Set<String>): Boolean = when (this) {
+internal fun LauncherResult.isHiddenBy(hiddenApps: Set<String>, hiddenResults: Set<String>): Boolean = when (this) {
     is AppResult -> app.id in hiddenApps
-    else -> resultKey?.serialized in hiddenResults
+    is CommandResult, is AccessResult -> false
+    is ShortcutResult, is SettingResult, is ContactResult, is EventResult,
+    is FileResult, is ArticleResult, is WebsiteResult, is QuickActionResult ->
+        resultKey?.serialized in hiddenResults
 }
 
 /** The pinned tags, in the user's order, and the rows each one filters the empty Search screen to. */
