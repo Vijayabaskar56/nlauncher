@@ -26,12 +26,15 @@ data class InstalledSiblings(val plugins: List<ComponentName> = emptyList(), val
 
 /**
  * Which sibling apps are installed, kept up to date as apps come and go. One per process, so Search
- * and Settings agree. Empty until the first look, which happens off the main thread.
+ * and Settings agree. Without plugins until the first look, which happens off the main thread.
  */
 class SiblingApps private constructor(context: Context) {
     private val appContext = context.applicationContext
     private val changes = Channel<Unit>(Channel.CONFLATED)
-    private val state = MutableStateFlow(InstalledSiblings())
+
+    /** Notes are part of the launcher, so it takes them itself, whatever else is installed. */
+    private val withoutPlugins = InstalledSiblings(noteTaker = appContext.packageName)
+    private val state = MutableStateFlow(withoutPlugins)
 
     val installed: StateFlow<InstalledSiblings> = state.asStateFlow()
 
@@ -42,13 +45,8 @@ class SiblingApps private constructor(context: Context) {
         }
         changes.trySend(Unit)
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            for (change in changes) state.value = systemCallOr(InstalledSiblings()) { readInstalled() }
+            for (change in changes) state.value = systemCallOr(withoutPlugins) { withoutPlugins.copy(plugins = Ecosystem.installedPlugins(appContext)) }
         }
-    }
-
-    private fun readInstalled(): InstalledSiblings {
-        val plugins = Ecosystem.installedPlugins(appContext)
-        return InstalledSiblings(plugins, Ecosystem.noteTaker(appContext, plugins))
     }
 
     private inner class PackageCallback : LauncherApps.Callback() {

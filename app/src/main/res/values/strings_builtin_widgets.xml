@@ -17,6 +17,7 @@
     <string name="builtin_widget_calendar_summary">Today and the week ahead</string>
     <string name="builtin_widget_favorites_summary">Everything you starred in Search</string>
     <string name="builtin_widget_weather_summary">The forecast where you are</string>
+    <string name="builtin_widget_notes_summary">Your pad of notes: write on it, turn the page, tear it off</string>
 
     <!-- Music -->
     <string name="builtin_music_nothing">Nothing playing</string>
@@ -42,6 +43,15 @@
     <!-- Where the widget is too small for the hint: how to fill it, in two short lines. -->
     <string name="builtin_favorites_empty_short">Star things in Search</string>
     <string name="builtin_favorites_empty_hint">Long-press anything in Search and add it to favourites</string>
+
+    <!-- Notes -->
+    <!-- A second Notes widget: the pad shows in one place. -->
+    <string name="builtin_notes_second">Notes is on Home already</string>
+    <string name="builtin_notes_second_hint">The pad shows in one widget at a time</string>
+    <!-- Invented notes, for the widget\'s picture in the picker. -->
+    <string name="builtin_notes_preview_first">Call the plumber</string>
+    <string name="builtin_notes_preview_second">Gift ideas</string>
+    <string name="builtin_notes_preview_third">Books to read</string>
 
     <!-- The picker -->
     <string name="widgets_picker_builtin">Built in</string>

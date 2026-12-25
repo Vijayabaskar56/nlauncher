@@ -45,9 +45,10 @@ declaration form. **Files** needs `MANAGE_EXTERNAL_STORAGE`, which Play reviews 
 
 See [FUTURE.md](FUTURE.md) for the roadmap: the next sibling apps, the plugin SDK and the JS
 extension store. This page describes where each part lives in this repo. The launcher (`app`), the
-shared contract (`sdk`), the shared UI kit (`ui`) and a deliberately small Notes app (`apps/notes`)
-exist so far. Notes proves the contract: the launcher finds it, searches it, opens a note and
-starts a new one. Its Home card and its ContentProvider come next. Add each other module when its
+shared contract (`sdk`), the shared UI kit (`ui`) and Notes (`notes`) exist so far. Notes began as
+the first sibling app and moved into the launcher on 2026-12-25 as a library: its pad is a Home
+widget and a full screen. The contract it proved stays in `sdk` for the next sibling, and no
+sibling app exists now. Add each other module when its
 first real code arrives, not before.
 
 ## Target layout
@@ -56,8 +57,8 @@ first real code arrives, not before.
 nlauncher/
 ├─ app/                  the launcher (exists)
 ├─ sdk/                  the shared contract every app builds against (exists)
+├─ notes/                :notes          the pad, a library in the launcher (exists)
 ├─ apps/
-│  ├─ notes/             :apps:notes     first sibling app (exists)
 │  ├─ music/             :apps:music     (planned)
 │  └─ …                  one Gradle module per app, each its own APK
 ├─ ui/                   :ui             shared Compose design system (exists, see below)
@@ -76,7 +77,7 @@ when they are built, through `:sdk` and `:ui`. On the phone they talk through th
 | Signature permission (`nlEcosystemPermission`, set per build type in `sdk/build.gradle.kts`) | Granted only to apps signed with our key. Every exported service and provider requires it. |
 | `Ecosystem.ACTION_PLUGIN` | The action of the plugin service each app exposes. The launcher finds siblings with `Ecosystem.installedPlugins()`. |
 | `Ecosystem.installedPlugins()`, `noteTaker()` | The installed siblings signed with our key, and the one that takes a new note. |
-| `INlPlugin.aidl` | The service interface: `apiVersion()`, then `search(query, limit)` (API 2). Cards come next. |
+| `INlPlugin.aidl` | The service interface: `apiVersion()`, then `search(query, limit)` (API 2) and `recent(limit)` (API 3), which the Notes widget reads. Cards come next. |
 | `PluginItem.aidl`, `PluginSearch` | One found item: a kind (`note`), an id, a title and a one-line snippet. The caps in `PluginSearch` keep an answer far below binder's 1 MB; build items with `pluginItem()` and answer through `capped()`. |
 | `Ecosystem.ACTION_OPEN_ITEM`, `ACTION_NEW_NOTE` | Activity intents the launcher starts itself, so Android's background-launch limits never apply: open an item by id, or start a note holding `EXTRA_TEXT`. The activity (or its alias) requires the permission. |
 | `<queries>` for the action | Merged into every app, so each one can see its siblings on Android 11 and later. |
@@ -102,7 +103,8 @@ Rules:
    `:ui` pinned to its release build as `app/build.gradle.kts` does (see "The shared UI kit").
 2. Give it `debug`, `staging` and `release` build types (or `matchingFallbacks` to them), so it picks the matching `:sdk` permission name.
    A library's manifest placeholder does not reach the app's own manifest, so set `nlEcosystemPermission` in
-   each build type too, as `apps/notes/build.gradle.kts` does, and test the merged manifest (`ManifestTest`).
+   each build type too, and test the merged manifest (Notes did both while it was an app; see its
+   `build.gradle.kts` and `ManifestTest` before 2026-12-25 in git).
 3. Export a service with action `Ecosystem.ACTION_PLUGIN` and
    `android:permission="${nlEcosystemPermission}"` that returns an `INlPlugin.Stub`.
    Handle the open intent in an activity alias with the same permission.
@@ -122,6 +124,64 @@ Extensions run only inside the launcher, never in the sibling apps:
   `SearchProviderId` is a stored enum, so add one `Extension` entry and key each extension by id.
 - Bundles are signed (ed25519) by our own registry. Play allows interpreted JS with
   indirect API access, but no downloaded DEX or `.so` files.
+
+## Widgets from extensions and prompts (draft, 2026-12-25)
+
+Proposed, not built. It replaces "describe UI as JSON" for Home widgets only; Search results and
+detail views keep the list, detail and action descriptors above.
+
+A widget is a script that draws its own face from drawing pieces the launcher provides. The
+launcher owns the surface, the theme, the storage and every permission. A person or an AI writes
+the script; a widget made from a prompt is the same thing as one installed from the store.
+
+- **The script.** One entry function, `render(props, env)`, run by QuickJS in the `:ext` process.
+  `props` is the widget's own saved data. `env` holds the cells it spans, its size in dp, the
+  theme mode and the text scale. It returns a tree of drawing pieces and never draws by itself.
+- **Drawing pieces, not components.** Layout: stack, row, layer, spacer, scroll. Content: text,
+  image, glyph. Drawing: rectangle, circle, arc, line, path and a canvas of those, so any shape or
+  chart can be composed. Launcher pieces: dot matrix, dot figure and dot progress, the ones the
+  built-in widgets use. The launcher's Compose draws the tree, so nothing is capped by Android's
+  app-widget limits.
+- **The plate is ours.** Every widget sits on the launcher's widget plate, so glass, corner radius
+  and light or dark come with it. A script cannot draw outside its plate.
+- **Theme by token.** Colours, fonts and spacing are named tokens (`ink`, `inkQuiet`, `accent`,
+  `font.dot`, `font.reading`). A theme or glass change redraws the saved tree without running the
+  script. A widget may use one colour of its own for its data, as the design rules allow.
+- **A saved face.** The last tree is stored with the widget. Home draws it at once on a cold
+  start and never waits for `:ext`. A new widget ships a first face in its bundle.
+- **Taps are named actions.** A piece carries an action id and plain arguments. The launcher runs
+  it: call back into the script, or open a launcher block. A script never builds an intent.
+- **Blocks the launcher lends.** `nl.storage` (key and value, kept per widget id, bounded),
+  `nl.fetch` (only hosts the manifest lists), `nl.editor.open` (the note editor on some text),
+  `nl.search`, `nl.share`, `nl.timeline` (redraw at listed times, for clocks and countdowns) and
+  device data such as calendar and location. Each needs a permission in the manifest.
+- **Permissions belong to the launcher.** The manifest lists what the widget asks for, the person
+  grants it once, and the launcher holds the Android permission. Removing the widget removes its
+  storage and its grants.
+- **The grid sets the size.** The manifest gives minimum, default and maximum cells, as
+  `BuiltinWidgetSpecs` does. A placed widget keeps a string id (`ext:<id>`) in `provider`.
+- **Errors by stage.** Load, run, render and tree check each fail with their own message, shown in
+  the editor and handed back to the AI. On Home a broken widget keeps its saved face.
+- **Trust tiers.** *Built-in*: Kotlin, in the launcher. *Store*: signed by the registry, any
+  permission it declares. *Made here*: written by prompt on this phone, unsigned, with storage,
+  timeline and listed hosts only until the person grants more.
+- **Prompt to widget.** The launcher sends the prompt, this API's types and a screenshot of the
+  last result to the agent backend the person chose, and gets a script back. Edits keep versions
+  to go back to. The backend makes or changes a widget; it is never needed to draw one.
+- **No WebView.** Widgets are not HTML. The rule in the vision stands.
+
+**Notes is not built this way, and shows what the design above still lacks.** A first Notes widget
+drawn from a face tree (a list of recent notes that opened the app on a tap) was built and replaced
+on the same day, 2026-12-25: the owner wanted the pad itself on Home, written on in place, with its
+page turn and tear. So Notes moved into the launcher and its widget is the real `Pad` composable in
+Kotlin (`notes/.../WidgetPad.kt`). A script widget cannot do that yet: the drawing tree has no text
+field and no gesture that follows the finger. Add both before promising that a prompt can make a
+widget like Notes. Nothing of the face tree is in the repo; Weather or Calendar is the first one to
+draw with it when QuickJS arrives.
+
+Open: whether an agent backend fits "on-device only" (proposed: opt-in, the person's own, used
+only to make a widget, with widget data staying on the phone); and whether Remote Compose could
+carry the drawing tree, once its player runs on our minimum Android version.
 
 ## The shared UI kit: `:ui`
 

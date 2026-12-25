@@ -88,6 +88,7 @@ import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.v2NamedButton
 import com.vijayabaskar.nlauncher.ui.home.builtin.BuiltinWidget
+import com.vijayabaskar.nlauncher.ui.home.builtin.LocalBuiltinWidgets
 import com.vijayabaskar.nlauncher.ui.home.builtin.LocalBuiltinWidgetSnapshots
 import com.vijayabaskar.nlauncher.ui.home.builtin.builtinWidgetLabel
 import com.vijayabaskar.nlauncher.ui.home.builtin.builtinSpanRanges
@@ -231,9 +232,11 @@ internal fun WidgetCell(
     val scope = rememberCoroutineScope()
     val pinnableContainer = LocalPinnableContainer.current
     val pinned = remember { PinnedDragHandle() }
+    // While the pad is being written on, a long press belongs to its words: it places the caret and selects.
+    val writtenOn = LocalBuiltinWidgets.current?.notes?.takeIf { widget.builtinKind == BuiltinWidgetKind.Notes }
     val pressGestures = Modifier.widgetPressGestures(
         WidgetPressCallbacks(
-            canStart = canStartDrag,
+            canStart = { canStartDrag() && writtenOn?.isWriting != true },
             onHeld = { held ->
                 if (held) haptics.performV2Haptic(V2HapticType.Lift)
                 // A layer not drawn yet has no size and cannot be read; the lift then shows the name.
@@ -270,6 +273,7 @@ internal fun WidgetCell(
         Box(
             modifier = modifier
                 .fillMaxSize()
+                .then(if (writtenOn != null) Modifier.aboveKeyboard { writtenOn.isWriting }.marksNotePad(writtenOn) else Modifier)
                 .then(pressGestures)
                 // Named like a hosted widget's view, which carries its provider's label. The clock
                 // already says the time and date as one phrase.

@@ -1235,6 +1235,7 @@ fun HomeScreen(
                                 onResizeHidden = { resizeWidgetId = null },
                                 modifier = Modifier
                                     .fillMaxSize()
+                                    .endsNoteWriting()
                                     .homePageGestures(
                                         gestures = when {
                                             resizing || editing -> emptyMap()
@@ -1304,6 +1305,7 @@ fun HomeScreen(
                         onSelectTile = ::selectItem,
                         onRemoveTile = { key -> removeKey(key) },
                         modifier = Modifier
+                            .endsNoteWriting()
                             // Swipes that start on the dock count too; its taps stay the tiles'.
                             .homePageGestures(
                                 // Edge swipes keep to the page, so the dock adds no back-gesture band.

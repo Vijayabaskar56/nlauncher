@@ -57,7 +57,7 @@ npx e2e run tests/search.e2e.ts
 | Path | What it is |
 |---|---|
 | `app/` | The launcher app |
-| `apps/notes/` | The first sibling app, Notes |
+| `notes/` | Notes, the tear-off pad: a Home widget and a full screen, built into the launcher |
 | `sdk/` | Shared ecosystem contract and plugin AIDL |
 | `ui/` | Shared Compose design kit; `ui/catalog/` is its gallery app |
 | `e2e/` | End-to-end UI tests |

@@ -9,8 +9,9 @@ holds the roadmap and is updated as work lands. Dates are not promised.
 - The launcher (`app`) is on `main`: Home, Search, widgets, settings, backup and the parity work.
 - The shared pieces exist: `:sdk` (ecosystem permission, plugin discovery, AIDL contract), `:ui`
   (the shared kit) and `:ui:catalog`.
-- The first sibling app, Notes, is built on `feat/gaps-and-notes` (not yet on `main`): a tear-off
-  pad, its own `INlPlugin` service, and notes in launcher Search through `plugins/`.
+- Notes, a tear-off pad, began as the first sibling app and moved into the launcher on 2026-12-25
+  as the `:notes` library: a Home widget you write on, a full screen, and notes in launcher Search.
+  It is no longer an app of its own and has no `INlPlugin` service.
 - The old feature-comparison tracker was retired on 2026-12-24. Decisions that outlive it live in
   this page, [ECOSYSTEM.md](ECOSYSTEM.md) and git history.
 
@@ -18,9 +19,9 @@ holds the roadmap and is updated as work lands. Dates are not promised.
 
 The order stays as [ECOSYSTEM.md](ECOSYSTEM.md) sets it:
 
-1. **Notes** — built. Next: restore it to `main`, then finish its remaining plans (sharing notes with
-   pictures, optional Markdown).
-2. **Music** — the next sibling app. A player that serves the launcher's Music widget and media card
+1. **Notes** — built, and now part of the launcher rather than a sibling. Next: finish its remaining
+   plans (sharing notes with pictures, optional Markdown).
+2. **Music** — the first sibling app to come. A player that serves the launcher's Music widget and media card
    and searches songs, artists and albums.
 3. **Clock**, **Calculator**, **Calendar**, **Files**, **Browser** and **Email** — each its own
    module under `apps/` and its own APK, added when its first real code arrives.
@@ -89,7 +90,9 @@ rotate.
 
 ## Skipped or not planned
 
-- The Notes widget and widgets on the Search page were dropped by the owner on 2026-12-22.
+- Widgets on the Search page were dropped by the owner on 2026-12-22. The Notes widget was dropped
+  with them and brought back on 2026-12-25 as the pad itself on Home, when Notes moved from a
+  sibling app into the launcher ([ECOSYSTEM.md](ECOSYSTEM.md), "Widgets from extensions and prompts").
 - Places search (public Overpass) was built and removed on 2026-12-22 because the public server
   discourages app use; a future return needs a server that allows app traffic.
 - No accounts, cloud sync or server between the sibling apps: the ecosystem stays on-device only.

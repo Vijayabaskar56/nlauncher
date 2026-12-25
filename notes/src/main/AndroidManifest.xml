@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- The launcher says the same; said here too so this module's own tests lay out right to left. -->
+    <application android:supportsRtl="true">
+        <!-- Notes' own screens, in a task of their own, so Home stays Home behind them and Recents shows
+             them as Notes. Any home app may start it, and it then does nothing it is asked for. -->
+        <activity
+            android:name=".NotesActivity"
+            android:enableOnBackInvokedCallback="true"
+            android:exported="true"
+            android:icon="@mipmap/ic_notes"
+            android:label="@string/notes_title"
+            android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.notes"
+            android:theme="@style/Theme.Notes"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- The same screen for the launcher's search, its "New note", the Home widget and a note pinned to
+             Home. Only the launcher itself can come in here, since the door above is open to every app. -->
+        <activity-alias
+            android:name=".EcosystemEntry"
+            android:exported="false"
+            android:targetActivity=".NotesActivity">
+            <intent-filter>
+                <action android:name="com.vijayabaskar.nlauncher.action.OPEN_ITEM" />
+                <action android:name="com.vijayabaskar.nlauncher.action.NEW_NOTE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
+    </application>
+</manifest>

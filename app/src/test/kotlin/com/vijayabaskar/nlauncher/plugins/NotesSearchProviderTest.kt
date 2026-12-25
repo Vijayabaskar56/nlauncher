@@ -14,6 +14,7 @@ import com.vijayabaskar.nlauncher.sdk.pluginItem
 import com.vijayabaskar.nlauncher.search.ProviderOutput
 import com.vijayabaskar.nlauncher.search.ResultCaps
 import com.vijayabaskar.nlauncher.ui.LauncherResult
+import com.vijayabaskar.nlauncher.ui.NoteResult
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.system.measureTimeMillis
@@ -198,6 +199,19 @@ class NotesSearchProviderTest {
         search("a".repeat(PluginSearch.MAX_QUERY_LENGTH + 1))
 
         assertEquals(0, phone.binds)
+    }
+
+    @Test
+    fun theLaunchersOwnNotesComeBeforeASiblings() = test {
+        phone.service = FakePlugin { _, _ -> listOf(pluginItem("note", "2", "Theirs")) }
+        val both = NotesSearchProvider({ installed }, { component -> PluginConnection(phone, component, WAIT_MS, REBIND_MS) }) { query ->
+            listOf(NoteResult("launcher", "1", "Ours $query", null))
+        }
+
+        val found = both.search("milk", ResultCaps.Mixed) as ProviderOutput.Ranked<LauncherResult>
+        both.close()
+
+        assertEquals(listOf("Ours milk", "Theirs"), found.items.map(LauncherResult::title))
     }
 
     private fun test(block: suspend () -> Unit) = runBlocking { block() }
