@@ -17,13 +17,16 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -170,15 +173,23 @@ internal fun PaletteEditorPage(
 private fun PaletteNameField(paletteId: String, name: String, onRename: (String) -> Unit) {
     var text by rememberSaveable(paletteId) { mutableStateOf(name) }
     val focusManager = LocalFocusManager.current
+    val commit = {
+        val cleaned = cleanPaletteName(text)
+        if (cleaned.isNotEmpty() && cleaned != name) onRename(cleaned)
+    }
+    val currentCommit by rememberUpdatedState(commit)
+    var focused by remember { mutableStateOf(false) }
+    DisposableEffect(paletteId) { onDispose { currentCommit() } }
     V2TextField(
         value = text,
-        onValueChange = { newText ->
-            text = newText.take(MAX_PALETTE_NAME_LENGTH)
-            val cleaned = cleanPaletteName(text)
-            if (cleaned.isNotEmpty()) onRename(cleaned)
-        },
+        onValueChange = { newText -> text = newText.take(MAX_PALETTE_NAME_LENGTH) },
         label = stringResource(R.string.settings_palette_editor_name),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .onFocusChanged { state ->
+                if (focused && !state.isFocused) commit()
+                focused = state.isFocused
+            },
         singleLine = true,
         textStyle = LauncherTheme.typography.title,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
