@@ -6,6 +6,7 @@ import android.os.UserHandle
 import android.view.ViewConfiguration
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -238,7 +239,9 @@ fun HomeScreen(
         initialPage = initialPage.coerceIn(0, pageCount - 1),
     ) { currentPageCount.value }
     // Down to the last pixel: until the pager has settled it takes the next tap for itself.
-    val pageSettle = remember { V2Motion.settle(visibilityThreshold = 1f) }
+    val pageSettle = remember(animationsDisabled) {
+        if (animationsDisabled) snap() else V2Motion.settle(visibilityThreshold = 1f)
+    }
     val folderBounds = remember { FolderCardBounds() }
     val edgeBandWidthPx = with(density) { HomeMetrics.edgeFlipBandWidth.toPx() }
     val edgeRearmDistancePx = with(density) { HomeMetrics.edgeFlipRearmDistance.toPx() }
@@ -1441,6 +1444,9 @@ fun HomeScreen(
                     val fading = !isOpen && !hiddenForDrag
                     val presence = remember(renderedFolder.id) { Animatable(if (animationsDisabled) 1f else 0f) }
                     LaunchedEffect(presence, fading, animationsDisabled) {
+                        // A fade that was interrupted or superseded no longer owns the card; clear it
+                        // now so a later close cannot resurrect this folder as a ghost.
+                        if (!fading) fadingFolderId = null
                         val target = if (fading) 0f else 1f
                         if (animationsDisabled) presence.snapTo(target) else presence.animateTo(target, V2Motion.fast())
                         if (fading) fadingFolderId = null

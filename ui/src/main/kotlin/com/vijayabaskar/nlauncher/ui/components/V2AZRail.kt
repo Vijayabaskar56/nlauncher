@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -134,8 +135,11 @@ fun V2AZRail(
 
     val bubbleVisible = showBubble && active != null
 
-    if (bubbleVisible) state.bubbleLetter = active
-    state.isBubbleShown = bubbleVisible
+    // The letter stays as it was last shown while the bubble leaves.
+    SideEffect {
+        if (bubbleVisible) state.bubbleLetter = active
+        state.isBubbleShown = bubbleVisible
+    }
 
     LaunchedEffect(bubbleVisible, disabled) {
         when {
@@ -146,12 +150,14 @@ fun V2AZRail(
     }
 
     // A letter marked with no finger on the rail puts the bubble beside it, before the frame draws.
-    DisposableEffect(active, activeIndex) {
+    DisposableEffect(active, activeIndex, itemHeightPx, slotPx) {
         if (active != null && !state.touching) {
             state.centerY.floatValue = itemHeightPx / 2f + slotPx * activeIndex.coerceAtLeast(0)
         }
         onDispose {}
     }
+
+    val shownLetter = if (bubbleVisible) active else state.bubbleLetter
 
     Box(
         modifier = Modifier
@@ -159,14 +165,14 @@ fun V2AZRail(
             .height(railHeight)
             .semantics { contentDescription = railDescription },
     ) {
-        state.bubbleLetter?.let { letter ->
+        shownLetter?.let { letter ->
             Box(
                 modifier = Modifier
                     .offset {
                         IntOffset(0, (state.centerY.floatValue - bubbleSizePx / 2f).roundToInt())
                     }
                     .size(bubbleSize)
-                    .graphicsLayer { alpha = state.bubbleFraction }
+                    .graphicsLayer { alpha = if (bubbleVisible) 1f else state.leaving.value }
                     // Opaque: it floats over the list's rows, which must not show through the letter.
                     .background(colors.tile2, LauncherTheme.shapes.pill)
                     .clearAndSetSemantics {},

@@ -198,11 +198,15 @@ internal fun <T> HiddenAppsList(
                 val startsRun = index == 0 || run != group?.invoke(items[index - 1])
                 val endsRun = index == items.lastIndex || run != group?.invoke(items[index + 1])
                 Column(
-                    modifier = Modifier.animateItem(
-                        fadeInSpec = V2Motion.enter(),
-                        placementSpec = V2Motion.settleOffset,
-                        fadeOutSpec = V2Motion.fast(),
-                    ),
+                    modifier = if (disabled) {
+                        Modifier
+                    } else {
+                        Modifier.animateItem(
+                            fadeInSpec = V2Motion.enter(),
+                            placementSpec = V2Motion.settleOffset,
+                            fadeOutSpec = V2Motion.fast(),
+                        )
+                    },
                 ) {
                     if (run != null && startsRun) {
                         Box(modifier = Modifier.padding(horizontal = V2Spacing.pageMargin)) {
