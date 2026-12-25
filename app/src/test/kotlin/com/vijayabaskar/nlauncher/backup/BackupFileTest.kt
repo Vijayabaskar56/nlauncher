@@ -395,7 +395,7 @@ class BackupFileTest {
     }
 
     @Test
-    fun salvageLimitsArePinned() {
+    fun oneBadWidgetOrFavouriteCostsOnlyItselfAndIsCounted() {
         val widgetsBackup = readOrFail(
             envelope(
                 """{"home":{"widgets":[{"appWidgetId":1,"provider":"a/b","heightDp":100},{"appWidgetId":2,"provider":"a/c"},{"appWidgetId":"x"}]}}""",
@@ -405,8 +405,8 @@ class BackupFileTest {
         assertEquals(1, widgetsBackup.leftOutEntries)
 
         val favoritesBackup = readOrFail(envelope("""{"favoriteApps":["app/one",7,"app/two"]}"""))
-        assertEquals(emptyList<String>(), favoritesBackup.settings.favoriteApps)
-        assertEquals(3, favoritesBackup.leftOutEntries)
+        assertEquals(listOf("app/one", "app/two"), favoritesBackup.settings.favoriteApps)
+        assertEquals(1, favoritesBackup.leftOutEntries)
     }
 
     @Test
@@ -585,5 +585,28 @@ class BackupFileTest {
         assertEquals(listOf("a", "b"), backup.settings.home.tiles!!.map { tile -> tile.appId })
         assertEquals(2, backup.counts.homeTiles)
         assertEquals(1, backup.leftOutEntries)
+    }
+
+    @Test
+    fun aBackupWithWrongShapesRestoresEveryGoodFieldAndCountsWhatItLeftOut() {
+        val backup = readOrFail(
+            envelope(
+                """{"searchEngine":{},"hiddenResults":[[],"1:file:f"],"favoriteApps":["app/one",[]],"learnFromUsage":false,""" +
+                    """"theme":{"mode":"Dark","font":[]},"home":{"showClock":false,"showMedia":false,""" +
+                    """"tiles":[{"kind":"App","page":0,"x":1,"y":2,"appId":"app/two"},{"kind":{},"page":0,"x":0,"y":0}],""" +
+                    """"widgets":[{"appWidgetId":[],"provider":"a/b"}],"gestures":{"PullDown":"QuickSettings","DoubleTap":{}}}}""",
+            ),
+        )
+
+        assertEquals(SearchEngine.Google, backup.settings.searchEngine)
+        assertEquals(setOf("1:file:f"), backup.settings.hiddenResults)
+        assertEquals(listOf("app/one"), backup.settings.favoriteApps)
+        assertFalse(backup.settings.learnFromUsage)
+        assertEquals(ThemeSettings(mode = ThemeMode.Dark), backup.settings.theme)
+        assertEquals(listOf("app/two"), backup.settings.home.tiles?.map(HomeTile::appId))
+        assertEquals(emptyList<PlacedWidget>(), backup.settings.home.widgets)
+        assertEquals(mapOf(HomeGesture.PullDown to GestureAction.QuickSettings), backup.settings.home.gestures)
+        // One each of: hidden result, favourite, tile, widget and gesture.
+        assertEquals(5, backup.leftOutEntries)
     }
 }
