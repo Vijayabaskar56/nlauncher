@@ -8,6 +8,8 @@ The launcher is the hub of a planned family of on-device apps for Nothing phones
 Files, Clock, Dialer, Messages and more), and it will host user-installed JS extensions.
 [docs/ECOSYSTEM.md](docs/ECOSYSTEM.md) holds that vision, its principles and the target layout.
 Read it before changing `sdk`, adding a sibling app or working on extensions.
+[docs/FUTURE.md](docs/FUTURE.md) holds the later roadmap: sibling apps, the plugin SDK and the
+extension store.
 
 [docs/DESIGN.md](docs/DESIGN.md) says which component, size, colour and motion to use for each thing the UI
 repeats. Read it before changing any screen, and add what is missing to `:ui` instead of the screen.
@@ -338,9 +340,3 @@ hotswan reload --device <emulator serial> --module :app   # after each edit; `ho
   `curl -fsSL https://hotswan.dev/install.sh | sh -s -- --version <version>`.
 - The Compose BOM sets the minimum `compileSdk` (37.1 today). If a build asks for a platform that
   is missing, install it with `android sdk install platforms/android-<version>`.
-
-## Reference
-
-`~/work/references/Kvaesitso` is an open-source search-focused launcher on the same stack. It is
-GPL-3.0: read it to learn which Android APIs a feature needs and how its build is set up, then
-write this project's code fresh.

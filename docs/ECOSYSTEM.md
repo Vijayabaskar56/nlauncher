@@ -43,9 +43,10 @@ declaration form. **Files** needs `MANAGE_EXTERNAL_STORAGE`, which Play reviews 
 
 ## Status
 
-This page describes where each part lives in this repo. The launcher (`app`), the shared contract
-(`sdk`) and the shared UI kit (`ui`) exist so far. Add each other module when its first real code
-arrives, not before.
+See [FUTURE.md](FUTURE.md) for the roadmap: the next sibling apps, the plugin SDK and the JS
+extension store. This page describes where each part lives in this repo. The launcher (`app`), the
+shared contract (`sdk`) and the shared UI kit (`ui`) exist so far. Add each other module when its
+first real code arrives, not before.
 
 ## Target layout
 
