@@ -35,14 +35,13 @@ fun Modifier.v2FocusCoveredBy(cover: FocusRequester?): Modifier = this
 /**
  * The panel of a sheet, dialog or menu: it takes the focus as it is [open]ed and keeps it until it
  * closes. With [onlyFromKeys] a finger opening it moves no focus, so a field behind it that is
- * being typed in keeps its keyboard.
+ * being typed in keeps its keyboard; the panel takes the focus once a key is pressed.
  */
 @Composable
 fun Modifier.v2ModalFocus(open: Boolean = true, onlyFromKeys: Boolean = false): Modifier {
     val panel = remember { FocusRequester() }
-    val inputMode = LocalInputModeManager.current
-    LaunchedEffect(open) {
-        val takesFocus = open && !(onlyFromKeys && inputMode.inputMode == InputMode.Touch)
+    val takesFocus = open && !(onlyFromKeys && LocalInputModeManager.current.inputMode == InputMode.Touch)
+    LaunchedEffect(takesFocus) {
         // The panel may already be gone; then there is nothing to focus.
         if (takesFocus) runCatching { panel.requestFocus() }
     }
