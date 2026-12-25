@@ -49,8 +49,10 @@ class DataSafetyTest {
 
     @Test
     fun undoInACopyStillHasItsPictureAfterTheOriginalIsDeletedForGood() {
-        val path = picture("shared-1x1")
         val store = store()
+        // The store's start deletes the pictures no note shows yet, so this one comes after it.
+        runBlocking { store.all.first() }
+        val path = picture("shared-1x1")
         store.save(Note("original", "Milk\n![]($path)", 1))
         val viewModel = NotesViewModel(store) { now }
         viewModel.open("original")
