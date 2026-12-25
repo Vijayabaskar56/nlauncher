@@ -8,12 +8,16 @@ import com.vijayabaskar.nlauncher.ui.home.builtin.CalendarAgendaSource
 import com.vijayabaskar.nlauncher.ui.home.builtin.FavoritesSource
 import com.vijayabaskar.nlauncher.ui.home.builtin.LocalBuiltinWidgets
 import com.vijayabaskar.nlauncher.ui.home.builtin.LocalWidgetLanding
+import com.vijayabaskar.nlauncher.ui.home.builtin.NotesSource
 import com.vijayabaskar.nlauncher.ui.home.builtin.WidgetLanding
 import com.vijayabaskar.nlauncher.ui.home.builtin.addBuiltinWidget
 import com.vijayabaskar.nlauncher.ui.home.builtin.builtinWidgetLabel
 import com.vijayabaskar.nlauncher.ui.SettingRowGlyphs
 import android.content.Intent
 import com.vijayabaskar.nlauncher.pinning.PinRequests
+import com.vijayabaskar.nlauncher.notes.NoteStore
+import com.vijayabaskar.nlauncher.notes.NotesActivity
+import com.vijayabaskar.nlauncher.notes.NotesViewModel
 import com.vijayabaskar.nlauncher.system.FrameHints
 import com.vijayabaskar.nlauncher.system.LaunchPurpose
 import com.vijayabaskar.nlauncher.system.launchPurpose
@@ -68,7 +72,10 @@ import androidx.compose.ui.unit.roundToIntRect
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import kotlinx.coroutines.CoroutineStart
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vijayabaskar.nlauncher.backup.BackupController
 import com.vijayabaskar.nlauncher.icons.IconStyle
@@ -717,6 +724,21 @@ private fun rememberBuiltinWidgets(viewModel: LauncherViewModel, settings: Launc
         val calendarSource = CalendarSource(context.contentResolver, ContextPermissionChecker(context))
         val systemActions = SystemActions(context)
         BuiltinWidgetEnvironment(
+            notes = (context as? ComponentActivity)?.let { activity ->
+                NotesSource(
+                    // The activity's, so the pad keeps its place across a rotation. Made by the first Notes widget.
+                    viewModel = {
+                        ViewModelProvider(activity, viewModelFactory { initializer { NotesViewModel(NoteStore.getInstance(activity.applicationContext)) } })[NotesViewModel::class.java]
+                    },
+                    onOpen = { id ->
+                        if (id == null) {
+                            activity.startActivity(Intent(activity, NotesActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        } else {
+                            systemActions.openNote(activity.packageName, id)
+                        }
+                    },
+                )
+            },
             favorites = FavoritesSource(
                 rows = {
                     val lookup by viewModel.markedResults.collectAsStateWithLifecycle()

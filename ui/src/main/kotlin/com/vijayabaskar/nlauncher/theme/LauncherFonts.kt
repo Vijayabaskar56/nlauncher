@@ -14,11 +14,12 @@ private const val DOT_ROUNDNESS = 0f
 private const val DOT_ROUNDNESS_ROUND = 100f
 
 /**
- * The four bundled families, all under the SIL Open Font License 1.1 (licences in
+ * The five bundled families, all under the SIL Open Font License 1.1 (licences in
  * `assets/licenses`). Each role keeps its family whatever the Font setting says, except [ui], which
  * that setting swaps.
  *
  * - [ui]: Space Grotesk, for everything read in a list: rows, buttons, body, the query.
+ * - [reading]: Geist, for longer text a person writes and reads, such as a note.
  * - [serif]: Instrument Serif. No style draws it since the Nothing OS retune; titles use [dotRound].
  * - [dotRound]: Doto, a dot-matrix face, with round dots, at weight 900: page titles and figures (an
  *   answer's value, a date).
@@ -27,6 +28,8 @@ private const val DOT_ROUNDNESS_ROUND = 100f
  */
 object LauncherFonts {
     val ui: FontFamily = variableFamily(R.font.space_grotesk, FontWeight.Light, FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold)
+
+    val reading: FontFamily = variableFamily(R.font.geist, FontWeight.Normal, FontWeight.Medium, FontWeight.Bold)
 
     val mono: FontFamily = variableFamily(R.font.geist_mono, FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold)
 

@@ -26,7 +26,7 @@ class ForbiddenApisTest {
     fun noSourceUsesAForbiddenApi() {
         // Unit tests run with the app module's directory as the working directory; the other
         // modules sit beside it.
-        val modules = listOf(".", "../sdk", "../ui", "../ui/catalog", "../apps/notes")
+        val modules = listOf(".", "../sdk", "../ui", "../ui/catalog", "../notes")
         val roots = modules
             .flatMap { module -> listOf("src/main", "src/test", "src/androidTest").map { source -> File(module, source) } }
             .filter(File::isDirectory)
@@ -50,7 +50,7 @@ class ForbiddenApisTest {
      */
     @Test
     fun patternsNameTheirDigits() {
-        val violations = listOf("src/main", "../sdk/src/main", "../ui/src/main", "../apps/notes/src/main").asSequence()
+        val violations = listOf("src/main", "../sdk/src/main", "../ui/src/main", "../notes/src/main").asSequence()
             .flatMap { root -> File(root).walkTopDown() }
             .filter { file -> file.extension == "kt" }
             .flatMap { file ->

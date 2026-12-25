@@ -13,6 +13,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.calendar.CalendarEvent
 import com.vijayabaskar.nlauncher.homegrid.BuiltinWidgetSpecs
+import com.vijayabaskar.nlauncher.notes.NotesViewModel
 import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
@@ -69,11 +73,35 @@ class CalendarAgendaSource(
     val showsAllDay: () -> Boolean = { true },
 )
 
+/** The notes on the Notes widget's pad, and the way to their own screens. */
+@Stable
+class NotesSource(
+    viewModel: () -> NotesViewModel,
+    /** Opens Notes at the note [id], or where it was left when that is null. */
+    val onOpen: (id: String?) -> Unit,
+) {
+    /** Made when a widget first asks, so a Home without the widget reads no notes. */
+    val viewModel: NotesViewModel by lazy(LazyThreadSafetyMode.NONE, viewModel)
+
+    /** Takes the caret out of the widget's note and hides the keyboard; null while the caret is not in it. */
+    var stopWriting: (() -> Unit)? by mutableStateOf(null)
+
+    /** Whether the caret is in the widget's note. A long press there then selects words, and is not Home's. */
+    val isWriting: Boolean get() = stopWriting != null
+
+    /** Whether the touch that is down landed on the pad; see `endsNoteWriting`. */
+    internal var touchIsOnPad = false
+
+    /** The widget that shows the pad: its one field cannot be in two. */
+    internal var shownBy: Any? by mutableStateOf(null)
+}
+
 /** What built-in widgets read from the activity. Null in previews, where they draw their empty states. */
 @Stable
 class BuiltinWidgetEnvironment(
     val favorites: FavoritesSource?,
     val calendar: CalendarAgendaSource?,
+    val notes: NotesSource? = null,
 )
 
 val LocalBuiltinWidgets = staticCompositionLocalOf<BuiltinWidgetEnvironment?> { null }
@@ -113,7 +141,7 @@ internal fun builtinWidgetSummary(kind: BuiltinWidgetKind): Int? = when (kind) {
     BuiltinWidgetKind.Calendar -> R.string.builtin_widget_calendar_summary
     BuiltinWidgetKind.Favorites -> R.string.builtin_widget_favorites_summary
     BuiltinWidgetKind.Weather -> R.string.builtin_widget_weather_summary
-    BuiltinWidgetKind.Notes -> null
+    BuiltinWidgetKind.Notes -> R.string.builtin_widget_notes_summary
     BuiltinWidgetKind.Clock -> R.string.builtin_widget_clock_summary
 }
 
@@ -147,8 +175,8 @@ internal fun BuiltinWidget(widget: PlacedWidget, modifier: Modifier = Modifier, 
         BuiltinWidgetKind.Favorites -> FavoritesWidget(modifier)
         BuiltinWidgetKind.Weather -> WeatherWidget(modifier, widget.spanX, widget.spanY)
         BuiltinWidgetKind.Clock -> clock()
-        // Notes is stored by the foundation but not drawn yet, like a kind from a newer build.
-        BuiltinWidgetKind.Notes, null -> UnknownBuiltinWidget(kind, modifier)
+        BuiltinWidgetKind.Notes -> NotesWidget(modifier)
+        null -> UnknownBuiltinWidget(kind, modifier)
     }
 }
 

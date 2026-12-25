@@ -112,6 +112,12 @@ dependencies {
             attribute(BuildTypeAttr.ATTRIBUTE, objects.named(BuildTypeAttr::class.java, "release"))
         }
     }
+    // Notes' release build too, for the same reason: the Home widget and Search reach into it.
+    implementation(project(":notes")) {
+        attributes {
+            attribute(BuildTypeAttr.ATTRIBUTE, objects.named(BuildTypeAttr::class.java, "release"))
+        }
+    }
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.foundation)
     implementation(libs.androidx.compose.material3)

@@ -157,7 +157,7 @@ class BuiltinWidgetGridTest {
     @Test
     fun `the picker offers only kinds this build draws`() {
         assertEquals(
-            listOf(BuiltinWidgetKind.Clock, BuiltinWidgetKind.Music, BuiltinWidgetKind.Calendar, BuiltinWidgetKind.Favorites, BuiltinWidgetKind.Weather),
+            listOf(BuiltinWidgetKind.Clock, BuiltinWidgetKind.Music, BuiltinWidgetKind.Calendar, BuiltinWidgetKind.Favorites, BuiltinWidgetKind.Weather, BuiltinWidgetKind.Notes),
             BuiltinWidgetSpecs.offered,
         )
     }

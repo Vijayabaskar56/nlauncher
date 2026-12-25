@@ -25,7 +25,7 @@ Gradle build is still running.
 Run before calling a change done:
 
 ```sh
-scripts/gate.sh   # ./gradlew :sdk:testDebugUnitTest :ui:testDebugUnitTest :apps:notes:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug :apps:notes:assembleDebug :ui:catalog:assembleDebug, under the lock
+scripts/gate.sh   # ./gradlew :sdk:testDebugUnitTest :ui:testDebugUnitTest :notes:testReleaseUnitTest :app:testDebugUnitTest :app:assembleDebug :ui:catalog:assembleDebug, under the lock
 ```
 
 `:app:testDebugUnitTest` also verifies the Roborazzi screenshot baselines committed under
@@ -176,8 +176,8 @@ hotswan reload --device <emulator serial> --module :app   # after each edit; `ho
 ```
 
 - Pass `--device` and `--module` on every command. `run` installs through `installDebug`, and
-  `--device` is what pins it to one serial. There are two app modules, so HotSwan refuses to
-  guess.
+  `--device` is what pins it to one serial. There are two app modules (the launcher and the kit's
+  catalog), so HotSwan refuses to guess.
 - The launcher does not hot-reload the shared kit in `ui/`: it builds against the kit's release
   build (see Code layout). A kit edit reloaded into the launcher still reports `APPLIED` but
   changes nothing on screen; `hotswan run --module :app` picks it up. To work on the kit, run the
@@ -235,16 +235,24 @@ hotswan reload --device <emulator serial> --module :app   # after each edit; `ho
   `nlEcosystemPermission` placeholder (debug and staging share the debug name), and each app's build
   type picks the `sdk` build type of the same name. Two apps that declare one permission name with
   different keys cannot both install. `EcosystemPermissionTest` checks the debug name.
-- `apps/notes/` (the top-level folder, `:apps:notes`) is the first sibling app: a tear-off pad. A
+- `notes/` (the top-level folder, `:notes`) is Notes, a tear-off pad. It is a library inside the
+  launcher, not an app of its own (moved in on 2026-12-25): the launcher's Notes widget is the pad
+  itself at widget size (`WidgetPad.kt`, hosted by `ui/home/builtin/NotesWidget.kt`), and
+  `NotesActivity` is the same pad full screen, in its own task with its own launcher icon. Each has
+  a `NotesViewModel` on the one `NoteStore`, and `follow()` keeps them in step. The notes file is in
+  `noBackupFilesDir/notes/`, outside cloud backup. Its tests run on its release build
+  (`:notes:testReleaseUnitTest`, re-record with `:notes:recordRoborazziRelease`), because HotSwan
+  rewrites its debug build from the launcher and the rewritten code fails on a desktop JVM; the
+  launcher uses the release build too, so a Notes edit needs `hotswan run`, not a reload. A
   note is one page; its corner or a sideways drag turns it, a pull on the strip tears it off into a pile that
   never expires, and Back shows All notes as a rack of cards. `pad/` holds the folds, thresholds, order and
   stack as plain Kotlin, and `text/` the Markdown document and its edits; change either test-first. `NoteField`
   is the one live editor, and the page under it is a drawn `NotePreview`. `NotesViewModel` hands every edit to
   the field at once, or the next key lands in old text. Notes are Markdown in one JSON file in DataStore.
-  Its screenshots, in `apps/notes/src/test/screenshots/`, are named after the states of the board the look was
+  Its screenshots, in `notes/src/test/screenshots/`, are named after the states of the board the look was
   picked from. The launcher's
   `plugins/` package finds, binds and searches the sibling apps; a sibling that fails costs only its own
-  rows. Notes are private: never log, store, tag or remember a note's text or title.
+  rows. No sibling app exists now; the launcher's own notes are searched first, straight from the store. Notes are private: never log, store, tag or remember a note's text or title.
 - `apps/` reads installed apps and their shortcuts from `LauncherApps`. `search/` ranks results
   and holds the usage history's rules. `usage/` stores that history. `settingsearch/` lists the
   settings pages search can open. `commands/` works out what a query asks for besides a search
@@ -309,7 +317,7 @@ hotswan reload --device <emulator serial> --module :app   # after each edit; `ho
 - `settings/HomeSettings.kt` stores Home: the switches, the grid layout, the tiles, the placed
   widgets (one flat list with page, cell and span) and what each gesture does. `SettingsJson.kt`
   salvages it entry by entry, so one bad tile, widget or gesture does not lose the rest.
-- `ui/home/builtin/` draws the built-in widgets (Music, Calendar, Favourites, and the Clock's and Weather's slots);
+- `ui/home/builtin/` draws the built-in widgets (Music, Calendar, Favourites, Notes, and the Clock's and Weather's slots);
   their spans are `homegrid/BuiltinWidgetSpecs.kt`. They are `PlacedWidget`s with negative ids,
   placed and resized by the same grid rules as app widgets, and never reach the widget host. Each
   widget's content composable takes plain state, so `BuiltinWidgetScreenshotTest` renders it.

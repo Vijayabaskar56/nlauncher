@@ -2,6 +2,9 @@ package com.vijayabaskar.nlauncher.plugins
 
 import android.content.ComponentName
 import android.content.Context
+import com.vijayabaskar.nlauncher.notes.NoteStore
+import com.vijayabaskar.nlauncher.notes.searchNotes
+import com.vijayabaskar.nlauncher.notes.title
 import com.vijayabaskar.nlauncher.sdk.PluginSearch
 import com.vijayabaskar.nlauncher.search.ProviderOutput
 import com.vijayabaskar.nlauncher.search.ResultCaps
@@ -12,15 +15,24 @@ import com.vijayabaskar.nlauncher.ui.NoteResult
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
 
-/** Notes from the sibling apps on this phone, ranked by the app that holds them. */
+/**
+ * The launcher's own notes, and those of any sibling app on this phone that keeps some, each ranked by
+ * whoever holds them. [own] gives the launcher's.
+ */
 internal class NotesSearchProvider(
     private val plugins: () -> List<ComponentName>,
     private val connect: (ComponentName) -> PluginConnection,
+    private val own: suspend (query: String) -> List<NoteResult> = { emptyList() },
 ) : SearchProvider<LauncherResult>, AutoCloseable {
     constructor(context: Context) : this(
         plugins = { SiblingApps.getInstance(context).installed.value.plugins },
         connect = { component -> PluginConnection(context, component) },
+        own = { query ->
+            searchNotes(NoteStore.getInstance(context).notes.first(), query, PluginSearch.MAX_ITEMS)
+                .map { (note, snippet) -> NoteResult(context.packageName, note.id, note.title, snippet) }
+        },
     )
 
     override val id = SearchProviderId.Notes
@@ -30,7 +42,7 @@ internal class NotesSearchProvider(
 
     override suspend fun search(query: String, caps: ResultCaps): ProviderOutput<LauncherResult> {
         if (query.length > PluginSearch.MAX_QUERY_LENGTH) return ProviderOutput.empty()
-        val notes = coroutineScope {
+        val notes = own(query) + coroutineScope {
             currentConnections().map { (component, connection) ->
                 async {
                     connection.search(query, PluginSearch.MAX_ITEMS)

@@ -83,7 +83,7 @@ fun BuiltinWidgetPreview(kind: BuiltinWidgetKind, cells: WidgetCells, modifier: 
                 modifier = modifier,
             )
         }
-        BuiltinWidgetKind.Notes -> Unit
+        BuiltinWidgetKind.Notes -> NotesWidgetPicture(modifier)
         BuiltinWidgetKind.Clock -> {
             val format = previewFormat()
             val model = remember(format.now) { clockModel(format.now.atZone(format.zone), alarmAt = null, format.locale, format.is24Hour) }
