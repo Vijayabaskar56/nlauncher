@@ -158,6 +158,7 @@ fun V2OverflowMenuOverlay(
             Column(
                 modifier = Modifier
                     .v2PopupMenuCard()
+                    .v2ModalFocus(open = open, onlyFromKeys = true)
                     .semantics { paneTitle = menuTitle },
             ) {
                 actions.forEach { action ->

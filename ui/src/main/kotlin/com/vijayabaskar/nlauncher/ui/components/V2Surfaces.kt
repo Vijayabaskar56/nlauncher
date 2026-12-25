@@ -35,6 +35,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -694,7 +695,8 @@ fun V2Scrim(
         .graphicsLayer { this.alpha = alpha() }
         .background(scrimColor)
     if (onDismiss != null) {
-        scrimModifier = scrimModifier.clickable(
+        // A key has Back to dismiss with; focus on something this large and unmarked would look lost.
+        scrimModifier = scrimModifier.focusProperties { canFocus = false }.clickable(
             interactionSource = null,
             indication = null,
             onClickLabel = label,

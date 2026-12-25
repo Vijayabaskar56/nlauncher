@@ -50,6 +50,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toAndroidRect
 import androidx.compose.ui.graphics.toArgb
@@ -58,6 +60,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.vijayabaskar.nlauncher.apps.ProfileKind
 import com.vijayabaskar.nlauncher.apps.launchOrigin
 import com.vijayabaskar.nlauncher.settings.AllAppsLayout
@@ -145,6 +148,8 @@ import com.vijayabaskar.nlauncher.ui.settings.HiddenApps
 import com.vijayabaskar.nlauncher.ui.settings.HiddenResult
 import com.vijayabaskar.nlauncher.ui.ResultIcon
 import com.vijayabaskar.nlauncher.ui.settings.SettingsOverlayPage
+import com.vijayabaskar.nlauncher.ui.components.v2FocusCoveredBy
+import com.vijayabaskar.nlauncher.ui.components.v2ModalFocus
 import com.vijayabaskar.nlauncher.ui.settings.SettingsScreen
 import com.vijayabaskar.nlauncher.ui.settings.GestureAppChoices
 import com.vijayabaskar.nlauncher.ui.settings.SearchAppChoices
@@ -318,13 +323,18 @@ class LauncherActivity : ComponentActivity() {
                     // Everything a pin request's sheet opens over: Home, Search or Settings. It blurs
                     // and dims while the sheet is up, as a surface does under Search's sheets.
                     val pinBackdrop = rememberV2BackdropState()
+                    val settingsFocus = remember { FocusRequester() }
                     Box(modifier = Modifier.fillMaxSize()) {
                         V2BackdropLayer(state = pinBackdrop, modifier = Modifier.fillMaxSize()) {
                         WallpaperDimLayer(settings.theme.wallpaperDimPercent)
                             V2SearchSurfaceStack(
                                 state = searchNav,
                                 fromTop = viewModel.searchFromTop,
-                                modifier = Modifier.fillMaxSize(),
+                                // Under Settings, neither a screen reader nor a keyboard reaches it.
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .then(if (viewModel.isSettingsOpen) Modifier.clearAndSetSemantics {} else Modifier)
+                                    .v2FocusCoveredBy(settingsFocus.takeIf { settingsComposed && viewModel.isSettingsOpen }),
                                 onPullDismiss = viewModel::closeSearch,
                                 home = {
                                     NLauncherHomeTheme(settings.theme, rememberWallpaperTone(settings.theme.wallpaperDimPercent)) {
@@ -393,7 +403,9 @@ class LauncherActivity : ComponentActivity() {
                                         val presence = settingsPresence.value.coerceIn(0f, 1f)
                                         alpha = presence
                                         translationY = (1f - presence) * V2Motion.slide.toPx()
-                                    },
+                                    }
+                                    .focusRequester(settingsFocus)
+                                    .v2ModalFocus(open = viewModel.isSettingsOpen, onlyFromKeys = true),
                             ) {
                                 val iconPacks by viewModel.iconPacks.collectAsStateWithLifecycle()
                                 key(viewModel.settingsSession) {
