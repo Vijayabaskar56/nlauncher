@@ -21,7 +21,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -49,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.core.os.ConfigurationCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.search.RequiredAccess
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
@@ -86,7 +86,7 @@ import java.util.Locale
 fun WeatherWidget(modifier: Modifier, spanW: Int, spanH: Int) {
     val context = LocalContext.current
     val service = remember(context) { WeatherService.get(context) }
-    val snapshot by service.snapshot.collectAsState(initial = null)
+    val snapshot by service.snapshot.collectAsStateWithLifecycle(initialValue = null)
     val requestAccess = rememberAccessRequester()
     val scope = rememberCoroutineScope()
     var resumed by remember { mutableStateOf(false) }
@@ -98,10 +98,11 @@ fun WeatherWidget(modifier: Modifier, spanW: Int, spanH: Int) {
     LaunchedEffect(resumed) {
         if (resumed) service.keepFresh()
     }
-    val now by produceState(Instant.now()) {
+    val now by produceState(Instant.now(), resumed) {
+        if (!resumed) return@produceState
         while (true) {
-            delay(CLOCK_TICK_MS)
             value = Instant.now()
+            delay(CLOCK_TICK_MS)
         }
     }
     val locale = ConfigurationCompat.getLocales(LocalConfiguration.current)[0] ?: Locale.getDefault()
@@ -128,7 +129,7 @@ fun WeatherWidget(modifier: Modifier, spanW: Int, spanH: Int) {
         modifier = modifier,
     )
     if (choosingCity) {
-        val searchReady by service.weatherSearchReady.collectAsState(initial = false)
+        val searchReady by service.weatherSearchReady.collectAsStateWithLifecycle(initialValue = false)
         WeatherCityDialog(
             searchReady = searchReady,
             search = { query -> service.places.search(query, locale.language) },

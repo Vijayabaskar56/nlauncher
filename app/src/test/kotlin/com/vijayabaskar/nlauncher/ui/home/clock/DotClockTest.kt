@@ -7,6 +7,7 @@ import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
@@ -15,6 +16,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.NLauncherHomeTheme
 import com.vijayabaskar.nlauncher.theme.ThemeMode
@@ -143,6 +148,34 @@ class DotClockTest {
             rule.waitForIdle()
             assertEquals(action, next, shown)
         }
+    }
+
+    @Test
+    fun `a hidden launcher hears no ticks and shows the right time as it returns`() {
+        val owner = object : LifecycleOwner {
+            val registry = LifecycleRegistry(this)
+            override val lifecycle: Lifecycle get() = registry
+        }
+        val evening = ZonedDateTime.of(2026, 12, 17, 18, 45, 0, 0, ZoneId.of("UTC"))
+        var clock = evening
+        lateinit var shown: ZonedDateTime
+        rule.runOnUiThread { owner.registry.currentState = Lifecycle.State.RESUMED }
+        rule.setContent {
+            CompositionLocalProvider(LocalLifecycleOwner provides owner) {
+                shown = rememberClockTime(LocalContext.current) { clock }
+            }
+        }
+        rule.waitForIdle()
+
+        rule.runOnUiThread { owner.registry.currentState = Lifecycle.State.CREATED }
+        clock = evening.plusHours(2)
+        RuntimeEnvironment.getApplication().sendBroadcast(Intent(Intent.ACTION_TIME_TICK))
+        rule.waitForIdle()
+        assertEquals(evening, shown)
+
+        rule.runOnUiThread { owner.registry.currentState = Lifecycle.State.STARTED }
+        rule.waitForIdle()
+        assertEquals(clock, shown)
     }
 
     private companion object {

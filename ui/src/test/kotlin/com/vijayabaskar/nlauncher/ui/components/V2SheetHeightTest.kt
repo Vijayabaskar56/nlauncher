@@ -23,6 +23,7 @@ import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.ThemeSpec
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -193,6 +194,7 @@ class V2SheetHeightTest {
         val keep = rule.onNodeWithTag("keep").bounds()
         val long = rule.onNodeWithTag("long").bounds()
         assertTrue("the main button goes on top", long.bottom <= keep.top + 0.5f)
+        assertEquals("stacked buttons keep the row gap", V2Spacing.stackGap.value, keep.top - long.bottom, 1f)
         assertEquals(300f, long.width, 1f)
     }
 }

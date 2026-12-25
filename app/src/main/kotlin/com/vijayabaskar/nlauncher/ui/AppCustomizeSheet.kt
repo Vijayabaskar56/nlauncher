@@ -24,7 +24,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -386,15 +386,16 @@ private fun IconGrid(
 ) {
     // Cells a screen ahead are composed and drawn before they scroll in, so their icons
     // have that long to load.
-    val gridState = rememberLazyGridState(cacheWindow = PickerCacheWindow)
+    val gridState = rememberLazyGridState()
     LaunchedEffect(shownFor) { gridState.scrollToItem(0) }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(GridCellSize),
         state = gridState,
         modifier = Modifier.fillMaxSize().selectableGroup(),
+        cacheWindow = PickerCacheWindow,
     ) {
         // The app's own icon leads the grid, so going back to it is one more choice, marked like the rest.
-        item(key = APP_ICON_CELL_KEY) {
+        item(key = APP_ICON_CELL_KEY, contentType = "app-icon") {
             IconCell(
                 label = stringResource(R.string.customize_use_app_icon),
                 isSelected = chosenIcon == null,
@@ -404,7 +405,7 @@ private fun IconGrid(
                 cachedIcon = { sizePx -> cachedAppIcon(app, sizePx) },
             )
         }
-        items(icons, key = { icon -> "${icon.packPackage}/${icon.drawableName}" }) { icon ->
+        items(icons, key = { icon -> "${icon.packPackage}/${icon.drawableName}" }, contentType = { "pack-icon" }) { icon ->
             IconCell(
                 label = icon.drawableName.replace('_', ' '),
                 isSelected = icon == chosenIcon,
@@ -465,7 +466,7 @@ private fun IconCell(
     val shape = LauncherTheme.shapes.row
     val selection = rememberV2StateFraction(isSelected)
     // Composed only while there is something of it to see, since a pack has thousands of cells.
-    val hasBadge by remember(selection) { derivedStateOf { selection.value > 0f } }
+    val hasBadge by remember(selection) { computedStateOf { selection.value > 0f } }
     Box(
         modifier = Modifier
             .v2PressScale()

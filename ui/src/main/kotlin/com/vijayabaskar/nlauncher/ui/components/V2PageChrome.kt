@@ -8,7 +8,7 @@ import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -169,8 +169,8 @@ fun V2PageBar(
     modifier: Modifier = Modifier,
     backDescription: String = "",
 ) {
-    val collapsed by remember(scroll) { derivedStateOf { scroll.collapse >= 1f } }
-    val shown = remember(scroll) { Animatable(if (scroll.collapse >= 1f) 1f else 0f) }
+    val collapsed by remember(scroll) { computedStateOf { scroll.collapse >= 1f } }
+    val shown = remember(scroll) { Animatable(if (collapsed) 1f else 0f) }
     val disabled = rememberAnimationsDisabled()
     LaunchedEffect(collapsed, disabled) {
         val target = if (collapsed) 1f else 0f

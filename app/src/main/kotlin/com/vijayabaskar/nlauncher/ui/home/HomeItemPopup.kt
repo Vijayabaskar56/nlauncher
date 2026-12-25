@@ -2,7 +2,6 @@ package com.vijayabaskar.nlauncher.ui.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,10 +24,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Path
@@ -61,6 +59,7 @@ import com.vijayabaskar.nlauncher.ui.components.menuColors
 import com.vijayabaskar.nlauncher.ui.components.menuDimColor
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.v2MenuPlate
+import com.vijayabaskar.nlauncher.ui.components.v2ModalFocus
 import kotlin.math.roundToInt
 
 /**
@@ -126,7 +125,6 @@ internal fun HomeItemPopup(
     val density = LocalDensity.current
     val pop = motion ?: rememberPopMotion(initialOpen = false)
     val disabled = rememberAnimationsDisabled()
-    val focusRequester = remember { FocusRequester() }
     var popupSize by remember { mutableStateOf(IntSize.Zero) }
     LaunchedEffect(visible, disabled) {
         if (visible) {
@@ -135,9 +133,6 @@ internal fun HomeItemPopup(
             if (disabled) pop.snapTo(0f) else pop.close()
             onHidden()
         }
-    }
-    LaunchedEffect(visible) {
-        if (visible) runCatching { focusRequester.requestFocus() }
     }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val screenWidth = constraints.maxWidth.toFloat()
@@ -164,6 +159,7 @@ internal fun HomeItemPopup(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .focusProperties { canFocus = false }
                     .clickable(interactionSource = null, indication = null, onClick = onDismiss),
             )
         }
@@ -184,8 +180,7 @@ internal fun HomeItemPopup(
                     )
                 }
                 .then(if (shortcuts.isEmpty()) Modifier.widthIn(max = PopupMaxWidth) else Modifier.width(PopupMaxWidth))
-                .focusRequester(focusRequester)
-                .focusable()
+                .v2ModalFocus(open = visible)
                 .semantics {
                     paneTitle = title
                     isTraversalGroup = true

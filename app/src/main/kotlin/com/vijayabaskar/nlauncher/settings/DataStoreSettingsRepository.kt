@@ -11,19 +11,26 @@ import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.dataStoreFile
 import com.vijayabaskar.nlauncher.widgets.WidgetLog
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.retryWhen
 
 private const val SETTINGS_FILE_NAME = "launcher_settings.json"
 private const val LOG_TAG = "SettingsRepository"
+private const val SETTINGS_RETRY_MS = 500L
+private const val SETTINGS_RETRY_MAX_MS = 30_000L
+private const val SETTINGS_RETRIES_BEFORE_DEFAULTS = 2L
 
 /**
  * Stores [LauncherSettings] in one JSON file. Get the process-wide instance with [getInstance]:
@@ -35,12 +42,33 @@ class DataStoreSettingsRepository internal constructor(
     private val onWidgetsWritten: (before: List<PlacedWidget>, after: List<PlacedWidget>) -> Unit = { _, _ -> },
 ) : SettingsRepository {
 
-    // This is the Home app, so any read error must degrade to defaults rather than crash on every start.
-    override val settings: Flow<LauncherSettings> = dataStore.data.map(TagMigration::migrate).catch { error ->
-        if (error is CancellationException) throw error
-        Log.w(LOG_TAG, "Settings could not be read; showing defaults", error)
-        emit(LauncherSettings().sanitized())
-    }.distinctUntilChanged()
+    // This is the Home app, so any read error must degrade to defaults rather than crash on every start,
+    // or leave Home blank. A disk error may pass, so the stored settings still replace those defaults.
+    override val settings: Flow<LauncherSettings> = dataStore.data
+        .retryWhen { cause, attempt ->
+            if (cause !is IOException) return@retryWhen false
+            if (attempt == SETTINGS_RETRIES_BEFORE_DEFAULTS) {
+                Log.w(LOG_TAG, "Settings still cannot be read; showing defaults", cause)
+                emit(LauncherSettings().sanitized())
+            }
+            delay(minOf(SETTINGS_RETRY_MS * (attempt + 1), SETTINGS_RETRY_MAX_MS))
+            true
+        }
+        .map(TagMigration::migrate)
+        .catch { error ->
+            if (error is CancellationException) throw error
+            Log.w(LOG_TAG, "Settings could not be read; showing defaults", error)
+            emit(LauncherSettings().sanitized())
+        }.distinctUntilChanged()
+
+    override suspend fun storedOrNull(): LauncherSettings? = try {
+        TagMigration.migrate(dataStore.data.first())
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        Log.w(LOG_TAG, "Settings could not be read; keeping stored widgets", error)
+        null
+    }
 
     override suspend fun update(transform: (LauncherSettings) -> LauncherSettings) {
         try {

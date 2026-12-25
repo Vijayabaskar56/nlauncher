@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -97,6 +97,16 @@ internal fun HomePage(
     val iconSize = metrics.iconSize.dp
     val animationsDisabled = rememberAnimationsDisabled()
     val pinnedShortcuts = LocalHomeShortcuts.current.byId
+    val pageTiles = remember(home.tiles, page) {
+        home.tiles.orEmpty()
+            .filter { tile -> tile.page == page }
+            .sortedWith(compareBy<HomeTile>({ tile -> tile.y }, { tile -> tile.x }, { tile -> tile.appId ?: tile.folder?.id ?: "" }))
+    }
+    val pageWidgets = remember(home.widgets, page) {
+        home.widgets
+            .filter { widget -> widget.page == page && widget.x >= 0 && widget.y >= 0 }
+            .sortedWith(compareBy<PlacedWidget>({ widget -> widget.y }, { widget -> widget.x }, { widget -> widget.appWidgetId }))
+    }
 
     val entries = buildList {
         val mediaRow = HomeGrid.reservedRow(home)
@@ -116,9 +126,6 @@ internal fun HomePage(
             )
         }
 
-        val pageTiles = home.tiles.orEmpty()
-            .filter { tile -> tile.page == page }
-            .sortedWith(compareBy<HomeTile>({ tile -> tile.y }, { tile -> tile.x }, { tile -> tile.appId ?: tile.folder?.id ?: "" }))
         for (tile in pageTiles) {
             if (tile.x !in 0 until columns || tile.y !in 0 until rows) continue
             val view = homeTileView(tile, apps, hiddenApps, pinnedShortcuts) ?: continue
@@ -154,9 +161,6 @@ internal fun HomePage(
             )
         }
 
-        val pageWidgets = home.widgets
-            .filter { widget -> widget.page == page && widget.x >= 0 && widget.y >= 0 }
-            .sortedWith(compareBy<PlacedWidget>({ widget -> widget.y }, { widget -> widget.x }, { widget -> widget.appWidgetId }))
         for (widget in pageWidgets) {
             add(
                 HomePageItem(
@@ -164,7 +168,7 @@ internal fun HomePage(
                     rect = CellRect(x = widget.x, y = widget.y, spanX = widget.spanX, spanY = widget.spanY),
                 ) {
                     val widgetKey = HomeItemKey.Widget(widget.appWidgetId)
-                    val heldWidget by remember(dragState, widgetKey) { derivedStateOf { dragState?.replica?.key == widgetKey } }
+                    val heldWidget by remember(dragState, widgetKey) { computedStateOf { dragState?.replica?.key == widgetKey } }
                     val coordinates = remember { ItemCoordinates() }
                     val widgetLanding = LocalWidgetLanding.current
                     // The long press answers before the drag does: a widget's drag waits for the first

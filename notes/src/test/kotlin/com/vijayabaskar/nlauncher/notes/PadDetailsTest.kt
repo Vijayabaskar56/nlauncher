@@ -57,8 +57,14 @@ class PadDetailsTest {
 
     private fun store(job: Job) = NoteStore(CoroutineScope(Dispatchers.IO + job), NoteImages(File(folder, "images"))) { file }
 
-    private fun open(vararg notes: Note, fontScale: Float = 1f, first: String? = null) {
+    /** [picture] names a file to put among the pictures, once the store's start has deleted those no note shows. */
+    private fun open(vararg notes: Note, fontScale: Float = 1f, first: String? = null, picture: String? = null) {
         val store = store(scope.coroutineContext[Job]!!)
+        if (picture != null) {
+            runBlocking { store.all.first() }
+            File(folder, "images").mkdirs()
+            File(folder, "images/$picture").writeText("x")
+        }
         if (notes.isNotEmpty()) {
             store.saveAll(notes.toList())
             store.save(NotesSettings(hasTorn = true))
@@ -204,9 +210,7 @@ class PadDetailsTest {
 
     @Test
     fun aPictureWithoutWordsIsSpokenAsOne() {
-        File(folder, "images").mkdirs()
-        File(folder, "images/a-10x10").writeText("x")
-        open(note("1", "Milk\n![](images/a-10x10)\n![The plan](images/a-10x10)\n![](images/gone-10x10)", 1))
+        open(note("1", "Milk\n![](images/a-10x10)\n![The plan](images/a-10x10)\n![](images/gone-10x10)", 1), picture = "a-10x10")
 
         val said = field { text.getSpans(0, text.length, ReplacementSpan::class.java).sortedBy(text::getSpanStart).mapNotNull { it.contentDescription?.toString() } }
         assertEquals(listOf("Picture", "The plan", "This picture is missing"), said)

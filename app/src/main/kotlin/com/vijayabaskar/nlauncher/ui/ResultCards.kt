@@ -650,8 +650,10 @@ private fun cardSubtitle(result: LauncherResult, words: CardRowWords, isAudio: B
 /** Whether [result]'s picture or leaf takes the round plate's place. */
 private fun drawsOwnShape(result: LauncherResult): Boolean = when (result) {
     is EventResult -> true
-    is ContactResult, is FileResult -> (result as ProviderResult).hasImage
-    else -> false
+    is ContactResult -> result.hasImage
+    is FileResult -> result.hasImage
+    is AppResult, is ShortcutResult, is SettingResult, is CommandResult, is AccessResult,
+    is ArticleResult, is WebsiteResult, is NoteResult, is QuickActionResult -> false
 }
 
 @Composable

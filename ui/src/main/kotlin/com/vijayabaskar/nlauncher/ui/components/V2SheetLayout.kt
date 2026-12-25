@@ -122,11 +122,11 @@ fun V2ButtonRow(modifier: Modifier = Modifier, content: @Composable () -> Unit) 
                 placeables.forEachIndexed { index, it -> it.placeRelative(index * (share + gap), (height - it.height) / 2) }
             }
         } else {
-            layout(constraints.maxWidth, placeables.sumOf { it.height }) {
+            layout(constraints.maxWidth, placeables.sumOf { it.height } + gap * (placeables.size - 1)) {
                 var y = 0
                 placeables.asReversed().forEach {
                     it.placeRelative(0, y)
-                    y += it.height
+                    y += it.height + gap
                 }
             }
         }

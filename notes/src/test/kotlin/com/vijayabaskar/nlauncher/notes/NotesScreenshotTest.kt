@@ -50,6 +50,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Rule
 import org.junit.Test
@@ -380,9 +382,13 @@ class NotesScreenshotTest {
         fontScale: Float = 1f,
         prepare: () -> Unit = {},
     ) {
-        if (hasPicture) picture()
         val store = NoteStore(scope, NoteImages(File(folder, "images")), { NOW }) {
             if (savesFail) throw IOException("full") else File(folder, "notes.json")
+        }
+        if (hasPicture) {
+            // The store's start deletes the pictures no note shows yet, so this one comes after it.
+            runBlocking { store.all.first() }
+            picture()
         }
         store.saveAll(notes)
         store.save(NotesSettings(hasTorn = taught, textScale = scale))

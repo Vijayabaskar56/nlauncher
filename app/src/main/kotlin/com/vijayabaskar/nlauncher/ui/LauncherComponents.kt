@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -56,10 +57,14 @@ internal fun AsyncIcon(
     var liveRefresh by remember { mutableIntStateOf(0) }
     val hit = remember(key, sizePx, liveRefresh) { cached(sizePx) }
     var loaded by remember { mutableStateOf<ImageBitmap?>(null) }
-    LaunchedEffect(key, sizePx, liveRefresh) {
+    if (hit != null) {
         // A hit is recorded too, so the next miss keeps this icon rather than an older one.
-        // Pictures come from other apps, contacts and the web, so one too odd to draw keeps its placeholder.
-        loaded = hit ?: orNullOnFailure { load(sizePx) }
+        SideEffect { loaded = hit }
+    } else {
+        LaunchedEffect(key, sizePx, liveRefresh) {
+            // Pictures come from other apps, contacts and the web, so one too odd to draw keeps its placeholder.
+            loaded = orNullOnFailure { load(sizePx) }
+        }
     }
     val shown = hit ?: loaded ?: lastShown()
     RefreshWhenStale(shown) { liveRefresh++ }

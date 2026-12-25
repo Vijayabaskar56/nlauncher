@@ -135,9 +135,7 @@ class PinRequests(
         if (plan == ShortcutPinPlan.NoRoom) return failed(R.string.action_add_to_home_no_room)
         if (!acceptRequest(request)) return failed()
         if (plan is ShortcutPinPlan.Place) {
-            updateHome { home ->
-                (planShortcutPin(home, tileId, page) as? ShortcutPinPlan.Place)?.home ?: home
-            }
+            updateHome { home -> withAcceptedShortcut(home, tileId, page) }
             onShortcutPinned()
         }
         notify(R.string.pin_added)

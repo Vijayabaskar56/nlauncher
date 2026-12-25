@@ -100,7 +100,9 @@ internal fun WidgetsSection(
     }
     // A second tap on a row's X must not run out the Undo that the first one offers.
     val removing = remember { mutableSetOf<Int>() }
-    val pages = home.widgets.groupBy { widget -> widget.page }.toList().sortedBy { (page, _) -> page }
+    val pages = remember(home.widgets) {
+        home.widgets.groupBy { widget -> widget.page }.toList().sortedBy { (page, _) -> page }
+    }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         if (showTitle) {

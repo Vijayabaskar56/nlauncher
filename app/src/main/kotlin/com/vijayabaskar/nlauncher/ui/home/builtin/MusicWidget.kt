@@ -23,7 +23,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -140,7 +140,7 @@ internal fun MusicWidget(modifier: Modifier = Modifier) {
                     },
                     spokenProgress = remember(playing, context) {
                         playing.progress?.let { progress ->
-                            val step = derivedStateOf { progress.positionAt(nowMs.longValue, playing.isPlaying) / SPOKEN_STEP_MS }
+                            val step = computedStateOf { progress.positionAt(nowMs.longValue, playing.isPlaying) / SPOKEN_STEP_MS }
                             val spoken = { spokenProgress(context, progress, step.value * SPOKEN_STEP_MS) }
                             spoken
                         }

@@ -3,6 +3,7 @@ package com.vijayabaskar.nlauncher
 import com.vijayabaskar.nlauncher.calendar.CalendarSource
 import com.vijayabaskar.nlauncher.localsearch.ContextPermissionChecker
 import com.vijayabaskar.nlauncher.ui.SheetAnswer
+import com.vijayabaskar.nlauncher.ui.isHiddenBy
 import com.vijayabaskar.nlauncher.ui.home.builtin.BuiltinWidgetEnvironment
 import com.vijayabaskar.nlauncher.ui.home.builtin.CalendarAgendaSource
 import com.vijayabaskar.nlauncher.ui.home.builtin.FavoritesSource
@@ -43,6 +44,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
@@ -54,6 +56,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toAndroidRect
 import androidx.compose.ui.graphics.toArgb
@@ -62,6 +66,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import com.vijayabaskar.nlauncher.apps.ProfileKind
 import com.vijayabaskar.nlauncher.apps.launchOrigin
 import com.vijayabaskar.nlauncher.settings.AllAppsLayout
@@ -156,6 +161,8 @@ import com.vijayabaskar.nlauncher.ui.settings.HiddenApps
 import com.vijayabaskar.nlauncher.ui.settings.HiddenResult
 import com.vijayabaskar.nlauncher.ui.ResultIcon
 import com.vijayabaskar.nlauncher.ui.settings.SettingsOverlayPage
+import com.vijayabaskar.nlauncher.ui.components.v2FocusCoveredBy
+import com.vijayabaskar.nlauncher.ui.components.v2ModalFocus
 import com.vijayabaskar.nlauncher.ui.settings.SettingsScreen
 import com.vijayabaskar.nlauncher.ui.settings.GestureAppChoices
 import com.vijayabaskar.nlauncher.ui.settings.SearchAppChoices
@@ -250,8 +257,9 @@ class LauncherActivity : ComponentActivity() {
                             canType = { viewModel.surface == Surface.Search && !viewModel.isSettingsOpen },
                         )
                     }
-                    remember(searchNav, scope) {
+                    DisposableEffect(searchNav, scope) {
                         cutToHome = { scope.launch(start = CoroutineStart.UNDISPATCHED) { searchNav.cutToHome() } }
+                        onDispose { cutToHome = null }
                     }
                     val settingsPresence = remember {
                         Animatable(if (viewModel.isSettingsOpen) 1f else 0f)
@@ -329,13 +337,18 @@ class LauncherActivity : ComponentActivity() {
                     // Everything a pin request's sheet opens over: Home, Search or Settings. It blurs
                     // and dims while the sheet is up, as a surface does under Search's sheets.
                     val pinBackdrop = rememberV2BackdropState()
+                    val settingsFocus = remember { FocusRequester() }
                     Box(modifier = Modifier.fillMaxSize()) {
                         V2BackdropLayer(state = pinBackdrop, modifier = Modifier.fillMaxSize()) {
                         WallpaperDimLayer(settings.theme.wallpaperDimPercent)
                             V2SearchSurfaceStack(
                                 state = searchNav,
                                 fromTop = viewModel.searchFromTop,
-                                modifier = Modifier.fillMaxSize(),
+                                // Under Settings, neither a screen reader nor a keyboard reaches it.
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .then(if (viewModel.isSettingsOpen) Modifier.clearAndSetSemantics {} else Modifier)
+                                    .v2FocusCoveredBy(settingsFocus.takeIf { settingsComposed && viewModel.isSettingsOpen }),
                                 onPullDismiss = viewModel::closeSearch,
                                 home = {
                                     NLauncherHomeTheme(settings.theme, rememberWallpaperTone(settings.theme.wallpaperDimPercent)) {
@@ -409,7 +422,9 @@ class LauncherActivity : ComponentActivity() {
                                         val presence = settingsPresence.value.coerceIn(0f, 1f)
                                         alpha = presence
                                         translationY = (1f - presence) * V2Motion.slide.toPx()
-                                    },
+                                    }
+                                    .focusRequester(settingsFocus)
+                                    .v2ModalFocus(open = viewModel.isSettingsOpen, onlyFromKeys = true),
                             ) {
                                 val iconPacks by viewModel.iconPacks.collectAsStateWithLifecycle()
                                 key(viewModel.settingsSession) {
@@ -744,9 +759,7 @@ private fun rememberBuiltinWidgets(viewModel: LauncherViewModel, settings: Launc
                     val lookup by viewModel.markedResults.collectAsStateWithLifecycle()
                     val marks = currentSettings
                     remember(lookup, marks.favoriteResults, marks.hiddenApps, marks.hiddenResults) {
-                        lookup.resolveAll(marks.favoriteResults).filterNot { row ->
-                            if (row is AppResult) row.app.id in marks.hiddenApps else row.resultKey?.serialized in marks.hiddenResults
-                        }
+                        lookup.resolveAll(marks.favoriteResults).filterNot { row -> row.isHiddenBy(marks.hiddenApps, marks.hiddenResults) }
                     }
                 },
                 icons = RowIcons(

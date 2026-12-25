@@ -385,7 +385,10 @@ class TagManagerScreenTest {
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
         rule.mainClock.advanceTimeByFrame()
         rule.mainClock.advanceTimeByFrame()
-        assertTrue("no jump when turned back", topOf("Rename") - interruptedAt < 14.dp)
+        assertTrue(
+            "no jump when turned back",
+            kotlin.math.abs((topOf("Rename") - interruptedAt).value) < 14f,
+        )
         rule.mainClock.advanceTimeBy(2_000)
         rule.onNodeWithText("Rename").assertDoesNotExist()
         rule.onNodeWithText("New tag").assertExists()

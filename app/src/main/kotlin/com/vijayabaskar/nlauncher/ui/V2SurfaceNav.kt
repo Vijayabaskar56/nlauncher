@@ -17,6 +17,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -32,6 +34,8 @@ import com.vijayabaskar.nlauncher.theme.backdropBlur
 import com.vijayabaskar.nlauncher.theme.rememberV2BackdropState
 import com.vijayabaskar.nlauncher.ui.components.V2PullDismissState
 import com.vijayabaskar.nlauncher.ui.components.v2PullToDismiss
+import com.vijayabaskar.nlauncher.ui.components.v2FocusBoundary
+import com.vijayabaskar.nlauncher.ui.components.v2FocusCoveredBy
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.sqrt
@@ -248,6 +252,7 @@ fun V2SearchSurfaceStack(
     val pull = remember { V2PullDismissState() }
     val scope = rememberCoroutineScope()
     val currentOnPullDismiss by rememberUpdatedState(onPullDismiss)
+    val searchFocus = remember { FocusRequester() }
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val leaving = state.isLeaving
         Box(
@@ -269,7 +274,8 @@ fun V2SearchSurfaceStack(
                     // wallpaper, not the Home grid underneath.
                     alpha = v2SearchHomeAlpha(progress)
                 }
-                .backdropBlur { v2SearchPulledProgress(state.progress.value, pull.fraction) },
+                .backdropBlur { v2SearchPulledProgress(state.progress.value, pull.fraction) }
+                .v2FocusCoveredBy(searchFocus.takeIf { state.searchComposed && !leaving }),
         ) {
             home()
         }
@@ -308,7 +314,9 @@ fun V2SearchSurfaceStack(
                         alpha = v2SearchLayerAlpha(progress)
                         val downward = state.exitsDownward || pull.offsetPx > 0f
                         translationY = v2SearchTranslationY(progress, size.height, fromTop = fromTop && !downward)
-                    },
+                    }
+                    .focusRequester(searchFocus)
+                    .v2FocusBoundary(holds = !leaving),
             ) {
                 val presence = remember(state, pull) { { v2SearchPulledProgress(state.progress.value, pull.fraction) } }
                 CompositionLocalProvider(LocalV2Backdrop provides searchBackdrop, LocalV2SearchPresence provides presence) { search() }

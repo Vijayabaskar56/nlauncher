@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -723,7 +723,7 @@ private fun DropBar(state: HomeDragState) {
     val key = replica?.key ?: memo.key ?: return
     val uninstall = memo.uninstall
     val hoveredAction by remember {
-        derivedStateOf { (state.hover as? DropTarget.Bar)?.action }
+        computedStateOf { (state.hover as? DropTarget.Bar)?.action }
     }
     val colors = LauncherTheme.colors
     val shape = LauncherTheme.shapes.pill

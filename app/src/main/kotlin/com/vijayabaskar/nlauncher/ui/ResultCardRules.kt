@@ -287,7 +287,9 @@ private fun placeFromField(index: Int, count: Int): CardPlace = when {
 
 /** Each app's shortcuts among what Search can find, so hidden shortcuts and profiles stay out. */
 fun shortcutsByApp(found: Sequence<LauncherResult>): Map<String, List<ShortcutResult>> =
-    found.filterIsInstance<ShortcutResult>().filter { shortcut -> shortcut.app != null }.groupBy { shortcut -> shortcut.app!!.id }
+    found.filterIsInstance<ShortcutResult>()
+        .mapNotNull { shortcut -> shortcut.app?.let { app -> app.id to shortcut } }
+        .groupBy({ it.first }, { it.second })
 
 /**
  * [sections] with the shortcuts of the only app that matches, up to the two its card holds, the
@@ -330,7 +332,8 @@ fun withSearchElsewhere(
                 is AccessResult -> false
                 is CommandResult -> result.command !is WebSearch
                 is QuickActionResult -> result.takesEnter
-                else -> true
+                is AppResult, is ShortcutResult, is SettingResult, is ContactResult,
+                is EventResult, is FileResult, is ArticleResult, is WebsiteResult, is NoteResult -> true
             }
         }
     }

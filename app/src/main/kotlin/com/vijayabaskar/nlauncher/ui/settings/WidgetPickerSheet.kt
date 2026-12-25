@@ -179,18 +179,33 @@ internal fun WidgetPickerSheet(
                     state = list,
                     contentPadding = PaddingValues(start = V2Spacing.pageMargin, end = V2Spacing.pageMargin, bottom = V2Spacing.pageMargin),
                 ) {
-                    item(key = "label:builtin") { SectionLabel(stringResource(R.string.widgets_picker_builtin)) }
-                    items(items = BuiltinWidgetSpecs.offered, key = { kind -> "builtin:${kind.token}" }) { kind ->
+                    item(key = "label:builtin", contentType = "label") {
+                        SectionLabel(stringResource(R.string.widgets_picker_builtin))
+                    }
+                    items(
+                        items = BuiltinWidgetSpecs.offered,
+                        key = { kind -> "builtin:${kind.token}" },
+                        contentType = { "builtin" },
+                    ) { kind ->
                         BuiltinCard(kind = kind, columns = columns, page = page, onClick = { sheet.closeThen { onPickBuiltin(kind, page) } })
                     }
-                    item(key = "label:apps") { SectionLabel(stringResource(R.string.widgets_picker_apps)) }
+                    item(key = "label:apps", contentType = "label") {
+                        SectionLabel(stringResource(R.string.widgets_picker_apps))
+                    }
                     when (phase) {
-                        PickerPhase.Loading -> item(key = "message") { V2Message(stringResource(R.string.widgets_picker_loading)) }
-                        PickerPhase.Empty -> item(key = "message") { V2Message(stringResource(R.string.widgets_picker_empty)) }
-                        PickerPhase.Error -> item(key = "message") { V2Message(stringResource(R.string.widgets_picker_error)) }
+                        PickerPhase.Loading -> item(key = "message", contentType = "message") {
+                            V2Message(stringResource(R.string.widgets_picker_loading))
+                        }
+                        PickerPhase.Empty -> item(key = "message", contentType = "message") {
+                            V2Message(stringResource(R.string.widgets_picker_empty))
+                        }
+                        PickerPhase.Error -> item(key = "message", contentType = "message") {
+                            V2Message(stringResource(R.string.widgets_picker_error))
+                        }
                         PickerPhase.Ready -> itemsIndexed(
                             items = groups.orEmpty(),
                             key = { _, (group, _) -> "group:${groupKey(group)}" },
+                            contentType = { _, _ -> "group" },
                         ) { index, (group, widgets) ->
                             val key = groupKey(group)
                             V2SettingsGroupPart(isFirst = index == 0, isLast = index == groups.orEmpty().lastIndex) {
