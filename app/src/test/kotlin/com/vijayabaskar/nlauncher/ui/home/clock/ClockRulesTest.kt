@@ -10,6 +10,19 @@ import kotlin.math.hypot
 
 class ClockRulesTest {
     @Test
+    fun `the battery level is a percent of the scale the phone reports`() {
+        assertEquals(ClockBattery(percent = 82, charging = false), clockBattery(level = 82, scale = 100, charging = false))
+        assertEquals(ClockBattery(percent = 50, charging = true), clockBattery(level = 128, scale = 255, charging = true))
+        assertEquals(ClockBattery(percent = 100, charging = true), clockBattery(level = 101, scale = 100, charging = true))
+    }
+
+    @Test
+    fun `a phone that reports no level shows no battery`() {
+        assertNull(clockBattery(level = -1, scale = 100, charging = false))
+        assertNull(clockBattery(level = 50, scale = 0, charging = false))
+    }
+
+    @Test
     fun `every digit and the colon have a glyph of the matrix height`() {
         for (char in "0123456789:") {
             val glyph = DotGlyphs.glyphFor(char)

@@ -19,6 +19,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.longOrNull
@@ -257,11 +258,16 @@ private fun rawEntryCounts(settings: JsonObject): BackupCounts {
         taggedItems = settings.sizeOf<JsonObject>("appTags") + settings.sizeOf<JsonObject>("resultTags"),
         appOverrides = (settings["appOverrides"] as? JsonObject)?.size ?: 0,
         customPalettes = (theme?.get("customPalettes") as? JsonArray)?.size ?: 0,
-        widgets = (home?.get("widgets") as? JsonArray)?.size ?: 0,
+        // Reading an older file adds the clock its header row showed, which is no entry of the file's list.
+        widgets = ((home?.get("widgets") as? JsonArray)?.size ?: 0) + (if (settings.showsHeaderClock()) 1 else 0),
         changedGestures = (home?.get("gestures") as? JsonObject)?.size ?: 0,
         homeTiles = (home?.get("tiles") as? JsonArray)?.size ?: 0,
     )
 }
+
+/** Whether reading [this] turns an older build's header clock into a widget; that row was on unless switched off. */
+private fun JsonObject.showsHeaderClock(): Boolean =
+    ((get("home") as? JsonObject)?.get("showClock") as? JsonPrimitive)?.booleanOrNull ?: true
 
 private fun BackupCounts.leftOut(kept: BackupCounts): Int = listOf(
     favorites - kept.favorites,

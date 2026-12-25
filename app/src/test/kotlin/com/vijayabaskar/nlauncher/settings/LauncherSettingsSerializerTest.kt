@@ -16,7 +16,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LauncherSettingsSerializerTest {
-    private val defaults = LauncherSettings(home = HomeSettings(tiles = emptyList()))
+    private val defaults = LauncherSettings(home = HomeSettings(tiles = emptyList())).sanitized()
     private val samplePalette = CustomPalette(
         id = "custom:one",
         name = "Ocean",
@@ -50,6 +50,7 @@ class LauncherSettingsSerializerTest {
             showClock = false,
             showMedia = false,
             showBadges = false,
+            glassWidgets = true,
             widgets = listOf(
                 PlacedWidget(
                     appWidgetId = 7,
@@ -297,7 +298,7 @@ class LauncherSettingsSerializerTest {
                     spanY = 5,
                 ),
             ),
-            settings.home.widgets,
+            settings.home.widgets.filterNot(PlacedWidget::isBuiltin),
         )
         assertEquals(2, settings.home.pageCount)
     }

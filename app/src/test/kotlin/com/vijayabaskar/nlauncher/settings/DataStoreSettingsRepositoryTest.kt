@@ -27,7 +27,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
 class DataStoreSettingsRepositoryTest {
-    private val defaults = LauncherSettings(home = HomeSettings(tiles = emptyList()))
+    private val defaults = LauncherSettings(home = HomeSettings(tiles = emptyList())).sanitized()
     private val directory: File = Files.createTempDirectory("settings-test").toFile()
     private val file = File(directory, "settings.json")
 
@@ -98,7 +98,8 @@ class DataStoreSettingsRepositoryTest {
         repository.update { current -> current.copy(home = current.home.copy(widgets = current.home.widgets + widget.copy(x = 1))) }
         repository.update { current -> current.copy(home = current.home.copy(widgets = emptyList())) }
 
-        assertEquals(listOf(emptyList<Int>() to listOf(7), listOf(7) to listOf(7), listOf(7) to emptyList()), reports)
+        // A new install starts with the clock.
+        assertEquals(listOf(listOf(-1) to listOf(7), listOf(7) to listOf(7), listOf(7) to emptyList()), reports)
     }
 
     @Test
@@ -158,7 +159,7 @@ class DataStoreSettingsRepositoryTest {
 
         val seen = repository.settings.onEach { broken = false }.take(2).toList()
 
-        assertEquals(listOf(LauncherSettings(), stored), seen)
+        assertEquals(listOf(LauncherSettings().sanitized(), stored), seen)
     }
 
     private fun fakeStore(read: () -> LauncherSettings): DataStore<LauncherSettings> =

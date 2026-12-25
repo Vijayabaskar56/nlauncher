@@ -9,7 +9,8 @@ private fun candidate(
     status: PlaybackStatus = PlaybackStatus.Playing,
     lastUpdatedAt: Long = 0L,
     hasTitle: Boolean = true,
-) = SessionCandidate(id = id, status = status, lastUpdatedAt = lastUpdatedAt, hasTitle = hasTitle)
+    packageName: String = "com.example.music",
+) = SessionCandidate(id = id, packageName = packageName, status = status, lastUpdatedAt = lastUpdatedAt, hasTitle = hasTitle)
 
 private fun actions(
     canPlay: Boolean = false,
@@ -81,6 +82,22 @@ class MediaRulesTest {
         )
 
         assertEquals(2, chosen?.id)
+    }
+
+    @Test
+    fun `an ignored player never takes the card from one that is followed`() {
+        val candidates = listOf(
+            candidate(id = 1, packageName = "com.example.video", lastUpdatedAt = 900L),
+            candidate(id = 2, status = PlaybackStatus.Paused, lastUpdatedAt = 100L),
+        )
+
+        assertEquals(1, chooseSession(candidates)?.id)
+        assertEquals(2, chooseSession(candidates, ignoredPlayers = setOf("com.example.video"))?.id)
+    }
+
+    @Test
+    fun `with every playing app ignored nothing is shown`() {
+        assertNull(chooseSession(listOf(candidate(id = 1)), ignoredPlayers = setOf("com.example.music")))
     }
 
     @Test

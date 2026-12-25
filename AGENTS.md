@@ -11,10 +11,8 @@ Read it before changing `sdk`, adding a sibling app or working on extensions.
 [docs/FUTURE.md](docs/FUTURE.md) holds the later roadmap: sibling apps, the plugin SDK and the
 extension store.
 
-[docs/DESIGN.md](docs/DESIGN.md) says which component, size, colour and motion to use for each thing the UI
-repeats. Read it before changing any screen, and add what is missing to `:ui` instead of the screen.
-Before designing a new app, widget or screen, read [docs/DESIGN_THINKING.md](docs/DESIGN_THINKING.md): whether it
-should exist and which instrument it borrows. [docs/DOT_THEME.md](docs/DOT_THEME.md) holds the Dot theme's look.
+Use the shared components in `:ui` for anything a screen repeats; add what is missing to the kit
+instead of the screen.
 
 ## Gate
 
@@ -27,13 +25,13 @@ Gradle build is still running.
 Run before calling a change done:
 
 ```sh
-scripts/gate.sh   # ./gradlew :sdk:testDebugUnitTest :ui:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug :ui:catalog:assembleDebug, under the lock
+scripts/gate.sh   # ./gradlew :sdk:testDebugUnitTest :ui:testDebugUnitTest :apps:notes:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug :apps:notes:assembleDebug :ui:catalog:assembleDebug, under the lock
 ```
 
 `:app:testDebugUnitTest` also verifies the Roborazzi screenshot baselines committed under
 `app/src/test/screenshots/v2/` and fails on any changed pixel. After an intended UI change,
 re-record them with `scripts/gate.sh :app:recordRoborazziDebug` and commit the updated
-PNGs with the code. `scripts/v2-diff.sh <screen>` compares a v2 screen to the design reference.
+PNGs with the code.
 
 - Unit tests run compiled code, not HotSwan's interpreter: `app/src/test/AndroidManifest.xml`
   removes HotSwan's startup initializer from the manifest Robolectric loads. Don't add HotSwan
@@ -84,6 +82,11 @@ or `installDebug` on a machine with the owner's phone attached).
 Never measure jank or frame times on the emulator: it renders on a software GPU and drops most
 frames whatever the code does. Measure the staging build on a phone.
 
+## Release build
+
+`scripts/release.sh` builds the signed release APK on the owner's Mac. [docs/RELEASE.md](docs/RELEASE.md)
+says where the key lives and how to release. Never commit the key or its password: the repo is public.
+
 ## Merge check
 
 An orchestrator runs `scripts/merge-check.sh <emulator serial>` after every merge into an
@@ -117,10 +120,9 @@ E2E_FULL=1 npx e2e run               # the whole suite, once, at the end
   `tests/home.e2e.ts`, then at most three files for the flow that merge changed. Merge several
   small branches before one such run. Never the whole suite per merge: "changed" runs grew to 10–12
   of the 19 files, 20–30 minutes each. The whole suite runs once, at the end, before the final report.
-- A project hook (`scripts/guard-e2e-full.sh`, wired in `.claude/settings.json`) enforces this in
-  Claude Code. It judges only segments that start a run (`npx e2e run`, `e2e run`, or `npm test` in
-  `e2e/`), and blocks one that names no test file or more than three, unless that segment carries
-  `E2E_FULL=1`. Its cases are in `scripts/guard-e2e-full.test.sh`.
+- `scripts/guard-e2e-full.sh` enforces this. It judges only segments that start a run (`npx e2e run`,
+  `e2e run`, or `npm test` in `e2e/`), and blocks one that names no test file or more than three,
+  unless that segment carries `E2E_FULL=1`. Its cases are in `scripts/guard-e2e-full.test.sh`.
 - `e2e.config.ts` pins the engine to `emulator-5554`. Without a `device`, it pools every booted
   Android device, including a phone attached over adb. Keep the pin, and check `npx e2e doctor`
   lists only the emulator before a run. Raw `adb` calls in tests go through `emulatorShell()` in
@@ -184,7 +186,7 @@ hotswan reload --device <emulator serial> --module :app   # after each edit; `ho
   `hotswan reload --device <emulator serial> --module :ui:catalog`.
 - A reload landed only when it reports `APPLIED` (exit 0). On `RESTART_REQUIRED` (exit 4), run
   `hotswan run` again.
-- `search/`, `icons/`, `commands/`, `localsearch/`, `contacts/`, `calendar/`, `files/` and `weather/` are excluded from HotSwan in `app/build.gradle.kts`, because
+- `search/`, `icons/`, `commands/`, `localsearch/`, `contacts/`, `calendar/`, `files/`, `plugins/` and `weather/` are excluded from HotSwan in `app/build.gradle.kts`, because
   its interpreter made them far too slow. A reload does not pick up an edit there; run
   `hotswan run`.
 - Each reload writes before, after and diff screenshots under `.hotswan/runs/`; read `compare.png`
@@ -195,14 +197,15 @@ hotswan reload --device <emulator serial> --module :app   # after each edit; `ho
   `adb -s <serial> shell run-as com.vijayabaskar.nlauncher.debug rm -r cache/icons cache/picker-icons cache/icon-pickers`.
 - `android preview` renders blank under HotSwan. To see a composable without a device, write a
   Roborazzi test (see `BuiltinWidgetScreenshotTest`).
-- Animation follows [docs/MOTION.md](docs/MOTION.md): draw-phase reads, springs for anything a
-  finger drives, interruptible motion, and how to test it.
+- Animation keeps motion interruptible, reads animated values in the draw phase, and uses springs
+  for anything a finger drives.
 
 ## Editing and commits
 
 - Edit Kotlin with the Edit tool, not python or sed splices. After any scripted edit, compile
   right away (`scripts/gate.sh :app:compileDebugKotlin`).
 - Every commit builds: a worker or a bisect may start from any of them.
+- Open pull requests against `dev`, never `main`; `main` is the release branch.
 
 ## Code layout
 
@@ -232,6 +235,16 @@ hotswan reload --device <emulator serial> --module :app   # after each edit; `ho
   `nlEcosystemPermission` placeholder (debug and staging share the debug name), and each app's build
   type picks the `sdk` build type of the same name. Two apps that declare one permission name with
   different keys cannot both install. `EcosystemPermissionTest` checks the debug name.
+- `apps/notes/` (the top-level folder, `:apps:notes`) is the first sibling app: a tear-off pad. A
+  note is one page; its corner or a sideways drag turns it, a pull on the strip tears it off into a pile that
+  never expires, and Back shows All notes as a rack of cards. `pad/` holds the folds, thresholds, order and
+  stack as plain Kotlin, and `text/` the Markdown document and its edits; change either test-first. `NoteField`
+  is the one live editor, and the page under it is a drawn `NotePreview`. `NotesViewModel` hands every edit to
+  the field at once, or the next key lands in old text. Notes are Markdown in one JSON file in DataStore.
+  Its screenshots, in `apps/notes/src/test/screenshots/`, are named after the states of the board the look was
+  picked from. The launcher's
+  `plugins/` package finds, binds and searches the sibling apps; a sibling that fails costs only its own
+  rows. Notes are private: never log, store, tag or remember a note's text or title.
 - `apps/` reads installed apps and their shortcuts from `LauncherApps`. `search/` ranks results
   and holds the usage history's rules. `usage/` stores that history. `settingsearch/` lists the
   settings pages search can open. `commands/` works out what a query asks for besides a search
@@ -246,11 +259,15 @@ hotswan reload --device <emulator serial> --module :app   # after each edit; `ho
   always in `CardKind`'s order from the field upward; `ui/ResultCards.kt` draws them. A row's swipes are
   `rowSwipes()` in `ui/RowSwipeRules.kt` and its hold menu offers the same actions. The one line over the
   field is `ui/FieldLineRules.kt`. The letter dial is `V2EdgeDial` in `:ui`. Change a rule test-first.
-- `MANAGE_EXTERNAL_STORAGE` finds documents, and only a tap on the row under the Files filter asks for it.
+- `MANAGE_EXTERNAL_STORAGE` finds documents and reads the wallpaper for "Glass widgets". Only a tap asks for it:
+  on the row under the Files filter, or on the one under that switch in Settings.
   Google Play restricts it: the manifest entry says what to remove for a Play build.
 - `ui/tags/` holds tags, favourites and hiding by result key: `TagRules.kt` (plain Kotlin, JVM tests),
   the snapshots of marked contacts and files (`SavedResults.kt`), and the tag manager screen. Old
   app-keyed fields migrate in `settings/TagMigration.kt`.
+- `ui/ResultNames.kt` holds the user's own names for shortcuts, settings pages, contacts and files
+  (`resultNames`, by result key). A result keeps its own name and its `customName` apart: draw `title`,
+  store `ownTitle`. An app's name, icon and "Shortcuts in Search" switch are its `AppOverride`.
 - Nothing catches an exception in the flows that build Search's lists, so each part of a list is built
   inside `SearchParts.run` (`search/SearchParts.kt`): a part that throws loses its own results, and the
   launcher stays open. Debug builds and tests still stop on it. Put new list work inside a part,
@@ -268,10 +285,23 @@ hotswan reload --device <emulator serial> --module :app   # after each edit; `ho
   Back or the Home button returns to Home.
 - Home is a fixed grid on a `HorizontalPager` (up to 8 pages): app tiles, 1×1 folders and widgets
   with spans, plus a dock. `ui/home/` draws it and handles drag, edge flips, folders and the resize
-  frame. Page 0 keeps its top rows for the clock and, while it is on, the media card.
+  frame. While the media card is on, page 0 keeps one row for it, `HomeSettings.mediaRow`: row 1 when a
+  clock was set up at the top, else row 0. No item takes that row; the card moves only when the widget
+  right above it is resized.
+- The clock is a built-in widget, drawn straight on the wallpaper with no plate. It was a fixed header
+  row: `HomeSettings.normalized()` turns a stored `showClock = true` (also the default, so a new install
+  gets one) into a full-width widget at the top of page 0 and stores `showClock = false`, once. Never
+  write `showClock = true` again, or a removed clock comes back.
 - Home's plates follow the app theme and its loose text follows the wallpaper: `NLauncherHomeTheme`
   provides both, and on-wallpaper ink is `LauncherTheme.homeInk`, never `colors.text`. The clock
-  faces live in `ui/home/clock/`; their time layout and dot geometry are plain Kotlin with JVM tests.
+  faces live in `ui/home/clock/` and lay out from their measured size;
+  their time layout and dot geometry are plain Kotlin with JVM tests.
+- The built-in widgets and the media card sit on `WallpaperPlate` (`:ui`): the theme's plate, or frosted glass
+  while "Glass widgets" is on and the wallpaper can be read. `ui/home/WallpaperGlassReader.kt` reads it; a live
+  wallpaper, the phone's default one or no access keeps the plain plate. Read colours inside the plate.
+- Home's status bar can be hidden. Lay out Home, Search and pages that open over Home with
+  `restingSystemBars()` (`ui/RestingSystemBars.kt`), never `WindowInsets.systemBars`, or they jump as it
+  hides and returns.
 - `homegrid/` holds the grid's rules as plain Kotlin with JVM tests: placement, moves, spill to a
   later page, dock seeding from favourites and the migration from the old widget list. Nothing the
   user placed is dropped; an item with no room stays unplaced so the next read retries it. The
@@ -279,7 +309,7 @@ hotswan reload --device <emulator serial> --module :app   # after each edit; `ho
 - `settings/HomeSettings.kt` stores Home: the switches, the grid layout, the tiles, the placed
   widgets (one flat list with page, cell and span) and what each gesture does. `SettingsJson.kt`
   salvages it entry by entry, so one bad tile, widget or gesture does not lose the rest.
-- `ui/home/builtin/` draws the built-in widgets (Music, Calendar, Favourites, and Weather's slot);
+- `ui/home/builtin/` draws the built-in widgets (Music, Calendar, Favourites, and the Clock's and Weather's slots);
   their spans are `homegrid/BuiltinWidgetSpecs.kt`. They are `PlacedWidget`s with negative ids,
   placed and resized by the same grid rules as app widgets, and never reach the widget host. Each
   widget's content composable takes plain state, so `BuiltinWidgetScreenshotTest` renders it.

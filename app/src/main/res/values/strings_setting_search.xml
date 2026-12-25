@@ -155,7 +155,15 @@
     <string name="setting_search_launcher_hidden_apps">Hidden items</string>
     <string name="setting_search_launcher_hidden_apps_keywords">hidden apps, hidden contacts, hidden files, hide, unhide, show hidden</string>
     <string name="setting_search_launcher_home">Home clock</string>
-    <string name="setting_search_launcher_home_keywords">clock, time, date, home screen</string>
+    <string name="setting_search_launcher_home_keywords">clock, clock face, next alarm, time, date, home screen</string>
+    <string name="setting_search_launcher_clock_battery">Battery on the clock</string>
+    <string name="setting_search_launcher_clock_battery_keywords">battery level, battery percentage, charging, clock, home screen</string>
+    <string name="setting_search_launcher_hide_status_bar">Hide status bar on Home</string>
+    <string name="setting_search_launcher_hide_status_bar_keywords">status bar, full screen, immersive, top bar, home screen</string>
+    <string name="setting_search_launcher_all_day_events">All-day events in the Calendar widget</string>
+    <string name="setting_search_launcher_all_day_events_keywords">all day, calendar widget, agenda, birthdays, holidays, events</string>
+    <string name="setting_search_launcher_music_players">Music players</string>
+    <string name="setting_search_launcher_music_players_keywords">music widget, media controls, media source, player, now playing, ignore app</string>
     <string name="setting_search_launcher_home_columns">Grid columns</string>
     <string name="setting_search_launcher_home_columns_keywords">home layout, home screen, grid, columns, icons per row, row width, layout</string>
     <string name="setting_search_launcher_home_rows">Grid rows</string>
@@ -168,6 +176,8 @@
     <string name="setting_search_launcher_home_pages_keywords">home layout, home pages, pages, screens, page count, add page, swipe pages</string>
     <string name="setting_search_launcher_widgets">Widgets</string>
     <string name="setting_search_launcher_widgets_keywords">widget, add widget, home screen</string>
+    <string name="setting_search_launcher_glass_widgets">Glass widgets</string>
+    <string name="setting_search_launcher_glass_widgets_keywords">glass, frosted, blur, transparent, translucent, see through, widget background, wallpaper</string>
     <string name="setting_search_launcher_notifications">Notification badges and media</string>
     <string name="setting_search_launcher_notifications_keywords">badge, notification dots, unread count, media controls, now playing, music</string>
     <string name="setting_search_launcher_gestures">Gestures</string>

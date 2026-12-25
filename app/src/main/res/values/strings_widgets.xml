@@ -5,6 +5,10 @@
     <string name="widgets_none">No widgets on the home pages yet</string>
     <string name="widgets_add">Add widget</string>
     <string name="widgets_add_description">Built-in widgets and the ones your apps offer</string>
+    <string name="widgets_glass">Glass widgets</string>
+    <string name="widgets_glass_description">Your wallpaper, blurred, behind them. Not with live wallpapers</string>
+    <string name="widgets_glass_access">Wallpaper access</string>
+    <string name="widgets_glass_access_description">Needs access to your files</string>
     <string name="widgets_missing">Widget no longer available</string>
     <string name="widgets_width">Width</string>
     <string name="widgets_height">Height</string>

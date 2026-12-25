@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.text.KeyboardActions
@@ -52,6 +53,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2Message
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.V2TextField
+import com.vijayabaskar.nlauncher.ui.restingSystemBars
 import com.vijayabaskar.nlauncher.ui.resultKey
 import com.vijayabaskar.nlauncher.ui.settings.AddRow
 import com.vijayabaskar.nlauncher.ui.settings.CancelButton
@@ -160,7 +162,7 @@ fun TagManagerScreen(
         modifier = modifier
             .fillMaxSize()
             .background(LauncherTheme.colors.bg)
-            .windowInsetsPadding(WindowInsets.safeDrawing),
+            .windowInsetsPadding(WindowInsets.safeDrawing.union(restingSystemBars())),
     ) {
         SettingsPageHost(
             page = shownPage.kind,

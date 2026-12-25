@@ -132,7 +132,7 @@ internal fun SearchAppsSection(
 }
 
 @Composable
-private fun AppIcon(app: InstalledApp?, choices: SearchAppChoices) {
+internal fun AppIcon(app: InstalledApp?, choices: SearchAppChoices) {
     if (app == null) {
         V2Icon(V2Glyphs.Search, V2Spacing.pageGlyph, LauncherTheme.colors.text)
         return

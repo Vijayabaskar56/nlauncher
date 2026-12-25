@@ -2,6 +2,7 @@ package com.vijayabaskar.nlauncher.ui
 
 import android.content.Context
 import androidx.compose.ui.graphics.ImageBitmap
+import com.vijayabaskar.nlauncher.plugins.NotesSearchProvider
 import com.vijayabaskar.nlauncher.search.ResultKind
 import com.vijayabaskar.nlauncher.search.SearchProvider
 import com.vijayabaskar.nlauncher.search.SearchProviderId
@@ -27,6 +28,8 @@ internal val providerRegistry: List<ProviderRegistration> = listOf(
     ProviderRegistration(SearchProviderId.Contacts, ::ContactsSearchProvider),
     ProviderRegistration(SearchProviderId.Calendar, ::CalendarSearchProvider),
     ProviderRegistration(SearchProviderId.Files, ::FilesSearchProvider),
+    // Registered always, since Notes can be installed at any time; Settings lists it only while it is.
+    ProviderRegistration(SearchProviderId.Notes, ::NotesSearchProvider),
     ProviderRegistration(SearchProviderId.Wikipedia) { context -> WikipediaProvider(OnlineServices.get(context)) },
     ProviderRegistration(SearchProviderId.Websites) { context -> WebsiteProvider(OnlineServices.get(context)) },
 )

@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.settings
 
+import com.vijayabaskar.nlauncher.search.ResultKind
 import kotlinx.serialization.Serializable
 
 /**
@@ -28,3 +29,10 @@ data class SavedResult(
  * contact that has none. Such a name is never stored.
  */
 fun isNumberOrAddress(name: String): Boolean = '@' in name || (name.any(Char::isDigit) && name.none(Char::isLetter))
+
+/**
+ * The kinds the user can give a name of their own, besides apps, whose name is in [AppOverride]. An
+ * event's key is one occurrence, an online result and a site are named by their page, and an action
+ * is worked out from the query, so a name for any of those would soon stand on nothing.
+ */
+val RenameableKinds = setOf(ResultKind.Shortcut, ResultKind.Setting, ResultKind.Contact, ResultKind.File)

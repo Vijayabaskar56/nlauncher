@@ -23,7 +23,7 @@ fun resultFilterOf(result: LauncherResult): ResultFilter? = when (result) {
  * goes. The list is returned as is while every kind shows.
  */
 fun filteredSections(sections: List<ResultSection>, filters: SearchFilters): List<ResultSection> {
-    if (filters.shown.size == ResultFilter.entries.size) return sections
+    if (filters.shown.size == filters.kinds.size) return sections
     return sections.mapNotNull { section ->
         val kept = section.results.filter { result -> resultFilterOf(result)?.let(filters::allows) ?: true }
         when {

@@ -43,6 +43,12 @@ class ResultCardsScreenshotTest {
     fun person() = search("cards-person") { CardsPersonFixture() }
 
     @Test
+    fun notesDark() = search("cards-notes-dark") { CardsNotesFixture(dark = true) }
+
+    @Test
+    fun notesLight() = search("cards-notes-light") { CardsNotesFixture(dark = false) }
+
+    @Test
     fun photos() = search("cards-photos") { CardsPhotosFixture() }
 
     @Test

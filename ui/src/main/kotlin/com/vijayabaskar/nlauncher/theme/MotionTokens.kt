@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 
 /**
- * The whole motion language; docs/DESIGN.md says what moves and what does not.
+ * The whole motion language: what moves and what does not.
  *
  * A finger moved it: it settles from where the finger left it, at the finger's speed ([settle]). No
  * finger moved it: on the paths used all day it cuts; elsewhere it gets one short fade ([fast] or

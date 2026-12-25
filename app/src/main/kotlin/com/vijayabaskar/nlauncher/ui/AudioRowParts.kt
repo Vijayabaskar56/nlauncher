@@ -40,11 +40,17 @@ import com.vijayabaskar.nlauncher.ui.home.MediaGlyphs
 internal fun AudioPreview.isPlaying(file: FileItem): Boolean = playingUri == file.contentUri
 
 /**
- * Plays [file] where it is listed, or stops it. A round plate in a 48 dp target; filled, with a
+ * Plays [file], listed as [name], in its row, or stops it. A round plate in a 48 dp target; filled, with a
  * pause glyph, while it plays. [onLitRow] sets it off from the lit row's own plate.
  */
 @Composable
-internal fun AudioPlayButton(file: FileItem, preview: AudioPreview, modifier: Modifier = Modifier, onLitRow: Boolean = false) {
+internal fun AudioPlayButton(
+    file: FileItem,
+    preview: AudioPreview,
+    modifier: Modifier = Modifier,
+    onLitRow: Boolean = false,
+    name: String = file.name,
+) {
     val colors = LauncherTheme.colors
     val isPlaying = preview.isPlaying(file)
     val plate = when {
@@ -57,7 +63,7 @@ internal fun AudioPlayButton(file: FileItem, preview: AudioPreview, modifier: Mo
             .size(V2Spacing.touchTarget)
             .v2PressScale()
             .v2NamedButton(
-                label = stringResource(if (isPlaying) R.string.audio_pause else R.string.audio_play, file.name),
+                label = stringResource(if (isPlaying) R.string.audio_pause else R.string.audio_play, name),
                 onClickAction = { preview.toggle(file.contentUri) },
             ),
         contentAlignment = Alignment.Center,

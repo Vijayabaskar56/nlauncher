@@ -37,6 +37,7 @@ import com.vijayabaskar.nlauncher.homegrid.HomeResult
 import com.vijayabaskar.nlauncher.icons.IconPack
 import com.vijayabaskar.nlauncher.icons.IconStyle
 import com.vijayabaskar.nlauncher.icons.LauncherIconSource
+import com.vijayabaskar.nlauncher.plugins.SiblingApps
 import com.vijayabaskar.nlauncher.search.ProviderRequest
 import com.vijayabaskar.nlauncher.search.ResultCaps
 import com.vijayabaskar.nlauncher.search.ResultFilter
@@ -63,6 +64,7 @@ import com.vijayabaskar.nlauncher.settings.SavedResult
 import com.vijayabaskar.nlauncher.settings.TagEntry
 import com.vijayabaskar.nlauncher.settings.SettingsRepository
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
+import com.vijayabaskar.nlauncher.settingsearch.SettingDestination
 import com.vijayabaskar.nlauncher.settingsearch.SettingTarget
 import com.vijayabaskar.nlauncher.settingsearch.SettingsCatalog
 import com.vijayabaskar.nlauncher.system.Permissions
@@ -149,7 +151,7 @@ private const val APP_KIND_ORDER = 0
 private const val SHORTCUT_KIND_ORDER = 1
 private const val SETTING_KIND_ORDER = 2
 
-/** Contacts, events and files found through their tags come after the launcher's own kinds. */
+/** Contacts, events and files found through their tags or the user's names come after the launcher's own kinds. */
 private const val SAVED_KIND_ORDER = 3
 
 /** The two top-level launcher surfaces. Settings opens over whichever one is showing. */
@@ -167,6 +169,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val settingsCatalog = SettingsCatalog(application)
     private val systemActions = SystemActions(application)
     private val permissions = Permissions.getInstance(application)
+    private val siblings = SiblingApps.getInstance(application).installed
 
     /** Every flow below that builds a list does it through this: an exception in one closes the launcher. */
     private val parts = searchPartsFor(application)
@@ -291,8 +294,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     var actionTarget by mutableStateOf<LauncherResult?>(null)
         private set
 
-    /** The app being customised, carrying its own label rather than the overridden one. */
-    var customizingApp by mutableStateOf<InstalledApp?>(null)
+    /** The app being customised or the result being renamed, under its own name rather than the user's. */
+    var customizing by mutableStateOf<LauncherResult?>(null)
         private set
 
     private val appOverrides = settings
@@ -342,6 +345,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 hiddenResults = current.hiddenResults,
                 saved = current.savedResults,
                 tagList = current.effectiveTags(),
+                names = current.resultNames,
+                shortcutsOff = current.appOverrides.filterValues { override -> !override.shortcutsInSearch }.keys,
             )
         }
         .distinctUntilChanged()
@@ -374,7 +379,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** Turns tagged, starred and hidden keys back into rows, hidden apps included; see [MarkedResults]. */
     val markedResults: StateFlow<MarkedResults> = combine(allApps, shortcuts, marks, liveMarked) { all, shortcuts, currentMarks, live ->
-        MarkedResults(all, shortcuts, settingsCatalog.destinations, currentMarks.saved, live)
+        MarkedResults(all, shortcuts, settingsCatalog.destinations, currentMarks.saved, live, currentMarks.names)
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), MarkedResults(emptyList(), emptyList(), emptyList(), emptyMap()))
@@ -394,7 +399,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), TagShelf())
 
-    private val searchPreferences = combine(settings, allApps) { currentSettings, installed ->
+    private val searchPreferences = combine(settings, allApps, siblings) { currentSettings, installed, siblingApps ->
         val current = currentSettings ?: LauncherSettings()
         SearchPreferences(
             engine = current.searchEngine,
@@ -404,8 +409,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             customEngines = current.customSearchEngines(),
             searchApps = current.searchableApps(installed),
             customActions = current.customIntentActions,
+            noteTaker = siblingApps.noteTaker,
         )
     }
+        .distinctUntilChanged()
+
+    private val resultNames = settings
+        .map { currentSettings -> currentSettings?.resultNames.orEmpty() }
         .distinctUntilChanged()
 
     /** Null until the stored history is read, so the list is never built without it and then reordered. */
@@ -413,13 +423,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), null)
 
     /**
-     * The Latin spellings of app and shortcut labels written in another script, by label. Worked
-     * out apart from the candidates and empty until ready, so the first list never waits for ICU to
-     * load its rules; the candidates are rebuilt once when the spellings arrive. On a phone whose
-     * labels are all in Latin letters it stays empty and costs a script check per label.
+     * The Latin spellings of app and shortcut labels, and of the names the user gave results, written
+     * in another script, by label. Worked out apart from the candidates and empty until ready, so the
+     * first list never waits for ICU to load its rules; the candidates are rebuilt once when the
+     * spellings arrive. On a phone whose labels are all in Latin letters it stays empty and costs a
+     * script check per label.
      */
     private val latinSpellings: StateFlow<Map<String, List<String>>> =
-        combine(allApps, shortcuts) { all, available -> all.map(InstalledApp::label) + available.map(AppShortcut::label) }
+        combine(allApps, shortcuts, resultNames) { all, available, names ->
+            all.map(InstalledApp::label) + available.map(AppShortcut::label) + names.values
+        }
             .map { labels -> parts.run("Latin spellings", { emptyMap() }) { LabelTransliterator.latinSpellingsByLabel(labels) } }
             .flowOn(Dispatchers.Default)
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_SHARING_AFTER_MS), emptyMap())
@@ -493,7 +506,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     init {
         // New default filters from Settings start a new session, so Back to Search shows them.
         viewModelScope.launch {
-            settings.map { current -> current?.searchFiltersOff }.filterNotNull().distinctUntilChanged().collect { resetFilters() }
+            combine(settings.map { current -> current?.searchFiltersOff }.filterNotNull(), siblings.map { found -> found.hasNotes }, ::Pair)
+                .distinctUntilChanged()
+                .collect { resetFilters() }
         }
         // Once each time Search shows, not per keystroke; offline it loads the last rates kept on disk.
         viewModelScope.launch {
@@ -560,13 +575,19 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** What the ready providers found for the current query; a keystroke cancels searches still running. */
     private val providerFindings = providerAnswers(
-        combine(snapshotFlow { query }, providerStates, filters, permissions.readableFiles) { currentQuery, states, currentFilters, readableFiles ->
+        combine(
+            snapshotFlow { query },
+            providerStates,
+            filters,
+            // Notes installed or removed while a query shows asks that query again, as new photo access does.
+            combine(permissions.readableFiles, siblings, ::Pair),
+        ) { currentQuery, states, currentFilters, readable ->
             ProviderRequest(
                 currentQuery,
                 // A source filtered out is never asked, so "Apps only" sends nothing to the web.
                 providers.filter { provider -> states[provider.id] == ProviderState.Ready && currentFilters.runs(provider.id) },
                 caps = currentFilters.caps,
-                readable = readableFiles,
+                readable = readable,
             )
         }.distinctUntilChanged(),
     )
@@ -603,8 +624,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             providerFindings,
             combine(providerStates, searchPlaces) { states, places -> states to places },
             combine(usage.filterNotNull(), searchPreferences) { history, preferences -> effectiveUsage(history, preferences.learnFromUsage) },
-            combine(hiddenResults, accessRowAllowed, filters) { hidden, accessRowOn, currentFilters -> Triple(hidden, accessRowOn, currentFilters) },
-        ) { base, findings, (states, places), historyInUse, (hidden, accessRowOn, currentFilters) ->
+            combine(hiddenResults, resultNames, accessRowAllowed, filters, ::RowSettings),
+        ) { base, findings, (states, places), historyInUse, (hidden, names, accessRowOn, currentFilters) ->
             parts.run("sections", { QuerySections(base.query, base.sections) }) {
                 // An app the user is plainly typing the name of keeps the access row out of the way.
                 val showAccessRow = accessRowOn && !hasStrongAppMatch(base.sections, base.query)
@@ -621,6 +642,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     answeredFor = findings.answeredFor,
                     caps = currentFilters.caps,
                     searchParts = parts,
+                    names = names,
                 )
                 val shown = withAppShortcuts(
                     filteredSections(mergeProviderSections(base.sections, extra), currentFilters),
@@ -658,9 +680,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             pickFindings,
             providerStates,
             combine(usage.filterNotNull(), searchPreferences) { history, preferences -> effectiveUsage(history, preferences.learnFromUsage) },
-            combine(snapshotFlow { pickQuery }, hiddenResults) { currentQuery, hidden -> currentQuery to hidden },
-        ) { (visibleApps, searchable), findings, states, historyInUse, queryAndHidden ->
-            val (currentQuery, hidden) = queryAndHidden
+            combine(snapshotFlow { pickQuery }, hiddenResults, resultNames) { currentQuery, hidden, names -> Triple(currentQuery, hidden, names) },
+        ) { (visibleApps, searchable), findings, states, historyInUse, queryHiddenAndNames ->
+            val (currentQuery, hidden, names) = queryHiddenAndNames
             val nowMs = System.currentTimeMillis()
             parts.run("picker rows", { emptyList() }) {
                 val found = providerSections(
@@ -668,6 +690,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     answeredFor = findings.answeredFor,
                     caps = ResultCaps.Picker,
                     searchParts = parts,
+                    names = names,
                 )
                     .flatMap { section -> section.results }
                 pickerRows(currentQuery, visibleApps.map(::AppResult), searchable, found, historyInUse, nowMs)
@@ -752,7 +775,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** Back to the default filters, as at the start of a session. */
     fun resetFilters() {
-        searchFilters = SearchFilters.fromDefaults(settings.value?.searchFiltersOff.orEmpty())
+        searchFilters = SearchFilters.fromDefaults(settings.value?.searchFiltersOff.orEmpty(), siblings.value.hasNotes)
     }
 
     /** Opens the A-Z all-apps browser over the Search surface. */
@@ -1170,12 +1193,21 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun startCustomizing(app: InstalledApp) {
-        customizingApp = installedApps.value.orEmpty().firstOrNull { installed -> installed.id == app.id } ?: app
+    fun startCustomizing(result: LauncherResult) {
+        customizing = when (result) {
+            is AppResult -> installedApps.value.orEmpty().firstOrNull { installed -> installed.id == result.id }?.let(::AppResult) ?: result
+            else -> result.withName(null)
+        }
     }
 
     fun stopCustomizing() {
-        customizingApp = null
+        customizing = null
+    }
+
+    /** Calls [result] by [name] everywhere, or by its own name again when that is null. */
+    fun saveName(result: LauncherResult, name: String?) {
+        val key = result.resultKey?.takeIf { result.canBeRenamed } ?: return
+        updateSettings { current -> current.withResultName(key.serialized, name) }
     }
 
     fun saveOverride(app: InstalledApp, override: AppOverride?) {
@@ -1327,40 +1359,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         live: Map<String, ProviderResult>,
         latinSpellings: Map<String, List<String>>,
     ): List<SearchCandidate<LauncherResult>> = parts.run("candidates", { apps.map { app -> appSearchCandidate(app, emptyMap()) } }) {
-        val tags = marks.tags
-        val hidden = marks.hiddenResults
-        val appsByPackage = apps.groupBy { app -> app.component.packageName to app.userSerial }
-        val appCandidates = apps.map { app -> appSearchCandidate(app, tags, latinSpellings[app.label].orEmpty()) }
-        // A shortcut whose app is hidden or gone has no owner in the visible list, so it is left out too.
-        val shortcutCandidates = shortcuts.mapNotNull { shortcut ->
-            val key = ResultKey(ResultKind.Shortcut, shortcut.id).serialized
-            if (key in hidden) return@mapNotNull null
-            val owners = appsByPackage[shortcut.packageName to shortcut.userSerial] ?: return@mapNotNull null
-            val owner = owners.firstOrNull { app -> app.component == shortcut.activity } ?: owners.first()
-            SearchCandidate<LauncherResult>(
-                item = ShortcutResult(shortcut, owner),
-                id = shortcut.id,
-                label = shortcut.label,
-                kindOrder = SHORTCUT_KIND_ORDER,
-                tags = tags[key].orEmpty(),
-                latinSpellings = latinSpellings[shortcut.label].orEmpty(),
-            )
-        }
-        val settingCandidates = settingsCatalog.destinations.mapNotNull { setting ->
-            val key = ResultKey(ResultKind.Setting, setting.id).serialized
-            if (key in hidden) return@mapNotNull null
-            SearchCandidate<LauncherResult>(
-                item = SettingResult(setting),
-                id = setting.id,
-                label = setting.title,
-                aliases = setting.keywords,
-                kindOrder = SETTING_KIND_ORDER,
-                aliasesAreHints = true,
-                tags = tags[key].orEmpty(),
-                yieldsToNames = true,
-            )
-        }
-        appCandidates + shortcutCandidates + settingCandidates + taggedLiveCandidates(marks, live)
+        launcherCandidates(apps, shortcuts, settingsCatalog.destinations, marks, live, latinSpellings)
     }
 
     private fun matchSections(
@@ -1385,6 +1384,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             dayFirst = readsDayFirst(Locale.getDefault()),
             searchApps = preferences.searchApps,
             customActions = preferences.customActions,
+            noteTaker = preferences.noteTaker,
         ),
         parts,
     )
@@ -1425,6 +1425,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val customEngines: List<CustomEngine>,
         val searchApps: List<SearchableApp>,
         val customActions: List<CustomIntentAction>,
+        val noteTaker: String?,
+    )
+
+    /** What settings and the filters say about the rows the list adds to the matches. */
+    private data class RowSettings(
+        val hidden: Set<String>,
+        val names: Map<String, String>,
+        val accessRowOn: Boolean,
+        val filters: SearchFilters,
     )
 
     override fun onCleared() {
@@ -1469,28 +1478,66 @@ internal fun appSearchCandidate(
     )
 
 /**
- * Tagged contacts, events and files as their providers read them now, so typing a tag finds them
- * although their provider only searches their own fields. Only rows in [live] count: one whose
- * provider is off or lacks access is never found by typing. Their id is the key, the id their
- * provider's rows carry, so the usage history and the merge see one item.
+ * Everything a query can find without asking a provider: [apps], the [shortcuts] of those whose
+ * shortcuts are not turned off, [settingPages], and the tagged or renamed contacts, events and files
+ * as their providers read them now ([live]). A provider only searches its own fields, so these are
+ * what a tag or the user's name finds; one whose provider is off or lacks access is not in [live].
  */
-private fun taggedLiveCandidates(marks: Marks, live: Map<String, ProviderResult>): List<SearchCandidate<LauncherResult>> =
-    marks.tags.mapNotNull { (serialized, itemTags) ->
-        if (serialized in marks.hiddenResults) return@mapNotNull null
-        val row = live[serialized] ?: return@mapNotNull null
-        SearchCandidate<LauncherResult>(item = row, id = serialized, label = row.title, tags = itemTags, kindOrder = SAVED_KIND_ORDER)
+internal fun launcherCandidates(
+    apps: List<InstalledApp>,
+    shortcuts: List<AppShortcut>,
+    settingPages: List<SettingDestination>,
+    marks: Marks,
+    live: Map<String, ProviderResult>,
+    latinSpellings: Map<String, List<String>>,
+): List<SearchCandidate<LauncherResult>> {
+    fun candidate(row: LauncherResult, kindOrder: Int, keywords: List<String> = emptyList(), yieldsToNames: Boolean = false): SearchCandidate<LauncherResult>? {
+        val key = row.resultKey?.serialized
+        if (key in marks.hiddenResults) return null
+        val named = row.named(marks.names)
+        return SearchCandidate(
+            item = named,
+            id = row.id,
+            label = named.title,
+            aliases = keywords,
+            kindOrder = kindOrder,
+            aliasesAreHints = true,
+            tags = marks.tags[key].orEmpty(),
+            yieldsToNames = yieldsToNames,
+            latinSpellings = setOf(named.title, row.title).flatMap { title -> latinSpellings[title].orEmpty() },
+            originalLabel = row.title.takeIf { title -> title != named.title },
+        )
     }
 
+    val appsByPackage = apps.groupBy { app -> app.component.packageName to app.userSerial }
+    val appCandidates = apps.map { app -> appSearchCandidate(app, marks.tags, latinSpellings[app.label].orEmpty()) }
+    // A shortcut whose app is hidden or gone has no owner in the visible list, so it is left out too.
+    val shortcutCandidates = shortcuts.mapNotNull { shortcut ->
+        val owners = appsByPackage[shortcut.packageName to shortcut.userSerial] ?: return@mapNotNull null
+        val owner = owners.firstOrNull { app -> app.component == shortcut.activity } ?: owners.first()
+        if (owner.id in marks.shortcutsOff) null else candidate(ShortcutResult(shortcut, owner), SHORTCUT_KIND_ORDER)
+    }
+    val settingCandidates = settingPages.mapNotNull { setting ->
+        candidate(SettingResult(setting), SETTING_KIND_ORDER, keywords = setting.keywords, yieldsToNames = true)
+    }
+    val savedCandidates = (marks.tags.keys + marks.names.keys).mapNotNull { key -> live[key]?.let { row -> candidate(row, SAVED_KIND_ORDER) } }
+    return appCandidates + shortcutCandidates + settingCandidates + savedCandidates
+}
+
 /** What the user marked results with, read from settings as one value so the list rebuilds once per change. */
-private data class Marks(
+internal data class Marks(
     val favorites: List<String>,
     val tags: Map<String, List<String>>,
     val hiddenResults: Set<String>,
     val saved: Map<String, SavedResult>,
     val tagList: List<TagEntry>,
+    /** The user's own names, by `ResultKey.serialized`. */
+    val names: Map<String, String>,
+    /** `InstalledApp.id`s whose shortcuts Search leaves out. */
+    val shortcutsOff: Set<String>,
 ) {
-    /** Every key the user marked: starred, tagged or hidden. */
-    val keys: Set<String> get() = favorites.toSet() + tags.keys + hiddenResults
+    /** Every key the user marked: starred, tagged, hidden or renamed. */
+    val keys: Set<String> get() = favorites.toSet() + tags.keys + hiddenResults + names.keys
 
     fun taggedKeys(tag: String): List<String> =
         tags.filterValues { values -> values.any { value -> value.equals(tag, ignoreCase = true) } }.keys.toList()
@@ -1501,7 +1548,7 @@ internal fun LauncherResult.isHiddenBy(hiddenApps: Set<String>, hiddenResults: S
     is AppResult -> app.id in hiddenApps
     is CommandResult, is AccessResult -> false
     is ShortcutResult, is SettingResult, is ContactResult, is EventResult,
-    is FileResult, is ArticleResult, is WebsiteResult, is QuickActionResult ->
+    is FileResult, is ArticleResult, is WebsiteResult, is NoteResult, is QuickActionResult ->
         resultKey?.serialized in hiddenResults
 }
 

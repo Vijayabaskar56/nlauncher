@@ -6,6 +6,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -71,6 +72,9 @@ import com.vijayabaskar.nlauncher.ui.components.V2IconButton
 import com.vijayabaskar.nlauncher.ui.components.V2Message
 import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
 import com.vijayabaskar.nlauncher.ui.components.V2SectionTone
+import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupCard
+import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
+import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.V2SheetLayout
 import com.vijayabaskar.nlauncher.ui.components.V2TextField
 import com.vijayabaskar.nlauncher.ui.components.rememberV2SheetState
@@ -103,7 +107,8 @@ private val IconRefSaver = Saver<IconRef?, String>(
 )
 
 /**
- * Lets the user rename [app] and pick a replacement icon from an installed pack. [app] must carry
+ * Lets the user rename [app], pick a replacement icon from an installed pack and keep the app's
+ * shortcuts out of Search. [app] must carry
  * the app's own label, not the overridden one, so the sheet can tell a rename from no change.
  * Save reports the normalised override through [onSave], null when nothing differs from the app;
  * Reset reports null. Either way [onDismiss] runs first, on the same tap.
@@ -122,14 +127,117 @@ fun AppCustomizeSheet(
     cachedPackIcon: (IconRef, Int) -> ImageBitmap?,
     onSave: (AppOverride?) -> Unit,
     onDismiss: () -> Unit,
+    /** Whether [app] publishes shortcuts, so there is something to keep out of Search. */
+    hasShortcuts: Boolean = false,
+) {
+    var name by rememberSaveable(app.id) { mutableStateOf(override?.label ?: app.label) }
+    var chosenIcon by rememberSaveable(app.id, stateSaver = IconRefSaver) { mutableStateOf(override?.icon) }
+    var shortcutsInSearch by rememberSaveable(app.id) { mutableStateOf(override?.shortcutsInSearch != false) }
+
+    NameSheet(
+        title = stringResource(R.string.customize_title),
+        name = name,
+        onNameChange = { name = it },
+        ownName = app.label,
+        icon = {
+            val previewIcon = chosenIcon
+            AsyncIcon(
+                key = previewIcon ?: app.id,
+                size = V2Spacing.sheetIcon,
+                load = { sizePx ->
+                    if (previewIcon != null) loadPackIcon(previewIcon, sizePx) else loadAppIcon(app, sizePx)
+                },
+                cached = { sizePx ->
+                    if (previewIcon != null) cachedPackIcon(previewIcon, sizePx) else cachedAppIcon(app, sizePx)
+                },
+            )
+        },
+        onReset = { onSave(null) },
+        onSave = { onSave(normalizedOverride(app.label, name, chosenIcon, shortcutsInSearch)) },
+        onDismiss = onDismiss,
+    ) {
+        // Android lists shortcuts only for the Home app, so one turned off keeps its switch without them.
+        if (hasShortcuts || override?.shortcutsInSearch == false) {
+            V2SettingsGroupCard {
+                V2SettingsRow(
+                    title = stringResource(R.string.customize_shortcuts_in_search),
+                    trailing = V2SettingsTrailing.Switch,
+                    checked = shortcutsInSearch,
+                    onCheckedChange = { shortcutsInSearch = it },
+                )
+            }
+        }
+        SheetSectionLabel(stringResource(R.string.customize_icon_label))
+        if (iconPacks.isEmpty()) {
+            V2Message(stringResource(R.string.customize_no_icon_packs))
+        } else {
+            IconPicker(
+                app = app,
+                loadAppIcon = loadAppIcon,
+                cachedAppIcon = cachedAppIcon,
+                iconPacks = iconPacks,
+                preferredPack = preferredPack,
+                chosenIcon = chosenIcon,
+                onChoose = { chosenIcon = it },
+                packIcons = packIcons,
+                loadPackIcon = loadPackIcon,
+                cachedPackIcon = cachedPackIcon,
+            )
+        }
+    }
+}
+
+/**
+ * [AppCustomizeSheet] for a result that is not an app, which has only a name to change. [result]
+ * carries its own name and [savedName] the user's. [onSave] gets null for the result's own name.
+ */
+@Composable
+fun ResultRenameSheet(
+    result: LauncherResult,
+    savedName: String?,
+    icons: RowIcons,
+    iconStyleKey: Any?,
+    onSave: (String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var name by rememberSaveable(result.id) { mutableStateOf(savedName ?: result.title) }
+    var isRefused by rememberSaveable(result.id) { mutableStateOf(false) }
+    NameSheet(
+        title = stringResource(R.string.action_rename),
+        name = name,
+        onNameChange = {
+            name = it
+            isRefused = false
+        },
+        ownName = result.title,
+        error = if (isRefused) stringResource(R.string.customize_name_is_number) else null,
+        icon = { ResultIcon(result = result, size = V2Spacing.sheetIcon, icons = icons, iconStyleKey = iconStyleKey) },
+        onReset = { onSave(null) },
+        onSave = { onSave(chosenName(result.title, name)) },
+        canSave = { result.acceptsName(chosenName(result.title, name)).also { accepted -> isRefused = !accepted } },
+        onDismiss = onDismiss,
+    )
+}
+
+/** The sheet both share: the item's icon, its name to edit, Reset and Save, and [more] of what can be changed. */
+@Composable
+private fun NameSheet(
+    title: String,
+    name: String,
+    onNameChange: (String) -> Unit,
+    /** Shown while the field is empty, since saving that brings it back. */
+    ownName: String,
+    icon: @Composable () -> Unit,
+    onReset: () -> Unit,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit,
+    error: String? = null,
+    /** Asked on Save; the sheet stays open on false. */
+    canSave: () -> Boolean = { true },
+    more: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     // No half-open stop: the grid and the Save button both need the full height.
     val sheetState = rememberV2SheetState()
-
-    val title = stringResource(R.string.customize_title)
-    var name by rememberSaveable(app.id) { mutableStateOf(override?.label ?: app.label) }
-    var chosenIcon by rememberSaveable(app.id, stateSaver = IconRefSaver) { mutableStateOf(override?.icon) }
-
     V2BottomSheet(
         onDismiss = onDismiss,
         state = sheetState,
@@ -137,59 +245,34 @@ fun AppCustomizeSheet(
     ) {
         V2SheetLayout(
             title = title,
-            icon = {
-                val previewIcon = chosenIcon
-                AsyncIcon(
-                    key = previewIcon ?: app.id,
-                    size = V2Spacing.sheetIcon,
-                    load = { sizePx ->
-                        if (previewIcon != null) loadPackIcon(previewIcon, sizePx) else loadAppIcon(app, sizePx)
-                    },
-                    cached = { sizePx ->
-                        if (previewIcon != null) cachedPackIcon(previewIcon, sizePx) else cachedAppIcon(app, sizePx)
-                    },
-                )
-            },
+            icon = icon,
             buttons = {
                 V2ActionButton(
                     label = stringResource(R.string.customize_reset),
-                    onClick = { sheetState.closeThen { onSave(null) } },
+                    onClick = { sheetState.closeThen(onReset) },
                     style = V2ActionStyle.Secondary,
                 )
                 V2ActionButton(
                     label = stringResource(R.string.customize_save),
-                    onClick = { sheetState.closeThen { onSave(normalizedOverride(app.label, name, chosenIcon)) } },
+                    onClick = { if (canSave()) sheetState.closeThen(onSave) },
                 )
             },
         ) {
             Column {
-                SheetSectionLabel(stringResource(R.string.customize_name_label))
+                // Alone in the sheet, the field needs no heading.
+                if (more != null) SheetSectionLabel(stringResource(R.string.customize_name_label))
                 V2TextField(
                     value = name,
-                    onValueChange = { name = it },
+                    onValueChange = onNameChange,
                     modifier = Modifier.fillMaxWidth(),
-                    placeholder = app.label,
+                    placeholder = ownName,
+                    supportingText = error,
+                    isError = error != null,
                     spokenLabel = stringResource(R.string.customize_name_label),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 )
             }
-            SheetSectionLabel(stringResource(R.string.customize_icon_label))
-            if (iconPacks.isEmpty()) {
-                V2Message(stringResource(R.string.customize_no_icon_packs))
-            } else {
-                IconPicker(
-                    app = app,
-                    loadAppIcon = loadAppIcon,
-                    cachedAppIcon = cachedAppIcon,
-                    iconPacks = iconPacks,
-                    preferredPack = preferredPack,
-                    chosenIcon = chosenIcon,
-                    onChoose = { chosenIcon = it },
-                    packIcons = packIcons,
-                    loadPackIcon = loadPackIcon,
-                    cachedPackIcon = cachedPackIcon,
-                )
-            }
+            more?.invoke(this)
         }
     }
 }

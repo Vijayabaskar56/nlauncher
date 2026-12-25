@@ -89,6 +89,15 @@ class ActionRulesTest {
     }
 
     @Test
+    fun resultActions_offerToRenameOnlyWhatCanBe() {
+        for (kind in listOf(ActionTargetKind.Shortcut, ActionTargetKind.Setting, ActionTargetKind.Found)) {
+            assertEquals("$kind", 1, resultActions(kind, canRename = true).count { action -> action == ResultAction.Rename })
+            assertFalse("$kind", ResultAction.Rename in resultActions(kind))
+        }
+        assertFalse("an app is renamed in Customise", ResultAction.Rename in resultActions(ActionTargetKind.App, canRename = true))
+    }
+
+    @Test
     fun aHiddenRowCanBeUnhiddenAndNotHiddenAgain() {
         for (kind in listOf(ActionTargetKind.App, ActionTargetKind.Shortcut, ActionTargetKind.Setting, ActionTargetKind.Found)) {
             val actions = resultActions(kind, isHidden = true)
@@ -170,7 +179,7 @@ class ActionRulesTest {
 
     @Test
     fun contactActions_offerCallMessageAndEmailWhereTheContactHasThem_thenMarks() {
-        val marks = listOf(ResultAction.AddToFavourites, ResultAction.EditTags, ResultAction.Hide)
+        val marks = listOf(ResultAction.AddToFavourites, ResultAction.EditTags, ResultAction.Rename, ResultAction.Hide)
         assertEquals(
             listOf(ResultAction.Open, ResultAction.Call, ResultAction.Message, ResultAction.Email) + marks,
             contactActions(person(phones = listOf("555 0100"), emails = listOf("anna@example.com"))),

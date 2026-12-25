@@ -16,19 +16,21 @@ import java.util.UUID
  * page stays unplaced at UNPLACED so the next read can retry it.
  */
 
-/** The cells a home page offers: [columns] wide, [rows] tall; page 0 starts below [headerRows]. */
+/** The cells a home page offers: [columns] wide, [rows] tall; page 0 keeps [reservedRow] free for the media card. */
 data class GridSpec(
     val columns: Int,
     val rows: Int,
-    val headerRows: Int,
+    val reservedRow: Int? = null,
 ) {
-    fun rowsOn(page: Int): IntRange = if (page == 0) headerRows until rows else 0 until rows
+    /** Whether an item [spanY] rows tall may start on row [y] of [page]. */
+    fun takesRows(page: Int, y: Int, spanY: Int = 1): Boolean =
+        y >= 0 && y + spanY <= rows && (page != 0 || reservedRow == null || reservedRow !in y until y + spanY)
 
     companion object {
         fun of(home: HomeSettings): GridSpec = GridSpec(
             columns = home.layout.columns,
             rows = home.layout.rows,
-            headerRows = HomeGrid.headerRows(home),
+            reservedRow = HomeGrid.reservedRow(home),
         )
     }
 }
@@ -62,8 +64,8 @@ sealed interface HomeResult {
 }
 
 object HomeGrid {
-    /** The header rows page 0 reserves: one for the clock and one for the media card. */
-    fun headerRows(home: HomeSettings): Int = (if (home.showClock) 1 else 0) + (if (home.showMedia) 1 else 0)
+    /** The row of page 0 the media card keeps to itself, or null while the card is off. */
+    fun reservedRow(home: HomeSettings): Int? = home.mediaRow.takeIf { home.showMedia }
 
     /** Every item on [page], in the order the grid puts them. */
     fun occupants(home: HomeSettings, page: Int): List<GridOccupant> = buildList {
@@ -100,19 +102,12 @@ object HomeGrid {
         spanY: Int = 1,
     ): CellRect? {
         if (spanX < 1 || spanY < 1) return null
-        val rowRange: IntRange
-        if (page == HomeTile.DOCK_PAGE) {
-            if (spanY != 1) return null
-            rowRange = 0..0
-        } else {
-            if (page < 0) return null
-            rowRange = spec.rowsOn(page)
-        }
-        if (rowRange.isEmpty()) return null
+        val isDock = page == HomeTile.DOCK_PAGE
+        if (isDock && spanY != 1) return null
+        if (!isDock && page < 0) return null
         if (spanX > spec.columns) return null
-        val lastStartY = rowRange.last + 1 - spanY
-        if (lastStartY < rowRange.first) return null
-        for (y in rowRange.first..lastStartY) {
+        for (y in if (isDock) 0..0 else 0..spec.rows - spanY) {
+            if (!isDock && !spec.takesRows(page, y, spanY)) continue
             for (x in 0..(spec.columns - spanX)) {
                 val rect = CellRect(x, y, spanX, spanY)
                 if (occupied.none { cell -> cell.overlaps(rect) }) return rect
@@ -341,7 +336,11 @@ object HomeGrid {
         return base.copy(tiles = updated)
     }
 
-    /** Resizes [appWidgetId] to the new spans, clamping and syncing heightDp. */
+    /**
+     * Resizes [appWidgetId] to the new spans, clamping and syncing heightDp. The media card stays
+     * under the widget it sits under: it moves down or up with that widget's lower edge while its
+     * new row is free, so a clock on the first row can still grow.
+     */
     fun resizingWidget(home: HomeSettings, appWidgetId: Int, spanX: Int, spanY: Int): HomeSettings {
         val base = home.normalized(emptyList())
         val index = base.widgets.indexOfFirst { widget -> widget.appWidgetId == appWidgetId }
@@ -358,34 +357,41 @@ object HomeGrid {
         val kindSpanY = kindSpec?.rowRange(rows)?.let { range -> spanY.coerceIn(range) } ?: spanY
         val newSpanX = kindSpanX.coerceIn(1, minOf(columns, availableX))
         val newSpanY = kindSpanY.coerceIn(1, minOf(rows, availableY))
-        val spec = GridSpec.of(base)
         val rect = CellRect(widget.x, widget.y, newSpanX, newSpanY)
-        if (!rectFitsPage(spec, widget.page, rect)) return home
-        if (occupiedOn(base, widget.page, exclude = HomeItemKey.Widget(appWidgetId)).any { cell -> cell.overlaps(rect) }) {
-            return home
-        }
+        val others = occupiedOn(base, widget.page, exclude = HomeItemKey.Widget(appWidgetId))
+        if (others.any { cell -> cell.overlaps(rect) }) return home
+        val cardRow = widget.y + newSpanY
+        val cardFollows = widget.page == 0 && widget.y + widget.spanY == base.mediaRow && cardRow < rows &&
+            (!base.showMedia || others.none { cell -> cell.overlaps(CellRect(0, cardRow, spanX = columns)) })
+        val mediaRow = if (cardFollows) cardRow else base.mediaRow
+        if (!rectFitsPage(GridSpec.of(base.copy(mediaRow = mediaRow)), widget.page, rect)) return home
         val updatedWidget = widget.copy(
             spanX = newSpanX,
             spanY = newSpanY,
             heightDp = syncedHeightDp(newSpanY),
         )
         val widgets = base.widgets.toMutableList().also { list -> list[index] = updatedWidget }
-        return base.copy(widgets = widgets)
+        return base.copy(widgets = widgets, mediaRow = mediaRow)
     }
 
-    /** Changes the grid to [columns] x [rows], keeping every item or returning [HomeResult.NoRoom]. */
+    /**
+     * Changes the grid to [columns] x [rows], keeping every item or returning [HomeResult.NoRoom].
+     * A clock across the whole grid stays across it.
+     */
     fun withGrid(home: HomeSettings, columns: Int, rows: Int): HomeResult {
         val base = home.normalized(emptyList())
         val newColumns = columns.coerceIn(HomeLayout.MIN_COLUMNS, HomeLayout.MAX_COLUMNS)
         val newRows = rows.coerceIn(HomeLayout.MIN_ROWS, HomeLayout.MAX_ROWS)
         val newLayout = base.layout.copy(columns = newColumns, rows = newRows)
-        val spec = GridSpec(newColumns, newRows, headerRows(base))
+        val mediaRow = base.mediaRow.coerceAtMost(newRows - 1)
+        val spec = GridSpec(newColumns, newRows, mediaRow.takeIf { base.showMedia })
         var workingPages = base.pageCount.coerceIn(1, HomeSettings.MAX_PAGES)
 
         val sourceTiles = base.tiles
         val tiles = sourceTiles ?: emptyList()
         val adjustedWidgets = base.widgets.map { widget ->
-            val newSpanX = widget.spanX.coerceIn(1, newColumns)
+            val isFullWidthClock = widget.builtinKind == BuiltinWidgetKind.Clock && widget.spanX == base.layout.columns
+            val newSpanX = if (isFullWidthClock) newColumns else widget.spanX.coerceIn(1, newColumns)
             val newSpanY = widget.spanY.coerceIn(1, newRows)
             val heightDp = if (newSpanY != widget.spanY) {
                 syncedHeightDp(newSpanY)
@@ -483,6 +489,7 @@ object HomeGrid {
         val resultTiles: List<HomeTile>? = if (sourceTiles == null) null else placedTiles.mapNotNull { tile -> tile }
         val result = base.copy(
             layout = newLayout,
+            mediaRow = mediaRow,
             pageCount = workingPages.coerceIn(1, HomeSettings.MAX_PAGES),
             tiles = resultTiles,
             widgets = placedWidgets.mapNotNull { widget -> widget },
@@ -668,14 +675,17 @@ private fun HomeSettings.unplacedCount(): Int =
 
 /**
  * Brings a stored home back into its invariants: legacy widgets and a missing dock seeded, layout
- * clamped, and items kept on the grid without overlaps.
+ * clamped, items kept on the grid without overlaps, and the header row clock of older builds
+ * ([HomeSettings.showClock]) turned into a widget in that very row, once.
  */
 internal fun HomeSettings.normalized(favoriteApps: List<String>): HomeSettings {
     val keptLayout = layout.clamped()
     val columns = keptLayout.columns
     val rows = keptLayout.rows
     val basePageCount = pageCount.coerceIn(1, HomeSettings.MAX_PAGES)
-    val spec = GridSpec(columns = columns, rows = rows, headerRows = HomeGrid.headerRows(this))
+    val headerClock = if (showClock) headerClockWidget(widgets, columns) else null
+    val keptMediaRow = if (showClock) HEADER_MEDIA_ROW else mediaRow.coerceIn(0, rows - 1)
+    val spec = GridSpec(columns = columns, rows = rows, reservedRow = keptMediaRow.takeIf { showMedia })
 
     val shapedTiles = normalizeTiles(tiles ?: seededDock(favoriteApps, columns), columns)
     val shapedWidgets = normalizeWidgets(widgets, columns, rows)
@@ -693,6 +703,8 @@ internal fun HomeSettings.normalized(favoriteApps: List<String>): HomeSettings {
         occupied.getOrPut(page) { mutableListOf() }.add(rect)
     }
     fun isFree(page: Int, rect: CellRect): Boolean = occupied[page].orEmpty().none { cell -> cell.overlaps(rect) }
+    // First, so nothing else can take the row the clock has always had.
+    if (headerClock != null) reserve(headerClock.page, CellRect(headerClock.x, headerClock.y, headerClock.spanX, headerClock.spanY))
 
     val placedTiles = arrayOfNulls<HomeTile>(shapedTiles.size)
     val pendingTiles = mutableListOf<Int>()
@@ -791,10 +803,12 @@ internal fun HomeSettings.normalized(favoriteApps: List<String>): HomeSettings {
     }
 
     return copy(
+        showClock = false,
+        mediaRow = keptMediaRow,
         layout = keptLayout,
         pageCount = workingPages.coerceIn(1, HomeSettings.MAX_PAGES),
         tiles = placedTiles.mapNotNull { tile -> tile },
-        widgets = placedWidgets.mapNotNull { widget -> widget },
+        widgets = placedWidgets.mapNotNull { widget -> widget } + listOfNotNull(headerClock),
     )
 }
 
@@ -921,12 +935,7 @@ private fun rectFitsPage(spec: GridSpec, page: Int, rect: CellRect): Boolean {
         return rect.y == 0 && rect.spanY == 1 && rect.x >= 0 && rect.x + rect.spanX <= spec.columns
     }
     if (page !in 0 until HomeSettings.MAX_PAGES) return false
-    val rowRange = spec.rowsOn(page)
-    if (rowRange.isEmpty()) return false
-    return rect.x >= 0 &&
-        rect.y >= rowRange.first &&
-        rect.y + rect.spanY <= rowRange.last + 1 &&
-        rect.x + rect.spanX <= spec.columns
+    return rect.x >= 0 && rect.x + rect.spanX <= spec.columns && spec.takesRows(page, rect.y, rect.spanY)
 }
 
 private fun occupiedOn(home: HomeSettings, page: Int, exclude: HomeItemKey? = null): Set<CellRect> = buildSet {

@@ -49,7 +49,7 @@ class DataStoreSettingsRepository internal constructor(
             if (cause !is IOException) return@retryWhen false
             if (attempt == SETTINGS_RETRIES_BEFORE_DEFAULTS) {
                 Log.w(LOG_TAG, "Settings still cannot be read; showing defaults", cause)
-                emit(LauncherSettings())
+                emit(LauncherSettings().sanitized())
             }
             delay(minOf(SETTINGS_RETRY_MS * (attempt + 1), SETTINGS_RETRY_MAX_MS))
             true
@@ -58,7 +58,7 @@ class DataStoreSettingsRepository internal constructor(
         .catch { error ->
             if (error is CancellationException) throw error
             Log.w(LOG_TAG, "Settings could not be read; showing defaults", error)
-            emit(LauncherSettings())
+            emit(LauncherSettings().sanitized())
         }.distinctUntilChanged()
 
     override suspend fun storedOrNull(): LauncherSettings? = try {
@@ -110,8 +110,8 @@ class DataStoreSettingsRepository internal constructor(
     }
 }
 
-/** The document a fresh install starts from: an empty Home that never seeds its dock from favourites. */
-private val FreshSettings = LauncherSettings(home = HomeSettings(tiles = emptyList()))
+/** The document a fresh install starts from: a Home with only the clock, that never seeds its dock from favourites. */
+private val FreshSettings = LauncherSettings(home = HomeSettings(tiles = emptyList())).sanitized()
 
 /**
  * Creates a DataStore for settings. Call it once per file per process; [DataStoreSettingsRepository.getInstance] does.

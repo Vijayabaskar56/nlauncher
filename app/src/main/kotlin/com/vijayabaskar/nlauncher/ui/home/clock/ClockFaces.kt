@@ -5,7 +5,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,21 +35,26 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
+import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.ClockFace
 import com.vijayabaskar.nlauncher.theme.HomeInk
 import com.vijayabaskar.nlauncher.theme.LauncherFonts
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.ui.SettingRowGlyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import kotlin.math.roundToInt
@@ -62,6 +69,7 @@ import kotlin.math.roundToInt
  * - [weekday] and [dayMonth]: the analog and minimal faces' two-part date ("Sunday", "20 December").
  * - [alarm]: the next alarm as [nextAlarmText] gives it, or null to show none.
  * - [description]: what a screen reader says, "<time>, <full date>".
+ * - [battery]: the battery level, or null to show none.
  */
 @Immutable
 data class ClockModel(
@@ -73,19 +81,35 @@ data class ClockModel(
     val dayMonth: String,
     val alarm: String?,
     val description: String,
+    val battery: ClockBattery? = null,
 )
 
 /** The tallest the dot digits' cells grow, so a tall row gets a calm figure rather than a wall. */
 private val MaxDotPitch = 13.dp
 
-/** The analog dial's largest diameter. */
+/** The analog dial's largest diameter on one grid row. */
 private val MaxDial = 128.dp
+
+/** The smallest dial worth its date: below this the dial takes the room alone. */
+private val MinDial = 72.dp
+
+/** What the date needs beside the dial, and under it. */
+private val DateBesideDial = 104.dp
+private val DateUnderDial = 48.dp
+
+/** A face this tall covers two grid rows, and its dial or time may outgrow what suits one. */
+private val TwoRowFace = 180.dp
+private const val TwoRowGrowth = 1.5f
+
+/** The height that gives the date line one more line to wrap onto. */
+private val HeightPerDateLine = 48.dp
+private const val MaxDateLines = 3
 
 /** Space between the date line and the figure. */
 private val HeaderGap = 8.dp
 
-/** The alarm bell beside the date. */
-private val AlarmGlyphSize = 12.dp
+/** The alarm bell and the battery beside the date. */
+private val DateGlyphSize = 12.dp
 
 /** Space between the analog dial and its date. */
 private val DialGap = 18.dp
@@ -102,15 +126,21 @@ private val GlyphHaloSpread = 4.dp
 /** The bell's halo at its centre, as a share of the halo colour: a glow, not a plate. */
 private const val GlyphHaloStrength = 0.45f
 
-/** The minimal face's largest time size, in dp. */
-private const val MaxMinimalTime = 88f
+/** The minimal face's largest time size on one grid row. */
+private val MaxMinimalTime = 88.dp
+
+/** Large enough that rounding to whole pixels does not show in the ratio it gives. */
+private val ProbeSize = 100.sp
+
+/** How far Minimal's round digits dip under the baseline, as a share of the time's size. */
+private const val DIGIT_OVERSHOOT = 0.03f
 
 /** Unlit minute dots on the analog plate, as a share of the plate's ink. */
 private const val MinorDotAlpha = 0.3f
 
 /**
- * The Home clock in the chosen [face], fitted into [rowHeight], the height of the header row it
- * sits in, so it never reaches the tiles below and never clips. While Home is arranged
+ * The Home clock in the chosen [face], fitted into the width it is given and [rowHeight], the height
+ * of the cells it covers, so it never reaches the tiles below and never clips. While Home is arranged
  * ([editFraction] towards 1) the face dims slightly and keeps its date and alarm; it reads
  * [editFraction] only while drawing, so entering edit mode never recomposes the face.
  */
@@ -133,7 +163,7 @@ fun HomeClockFace(
             compositingStrategy = CompositingStrategy.ModulateAlpha
         }
     when (face) {
-        ClockFace.DotDigital -> DotDigitalFace(model, faceModifier)
+        ClockFace.DotDigital -> DotDigitalFace(model, rowHeight, faceModifier)
         ClockFace.DotAnalog -> DotAnalogFace(model, rowHeight, faceModifier)
         ClockFace.Minimal -> MinimalFace(model, rowHeight, faceModifier)
     }
@@ -143,28 +173,45 @@ fun HomeClockFace(
 @Composable
 private fun monoDateStyle(): TextStyle = LauncherTheme.typography.section.copy(fontWeight = FontWeight.Medium)
 
-/** The date line with the next alarm, in the wallpaper's secondary ink, haloed like the figure. */
+/**
+ * The date line with the next alarm and the battery, in the wallpaper's secondary ink, haloed like
+ * the figure. What does not fit beside the date wraps below it, up to the lines a face [rowHeight]
+ * tall has room for; past those it is left out, the date never.
+ */
 @Composable
 private fun DateLine(
     model: ClockModel,
+    rowHeight: Dp,
     style: TextStyle = monoDateStyle(),
     text: String = model.shortDate,
 ) {
     val ink = LauncherTheme.homeInk
     val density = LocalDensity.current
     val haloed = style.copy(shadow = ink.halo.toShadow(density))
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    FlowRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+        maxLines = (rowHeight / HeightPerDateLine).toInt().coerceIn(1, MaxDateLines),
     ) {
         Text(text = text, style = haloed, color = ink.ink2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        val alarm = model.alarm
-        if (alarm != null) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                HaloedGlyph(V2Glyphs.Bell, AlarmGlyphSize, ink.ink2)
-                Text(text = alarm.uppercase(), style = haloed, color = ink.ink2, maxLines = 1)
-            }
+        model.alarm?.let { alarm -> GlyphText(V2Glyphs.Bell, alarm.uppercase(), haloed) }
+        model.battery?.let { battery ->
+            GlyphText(
+                glyph = if (battery.charging) SettingRowGlyphs.Bolt else V2Glyphs.Battery,
+                text = stringResource(R.string.settings_value_percent, battery.percent),
+                style = haloed,
+            )
         }
+    }
+}
+
+/** One part after the date: a small glyph and its text. */
+@Composable
+private fun GlyphText(glyph: ImageVector, text: String, style: TextStyle) {
+    val ink = LauncherTheme.homeInk
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        HaloedGlyph(glyph, DateGlyphSize, ink.ink2)
+        Text(text = text, style = style, color = ink.ink2, maxLines = 1)
     }
 }
 
@@ -195,10 +242,10 @@ private fun HaloedGlyph(glyph: ImageVector, size: Dp, tint: Color) {
  * date line leaves, at a pitch that fits the width too, so it never clips at any time of day.
  */
 @Composable
-private fun DotDigitalFace(model: ClockModel, modifier: Modifier) {
+private fun DotDigitalFace(model: ClockModel, rowHeight: Dp, modifier: Modifier) {
     StackedFace(
         modifier = modifier,
-        header = { DateLine(model) },
+        header = { DateLine(model, rowHeight) },
         figure = { DotFigure(model.time) },
     )
 }
@@ -302,16 +349,36 @@ private fun DrawScope.drawDot(cell: DotCell, brushes: DotBrushes, color: Color) 
     drawCircle(color = color, radius = brushes.radius, center = brushes.centerOf(cell))
 
 /**
- * A round plate holding the dot dial, with the day and date beside it. The plate follows the app
- * theme like the icon circles; the date beside it sits on the wallpaper and takes its ink.
+ * A round plate holding the dot dial, with the day and date beside it, or the short date under it
+ * where that gives a larger dial; cells too small for both hold the dial alone. The plate follows
+ * the app theme like the icon circles; the date sits on the wallpaper and takes its ink.
  */
 @Composable
 private fun DotAnalogFace(model: ClockModel, rowHeight: Dp, modifier: Modifier) {
+    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.CenterStart) {
+        val alone = min(min(rowHeight, maxWidth), largestFor(MaxDial, rowHeight))
+        val beside = min(alone, maxWidth - DialGap - DateBesideDial)
+        val above = min(alone, rowHeight - DateUnderDial)
+        when {
+            max(beside, above) < min(MinDial, rowHeight) -> DotDial(model.hour, model.minute, Modifier.size(alone))
+            beside >= above -> DialBesideDate(model, rowHeight, dial = beside)
+            else -> Column(verticalArrangement = Arrangement.spacedBy(HeaderGap)) {
+                DotDial(model.hour, model.minute, Modifier.size(above))
+                DateLine(model, rowHeight = DateUnderDial)
+            }
+        }
+    }
+}
+
+/** [oneRow], or more on a face that covers two grid rows. */
+private fun largestFor(oneRow: Dp, rowHeight: Dp): Dp = if (rowHeight >= TwoRowFace) oneRow * TwoRowGrowth else oneRow
+
+@Composable
+private fun DialBesideDate(model: ClockModel, rowHeight: Dp, dial: Dp) {
     val ink = LauncherTheme.homeInk
     val density = LocalDensity.current
     val typography = LauncherTheme.typography
-    val dial = min(rowHeight, MaxDial)
-    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
         DotDial(hour = model.hour, minute = model.minute, modifier = Modifier.size(dial))
         Spacer(Modifier.width(DialGap))
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -334,7 +401,7 @@ private fun DotAnalogFace(model: ClockModel, rowHeight: Dp, modifier: Modifier) 
                 overflow = TextOverflow.Ellipsis,
             )
             Spacer(Modifier.height(4.dp))
-            DateLine(model, text = model.time)
+            DateLine(model, rowHeight, text = model.time)
         }
     }
 }
@@ -363,38 +430,45 @@ private fun DotDial(hour: Int, minute: Int, modifier: Modifier = Modifier) {
 }
 
 /**
- * A large plain time in Space Grotesk under a one-line date. The time's size comes from the room
- * the row leaves in dp, divided by the font scale, so a large text setting cannot push it into
- * the tiles below.
+ * A large plain time in Space Grotesk under the date. The time's size comes from the room left
+ * under the date in dp, divided by the font scale, so a large text setting cannot push it into the
+ * tiles below, and from its own width, so it never runs past narrow cells.
  */
 @Composable
 private fun MinimalFace(model: ClockModel, rowHeight: Dp, modifier: Modifier) {
     val ink = LauncherTheme.homeInk
     val density = LocalDensity.current
     val dateStyle = LauncherTheme.typography.body.copy(fontFamily = LauncherFonts.ui)
-    val dateHeight = with(density) { dateStyle.lineHeight.toDp() }
-    val room = (rowHeight - dateHeight - HeaderGap).value.coerceIn(0f, MaxMinimalTime)
-    val timeSize = (room / density.fontScale).sp
+    val timeStyle = TextStyle(
+        fontFamily = LauncherFonts.ui,
+        fontWeight = FontWeight.Light,
+        letterSpacing = (-0.02).em,
+        shadow = ink.halo.toShadow(density),
+    )
+    val measurer = rememberTextMeasurer()
+    // How wide the time is, and how far its digits reach down, per dp of its size.
+    val (widthRatio, heightRatio) = remember(measurer, model.time, timeStyle) {
+        val probe = with(density) { ProbeSize.toPx() }
+        val time = measurer.measure(model.time, timeStyle.copy(fontSize = ProbeSize, lineHeight = ProbeSize), softWrap = false)
+        time.size.width / probe to time.firstBaseline / probe + DIGIT_OVERSHOOT
+    }
     StackedFace(
         modifier = modifier,
         header = {
-            DateLine(model = model, style = dateStyle, text = "${model.weekday}, ${model.dayMonth}")
+            DateLine(model, rowHeight, style = dateStyle, text = "${model.weekday}, ${model.dayMonth}")
         },
         figure = {
-            Text(
-                text = model.time,
-                maxLines = 1,
-                softWrap = false,
-                color = ink.ink,
-                style = TextStyle(
-                    fontFamily = LauncherFonts.ui,
-                    fontWeight = FontWeight.Light,
-                    fontSize = timeSize,
-                    lineHeight = timeSize,
-                    letterSpacing = (-0.02).em,
-                    shadow = ink.halo.toShadow(density),
-                ),
-            )
+            BoxWithConstraints {
+                val room = min(min(maxHeight / heightRatio, maxWidth / widthRatio), largestFor(MaxMinimalTime, rowHeight))
+                val timeSize = (room.value / density.fontScale).sp
+                Text(
+                    text = model.time,
+                    maxLines = 1,
+                    softWrap = false,
+                    color = ink.ink,
+                    style = timeStyle.copy(fontSize = timeSize, lineHeight = timeSize),
+                )
+            }
         },
     )
 }

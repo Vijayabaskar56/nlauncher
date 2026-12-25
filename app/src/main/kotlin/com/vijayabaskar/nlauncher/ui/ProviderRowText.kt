@@ -27,6 +27,7 @@ internal fun providerGlyph(result: ProviderResult): ImageVector = when (result) 
     }
     is ArticleResult -> V2Glyphs.Book
     is WebsiteResult -> SettingRowGlyphs.Browser
+    is NoteResult -> V2Glyphs.Note
     is QuickActionResult -> quickActionGlyph(result.action.kind)
 }
 
@@ -44,6 +45,7 @@ internal fun quickActionGlyph(kind: QuickActionKind): ImageVector = when (kind) 
     QuickActionKind.OpenLink -> CommandGlyphs.Link
     QuickActionKind.SearchInApp -> V2Glyphs.Search
     QuickActionKind.CustomIntent -> V2Glyphs.Bulb
+    QuickActionKind.NewNote -> V2Glyphs.Note
 }
 
 /** [action] for [contact] as a row to launch, on their first number unless [number] says which; null when they have nothing to act on. */
@@ -66,6 +68,7 @@ internal fun providerKindLabel(result: ProviderResult): Int = when (result) {
     is FileResult -> R.string.launcher_kind_file
     is ArticleResult -> R.string.launcher_kind_article
     is WebsiteResult -> R.string.launcher_kind_website
+    is NoteResult -> R.string.launcher_kind_note
     is QuickActionResult -> quickActionLabel(result.action.kind)
 }
 
@@ -84,6 +87,7 @@ internal fun quickActionLabel(kind: QuickActionKind): Int = when (kind) {
     QuickActionKind.OpenLink -> R.string.quick_action_open_link
     QuickActionKind.SearchInApp -> R.string.quick_action_search_in_apps
     QuickActionKind.CustomIntent -> R.string.quick_action_custom_actions
+    QuickActionKind.NewNote -> R.string.quick_action_new_note
 }
 
 /** What a quick action's pill and row call it: the app searched in, the user's own label, or the kind's verb. */

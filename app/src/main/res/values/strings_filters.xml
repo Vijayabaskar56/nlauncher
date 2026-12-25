@@ -10,6 +10,8 @@
     <string name="filter_articles">Articles</string>
     <string name="filter_websites">Websites</string>
     <string name="filter_actions">Actions</string>
+    <!-- Notes from NLauncher's Notes app; shown only while it is installed. -->
+    <string name="filter_notes">Notes</string>
     <string name="filter_online">Online</string>
     <string name="filter_online_results">Online results</string>
     <string name="filter_hidden">Hidden items</string>

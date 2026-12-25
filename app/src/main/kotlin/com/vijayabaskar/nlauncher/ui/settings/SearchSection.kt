@@ -31,6 +31,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.commands.SearchEngine
 import com.vijayabaskar.nlauncher.commands.defaultSearchEngines
+import com.vijayabaskar.nlauncher.plugins.SiblingApps
 import com.vijayabaskar.nlauncher.search.ProviderState
 import com.vijayabaskar.nlauncher.search.RequiredAccess
 import com.vijayabaskar.nlauncher.search.SearchProviderId
@@ -86,6 +87,8 @@ internal fun SearchSection(
     /** `ResultFilter.token`s the default filters leave out; null leaves the card out. */
     filtersOff: Set<String>? = null,
     onFiltersOffChange: (Set<String>) -> Unit = {},
+    /** Whether the default filters offer Notes: only while its app is installed. */
+    hasNotes: Boolean = false,
     /** Whether the keyboard comes up as Search opens; null leaves the switch out. */
     opensKeyboard: Boolean? = null,
     onOpensKeyboardChange: (Boolean) -> Unit = {},
@@ -164,7 +167,7 @@ internal fun SearchSection(
         }
     }
 
-    if (filtersOff != null) DefaultFiltersCard(filtersOff, onFiltersOffChange)
+    if (filtersOff != null) DefaultFiltersCard(filtersOff, hasNotes, onFiltersOffChange)
 
     val (online, local) = providers.partition { (id, _) -> id.online }
     if (local.isNotEmpty()) {
@@ -264,7 +267,10 @@ internal fun SearchSettingsContent(
     val permissions = remember(context) { Permissions.getInstance(context) }
     val granted by permissions.granted.collectAsStateWithLifecycle()
     val requestAccess = rememberAccessRequester()
-    val providers = (providerRegistry.map { registration -> registration.id } + commandSourceIds).map { id ->
+    val siblings by remember(context) { SiblingApps.getInstance(context) }.installed.collectAsStateWithLifecycle()
+    val offered = (providerRegistry.map { registration -> registration.id } + commandSourceIds)
+        .filter { id -> id != SearchProviderId.Notes || siblings.hasNotes }
+    val providers = offered.map { id ->
         id to providerState(id, settings.isProviderEnabled(id), settings.onlineResults, granted)
     }
     SearchSection(
@@ -292,6 +298,7 @@ internal fun SearchSettingsContent(
         onGridColumnsChange = { columns -> onSettingsChange { current -> current.copy(appGridColumns = columns) } },
         filtersOff = settings.searchFiltersOff,
         onFiltersOffChange = { off -> onSettingsChange { current -> current.copy(searchFiltersOff = off) } },
+        hasNotes = siblings.hasNotes,
         opensKeyboard = settings.searchOpensKeyboard,
         onOpensKeyboardChange = { opens -> onSettingsChange { current -> current.copy(searchOpensKeyboard = opens) } },
         searchTile = searchTile,
@@ -306,9 +313,10 @@ private val GridColumnChoices = (LauncherSettings.MIN_APP_GRID_COLUMNS..Launcher
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DefaultFiltersCard(filtersOff: Set<String>, onChange: (Set<String>) -> Unit) {
-    val shown = SearchFilters.fromDefaults(filtersOff).defaults
-    val total = ResultFilter.entries.size
+private fun DefaultFiltersCard(filtersOff: Set<String>, hasNotes: Boolean, onChange: (Set<String>) -> Unit) {
+    val filters = SearchFilters.fromDefaults(filtersOff, hasNotes)
+    val shown = filters.defaults
+    val total = filters.kinds.size
     val messages = LocalSettingsMessages.current
     val haptic = LocalHapticFeedback.current
     val lastKind = stringResource(R.string.settings_default_filters_last)
@@ -330,7 +338,7 @@ private fun DefaultFiltersCard(filtersOff: Set<String>, onChange: (Set<String>) 
                 color = LauncherTheme.colors.text,
             )
             FlowRow(horizontalArrangement = Arrangement.spacedBy(V2Spacing.stackGap)) {
-                ResultFilter.entries.forEach { filter ->
+                filters.kinds.forEach { filter ->
                     val on = filter in shown
                     V2Chip(
                         label = stringResource(filterLabel(filter)),
@@ -339,7 +347,7 @@ private fun DefaultFiltersCard(filtersOff: Set<String>, onChange: (Set<String>) 
                         isCheckbox = true,
                         onClick = {
                             val next = if (on) filtersOff + filter.token else filtersOff - filter.token
-                            val leavesAKind = ResultFilter.entries.any { kind -> kind.token !in next }
+                            val leavesAKind = filters.kinds.any { kind -> kind.token !in next }
                             if (leavesAKind) {
                                 onChange(next)
                             } else {
@@ -425,6 +433,7 @@ private fun providerRow(id: SearchProviderId): SettingRow = when (id) {
     SearchProviderId.Wikipedia -> SettingRow.WikipediaSearch
     SearchProviderId.Websites -> SettingRow.WebsitePreviews
     SearchProviderId.Currency -> SettingRow.CurrencyRates
+    SearchProviderId.Notes -> SettingRow.NotesSearch
 }
 
 private fun providerLabel(id: SearchProviderId): Int = when (id) {
@@ -435,6 +444,7 @@ private fun providerLabel(id: SearchProviderId): Int = when (id) {
     SearchProviderId.Wikipedia -> R.string.settings_provider_wikipedia
     SearchProviderId.Websites -> R.string.settings_provider_websites
     SearchProviderId.Currency -> R.string.settings_provider_currency
+    SearchProviderId.Notes -> R.string.filter_notes
 }
 
 private fun providerDescription(id: SearchProviderId): Int = when (id) {
@@ -445,4 +455,5 @@ private fun providerDescription(id: SearchProviderId): Int = when (id) {
     SearchProviderId.Wikipedia -> R.string.settings_provider_wikipedia_description
     SearchProviderId.Websites -> R.string.settings_provider_websites_description
     SearchProviderId.Currency -> R.string.settings_provider_currency_description
+    SearchProviderId.Notes -> R.string.settings_provider_notes_description
 }

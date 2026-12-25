@@ -99,7 +99,7 @@ class HomeMotionTest {
             gap = 10f,
             columns = 4,
             rows = 5,
-            headerRows = 0,
+            reservedRow = null,
         )
         dragState.updatePageFrame(left = 0f, top = 0f, width = 400f, height = 600f, padH = 0f)
         dragState.updateBarHit(DragBarAction.Remove, BarHit(DragBarAction.Remove, 150f, 10f, 260f, 50f))

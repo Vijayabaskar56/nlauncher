@@ -15,6 +15,7 @@ import com.vijayabaskar.nlauncher.ui.home.builtin.builtinWidgetLabel
 import com.vijayabaskar.nlauncher.ui.SettingRowGlyphs
 import android.content.Intent
 import com.vijayabaskar.nlauncher.pinning.PinRequests
+import com.vijayabaskar.nlauncher.system.FrameHints
 import com.vijayabaskar.nlauncher.system.LaunchPurpose
 import com.vijayabaskar.nlauncher.system.launchPurpose
 import com.vijayabaskar.nlauncher.ui.home.HomeShortcuts
@@ -95,6 +96,7 @@ import com.vijayabaskar.nlauncher.theme.V2BackdropLayer
 import com.vijayabaskar.nlauncher.theme.backdropBlur
 import com.vijayabaskar.nlauncher.theme.rememberV2BackdropState
 import com.vijayabaskar.nlauncher.theme.LocalV2Backdrop
+import com.vijayabaskar.nlauncher.theme.LocalWallpaperGlass
 import com.vijayabaskar.nlauncher.theme.searchBackdropBlurDp
 import com.vijayabaskar.nlauncher.ui.AllAppsScreenV2
 import com.vijayabaskar.nlauncher.ui.AppCustomizeSheet
@@ -110,6 +112,7 @@ import com.vijayabaskar.nlauncher.ui.LocalResultRowActions
 import com.vijayabaskar.nlauncher.ui.LocalRowFavorites
 import com.vijayabaskar.nlauncher.ui.ResultAction
 import com.vijayabaskar.nlauncher.ui.ResultActionPanel
+import com.vijayabaskar.nlauncher.ui.ResultRenameSheet
 import com.vijayabaskar.nlauncher.ui.ResultRowActions
 import com.vijayabaskar.nlauncher.ui.RowFavorites
 import com.vijayabaskar.nlauncher.ui.resultRowActions
@@ -141,8 +144,10 @@ import com.vijayabaskar.nlauncher.ui.gridIconSizeDp
 import com.vijayabaskar.nlauncher.ui.home.HomeIcons
 import com.vijayabaskar.nlauncher.ui.home.HomeNotices
 import com.vijayabaskar.nlauncher.ui.home.HomeScreen
+import com.vijayabaskar.nlauncher.ui.home.HideStatusBarEffect
 import com.vijayabaskar.nlauncher.ui.home.HomeSystemBarsEffect
 import com.vijayabaskar.nlauncher.ui.home.WallpaperDimLayer
+import com.vijayabaskar.nlauncher.ui.home.rememberWallpaperGlass
 import com.vijayabaskar.nlauncher.ui.home.rememberWallpaperTone
 import com.vijayabaskar.nlauncher.ui.home.activeGestureActions
 import com.vijayabaskar.nlauncher.ui.settings.HiddenApps
@@ -217,6 +222,7 @@ class LauncherActivity : ComponentActivity() {
         setContent {
             // Until the stored settings are read only the wallpaper shows, never the wrong theme.
             val settings = viewModel.settings.collectAsStateWithLifecycle().value ?: return@setContent
+            FrameHints(activity = this, active = viewModel.surface == Surface.Search)
             CompositionLocalProvider(
                 LocalWidgetHost provides widgetHost,
                 LocalWidgetAdder provides widgetAdder,
@@ -343,10 +349,14 @@ class LauncherActivity : ComponentActivity() {
                                         if (viewModel.surface == Surface.Home && !viewModel.isSettingsOpen) {
                                             HomeSystemBarsEffect()
                                         }
+                                        val wallpaperGlass = rememberWallpaperGlass(settings.home.glassWidgets, settings.theme.wallpaperDimPercent)
+                                        CompositionLocalProvider(LocalWallpaperGlass provides wallpaperGlass) {
                                         HomeSurface(
                                             viewModel = viewModel,
                                             settings = settings,
                                             notices = homeNotices,
+                                            hidesStatusBar = settings.home.hideStatusBar && viewModel.surface == Surface.Home &&
+                                                !viewModel.isSettingsOpen && !pinRequests.isOpen,
                                             onSwipeUpFollow = { progress ->
                                                 if (!swipeCancelled && viewModel.surface == Surface.Home) {
                                                     val generation = swipeGeneration
@@ -380,6 +390,7 @@ class LauncherActivity : ComponentActivity() {
                                                 }
                                             },
                                         )
+                                        }
                                     }
                                 },
                                 search = {
@@ -740,6 +751,7 @@ private fun rememberBuiltinWidgets(viewModel: LauncherViewModel, settings: Launc
             calendar = CalendarAgendaSource(
                 upcoming = { calendarSource.upcoming(days = CALENDAR_WIDGET_DAYS, limit = CALENDAR_WIDGET_READ_LIMIT) },
                 onOpen = { event -> systemActions.openEvent(event.eventId, event.begin.toEpochMilli(), event.end.toEpochMilli()) },
+                showsAllDay = { currentSettings.home.showAllDayEvents },
             ),
         )
     }
@@ -760,6 +772,7 @@ private fun HomeSurface(
     viewModel: LauncherViewModel,
     settings: LauncherSettings,
     notices: HomeNotices,
+    hidesStatusBar: Boolean,
     onSwipeUpFollow: (Float) -> Unit = {},
     onSwipeUpRelease: (commit: Boolean, speed: Float) -> Unit = { _, _ -> },
 ) {
@@ -803,6 +816,7 @@ private fun HomeSurface(
     }
     var pickerPage by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(viewModel.homeResets) { pickerPage = null }
+    if (hidesStatusBar && pickerPage == null) HideStatusBarEffect()
     val homeBackdrop = rememberV2BackdropState()
     val widgetLanding = remember { WidgetLanding() }
 
@@ -852,9 +866,7 @@ private fun HomeSurface(
             viewModel.openTags()
         },
         shortcutsFor = { app ->
-            shortcuts.filter { shortcut ->
-                shortcut.packageName == app.component.packageName && shortcut.userSerial == app.userSerial
-            }
+            shortcuts.filter { shortcut -> shortcut.belongsTo(app) }
         },
         onLaunchShortcut = viewModel::launchShortcut,
         onSwipeUpFollow = onSwipeUpFollow,
@@ -874,6 +886,7 @@ private fun HomeSurface(
                 host = host,
                 pageCount = settings.home.pageCount,
                 initialPage = addWidgetPage,
+                columns = settings.home.layout.columns,
                 onPick = { widget, page ->
                     // First, so refusing the add this one replaces does not cancel the new landing.
                     adder?.cancelPending()
@@ -1130,7 +1143,7 @@ private fun Launcher(
                     onOpenTags = viewModel::openTags,
                     focusReady = searchNav.focusReady,
                     opensKeyboard = !viewModel.searchKeyboardHidden && settings.searchOpensKeyboard,
-                    keyboardHeld = sheetKeyboard.holdsBack(isSheetOpen = viewModel.actionTarget != null || viewModel.customizingApp != null),
+                    keyboardHeld = sheetKeyboard.holdsBack(isSheetOpen = viewModel.actionTarget != null || viewModel.customizing != null),
                     tagShelf = tagShelf,
                     onDismissAccessRow = { viewModel.updateSettings { current -> current.copy(searchAccessRow = false) } },
                     filters = viewModel.searchFilters,
@@ -1203,7 +1216,7 @@ private fun Launcher(
             onSetFavorite = viewModel::setFavorite,
             onAddToHome = { app -> scope.launch { notices.addedToHome(viewModel.addToHome(app), viewModel.query) } },
             onSaveTags = viewModel::setTags,
-            onCustomize = { app -> if (viewModel.surface == Surface.Search) viewModel.startCustomizing(app) },
+            onCustomize = { result -> if (viewModel.surface == Surface.Search) viewModel.startCustomizing(result) },
             onSetHidden = { result, isHidden ->
                 viewModel.setHidden(result, isHidden)
                 if (isHidden) notices.hidden(result.title, viewModel.query) { viewModel.setHidden(result, isHidden = false) }
@@ -1215,11 +1228,25 @@ private fun Launcher(
         }
     }
 
-    viewModel.customizingApp?.let { app ->
+    viewModel.customizing?.let { target ->
+        if (target !is AppResult) {
+            ResultRenameSheet(
+                result = target,
+                savedName = target.resultKey?.let { key -> settings.resultNames[key.serialized] },
+                icons = rowIcons,
+                iconStyleKey = iconReloadKey,
+                onSave = { name -> viewModel.saveName(target, name) },
+                onDismiss = viewModel::stopCustomizing,
+            )
+            return@let
+        }
+        val app = target.app
         val iconPacks by viewModel.iconPacks.collectAsStateWithLifecycle()
+        val shortcuts by viewModel.shortcuts.collectAsStateWithLifecycle()
         AppCustomizeSheet(
             app = app,
             override = settings.appOverrides[app.id],
+            hasShortcuts = shortcuts.any { shortcut -> shortcut.belongsTo(app) },
             iconPacks = iconPacks,
             preferredPack = settings.icons.iconPackPackage,
             loadAppIcon = { customizedApp, sizePx -> viewModel.loadOwnIcon(customizedApp, sizePx, iconStyle) },

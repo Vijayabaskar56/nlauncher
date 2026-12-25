@@ -4,8 +4,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
-import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.vijayabaskar.nlauncher.theme.ThemeMode
 import org.junit.Rule
 import org.junit.Test
@@ -92,7 +90,6 @@ class QuickActionScreenshotTest {
     fun engineDialogDark() = engineDialog(dark = true, screen = "settings-web-engine-dialog-dark")
 
     /** The dialog opens in its own window, so the whole screen is captured, not the page's root. */
-    @OptIn(ExperimentalRoborazziApi::class)
     private fun engineDialog(dark: Boolean, screen: String) = dialogAfterTapping("Kagi", dark, screen)
 
     @Test
@@ -107,12 +104,11 @@ class QuickActionScreenshotTest {
     @Test
     fun searchAppPickerDark() = dialogAfterTapping("Add app", dark = true, screen = "settings-search-app-picker-dark")
 
-    @OptIn(ExperimentalRoborazziApi::class)
     private fun dialogAfterTapping(text: String, dark: Boolean, screen: String) {
         composeRule.setContent { QuickActionsSettingsPage(dark = dark) }
         composeRule.onNodeWithText(text).performScrollTo().performClick()
         composeRule.waitForIdle()
-        captureScreenRoboImage(V2Screenshot.outputFile(screen).path)
+        V2Screenshot.captureScreen(screen)
     }
 
     @Test

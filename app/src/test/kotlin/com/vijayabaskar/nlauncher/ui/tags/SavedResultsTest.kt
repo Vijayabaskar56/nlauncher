@@ -30,11 +30,14 @@ import com.vijayabaskar.nlauncher.ui.CommandResult
 import com.vijayabaskar.nlauncher.ui.ContactResult
 import com.vijayabaskar.nlauncher.ui.EventResult
 import com.vijayabaskar.nlauncher.ui.FileResult
+import com.vijayabaskar.nlauncher.ui.NoteResult
 import com.vijayabaskar.nlauncher.ui.ProviderResult
 import com.vijayabaskar.nlauncher.ui.QuickActionResult
 import com.vijayabaskar.nlauncher.ui.SettingResult
 import com.vijayabaskar.nlauncher.ui.ShortcutResult
 import com.vijayabaskar.nlauncher.ui.WebsiteResult
+import com.vijayabaskar.nlauncher.ui.withName
+import com.vijayabaskar.nlauncher.ui.withResultName
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -116,6 +119,7 @@ class SavedResultsTest {
                 .withItemTags(row.key.serialized, listOf("Private"), row.toSavedResult())
                 .withFavorite(row.key.serialized, isFavorite = true, saved = row.toSavedResult())
                 .withHidden(row.key, isHidden = true, saved = row.toSavedResult())
+                .withResultName(row.key.serialized, "Mine")
         }
         val writtenSettings = SettingsJson.encode(settings)
         val writtenBackup = BackupFile.encode(settings, createdAtMs = 0L, appVersion = "test").decodeToString()
@@ -126,12 +130,40 @@ class SavedResultsTest {
         }
     }
 
+    /** The user's name is kept once, under the key, so clearing it brings the own name back everywhere. */
+    @Test
+    fun aRenamedRowSavesItsOwnNameNotTheUsers() {
+        assertEquals(SavedResult("Ada Lovelace"), ada.withName("Mum").toSavedResult())
+        assertEquals(SavedResult("Payslip.pdf"), payslip.withName("Pay").toSavedResult())
+        val byNumber = ContactResult(ContactItem("k2", "content://c/k2", name = "+44 20 7946 0999"))
+        assertNull(byNumber.withName("Mum").toSavedResult())
+    }
+
+    @Test
+    fun aNumberOrAddressTypedAsAContactsNameIsNeverWritten() {
+        val written = listOf("+44 20 7946 0102", "ada@example.com").map { typed ->
+            SettingsJson.encode(SettingsJson.decode(SettingsJson.encode(LauncherSettings().withResultName(ada.key.serialized, typed))))
+        }
+
+        written.forEach { text -> assertFalse("7946" in text || "ada@" in text) }
+    }
+
     @Test
     fun aQuickActionIsNeverMarked() {
         val action = QuickActionResult(QuickAction.Call("123"), "123")
 
         assertFalse(action.isMarkable)
         assertNull(action.toSavedResult())
+    }
+
+    /** Its title is private, so nothing may store it: no mark, no saved row and no remembered pick. */
+    @Test
+    fun aNoteIsNeverMarkedSavedOrRemembered() {
+        val note = NoteResult("com.example.notes", "n1", title = "Private", subtitle = "Words")
+
+        assertFalse(note.isMarkable)
+        assertNull(note.toSavedResult())
+        assertFalse(note.remembersPick)
     }
 
     @Test

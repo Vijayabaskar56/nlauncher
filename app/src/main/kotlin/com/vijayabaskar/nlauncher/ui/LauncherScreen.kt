@@ -16,14 +16,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -298,7 +295,7 @@ fun LauncherScreen(
     )
 
     val density = LocalDensity.current
-    val systemBars = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    val systemBars = restingSystemBars()
     val statusTop = statusBarInset ?: with(density) { systemBars.getTop(this).toDp() }
     val imeBottom = imeInset ?: with(density) { WindowInsets.ime.getBottom(this).toDp() }
     val navBottom = navigationBarInset ?: with(density) { systemBars.getBottom(this).toDp() }

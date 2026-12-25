@@ -169,8 +169,17 @@ private fun polar(half: Float, distance: Float, turn: Float): Pair<Float, Float>
     return (half + distance * cos(angle)).toFloat() to (half + distance * sin(angle)).toFloat()
 }
 
+/** The phone's battery as the clock shows it. */
+data class ClockBattery(val percent: Int, val charging: Boolean)
+
+/** [level] of [scale] as a percent, or null when the phone reports neither. */
+fun clockBattery(level: Int, scale: Int, charging: Boolean): ClockBattery? {
+    if (level < 0 || scale <= 0) return null
+    return ClockBattery(percent = (level * 100 / scale).coerceAtMost(100), charging = charging)
+}
+
 /**
- * The next alarm as the clock shows it: [time] alone when it rings within a day, [weekday] and
+ * The next alarm as the clock shows it:[time] alone when it rings within a day, [weekday] and
  * [time] when later, null when it is already past.
  */
 fun nextAlarmText(now: ZonedDateTime, alarm: ZonedDateTime, time: String, weekday: String): String? = when {

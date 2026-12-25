@@ -27,6 +27,8 @@ internal data class QuickActionContext(
     /** The apps the user added to search inside that are still installed, in their order. */
     val searchApps: List<SearchableApp> = emptyList(),
     val customActions: List<CustomIntentAction> = emptyList(),
+    /** The package of the sibling app that takes a new note; null while none is installed. */
+    val noteTaker: String? = null,
 )
 
 /**
@@ -38,7 +40,7 @@ internal fun quickActionSection(query: String, context: QuickActionContext): Res
     if (context.order.isEmpty()) return null
     val kind = classifyQuery(query, context.today, context.dayFirst) ?: return null
     val search = webSearch(query, context.engine, context.customEngines)
-    val offered = quickActionsFor(query, kind, context.order, search, context.zone, context.searchApps, context.customActions)
+    val offered = quickActionsFor(query, kind, context.order, search, context.zone, context.searchApps, context.customActions, context.noteTaker)
     if (offered.isEmpty()) return null
     return ResultSection(
         ResultSectionKind.QuickActions,

@@ -1,7 +1,6 @@
 package com.vijayabaskar.nlauncher.v2
 
 import androidx.compose.ui.test.junit4.createComposeRule
-import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -79,7 +78,7 @@ class OnlineScreenshotTest {
     private fun dialog(screen: String, content: @androidx.compose.runtime.Composable () -> Unit) {
         composeRule.setContent { content() }
         composeRule.waitForIdle()
-        captureScreenRoboImage(filePath = V2Screenshot.outputFile(screen).path)
+        V2Screenshot.captureScreen(screen)
     }
 
     private fun search(screen: String, content: @androidx.compose.runtime.Composable () -> Unit) {

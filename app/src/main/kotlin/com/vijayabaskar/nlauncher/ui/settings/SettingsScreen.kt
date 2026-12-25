@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.union
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,6 +53,7 @@ import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.SystemBarsEffect
 import com.vijayabaskar.nlauncher.ui.components.V2HapticType
 import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
+import com.vijayabaskar.nlauncher.ui.restingSystemBars
 import kotlinx.coroutines.launch
 
 private enum class SettingsPage {
@@ -313,7 +315,8 @@ fun SettingsScreen(
         modifier = modifier.fillMaxSize(),
         containerColor = colors.bg,
         contentColor = colors.text,
-        contentWindowInsets = WindowInsets.safeDrawing,
+        // Home may have hidden the status bar, which comes back as Settings opens.
+        contentWindowInsets = WindowInsets.safeDrawing.union(restingSystemBars()),
     ) { innerPadding ->
         val pageModifier = Modifier
             .padding(innerPadding)
@@ -424,7 +427,7 @@ fun SettingsScreen(
                 onBack = ::goUp,
                 modifier = Modifier.fillMaxSize(),
             ) {
-                NotificationsSection(home = settings.home, onHomeChange = ::changeHome, showTitle = false)
+                NotificationsSection(home = settings.home, onHomeChange = ::changeHome, showTitle = false, players = searchApps)
             }
             SettingsPage.Backup -> SettingsSectionPage(
                 title = stringResource(R.string.settings_section_backup),

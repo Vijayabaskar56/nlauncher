@@ -22,7 +22,7 @@ import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 
-private val GlassHairline = 1.dp
+internal val GlassHairline = 1.dp
 
 /**
  * How much of [LauncherColors.scrim] a fully covered layer takes, on top of the overlay's own

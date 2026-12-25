@@ -13,6 +13,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -20,15 +21,23 @@ import kotlinx.coroutines.withContext
  * Follows the phone's media sessions and publishes the one the card shows to [NotificationState].
  * Only works while [listener] holds notification access, which is what lets the launcher see
  * other apps' sessions. Callbacks arrive on the main thread; session metadata and artwork are read
- * off it, and a result is published only if no newer callback has arrived since.
+ * off it, and a result is published only if no newer callback has arrived since. A session of one of
+ * the [ignoredPlayers] is never published.
  */
-internal class MediaTracker(context: Context, private val listener: ComponentName) {
+internal class MediaTracker(
+    context: Context,
+    private val listener: ComponentName,
+    private val ignoredPlayers: Flow<Set<String>>,
+) {
     private val sessionManager = context.getSystemService(MediaSessionManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val gate = PublishGate()
     private var controllers: List<MediaController> = emptyList()
     private var stopped = false
+
+    /** Null until the setting is read; nothing is published before, so an ignored player never flashes up. */
+    private var ignored: Set<String>? = null
 
     private val sessionsListener = MediaSessionManager.OnActiveSessionsChangedListener { active ->
         follow(active.orEmpty())
@@ -51,6 +60,12 @@ internal class MediaTracker(context: Context, private val listener: ComponentNam
         }
         if (registered.isFailure) return
         follow(activeSessions())
+        scope.launch {
+            ignoredPlayers.collect { players ->
+                ignored = players
+                publish()
+            }
+        }
     }
 
     fun stop() {
@@ -73,12 +88,14 @@ internal class MediaTracker(context: Context, private val listener: ComponentNam
         if (stopped) return
         controllers.forEach { controller -> controller.unregisterCallback(controllerCallback) }
         controllers = active
+        NotificationState.addPlayers(active.map(MediaController::getPackageName))
         active.forEach { controller -> controller.registerCallback(controllerCallback, handler) }
         publish()
     }
 
     private fun publish() {
         if (stopped) return
+        val ignored = ignored ?: return
         val token = gate.next()
         val active = controllers
         scope.launch {
@@ -91,7 +108,7 @@ internal class MediaTracker(context: Context, private val listener: ComponentNam
                     orNullOnFailure { SessionSnapshot(controller, controller.metadata, controller.playbackState) }
                 }
                 val candidates = snapshots.mapIndexed { index, snapshot -> snapshot.candidate(index) }
-                val chosen = chooseSession(candidates)?.let { candidate -> snapshots[candidate.id] }
+                val chosen = chooseSession(candidates, ignored)?.let { candidate -> snapshots[candidate.id] }
                 chosen?.let { snapshot ->
                     orNullOnFailure { PublishedMedia(snapshot.nowPlaying()) { command -> snapshot.send(command) } }
                 }
@@ -123,6 +140,7 @@ private class SessionSnapshot(
 
     fun candidate(index: Int) = SessionCandidate(
         id = index,
+        packageName = controller.packageName,
         status = status,
         lastUpdatedAt = playbackState?.lastPositionUpdateTime ?: 0L,
         hasTitle = !title.isNullOrBlank(),

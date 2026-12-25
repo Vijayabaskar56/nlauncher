@@ -22,7 +22,7 @@ android {
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
         versionCode = 1
-        versionName = "0.1.0"
+        versionName = "0.0.1"
     }
 
     buildTypes {
@@ -79,10 +79,10 @@ hotSwanCompiler {
     // HotSwan runs debug code through its interpreter so an edit can be swapped in live. Search
     // runs on every keystroke and icon drawing on every app, and interpreted they took over a
     // second per search and fifteen to draw a phone's icons. Commands parse the query on every
-    // keystroke too, the contacts, calendar and files sources read and rank on every one, and
-    // online/ parses responses on every debounced keystroke. They stay compiled; an edit under
-    // search/, icons/, commands/, localsearch/, contacts/, calendar/, files/, online/ or weather/ needs
-    // `hotswan run` instead of a reload.
+    // keystroke too, the contacts, calendar and files sources read and rank on every one, plugins/
+    // asks the sibling apps on every one, and online/ parses responses on every debounced keystroke.
+    // They stay compiled; an edit under search/, icons/, commands/, localsearch/, contacts/, calendar/,
+    // files/, plugins/, online/ or weather/ needs `hotswan run` instead of a reload.
     exclude(
         "com.vijayabaskar.nlauncher.search.*",
         "com.vijayabaskar.nlauncher.icons.*",
@@ -97,6 +97,7 @@ hotSwanCompiler {
         "com.vijayabaskar.nlauncher.contacts.*",
         "com.vijayabaskar.nlauncher.calendar.*",
         "com.vijayabaskar.nlauncher.files.*",
+        "com.vijayabaskar.nlauncher.plugins.*",
         "com.vijayabaskar.nlauncher.weather.*",
     )
 }

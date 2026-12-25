@@ -51,6 +51,7 @@ class BackupPreviewTest {
             hiddenApps = setOf("app/c"),
             appTags = mapOf("app/a" to listOf("work"), "app/d" to listOf("chat")),
             home = HomeSettings(
+                showClock = false,
                 widgets = listOf(
                     PlacedWidget(appWidgetId = 1, provider = "p/.A"),
                     PlacedWidget(appWidgetId = 2, provider = "p/.B"),

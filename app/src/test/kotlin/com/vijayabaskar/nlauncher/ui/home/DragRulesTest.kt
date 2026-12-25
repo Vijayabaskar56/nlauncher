@@ -128,7 +128,7 @@ class DragRulesTest {
     }
 
     @Test
-    fun `header rows on page 0 are not drop cells`() {
+    fun `the media card's row on page 0 is no drop cell`() {
         val layout = DropLayout(
             page = 0,
             pageLeft = 0f,
@@ -138,9 +138,9 @@ class DragRulesTest {
             gap = 0f,
             columns = 3,
             rows = 5,
-            headerRows = 2,
+            reservedRow = 1,
         )
-        assertEquals(DropTarget.None, DropRules.targetAt(50f, 50f, layout))
+        assertEquals(DropTarget.Cell(page = 0, x = 0, y = 0), DropRules.targetAt(50f, 50f, layout))
         assertEquals(DropTarget.None, DropRules.targetAt(50f, 150f, layout))
         assertEquals(DropTarget.Cell(page = 0, x = 0, y = 2), DropRules.targetAt(50f, 250f, layout))
         assertEquals(DropTarget.Cell(page = 1, x = 0, y = 0), DropRules.targetAt(50f, 50f, layout.copy(page = 1)))
@@ -163,7 +163,7 @@ class DragRulesTest {
         gap = 10f,
         columns = 4,
         rows = 5,
-        headerRows = 2,
+        reservedRow = 1,
     )
 
     private fun held(

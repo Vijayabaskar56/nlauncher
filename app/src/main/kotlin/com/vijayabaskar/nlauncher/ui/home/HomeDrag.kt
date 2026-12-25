@@ -555,9 +555,9 @@ internal class HomeDragState {
         gap: Float,
         columns: Int,
         rows: Int,
-        headerRows: Int,
+        reservedRow: Int?,
     ) {
-        val next = PageCells(cellWidth, cellHeight, gap, columns, rows, headerRows)
+        val next = PageCells(cellWidth, cellHeight, gap, columns, rows, reservedRow)
         if (next == pageCells) return
         pageCells = next
         rebuildPageLayout()
@@ -580,7 +580,7 @@ internal class HomeDragState {
             gap = scaled.gap,
             columns = pageCells.columns,
             rows = pageCells.rows,
-            headerRows = pageCells.headerRows,
+            reservedRow = pageCells.reservedRow,
         )
     }
 

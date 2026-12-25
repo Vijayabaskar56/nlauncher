@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.WallpaperTone
 import com.vijayabaskar.nlauncher.theme.wallpaperToneFor
@@ -79,5 +81,23 @@ fun HomeSystemBarsEffect() {
         val controller = WindowCompat.getInsetsController(window, view)
         controller.isAppearanceLightStatusBars = lightWallpaper
         controller.isAppearanceLightNavigationBars = lightWallpaper
+    }
+}
+
+/**
+ * Hides the status bar for as long as this stays composed. A swipe from the top edge slides it in
+ * over Home for a moment. Home lays out with [com.vijayabaskar.nlauncher.ui.restingSystemBars], so
+ * nothing moves, and that swipe starts in the bar's space, above where Home's pull down listens.
+ */
+@Composable
+internal fun HideStatusBarEffect() {
+    val window = LocalActivity.current?.window ?: return
+    val view = LocalView.current
+    if (view.isInEditMode) return
+    DisposableEffect(window, view) {
+        val controller = WindowCompat.getInsetsController(window, view)
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller.hide(WindowInsetsCompat.Type.statusBars())
+        onDispose { controller.show(WindowInsetsCompat.Type.statusBars()) }
     }
 }

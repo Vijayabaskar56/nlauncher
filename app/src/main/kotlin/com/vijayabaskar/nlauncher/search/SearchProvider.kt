@@ -26,6 +26,9 @@ enum class SearchProviderId(
     Wikipedia(defaultEnabled = true, online = true),
     Websites(defaultEnabled = true, online = true),
     Currency(defaultEnabled = true, online = true),
+
+    /** Notes in a sibling app; it finds nothing, and Settings leaves it out, until one is installed. */
+    Notes(defaultEnabled = true, online = false),
 }
 
 /** What a provider found for one query. */

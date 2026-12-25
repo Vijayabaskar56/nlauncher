@@ -65,6 +65,7 @@ import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.homegrid.BuiltinWidgetSpecs
 import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.LocalWallpaperGlass
 import com.vijayabaskar.nlauncher.theme.LocalV2Backdrop
 import com.vijayabaskar.nlauncher.theme.V2BackdropState
 import com.vijayabaskar.nlauncher.theme.V2Motion
@@ -119,6 +120,8 @@ internal fun WidgetPickerSheet(
     host: WidgetHost?,
     pageCount: Int,
     initialPage: Int,
+    /** The grid's width: a built-in widget's size is shown, and drawn, no wider. */
+    columns: Int,
     onPick: (AvailableWidget, page: Int) -> Unit,
     onPickBuiltin: (BuiltinWidgetKind, page: Int) -> Unit,
     onDismiss: () -> Unit,
@@ -184,7 +187,7 @@ internal fun WidgetPickerSheet(
                         key = { kind -> "builtin:${kind.token}" },
                         contentType = { "builtin" },
                     ) { kind ->
-                        BuiltinCard(kind = kind, page = page, onClick = { sheet.closeThen { onPickBuiltin(kind, page) } })
+                        BuiltinCard(kind = kind, columns = columns, page = page, onClick = { sheet.closeThen { onPickBuiltin(kind, page) } })
                     }
                     item(key = "label:apps", contentType = "label") {
                         SectionLabel(stringResource(R.string.widgets_picker_apps))
@@ -358,8 +361,9 @@ private fun PickerCard(
 }
 
 @Composable
-private fun BuiltinCard(kind: BuiltinWidgetKind, page: Int, onClick: () -> Unit) {
-    val cells = BuiltinWidgetSpecs.of(kind).default
+private fun BuiltinCard(kind: BuiltinWidgetKind, columns: Int, page: Int, onClick: () -> Unit) {
+    val default = BuiltinWidgetSpecs.of(kind).default
+    val cells = default.copy(columns = minOf(default.columns, columns))
     PickerCard(
         name = stringResource(builtinWidgetLabel(kind)),
         summary = builtinWidgetSummary(kind)?.let { summary -> stringResource(summary) },
@@ -367,7 +371,10 @@ private fun BuiltinCard(kind: BuiltinWidgetKind, page: Int, onClick: () -> Unit)
         page = page,
         onClick = onClick,
     ) {
-        ScaledToFit(cells) { BuiltinWidgetPreview(kind, cells) }
+        // The sheet covers the wallpaper, so no glass here, even when it opens over Home.
+        CompositionLocalProvider(LocalWallpaperGlass provides null) {
+            ScaledToFit(cells) { BuiltinWidgetPreview(kind, cells) }
+        }
     }
 }
 

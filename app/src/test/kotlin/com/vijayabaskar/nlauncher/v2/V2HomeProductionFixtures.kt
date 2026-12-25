@@ -33,6 +33,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import com.vijayabaskar.nlauncher.apps.AppShortcut
 import com.vijayabaskar.nlauncher.apps.InstalledApp
+import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
 import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.settings.HomeSettings
@@ -204,11 +205,20 @@ private fun productionHome(
     layout: HomeLayout = ProductionLayout,
     extraTiles: List<HomeTile> = emptyList(),
 ): HomeSettings = HomeSettings(
-    showClock = true,
+    showClock = false,
     showMedia = true,
+    mediaRow = 1,
     pageCount = 3,
     layout = layout,
-    widgets = widgets,
+    widgets = widgets + PlacedWidget(
+        appWidgetId = -100,
+        provider = PlacedWidget.builtinProvider(BuiltinWidgetKind.Clock),
+        page = 0,
+        x = 0,
+        y = 0,
+        spanX = layout.columns,
+        spanY = 1,
+    ),
     tiles = listOf(
         folderTile("work", "Work", page = 0, x = 0, y = 2, labels = FolderLabels),
         appTile("Chrome", page = 0, x = 1, y = 2),
@@ -276,9 +286,10 @@ internal fun ProductionHome(
     extraTiles: List<HomeTile> = emptyList(),
     badgeCount: (InstalledApp) -> Int = { 0 },
     shortcutLabels: List<String> = emptyList(),
+    arrange: (HomeSettings) -> HomeSettings = { it },
 ) {
     var home by remember(widgets, layout, clockFace) {
-        mutableStateOf(productionHome(widgets, layout, extraTiles).copy(clockFace = clockFace))
+        mutableStateOf(arrange(productionHome(widgets, layout, extraTiles).copy(clockFace = clockFace)))
     }
     val pinnedClock = if (clockFace == ClockFace.DotAnalog) AnalogClock else WidestClock
     ProductionLauncherFrame(pinnedClock) {
@@ -321,6 +332,14 @@ internal fun ProductionHome(
             modifier = Modifier.fillMaxSize(),
         )
     }
+}
+
+/** The shipped Home with its clock moved from the top to the row under the apps, or resized there. */
+@Composable
+fun ProductionHomeClockAtFixture(x: Int, y: Int, spanX: Int, spanY: Int) {
+    ProductionHome(
+        arrange = { home -> home.copy(widgets = home.widgets.map { it.copy(x = x, y = y, spanX = spanX, spanY = spanY) }) },
+    )
 }
 
 /** The shipped Home for the menu of an app that offers four shortcuts, one of them long. */
@@ -470,6 +489,14 @@ fun openWidgetMenu(rule: ComposeContentTestRule) {
 /** Opens the page widget's resize frame through its long-press menu. */
 fun openWidgetResize(rule: ComposeContentTestRule) {
     openWidgetMenu(rule)
+    rule.onNodeWithText("Resize").performClick()
+    rule.waitForIdle()
+}
+
+/** Opens the clock's resize frame through its long-press menu. The clock names itself with the time and date. */
+fun openClockResize(rule: ComposeContentTestRule) {
+    rule.onNodeWithContentDescription("20 December", substring = true).performTouchInput { longClick() }
+    rule.waitForIdle()
     rule.onNodeWithText("Resize").performClick()
     rule.waitForIdle()
 }

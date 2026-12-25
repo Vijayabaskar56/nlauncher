@@ -10,6 +10,7 @@ fun providerOf(kind: ResultKind): SearchProviderId? = when (kind) {
     ResultKind.File -> SearchProviderId.Files
     ResultKind.Article -> SearchProviderId.Wikipedia
     ResultKind.Website -> SearchProviderId.Websites
+    ResultKind.Note -> SearchProviderId.Notes
     ResultKind.App, ResultKind.Shortcut, ResultKind.Setting, ResultKind.QuickAction -> null
 }
 

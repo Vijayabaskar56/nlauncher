@@ -35,6 +35,8 @@ class SearchCandidate<T>(
      * ranks just under the same class of match on a label as written, and is never highlighted.
      */
     val latinSpellings: List<String> = emptyList(),
+    /** The item's own name while [label] is one the user gave it. It matches as [latinSpellings] do. */
+    val originalLabel: String? = null,
 ) {
     /**
      * Folded once and kept, so a candidate reused across keystrokes pays for folding only on the
@@ -46,7 +48,10 @@ class SearchCandidate<T>(
 
     internal val foldedTags: List<FoldedText> by lazy(LazyThreadSafetyMode.PUBLICATION) { tags.map(FoldedText::of) }
 
-    internal val foldedLatinSpellings: List<FoldedText> by lazy(LazyThreadSafetyMode.PUBLICATION) { latinSpellings.map(FoldedText::of) }
+    /** [latinSpellings] and [originalLabel]. */
+    internal val foldedOtherNames: List<FoldedText> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+        (latinSpellings + listOfNotNull(originalLabel)).map(FoldedText::of)
+    }
 }
 
 class SearchMatch<T>(
@@ -187,10 +192,10 @@ private fun SearchCandidate<*>.matchWords(words: List<String>, phrase: String): 
         var bestScore = labelMatch?.let { match -> matchScore(match.matchClass) } ?: Double.NEGATIVE_INFINITY
         var nameStartsWithWord = labelMatch != null && labelMatch.matchClass <= MatchClass.WordPrefix
         if (labelMatch?.matchClass != MatchClass.LabelPrefix) {
-            for (spelling in foldedLatinSpellings) {
-                val spellingMatch = spelling.match(word, scattered = !yieldsToNames) ?: continue
-                if (spellingMatch.matchClass <= MatchClass.WordPrefix) nameStartsWithWord = true
-                bestScore = maxOf(bestScore, matchScore(spellingMatch.matchClass) - ALIAS_PENALTY)
+            for (name in foldedOtherNames) {
+                val nameMatch = name.match(word, scattered = !yieldsToNames) ?: continue
+                if (nameMatch.matchClass <= MatchClass.WordPrefix) nameStartsWithWord = true
+                bestScore = maxOf(bestScore, matchScore(nameMatch.matchClass) - ALIAS_PENALTY)
             }
             for (alias in foldedAliases) {
                 val aliasMatch = alias.match(word) ?: continue

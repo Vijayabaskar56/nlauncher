@@ -30,7 +30,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -53,6 +52,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.search.RequiredAccess
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.WallpaperPlate
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.rememberAccessRequester
@@ -199,7 +199,7 @@ internal fun WeatherWidgetContent(
     }
 }
 
-/** The plate in the app theme: a circle for the blob, the widget's rounded square otherwise. */
+/** The plate in the app theme, or glass: a circle for the blob, the widget's rounded square otherwise. */
 @Composable
 private fun Plate(
     layout: WeatherLayout,
@@ -207,27 +207,17 @@ private fun Plate(
     plateModifier: Modifier,
     content: @Composable (plateSize: Dp) -> Unit,
 ) {
-    val colors = LauncherTheme.colors
     BoxWithConstraints(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val shortSide = min(maxWidth, maxHeight)
-        if (layout == WeatherLayout.Blob) {
-            val diameter = shortSide
+        val isBlob = layout == WeatherLayout.Blob
+        WallpaperPlate(
+            shape = if (isBlob) CircleShape else LauncherTheme.shapes.widget,
+            modifier = if (isBlob) Modifier.size(shortSide) else Modifier.fillMaxSize(),
+            plain = Modifier.background(LauncherTheme.colors.tile),
+        ) {
             Box(
-                modifier = Modifier
-                    .size(diameter)
-                    .clip(CircleShape)
-                    .background(colors.tile)
-                    .then(plateModifier),
-                contentAlignment = Alignment.Center,
-            ) { content(diameter) }
-        } else {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(LauncherTheme.shapes.widget)
-                    .background(colors.tile)
-                    .then(plateModifier)
-                    .padding(PlatePadding),
+                modifier = Modifier.fillMaxSize().then(plateModifier).padding(if (isBlob) 0.dp else PlatePadding),
+                contentAlignment = if (isBlob) Alignment.Center else Alignment.TopStart,
             ) { content(shortSide) }
         }
     }

@@ -12,7 +12,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.performClick
-import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.vijayabaskar.nlauncher.apps.AppShortcut
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.search.ResultKey
@@ -102,7 +101,7 @@ class GesturesScreenshotTest(private val theme: ThemeMode) {
     fun page() {
         composeRule.setContent { Page() }
         composeRule.waitForIdle()
-        captureScreenRoboImage(filePath = V2Screenshot.outputFile("gestures-page-$suffix").path)
+        V2Screenshot.captureScreen("gestures-page-$suffix")
     }
 
     @Test
@@ -110,7 +109,7 @@ class GesturesScreenshotTest(private val theme: ThemeMode) {
         composeRule.setContent { Page() }
         composeRule.onNode(hasText("Double tap")).performClick()
         composeRule.waitForIdle()
-        captureScreenRoboImage(filePath = V2Screenshot.outputFile("gestures-picker-$suffix").path)
+        V2Screenshot.captureScreen("gestures-picker-$suffix")
     }
 
     @Test
@@ -118,7 +117,7 @@ class GesturesScreenshotTest(private val theme: ThemeMode) {
         composeRule.setContent { Page(sdkInt = 26) }
         composeRule.onNode(hasText("Swipe up")).performClick()
         composeRule.waitForIdle()
-        captureScreenRoboImage(filePath = V2Screenshot.outputFile("gestures-picker-android8-$suffix").path)
+        V2Screenshot.captureScreen("gestures-picker-android8-$suffix")
     }
 
     @Test
@@ -128,7 +127,7 @@ class GesturesScreenshotTest(private val theme: ThemeMode) {
         composeRule.waitForIdle()
         composeRule.onNode(hasText("Open an app or shortcut")).performClick()
         composeRule.waitForIdle()
-        captureScreenRoboImage(filePath = V2Screenshot.outputFile("gestures-app-chooser-$suffix").path)
+        V2Screenshot.captureScreen("gestures-app-chooser-$suffix")
     }
 
     companion object {

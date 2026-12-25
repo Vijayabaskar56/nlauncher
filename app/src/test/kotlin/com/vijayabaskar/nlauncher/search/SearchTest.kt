@@ -577,4 +577,15 @@ class SearchTest {
         const val DAY_MS = 24 * 60 * 60 * 1000L
         const val NOW = 400 * DAY_MS
     }
+
+    @Test
+    fun aRenamedItemIsStillFoundByItsOwnNameJustBelowOneNamedSo() {
+        val renamed = SearchCandidate(item = "Zebra", id = "z", label = "Zebra", originalLabel = "Camera")
+        val candidates = listOf(renamed, candidate("Camera"))
+
+        assertEquals(listOf("Camera", "Zebra"), find(candidates, "cam"))
+        assertEquals(listOf("Zebra"), find(candidates, "zeb"))
+        val byOwnName = search(listOf(renamed), "cam", UsageHistory(), NOW).single()
+        assertEquals("nothing in the shown name matched", emptyList<IntRange>(), byOwnName.labelHighlights)
+    }
 }

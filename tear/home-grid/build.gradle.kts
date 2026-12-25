@@ -17,6 +17,9 @@ sourceSets {
             srcDir("../../app/src/main/kotlin")
             include(
                 "com/vijayabaskar/nlauncher/settings/HomeSettings.kt",
+                "com/vijayabaskar/nlauncher/settings/WeatherSettings.kt",
+                "com/vijayabaskar/nlauncher/widgets/WidgetCatalog.kt",
+                "com/vijayabaskar/nlauncher/homegrid/BuiltinWidgetSpecs.kt",
                 "com/vijayabaskar/nlauncher/homegrid/HomeGrid.kt",
                 "com/vijayabaskar/nlauncher/homegrid/HomeMigration.kt",
                 "com/vijayabaskar/nlauncher/ui/home/DragRules.kt",

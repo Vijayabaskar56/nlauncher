@@ -2,23 +2,29 @@ package com.vijayabaskar.nlauncher.v2
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.ClockFace
@@ -28,7 +34,9 @@ import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherHomeTheme
 import com.vijayabaskar.nlauncher.ui.home.EditCardScale
 import com.vijayabaskar.nlauncher.ui.home.HomeEditHeading
+import com.vijayabaskar.nlauncher.ui.home.clock.ClockBattery
 import com.vijayabaskar.nlauncher.ui.home.clock.HomeClockFace
+import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -54,21 +62,47 @@ class HomeClockScreenshotTest(
     val composeRule = createComposeRule()
 
     @Test
-    fun faces() {
-        V2Screenshot.capture(
-            rule = composeRule,
-            screen = "home-clock-${theme.name.lowercase()}",
-            heightDp = SheetHeight,
-            lightWallpaper = lightWallpaper,
-            mixedWallpaper = mixedWallpaper,
-            density = Density,
-        ) {
+    fun faces() = sheet("home-clock-${theme.name.lowercase()}", SheetHeight) {
+        EditHeadingRow()
+        for (face in ClockFace.entries) {
+            ClockRow(face, editing = false)
+            ClockRow(face, editing = true)
+        }
+    }
+
+    /** Every face with the battery beside the alarm: on battery, then charging and full, the widest it gets. */
+    @Test
+    fun battery() {
+        assumeTrue(mixedWallpaper == null)
+        sheet("home-clock-battery-${theme.name.lowercase()}", BatterySheetHeight) {
+            for (face in ClockFace.entries) {
+                ClockRow(face, editing = false, battery = ClockBattery(percent = 82, charging = false))
+                ClockRow(face, editing = false, battery = ClockBattery(percent = 100, charging = true))
+            }
+        }
+    }
+
+    /**
+     * Each face at the sizes the widget can take on a 4×5 grid, and at the smallest of all, 2×1 on a 6×7
+     * grid, with the alarm and the battery on. The frames mark the widget's bounds, which clip here.
+     */
+    @Test
+    @Config(qualifiers = "w1048dp-h768dp-xhdpi")
+    fun sizes() {
+        assumeTrue(theme == ThemeMode.Dark && mixedWallpaper == null)
+        V2Screenshot.capture(rule = composeRule, screen = "home-clock-sizes", widthDp = 1048, heightDp = 768, density = 2f) {
             NLauncherHomeTheme(ThemeSettings(mode = theme), fixtureTone(lightWallpaper, mixedWallpaper)) {
-                Column(Modifier.fillMaxSize()) {
-                    EditHeadingRow()
+                Column(Modifier.fillMaxSize().background(Color.Black).padding(12.dp), Arrangement.spacedBy(12.dp)) {
                     for (face in ClockFace.entries) {
-                        ClockRow(face, editing = false)
-                        ClockRow(face, editing = true)
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                SizedClock(face, 176.dp, 112.dp)
+                                SizedClock(face, 112.dp, 72.dp)
+                            }
+                            SizedClock(face, 176.dp, 236.dp)
+                            SizedClock(face, 270.dp, 236.dp)
+                            SizedClock(face, 364.dp, 236.dp)
+                        }
                     }
                 }
             }
@@ -76,8 +110,36 @@ class HomeClockScreenshotTest(
     }
 
     @Composable
-    private fun ClockRow(face: ClockFace, editing: Boolean) {
-        val model = if (face == ClockFace.DotAnalog) FixtureClock.copy(time = "10:10", hour = 10, minute = 10) else FixtureClock
+    private fun SizedClock(face: ClockFace, width: Dp, height: Dp) {
+        Box(Modifier.size(width, height).border(1.dp, Color.DarkGray).clipToBounds()) {
+            HomeClockFace(
+                face = face,
+                model = FixtureClock.copy(battery = ClockBattery(percent = 82, charging = true)),
+                rowHeight = height,
+                editFraction = { 0f },
+            )
+        }
+    }
+
+    private fun sheet(screen: String, heightDp: Int, content: @Composable () -> Unit) {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = screen,
+            heightDp = heightDp,
+            lightWallpaper = lightWallpaper,
+            mixedWallpaper = mixedWallpaper,
+            density = Density,
+        ) {
+            NLauncherHomeTheme(ThemeSettings(mode = theme), fixtureTone(lightWallpaper, mixedWallpaper)) {
+                Column(Modifier.fillMaxSize()) { content() }
+            }
+        }
+    }
+
+    @Composable
+    private fun ClockRow(face: ClockFace, editing: Boolean, battery: ClockBattery? = null) {
+        val clock = if (face == ClockFace.DotAnalog) FixtureClock.copy(time = "10:10", hour = 10, minute = 10) else FixtureClock
+        val model = clock.copy(battery = battery)
         Box(Modifier.fillMaxWidth().height(RowHeight).clipToBounds()) {
             WallpaperTop()
             Box(
@@ -134,7 +196,8 @@ class HomeClockScreenshotTest(
 
         /** A phone's page area, whose zoom margin the heading centres in. */
         private val HeadingPageHeight = 640.dp
-        private const val SheetHeight = 6 * 140 + 48
+        private const val BatterySheetHeight = 6 * 140
+        private const val SheetHeight = BatterySheetHeight + 48
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}-light={1}-mixed={2}")

@@ -11,16 +11,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
@@ -83,6 +79,7 @@ import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.homegrid.HomeGrid
+import com.vijayabaskar.nlauncher.homegrid.normalized
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
 import com.vijayabaskar.nlauncher.homegrid.holds
 import com.vijayabaskar.nlauncher.homegrid.measureHomeMetrics
@@ -90,6 +87,7 @@ import com.vijayabaskar.nlauncher.homegrid.shows
 import com.vijayabaskar.nlauncher.homegrid.tileKey
 import com.vijayabaskar.nlauncher.settings.GestureAction
 import com.vijayabaskar.nlauncher.settings.HomeFolder
+import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
 import com.vijayabaskar.nlauncher.settings.HomeGesture
 import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.settings.HomeSettings
@@ -107,6 +105,7 @@ import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.ui.ActionGlyphs
 import com.vijayabaskar.nlauncher.ui.ResultAction
 import com.vijayabaskar.nlauncher.ui.SettingRowGlyphs
+import com.vijayabaskar.nlauncher.ui.restingSystemBars
 import com.vijayabaskar.nlauncher.ui.takesEveryTouch
 import com.vijayabaskar.nlauncher.ui.uninstallAction
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
@@ -323,6 +322,9 @@ fun HomeScreen(
     var pendingUndo by remember { mutableStateOf<PendingUndo?>(null) }
     val undoSequence = remember { intArrayOf(0) }
     val latestHome by rememberUpdatedState(home)
+    // Read by the clock alone, so opening Search over Home recomposes no page.
+    val showing = rememberUpdatedState(backEnabled)
+    val isShowing = remember { { showing.value } }
 
     /** A widget's name: a built-in one's own, else what its provider calls it. */
     fun widgetLabel(appWidgetId: Int): String {
@@ -1054,7 +1056,7 @@ fun HomeScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout))
+            .windowInsetsPadding(restingSystemBars())
             .onGloballyPositioned { coordinates ->
                 rootOrigin.value = coordinates.positionInWindow()
                 dragState.updateSurfaceWidth(
@@ -1106,13 +1108,15 @@ fun HomeScreen(
 
             val currentHome by rememberUpdatedState(home)
             val currentMetrics by rememberUpdatedState(metrics)
-            fun itemRectsOn(page: Int): List<PxRect> = with(density) {
+            /** What covers [page] for [gesture]. A clock is empty space to a double tap: it has no taps of its own. */
+            fun itemRectsOn(page: Int, gesture: HomeGesture): List<PxRect> = with(density) {
                 val source = currentHome
                 val cells = source.tiles.orEmpty()
                     .filter { tile -> tile.page == page }
                     .map { tile -> CellBox(tile.x, tile.y, 1, 1) } +
                     source.widgets
                         .filter { widget -> widget.page == page }
+                        .filterNot { widget -> gesture == HomeGesture.DoubleTap && widget.builtinKind == BuiltinWidgetKind.Clock }
                         .map { widget -> CellBox(widget.x, widget.y, widget.spanX, widget.spanY) }
                 HomeGestureArbiter.itemRects(
                     cells = cells,
@@ -1130,7 +1134,7 @@ fun HomeScreen(
                     gap = with(density) { metrics.gap.dp.toPx() },
                     columns = columns,
                     rows = rows,
-                    headerRows = HomeGrid.headerRows(home),
+                    reservedRow = HomeGrid.reservedRow(home),
                 )
             }
 
@@ -1197,6 +1201,7 @@ fun HomeScreen(
                         ) {
                             HomePage(
                                 widgetLabel = ::widgetLabel,
+                                isShowing = isShowing,
                                 page = page,
                                 home = home,
                                 metrics = metrics,
@@ -1241,8 +1246,8 @@ fun HomeScreen(
                                         onGesture = handleGesture,
                                         onSwipeUpFollow = gestureFollow,
                                         onSwipeUpRelease = gestureRelease,
-                                        isEmptySpace = { position ->
-                                            HomeGestureArbiter.isEmptySpace(position.x, position.y, itemRectsOn(page))
+                                        isEmptySpace = { gesture, position ->
+                                            HomeGestureArbiter.isEmptySpace(position.x, position.y, itemRectsOn(page, gesture))
                                         },
                                         allowed = { HomeGestureArbiter.pageGesturesAllowed(interaction()) },
                                         pagerRoom = pagerRoom,
@@ -1307,7 +1312,7 @@ fun HomeScreen(
                                 onGesture = handleGesture,
                                 onSwipeUpFollow = gestureFollow,
                                 onSwipeUpRelease = gestureRelease,
-                                isEmptySpace = { false },
+                                isEmptySpace = { _, _ -> false },
                                 allowed = { HomeGestureArbiter.pageGesturesAllowed(interaction()) },
                                 pagerRoom = pagerRoom,
                                 pxPerDp = density.density,
@@ -1788,7 +1793,7 @@ private fun previewHomeSettings(): HomeSettings = HomeSettings(
         ),
     ),
     tiles = listOf(
-        // Page 0 has two header rows reserved; tiles start at row 2.
+        // The clock and the media card take page 0's first two rows, so tiles start at row 2.
         previewAppTile(0, 2, 2, "Chrome"),
         previewAppTile(0, 3, 2, "Photos"),
         previewAppTile(0, 2, 3, "Maps"),
@@ -1803,7 +1808,7 @@ private fun previewHomeSettings(): HomeSettings = HomeSettings(
         previewAppTile(1, 0, 0, "Camera"),
         previewAppTile(1, 1, 0, "Phone"),
     ),
-)
+).normalized(emptyList())
 
 private val previewHomeIcons = HomeIcons(
     cached = { _, _ -> null },

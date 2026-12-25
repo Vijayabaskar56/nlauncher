@@ -16,6 +16,7 @@ val defaultQuickActionOrder: List<QuickActionKind> = listOf(
     QuickActionKind.SetAlarm,
     QuickActionKind.StartTimer,
     QuickActionKind.ScheduleEvent,
+    QuickActionKind.NewNote,
     QuickActionKind.SearchWeb,
     QuickActionKind.SearchInApp,
     QuickActionKind.CustomIntent,
@@ -40,7 +41,7 @@ data class OfferedQuickAction(
  * last. A kind missing from [order] is not offered. [webSearch] is the search the query asks for,
  * on the user's engine; [zone] places a typed day on the calendar. Any query also offers a search
  * in each of [searchApps] and each valid one of [customActions], in their order, where their kind
- * sits in [order].
+ * sits in [order], and a new note in the app [noteTaker] when there is one.
  */
 fun quickActionsFor(
     query: String,
@@ -50,12 +51,14 @@ fun quickActionsFor(
     zone: ZoneId,
     searchApps: List<SearchableApp> = emptyList(),
     customActions: List<CustomIntentAction> = emptyList(),
+    noteTaker: String? = null,
 ): List<OfferedQuickAction> {
     val display = query.trim()
     val offered: Map<QuickActionKind, List<QuickAction>> = actionsFor(kind, display, webSearch, zone).groupBy(QuickAction::kind) +
         mapOf(
             QuickActionKind.SearchInApp to searchApps.map { app -> QuickAction.SearchInApp(app.packageName, app.label, display) },
             QuickActionKind.CustomIntent to customActions.mapNotNull { action -> action.actionFor(display) },
+            QuickActionKind.NewNote to listOfNotNull(noteTaker?.let { packageName -> QuickAction.NewNote(packageName, display) }),
         )
     val ordered = order.distinct().flatMap { orderedKind -> offered[orderedKind].orEmpty() }
     val enterTarget = if (kind.isSpecific()) ordered.firstOrNull { action -> action.kind !in NEVER_ENTER } else null
@@ -63,7 +66,7 @@ fun quickActionsFor(
 }
 
 /** Kinds that act on any text, so a query that plainly means one thing keeps Enter for that. */
-private val NEVER_ENTER = setOf(QuickActionKind.SearchInApp, QuickActionKind.CustomIntent)
+private val NEVER_ENTER = setOf(QuickActionKind.SearchInApp, QuickActionKind.CustomIntent, QuickActionKind.NewNote)
 
 private const val DAY_MS = 86_400_000L
 

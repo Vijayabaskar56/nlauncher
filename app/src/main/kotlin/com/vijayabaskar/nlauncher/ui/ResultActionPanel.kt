@@ -74,7 +74,8 @@ fun ResultActionPanel(
     onSetFavorite: (LauncherResult, Boolean) -> Unit,
     onAddToHome: (InstalledApp) -> Unit,
     onSaveTags: (LauncherResult, List<String>) -> Unit,
-    onCustomize: (InstalledApp) -> Unit,
+    /** Customise an app, or rename anything else. */
+    onCustomize: (LauncherResult) -> Unit,
     onSetHidden: (LauncherResult, Boolean) -> Unit,
     onAppInfo: (InstalledApp) -> Unit,
     onUninstall: (InstalledApp) -> Unit,
@@ -110,7 +111,7 @@ fun ResultActionPanel(
             ResultAction.AddToFavourites, ResultAction.RemoveFromFavourites ->
                 answer { onSetFavorite(result, action == ResultAction.AddToFavourites) }
             ResultAction.EditTags -> isEditingTags = true
-            ResultAction.Customise -> answer { app?.let(onCustomize) }
+            ResultAction.Customise, ResultAction.Rename -> answer { onCustomize(result) }
             ResultAction.Hide, ResultAction.Unhide -> answer { onSetHidden(result, action == ResultAction.Hide) }
             ResultAction.AppInfo -> answer { app?.let(onAppInfo) }
             ResultAction.Uninstall, ResultAction.UninstallUpdates -> answer { app?.let(onUninstall) }
@@ -156,12 +157,13 @@ private fun actionsFor(result: LauncherResult, isFavorite: Boolean, isHidden: Bo
         isSystemApp = result.app.isSystemApp,
         isUpdatedSystemApp = result.app.isUpdatedSystemApp,
     )
-    is ShortcutResult -> resultActions(ActionTargetKind.Shortcut, isFavorite = isFavorite, isHidden = isHidden, hasOwnerApp = result.app != null)
-    is SettingResult -> resultActions(ActionTargetKind.Setting, isFavorite = isFavorite, isHidden = isHidden)
+    is ShortcutResult -> resultActions(ActionTargetKind.Shortcut, isFavorite = isFavorite, isHidden = isHidden, canRename = result.canBeRenamed, hasOwnerApp = result.app != null)
+    is SettingResult -> resultActions(ActionTargetKind.Setting, isFavorite = isFavorite, isHidden = isHidden, canRename = result.canBeRenamed)
     is CommandResult -> resultActions(if (result.isAnswer) ActionTargetKind.Answer else ActionTargetKind.Web, own = rowSwipes(result)?.actions.orEmpty())
     is ContactResult -> contactActions(result.contact, isFavorite = isFavorite, isHidden = isHidden)
-    is QuickActionResult, is AccessResult -> resultActions(ActionTargetKind.QuickAction)
-    is ProviderResult -> resultActions(ActionTargetKind.Found, own = rowSwipes(result)?.actions.orEmpty(), isFavorite = isFavorite, isHidden = isHidden)
+    // A note can only be opened: starring, tagging or hiding it would store its private title.
+    is NoteResult, is QuickActionResult, is AccessResult -> resultActions(ActionTargetKind.QuickAction)
+    is ProviderResult -> resultActions(ActionTargetKind.Found, own = rowSwipes(result)?.actions.orEmpty(), isFavorite = isFavorite, isHidden = isHidden, canRename = result.canBeRenamed)
 }
 
 /** Whether opening this row copies an answer, which leaves the user where they are. */
@@ -292,6 +294,7 @@ internal fun ResultAction.label(): Int = when (this) {
     ResultAction.RemoveFromFavourites -> R.string.action_remove_favourite
     ResultAction.EditTags -> R.string.action_edit_tags
     ResultAction.Customise -> R.string.action_customise
+    ResultAction.Rename -> R.string.action_rename
     ResultAction.Hide -> R.string.action_hide
     ResultAction.Unhide -> R.string.hidden_apps_unhide
     ResultAction.AppInfo -> R.string.action_app_info
@@ -313,7 +316,7 @@ internal fun ResultAction.glyph(): ImageVector = when (this) {
     ResultAction.AddToFavourites -> V2Glyphs.Star
     ResultAction.RemoveFromFavourites -> ActionGlyphs.Unfavourite
     ResultAction.EditTags -> V2Glyphs.Tag
-    ResultAction.Customise -> V2Glyphs.Edit
+    ResultAction.Customise, ResultAction.Rename -> V2Glyphs.Edit
     ResultAction.Hide -> ActionGlyphs.Hide
     ResultAction.Unhide -> FilterGlyphs.Eye
     ResultAction.AppInfo -> V2Glyphs.Info

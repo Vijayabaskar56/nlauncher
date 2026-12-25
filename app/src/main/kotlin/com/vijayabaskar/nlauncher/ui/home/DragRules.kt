@@ -69,8 +69,7 @@ internal data class BarHit(
 /**
  * Where the drag bar, dock and current page are, in pixels. The dock is one row of [dockSlots]
  * slots [cellWidth] wide and [dockHeight] tall, starting at ([dockLeft], [dockTop]) and spaced
- * [dockCellPitch] apart. Page rows are 0..[rows] in grid coordinates, so page 0's first
- * [headerRows] rows are not drop cells.
+ * [dockCellPitch] apart. Page 0's [reservedRow] belongs to the media card, so nothing drops there.
  */
 internal data class DropLayout(
     val barHits: List<BarHit> = emptyList(),
@@ -89,7 +88,7 @@ internal data class DropLayout(
     val gap: Float = 0f,
     val columns: Int = 0,
     val rows: Int = 0,
-    val headerRows: Int = 0,
+    val reservedRow: Int? = null,
 )
 
 internal object DropRules {
@@ -114,7 +113,7 @@ internal object DropRules {
             columns = layout.columns,
             rows = layout.rows,
         ) ?: return DropTarget.None
-        if (layout.page == 0 && cell.y < layout.headerRows) return DropTarget.None
+        if (layout.page == 0 && cell.y == layout.reservedRow) return DropTarget.None
         return DropTarget.Cell(layout.page, cell.x, cell.y)
     }
 
@@ -150,7 +149,7 @@ internal object DropRules {
                 val firstCellX = centerX - layout.pageLeft - (spanX * pitchX - layout.gap) / 2f
                 val firstCellY = centerY - layout.pageTop - (spanY * pitchY - layout.gap) / 2f
                 val y = nearestIndex(firstCellY, pitchY, layout.rows - spanY + 1)
-                if (layout.page == 0 && y < layout.headerRows) return DropTarget.None
+                if (layout.page == 0 && layout.reservedRow != null && layout.reservedRow in y until y + spanY) return DropTarget.None
                 DropTarget.Cell(layout.page, nearestIndex(firstCellX, pitchX, layout.columns - spanX + 1), y)
             }
         }
@@ -434,7 +433,7 @@ internal data class PageCells(
     val gap: Float = 0f,
     val columns: Int = 0,
     val rows: Int = 0,
-    val headerRows: Int = 0,
+    val reservedRow: Int? = null,
 )
 
 /** Where the grid's first cell starts and how big cells are once the page is zoomed. */

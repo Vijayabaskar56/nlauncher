@@ -11,6 +11,9 @@ enum class ResultKind(val token: String) {
     Article("article"),
     Website("website"),
     QuickAction("action"),
+
+    /** Only names a row while it shows: a note is private, so it is never stored in settings or the usage history. */
+    Note("note"),
 }
 
 /**

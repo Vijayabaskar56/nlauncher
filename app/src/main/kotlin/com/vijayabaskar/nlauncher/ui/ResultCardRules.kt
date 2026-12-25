@@ -27,6 +27,7 @@ enum class CardKind(val filter: ResultFilter, val cap: Int) {
     Settings(ResultFilter.Settings, 3),
     Contacts(ResultFilter.Contacts, 3),
     Events(ResultFilter.Events, 2),
+    Notes(ResultFilter.Notes, 3),
     Photos(ResultFilter.Files, 4),
     Files(ResultFilter.Files, 2),
     Articles(ResultFilter.Articles, Int.MAX_VALUE),
@@ -134,6 +135,7 @@ fun cardKindOf(result: LauncherResult): CardKind? = when (result) {
     is SettingResult -> CardKind.Settings
     is ContactResult -> CardKind.Contacts
     is EventResult -> CardKind.Events
+    is NoteResult -> CardKind.Notes
     is FileResult -> if (result.isPicture()) CardKind.Photos else CardKind.Files
     is ArticleResult -> CardKind.Articles
     is WebsiteResult -> CardKind.Websites
@@ -331,7 +333,7 @@ fun withSearchElsewhere(
                 is CommandResult -> result.command !is WebSearch
                 is QuickActionResult -> result.takesEnter
                 is AppResult, is ShortcutResult, is SettingResult, is ContactResult,
-                is EventResult, is FileResult, is ArticleResult, is WebsiteResult -> true
+                is EventResult, is FileResult, is ArticleResult, is WebsiteResult, is NoteResult -> true
             }
         }
     }

@@ -9,7 +9,7 @@ class TagSettingsJsonTest {
     @Test
     fun tagListAndSavedResultsRoundTrip() {
         val settings = LauncherSettings(
-            home = HomeSettings(tiles = emptyList()),
+            home = HomeSettings(showClock = false, tiles = emptyList()),
             tagList = listOf(TagEntry("Work"), TagEntry("People", pinned = false)),
             favoriteResults = listOf("1:contact:k1"),
             savedResults = mapOf(
@@ -108,5 +108,31 @@ class TagSettingsJsonTest {
         ).sanitized()
 
         assertEquals(setOf("1:file:a", "1:contact:b", "1:event:c@1"), settings.savedResults.keys)
+    }
+
+    @Test
+    fun namesAndShortcutSwitchesSurviveARoundTripAndOlderFilesHaveNeither() {
+        val settings = LauncherSettings(
+            resultNames = mapOf("1:contact:k1" to "Mum", "1:file:content://media/7" to "Payslip"),
+            appOverrides = mapOf("com.example/.Main#0" to AppOverride(shortcutsInSearch = false)),
+        )
+        assertEquals(settings.sanitized(), SettingsJson.decode(SettingsJson.encode(settings)))
+
+        val older = SettingsJson.decode("""{"appOverrides":{"com.example/.Main#0":{"label":"Mine"}}}""")
+        assertEquals(emptyMap<String, String>(), older.resultNames)
+        assertEquals(mapOf("com.example/.Main#0" to AppOverride(label = "Mine", shortcutsInSearch = true)), older.appOverrides)
+    }
+
+    @Test
+    fun aBadNameCostsOnlyItself() {
+        val settings = SettingsJson.decode(
+            """
+            {"theme":{"backgroundOpacity":"lots"},
+             "resultNames":{"1:contact:k1":" Mum ","1:contact:k2":["no"],"1:contact:k3":"+44 20 7946 0102","1:contact:k4":"grace@example.com",
+               "1:file:f":"2026","1:setting:wifi":"  ","1:event:5@1":"Lunch","1:hologram:x":"Kept"}}
+            """.trimIndent(),
+        )
+
+        assertEquals(mapOf("1:contact:k1" to "Mum", "1:file:f" to "2026", "1:hologram:x" to "Kept"), settings.resultNames)
     }
 }

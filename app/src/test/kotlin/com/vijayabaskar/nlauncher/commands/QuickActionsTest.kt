@@ -3,6 +3,7 @@ package com.vijayabaskar.nlauncher.commands
 import java.time.LocalDate
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -242,6 +243,19 @@ class QuickActionsTest {
 
         assertEquals(identities.size, identities.distinct().size)
         assertTrue(identities.none { identity -> "secret" in identity })
+    }
+
+    @Test
+    fun aNewNoteIsOfferedForAnyQueryOnlyWithAnAppToTakeItAndNeverTakesEnter() {
+        listOf("buy milk", "5550142", "7am", "example.com").forEach { query ->
+            val kind = classifyQuery(query, today) ?: error("no kind for $query")
+            val order = listOf(QuickActionKind.NewNote) + (defaultQuickActionOrder - QuickActionKind.NewNote)
+            val offers = quickActionsFor(query, kind, order, webSearch(query), ZoneOffset.UTC, noteTaker = "com.example.notes")
+
+            assertEquals(QuickAction.NewNote("com.example.notes", query), offers.first().action)
+            assertFalse(query, offers.first().takesEnter)
+            assertTrue(query, offered(query).none { offer -> offer.action is QuickAction.NewNote })
+        }
     }
 
     private companion object {
