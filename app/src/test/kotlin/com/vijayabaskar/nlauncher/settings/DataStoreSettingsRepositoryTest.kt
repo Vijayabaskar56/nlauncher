@@ -1,18 +1,31 @@
 package com.vijayabaskar.nlauncher.settings
 
 import java.io.File
+import java.io.IOException
 import java.nio.file.Files
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.take
+import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import androidx.datastore.core.DataStore
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class DataStoreSettingsRepositoryTest {
     private val defaults = LauncherSettings(home = HomeSettings(tiles = emptyList()))
     private val directory: File = Files.createTempDirectory("settings-test").toFile()
@@ -101,4 +114,58 @@ class DataStoreSettingsRepositoryTest {
         assertFalse("the number is still on disk", "7946" in stored)
         assertFalse("the contact URI is still on disk", "content://contacts" in stored)
     }
+
+    @Test
+    fun storedOrNullReadsTheStoredSettings() = runTest {
+        val repository = repository()
+        repository.update { current -> current.copy(icons = current.icons.copy(themedIcons = true)) }
+
+        assertEquals(true, repository.storedOrNull()?.icons?.themedIcons)
+    }
+
+    @Test
+    fun storedOrNullReturnsNullWhenTheStoreCannotBeRead() = runTest {
+        val repository = DataStoreSettingsRepository(fakeStore { throw IOException("disk") })
+
+        assertNull(repository.storedOrNull())
+    }
+
+    @Test
+    fun transientReadErrorIsRetriedInsteadOfShowingDefaults() = runTest {
+        val stored = LauncherSettings(icons = IconSettings(themedIcons = true))
+        var reads = 0
+        val repository = DataStoreSettingsRepository(
+            fakeStore {
+                if (reads++ == 0) throw IOException("transient")
+                stored
+            },
+        )
+
+        assertEquals(stored, repository.settings.first())
+        assertEquals(2, reads)
+    }
+
+    @Test
+    fun aDiskThatStaysBrokenShowsDefaultsAndRecoversOnceItReads() = runTest {
+        val stored = LauncherSettings(icons = IconSettings(themedIcons = true))
+        var broken = true
+        val repository = DataStoreSettingsRepository(
+            fakeStore {
+                if (broken) throw IOException("disk")
+                stored
+            },
+        )
+
+        val seen = repository.settings.onEach { broken = false }.take(2).toList()
+
+        assertEquals(listOf(LauncherSettings(), stored), seen)
+    }
+
+    private fun fakeStore(read: () -> LauncherSettings): DataStore<LauncherSettings> =
+        object : DataStore<LauncherSettings> {
+            override val data: Flow<LauncherSettings> = flow { emit(read()) }
+
+            override suspend fun updateData(transform: suspend (t: LauncherSettings) -> LauncherSettings): LauncherSettings =
+                transform(read())
+        }
 }
