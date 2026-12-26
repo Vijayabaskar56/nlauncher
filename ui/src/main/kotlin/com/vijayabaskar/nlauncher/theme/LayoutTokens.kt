@@ -106,8 +106,6 @@ private const val PARAGRAPH_TEXT_SP = 14f
 private const val PARAGRAPH_LINE_HEIGHT_SP = 19.6f
 private const val FONT_SAMPLE_TEXT_SP = 28f
 private const val FONT_SAMPLE_LINE_HEIGHT_SP = 36f
-private const val PREVIEW_FIGURE_TEXT_SP = 20f
-private const val PREVIEW_FIGURE_LINE_HEIGHT_SP = 24f
 private const val TABULAR_FIGURES = "tnum"
 
 /** The smallest height a tappable row or field may have, from Android's accessibility guidance. */
@@ -294,7 +292,6 @@ internal fun typographyFor(font: FontChoice, textScale: Float): LauncherTypograp
         displayTitle = dotTitle(DISPLAY_TITLE_TEXT_SP, DISPLAY_TITLE_LINE_HEIGHT_SP),
         paragraph = style(PARAGRAPH_TEXT_SP, FontWeight.Normal, PARAGRAPH_LINE_HEIGHT_SP),
         fontSample = style(FONT_SAMPLE_TEXT_SP, FontWeight.Normal, FONT_SAMPLE_LINE_HEIGHT_SP),
-        previewFigure = figure(PREVIEW_FIGURE_TEXT_SP, PREVIEW_FIGURE_LINE_HEIGHT_SP),
     )
 }
 

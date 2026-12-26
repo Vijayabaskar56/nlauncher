@@ -82,7 +82,7 @@ import com.vijayabaskar.nlauncher.homegrid.HomeGrid
 import com.vijayabaskar.nlauncher.homegrid.normalized
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
 import com.vijayabaskar.nlauncher.homegrid.holds
-import com.vijayabaskar.nlauncher.homegrid.measureHomeMetrics
+import com.vijayabaskar.nlauncher.homegrid.measureHomeFrame
 import com.vijayabaskar.nlauncher.homegrid.shows
 import com.vijayabaskar.nlauncher.homegrid.tileKey
 import com.vijayabaskar.nlauncher.settings.GestureAction
@@ -1073,32 +1073,11 @@ fun HomeScreen(
             val layout = home.layout
             val columns = layout.columns
             val rows = layout.rows
-            val metricsAndDock = remember(widthDp, heightDp, layout, labelLineHeightDp) {
-                val topPadDp = HomeMetrics.topBand.value
-                val pillarDp = HomeMetrics.searchButton.value
-                val bottomGapDp = HomeMetrics.bottomBand.value
-                val indicatorDp = HomeMetrics.indicatorBand.value
-                val labelGapDp = HomeMetrics.labelGap.value
-                val dockPaddingDp = HomeMetrics.dockVerticalPadding.value
-                fun compute(pageAreaHeight: Float) = measureHomeMetrics(
-                    pageWidth = widthDp,
-                    pageAreaHeight = pageAreaHeight.coerceAtLeast(0f),
-                    columns = layout.columns,
-                    rows = layout.rows,
-                    iconScalePercent = layout.iconScalePercent,
-                    showLabels = layout.showLabels,
-                    labelLineHeight = labelLineHeightDp,
-                )
-                var cellMetrics = compute(heightDp - topPadDp - indicatorDp - pillarDp - bottomGapDp)
-                var dockHeight = cellMetrics.iconSize + labelGapDp + labelLineHeightDp + dockPaddingDp * 2f
-                repeat(3) {
-                    dockHeight = cellMetrics.iconSize + labelGapDp + labelLineHeightDp + dockPaddingDp * 2f
-                    cellMetrics = compute(heightDp - topPadDp - indicatorDp - dockHeight - bottomGapDp - pillarDp)
-                }
-                cellMetrics to dockHeight
+            val frame = remember(widthDp, heightDp, layout, labelLineHeightDp) {
+                measureHomeFrame(widthDp, heightDp, layout, labelLineHeightDp)
             }
-            val metrics = metricsAndDock.first
-            val dockHeightDp = metricsAndDock.second
+            val metrics = frame.cells
+            val dockHeightDp = frame.dockHeight
             val showLabels = home.layout.showLabels
             val dockTiles = remember(home.tiles, columns) {
                 home.tiles.orEmpty()

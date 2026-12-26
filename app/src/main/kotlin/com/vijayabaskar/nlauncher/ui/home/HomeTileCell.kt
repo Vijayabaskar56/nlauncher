@@ -192,15 +192,11 @@ internal fun HomeTileCell(
     onOpenFrom: (Rect) -> Unit = {},
     dragState: HomeDragState? = null,
 ) {
-    val folderDefault = stringResource(R.string.home_folder_default)
     val app = (view as? HomeTileView.App)?.app
     val pinnedShortcut = (view as? HomeTileView.App)?.shortcut
     val homeShortcuts = LocalHomeShortcuts.current
     val folder = (view as? HomeTileView.Folder)?.folder
-    val label = when (view) {
-        is HomeTileView.App -> app?.label ?: pinnedShortcut?.label.orEmpty()
-        is HomeTileView.Folder -> view.folder.title?.takeIf { it.isNotBlank() } ?: folderDefault
-    }
+    val label = view.label()
     val enabled = view !is HomeTileView.App || app != null || pinnedShortcut != null
     val launchClick: () -> Unit = when (view) {
         is HomeTileView.App -> { { app?.let(onLaunch) ?: pinnedShortcut?.let(homeShortcuts.launch) } }
@@ -385,17 +381,25 @@ internal fun HomeTileCell(
     }
 }
 
+/** The name under the tile; empty until its app is known. */
+@Composable
+internal fun HomeTileView.label(): String = when (this) {
+    is HomeTileView.App -> app?.label ?: shortcut?.label.orEmpty()
+    is HomeTileView.Folder -> folder.title?.takeIf { it.isNotBlank() } ?: stringResource(R.string.home_folder_default)
+}
+
 @Composable
 private fun HomeTileView.iconShape(): Shape = if (this is HomeTileView.Folder) homeFolderShape() else CircleShape
 
 /**
  * What a tile looks like: its circle or folder, its badge and its label. The page, the dock, an open
  * folder ([onCard]) and the drag overlay all draw this one face, so lifting a tile only raises it.
+ * The previews in Settings draw it too.
  * [lift] casts the held item's shadow under the icon; [iconModifier] draws behind the icon alone and
  * [chrome] sits on it in edit mode.
  */
 @Composable
-private fun HomeTileFace(
+internal fun HomeTileFace(
     view: HomeTileView,
     label: String,
     icons: HomeIcons,

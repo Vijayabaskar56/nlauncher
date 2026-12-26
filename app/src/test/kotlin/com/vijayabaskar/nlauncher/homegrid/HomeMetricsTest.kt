@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.homegrid
 
+import com.vijayabaskar.nlauncher.settings.HomeLayout
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -94,5 +95,18 @@ class HomeMetricsTest {
         assertEquals(363f, metrics.widgetWidth(4), 0.001f)
         assertEquals(154.2f, metrics.widgetHeight(1), 0.001f)
         assertEquals(320.4f, metrics.widgetHeight(2), 0.001f)
+    }
+
+    /** The bands, page, dock and search button fill the height Home is given, whatever the icons. */
+    @Test
+    fun theFrameFillsTheHeightItIsGiven() {
+        for (scale in listOf(HomeLayout.MIN_ICON_SCALE, 100, HomeLayout.MAX_ICON_SCALE)) {
+            val layout = HomeLayout(columns = 5, rows = 6, iconScalePercent = scale, showLabels = true)
+            val frame = measureHomeFrame(width = 412f, height = 853f, layout = layout, labelLineHeight = 15f)
+
+            val page = frame.cells.widgetHeight(layout.rows)
+            assertEquals(853f, 10f + page + 16f + frame.dockHeight + 10f + 60f, 0.01f)
+            assertEquals(frame.cells.iconSize + 8f + 15f + 16f, frame.dockHeight, 0.01f)
+        }
     }
 }

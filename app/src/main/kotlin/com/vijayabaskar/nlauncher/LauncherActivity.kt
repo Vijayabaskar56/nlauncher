@@ -155,6 +155,7 @@ import com.vijayabaskar.nlauncher.ui.home.HideStatusBarEffect
 import com.vijayabaskar.nlauncher.ui.home.HomeSystemBarsEffect
 import com.vijayabaskar.nlauncher.ui.home.WallpaperDimLayer
 import com.vijayabaskar.nlauncher.ui.home.rememberWallpaperGlass
+import com.vijayabaskar.nlauncher.ui.home.rememberWallpaperLook
 import com.vijayabaskar.nlauncher.ui.home.rememberWallpaperTone
 import com.vijayabaskar.nlauncher.ui.home.activeGestureActions
 import com.vijayabaskar.nlauncher.ui.settings.HiddenApps
@@ -163,6 +164,7 @@ import com.vijayabaskar.nlauncher.ui.ResultIcon
 import com.vijayabaskar.nlauncher.ui.settings.SettingsOverlayPage
 import com.vijayabaskar.nlauncher.ui.components.v2FocusCoveredBy
 import com.vijayabaskar.nlauncher.ui.components.v2ModalFocus
+import com.vijayabaskar.nlauncher.ui.settings.HomePreviewSource
 import com.vijayabaskar.nlauncher.ui.settings.SettingsScreen
 import com.vijayabaskar.nlauncher.ui.settings.GestureAppChoices
 import com.vijayabaskar.nlauncher.ui.settings.SearchAppChoices
@@ -427,7 +429,9 @@ class LauncherActivity : ComponentActivity() {
                                     .v2ModalFocus(open = viewModel.isSettingsOpen, onlyFromKeys = true),
                             ) {
                                 val iconPacks by viewModel.iconPacks.collectAsStateWithLifecycle()
+                                val homeShortcuts = rememberHomeShortcuts(viewModel)
                                 key(viewModel.settingsSession) {
+                                    CompositionLocalProvider(LocalHomeShortcuts provides homeShortcuts) {
                                     SettingsScreen(
                                         settings = settings,
                                         iconPacks = iconPacks,
@@ -446,7 +450,9 @@ class LauncherActivity : ComponentActivity() {
                                         profiles = rememberProfilesUi(viewModel),
                                         gestureApps = rememberGestureAppChoices(viewModel, settings),
                                         searchApps = rememberSearchAppChoices(viewModel, settings),
+                                        homePreview = rememberHomePreview(viewModel, settings),
                                     )
+                                    }
                                 }
                                 // Over Settings, which stays composed beneath it, so Back lands on the page it left.
                                 SettingsOverlayPage(
@@ -651,6 +657,54 @@ private fun rememberIconStyle(settings: LauncherSettings): IconStyle {
     }
 }
 
+@Composable
+private fun rememberIconReloadKey(viewModel: LauncherViewModel, settings: LauncherSettings, style: IconStyle): IconReloadKey =
+    remember(style, settings.appOverrides, viewModel.appListGeneration, viewModel.iconDay) {
+        IconReloadKey(
+            style = style,
+            appOverrides = settings.appOverrides,
+            appListGeneration = viewModel.appListGeneration,
+            iconDay = viewModel.iconDay,
+        )
+    }
+
+/** Home's icons in [style]. */
+@Composable
+private fun rememberHomeIcons(viewModel: LauncherViewModel, style: IconStyle): HomeIcons = remember(viewModel, style) {
+    HomeIcons(
+        cached = { app, sizePx -> viewModel.cachedIcon(app, sizePx, style) },
+        lastShown = viewModel::lastShownIcon,
+        load = { app, sizePx -> viewModel.loadIcon(app, sizePx, style) },
+    )
+}
+
+/** The shortcuts pinned to Home. */
+@Composable
+private fun rememberHomeShortcuts(viewModel: LauncherViewModel): HomeShortcuts {
+    val pinnedShortcuts by viewModel.homeShortcuts.collectAsStateWithLifecycle()
+    return remember(pinnedShortcuts) {
+        HomeShortcuts(
+            byId = pinnedShortcuts,
+            launch = viewModel::launchShortcut,
+            load = viewModel::loadShortcutIcon,
+            cached = viewModel::cachedShortcutIcon,
+        )
+    }
+}
+
+/** The user's own apps, icons and wallpaper colours, for the live previews in Settings. */
+@Composable
+private fun rememberHomePreview(viewModel: LauncherViewModel, settings: LauncherSettings): HomePreviewSource {
+    val apps by viewModel.homeApps.collectAsStateWithLifecycle()
+    val iconStyle = rememberIconStyle(settings)
+    val icons = rememberHomeIcons(viewModel, iconStyle)
+    val iconReloadKey = rememberIconReloadKey(viewModel, settings, iconStyle)
+    val wallpaper = rememberWallpaperLook()
+    return remember(apps, settings.hiddenApps, icons, iconReloadKey, wallpaper) {
+        HomePreviewSource(apps, settings.hiddenApps, icons, iconReloadKey, wallpaper)
+    }
+}
+
 /** The profiles and their lock and pause action, for Settings → Profiles. */
 @Composable
 private fun rememberProfilesUi(viewModel: LauncherViewModel): ProfilesUi {
@@ -799,21 +853,8 @@ private fun HomeSurface(
     onSwipeUpRelease: (commit: Boolean, speed: Float) -> Unit = { _, _ -> },
 ) {
     val iconStyle = rememberIconStyle(settings)
-    val iconReloadKey = remember(iconStyle, settings.appOverrides, viewModel.appListGeneration, viewModel.iconDay) {
-        IconReloadKey(
-            style = iconStyle,
-            appOverrides = settings.appOverrides,
-            appListGeneration = viewModel.appListGeneration,
-            iconDay = viewModel.iconDay,
-        )
-    }
-    val icons = remember(viewModel, iconStyle) {
-        HomeIcons(
-            cached = { app, sizePx -> viewModel.cachedIcon(app, sizePx, iconStyle) },
-            lastShown = viewModel::lastShownIcon,
-            load = { app, sizePx -> viewModel.loadIcon(app, sizePx, iconStyle) },
-        )
-    }
+    val iconReloadKey = rememberIconReloadKey(viewModel, settings, iconStyle)
+    val icons = rememberHomeIcons(viewModel, iconStyle)
     val apps by viewModel.homeApps.collectAsStateWithLifecycle()
     // Collected as a State but read only inside the badge leaves, so a badge change never
     // recomposes HomeScreen. Off means no collection at all.
@@ -827,15 +868,7 @@ private fun HomeSurface(
     val context = LocalContext.current
     val view = LocalView.current
     val shortcuts by viewModel.shortcuts.collectAsStateWithLifecycle()
-    val pinnedShortcuts by viewModel.homeShortcuts.collectAsStateWithLifecycle()
-    val homeShortcuts = remember(pinnedShortcuts) {
-        HomeShortcuts(
-            byId = pinnedShortcuts,
-            launch = viewModel::launchShortcut,
-            load = viewModel::loadShortcutIcon,
-            cached = viewModel::cachedShortcutIcon,
-        )
-    }
+    val homeShortcuts = rememberHomeShortcuts(viewModel)
     var pickerPage by remember { mutableStateOf<Int?>(null) }
     LaunchedEffect(viewModel.homeResets) { pickerPage = null }
     if (hidesStatusBar && pickerPage == null) HideStatusBarEffect()

@@ -1,12 +1,12 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -21,10 +21,10 @@ import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.ClockFace
 import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.settings.HomeSettings
+import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.SettingRow
 import com.vijayabaskar.nlauncher.ui.components.V2HapticType
-import com.vijayabaskar.nlauncher.ui.components.V2HomePreviewCard
 import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
 import kotlin.math.roundToInt
 
@@ -40,23 +40,30 @@ private fun clockFaceLabel(face: ClockFace): Int = when (face) {
 private val ColumnChoices = (HomeLayout.MIN_COLUMNS..HomeLayout.MAX_COLUMNS).toList()
 private val RowChoices = (HomeLayout.MIN_ROWS..HomeLayout.MAX_ROWS).toList()
 
+private fun iconScaleStop(value: Float): Int = ((value / HomeLayout.ICON_SCALE_STEP).roundToInt() * HomeLayout.ICON_SCALE_STEP)
+    .coerceIn(HomeLayout.MIN_ICON_SCALE, HomeLayout.MAX_ICON_SCALE)
+
 /**
- * The Home screen page: the mini Home preview, layout rows and the home settings below the fold.
+ * The Home screen page: a live preview of Home, layout rows and the home settings below the fold.
  */
 @Composable
 internal fun SettingsHomeScreenPage(
     home: HomeSettings,
+    theme: ThemeSettings,
     onHomeChange: HomeChange,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     initialScrollToClock: Boolean = false,
     onlineResults: Boolean = false,
+    preview: HomePreviewSource = HomePreviewSource.None,
 ) {
     val messages = LocalSettingsMessages.current
     val haptic = LocalHapticFeedback.current
     val resources = LocalResources.current
     val scrollState = rememberScrollState()
     val layout = home.layout
+    // Where the icon size slider is under the finger, which the preview follows before it is saved.
+    val shownIconScale = remember(layout.iconScalePercent) { mutableIntStateOf(layout.iconScalePercent) }
     var clockAnchor by remember { mutableStateOf<Int?>(null) }
     var didScroll by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(clockAnchor) {
@@ -83,11 +90,7 @@ internal fun SettingsHomeScreenPage(
         modifier = modifier,
         scrollState = scrollState,
     ) {
-        V2HomePreviewCard(
-            kicker = stringResource(R.string.settings_home_preview_page, 1, home.pageCount.coerceAtLeast(1)),
-            description = stringResource(R.string.settings_home_preview_description),
-            modifier = Modifier.fillMaxWidth(),
-        )
+        SettingsHomePreview(home = home, iconScalePercent = { shownIconScale.intValue }, theme = theme, source = preview)
         SettingsSectionLabel(title = stringResource(R.string.settings_page_layout))
         SettingsCard {
             ChoiceRow(
@@ -115,9 +118,9 @@ internal fun SettingsHomeScreenPage(
                 steps = (HomeLayout.MAX_ICON_SCALE - HomeLayout.MIN_ICON_SCALE) / HomeLayout.ICON_SCALE_STEP - 1,
                 valueText = { value -> resources.getString(R.string.settings_value_percent, value.roundToInt()) },
                 spokenValue = { value -> resources.getString(R.string.settings_value_percent_spoken, value.roundToInt()) },
+                onValueChange = { value -> shownIconScale.intValue = iconScaleStop(value) },
                 onValueChangeFinished = { value ->
-                    val percent = ((value / HomeLayout.ICON_SCALE_STEP).roundToInt() * HomeLayout.ICON_SCALE_STEP)
-                        .coerceIn(HomeLayout.MIN_ICON_SCALE, HomeLayout.MAX_ICON_SCALE)
+                    val percent = iconScaleStop(value)
                     if (percent != home.layout.iconScalePercent) {
                         onHomeChange { current ->
                             current.copy(layout = current.layout.copy(iconScalePercent = percent))

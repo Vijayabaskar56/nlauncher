@@ -147,6 +147,7 @@ fun SettingsScreen(
     profiles: ProfilesUi = ProfilesUi(),
     gestureApps: GestureAppChoices = GestureAppChoices.None,
     searchApps: SearchAppChoices = SearchAppChoices.None,
+    homePreview: HomePreviewSource = HomePreviewSource.None,
 ) {
     SystemBarsEffect()
     val rootPage = rememberSaveable { mutableStateOf(rootPageFor(initialSection)) }
@@ -374,14 +375,17 @@ fun SettingsScreen(
                 onBack = ::goUp,
                 modifier = Modifier.fillMaxSize(),
                 initialAnchor = initialAnchor,
+                preview = homePreview,
             )
             SettingsPage.HomeScreen -> SettingsHomeScreenPage(
                 home = settings.home,
+                theme = settings.theme,
                 onHomeChange = ::changeHome,
                 onBack = ::goUp,
                 modifier = Modifier.fillMaxSize(),
                 initialScrollToClock = initialHomeScroll,
                 onlineResults = settings.onlineResults,
+                preview = homePreview,
             )
             SettingsPage.Search -> SettingsSectionPage(
                 title = stringResource(R.string.settings_section_search),

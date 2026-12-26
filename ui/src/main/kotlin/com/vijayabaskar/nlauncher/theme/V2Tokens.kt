@@ -29,7 +29,6 @@ object V2Radii {
     val card = 18.dp
     val group = 16.dp
     val bubble = 14.dp
-    val preview = 12.dp
     val row = 12.dp
     /** A sheet or dialog: a card's 16 and the 12 between the card and the edge, so the two corners share a centre. */
     val sheet = 28.dp
@@ -58,9 +57,8 @@ object V2Spacing {
     val fontTileGap = 12.dp
     val fontTilePaddingVertical = 14.dp
     val fontTilePaddingHorizontal = 18.dp
-    val previewPhoneWidth = 84.dp
-    val previewPhoneHeight = 150.dp
-    val previewGap = 20.dp
+    val previewStagePadding = 14.dp
+    val homePreviewHeight = 300.dp
     val pageTailMain = 99.dp
     val pageTailHome = 55.dp
     val pageNotePadding = 14.dp
@@ -196,7 +194,6 @@ object V2Spacing {
     val folderGridPaddingSmall = 10.dp
     val folderGridIconLarge = 17.dp
     val folderGridIconSmall = 13.dp
-    val pagePreviewGap = 10.dp
 
     /** Control diameters, named by height. */
     val leadingPlate = 40.dp

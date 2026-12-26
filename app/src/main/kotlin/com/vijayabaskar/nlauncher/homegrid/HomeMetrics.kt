@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.homegrid
 
+import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import kotlin.math.min
 import kotlin.math.round
@@ -63,4 +64,32 @@ internal fun measureHomeMetrics(
         dockHeight = dockHeight,
         gap = gap,
     )
+}
+
+/** A page's cells, and the dock's height, which keeps room for labels whether or not the pages show them. */
+internal data class HomeFrameMetrics(val cells: HomeCellMetrics, val dockHeight: Float)
+
+/**
+ * Home's whole frame in dp, for the [width] x [height] between the system bars. The dock is as tall
+ * as the icons make it and the icons are as large as the rows the dock leaves allow, so the two are
+ * worked out in turn until they agree.
+ */
+internal fun measureHomeFrame(width: Float, height: Float, layout: HomeLayout, labelLineHeight: Float): HomeFrameMetrics {
+    val aroundPageAndDock = HomeMetrics.topBand + HomeMetrics.indicatorBand + HomeMetrics.bottomBand + HomeMetrics.searchButton
+    fun cellsBeside(dockHeight: Float) = measureHomeMetrics(
+        pageWidth = width,
+        pageAreaHeight = (height - aroundPageAndDock.value - dockHeight).coerceAtLeast(0f),
+        columns = layout.columns,
+        rows = layout.rows,
+        iconScalePercent = layout.iconScalePercent,
+        showLabels = layout.showLabels,
+        labelLineHeight = labelLineHeight,
+    )
+    var cells = cellsBeside(dockHeight = 0f)
+    var dockHeight = 0f
+    repeat(3) {
+        dockHeight = cells.iconSize + HomeMetrics.labelGap.value + labelLineHeight + HomeMetrics.dockVerticalPadding.value * 2f
+        cells = cellsBeside(dockHeight)
+    }
+    return HomeFrameMetrics(cells, dockHeight)
 }
