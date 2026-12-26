@@ -35,7 +35,7 @@ data class GridSpec(
     }
 }
 
-/** A rectangle of home cells; [spanX] and [spanY] are 1 for a tile. */
+/** A rectangle of home cells; [spanX] and [spanY] are 1 for any tile but a large folder. */
 data class CellRect(
     val x: Int,
     val y: Int,
@@ -72,12 +72,12 @@ object HomeGrid {
         if (page == HomeTile.DOCK_PAGE) {
             home.tiles.orEmpty().filter { tile -> tile.page == page }.forEach { tile ->
                 val key = tileKey(tile) ?: return@forEach
-                add(GridOccupant(key, GridPlacement(page, CellRect(tile.x, tile.y))))
+                add(GridOccupant(key, GridPlacement(page, tile.rect)))
             }
         } else {
             home.tiles.orEmpty().filter { tile -> tile.page == page }.forEach { tile ->
                 val key = tileKey(tile) ?: return@forEach
-                add(GridOccupant(key, GridPlacement(page, CellRect(tile.x, tile.y))))
+                add(GridOccupant(key, GridPlacement(page, tile.rect)))
             }
             home.widgets.filter { widget -> widget.page == page }.forEach { widget ->
                 add(
@@ -206,11 +206,12 @@ object HomeGrid {
                 val index = findTileIndex(tiles, key)
                 if (index < 0) return home
                 val tile = tiles[index]
-                val rect = CellRect(x, y)
+                // The dock is one row, so a large folder shrinks to a slot there.
+                val rect = if (isDock) CellRect(x, y) else tile.rect.copy(x = x, y = y)
                 if (!rectFitsPage(spec, targetPage, rect)) return home
                 if (occupiedOn(base, targetPage, exclude = key).any { cell -> cell.overlaps(rect) }) return home
                 val updatedTiles = tiles.toMutableList().also { list ->
-                    list[index] = tile.copy(page = targetPage, x = x, y = y)
+                    list[index] = tile.placedAt(GridPlacement(targetPage, rect))
                 }
                 val pageCount = if (isDock) {
                     base.pageCount
@@ -314,7 +315,7 @@ object HomeGrid {
                 list[index] = tile.copy(folder = folder.copy(appIds = remaining))
             }
             remaining.size == 1 -> tiles.toMutableList().also { list ->
-                list[index] = tile.copy(kind = TileKind.App, appId = remaining[0], folder = null)
+                list[index] = tile.copy(kind = TileKind.App, appId = remaining[0], folder = null, spanX = 1, spanY = 1)
             }
             else -> tiles.filterIndexed { tileIndex, _ -> tileIndex != index }
         }
@@ -375,6 +376,33 @@ object HomeGrid {
     }
 
     /**
+     * The cells folder [folderId] would cover at [span] cells each way: from its own first cell when
+     * they are free, else reaching back over the cells before or above it. Null when none of them has
+     * room, and in the dock, where a folder is one slot.
+     */
+    fun folderRect(home: HomeSettings, folderId: String, span: Int): CellRect? {
+        val key = HomeItemKey.Folder(folderId)
+        val tile = home.tiles.orEmpty().firstOrNull { tile -> tileKey(tile) == key } ?: return null
+        if (tile.page == HomeTile.DOCK_PAGE) return null
+        val size = span.coerceIn(1, HomeTile.LARGE_FOLDER_SPAN)
+        val spec = GridSpec.of(home)
+        val others = occupiedOn(home, tile.page, exclude = key)
+        val origins = (0 until size).flatMap { up -> (0 until size).map { back -> tile.x - back to tile.y - up } }
+        return origins.map { (x, y) -> CellRect(x, y, size, size) }
+            .firstOrNull { rect -> rectFitsPage(spec, tile.page, rect) && others.none { cell -> cell.overlaps(rect) } }
+    }
+
+    /** Resizes folder [folderId] to [span] cells each way, where [folderRect] finds room for it. */
+    fun resizingFolder(home: HomeSettings, folderId: String, span: Int): HomeSettings {
+        val base = home.normalized(emptyList())
+        val rect = folderRect(base, folderId, span) ?: return home
+        val tiles = base.tiles.orEmpty().map { tile ->
+            if (tileKey(tile) == HomeItemKey.Folder(folderId)) tile.placedAt(GridPlacement(tile.page, rect)) else tile
+        }
+        return base.copy(tiles = tiles)
+    }
+
+    /**
      * Changes the grid to [columns] x [rows], keeping every item or returning [HomeResult.NoRoom].
      * A clock across the whole grid stays across it.
      */
@@ -410,7 +438,7 @@ object HomeGrid {
         val placedTiles = arrayOfNulls<HomeTile>(tiles.size)
         val pendingTiles = mutableListOf<Int>()
         tiles.forEachIndexed { index, tile ->
-            val rect = CellRect(tile.x, tile.y)
+            val rect = tile.rect
             if (rectFitsPage(spec, tile.page, rect) && isFree(tile.page, rect)) {
                 reserve(tile.page, rect)
                 placedTiles[index] = tile
@@ -431,7 +459,7 @@ object HomeGrid {
             }
         }
 
-        fun placeTile(preferredPage: Int): GridPlacement? {
+        fun placeTile(preferredPage: Int, span: Int): GridPlacement? {
             if (preferredPage == HomeTile.DOCK_PAGE) {
                 val dockRect = firstFreeSpot(spec, occupied[HomeTile.DOCK_PAGE].orEmpty().toSet(), HomeTile.DOCK_PAGE)
                 if (dockRect != null) return GridPlacement(HomeTile.DOCK_PAGE, dockRect)
@@ -447,12 +475,12 @@ object HomeGrid {
                 return null
             }
             for (page in candidatePages(preferredPage, workingPages)) {
-                val rect = firstFreeSpot(spec, occupied[page].orEmpty().toSet(), page)
+                val rect = firstFreeSpot(spec, occupied[page].orEmpty().toSet(), page, span, span)
                 if (rect != null) return GridPlacement(page, rect)
             }
             if (workingPages < HomeSettings.MAX_PAGES) {
                 val page = workingPages
-                val rect = firstFreeSpot(spec, emptySet(), page)
+                val rect = firstFreeSpot(spec, emptySet(), page, span, span)
                 if (rect != null) return GridPlacement(page, rect)
             }
             return null
@@ -473,8 +501,8 @@ object HomeGrid {
 
         for (index in pendingTiles) {
             val tile = tiles[index]
-            val placement = placeTile(tile.page) ?: return HomeResult.NoRoom
-            placedTiles[index] = tile.copy(page = placement.page, x = placement.rect.x, y = placement.rect.y)
+            val placement = placeTile(tile.page, tile.spanX) ?: placeTile(tile.page, span = 1) ?: return HomeResult.NoRoom
+            placedTiles[index] = tile.placedAt(placement)
             reserve(placement.page, placement.rect)
             if (placement.page >= 0) workingPages = maxOf(workingPages, placement.page + 1)
         }
@@ -536,25 +564,28 @@ object HomeGrid {
 
     /**
      * Puts a removed [tile] back: into its own cell or dock slot when that is still free, else
-     * into the first free cell on any page. Unchanged when the tile is already on Home or nothing
-     * has room.
+     * into the first free cells on any page, where a large folder shrinks only if none has room for
+     * its size. Unchanged when the tile is already on Home or nothing has room.
      */
     fun restoringTile(home: HomeSettings, tile: HomeTile): HomeSettings {
         val key = tileKey(tile) ?: return home
         val tiles = home.tiles.orEmpty()
         if (findTileIndex(tiles, key) >= 0) return home
         val spec = GridSpec.of(home)
-        val own = CellRect(tile.x, tile.y)
+        val own = tile.rect
         val ownFree = rectFitsPage(spec, tile.page, own) && occupiedOn(home, tile.page).none { cell -> cell.overlaps(own) }
         if (ownFree) return home.copy(tiles = tiles + tile)
         if (tile.page == HomeTile.DOCK_PAGE) {
             firstFreeSpot(spec, occupiedOn(home, HomeTile.DOCK_PAGE), HomeTile.DOCK_PAGE)?.let { rect ->
-                return home.copy(tiles = tiles + tile.copy(x = rect.x, y = rect.y))
+                return home.copy(tiles = tiles + tile.placedAt(GridPlacement(tile.page, rect)))
             }
         }
-        val spot = firstFreePlacement(home, preferredPage = tile.page.coerceAtLeast(0), spanX = 1, spanY = 1) ?: return home
+        val preferredPage = tile.page.coerceAtLeast(0)
+        val spot = firstFreePlacement(home, preferredPage, tile.spanX, tile.spanY)
+            ?: firstFreePlacement(home, preferredPage, spanX = 1, spanY = 1)
+            ?: return home
         return home.copy(
-            tiles = tiles + tile.copy(page = spot.page, x = spot.rect.x, y = spot.rect.y),
+            tiles = tiles + tile.placedAt(spot),
             pageCount = maxOf(home.pageCount, spot.page + 1),
         )
     }
@@ -562,8 +593,8 @@ object HomeGrid {
     /**
      * Puts [appId] back into [source], the folder tile as it was before the app was taken out: after
      * the members it used to follow. A folder that dissolved into its last app is made again around
-     * that app, and with nothing left of it the app comes back as a tile of its own. Unchanged when
-     * the app is already on Home or nothing has room.
+     * that app, as large as it was while its cells are free, and with nothing left of it the app comes
+     * back as a tile of its own. Unchanged when the app is already on Home or nothing has room.
      */
     fun restoringToFolder(home: HomeSettings, source: HomeTile, appId: String): HomeSettings {
         val folder = source.folder ?: return home
@@ -575,14 +606,19 @@ object HomeGrid {
         } else {
             tiles.indexOfFirst { tile -> tile.kind == TileKind.App && tile.appId in folder.appIds }
         }
-        if (index < 0) return restoringTile(home, source.copy(kind = TileKind.App, appId = appId, folder = null))
+        if (index < 0) return restoringTile(home, source.copy(kind = TileKind.App, appId = appId, folder = null, spanX = 1, spanY = 1))
         val tile = tiles[index]
         val current = tile.folder ?: folder.copy(appIds = listOfNotNull(tile.appId))
         val before = folder.appIds.takeWhile { member -> member != appId }
         val position = current.appIds.indexOfLast { member -> member in before } + 1
         val members = current.appIds.take(position) + appId + current.appIds.drop(position)
         val restored = tile.copy(kind = TileKind.Folder, appId = null, folder = current.copy(appIds = members))
-        return home.copy(tiles = tiles.toMutableList().also { list -> list[index] = restored })
+        val whole = home.copy(tiles = tiles.toMutableList().also { list -> list[index] = restored })
+        val wasDissolved = tile.kind == TileKind.App
+        if (!wasDissolved || !source.isLargeFolder) return whole
+        // Only from the cell it stands on: an undo never moves the tile somewhere it was not.
+        val growsInPlace = folderRect(whole, folder.id, source.spanX)?.let { rect -> rect.x == tile.x && rect.y == tile.y } == true
+        return if (growsInPlace) resizingFolder(whole, folder.id, source.spanX) else whole
     }
 
     /**
@@ -709,7 +745,7 @@ internal fun HomeSettings.normalized(favoriteApps: List<String>): HomeSettings {
     val placedTiles = arrayOfNulls<HomeTile>(shapedTiles.size)
     val pendingTiles = mutableListOf<Int>()
     shapedTiles.forEachIndexed { index, tile ->
-        val rect = CellRect(tile.x, tile.y)
+        val rect = tile.rect
         if (rectFitsPage(spec, tile.page, rect) && isFree(tile.page, rect)) {
             reserve(tile.page, rect)
             placedTiles[index] = tile
@@ -731,7 +767,7 @@ internal fun HomeSettings.normalized(favoriteApps: List<String>): HomeSettings {
         }
     }
 
-    fun placeTile(preferredPage: Int): GridPlacement? {
+    fun placeTile(preferredPage: Int, span: Int): GridPlacement? {
         if (preferredPage == HomeTile.DOCK_PAGE) {
             val dockRect = HomeGrid.firstFreeSpot(spec, occupied[HomeTile.DOCK_PAGE].orEmpty().toSet(), HomeTile.DOCK_PAGE)
             if (dockRect != null) return GridPlacement(HomeTile.DOCK_PAGE, dockRect)
@@ -747,12 +783,12 @@ internal fun HomeSettings.normalized(favoriteApps: List<String>): HomeSettings {
             return null
         }
         for (page in candidatePages(preferredPage, workingPages)) {
-            val rect = HomeGrid.firstFreeSpot(spec, occupied[page].orEmpty().toSet(), page)
+            val rect = HomeGrid.firstFreeSpot(spec, occupied[page].orEmpty().toSet(), page, span, span)
             if (rect != null) return GridPlacement(page, rect)
         }
         if (workingPages < HomeSettings.MAX_PAGES) {
             val page = workingPages
-            val rect = HomeGrid.firstFreeSpot(spec, emptySet(), page)
+            val rect = HomeGrid.firstFreeSpot(spec, emptySet(), page, span, span)
             if (rect != null) return GridPlacement(page, rect)
         }
         return null
@@ -773,12 +809,13 @@ internal fun HomeSettings.normalized(favoriteApps: List<String>): HomeSettings {
 
     for (index in pendingTiles) {
         val tile = shapedTiles[index]
-        val placement = placeTile(tile.page)
+        // A large folder keeps its size on another page before it gives it up to stay on Home.
+        val placement = placeTile(tile.page, tile.spanX) ?: placeTile(tile.page, span = 1)
         if (placement == null) {
             placedTiles[index] = tile.copy(x = PlacedWidget.UNPLACED, y = PlacedWidget.UNPLACED)
             continue
         }
-        placedTiles[index] = tile.copy(page = placement.page, x = placement.rect.x, y = placement.rect.y)
+        placedTiles[index] = tile.placedAt(placement)
         reserve(placement.page, placement.rect)
         if (placement.page >= 0) workingPages = maxOf(workingPages, placement.page + 1)
     }
@@ -823,7 +860,7 @@ private fun normalizeTiles(source: List<HomeTile>, columns: Int): List<HomeTile>
             TileKind.App -> {
                 val appId = tile.appId?.takeIf { id -> id.isNotBlank() } ?: continue
                 if (!seenApps.add(appId)) continue
-                result += tile.copy(page = page, appId = appId, folder = null)
+                result += tile.copy(page = page, appId = appId, folder = null, spanX = 1, spanY = 1)
             }
             TileKind.Folder -> {
                 val folder = tile.folder ?: continue
@@ -835,14 +872,18 @@ private fun normalizeTiles(source: List<HomeTile>, columns: Int): List<HomeTile>
                 when {
                     keptIds.isEmpty() -> Unit
                     keptIds.size == 1 -> {
-                        result += tile.copy(kind = TileKind.App, page = page, appId = keptIds[0], folder = null)
+                        result += tile.copy(kind = TileKind.App, page = page, appId = keptIds[0], folder = null, spanX = 1, spanY = 1)
                     }
                     else -> {
                         val title = folder.title?.trim()?.takeIf { value -> value.isNotEmpty() }
+                        val isLarge = page != HomeTile.DOCK_PAGE && minOf(tile.spanX, tile.spanY) >= HomeTile.LARGE_FOLDER_SPAN
+                        val span = if (isLarge) HomeTile.LARGE_FOLDER_SPAN else 1
                         result += tile.copy(
                             page = page,
                             appId = null,
                             folder = folder.copy(title = title, appIds = keptIds),
+                            spanX = span,
+                            spanY = span,
                         )
                     }
                 }
@@ -891,7 +932,14 @@ private fun normalizeWidgets(source: List<PlacedWidget>, columns: Int, rows: Int
         .toList()
 }
 
-private fun CellRect.overlaps(other: CellRect): Boolean =
+/** The cells this tile covers. */
+internal val HomeTile.rect: CellRect get() = CellRect(x, y, spanX, spanY)
+
+private fun HomeTile.placedAt(placement: GridPlacement): HomeTile = with(placement.rect) {
+    copy(page = placement.page, x = x, y = y, spanX = spanX, spanY = spanY)
+}
+
+internal fun CellRect.overlaps(other: CellRect): Boolean =
     x < other.x + other.spanX &&
         other.x < x + spanX &&
         y < other.y + other.spanY &&
@@ -943,7 +991,7 @@ private fun occupiedOn(home: HomeSettings, page: Int, exclude: HomeItemKey? = nu
         if (tile.page != page) return@forEach
         val key = tileKey(tile) ?: return@forEach
         if (key == exclude) return@forEach
-        add(CellRect(tile.x, tile.y))
+        add(tile.rect)
     }
     if (page != HomeTile.DOCK_PAGE) {
         home.widgets.forEach { widget ->

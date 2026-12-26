@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.homegrid
 
+import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import kotlin.math.min
 import kotlin.math.round
@@ -22,6 +23,10 @@ data class HomeCellMetrics(
     fun widgetWidth(spanX: Int): Float = spanX * cellWidth + (spanX - 1) * gap
 
     fun widgetHeight(spanY: Int): Float = spanY * cellHeight + (spanY - 1) * gap
+
+    /** How wide [tile]'s icon is: a large folder's plate is the widest square its cells leave above its label. */
+    fun iconSizeOf(tile: HomeTile): Float =
+        if (tile.isLargeFolder) min(widgetWidth(tile.spanX), widgetHeight(tile.spanY) - labelBlock) else iconSize
 }
 
 /**
