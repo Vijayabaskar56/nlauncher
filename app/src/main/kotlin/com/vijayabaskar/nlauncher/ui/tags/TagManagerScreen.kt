@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.core.view.WindowCompat
@@ -50,7 +51,6 @@ import com.vijayabaskar.nlauncher.ui.components.V2ChoiceRow
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2Message
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.V2TextField
 import com.vijayabaskar.nlauncher.ui.restingSystemBars
@@ -61,6 +61,7 @@ import com.vijayabaskar.nlauncher.ui.settings.ConfirmDialog
 import com.vijayabaskar.nlauncher.ui.settings.ListRemoveButton
 import com.vijayabaskar.nlauncher.ui.settings.NavigationRow
 import com.vijayabaskar.nlauncher.ui.settings.PostMessage
+import com.vijayabaskar.nlauncher.ui.settings.RowAbout
 import com.vijayabaskar.nlauncher.ui.settings.SettingsCard
 import com.vijayabaskar.nlauncher.ui.settings.SettingsCardGap
 import com.vijayabaskar.nlauncher.ui.settings.SettingsDialog
@@ -69,10 +70,11 @@ import com.vijayabaskar.nlauncher.ui.settings.SettingsDivider
 import com.vijayabaskar.nlauncher.ui.settings.SettingsMessageHost
 import com.vijayabaskar.nlauncher.ui.settings.SettingsMessages
 import com.vijayabaskar.nlauncher.ui.settings.SettingsPageBack
-import com.vijayabaskar.nlauncher.ui.settings.SettingsBackdropLayer
 import com.vijayabaskar.nlauncher.ui.settings.SettingsPageHost
+import com.vijayabaskar.nlauncher.ui.settings.SettingsRow
 import com.vijayabaskar.nlauncher.ui.settings.SettingsRowIcon
 import com.vijayabaskar.nlauncher.ui.settings.SettingsRowList
+import com.vijayabaskar.nlauncher.ui.settings.SettingsRowMenuHost
 import com.vijayabaskar.nlauncher.ui.settings.SettingsScrollPage
 import com.vijayabaskar.nlauncher.ui.settings.SettingsSectionLabel
 import com.vijayabaskar.nlauncher.ui.settings.SwitchRow
@@ -159,7 +161,7 @@ fun TagManagerScreen(
     val messages = remember { SettingsMessages() }
 
     val clearOfBars = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.union(restingSystemBars()))
-    SettingsBackdropLayer(modifier.fillMaxSize()) {
+    SettingsRowMenuHost(messages = messages, modifier = modifier.fillMaxSize()) {
     SettingsMessageHost(
         messages = messages,
         modifier = Modifier
@@ -319,6 +321,7 @@ private fun TagListPage(
         SettingsCard {
             NavigationRow(
                 label = stringResource(R.string.tags_manager_favourites),
+                about = RowAbout.Favourites,
                 description = countText(content.favorites.size),
                 leading = { SettingsRowIcon(SettingRow.TagFavourites) },
                 onClick = onOpenFavourites,
@@ -330,15 +333,18 @@ private fun TagListPage(
             key = TagEntry::name,
             emptyText = stringResource(R.string.tags_manager_none),
             onMove = { entry, move -> onMove(entry.name, move.by) },
-            footer = { AddRow(label = stringResource(R.string.tags_manager_new), onClick = { naming = true }) },
+            footer = {
+                AddRow(label = stringResource(R.string.tags_manager_new), about = RowAbout.NewTag, onClick = { naming = true })
+            },
         ) { entry ->
             val count = countText(content.itemsByTag[entry.name].orEmpty().size)
-            V2SettingsRow(
+            SettingsRow(
                 title = entry.name,
+                about = RowAbout.Tag,
                 subtitle = if (entry.pinned) stringResource(R.string.tags_manager_count_pinned, count) else count,
                 leading = { V2Icon(V2Glyphs.Tag, V2Spacing.pageGlyph, LauncherTheme.colors.text) },
                 onClick = { onOpenTag(entry.name) },
-                modifier = rowModifier,
+                moves = moves,
                 action = { Handle() },
             )
         }
@@ -384,6 +390,7 @@ private fun TagPageContent(
         SettingsCard {
             NavigationRow(
                 label = stringResource(R.string.tags_manager_rename),
+                about = RowAbout.RenameTag,
                 leading = { SettingsRowIcon(SettingRow.RenameTag) },
                 showChevron = false,
                 onClick = { renaming = true },
@@ -391,6 +398,7 @@ private fun TagPageContent(
             SettingsDivider()
             SwitchRow(
                 label = stringResource(R.string.tags_manager_pin),
+                about = RowAbout.PinTag,
                 description = stringResource(R.string.tags_manager_pin_description),
                 checked = tag.pinned,
                 onCheckedChange = { pinned -> onEdit { current -> current.withTagPinned(tag.name, pinned) } },
@@ -406,7 +414,7 @@ private fun TagPageContent(
             emptyText = stringResource(R.string.tags_manager_tag_empty),
         ) { entry ->
             val key = entry.key.serialized
-            ItemRow(entry = entry, icons = icons, iconStyleKey = iconStyleKey, modifier = rowModifier) {
+            ItemRow(entry = entry, about = RowAbout.TaggedItem, icons = icons, iconStyleKey = iconStyleKey, moves = moves) {
                 RemoveItemButton(
                     entry = entry,
                     onMessage = onMessage,
@@ -428,6 +436,7 @@ private fun TagPageContent(
         SettingsCard {
             NavigationRow(
                 label = stringResource(R.string.tags_manager_add_items),
+                about = RowAbout.AddTagItems,
                 leading = { SettingsRowIcon(SettingRow.AddTagItems) },
                 onClick = onAddItems,
             )
@@ -436,6 +445,7 @@ private fun TagPageContent(
         SettingsCard {
             NavigationRow(
                 label = stringResource(R.string.tags_manager_delete),
+                about = RowAbout.DeleteTag,
                 leading = { SettingsRowIcon(SettingRow.DeleteTag, tint = LauncherTheme.colors.accent) },
                 labelColor = LauncherTheme.colors.accent,
                 showChevron = false,
@@ -505,7 +515,7 @@ private fun FavouritesPage(
             },
         ) { entry ->
             val key = entry.key.serialized
-            ItemRow(entry = entry, icons = icons, iconStyleKey = iconStyleKey, modifier = rowModifier) {
+            ItemRow(entry = entry, about = RowAbout.FavouriteItem, icons = icons, iconStyleKey = iconStyleKey, moves = moves) {
                 Row {
                     RemoveItemButton(
                         entry = entry,
@@ -626,15 +636,17 @@ private fun entryName(entry: MarkedEntry): String = entry.title ?: stringResourc
 @Composable
 private fun ItemRow(
     entry: MarkedEntry,
+    about: RowAbout,
     icons: RowIcons,
     iconStyleKey: Any?,
-    modifier: Modifier,
+    moves: List<CustomAccessibilityAction>,
     actions: @Composable () -> Unit,
 ) {
     val kindLabel = stringResource(kindLabelOf(entry.key.kind))
     val isAvailable = entry.result != null
-    V2SettingsRow(
+    SettingsRow(
         title = entryName(entry),
+        about = about,
         titleColor = if (isAvailable) null else LauncherTheme.colors.text2,
         subtitle = when {
             isAvailable -> kindLabel
@@ -645,7 +657,7 @@ private fun ItemRow(
         trailing = V2SettingsTrailing.None,
         leading = { ItemIcon(entry, icons, iconStyleKey) },
         leadingSize = V2Spacing.leadingPlate,
-        modifier = modifier,
+        moves = moves,
         action = actions,
     )
 }

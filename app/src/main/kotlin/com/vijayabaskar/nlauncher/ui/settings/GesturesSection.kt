@@ -4,6 +4,7 @@ import android.graphics.Color as AndroidColor
 import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -52,7 +53,6 @@ import com.vijayabaskar.nlauncher.ui.components.V2BottomSheet
 import com.vijayabaskar.nlauncher.ui.components.V2ChoiceRow
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupPart
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.V2SheetLayout
 import com.vijayabaskar.nlauncher.ui.components.rememberV2SheetState
@@ -146,8 +146,9 @@ internal fun GesturesSection(
     Column(modifier = Modifier.fillMaxWidth()) {
         if (needsAccess) {
             SettingsSection(title = stringResource(R.string.gesture_group_access), showTitle = showTitle, isFirst = true) {
-                V2SettingsRow(
+                SettingsRow(
                     title = stringResource(R.string.settings_lock_screen_access),
+                    about = RowAbout.GestureAccess,
                     subtitle = stringResource(R.string.settings_lock_screen_access_missing),
                     trailing = V2SettingsTrailing.None,
                     leading = { SettingsRowIcon(SettingRow.LockScreenAccess) },
@@ -169,6 +170,7 @@ internal fun GesturesSection(
                     if (index > 0) SettingsDivider()
                     NavigationRow(
                         label = stringResource(gestureLabel(gesture)),
+                        about = RowAbout.of(gesture),
                         description = stringResource(
                             R.string.gesture_row_summary,
                             actionText(home, gesture, appChoices),
@@ -221,12 +223,22 @@ private fun actionText(home: HomeSettings, gesture: HomeGesture, appChoices: Ges
 /** What a [SettingsSheet] blurs. Apart from [LocalV2Backdrop], since the page the sheet is composed in is inside that layer. */
 private val LocalSettingsBackdrop = compositionLocalOf<V2BackdropState?> { null }
 
-/** Settings' pages, which blur and dim together, edge to edge, while a [SettingsSheet] opened from one of them shows. */
+/**
+ * Settings' pages, which blur and dim together, edge to edge, while a [SettingsSheet] opened from one of
+ * them shows, or one of [overlays], which are drawn over them.
+ */
 @Composable
-internal fun SettingsBackdropLayer(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+internal fun SettingsBackdropLayer(
+    modifier: Modifier = Modifier,
+    overlays: @Composable () -> Unit = {},
+    content: @Composable () -> Unit,
+) {
     val backdrop = rememberV2BackdropState()
-    V2BackdropLayer(state = backdrop, modifier = modifier) {
-        CompositionLocalProvider(LocalSettingsBackdrop provides backdrop, content = content)
+    CompositionLocalProvider(LocalSettingsBackdrop provides backdrop) {
+        Box(modifier) {
+            V2BackdropLayer(state = backdrop) { content() }
+            CompositionLocalProvider(LocalV2Backdrop provides backdrop, content = overlays)
+        }
     }
 }
 

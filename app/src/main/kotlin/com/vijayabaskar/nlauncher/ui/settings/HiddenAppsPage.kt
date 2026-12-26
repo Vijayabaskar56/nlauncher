@@ -36,7 +36,6 @@ import com.vijayabaskar.nlauncher.ui.AsyncIcon
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.V2Message
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupPart
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 
@@ -251,8 +250,9 @@ private fun HiddenAppItem(
         }
     }
     V2SettingsGroupPart(isFirst = isFirst, isLast = isLast, modifier = modifier.padding(horizontal = V2Spacing.pageMargin)) {
-        V2SettingsRow(
+        SettingsRow(
             title = label,
+            about = RowAbout.HiddenItem,
             trailing = V2SettingsTrailing.None,
             leading = icon,
             leadingSize = V2Spacing.leadingPlate,

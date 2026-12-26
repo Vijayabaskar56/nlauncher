@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +55,7 @@ import com.vijayabaskar.nlauncher.theme.SystemBarsEffect
 import com.vijayabaskar.nlauncher.ui.components.V2HapticType
 import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
 import com.vijayabaskar.nlauncher.ui.restingSystemBars
+import com.vijayabaskar.nlauncher.ui.tags.withFavorite
 import kotlinx.coroutines.launch
 
 private enum class SettingsPage {
@@ -104,6 +106,26 @@ private val SettingsPage.depth: Int
         -> 1
         SettingsPage.PaletteEditor, SettingsPage.QuickActions -> 2
         SettingsPage.ColorEditor -> 3
+    }
+
+/** The page in search a row's link opens, by its slug, when the row has none of its own. Null where search cannot open the page. */
+private val SettingsPage.link: String?
+    get() = when (this) {
+        SettingsPage.Appearance -> "launcher-appearance"
+        SettingsPage.HomeScreen -> "launcher-home"
+        SettingsPage.Search -> "launcher-search"
+        SettingsPage.Gestures -> "launcher-gestures"
+        SettingsPage.Widgets -> "launcher-widgets"
+        SettingsPage.Notifications -> "launcher-notifications"
+        SettingsPage.Backup -> "launcher-backup"
+        SettingsPage.Main,
+        SettingsPage.About,
+        SettingsPage.PaletteEditor,
+        SettingsPage.ColorEditor,
+        SettingsPage.HiddenApps,
+        SettingsPage.QuickActions,
+        SettingsPage.Profiles,
+        -> null
     }
 
 /**
@@ -311,7 +333,14 @@ fun SettingsScreen(
         versionLabel = versionLabel,
     )
 
-    SettingsBackdropLayer(modifier.fillMaxSize()) {
+    SettingsRowMenuHost(
+        messages = messages,
+        modifier = modifier.fillMaxSize(),
+        favourites = settings.favoriteResults,
+        onFavouriteChange = { key, saved, isFavourite ->
+            onSettingsChange { current -> current.withFavorite(key, isFavourite, saved) }
+        },
+    ) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = colors.bg,
@@ -333,6 +362,7 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxSize(),
             contentModifier = pageModifier,
         ) { target ->
+        CompositionLocalProvider(LocalSettingsLink provides target.page.link) {
         when (target.page) {
             SettingsPage.Main -> SettingsMainPage(
                 summary = mainSummary,
@@ -512,6 +542,7 @@ fun SettingsScreen(
                     HiddenAppsPage(hiddenApps = hiddenApps, modifier = Modifier.weight(1f), listState = listState, bigTitle = bigTitle)
                 }
             }
+        }
         }
         }
         }

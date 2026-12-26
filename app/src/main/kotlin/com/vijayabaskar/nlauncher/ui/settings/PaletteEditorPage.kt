@@ -30,6 +30,8 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import com.vijayabaskar.nlauncher.R
@@ -45,7 +47,6 @@ import com.vijayabaskar.nlauncher.settings.parseHexColor
 import com.vijayabaskar.nlauncher.settings.withColor
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.V2TextField
 
@@ -103,8 +104,9 @@ internal fun PaletteEditorPage(
             )
             val leading: @Composable () -> Unit = { SettingsRowIcon(SettingRow.UsePalette) }
             if (isInUse) {
-                V2SettingsRow(
+                SettingsRow(
                     title = appearance,
+                    about = RowAbout.UsePalette,
                     subtitle = stringResource(R.string.settings_custom_palette_in_use),
                     trailing = V2SettingsTrailing.None,
                     leading = leading,
@@ -115,6 +117,7 @@ internal fun PaletteEditorPage(
                 )
                 NavigationRow(
                     label = useLabel,
+                    about = RowAbout.UsePalette,
                     onClick = onUse,
                     showChevron = false,
                     labelColor = colors.text,
@@ -133,6 +136,7 @@ internal fun PaletteEditorPage(
         SettingsSection(title = stringResource(R.string.settings_section_manage)) {
             NavigationRow(
                 label = stringResource(R.string.settings_palette_editor_share),
+                about = RowAbout.SharePalette,
                 description = stringResource(R.string.settings_palette_editor_share_description),
                 onClick = onShare,
                 showChevron = false,
@@ -141,6 +145,7 @@ internal fun PaletteEditorPage(
             SettingsDivider()
             NavigationRow(
                 label = stringResource(R.string.settings_palette_editor_delete),
+                about = RowAbout.DeletePalette,
                 onClick = { confirmDelete = true },
                 showChevron = false,
                 labelColor = colors.accent,
@@ -204,22 +209,22 @@ private fun ColorRow(role: PaletteRole, argb: Int, onClick: () -> Unit) {
     val roleName = paletteRoleName(role)
     val hex = formatHexColor(argb)
     val spoken = stringResource(R.string.settings_palette_editor_edit_color, roleName, hex)
-    Box(modifier = Modifier.settingsNamedClickable(spoken, onClick = onClick)) {
-        NavigationRow(
-            label = roleName,
-            description = hex,
-            onClick = onClick,
-            leading = {
-                Box(
-                    modifier = Modifier
-                        .size(V2Spacing.pageGlyph)
-                        .clip(shape)
-                        .background(Color(argb))
-                        .border(V2Spacing.hairline, colors.line, shape),
-                )
-            },
-        )
-    }
+    NavigationRow(
+        label = roleName,
+        about = RowAbout.of(role),
+        description = hex,
+        onClick = onClick,
+        modifier = Modifier.semantics { contentDescription = spoken },
+        leading = {
+            Box(
+                modifier = Modifier
+                    .size(V2Spacing.pageGlyph)
+                    .clip(shape)
+                    .background(Color(argb))
+                    .border(V2Spacing.hairline, colors.line, shape),
+            )
+        },
+    )
 }
 
 /** Holds the picker's own colour so a drag previews live and is written once, on release. */
