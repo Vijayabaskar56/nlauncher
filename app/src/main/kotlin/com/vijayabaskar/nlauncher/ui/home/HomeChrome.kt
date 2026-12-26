@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -285,11 +286,13 @@ internal fun V2SelectedTileFrame(modifier: Modifier = Modifier, shape: Shape = L
 }
 
 /**
- * A 1x1 folder's corner on Home. It is drawn at the app circle's size, where the widget corner
- * would round it into a circle, so it takes the smaller group corner and stays a rounded square.
+ * A folder's corner on Home: the widgets' when it is [large]. A 1x1 one is drawn at the app circle's
+ * size, where the widget corner would round it into a circle, so it takes the smaller group corner
+ * and stays a rounded square.
  */
 @Composable
-internal fun homeFolderShape(): Shape = LauncherTheme.shapes.group
+internal fun homeFolderShape(large: Boolean = false): CornerBasedShape =
+    if (large) LauncherTheme.shapes.widget else LauncherTheme.shapes.group
 
 /** Which way a resize handle drags: a bar on the right edge, a bar on the bottom edge, or a dot. */
 internal enum class ResizeHandleAxis { Horizontal, Vertical, Free }

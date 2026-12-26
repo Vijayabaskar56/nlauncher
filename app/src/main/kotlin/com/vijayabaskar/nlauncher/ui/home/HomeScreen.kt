@@ -5,7 +5,6 @@ import android.os.SystemClock
 import android.os.UserHandle
 import android.view.ViewConfiguration
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -43,6 +42,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -150,6 +150,7 @@ private class TileMenu(
     val member: FolderMemberMenu?,
     val uninstall: ResultAction?,
     val offersEdit: Boolean,
+    val offersResize: Boolean,
     val face: (@Composable (onCard: Boolean, V2LiftState) -> Unit)?,
 ) {
     /**
@@ -157,6 +158,11 @@ private class TileMenu(
      * after a tap outside, but not once a choice acts on the tile.
      */
     var lit by mutableStateOf(face != null)
+}
+
+/** Whether the tile [key] can take another size: a folder on a page can, one in the dock is a slot. */
+private fun HomeSettings.canResize(key: HomeItemKey): Boolean = tiles.orEmpty().any { tile ->
+    tile.kind == TileKind.Folder && tile.page != HomeTile.DOCK_PAGE && tileKey(tile) == key
 }
 
 /** Plain holder for the open folder card's window bounds, read only from drag effects. */
@@ -248,8 +254,8 @@ fun HomeScreen(
     var pageScroll by remember { mutableStateOf<PageScrollRequest?>(null) }
 
     var menuPage by remember { mutableStateOf<Int?>(null) }
-    // The widget in the resize frame, kept while the frame fades out, and whether it is being resized.
-    var resizeWidgetId by remember { mutableStateOf<Int?>(null) }
+    // The widget or folder in the resize frame, kept while the frame fades out, and whether it is being resized.
+    var resizeKey by remember { mutableStateOf<HomeItemKey?>(null) }
     var resizing by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
     var selectedKey by remember { mutableStateOf<HomeItemKey?>(null) }
@@ -260,8 +266,7 @@ fun HomeScreen(
     var tileMenuVisible by remember { mutableStateOf(false) }
     var menuVisible by remember { mutableStateOf(false) }
     var menuAnchor by remember { mutableStateOf<Offset?>(null) }
-    // A folder that was pulled closed, while its card fades from where the finger left it.
-    var fadingFolderId by remember { mutableStateOf<String?>(null) }
+    val folderMotion = remember { FolderMotion(openFolderId) }
     // Home's one blurred layer: the folder, the Home menu and the three-dot menu each cover it
     // by how open they are, and the page column blurs by the strongest of them.
     val homeBackdrop = rememberV2BackdropState()
@@ -275,8 +280,8 @@ fun HomeScreen(
         { app -> currentOnLaunch(app, openedFrom[HomeItemKey.App(app.id)]) }
     }
     val rootOrigin = remember { mutableStateOf(Offset.Zero) }
-    // Where a folder's card was when a tap on it closed it. The card is gone at once, so the second
-    // tap of a double tap would open whatever was behind it: this spot takes no touch until it is over.
+    // Where a folder's card was when a tap on it closed it. A closing card takes no touches, so the
+    // second tap of a double tap would open whatever was behind it: this spot takes none until it is over.
     var tappedCard by remember { mutableStateOf<Rect?>(null) }
     LaunchedEffect(tappedCard) {
         if (tappedCard == null) return@LaunchedEffect
@@ -359,14 +364,15 @@ fun HomeScreen(
     val interaction: () -> HomeInteraction = {
         HomeInteraction(itemHeld = dragState.isHeld, editing = editing, resizing = resizing)
     }
+    val currentOpenFolderId = rememberUpdatedState(openFolderId)
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
                 resizing = false
                 widgetMenuVisible = false
-                // Frames stop with Home, so the rest of a fade would play when it comes back.
-                fadingFolderId = null
+                // Frames stop with Home, so the rest of a close would play when it comes back.
+                if (currentOpenFolderId.value == null) folderMotion.cut()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -399,7 +405,6 @@ fun HomeScreen(
     val resetHandled = remember { booleanArrayOf(false) }
     val currentResetToFirstPage by rememberUpdatedState(resetToFirstPage)
     val currentOnPageSettled by rememberUpdatedState(onPageSettled)
-    val currentOpenFolderId = rememberUpdatedState(openFolderId)
 
     fun requestPageScroll(page: Int) {
         scrollSequence[0]++
@@ -482,9 +487,11 @@ fun HomeScreen(
     }
 
     LaunchedEffect(openFolderId) {
-        if (openFolderId != null) {
-            fadingFolderId = null
-            folderHiddenForDrag = false
+        if (openFolderId != null) folderHiddenForDrag = false
+        // In the screen's scope: a folder turned round half way takes over from the spring still
+        // running, and with it its speed, where an effect of its own would stop that one first.
+        scope.launch {
+            if (openFolderId != null) folderMotion.open(openFolderId, !animationsDisabled) else folderMotion.close(!animationsDisabled)
         }
     }
 
@@ -514,11 +521,14 @@ fun HomeScreen(
         }
     }
 
-    LaunchedEffect(home.widgets, resizeWidgetId) {
-        val id = resizeWidgetId ?: return@LaunchedEffect
-        // A widget that went away takes its frame with it; Home must not stay in resize without one.
-        if (home.widgets.none { widget -> widget.appWidgetId == id }) {
-            resizeWidgetId = null
+    LaunchedEffect(home.widgets, home.tiles, resizeKey) {
+        val exists = when (val key = resizeKey ?: return@LaunchedEffect) {
+            is HomeItemKey.Widget -> home.widgets.any { widget -> widget.appWidgetId == key.appWidgetId }
+            else -> home.canResize(key)
+        }
+        // An item that went away takes its frame with it; Home must not stay in resize without one.
+        if (!exists) {
+            resizeKey = null
             resizing = false
         }
     }
@@ -548,12 +558,13 @@ fun HomeScreen(
         overflowOpen = false
         overflowAnchor = null
         flushUndo()
-        fadingFolderId = null
         val page = when {
             currentResetToFirstPage -> 0
             hadPendingPage -> pending - 1
             else -> return@LaunchedEffect
         }
+        // The folder's tile goes with its page, and its card has nowhere to close into.
+        if (page != pagerState.currentPage) folderMotion.cut()
         // A cut: a page on the move would take the next tap for itself.
         pageScroll = null
         pagerState.requestScrollToPage(page)
@@ -609,6 +620,7 @@ fun HomeScreen(
             member = member,
             uninstall = app?.let(::uninstallActionFor),
             offersEdit = member == null && !editing,
+            offersResize = member == null && latestHome.canResize(key),
             face = face.takeUnless { editing },
         )
         tileMenuVisible = true
@@ -1113,7 +1125,7 @@ fun HomeScreen(
                 val source = currentHome
                 val cells = source.tiles.orEmpty()
                     .filter { tile -> tile.page == page }
-                    .map { tile -> CellBox(tile.x, tile.y, 1, 1) } +
+                    .map { tile -> CellBox(tile.x, tile.y, tile.spanX, tile.spanY) } +
                     source.widgets
                         .filter { widget -> widget.page == page }
                         .filterNot { widget -> gesture == HomeGesture.DoubleTap && widget.builtinKind == BuiltinWidgetKind.Clock }
@@ -1214,25 +1226,24 @@ fun HomeScreen(
                                 onOpenFolder = { folder -> onOpenFolder(folder.id) },
                                 tileGestureHandlers = tileHandlers,
                                 widgetGestureHandlers = widgetHandlers,
-                                resizeWidgetId = resizeWidgetId,
+                                resizeKey = resizeKey,
                                 onWidgetMenuRequested = { appWidgetId ->
                                     if (editing) selectItem(HomeItemKey.Widget(appWidgetId)) else openWidgetMenu(appWidgetId)
                                 },
-                                onResize = { appWidgetId, spanX, spanY ->
-                                    fun spanIn(settings: HomeSettings) = settings.widgets
-                                        .firstOrNull { widget -> widget.appWidgetId == appWidgetId }
-                                        ?.let { widget -> widget.spanX to widget.spanY }
-                                    // The grid hands Home back unchanged when the size does not fit.
-                                    val resized = HomeGrid.resizingWidget(latestHome, appWidgetId, spanX, spanY)
-                                    val fits = spanIn(resized) != spanIn(latestHome)
-                                    if (fits) {
-                                        onHomeChange { current -> HomeGrid.resizingWidget(current, appWidgetId, spanX, spanY) }
+                                onResize = { key, spanX, spanY ->
+                                    fun resize(settings: HomeSettings): HomeSettings = when (key) {
+                                        is HomeItemKey.Widget -> HomeGrid.resizingWidget(settings, key.appWidgetId, spanX, spanY)
+                                        is HomeItemKey.Folder -> HomeGrid.resizingFolder(settings, key.folderId, spanX)
+                                        is HomeItemKey.App -> settings
                                     }
+                                    // The grid hands Home back unchanged when the size does not fit.
+                                    val fits = resize(latestHome).spanOf(key) != latestHome.spanOf(key)
+                                    if (fits) onHomeChange(::resize)
                                     fits
                                 },
                                 resizing = resizing,
                                 onResizeDone = { resizing = false },
-                                onResizeHidden = { resizeWidgetId = null },
+                                onResizeHidden = { resizeKey = null },
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .endsNoteWriting()
@@ -1263,6 +1274,7 @@ fun HomeScreen(
                                 onTileBounds = { key, rect -> tileBounds[key] = rect },
                                 onOpenFrom = rememberOpenedFrom,
                                 itemMotions = itemMotions,
+                                folderMotion = folderMotion,
                             )
                         }
                     }
@@ -1355,6 +1367,7 @@ fun HomeScreen(
                         onOpenFrom = rememberOpenedFrom,
                         dragState = dragState,
                         itemMotions = itemMotions,
+                        folderMotion = folderMotion,
                     )
                     Spacer(Modifier.height(HomeMetrics.bottomBand))
                     Box(modifier = Modifier.fillMaxWidth()) {
@@ -1423,12 +1436,11 @@ fun HomeScreen(
                 }
 
             CompositionLocalProvider(LocalV2Backdrop provides homeBackdrop) {
-                // Closed, a card is gone at once, but for one that was pulled away and still fades, and
-                // one a member was dragged out of: it stays, unseen, to keep the drag's pointer alive.
-                val folderRenderId = openFolderId ?: dragState.folderDragId ?: fadingFolderId
-                val folderFound = folderRenderId?.let { id ->
-                    home.tiles.orEmpty().firstNotNullOfOrNull { tile -> tile.folder?.takeIf { it.id == id } }
-                }
+                // Closed, a card stays until it is back in its tile, and one a member was dragged out of
+                // stays unseen after that, to keep the drag's pointer alive.
+                val folderRenderId = openFolderId ?: dragState.folderDragId ?: folderMotion.folderId
+                val folderTile = folderRenderId?.let { id -> home.tiles.orEmpty().firstOrNull { tile -> tile.folder?.id == id } }
+                val folderFound = folderTile?.folder
                 val folderMembers = if (folderFound == null) emptyList() else visibleFolderMembers(folderFound, apps, hiddenApps)
                 val renderedFolder = when {
                     folderRenderId == null || folderFound == null -> null
@@ -1447,34 +1459,31 @@ fun HomeScreen(
                             .takesEveryTouch(),
                     )
                 }
-                if (renderedFolder != null) {
+                if (folderTile != null && renderedFolder != null) {
                     val isOpen = openFolderId != null
-                    val hiddenForDrag = !isOpen && dragState.folderDragId != null
-                    val fading = !isOpen && !hiddenForDrag
-                    val presence = remember(renderedFolder.id) { Animatable(if (animationsDisabled) 1f else 0f) }
-                    LaunchedEffect(presence, fading, animationsDisabled) {
-                        // A fade that was interrupted or superseded no longer owns the card; clear it
-                        // now so a later close cannot resurrect this folder as a ghost.
-                        if (!fading) fadingFolderId = null
-                        val target = if (fading) 0f else 1f
-                        if (animationsDisabled) presence.snapTo(target) else presence.animateTo(target, V2Motion.fast())
-                        if (fading) fadingFolderId = null
+                    val dragHoldsCard = !isOpen && dragState.folderDragId != null
+                    val large = folderTile.isLargeFolder
+                    val tileShape = homeFolderShape(large)
+                    val tileSize = (if (folderTile.page == HomeTile.DOCK_PAGE) metrics.iconSize else metrics.iconSizeOf(folderTile)).dp
+                    val cardMotion = remember(folderMotion, renderedFolder.id, large, tileSize, tileShape) {
+                        FolderCardMotion(folderMotion, renderedFolder.id, FolderTileLook(large, tileSize, tileShape))
                     }
-                    val shownAlpha = { if (hiddenForDrag) 0f else presence.value }
-                    // The blur does not fade: a new radius every frame is the costliest thing here.
-                    if (isOpen) V2BackdropCover { 1f }
+                    val presence = { if (cardMotion.isDrawn) cardMotion.fraction else 0f }
+                    V2BackdropCover(presence)
                     V2Scrim(
                         modifier = Modifier.bleedIntoSystemBars(),
                         onDismiss = if (isOpen) ({ onOpenFolder(null) }) else null,
-                        alpha = shownAlpha,
+                        alpha = presence,
                     )
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .then(if (fading) Modifier.drawnOnly() else Modifier)
-                            .graphicsLayer { alpha = shownAlpha() },
+                            .onPlaced { surface -> cardMotion.surface = surface }
+                            .then(if (isOpen || dragHoldsCard) Modifier else Modifier.drawnOnly())
+                            .onPlaced { layer -> cardMotion.layer = layer },
                     ) {
                         FolderCard(
+                            motion = cardMotion,
                             folder = renderedFolder,
                             apps = apps,
                             hiddenApps = hiddenApps,
@@ -1485,6 +1494,8 @@ fun HomeScreen(
                             showLabels = showLabels,
                             onLaunch = { app ->
                                 closeTappedFolder()
+                                // The app opens over the card, so nothing is left to close.
+                                folderMotion.cut()
                                 launchApp(app)
                             },
                             onOpenFrom = rememberOpenedFrom,
@@ -1508,14 +1519,11 @@ fun HomeScreen(
                             open = isOpen,
                             backEnabled = backEnabled,
                             onDismiss = ::closeTappedFolder,
-                            onPulledClosed = {
-                                fadingFolderId = renderedFolder.id
-                                onOpenFolder(null)
-                            },
+                            onPulledClosed = { onOpenFolder(null) },
                         )
-                        if (hiddenForDrag) {
+                        if (dragHoldsCard) {
                             // The card stays composed to keep a drag-out pointer alive; this layer
-                            // swallows new touches so the invisible card takes none.
+                            // swallows new touches so the closed card takes none.
                             Box(modifier = Modifier.matchParentSize().takesEveryTouch())
                         }
                     }
@@ -1530,6 +1538,7 @@ fun HomeScreen(
                     val menuShortcuts = menuApp?.let(shortcutsFor).orEmpty()
                     val appInfoLabel = stringResource(R.string.home_drag_app_info)
                     val removeLabel = stringResource(R.string.home_drag_remove)
+                    val resizeLabel = stringResource(R.string.home_widget_resize)
                     val editLabel = stringResource(R.string.home_edit_menu)
                     val removeMemberLabel = stringResource(R.string.home_folder_remove_member)
                     val uninstallLabel = stringResource(
@@ -1550,6 +1559,11 @@ fun HomeScreen(
                                     onAppInfo(app)
                                 }
                             },
+                            HomePopupAction(resizeLabel, V2Glyphs.Resize) {
+                                endTileMenu()
+                                resizeKey = menuKey
+                                resizing = true
+                            }.takeIf { shownMenu.offersResize },
                             HomePopupAction(editLabel, V2Glyphs.Edit) {
                                 endTileMenu()
                                 editing = true
@@ -1697,7 +1711,7 @@ fun HomeScreen(
                         actions = listOf(
                             HomePopupAction(stringResource(R.string.home_widget_resize), V2Glyphs.Resize) {
                                 widgetMenuVisible = false
-                                resizeWidgetId = widgetMenuWidget.appWidgetId
+                                resizeKey = widgetKey
                                 resizing = true
                             },
                             HomePopupAction(stringResource(R.string.home_drag_remove), V2Glyphs.CircleMinus) {

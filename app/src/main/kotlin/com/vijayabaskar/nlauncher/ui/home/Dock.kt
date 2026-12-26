@@ -64,6 +64,7 @@ internal fun Dock(
     onOpenFrom: (HomeItemKey, Rect) -> Unit = { _, _ -> },
     dragState: HomeDragState? = null,
     itemMotions: HomeItemMotions? = null,
+    folderMotion: FolderMotion? = null,
 ) {
     val currentOnTap by rememberUpdatedState(onTap)
     val iconSize = metrics.iconSize.dp
@@ -121,6 +122,7 @@ internal fun Dock(
                                         onBounds = { rect -> onTileBounds(view.key, rect) },
                                         onOpenFrom = { rect -> onOpenFrom(view.key, rect) },
                                         dragState = dragState,
+                                        folderMotion = folderMotion,
                                         modifier = Modifier.itemMotion(itemMotions, view.key),
                                     )
                                 }
