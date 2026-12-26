@@ -154,7 +154,7 @@ fun V2LauncherComponentsSample() {
                 kind = "Open",
                 topHit = true,
                 surface = V2ResultSurface.Glass,
-                glyph = V2Glyphs.Chrome,
+                glyph = V2Glyphs.Globe,
                 modifier = Modifier.fillMaxWidth(),
             )
             V2EditBar(

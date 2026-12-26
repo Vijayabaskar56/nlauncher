@@ -1,10 +1,7 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
 import com.vijayabaskar.nlauncher.ui.SettingRow
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.ui.Modifier
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,13 +42,15 @@ internal fun NotificationsSection(
         if (hasAccess) {
             NavigationRow(
                 label = title,
+                about = RowAbout.NotificationAccess,
                 description = stringResource(R.string.settings_notification_access_granted),
                 onClick = { openNotificationAccessSettings(context) },
                 leading = { SettingsRowIcon(SettingRow.NotificationAccess) },
             )
         } else {
-            V2SettingsRow(
+            SettingsRow(
                 title = title,
+                about = RowAbout.NotificationAccess,
                 subtitle = stringResource(R.string.settings_notification_access_missing),
                 trailing = V2SettingsTrailing.None,
                 leading = { SettingsRowIcon(SettingRow.NotificationAccess) },
@@ -64,12 +63,12 @@ internal fun NotificationsSection(
                         compact = true,
                     )
                 },
-                modifier = Modifier.fillMaxWidth(),
             )
         }
         SettingsDivider()
         SwitchRow(
             label = stringResource(R.string.settings_home_badges),
+            about = RowAbout.Badges,
             description = if (hasAccess) stringResource(R.string.settings_home_badges_description) else needsAccess,
             checked = home.showBadges,
             onCheckedChange = { isOn -> onHomeChange { current -> current.copy(showBadges = isOn) } },
@@ -79,6 +78,7 @@ internal fun NotificationsSection(
         SettingsDivider()
         SwitchRow(
             label = stringResource(R.string.settings_home_media),
+            about = RowAbout.MediaCard,
             description = if (hasAccess) stringResource(R.string.settings_home_media_description) else needsAccess,
             checked = home.showMedia,
             onCheckedChange = { isOn -> onHomeChange { current -> current.copy(showMedia = isOn) } },
@@ -88,6 +88,7 @@ internal fun NotificationsSection(
         SettingsDivider()
         NavigationRow(
             label = stringResource(R.string.settings_music_players),
+            about = RowAbout.MusicPlayers,
             description = if (hasAccess) musicPlayersSummary(home.ignoredPlayers, players) else needsAccess,
             onClick = { choosingPlayers = true },
             showChevron = false,

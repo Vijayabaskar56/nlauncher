@@ -18,7 +18,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
-import com.vijayabaskar.nlauncher.ui.components.V2KeycapHint
 import java.net.URI
 
 // The two online rows that carry more than a title: an article with its intro, and a site's own
@@ -118,10 +117,6 @@ private fun OnlineRowBody(
                     modifier = Modifier.padding(top = V2Spacing.hairline * 2),
                 )
             }
-        }
-        // Decorative, as on the plain rows; level with the picture, not the middle of the text.
-        if (topHit) {
-            Box(Modifier.heightIn(min = V2Spacing.leadingPlate), contentAlignment = Alignment.Center) { V2KeycapHint() }
         }
     }
 }

@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -36,6 +37,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
@@ -139,12 +141,61 @@ internal fun RowLabel(label: String, description: String?, modifier: Modifier = 
 }
 
 /**
+ * A [V2SettingsRow] of a settings page, which also answers a hold with its menu ([SettingsRowMenuHost]).
+ * [about] is what "What is this?" says. [moves] are a screen reader's moves on a [SettingsRowList]'s row.
+ */
+@Composable
+internal fun SettingsRow(
+    title: String,
+    about: RowAbout,
+    modifier: Modifier = Modifier,
+    subtitle: String? = null,
+    trailing: V2SettingsTrailing = V2SettingsTrailing.Chevron,
+    value: String? = null,
+    checked: Boolean = false,
+    onCheckedChange: ((Boolean) -> Unit)? = null,
+    leading: (@Composable () -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
+    titleColor: Color? = null,
+    attention: Boolean = false,
+    enabled: Boolean = true,
+    waiting: Boolean = false,
+    leadingSize: Dp = V2Spacing.pageGlyph,
+    actionLeads: Boolean = false,
+    moves: List<CustomAccessibilityAction> = emptyList(),
+    action: (@Composable () -> Unit)? = null,
+) {
+    val hold = rememberRowHold(title, about, rowTextStart(leadingSize))
+    V2SettingsRow(
+        title = title,
+        modifier = modifier.fillMaxWidth().then(hold?.placed ?: Modifier).rowActions(hold, moves),
+        subtitle = subtitle,
+        trailing = trailing,
+        value = value,
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        leading = leading,
+        onClick = onClick,
+        titleColor = titleColor,
+        attention = attention,
+        enabled = enabled,
+        waiting = waiting,
+        leadingSize = leadingSize,
+        actionLeads = actionLeads,
+        onLongClick = hold?.let { it::open },
+        onLongClickLabel = stringResource(R.string.setting_row_menu),
+        action = action,
+    )
+}
+
+/**
  * A row that opens something: another page, or a dialog. While [enabled] is false, or it is
  * [waiting] for another setting and still works, [description] stays readable to say why.
  */
 @Composable
 internal fun NavigationRow(
     label: String,
+    about: RowAbout,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     description: String? = null,
@@ -155,10 +206,11 @@ internal fun NavigationRow(
     enabled: Boolean = true,
     waiting: Boolean = false,
 ) {
-    V2SettingsRow(
+    SettingsRow(
         title = label,
+        about = about,
         subtitle = description,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier,
         trailing = if (showChevron) V2SettingsTrailing.Chevron else V2SettingsTrailing.None,
         leading = leading,
         onClick = onClick,
@@ -176,6 +228,7 @@ internal fun NavigationRow(
 @Composable
 internal fun SwitchRow(
     label: String,
+    about: RowAbout,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
@@ -184,8 +237,9 @@ internal fun SwitchRow(
     enabled: Boolean = true,
     waiting: Boolean = false,
 ) {
-    V2SettingsRow(
+    SettingsRow(
         title = label,
+        about = about,
         subtitle = description,
         trailing = V2SettingsTrailing.Switch,
         checked = checked,
@@ -193,7 +247,7 @@ internal fun SwitchRow(
         leading = leading,
         enabled = enabled,
         waiting = waiting,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier,
     )
 }
 
@@ -204,6 +258,7 @@ internal fun SwitchRow(
 @Composable
 internal fun <T> ChoiceRow(
     label: String,
+    about: RowAbout,
     options: List<T>,
     selected: T,
     optionLabel: @Composable (T) -> String,
@@ -215,14 +270,16 @@ internal fun <T> ChoiceRow(
     val labels = options.map { option -> optionLabel(option) }
     val selectedIndex = options.indexOf(selected).coerceAtLeast(0)
     val readyFraction = rememberV2StateFraction(!waiting)
+    val hold = rememberRowHold(label, about)
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .heldOverControls(hold)
             .padding(horizontal = V2Spacing.pageRowPadding, vertical = V2Spacing.pageRowVerticalPadding),
         verticalArrangement = Arrangement.spacedBy(V2Spacing.stackGap),
     ) {
         Row(
-            modifier = Modifier.graphicsLayer {
+            modifier = Modifier.rowActions(hold).graphicsLayer {
                 alpha = V2Spacing.disabledAlpha + (1f - V2Spacing.disabledAlpha) * readyFraction.value
             },
             verticalAlignment = Alignment.CenterVertically,
@@ -258,11 +315,14 @@ private val CountableSliderDots = 8..20
  * on, is the nearest of [steps] stops between the ends of [valueRange]; 0 steps leaves it
  * continuous, for a caller that rounds. Each dot is one stop where that makes a readable scale.
  *
+ * [onValueChange] hears each stop the finger passes, for a preview to follow it.
+ *
  * While [enabled] is false, [description] stays readable to say why.
  */
 @Composable
 internal fun SliderRow(
     label: String,
+    about: RowAbout,
     value: Float,
     valueRange: ClosedFloatingPointRange<Float>,
     steps: Int,
@@ -273,6 +333,7 @@ internal fun SliderRow(
     description: String? = null,
     enabled: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
+    onValueChange: (Float) -> Unit = {},
 ) {
     // What the finger is on, and after it the stop it let go at, until the save comes back as [value].
     var draggedValue by remember(value) { mutableStateOf<Float?>(null) }
@@ -286,6 +347,7 @@ internal fun SliderRow(
     }
 
     val shownValue = draggedValue?.let(::nearestStop) ?: value
+    val hold = rememberRowHold(label, about)
     V2DotSliderRow(
         title = label,
         subtitle = description,
@@ -293,7 +355,11 @@ internal fun SliderRow(
         value = (((draggedValue ?: value) - valueRange.start) / span).coerceIn(0f, 1f),
         steps = if (stops in CountableSliderDots) stops else DefaultSliderDots,
         leading = leading,
-        onValueChange = { fraction -> draggedValue = valueRange.start + fraction * span },
+        onValueChange = { fraction ->
+            val dragged = valueRange.start + fraction * span
+            draggedValue = dragged
+            onValueChange(nearestStop(dragged))
+        },
         onValueChangeFinished = { fraction ->
             val finalValue = nearestStop(valueRange.start + fraction * span)
             draggedValue = finalValue
@@ -302,7 +368,8 @@ internal fun SliderRow(
         sliderDescription = label,
         sliderStateDescription = spokenValue(shownValue),
         enabled = enabled,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().heldOverControls(hold),
+        titleModifier = Modifier.rowActions(hold),
     )
 }
 

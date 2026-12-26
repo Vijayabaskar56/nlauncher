@@ -96,6 +96,7 @@ private val contacts = listOf(
     ContactResult(
         ContactItem(
             lookupKey = "maya", lookupUri = "content://contacts/maya", name = "Maya Patel",
+            phones = listOf("+44 20 7946 0958", "+44 20 7946 0321"),
             numbers = listOf(ContactNumber("+44 20 7946 0958", "Mobile"), ContactNumber("+44 20 7946 0321", "Work")),
         ),
         titleHighlights = listOf(0..1),
@@ -218,6 +219,21 @@ fun CardsOneAppFixture() = CardSearch(
     sections = listOf(
         ResultSection(ResultSectionKind.Results, listOf(apps[0], shortcut(apps[0], "Home"), shortcut(apps[0], "Work"))),
         ResultSection(ResultSectionKind.Web, listOf(web("maps"))),
+    ),
+)
+
+private val phone = app("Phone", 0)
+private val addressBook = app("Contacts", 2)
+
+/** A person two apps have a shortcut to, over their own contact: Enter opens the first shortcut, the lit row. */
+@Composable
+fun CardsLitShortcutFixture(dark: Boolean) = CardSearch(
+    query = "maya",
+    dark = dark,
+    sections = listOf(
+        ResultSection(ResultSectionKind.Results, listOf(shortcut(phone, "Maya Patel"), shortcut(addressBook, "Maya at work"))),
+        ResultSection(ResultSectionKind.Contacts, contacts.take(1)),
+        ResultSection(ResultSectionKind.Web, listOf(web("maya"))),
     ),
 )
 

@@ -53,8 +53,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.vijayabaskar.nlauncher.R
@@ -86,8 +84,8 @@ private data object EmptyRow
 /**
  * A card of rows that open and close as [items] come and go. With [onMove] a row's
  * [ListRowScope.Handle] drags it into another place: [onMove] is called once, when it is let go
- * somewhere new. A screen reader gets "Move up" and "Move down" on the row instead, so put
- * [ListRowScope.rowModifier] on the row itself.
+ * somewhere new. A screen reader gets "Move up" and "Move down" on the row instead, so give
+ * [ListRowScope.moves] to the row itself.
  *
  * [emptyText] shows while there are no items. [footer] is a last row that stays put, such as "Add
  * engine". [isCard] false leaves the ground out, for items that are whole cards themselves.
@@ -198,13 +196,13 @@ internal class ListRowScope(
     private val isReorderable: Boolean,
     private val onMoved: (ListMove?) -> Unit,
 ) {
-    /** The screen reader's moves. They go on the row's own node, which holds its switch or click. */
-    val rowModifier: Modifier
+    /** The screen reader's moves, for the row's `moves`. */
+    val moves: List<CustomAccessibilityAction>
         @Composable get() {
-            if (!isReorderable) return Modifier.fillMaxWidth()
+            if (!isReorderable) return emptyList()
             val up = moveAction(stringResource(R.string.settings_list_move_up), by = -1)
             val down = moveAction(stringResource(R.string.settings_list_move_down), by = 1)
-            return Modifier.fillMaxWidth().semantics(mergeDescendants = true) { customActions = listOfNotNull(up, down) }
+            return listOfNotNull(up, down)
         }
 
     private fun moveAction(label: String, by: Int): CustomAccessibilityAction? {

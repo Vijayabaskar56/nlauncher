@@ -201,6 +201,29 @@ class GlyphExtractionTest {
         assertTrue(glyphScaleFor(blob) < glyphScaleFor(line))
     }
 
+    @Test
+    fun aGlyphIsAsLargeOnItsPlateAsNothingDrawsOne() {
+        val solid = glyphIn(canvas().paint(WHITE, box(0.3f, 0.3f, 0.7f, 0.7f)), side, side)!!
+        val line = glyphIn(canvas().paint(WHITE, ring(0.5f, 0.5f, 0.25f, 0.3f)), side, side)!!
+
+        assertEquals(0.36f, glyphScaleFor(solid), 1e-3f)
+        assertEquals(0.42f, glyphScaleFor(line), 1e-3f)
+    }
+
+    @Test
+    fun aFaintShadowIsNotPartOfALayersMark() {
+        val mark = canvas().paint(0x20FFFFFF, box(0f, 0f, 1f, 1f)).paint(WHITE, box(0.25f, 0.25f, 0.5f, 0.75f))
+
+        val bounds = glyphIn(mark, side, side)!!.bounds
+
+        assertEquals(GlyphBounds(24, 24, 48, 72), bounds)
+    }
+
+    @Test
+    fun anEmptyLayerHasNoMark() {
+        assertNull(glyphIn(canvas(), side, side))
+    }
+
     private fun assertEquals(expected: Int, actual: Int, tolerance: Int) {
         assertTrue("expected $expected ± $tolerance but was $actual", abs(expected - actual) <= tolerance)
     }

@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.drawable.BitmapDrawable
 import android.os.UserHandle
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,10 +35,14 @@ import androidx.compose.ui.test.performTouchInput
 import com.vijayabaskar.nlauncher.apps.AppShortcut
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
+import com.vijayabaskar.nlauncher.icons.IconPainter
+import com.vijayabaskar.nlauncher.icons.IconStyle
+import com.vijayabaskar.nlauncher.icons.iconStyleFor
 import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.HomeTile
+import com.vijayabaskar.nlauncher.settings.IconSettings
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
@@ -88,24 +93,43 @@ internal val ProdApps: Map<String, InstalledApp> = AllLabels.associateWith { lab
 
 private fun app(label: String): InstalledApp = ProdApps.values.first { it.label == label }
 
-/** Glyph icons in [glyph], the plate's ink, as themed icons draw on a real device. */
-private fun prodIcons(glyph: Int) = HomeIcons(
-    cached = { app, _ -> prodIcon(app.label, glyph) },
+/** Themed icons as a real device draws them, through the launcher's own painter. */
+private fun prodIcons(style: IconStyle, onCard: HomeIcons? = null): HomeIcons = HomeIcons(
+    cached = { app, sizePx -> prodIcon(app.label, style, sizePx) },
     lastShown = { null },
     load = { _, _ -> null },
+    onCard = onCard,
 )
 
-private val iconCache = HashMap<Pair<String, Int>, ImageBitmap>()
+/** The themed icon style the launcher derives from the theme it draws in. */
+@Composable
+internal fun fixtureIconStyle(onCard: Boolean = false): IconStyle =
+    iconStyleFor(IconSettings(themedIcons = true), LauncherTheme.colors, onCard)
 
-/** Simple monochrome glyph app icons, since the test has no installed APK bitmaps. */
-internal fun prodIcon(label: String, glyph: Int): ImageBitmap = iconCache.getOrPut(label to glyph) {
-    val size = 96
+private val iconCache = HashMap<Triple<String, IconStyle, Int>, ImageBitmap>()
+
+/** An app's themed icon, painted from a glyph like an icon pack's, since the test has no installed apps. */
+internal fun prodIcon(label: String, style: IconStyle, sizePx: Int): ImageBitmap = iconCache.getOrPut(Triple(label, style, sizePx)) {
+    val glyph = BitmapDrawable(null, prodGlyph(label))
+    IconPainter.render(IconPainter.glyphArt(glyph, style), sizePx, style.settings.shape).asImageBitmap()
+}
+
+/** Packs draw some marks small in their box and some to its edges, so the fixtures do too. */
+private val GlyphReach = mapOf("Camera" to 1.5f, "Maps" to 1.1f, "Calendar" to 0.8f, "Notes" to 1.5f, "Chrome" to 1.9f, "Files" to 1f, "Messages" to 1.5f)
+
+/** Marks drawn filled, which read heavier than the outlines beside them. */
+private val SolidGlyphs = setOf("Camera", "Messages", "Mail")
+
+internal fun prodGlyph(label: String): Bitmap {
+    val size = 288
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
+    val reach = GlyphReach[label] ?: 1.3f
+    canvas.scale(reach, reach, size / 2f, size / 2f)
     val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = glyph
-        style = Paint.Style.STROKE
-        strokeWidth = 7f
+        color = 0xFF000000.toInt()
+        style = if (label in SolidGlyphs) Paint.Style.FILL_AND_STROKE else Paint.Style.STROKE
+        strokeWidth = 21f
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
@@ -164,7 +188,7 @@ internal fun prodIcon(label: String, glyph: Int): ImageBitmap = iconCache.getOrP
             }
             "Messages" -> {
                 canvas.drawPath(Path().apply {
-                    addRoundRect(s * 0.18f, s * 0.24f, s * 0.82f, s * 0.68f, 12f, 12f, Path.Direction.CW)
+                    addRoundRect(s * 0.18f, s * 0.24f, s * 0.82f, s * 0.68f, 36f, 36f, Path.Direction.CW)
                 }, paint)
                 line(0.34f, 0.68f, 0.28f, 0.8f); line(0.28f, 0.8f, 0.48f, 0.68f)
             }
@@ -179,7 +203,7 @@ internal fun prodIcon(label: String, glyph: Int): ImageBitmap = iconCache.getOrP
         }
     }
     draw(fill)
-    bitmap.asImageBitmap()
+    return bitmap
 }
 
 private fun appTile(label: String, page: Int = 0, x: Int = 0, y: Int = 0) = HomeTile(
@@ -293,14 +317,15 @@ internal fun ProductionHome(
     }
     val pinnedClock = if (clockFace == ClockFace.DotAnalog) AnalogClock else WidestClock
     ProductionLauncherFrame(pinnedClock) {
-        val glyph = LauncherTheme.colors.text.toArgb()
-        val icons = remember(glyph) { prodIcons(glyph) }
+        val style = fixtureIconStyle()
+        val cardStyle = fixtureIconStyle(onCard = true)
+        val icons = remember(style, cardStyle) { prodIcons(style, onCard = prodIcons(cardStyle)) }
         HomeScreen(
             home = home,
             apps = ProdApps,
             hiddenApps = emptySet(),
             icons = icons,
-            iconStyleKey = "production-$glyph",
+            iconStyleKey = style,
             badgeCount = badgeCount,
             initialPage = 0,
             resets = 0,
@@ -423,6 +448,28 @@ fun ProductionFolderOpenFixture() {
     ProductionHome(openFolderId = openFolderId, onOpenFolder = { openFolderId = it })
 }
 
+/** The shipped Home with the Work folder two cells each way, apps beside it and a small folder below them. */
+@Composable
+fun ProductionLargeFolderFixture(showLabels: Boolean = true) {
+    var openFolderId by remember { mutableStateOf<String?>(null) }
+    ProductionHome(
+        openFolderId = openFolderId,
+        onOpenFolder = { openFolderId = it },
+        layout = ProductionLayout.copy(showLabels = showLabels),
+        onHomeChanged = {},
+        arrange = { home -> home.copy(tiles = home.tiles.orEmpty().filter { tile -> tile.page == HomeTile.DOCK_PAGE } + LargeFolderTiles) },
+    )
+}
+
+private val LargeFolderTiles = listOf(
+    folderTile("work", "Work", page = 0, x = 0, y = 2, labels = FolderLabels)
+        .copy(spanX = HomeTile.LARGE_FOLDER_SPAN, spanY = HomeTile.LARGE_FOLDER_SPAN),
+    appTile("Chrome", page = 0, x = 2, y = 2),
+    appTile("Files", page = 0, x = 3, y = 2),
+    appTile("Messages", page = 0, x = 2, y = 3),
+    folderTile("tools", "Tools", page = 0, x = 3, y = 3, labels = listOf("Phone", "Docs", "Sheets", "Keep")),
+)
+
 /** The shipped Home with one widget placed on page 0, for its long-press menu. */
 @Composable
 fun ProductionHomeWidgetFixture() {
@@ -471,6 +518,30 @@ fun enterEditMode(rule: ComposeContentTestRule, emptyPoint: Offset = Offset(206f
 fun openWorkFolder(rule: ComposeContentTestRule) {
     rule.onNodeWithContentDescription("Work").performTouchInput { click() }
     rule.waitForIdle()
+}
+
+/** Taps the Work folder and stops its card [ms] into its way out of the tile. */
+fun openWorkFolderPartWay(rule: ComposeContentTestRule, ms: Long) {
+    rule.mainClock.autoAdvance = false
+    rule.onNodeWithContentDescription("Work").performTouchInput { click() }
+    rule.mainClock.advanceTimeBy(ms)
+}
+
+/** Opens the Work folder's resize frame through its long-press menu. */
+fun openFolderResize(rule: ComposeContentTestRule) {
+    openTileMenu(rule, "Work")
+    rule.onNodeWithText("Resize").performClick()
+    rule.waitForIdle()
+}
+
+/** Pulls the page about halfway to the next one and holds it there. */
+fun holdBetweenPages(rule: ComposeContentTestRule) {
+    rule.mainClock.autoAdvance = false
+    rule.onRoot().performTouchInput {
+        down(Offset(380f, 700f))
+        repeat(8) { moveBy(Offset(-25f, 0f)) }
+    }
+    rule.mainClock.advanceTimeBy(300)
 }
 
 /** Long-presses empty Home space and enters edit mode through the Home menu. */

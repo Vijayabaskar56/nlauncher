@@ -252,9 +252,11 @@ class SettingsPageTransitionTest {
 
     // A Back swipe
 
+    private fun leftOf(text: String) = rule.onNodeWithText(text).getUnclippedBoundsInRoot().left.value
+
     /** Draws a Back swipe held at [progress]. */
-    private fun swipeBackTo(progress: Float) {
-        fun at(progress: Float) = BackEventCompat(touchX = 0f, touchY = 500f, progress = progress, swipeEdge = BackEventCompat.EDGE_LEFT)
+    private fun swipeBackTo(progress: Float, edge: Int = BackEventCompat.EDGE_LEFT) {
+        fun at(progress: Float) = BackEventCompat(touchX = 0f, touchY = 500f, progress = progress, swipeEdge = edge)
         rule.runOnUiThread {
             rule.activity.onBackPressedDispatcher.dispatchOnBackStarted(at(0f))
             rule.activity.onBackPressedDispatcher.dispatchOnBackProgressed(at(progress))
@@ -272,15 +274,58 @@ class SettingsPageTransitionTest {
         setSettingsScreen(initialSection = null)
         rule.onNodeWithText("Appearance").performClick()
         rule.waitForIdle()
-        val opened = topOf("Shape")
+        val opened = leftOf("Shape")
 
         swipeBackTo(0.5f)
-        assertEquals("half the slide down", opened.value + 14f, topOf("Shape").value, 0.5f)
+        assertTrue("away from the finger's edge", leftOf("Shape") > opened + 20f)
         rule.onNodeWithText("Gestures").assertExists()
 
         callOffTheSwipe()
-        assertEquals(opened.value, topOf("Shape").value, 0.5f)
+        assertEquals(opened, leftOf("Shape"), 0.5f)
         rule.onNodeWithText("Gestures").assertDoesNotExist()
+
+        swipeBackTo(0.5f, edge = BackEventCompat.EDGE_RIGHT)
+        assertTrue("and the other way from the other edge", leftOf("Shape") < opened)
+    }
+
+    @Test
+    fun aPageLetGoOfLeavesToTheSideFromTheFinger() {
+        setSettingsScreen(initialSection = null)
+        rule.onNodeWithText("Appearance").performClick()
+        rule.waitForIdle()
+        swipeBackTo(0.5f)
+        val held = leftOf("Shape")
+
+        rule.mainClock.autoAdvance = false
+        pressBack()
+        rule.waitForIdle()
+        repeat(3) { rule.mainClock.advanceTimeByFrame() }
+        val first = leftOf("Shape")
+        rule.mainClock.advanceTimeBy(64)
+        assertTrue("on from $held: $first, then ${leftOf("Shape")}", first >= held && leftOf("Shape") > first)
+
+        rule.mainClock.advanceTimeBy(2_000)
+        rule.onNodeWithText("Shape").assertDoesNotExist()
+        rule.onNodeWithText("Gestures").assertExists()
+    }
+
+    @Test
+    fun aPageOpenedAgainAfterASwipeCalledOffComesAndGoesAsBefore() {
+        setSettingsScreen(initialSection = null)
+        val main = topOf("Gestures").value
+        rule.onNodeWithText("Appearance").performClick()
+        rule.waitForIdle()
+        swipeBackTo(0.3f)
+        callOffTheSwipe()
+        swipeBackTo(0.3f)
+        pressBack()
+        rule.waitForIdle()
+        assertEquals("whole again", main, topOf("Gestures").value, 0.5f)
+
+        rule.onNodeWithText("Appearance").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Gestures").assertDoesNotExist()
+        rule.onNodeWithText("Shape").assertExists()
     }
 
     @Test
@@ -355,17 +400,19 @@ class SettingsPageTransitionTest {
     /** Two pages with one button each, both across the top; [TestPage.Detail] has another below it. */
     private fun setTwoPages() {
         rule.setContent {
-            SettingsPageHost(
-                page = testPage.value,
-                state = testPage.value,
-                pages = TestPage.entries,
-                depthOf = { it.ordinal },
-                back = if (testPage.value == TestPage.Detail) SettingsPageBack(TestPage.List, TestPage.List) { testPage.value = TestPage.List } else null,
-                modifier = Modifier.fillMaxSize(),
-            ) { page ->
-                Column(Modifier.fillMaxSize()) {
-                    Box(Modifier.fillMaxWidth().height(200.dp).clickable { taps += page.name })
-                    if (page == TestPage.Detail) Box(Modifier.fillMaxWidth().height(200.dp).clickable { taps += "Detail, lower" })
+            NLauncherTheme(ThemeSettings(), surface = V2Surface.Page) {
+                SettingsPageHost(
+                    page = testPage.value,
+                    state = testPage.value,
+                    pages = TestPage.entries,
+                    depthOf = { it.ordinal },
+                    back = if (testPage.value == TestPage.Detail) SettingsPageBack(TestPage.List, TestPage.List) { testPage.value = TestPage.List } else null,
+                    modifier = Modifier.fillMaxSize(),
+                ) { page ->
+                    Column(Modifier.fillMaxSize()) {
+                        Box(Modifier.fillMaxWidth().height(200.dp).clickable { taps += page.name })
+                        if (page == TestPage.Detail) Box(Modifier.fillMaxWidth().height(200.dp).clickable { taps += "Detail, lower" })
+                    }
                 }
             }
         }
@@ -437,9 +484,11 @@ class SettingsPageTransitionTest {
     private fun setOverlay(): MutableState<Boolean> {
         val visible = mutableStateOf(false)
         rule.setContent {
-            Box(Modifier.fillMaxSize()) {
-                BasicText("Beneath", Modifier.fillMaxSize().clickable { taps += "Beneath" })
-                SettingsOverlayPage(visible = visible.value, onBack = { visible.value = false }) { BasicText("Over", Modifier.clickable { taps += "Over" }) }
+            NLauncherTheme(ThemeSettings(), surface = V2Surface.Page) {
+                Box(Modifier.fillMaxSize()) {
+                    BasicText("Beneath", Modifier.fillMaxSize().clickable { taps += "Beneath" })
+                    SettingsOverlayPage(visible = visible.value, onBack = { visible.value = false }) { BasicText("Over", Modifier.clickable { taps += "Over" }) }
+                }
             }
         }
         rule.waitForIdle()
@@ -470,9 +519,9 @@ class SettingsPageTransitionTest {
         rule.mainClock.autoAdvance = true
         visible.set(true)
         swipeBackTo(0.5f)
-        assertEquals(14f, topOf("Over").value, 0.5f)
+        assertTrue("held aside", leftOf("Over") > 0.5f)
         callOffTheSwipe()
-        assertEquals(0f, topOf("Over").value, 0.5f)
+        assertEquals(0f, leftOf("Over"), 0.5f)
 
         swipeBackTo(0.5f)
         pressBack()

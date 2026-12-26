@@ -330,6 +330,34 @@ class V2ScreenshotTest {
         ) { ProductionFolderOpenFixture() }
     }
 
+    /** The card on its way out of a large folder's tile: every icon between its slot and its place. */
+    @Test
+    fun largeFolderOpening() = largeFolder("folder-large-opening-prod") { openWorkFolderPartWay(this, ms = 120) }
+
+    @Test
+    fun smallFolderOpening() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "folder-opening-prod",
+            interact = { openWorkFolderPartWay(this, ms = 120) },
+        ) { ProductionFolderOpenFixture() }
+    }
+
+    @Test
+    fun largeFolderResize() = largeFolder("folder-large-resize-prod") { openFolderResize(this) }
+
+    private fun largeFolder(screen: String, interact: ComposeContentTestRule.() -> Unit) {
+        V2Screenshot.capture(rule = composeRule, screen = screen, interact = interact) { ProductionLargeFolderFixture() }
+    }
+
+    /** The page dots show only while the pages move. */
+    @Test
+    fun homeBetweenPages() {
+        V2Screenshot.capture(rule = composeRule, screen = "home-between-pages-prod", interact = { holdBetweenPages(this) }) {
+            ProductionHomeFixture()
+        }
+    }
+
     @Test
     @Config(qualifiers = "w1700dp-h937dp-mdpi")
     fun componentSheet() {

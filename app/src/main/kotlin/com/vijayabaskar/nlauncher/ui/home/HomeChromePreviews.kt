@@ -60,8 +60,8 @@ private fun ItemPopupPreview() = ChromePreviewFrame(ThemeMode.Dark) {
             HomePopupAction("Remove", V2Glyphs.CircleMinus) {},
         ),
         shortcuts = listOf(
-            HomePopupAction("New tab", V2Glyphs.Send) {},
-            HomePopupAction("Incognito tab", V2Glyphs.Send) {},
+            HomePopupAction("New tab", V2Glyphs.Shortcut) {},
+            HomePopupAction("Incognito tab", V2Glyphs.Shortcut) {},
         ),
         onDismiss = {},
         motion = PopMotion(initialOpen = true),

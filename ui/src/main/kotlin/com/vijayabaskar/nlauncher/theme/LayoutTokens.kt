@@ -106,8 +106,6 @@ private const val PARAGRAPH_TEXT_SP = 14f
 private const val PARAGRAPH_LINE_HEIGHT_SP = 19.6f
 private const val FONT_SAMPLE_TEXT_SP = 28f
 private const val FONT_SAMPLE_LINE_HEIGHT_SP = 36f
-private const val PREVIEW_FIGURE_TEXT_SP = 20f
-private const val PREVIEW_FIGURE_LINE_HEIGHT_SP = 24f
 private const val TABULAR_FIGURES = "tnum"
 
 /** The smallest height a tappable row or field may have, from Android's accessibility guidance. */
@@ -145,9 +143,9 @@ object HomeMetrics {
     val resizeHandle = 16.dp
     val resizeHandleStroke = 3.dp
 
-    /** The open folder card: 380 wide at most, 60% of the screen tall, corner 32. */
+    /** The open folder card: three apps across, 60% of the screen tall at most. */
     const val folderMaxHeightFraction = 0.6f
-    val folderCardWidth = 380.dp
+    val folderCardWidth = 320.dp
     val folderCardPadding = 20.dp
     val folderCardBottomPadding = 18.dp
     val folderTitleMinHeight = 42.dp
@@ -156,11 +154,9 @@ object HomeMetrics {
     val folderChipGap = 8.dp
     val folderBottomInset = 100.dp
 
-    /** Dock slot, home icon glyph and top/bottom bands around the pager. */
+    /** Dock slot and top/bottom bands around the pager. */
     val dockSlotWidth = 72.dp
     val dockSlotInset = 4.dp
-    val appGlyph = 24.dp
-    val folderMiniGlyph = 13.dp
     val topBand = 10.dp
     val bottomBand = 10.dp
 }
@@ -294,7 +290,6 @@ internal fun typographyFor(font: FontChoice, textScale: Float): LauncherTypograp
         displayTitle = dotTitle(DISPLAY_TITLE_TEXT_SP, DISPLAY_TITLE_LINE_HEIGHT_SP),
         paragraph = style(PARAGRAPH_TEXT_SP, FontWeight.Normal, PARAGRAPH_LINE_HEIGHT_SP),
         fontSample = style(FONT_SAMPLE_TEXT_SP, FontWeight.Normal, FONT_SAMPLE_LINE_HEIGHT_SP),
-        previewFigure = figure(PREVIEW_FIGURE_TEXT_SP, PREVIEW_FIGURE_LINE_HEIGHT_SP),
     )
 }
 

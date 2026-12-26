@@ -10,9 +10,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import kotlinx.coroutines.runBlocking
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
@@ -101,60 +105,115 @@ class V2PagePartsTest {
         }
     }
 
-    /** Scrolls, then waits for the bar's fade to finish. */
     private fun scrollTo(state: ScrollState, px: Int) {
         rule.runOnIdle { runBlocking { state.scrollTo(px) } }
         rule.waitForIdle()
     }
 
-    @Test
-    fun theBarTitleShowsOnlyOnceTheBigTitleHasScrolledUnderIt() {
-        lateinit var scrollState: ScrollState
-        lateinit var scroll: V2PageScroll
-        setContent {
-            scrollState = rememberScrollState()
-            scroll = rememberV2PageScroll(scrollState)
-            Column(Modifier.fillMaxSize()) {
-                V2PageBar("Tags", onBack = {}, scroll = scroll, modifier = Modifier.testTag("bar"))
-                Column(Modifier.weight(1f).verticalScroll(scrollState)) {
-                    V2PageBigTitle("Tags", scroll = scroll)
-                    Spacer(Modifier.height(2000.dp))
-                }
+    private lateinit var scroll: V2PageScroll
+
+    /** The page every settings page is: a bar over a title and [bodyHeight] of content. */
+    @Composable
+    private fun BarPage(state: ScrollState, bodyHeight: Dp = 2000.dp) {
+        scroll = rememberV2PageScroll(state)
+        Column(Modifier.fillMaxSize().nestedScroll(scroll.settle)) {
+            V2PageBar("Tags", onBack = {}, scroll = scroll, modifier = Modifier.testTag("bar"))
+            Column(Modifier.weight(1f).testTag("page").verticalScroll(state)) {
+                V2PageBigTitle("Tags", scroll = scroll)
+                Spacer(Modifier.height(bodyHeight))
             }
         }
+    }
+
+    /** The offset the header rests at once collapsed. */
+    private fun collapsedAt() = scroll.titleHeightPx + 12
+
+    /** Drags the page up by [px] with no fling: the finger stops before it lifts. */
+    private fun dragUp(px: Float) {
+        rule.onNodeWithTag("page").performTouchInput {
+            down(center)
+            moveBy(Offset(0f, -viewConfiguration.touchSlop))
+            moveBy(Offset(0f, -px))
+            repeat(10) { moveBy(Offset.Zero, delayMillis = 20) }
+            up()
+        }
         rule.waitForIdle()
-        assertEquals(0f, scroll.collapse, 0f)
+    }
+
+    @Test
+    fun theBarTitleShowsOnlyOnceTheBigTitleHasScrolledUnderIt() {
+        val state = ScrollState(0)
+        setContent { BarPage(state) }
+        rule.waitForIdle()
         assertEquals(0, barInk())
         // The big title stays the page's one heading; the bar's copy is drawn only.
         rule.onNodeWithText("Tags").assert(isHeading())
 
-        scrollTo(scrollState, 10)
-        assertTrue(scroll.collapse in 0.01f..0.99f)
+        scrollTo(state, scroll.titleHeightPx)
         assertEquals("the small title waits until the big one is gone", 0, barInk())
+        rule.onNodeWithContentDescription("Scroll to top").assertDoesNotExist()
 
-        scrollTo(scrollState, 400)
-        assertEquals(1f, scroll.collapse, 0f)
+        scrollTo(state, collapsedAt())
+        assertEquals(1f, scroll.barTitle, 0f)
         assertTrue(barInk() > 0)
 
-        scrollTo(scrollState, 0)
+        scrollTo(state, 0)
         assertEquals(0, barInk())
         rule.onNodeWithContentDescription("Scroll to top").assertDoesNotExist()
     }
 
     @Test
-    fun aTapOnTheBarTitleScrollsThePageBackToTheTop() {
-        lateinit var scrollState: ScrollState
-        setContent {
-            scrollState = rememberScrollState()
-            val scroll = rememberV2PageScroll(scrollState)
-            Column(Modifier.fillMaxSize()) {
-                V2PageBar("Tags", onBack = {}, scroll = scroll)
-                Column(Modifier.weight(1f).verticalScroll(scrollState)) {
-                    V2PageBigTitle("Tags", scroll = scroll)
-                    Spacer(Modifier.height(2000.dp))
-                }
+    fun theBarTitleFollowsTheScrollWithNoTimeOfItsOwn() {
+        val state = ScrollState(0)
+        setContent { BarPage(state) }
+        rule.waitForIdle()
+        rule.mainClock.autoAdvance = false
+        rule.runOnUiThread { runBlocking { state.scrollTo(scroll.titleHeightPx + 6) } }
+        assertEquals(0.5f, scroll.barTitle, 0f)
+    }
+
+    @Test
+    fun aPageLetGoPartWayThroughItsHeaderSettlesAtTheNearerEnd() {
+        val state = ScrollState(0)
+        setContent { BarPage(state) }
+        rule.waitForIdle()
+        dragUp(8f)
+        assertEquals(0, state.value)
+        dragUp(scroll.titleHeightPx.toFloat())
+        assertEquals(collapsedAt(), state.value)
+        dragUp(100f)
+        assertEquals("past the header it stays where it was left", collapsedAt() + 100, state.value)
+    }
+
+    @Test
+    fun aFlingNeverStopsPartWayThroughTheHeader() {
+        val state = ScrollState(0)
+        setContent { BarPage(state) }
+        rule.waitForIdle()
+        for (from in listOf(collapsedAt()) + (100..900 step 50)) {
+            scrollTo(state, from)
+            rule.onNodeWithTag("page").performTouchInput {
+                swipe(start = center, end = center + Offset(0f, 90f), durationMillis = 90)
             }
+            rule.waitForIdle()
+            assertTrue("from $from it stopped at ${state.value}", state.value == 0 || state.value >= collapsedAt())
         }
+    }
+
+    @Test
+    fun aPageTooShortToCollapseCanStillRestAtItsEnd() {
+        val state = ScrollState(0)
+        setContent { Box(Modifier.height(300.dp)) { BarPage(state, bodyHeight = 210.dp) } }
+        rule.waitForIdle()
+        assertTrue("it scrolls less than its header", state.maxValue in 1 until collapsedAt())
+        dragUp(200f)
+        assertEquals(state.maxValue, state.value)
+    }
+
+    @Test
+    fun aTapOnTheBarTitleScrollsThePageBackToTheTop() {
+        val scrollState = ScrollState(0)
+        setContent { BarPage(scrollState) }
         scrollTo(scrollState, 600)
         rule.onNodeWithContentDescription("Scroll to top").performClick()
         rule.waitForIdle()
