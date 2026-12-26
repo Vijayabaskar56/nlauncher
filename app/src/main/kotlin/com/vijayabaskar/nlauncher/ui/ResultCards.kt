@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -68,7 +69,6 @@ import com.vijayabaskar.nlauncher.ui.components.V2FillIndication
 import com.vijayabaskar.nlauncher.ui.components.V2FocusRing
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
-import com.vijayabaskar.nlauncher.ui.components.V2KeycapHint
 import com.vijayabaskar.nlauncher.ui.components.V2Message
 import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
 import com.vijayabaskar.nlauncher.ui.components.currentV2TextLayouts
@@ -512,46 +512,53 @@ private fun AppShortcutPair(
     val measurer = currentV2TextLayouts(OwnTextLayouts)
     val actionsLabel = stringResource(R.string.launcher_show_actions)
     val openLabel = stringResource(R.string.launcher_open)
+    val rowActions = LocalResultRowActions.current
+    val rowFavorites = LocalRowFavorites.current
+    val resources = LocalResources.current
     Row(Modifier.fillMaxWidth()) {
         for (shortcut in shortcuts) {
             key(shortcut.id) {
                 val isLit = shortcut.id == litId
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = V2Spacing.touchTarget)
-                        .clip(shape)
-                        .then(if (isLit) Modifier.background(colors.tile2, shape).border(V2Spacing.hairline, colors.glassLine, shape) else Modifier)
-                        .combinedClickable(
-                            interactionSource = null,
-                            indication = if (isLit) V2FillIndication(colors.tile3) else selectionIndication(),
-                            role = Role.Button,
-                            onClickLabel = openLabel,
-                            onLongClickLabel = actionsLabel,
-                            onLongClick = { onShowActions(shortcut) },
-                            onClick = { onLaunch(shortcut) },
-                        )
-                        .semantics {
-                            if (isLit) selected = true
-                            customActions = listOf(
-                                CustomAccessibilityAction(actionsLabel) {
-                                    onShowActions(shortcut)
-                                    true
-                                },
+                Box(Modifier.weight(1f)) {
+                    RowSwipe(result = shortcut, ground = colors.tile, shape = shape) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = V2Spacing.touchTarget)
+                                .clip(shape)
+                                .then(if (isLit) Modifier.background(colors.tile2, shape).border(V2Spacing.hairline, colors.glassLine, shape) else Modifier)
+                                .combinedClickable(
+                                    interactionSource = null,
+                                    indication = if (isLit) V2FillIndication(colors.tile3) else selectionIndication(),
+                                    role = Role.Button,
+                                    onClickLabel = openLabel,
+                                    onLongClickLabel = actionsLabel,
+                                    onLongClick = { onShowActions(shortcut) },
+                                    onClick = { onLaunch(shortcut) },
+                                )
+                                .semantics {
+                                    if (isLit) selected = true
+                                    customActions = listOf(
+                                        CustomAccessibilityAction(actionsLabel) {
+                                            onShowActions(shortcut)
+                                            true
+                                        },
+                                    ) + rowSwipeAccessibilityActions(shortcut, rowFavorites, rowActions, resources)
+                                }
+                                .padding(horizontal = V2Spacing.resultRowPaddingEnd),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(V2Spacing.searchGap),
+                        ) {
+                            AsyncIcon(
+                                key = Pair(shortcut.id, iconStyleKey),
+                                size = V2Spacing.leadingGlyph,
+                                load = { sizePx -> icons.load(shortcut, sizePx) },
+                                cached = { sizePx -> icons.cached(shortcut, sizePx) },
+                                lastShown = { icons.lastShown(shortcut) },
                             )
+                            RowText(shortcut.title, LauncherTheme.typography.option, colors.text, ellipsis = true, measurer, marks.of(shortcut.id))
                         }
-                        .padding(horizontal = V2Spacing.resultRowPaddingEnd),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(V2Spacing.searchGap),
-                ) {
-                    AsyncIcon(
-                        key = Pair(shortcut.id, iconStyleKey),
-                        size = V2Spacing.leadingGlyph,
-                        load = { sizePx -> icons.load(shortcut, sizePx) },
-                        cached = { sizePx -> icons.cached(shortcut, sizePx) },
-                        lastShown = { icons.lastShown(shortcut) },
-                    )
-                    RowText(shortcut.title, LauncherTheme.typography.option, colors.text, ellipsis = true, measurer, marks.of(shortcut.id))
+                    }
                 }
             }
         }
@@ -597,7 +604,7 @@ internal fun CardRowBody(
                 { AudioPlayButton(audio, preview, Modifier.offset(x = PlayButtonOverhang), onLitRow = topHit, name = result.title) }
             }
             end != null -> {
-                { RowEnd(end, topHit) }
+                { RowEnd(end) }
             }
             else -> null
         },
@@ -720,11 +727,8 @@ private fun DateLeafPlate(result: EventResult, lit: Boolean) {
     }
 }
 
-/** A size at a row's end, before the Enter hint on the lit row. */
+/** A size at a row's end. */
 @Composable
-private fun RowEnd(text: String, topHit: Boolean) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(V2Spacing.resultRowGap)) {
-        Text(text = text, style = LauncherTheme.typography.accessory, color = LauncherTheme.colors.text2, maxLines = 1, softWrap = false)
-        if (topHit) V2KeycapHint()
-    }
+private fun RowEnd(text: String) {
+    Text(text = text, style = LauncherTheme.typography.accessory, color = LauncherTheme.colors.text2, maxLines = 1, softWrap = false)
 }

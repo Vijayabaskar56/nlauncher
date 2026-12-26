@@ -66,14 +66,16 @@ class SettingsRowMenuTest {
         rule.setContent {
             NLauncherTheme(ThemeSettings(mode = ThemeMode.Light), surface = V2Surface.Page) {
                 CompositionLocalProvider(LocalHapticFeedback provides haptics) {
-                    SettingsMessageHost(messages = remember { SettingsMessages() }) {
-                        SettingsRowMenuHost(
-                            favourites = favourites,
-                            onFavouriteChange = { key, result, isFavourite ->
-                                saved += result
-                                if (isFavourite) favourites += key else favourites -= key
-                            },
-                        ) {
+                    val messages = remember { SettingsMessages() }
+                    SettingsRowMenuHost(
+                        messages = messages,
+                        favourites = favourites,
+                        onFavouriteChange = { key, result, isFavourite ->
+                            saved += result
+                            if (isFavourite) favourites += key else favourites -= key
+                        },
+                    ) {
+                        SettingsMessageHost(messages = messages) {
                             Column { SettingsCard(link = link) { Rows() } }
                         }
                     }

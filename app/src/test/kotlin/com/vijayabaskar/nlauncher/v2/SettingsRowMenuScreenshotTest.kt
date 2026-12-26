@@ -35,7 +35,7 @@ class SettingsRowMenuScreenshotTest(private val theme: ThemeMode) {
 
     private val suffix = theme.name.lowercase()
 
-    private fun hold(row: String, section: LauncherSettingsSection? = null) {
+    private fun holdInSettings(row: String, section: LauncherSettingsSection? = null) {
         val settings = LauncherSettings(theme = ThemeSettings(mode = theme))
         rule.setContent {
             NLauncherTheme(settings.theme, surface = V2Surface.Page) {
@@ -43,27 +43,41 @@ class SettingsRowMenuScreenshotTest(private val theme: ThemeMode) {
             }
         }
         rule.waitForIdle()
-        rule.onNodeWithText(row).performScrollTo().performTouchInput { longClick() }
+        rule.onNodeWithText(row).performScrollTo()
+        hold(row)
+    }
+
+    private fun hold(row: String) {
+        rule.onNodeWithText(row).performTouchInput { longClick() }
         rule.waitForIdle()
     }
 
     /** A page's row on Settings' first page, where search has the page: every item shows. */
     @Test
     fun menu() {
-        hold("Gestures")
+        holdInSettings("Gestures")
         V2Screenshot.captureScreen("settings-row-menu-$suffix")
     }
 
     /** A slider: its menu lines up with its name, and has no star, since search does not list it. */
     @Test
     fun menuOnASlider() {
-        hold("Corner radius", LauncherSettingsSection.Appearance)
+        holdInSettings("Corner radius", LauncherSettingsSection.Appearance)
         V2Screenshot.captureScreen("settings-row-menu-slider-$suffix")
+    }
+
+    /** The tag manager, a screen of its own over Search: its rows have no page to link to. */
+    @Test
+    fun menuOnATag() {
+        rule.setContent { TagManagerFixture(theme) }
+        rule.waitForIdle()
+        hold("Travel")
+        V2Screenshot.captureScreen("settings-row-menu-tag-$suffix")
     }
 
     @Test
     fun explanation() {
-        hold("Learn from my usage",LauncherSettingsSection.Search)
+        holdInSettings("Learn from my usage", LauncherSettingsSection.Search)
         rule.onNodeWithContentDescription("What is this?").performClick()
         rule.waitForIdle()
         V2Screenshot.captureScreen("settings-row-about-$suffix")

@@ -253,6 +253,11 @@ hotswan reload --device <emulator serial> --module :app   # after each edit; `ho
   picked from. The launcher's
   `plugins/` package finds, binds and searches the sibling apps; a sibling that fails costs only its own
   rows. No sibling app exists now; the launcher's own notes are searched first, straight from the store. Notes are private: never log, store, tag or remember a note's text or title.
+- A surface that Back closes follows the swipe through `V2BackCard` in `:ui`: `V2BackCardHandler` takes the
+  swipe, `v2BackCard` draws the surface as a card under the finger and `v2BackBeneath` the page behind it,
+  dimmed and blurred. The numbers are plain Kotlin in `V2BackRules.kt`; change them test-first. Overlays blur
+  what is behind them with `V2BackdropCover`, composed beside the layer that blurs, never inside it; a sheet
+  in its own window over Settings gets this from `SettingsSheet`.
 - `apps/` reads installed apps and their shortcuts from `LauncherApps`. `search/` ranks results
   and holds the usage history's rules. `usage/` stores that history. `settingsearch/` lists the
   settings pages search can open. `commands/` works out what a query asks for besides a search
@@ -270,7 +275,8 @@ hotswan reload --device <emulator serial> --module :app   # after each edit; `ho
   the catalogue's slugs, so a shipped slug never changes.
 - While typing, `typedCards()` in `ui/ResultCardRules.kt` lays the sections out as one card per kind,
   always in `CardKind`'s order from the field upward; `ui/ResultCards.kt` draws them. A row's swipes are
-  `rowSwipes()` in `ui/RowSwipeRules.kt` and its hold menu offers the same actions. The one line over the
+  `rowSwipes()` in `ui/RowSwipeRules.kt`, lit or not, and its hold menu offers the same actions. The lit row has a
+  plate and no icon: the field's button alone shows what Enter does. The one line over the
   field is `ui/FieldLineRules.kt`. The letter dial is `V2EdgeDial` in `:ui`. Change a rule test-first.
 - `MANAGE_EXTERNAL_STORAGE` finds documents and reads the wallpaper for "Glass widgets". Only a tap asks for it:
   on the row under the Files filter, or on the one under that switch in Settings.

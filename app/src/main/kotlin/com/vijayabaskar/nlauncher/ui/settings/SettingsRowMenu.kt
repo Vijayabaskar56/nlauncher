@@ -2,8 +2,12 @@ package com.vijayabaskar.nlauncher.ui.settings
 
 import android.content.ClipData
 import android.content.res.Resources
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -49,6 +53,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2OverflowMenuOverlay
 import com.vijayabaskar.nlauncher.ui.components.V2SheetLayout
 import com.vijayabaskar.nlauncher.ui.components.rememberV2SheetState
 import com.vijayabaskar.nlauncher.ui.components.v2Hold
+import com.vijayabaskar.nlauncher.ui.restingSystemBars
 import kotlinx.coroutines.launch
 
 /** The page or card a row without a search page of its own is on, by its slug, for the row's link. Null has none. */
@@ -108,15 +113,17 @@ internal class SettingsRowMenu(
 
 /**
  * Gives every settings row in [content] a menu on a hold: "What is this?", a link to its page, and
- * starring it as Search does. Put it inside a [SettingsMessageHost], which says what the menu did.
+ * starring it as Search does. [content] is the whole screen, in the [SettingsBackdropLayer] the menu blurs
+ * and is drawn over. What the menu did is said in [messages].
  */
 @Composable
 internal fun SettingsRowMenuHost(
+    messages: SettingsMessages,
+    modifier: Modifier = Modifier,
     favourites: List<String> = emptyList(),
     onFavouriteChange: (key: String, saved: SavedResult, isFavourite: Boolean) -> Unit = { _, _, _ -> },
     content: @Composable () -> Unit,
 ) {
-    val messages = LocalSettingsMessages.current
     val clipboard = LocalClipboard.current
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
@@ -142,13 +149,21 @@ internal fun SettingsRowMenuHost(
             },
         )
     }
-    CompositionLocalProvider(LocalSettingsRowMenu provides menu, content = content)
+    SettingsBackdropLayer(modifier = modifier, overlays = { RowMenuOverlays(menu) }) {
+        CompositionLocalProvider(LocalSettingsRowMenu provides menu, content = content)
+    }
+}
+
+/** [menu] beside the row it is about, clear of the system bars and the keyboard, and the explanation it opens. */
+@Composable
+private fun RowMenuOverlays(menu: SettingsRowMenu) {
     val row = menu.row
     V2OverflowMenuOverlay(
         open = menu.isOpen,
         anchor = menu.anchor,
         actions = row?.let(menu::actionsFor).orEmpty(),
         onDismiss = menu::close,
+        modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.union(restingSystemBars())),
         fromStart = true,
         title = row?.title,
     )

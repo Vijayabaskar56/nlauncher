@@ -1,8 +1,6 @@
 package com.vijayabaskar.nlauncher.ui.components
 
 import android.view.WindowManager
-import androidx.activity.compose.BackHandler
-import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -38,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -57,7 +56,6 @@ import com.vijayabaskar.nlauncher.theme.V2BackdropCover
 import com.vijayabaskar.nlauncher.theme.V2SheetTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.inSheet
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -115,16 +113,21 @@ class V2SheetState internal constructor(internal val growth: V2SheetGrowth?) {
     internal var visible by mutableStateOf(hiddenSheet())
         private set
     internal val pull = V2PullDismissState(growth)
+    internal var back by mutableStateOf(V2BackCard())
+        private set
     internal val exit = V2SurfaceExit()
 
     /** Current open fraction (0 hidden, 1 fully shown); for tests and layout offsets. */
     val visibleFraction: Float get() = visible.value
 
-    /** Current scrim opacity fraction: it follows the panel, and the finger pulling it. */
-    val scrimFraction: Float get() = visible.value * (1f - pull.fraction)
+    /** Current scrim opacity fraction: it follows the panel, and the finger pulling it or swiping Back. */
+    val scrimFraction: Float get() = visible.value * (1f - pull.fraction) * (1f - backShare)
 
     /** Current extra downward drag offset in pixels; for layout offsets and tests. */
-    val dragPx: Float get() = pull.offsetPx
+    val dragPx: Float get() = pull.offsetPx + backShare * pull.extentPx
+
+    /** How far a Back swipe has drawn the sheet down, as a share of its own height. */
+    private val backShare: Float get() = back.progress * BackSwipeFraction
 
     /** Whether the sheet is on its way out. A Back handler inside it gives way then, so Back reaches the page behind. */
     val isClosing: Boolean get() = exit.closing
@@ -147,6 +150,7 @@ class V2SheetState internal constructor(internal val growth: V2SheetGrowth?) {
     internal fun reset() {
         visible = hiddenSheet()
         pull.reset()
+        back = V2BackCard()
     }
 
     internal suspend fun animateIn(disabled: Boolean) {
@@ -217,8 +221,8 @@ private fun OwnWindowOutOfReach(leaving: Boolean) {
  * rounded top corners drawn edge to edge under the navigation bar, rising on a no-bounce spring.
  * Its contents are a [V2SheetLayout], in the colours of [V2SheetTheme].
  * A downward pull started anywhere on the panel follows the finger and closes on distance or a
- * fling; a scrolling list inside hands over once it is at its top. Back, which the panel follows down
- * as the finger swipes, and a scrim tap close it
+ * fling; a scrolling list inside hands over once it is at its top. Back, which draws the panel down
+ * and smaller as the finger swipes, and a scrim tap close it
  * too, and the surface behind blurs while it is open (see [V2BackdropCover]). [onDismiss] must hide
  * the sheet; it runs once the exit has finished, or at once for an answer ([V2SheetState.closeThen]).
  * While it leaves, Back and every touch go to the page behind.
@@ -273,15 +277,12 @@ fun V2BottomSheet(
 
     // Once it is leaving, Back and touches belong to the page behind it.
     val leaving = state.exit.closing
-    PredictiveBackHandler(enabled = !leaving) { swipe ->
-        try {
-            swipe.collect { event -> state.pull.follow(event.progress * BackSwipeFraction) }
-            state.requestClose()
-        } catch (cancelled: CancellationException) {
-            state.pull.settle(scope, currentDisabled)
-            throw cancelled
-        }
-    }
+    V2BackCardHandler(
+        card = state.back,
+        enabled = !leaving,
+        canReturn = { !state.exit.closing },
+        onBack = state::requestClose,
+    )
     OwnWindowOutOfReach(leaving)
     V2BackdropCover { state.scrimFraction }
 
@@ -317,7 +318,14 @@ fun V2BottomSheet(
                     .offset {
                         val heightPx = state.pull.extentPx
                         val hidden = (1f - state.visible.value).coerceIn(0f, 1f)
-                        IntOffset(0, (hidden * heightPx + state.pull.offsetPx).roundToInt())
+                        IntOffset(0, (hidden * heightPx + state.dragPx).roundToInt())
+                    }
+                    // From its foot, which stays on the bottom edge or below it.
+                    .graphicsLayer {
+                        val scale = v2BackScale(state.back.progress)
+                        scaleX = scale
+                        scaleY = scale
+                        transformOrigin = TransformOrigin(0.5f, 1f)
                     }
                     .clip(shape)
                     .background(ground)
@@ -367,13 +375,15 @@ fun V2SheetHandle(modifier: Modifier = Modifier) {
 @Stable
 class V2DialogState {
     private var progress by mutableStateOf(Animatable(0f))
+    internal var back by mutableStateOf(V2BackCard())
+        private set
     internal val exit = V2SurfaceExit()
 
     /** Current enter fraction (0 hidden, 1 shown), which is also the scrim's; for tests and draw lambdas. */
     val progressFraction: Float get() = progress.value
 
-    /** Current panel scale; read only in a graphics layer or tests. */
-    val scale: Float get() = V2Motion.startScale + (1f - V2Motion.startScale) * progress.value
+    /** Current panel scale, which a Back swipe takes down with it; read only in a graphics layer or tests. */
+    val scale: Float get() = (V2Motion.startScale + (1f - V2Motion.startScale) * progress.value) * v2BackScale(back.progress)
 
     /** Requests the dialog to play its exit and then call its dismiss callback. */
     fun requestClose() {
@@ -388,6 +398,7 @@ class V2DialogState {
     /** Back to hidden once the dialog is gone, however far it had come in: an answer plays no exit. */
     internal fun reset() {
         progress = Animatable(0f)
+        back = V2BackCard()
     }
 
     internal suspend fun animateIn(disabled: Boolean) {
@@ -406,7 +417,7 @@ fun rememberV2DialogState(): V2DialogState = remember { V2DialogState() }
  * The shared v2 dialog: a scrim, and an opaque panel in a sheet's colours that moves as [V2DialogState]
  * says and takes no touch while it leaves, like [V2BottomSheet]. The panel caps its height to the space on
  * screen and scrolls, so long messages and buttons stay reachable in landscape and at large font
- * scales. Back, a tap on the scrim and [V2DialogState.requestClose] dismiss it. [onDismiss] must hide
+ * scales. Back, which shrinks the panel as the finger swipes, a tap on the scrim and [V2DialogState.requestClose] dismiss it. [onDismiss] must hide
  * it; it runs once the exit has finished, or at once for an answer ([V2DialogState.closeThen]).
  */
 @Composable
@@ -446,7 +457,12 @@ fun V2Dialog(
 
     // Once it is leaving, Back and touches belong to the page behind it.
     val leaving = state.exit.closing
-    BackHandler(enabled = !leaving) { state.requestClose() }
+    V2BackCardHandler(
+        card = state.back,
+        enabled = !leaving,
+        canReturn = { !state.exit.closing },
+        onBack = state::requestClose,
+    )
     OwnWindowOutOfReach(leaving)
     V2BackdropCover { state.progressFraction }
 

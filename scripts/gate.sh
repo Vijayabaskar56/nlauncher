@@ -29,7 +29,9 @@ echo $$ > "$lock/pid"
 release() {
   # `--stop` stops every daemon of this Gradle version on the machine, so skip it while another
   # Gradle client (a build that bypassed the lock) is still running; that build keeps its daemon.
-  if pgrep -f 'org.gradle.wrapper.GradleWrapperMain' >/dev/null 2>&1; then
+  # The wrapper starts as `java -jar …/gradle-wrapper.jar` (older ones as GradleWrapperMain), and other
+  # projects on this machine share the Gradle version, so their builds count too.
+  if pgrep -f 'gradle-wrapper\.jar|org\.gradle\.wrapper\.GradleWrapperMain' >/dev/null 2>&1; then
     echo "gate: another Gradle build is running; leaving the daemons up" >&2
   else
     ./gradlew --stop >/dev/null 2>&1 || true

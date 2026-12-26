@@ -333,8 +333,16 @@ fun SettingsScreen(
         versionLabel = versionLabel,
     )
 
-    Scaffold(
+    SettingsRowMenuHost(
+        messages = messages,
         modifier = modifier.fillMaxSize(),
+        favourites = settings.favoriteResults,
+        onFavouriteChange = { key, saved, isFavourite ->
+            onSettingsChange { current -> current.withFavorite(key, isFavourite, saved) }
+        },
+    ) {
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
         containerColor = colors.bg,
         contentColor = colors.text,
         // Home may have hidden the status bar, which comes back as Settings opens.
@@ -344,13 +352,7 @@ fun SettingsScreen(
             .padding(innerPadding)
             .consumeWindowInsets(innerPadding)
             .imePadding()
-        SettingsMessageHost(messages = messages, modifier = pageModifier.fillMaxSize()) {
-        SettingsRowMenuHost(
-            favourites = settings.favoriteResults,
-            onFavouriteChange = { key, saved, isFavourite ->
-                onSettingsChange { current -> current.withFavorite(key, isFavourite, saved) }
-            },
-        ) {
+        SettingsMessageHost(messages = messages, modifier = Modifier.fillMaxSize(), messageModifier = pageModifier) {
         SettingsPageHost(
             page = pageTarget.page,
             state = pageTarget,
@@ -358,6 +360,7 @@ fun SettingsScreen(
             depthOf = { it.depth },
             back = beneath?.let { target -> SettingsPageBack(target.page, target, onBack = ::goUp) },
             modifier = Modifier.fillMaxSize(),
+            contentModifier = pageModifier,
         ) { target ->
         CompositionLocalProvider(LocalSettingsLink provides target.page.link) {
         when (target.page) {
@@ -543,6 +546,6 @@ fun SettingsScreen(
         }
         }
         }
-        }
+    }
     }
 }

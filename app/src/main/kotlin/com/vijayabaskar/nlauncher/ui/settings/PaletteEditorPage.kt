@@ -88,7 +88,7 @@ internal fun PaletteEditorPage(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .settingsFadingEdges(scrollState)
+            .settingsFadingEdges(scrollState, fadesTop = false)
             .verticalScroll(scrollState)
             .padding(horizontal = V2Spacing.pageMargin),
     ) {
@@ -250,7 +250,7 @@ internal fun ColorEditorPage(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .settingsFadingEdges(scrollState)
+            .settingsFadingEdges(scrollState, fadesTop = false)
             .verticalScroll(scrollState)
             .padding(horizontal = V2Spacing.pageMargin),
     ) {

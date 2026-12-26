@@ -160,35 +160,37 @@ fun TagManagerScreen(
     PageSystemBars()
     val messages = remember { SettingsMessages() }
 
+    val clearOfBars = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.union(restingSystemBars()))
+    SettingsRowMenuHost(messages = messages, modifier = modifier.fillMaxSize()) {
     SettingsMessageHost(
         messages = messages,
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
-            .background(LauncherTheme.colors.bg)
-            .windowInsetsPadding(WindowInsets.safeDrawing.union(restingSystemBars())),
+            .background(LauncherTheme.colors.bg),
+        messageModifier = clearOfBars,
     ) {
-        SettingsRowMenuHost {
-            SettingsPageHost(
-                page = shownPage.kind,
-                state = TagPageTarget(shownPage, content),
-                pages = TagPageKind.entries,
-                depthOf = { it.depth },
-                back = beneath?.let { page -> SettingsPageBack(page.kind, TagPageTarget(page, content), onBack = ::goUp) },
-                modifier = Modifier.fillMaxSize(),
-            ) { target ->
-                TagPageSlot(
-                    page = target.page,
-                    content = target.content,
-                    icons = icons,
-                    iconStyleKey = iconStyleKey,
-                    messages = messages,
-                    onEdit = onEdit,
-                    onPickQueryChange = onPickQueryChange,
-                    onOpen = ::open,
-                    onBack = ::goUp,
-                )
-            }
+        SettingsPageHost(
+            page = shownPage.kind,
+            state = TagPageTarget(shownPage, content),
+            pages = TagPageKind.entries,
+            depthOf = { it.depth },
+            back = beneath?.let { page -> SettingsPageBack(page.kind, TagPageTarget(page, content), onBack = ::goUp) },
+            modifier = Modifier.fillMaxSize(),
+            contentModifier = clearOfBars,
+        ) { target ->
+            TagPageSlot(
+                page = target.page,
+                content = target.content,
+                icons = icons,
+                iconStyleKey = iconStyleKey,
+                messages = messages,
+                onEdit = onEdit,
+                onPickQueryChange = onPickQueryChange,
+                onOpen = ::open,
+                onBack = ::goUp,
+            )
         }
+    }
     }
 }
 
