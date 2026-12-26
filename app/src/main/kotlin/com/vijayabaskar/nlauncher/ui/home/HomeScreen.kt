@@ -41,6 +41,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -54,6 +55,7 @@ import androidx.compose.ui.unit.IntOffset
 import com.vijayabaskar.nlauncher.apps.AppShortcut
 import com.vijayabaskar.nlauncher.ui.components.V2AskPill
 import com.vijayabaskar.nlauncher.ui.components.V2AskPillMode
+import com.vijayabaskar.nlauncher.ui.components.V2BackCardHandler
 import com.vijayabaskar.nlauncher.ui.components.V2EditBarAction
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
@@ -62,6 +64,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2OverflowAction
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowMenuOverlay
 import com.vijayabaskar.nlauncher.ui.components.V2Scrim
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
+import com.vijayabaskar.nlauncher.ui.components.rememberV2BackCard
 import com.vijayabaskar.nlauncher.ui.components.rememberV2LiftState
 import com.vijayabaskar.nlauncher.ui.components.V2HapticType
 import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
@@ -74,6 +77,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.util.lerp
+import com.vijayabaskar.nlauncher.ui.components.v2BackEase
+import com.vijayabaskar.nlauncher.ui.components.v2BackScale
 import com.vijayabaskar.nlauncher.ui.components.v2MessageWindowMs
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
@@ -1046,7 +1051,16 @@ fun HomeScreen(
         editing = false
         selectedKey = null
     }
-    BackHandler(enabled = backEnabled && openFolderId != null) { onOpenFolder(null) }
+    val folderBack = rememberV2BackCard()
+    V2BackCardHandler(
+        card = folderBack,
+        enabled = backEnabled && openFolderId != null,
+        canReturn = { currentOpenFolderId.value != null },
+    ) {
+        // Held as a card, it fades from where the finger left it.
+        if (folderBack.isActive) fadingFolderId = openFolderId
+        onOpenFolder(null)
+    }
     BackHandler(enabled = backEnabled && menuVisible) { menuVisible = false }
     BackHandler(enabled = backEnabled && resizing) { resizing = false }
     BackHandler(enabled = backEnabled && widgetMenuVisible && widgetMenuId != null) { widgetMenuVisible = false }
@@ -1452,6 +1466,11 @@ fun HomeScreen(
                     val hiddenForDrag = !isOpen && dragState.folderDragId != null
                     val fading = !isOpen && !hiddenForDrag
                     val presence = remember(renderedFolder.id) { Animatable(if (animationsDisabled) 1f else 0f) }
+                    LaunchedEffect(folderBack, renderedFolder.id, isOpen) {
+                        // Opened again before it had faded, it comes back to its place.
+                        if (isOpen) folderBack.settleBack()
+                    }
+                    DisposableEffect(folderBack) { onDispose { scope.launch { folderBack.reset() } } }
                     LaunchedEffect(presence, fading, animationsDisabled) {
                         // A fade that was interrupted or superseded no longer owns the card; clear it
                         // now so a later close cannot resurrect this folder as a ghost.
@@ -1472,7 +1491,15 @@ fun HomeScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .then(if (fading) Modifier.drawnOnly() else Modifier)
-                            .graphicsLayer { alpha = shownAlpha() },
+                            .graphicsLayer {
+                                alpha = shownAlpha()
+                                val scale = v2BackScale(folderBack.progress)
+                                scaleX = scale
+                                scaleY = scale
+                                translationY = HomeMetrics.folderBottomInset.toPx() * v2BackEase(folderBack.progress)
+                                // The card stands at the foot of this layer.
+                                transformOrigin = TransformOrigin(0.5f, 1f)
+                            },
                     ) {
                         FolderCard(
                             folder = renderedFolder,

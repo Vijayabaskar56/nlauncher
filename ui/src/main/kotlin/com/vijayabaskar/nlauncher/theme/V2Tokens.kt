@@ -18,6 +18,9 @@ enum class V2Surface {
 object V2Blur {
     const val glass = 28
     const val backdrop = 30
+
+    /** The page behind one that a Back swipe is taking away: soft, but still that page. */
+    const val beneath = 12
 }
 
 /**

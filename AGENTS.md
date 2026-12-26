@@ -253,6 +253,11 @@ hotswan reload --device <emulator serial> --module :app   # after each edit; `ho
   picked from. The launcher's
   `plugins/` package finds, binds and searches the sibling apps; a sibling that fails costs only its own
   rows. No sibling app exists now; the launcher's own notes are searched first, straight from the store. Notes are private: never log, store, tag or remember a note's text or title.
+- A surface that Back closes follows the swipe through `V2BackCard` in `:ui`: `V2BackCardHandler` takes the
+  swipe, `v2BackCard` draws the surface as a card under the finger and `v2BackBeneath` the page behind it,
+  dimmed and blurred. The numbers are plain Kotlin in `V2BackRules.kt`; change them test-first. Overlays blur
+  what is behind them with `V2BackdropCover`, composed beside the layer that blurs, never inside it; a sheet
+  in its own window over Settings gets this from `SettingsSheet`.
 - `apps/` reads installed apps and their shortcuts from `LauncherApps`. `search/` ranks results
   and holds the usage history's rules. `usage/` stores that history. `settingsearch/` lists the
   settings pages search can open. `commands/` works out what a query asks for besides a search

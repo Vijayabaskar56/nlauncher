@@ -12,7 +12,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -39,7 +41,11 @@ import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.system.hasLockScreenAccess
 import com.vijayabaskar.nlauncher.system.openLockScreenAccessSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.LocalV2Backdrop
+import com.vijayabaskar.nlauncher.theme.V2BackdropLayer
+import com.vijayabaskar.nlauncher.theme.V2BackdropState
 import com.vijayabaskar.nlauncher.theme.V2Spacing
+import com.vijayabaskar.nlauncher.theme.rememberV2BackdropState
 import com.vijayabaskar.nlauncher.ui.AsyncIcon
 import com.vijayabaskar.nlauncher.ui.SettingRow
 import com.vijayabaskar.nlauncher.ui.components.V2BottomSheet
@@ -212,6 +218,18 @@ private fun actionText(home: HomeSettings, gesture: HomeGesture, appChoices: Ges
     return stringResource(R.string.gesture_action_launch_named, name)
 }
 
+/** What a [SettingsSheet] blurs. Apart from [LocalV2Backdrop], since the page the sheet is composed in is inside that layer. */
+private val LocalSettingsBackdrop = compositionLocalOf<V2BackdropState?> { null }
+
+/** Settings' pages, which blur and dim together, edge to edge, while a [SettingsSheet] opened from one of them shows. */
+@Composable
+internal fun SettingsBackdropLayer(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val backdrop = rememberV2BackdropState()
+    V2BackdropLayer(state = backdrop, modifier = modifier) {
+        CompositionLocalProvider(LocalSettingsBackdrop provides backdrop, content = content)
+    }
+}
+
 /**
  * A bottom sheet in its own window, so it covers the whole Settings page rather than landing at
  * the end of its scrolling column. The window adds no dim, since the sheet draws its own scrim. A
@@ -242,7 +260,7 @@ internal fun SettingsSheet(onDismiss: () -> Unit, content: @Composable () -> Uni
         }
         // Before the content, whose own handler comes first while it is open.
         BackHandler { pageBack?.onBackPressed() }
-        content()
+        CompositionLocalProvider(LocalV2Backdrop provides LocalSettingsBackdrop.current, content = content)
     }
 }
 

@@ -3,6 +3,10 @@ package com.vijayabaskar.nlauncher
 import com.vijayabaskar.nlauncher.calendar.CalendarSource
 import com.vijayabaskar.nlauncher.localsearch.ContextPermissionChecker
 import com.vijayabaskar.nlauncher.ui.SheetAnswer
+import com.vijayabaskar.nlauncher.ui.components.V2BackCardHandler
+import com.vijayabaskar.nlauncher.ui.components.rememberV2BackCard
+import com.vijayabaskar.nlauncher.ui.components.v2BackBeneath
+import com.vijayabaskar.nlauncher.ui.components.v2BackCard
 import com.vijayabaskar.nlauncher.ui.isHiddenBy
 import com.vijayabaskar.nlauncher.ui.home.builtin.BuiltinWidgetEnvironment
 import com.vijayabaskar.nlauncher.ui.home.builtin.CalendarAgendaSource
@@ -264,6 +268,8 @@ class LauncherActivity : ComponentActivity() {
                     val settingsPresence = remember {
                         Animatable(if (viewModel.isSettingsOpen) 1f else 0f)
                     }
+                    val settingsBack = rememberV2BackCard()
+                    val tagManagerBack = rememberV2BackCard()
                     var settingsComposed by remember { mutableStateOf(viewModel.isSettingsOpen) }
                     var settingsAtRoot by remember { mutableStateOf(true) }
 
@@ -282,10 +288,18 @@ class LauncherActivity : ComponentActivity() {
                         settingsAtRoot = true
                         if (viewModel.isSettingsOpen) {
                             settingsComposed = true
+                            launch { settingsBack.settleBack() }
                             settingsPresence.animateTo(1f, if (disabled) snap() else V2Motion.settle())
                         } else {
-                            settingsPresence.animateTo(0f, if (disabled) snap() else V2Motion.fast())
+                            // Swiped away, Settings goes on to the side from where the finger let it go.
+                            if (settingsBack.isActive && !disabled) {
+                                settingsBack.leave()
+                                settingsPresence.snapTo(0f)
+                            } else {
+                                settingsPresence.animateTo(0f, if (disabled) snap() else V2Motion.fast())
+                            }
                             settingsComposed = false
+                            settingsBack.reset()
                         }
                     }
                     // Predictive back from Search drags the return: progress drives the same
@@ -315,24 +329,14 @@ class LauncherActivity : ComponentActivity() {
                     // Back at the Home root is a no-op rather than finishing the Home activity.
                     BackHandler(enabled = viewModel.surface == Surface.Home && !viewModel.isSettingsOpen) { }
 
-                    // Predictive back from the Settings root takes the whole Settings surface away
-                    // with the finger and cancels cleanly.
-                    PredictiveBackHandler(enabled = viewModel.isSettingsOpen && settingsAtRoot) { backProgress ->
-                        var completed = false
-                        try {
-                            backProgress.collect { event ->
-                                settingsPresence.snapTo((1f - event.progress).coerceIn(0f, 1f))
-                            }
-                            completed = true
-                        } finally {
-                            if (completed) {
-                                viewModel.closeSettings()
-                            } else if (viewModel.isSettingsOpen) {
-                                // Not when the Home button ended the gesture: Settings is on its way out then.
-                                scope.launch { settingsPresence.animateTo(1f, if (disabled) snap() else V2Motion.settle()) }
-                            }
-                        }
-                    }
+                    // A Back swipe from the Settings root holds the whole of Settings as a card over
+                    // Home or Search. Not returned when the Home button ended it: Settings is on its way out then.
+                    V2BackCardHandler(
+                        card = settingsBack,
+                        enabled = viewModel.isSettingsOpen && settingsAtRoot,
+                        canReturn = { viewModel.isSettingsOpen },
+                        onBack = viewModel::closeSettings,
+                    )
 
                     // Everything a pin request's sheet opens over: Home, Search or Settings. It blurs
                     // and dims while the sheet is up, as a surface does under Search's sheets.
@@ -347,6 +351,7 @@ class LauncherActivity : ComponentActivity() {
                                 // Under Settings, neither a screen reader nor a keyboard reaches it.
                                 modifier = Modifier
                                     .fillMaxSize()
+                                    .v2BackBeneath(settingsBack)
                                     .then(if (viewModel.isSettingsOpen) Modifier.clearAndSetSemantics {} else Modifier)
                                     .v2FocusCoveredBy(settingsFocus.takeIf { settingsComposed && viewModel.isSettingsOpen }),
                                 onPullDismiss = viewModel::closeSearch,
@@ -423,12 +428,14 @@ class LauncherActivity : ComponentActivity() {
                                         alpha = presence
                                         translationY = (1f - presence) * V2Motion.slide.toPx()
                                     }
+                                    .v2BackCard(settingsBack)
                                     .focusRequester(settingsFocus)
                                     .v2ModalFocus(open = viewModel.isSettingsOpen, onlyFromKeys = true),
                             ) {
                                 val iconPacks by viewModel.iconPacks.collectAsStateWithLifecycle()
                                 key(viewModel.settingsSession) {
                                     SettingsScreen(
+                                        modifier = Modifier.v2BackBeneath(tagManagerBack),
                                         settings = settings,
                                         iconPacks = iconPacks,
                                         initialSection = viewModel.settingsSection,
@@ -452,6 +459,7 @@ class LauncherActivity : ComponentActivity() {
                                 SettingsOverlayPage(
                                     visible = viewModel.isTagManagerOverSettings,
                                     onBack = viewModel::closeTagManagerOverSettings,
+                                    card = tagManagerBack,
                                 ) {
                                     TagManagerPanel(viewModel, settings, onBack = viewModel::closeTagManagerOverSettings)
                                 }
@@ -1090,36 +1098,17 @@ private fun Launcher(
     val allAppsOverflowActions = listOf(settingsAction, wallpaperAction, hiddenAppsAction, tagsAction)
 
     val scope = rememberCoroutineScope()
-    val disabled = rememberAnimationsDisabled()
-    val panelBack = remember { Animatable(0f) }
-    PredictiveBackHandler(
+    val panelBack = rememberV2BackCard()
+    V2BackCardHandler(
+        card = panelBack,
         enabled = viewModel.searchPanel != SearchPanel.Search && !viewModel.isSettingsOpen,
-    ) { backProgress ->
-        var completed = false
-        try {
-            backProgress.collect { event ->
-                panelBack.snapTo(event.progress.coerceIn(0f, 1f))
-            }
-            completed = true
-        } finally {
-            if (completed) viewModel.closeSearchPanel()
-            // In the same call as the panel closing, so Search is in place on its first frame.
-            scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                if (completed || disabled) panelBack.snapTo(0f)
-                else panelBack.animateTo(0f, V2Motion.settle())
-            }
-        }
+    ) {
+        viewModel.closeSearchPanel()
+        // In the same call as the panel closing, so Search is in place on its first frame.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { panelBack.reset() }
     }
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .graphicsLayer {
-                val back = panelBack.value.coerceIn(0f, 1f)
-                val scale = 1f - 0.04f * back
-                scaleX = scale
-                scaleY = scale
-                translationY = back * size.height * 0.12f
-            },
+        modifier = Modifier.fillMaxSize().v2BackCard(panelBack),
     ) {
         CompositionLocalProvider(LocalResultRowActions provides rowActions, LocalRowFavorites provides rowFavorites) {
         RecomposedAlone {

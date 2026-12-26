@@ -132,12 +132,6 @@ class V2PullDismissState internal constructor(private val growth: V2SheetGrowth?
         return if (deltaPx < 0f) moved + (growth?.drag(deltaPx - moved) ?: 0f) else moved
     }
 
-    /** Draws the surface down by [share] of its height, for a Back swipe. */
-    internal fun follow(share: Float) {
-        cancelSettle()
-        offset.floatValue = share * extentPx
-    }
-
     /** Whether letting go at [velocityPx] closes the surface: see [shouldDismissPull]. A flick down closes it at any height. */
     internal fun closesAt(velocityPx: Float, flingPx: Float, distancePx: Float): Boolean =
         (growth?.gaveWay == true && velocityPx > flingPx) ||
