@@ -452,12 +452,13 @@ class V2SheetExitTest {
     }
 
     @Test
-    fun theThreeDotMenuLeavesThePageBehindItSharp() {
+    fun theThreeDotMenuBlursThePageBehindItAndBringsItsOwnDim() {
         val backdrop = V2BackdropState()
+        val isOpen = mutableStateOf(true)
         setThemed(surface = V2Surface.Launcher) {
             CompositionLocalProvider(LocalV2Backdrop provides backdrop) {
                 V2OverflowMenuOverlay(
-                    open = true,
+                    open = isOpen.value,
                     anchor = Rect(336f, 837f, 384f, 885f),
                     actions = listOf(V2OverflowAction("Settings", V2Glyphs.Settings) {}),
                     onDismiss = {},
@@ -466,7 +467,13 @@ class V2SheetExitTest {
         }
         rule.mainClock.advanceTimeBy(1000)
         rule.onNodeWithContentDescription("Settings").assertExists()
-        assertEquals(0f, backdrop.fraction, 0f)
+        assertEquals(1f, backdrop.fraction, 0f)
+        assertEquals("the page adds no second dim", 0f, backdrop.dimFraction, 0f)
+
+        onUi { isOpen.value = false }
+        Snapshot.sendApplyNotifications()
+        rule.mainClock.advanceTimeBy(1000)
+        assertEquals("sharp again", 0f, backdrop.fraction, 0f)
     }
 
     @Test

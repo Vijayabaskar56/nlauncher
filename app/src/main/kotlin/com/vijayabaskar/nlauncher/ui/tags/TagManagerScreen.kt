@@ -69,6 +69,7 @@ import com.vijayabaskar.nlauncher.ui.settings.SettingsDivider
 import com.vijayabaskar.nlauncher.ui.settings.SettingsMessageHost
 import com.vijayabaskar.nlauncher.ui.settings.SettingsMessages
 import com.vijayabaskar.nlauncher.ui.settings.SettingsPageBack
+import com.vijayabaskar.nlauncher.ui.settings.SettingsBackdropLayer
 import com.vijayabaskar.nlauncher.ui.settings.SettingsPageHost
 import com.vijayabaskar.nlauncher.ui.settings.SettingsRowIcon
 import com.vijayabaskar.nlauncher.ui.settings.SettingsRowList
@@ -157,12 +158,14 @@ fun TagManagerScreen(
     PageSystemBars()
     val messages = remember { SettingsMessages() }
 
+    val clearOfBars = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.union(restingSystemBars()))
+    SettingsBackdropLayer(modifier.fillMaxSize()) {
     SettingsMessageHost(
         messages = messages,
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
-            .background(LauncherTheme.colors.bg)
-            .windowInsetsPadding(WindowInsets.safeDrawing.union(restingSystemBars())),
+            .background(LauncherTheme.colors.bg),
+        messageModifier = clearOfBars,
     ) {
         SettingsPageHost(
             page = shownPage.kind,
@@ -171,6 +174,7 @@ fun TagManagerScreen(
             depthOf = { it.depth },
             back = beneath?.let { page -> SettingsPageBack(page.kind, TagPageTarget(page, content), onBack = ::goUp) },
             modifier = Modifier.fillMaxSize(),
+            contentModifier = clearOfBars,
         ) { target ->
             TagPageSlot(
                 page = target.page,
@@ -184,6 +188,7 @@ fun TagManagerScreen(
                 onBack = ::goUp,
             )
         }
+    }
     }
 }
 

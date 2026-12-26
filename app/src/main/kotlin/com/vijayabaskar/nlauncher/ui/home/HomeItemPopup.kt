@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2BackdropCover
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.menuColors
@@ -152,6 +153,8 @@ internal fun HomeItemPopup(
         }
         val measured = popupSize != IntSize.Zero
         if (spotlight != null && itemBounds != null) {
+            // A widget stays lit where it is, on the page, so the page cannot blur around it.
+            if (spotlight is ItemSpotlight.Face) V2BackdropCover(dims = false) { pop.fraction }
             SpotlightDim(spotlight, itemBounds, fraction = { pop.fraction })
         }
         // Home, and the Undo a removal just offered, answer again while the popup leaves.

@@ -50,34 +50,39 @@ fun Modifier.glass(shape: Shape, solid: Boolean = false): Modifier {
 }
 
 /**
- * The overlays open over one surface: sheets, dialogs and folders add how present they are (0
+ * The overlays open over one surface: sheets, dialogs, menus and folders add how present they are (0
  * closed, 1 fully open) while composed, and the surface blurs itself by the largest of them.
  * Read [fraction] only in a draw lambda, so an overlay animating in never recomposes the surface.
  */
 @Stable
 class V2BackdropState {
-    private val covers = mutableStateListOf<() -> Float>()
+    private class Cover(val dims: Boolean, val presence: () -> Float)
+
+    private val covers = mutableStateListOf<Cover>()
 
     /** How strongly the surface is covered, 0 to 1: the most present overlay wins. */
-    val fraction: Float
-        get() {
-            var strongest = 0f
-            for (cover in covers) strongest = maxOf(strongest, cover().coerceIn(0f, 1f))
-            return strongest
-        }
+    val fraction: Float get() = strongest { true }
+
+    /** [fraction] of the overlays that leave the dimming to the surface. */
+    internal val dimFraction: Float get() = strongest { cover -> cover.dims }
+
+    private inline fun strongest(counts: (Cover) -> Boolean): Float {
+        var strongest = 0f
+        for (cover in covers) if (counts(cover)) strongest = maxOf(strongest, cover.presence().coerceIn(0f, 1f))
+        return strongest
+    }
 
     /**
      * Whether an overlay is showing over the surface at all. Read it outside composition (in a
      * gesture's enabled check); an overlay that has finished closing no longer counts.
      */
-    val isCovered: Boolean get() = covers.any { cover -> cover() > 0f }
+    val isCovered: Boolean get() = covers.any { cover -> cover.presence() > 0f }
 
-    internal fun add(cover: () -> Float) {
+    /** Adds an overlay and returns what takes it away again. */
+    internal fun add(dims: Boolean, presence: () -> Float): () -> Unit {
+        val cover = Cover(dims, presence)
         covers.add(cover)
-    }
-
-    internal fun remove(cover: () -> Float) {
-        covers.remove(cover)
+        return { covers.remove(cover) }
     }
 }
 
@@ -90,15 +95,17 @@ val LocalV2Backdrop = compositionLocalOf<V2BackdropState?> { null }
 @Composable
 fun rememberV2BackdropState(): V2BackdropState = remember { V2BackdropState() }
 
-/** Covers the nearest [LocalV2Backdrop] by [presence] while this is composed. */
+/**
+ * Covers the nearest [LocalV2Backdrop] by [presence] while this is composed. With [dims] false it is
+ * only blurred, for an overlay with a dim of its own.
+ */
 @Composable
-fun V2BackdropCover(presence: () -> Float) {
+fun V2BackdropCover(dims: Boolean = true, presence: () -> Float) {
     val backdrop = LocalV2Backdrop.current ?: return
     val currentPresence by rememberUpdatedState(presence)
-    DisposableEffect(backdrop) {
-        val cover = { currentPresence() }
-        backdrop.add(cover)
-        onDispose { backdrop.remove(cover) }
+    DisposableEffect(backdrop, dims) {
+        val remove = backdrop.add(dims) { currentPresence() }
+        onDispose { remove() }
     }
 }
 
@@ -117,7 +124,7 @@ fun V2BackdropLayer(
         modifier = modifier
             .drawWithContent {
                 drawContent()
-                val fraction = state?.fraction ?: 0f
+                val fraction = state?.dimFraction ?: 0f
                 if (fraction > 0f) drawRect(dim, alpha = dim.alpha * BackdropDimShare * fraction.coerceAtMost(1f))
             }
             .backdropBlur { state?.fraction ?: 0f },
@@ -128,14 +135,14 @@ fun V2BackdropLayer(
 }
 
 /**
- * Blurs this whole layer by [fraction] of [V2Blur.backdrop] with a RenderEffect, once for the
+ * Blurs this whole layer by [fraction] of [radiusDp] with a RenderEffect, once for the
  * layer rather than per child. Android 12 and later only; earlier versions keep the scrim the
  * overlay draws, which is the fallback. [fraction] is read in the draw phase.
  */
-fun Modifier.backdropBlur(fraction: () -> Float): Modifier {
+fun Modifier.backdropBlur(radiusDp: Int = V2Blur.backdrop, fraction: () -> Float): Modifier {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return this
     return graphicsLayer {
-        val radius = V2Blur.backdrop.dp.toPx() * fraction().coerceIn(0f, 1f)
+        val radius = radiusDp.dp.toPx() * fraction().coerceIn(0f, 1f)
         renderEffect = if (radius > MinBlurRadiusPx) BlurEffect(radius, radius, TileMode.Clamp) else null
     }
 }

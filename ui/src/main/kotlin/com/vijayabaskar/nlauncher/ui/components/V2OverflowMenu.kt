@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.rememberTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -35,7 +37,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -60,6 +65,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import com.vijayabaskar.nlauncher.uikit.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2BackdropCover
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import kotlin.math.roundToInt
@@ -74,8 +80,9 @@ data class V2OverflowAction(
 
 /**
  * The overflow (three-dot) menu: one compact solid card of rows anchored to the button that
- * opened it, above it when there is room and below it otherwise. The page behind stays as it is,
- * neither dimmed nor blurred. [anchor] is the button's bounds in window coordinates.
+ * opened it, above it when there is room and below it otherwise. The page behind dims, and blurs
+ * where a [com.vijayabaskar.nlauncher.theme.LocalV2Backdrop] is provided (Android 12 and later; before
+ * it the dim is stronger). [anchor] is the button's bounds in window coordinates.
  *
  * It fades in from [V2Motion.startScale] with the button's corner as the origin. A tap outside,
  * Back, or a pull down closes it. Picking an item starts the destination while the menu closes.
@@ -96,6 +103,7 @@ fun V2OverflowMenuOverlay(
     val density = LocalDensity.current
     val disabled = rememberAnimationsDisabled()
     val currentOnDismiss by rememberUpdatedState(onDismiss)
+    val transition = rememberTransition(visibility, label = "overflow menu")
     val enterSpec: FiniteAnimationSpec<Float> = if (disabled) snap() else V2Motion.enter()
     val exitSpec: FiniteAnimationSpec<Float> = if (disabled) snap() else V2Motion.fast()
     val menuTitle = stringResource(R.string.launcher_more_options)
@@ -109,6 +117,13 @@ fun V2OverflowMenuOverlay(
     LaunchedEffect(menuHeightPx) { pull.extentPx = menuHeightPx.toFloat() }
 
     BackHandler(enabled = open, onBack = onDismiss)
+    val shown = transition.animateFloat(
+        transitionSpec = { if (targetState) enterSpec else exitSpec },
+        label = "overflow menu backdrop",
+    ) { isShown -> if (isShown) 1f else 0f }
+    val backdropFraction = { shown.value * (1f - pull.fraction) }
+    V2BackdropCover(dims = false, presence = backdropFraction)
+    val dim = menuBackdropDimColor()
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -124,6 +139,18 @@ fun V2OverflowMenuOverlay(
                 },
             ),
     ) {
+        // Past this layer's edges, over the system bars around it.
+        Box(
+            Modifier.fillMaxSize().drawBehind {
+                val past = size.maxDimension
+                drawRect(
+                    color = dim,
+                    topLeft = Offset(-past, -past),
+                    size = Size(size.width + past * 2f, size.height + past * 2f),
+                    alpha = backdropFraction(),
+                )
+            },
+        )
         // Clear: it only catches the tap outside, and the page below answers again as soon as it closes.
         if (open) V2Scrim(onDismiss = onDismiss, color = Color.Transparent)
         val localAnchor = PixelRect(
@@ -145,8 +172,8 @@ fun V2OverflowMenuOverlay(
         val opensAbove = place(menuWidth = 0).y + menuHeightPx <= localAnchor.top
         // Grow from the button's corner: the trailing edge, and the menu edge nearest the button.
         val transformOrigin = TransformOrigin(1f, if (opensAbove) 1f else 0f)
-        AnimatedVisibility(
-            visibleState = visibility,
+        transition.AnimatedVisibility(
+            visible = { isShown -> isShown },
             // The card is as wide as its longest label, so it is placed once it is measured.
             modifier = Modifier.layout { measurable, constraints ->
                 val card = measurable.measure(constraints)

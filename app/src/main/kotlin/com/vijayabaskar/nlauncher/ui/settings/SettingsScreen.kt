@@ -311,8 +311,9 @@ fun SettingsScreen(
         versionLabel = versionLabel,
     )
 
+    SettingsBackdropLayer(modifier.fillMaxSize()) {
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         containerColor = colors.bg,
         contentColor = colors.text,
         // Home may have hidden the status bar, which comes back as Settings opens.
@@ -322,7 +323,7 @@ fun SettingsScreen(
             .padding(innerPadding)
             .consumeWindowInsets(innerPadding)
             .imePadding()
-        SettingsMessageHost(messages = messages, modifier = pageModifier.fillMaxSize()) {
+        SettingsMessageHost(messages = messages, modifier = Modifier.fillMaxSize(), messageModifier = pageModifier) {
         SettingsPageHost(
             page = pageTarget.page,
             state = pageTarget,
@@ -330,6 +331,7 @@ fun SettingsScreen(
             depthOf = { it.depth },
             back = beneath?.let { target -> SettingsPageBack(target.page, target, onBack = ::goUp) },
             modifier = Modifier.fillMaxSize(),
+            contentModifier = pageModifier,
         ) { target ->
         when (target.page) {
             SettingsPage.Main -> SettingsMainPage(
@@ -513,5 +515,6 @@ fun SettingsScreen(
         }
         }
         }
+    }
     }
 }
