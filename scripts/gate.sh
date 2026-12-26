@@ -26,6 +26,9 @@ until mkdir "$lock" 2>/dev/null; do
   if [ "$waited" -ge 3600 ]; then echo "gate: waited an hour for the lock; giving up" >&2; exit 1; fi
 done
 echo $$ > "$lock/pid"
+# Our own daemon registry: other projects share this Gradle version, and their `gradlew --stop`
+# stops every daemon in the default registry, killing a build of ours midway.
+registry=(-Dorg.gradle.daemon.registry.base="$HOME/.gradle/nlauncher-daemons")
 release() {
   # `--stop` stops every daemon of this Gradle version on the machine, so skip it while another
   # Gradle client (a build that bypassed the lock) is still running; that build keeps its daemon.
@@ -34,7 +37,7 @@ release() {
   if pgrep -f 'gradle-wrapper\.jar|org\.gradle\.wrapper\.GradleWrapperMain' >/dev/null 2>&1; then
     echo "gate: another Gradle build is running; leaving the daemons up" >&2
   else
-    ./gradlew --stop >/dev/null 2>&1 || true
+    ./gradlew --stop "${registry[@]}" >/dev/null 2>&1 || true
   fi
   rm -f /tmp/nlauncher-gradle.lock/pid
   rmdir /tmp/nlauncher-gradle.lock 2>/dev/null || true
@@ -45,4 +48,4 @@ trap release EXIT
 has_task=0
 for arg in "$@"; do case "$arg" in :*) has_task=1 ;; esac; done
 if [ "$has_task" -eq 0 ]; then set -- "$@" :sdk:testDebugUnitTest :ui:testDebugUnitTest :app:testDebugUnitTest :notes:testReleaseUnitTest :app:assembleDebug :ui:catalog:assembleDebug; fi
-./gradlew "$@" --max-workers=2 -Dorg.gradle.jvmargs=-Xmx2560m
+./gradlew "$@" "${registry[@]}" --max-workers=2 -Dorg.gradle.jvmargs=-Xmx2560m
