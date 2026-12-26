@@ -265,7 +265,8 @@ hotswan reload --device <emulator serial> --module :app   # after each edit; `ho
   as picks.
 - While typing, `typedCards()` in `ui/ResultCardRules.kt` lays the sections out as one card per kind,
   always in `CardKind`'s order from the field upward; `ui/ResultCards.kt` draws them. A row's swipes are
-  `rowSwipes()` in `ui/RowSwipeRules.kt` and its hold menu offers the same actions. The one line over the
+  `rowSwipes()` in `ui/RowSwipeRules.kt`, lit or not, and its hold menu offers the same actions. The lit row has a
+  plate and no icon: the field's button alone shows what Enter does. The one line over the
   field is `ui/FieldLineRules.kt`. The letter dial is `V2EdgeDial` in `:ui`. Change a rule test-first.
 - `MANAGE_EXTERNAL_STORAGE` finds documents and reads the wallpaper for "Glass widgets". Only a tap asks for it:
   on the row under the Files filter, or on the one under that switch in Settings.
