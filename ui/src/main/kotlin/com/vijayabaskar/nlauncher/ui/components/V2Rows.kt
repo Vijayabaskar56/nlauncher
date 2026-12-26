@@ -845,7 +845,7 @@ private fun RowsDarkPreview() {
                 title = "Chrome",
                 kind = "Open",
                 topHit = true,
-                glyph = V2Glyphs.Chrome,
+                glyph = V2Glyphs.Globe,
                 modifier = Modifier.fillMaxWidth(),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

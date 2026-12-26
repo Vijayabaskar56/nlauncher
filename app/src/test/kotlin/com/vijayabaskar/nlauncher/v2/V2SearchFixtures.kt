@@ -150,7 +150,7 @@ fun SearchResultsFixture() {
                 glyph = V2Glyphs.Contact,
             )
             FixtureRow("Chess", kind = "App", glyph = V2Glyphs.Chess)
-            FixtureRow("Chrome", glyph = V2Glyphs.Chrome, topHit = true)
+            FixtureRow("Chrome", glyph = V2Glyphs.Globe, topHit = true)
         }
     }
 }
@@ -341,7 +341,7 @@ fun SearchTagsFixture() {
             V2GridApp("Podcasts", V2Glyphs.Podcasts),
             V2GridApp("Gallery", V2Glyphs.Gallery),
             V2GridApp("Drive", V2Glyphs.Cloud),
-            V2GridApp("Keep", V2Glyphs.Lightbulb),
+            V2GridApp("Keep", V2Glyphs.Bulb),
             V2GridApp("Store", V2Glyphs.Store),
         )
         SearchSurfaceV2(
@@ -420,7 +420,7 @@ fun AllAppsFixture() {
             FixtureRow("Calculator", glyph = V2Glyphs.Calculator)
             FixtureRow("Calendar", glyph = V2Glyphs.Calendar)
             FixtureRow("Camera", glyph = V2Glyphs.Camera)
-            FixtureRow("Chrome", glyph = V2Glyphs.Chrome)
+            FixtureRow("Chrome", glyph = V2Glyphs.Globe)
             FixtureRow("Clock", glyph = V2Glyphs.Clock)
             FixtureRow("Contacts", glyph = V2Glyphs.Contact)
             V2LetterHeader("D")

@@ -22,6 +22,9 @@ import com.vijayabaskar.nlauncher.notes.text.Mark
 import com.vijayabaskar.nlauncher.notes.text.NoteDoc
 import com.vijayabaskar.nlauncher.notes.text.Style
 import com.vijayabaskar.nlauncher.notes.text.pieces
+import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
+import com.vijayabaskar.nlauncher.ui.components.V2_GLYPH_STROKE
+import com.vijayabaskar.nlauncher.ui.components.toAndroidPath
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -430,11 +433,10 @@ private class PictureSpan(private val image: LineKind.Image, private val look: N
         canvas.translate(left, box.centerY() - icon / 2)
         canvas.scale(icon / 24, icon / 24)
         brush.style = Paint.Style.STROKE
-        brush.strokeWidth = 1.5f
+        brush.strokeWidth = V2_GLYPH_STROKE
+        brush.strokeCap = Paint.Cap.ROUND
         brush.strokeJoin = Paint.Join.ROUND
-        canvas.drawRect(4f, 5f, 20f, 19f, brush)
-        canvas.drawCircle(9f, 10f, 1f, brush)
-        canvas.drawPath(Path().apply { moveTo(5.5f, 16f); lineTo(9.5f, 12f); lineTo(13f, 15f); lineTo(16f, 11.5f); lineTo(19f, 16f) }, brush)
+        canvas.drawPath(V2Glyphs.Gallery.toAndroidPath(), brush)
     }
 
     private companion object {
