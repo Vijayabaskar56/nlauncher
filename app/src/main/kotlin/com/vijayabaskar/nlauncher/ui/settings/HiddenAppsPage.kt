@@ -171,7 +171,7 @@ internal fun <T> HiddenAppsList(
     // part of the card, since a lazy list cannot wrap its rows in one clipped column.
     // The note fades in when the last app is unhidden, not when the page opens on an empty list: the page itself is moving then.
     val openedEmpty = remember { items.isEmpty() }
-    LazyColumn(state = listState, modifier = modifier.fillMaxWidth().settingsFadingEdges(listState)) {
+    LazyColumn(state = listState, modifier = modifier.fillMaxWidth().settingsFadingEdges(listState, fadesTop = false)) {
         if (bigTitle != null) {
             item(key = "title", contentType = "title") {
                 Box(modifier = Modifier.padding(horizontal = V2Spacing.pageMargin)) { bigTitle() }
