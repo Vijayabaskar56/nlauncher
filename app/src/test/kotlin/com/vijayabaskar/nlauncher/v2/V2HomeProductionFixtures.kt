@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.drawable.BitmapDrawable
 import android.os.UserHandle
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,10 +35,13 @@ import androidx.compose.ui.test.performTouchInput
 import com.vijayabaskar.nlauncher.apps.AppShortcut
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
+import com.vijayabaskar.nlauncher.icons.IconPainter
+import com.vijayabaskar.nlauncher.icons.IconStyle
 import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.HomeTile
+import com.vijayabaskar.nlauncher.settings.IconSettings
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
@@ -88,24 +92,45 @@ internal val ProdApps: Map<String, InstalledApp> = AllLabels.associateWith { lab
 
 private fun app(label: String): InstalledApp = ProdApps.values.first { it.label == label }
 
-/** Glyph icons in [glyph], the plate's ink, as themed icons draw on a real device. */
-private fun prodIcons(glyph: Int) = HomeIcons(
-    cached = { app, _ -> prodIcon(app.label, glyph) },
+/** Themed icons as a real device draws them, through the launcher's own painter. */
+private fun prodIcons(style: IconStyle) = HomeIcons(
+    cached = { app, sizePx -> prodIcon(app.label, style, sizePx) },
     lastShown = { null },
     load = { _, _ -> null },
 )
 
-private val iconCache = HashMap<Pair<String, Int>, ImageBitmap>()
+/** The themed icon style the launcher derives from the theme it draws in. */
+@Composable
+internal fun fixtureIconStyle(): IconStyle = IconStyle(
+    settings = IconSettings(themedIcons = true),
+    themedBackgroundArgb = LauncherTheme.colors.tile.toArgb(),
+    themedForegroundArgb = LauncherTheme.colors.text.toArgb(),
+)
 
-/** Simple monochrome glyph app icons, since the test has no installed APK bitmaps. */
-internal fun prodIcon(label: String, glyph: Int): ImageBitmap = iconCache.getOrPut(label to glyph) {
-    val size = 96
+private val iconCache = HashMap<Triple<String, IconStyle, Int>, ImageBitmap>()
+
+/** An app's themed icon, painted from a glyph like an icon pack's, since the test has no installed apps. */
+internal fun prodIcon(label: String, style: IconStyle, sizePx: Int): ImageBitmap = iconCache.getOrPut(Triple(label, style, sizePx)) {
+    val glyph = BitmapDrawable(null, prodGlyph(label))
+    IconPainter.render(IconPainter.glyphArt(glyph, style), sizePx, style.settings.shape).asImageBitmap()
+}
+
+/** Packs draw some marks small in their box and some to its edges, so the fixtures do too. */
+private val GlyphReach = mapOf("Camera" to 1.5f, "Maps" to 1.1f, "Calendar" to 0.8f, "Notes" to 1.5f, "Chrome" to 1.9f, "Files" to 1f, "Messages" to 1.5f)
+
+/** Marks drawn filled, which read heavier than the outlines beside them. */
+private val SolidGlyphs = setOf("Camera", "Messages", "Mail")
+
+private fun prodGlyph(label: String): Bitmap {
+    val size = 288
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
+    val reach = GlyphReach[label] ?: 1.3f
+    canvas.scale(reach, reach, size / 2f, size / 2f)
     val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = glyph
-        style = Paint.Style.STROKE
-        strokeWidth = 7f
+        color = 0xFF000000.toInt()
+        style = if (label in SolidGlyphs) Paint.Style.FILL_AND_STROKE else Paint.Style.STROKE
+        strokeWidth = 21f
         strokeCap = Paint.Cap.ROUND
         strokeJoin = Paint.Join.ROUND
     }
@@ -164,7 +189,7 @@ internal fun prodIcon(label: String, glyph: Int): ImageBitmap = iconCache.getOrP
             }
             "Messages" -> {
                 canvas.drawPath(Path().apply {
-                    addRoundRect(s * 0.18f, s * 0.24f, s * 0.82f, s * 0.68f, 12f, 12f, Path.Direction.CW)
+                    addRoundRect(s * 0.18f, s * 0.24f, s * 0.82f, s * 0.68f, 36f, 36f, Path.Direction.CW)
                 }, paint)
                 line(0.34f, 0.68f, 0.28f, 0.8f); line(0.28f, 0.8f, 0.48f, 0.68f)
             }
@@ -179,7 +204,7 @@ internal fun prodIcon(label: String, glyph: Int): ImageBitmap = iconCache.getOrP
         }
     }
     draw(fill)
-    bitmap.asImageBitmap()
+    return bitmap
 }
 
 private fun appTile(label: String, page: Int = 0, x: Int = 0, y: Int = 0) = HomeTile(
@@ -293,14 +318,14 @@ internal fun ProductionHome(
     }
     val pinnedClock = if (clockFace == ClockFace.DotAnalog) AnalogClock else WidestClock
     ProductionLauncherFrame(pinnedClock) {
-        val glyph = LauncherTheme.colors.text.toArgb()
-        val icons = remember(glyph) { prodIcons(glyph) }
+        val style = fixtureIconStyle()
+        val icons = remember(style) { prodIcons(style) }
         HomeScreen(
             home = home,
             apps = ProdApps,
             hiddenApps = emptySet(),
             icons = icons,
-            iconStyleKey = "production-$glyph",
+            iconStyleKey = style,
             badgeCount = badgeCount,
             initialPage = 0,
             resets = 0,

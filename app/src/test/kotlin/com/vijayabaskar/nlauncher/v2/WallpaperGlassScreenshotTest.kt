@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.vijayabaskar.nlauncher.icons.IconStyle
 import com.vijayabaskar.nlauncher.notifications.MediaControls
 import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
@@ -57,9 +58,9 @@ class WallpaperGlassScreenshotTest(private val theme: ThemeMode, private val lig
         lightWallpaper = lightWallpaper,
     ) {
         val glass = remember { wallpaperGlassFrom(requireNotNull(fixtureWallpaper(lightWallpaper))).copy(dim = FixtureDim) }
-        val glyph = if (theme == ThemeMode.Light) 0xFF1B1B1B.toInt() else 0xFFF1F1F1.toInt()
-        val environment = remember { favourites(glyph) }
         NLauncherHomeTheme(ThemeSettings(mode = theme), fixtureTone(lightWallpaper, mixed = null)) {
+            val style = fixtureIconStyle()
+            val environment = remember(style) { favourites(style) }
             CompositionLocalProvider(
                 LocalWallpaperGlass provides glass,
                 LocalBuiltinWidgets provides environment,
@@ -90,10 +91,10 @@ class WallpaperGlassScreenshotTest(private val theme: ThemeMode, private val lig
         Box(modifier.height(height)) { BuiltinWidgetPreview(kind, cells) }
     }
 
-    private fun favourites(glyph: Int): BuiltinWidgetEnvironment {
+    private fun favourites(style: IconStyle): BuiltinWidgetEnvironment {
         val apps = ProdApps.values.sortedBy { app -> app.label }.take(5).map { app -> AppResult(app) }
-        val icons = RowIcons(cached = { result, _ -> prodIcon(result.title, glyph) }, lastShown = { null }, load = { _, _ -> null })
-        return BuiltinWidgetEnvironment(FavoritesSource(rows = { apps }, icons = icons, iconStyleKey = glyph, onLaunch = {}), calendar = null)
+        val icons = RowIcons(cached = { result, sizePx -> prodIcon(result.title, style, sizePx) }, lastShown = { null }, load = { _, _ -> null })
+        return BuiltinWidgetEnvironment(FavoritesSource(rows = { apps }, icons = icons, iconStyleKey = style, onLaunch = {}), calendar = null)
     }
 
     companion object {

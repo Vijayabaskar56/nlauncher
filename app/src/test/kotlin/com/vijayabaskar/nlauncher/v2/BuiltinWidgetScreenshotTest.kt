@@ -22,9 +22,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.calendar.AgendaDay
 import com.vijayabaskar.nlauncher.calendar.CalendarEvent
+import com.vijayabaskar.nlauncher.icons.IconStyle
 import com.vijayabaskar.nlauncher.notifications.MediaControls
 import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
 import com.vijayabaskar.nlauncher.settings.HomeLayout
+import com.vijayabaskar.nlauncher.settings.IconSettings
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
@@ -190,24 +192,24 @@ class BuiltinWidgetScreenshotTest(private val theme: ThemeMode, private val ligh
 
     @Test
     fun favorites() = shot("favorites", heightDp = SheetHeight) {
-        val glyph = plateInk(theme)
-        val icons = remember(glyph) { fixtureRowIcons(glyph) }
+        val style = plateIconStyle(theme)
+        val icons = remember(style) { fixtureRowIcons(style) }
         WidgetSheet {
             Labelled("2 × 1 · 4 × 1") {
                 Row(horizontalArrangement = Arrangement.spacedBy(Grid4.gap)) {
-                    Cells(Grid4, 2, 1) { FavoritesWidgetContent(Favorites, icons, glyph, {}) }
-                    Cells(Grid4, 2, 1) { FavoritesWidgetContent(emptyList(), icons, glyph, {}) }
+                    Cells(Grid4, 2, 1) { FavoritesWidgetContent(Favorites, icons, style, {}) }
+                    Cells(Grid4, 2, 1) { FavoritesWidgetContent(emptyList(), icons, style, {}) }
                 }
             }
-            Cells(Grid4, 4, 1) { FavoritesWidgetContent(Favorites, icons, glyph, {}) }
+            Cells(Grid4, 4, 1) { FavoritesWidgetContent(Favorites, icons, style, {}) }
             Labelled("4 × 2") {
-                Cells(Grid4, 4, 2) { FavoritesWidgetContent(Favorites, icons, glyph, {}) }
+                Cells(Grid4, 4, 2) { FavoritesWidgetContent(Favorites, icons, style, {}) }
             }
-            Cells(Grid4, 4, 1) { FavoritesWidgetContent(emptyList(), icons, glyph, {}) }
+            Cells(Grid4, 4, 1) { FavoritesWidgetContent(emptyList(), icons, style, {}) }
             Labelled("6 × 7 grid, 2 × 1 · 4 × 2") {
                 Row(horizontalArrangement = Arrangement.spacedBy(Dense.gap)) {
-                    Cells(Dense, 2, 1) { FavoritesWidgetContent(Favorites, icons, glyph, {}) }
-                    Cells(Dense, 4, 2) { FavoritesWidgetContent(Favorites, icons, glyph, {}) }
+                    Cells(Dense, 2, 1) { FavoritesWidgetContent(Favorites, icons, style, {}) }
+                    Cells(Dense, 4, 2) { FavoritesWidgetContent(Favorites, icons, style, {}) }
                 }
             }
         }
@@ -216,8 +218,8 @@ class BuiltinWidgetScreenshotTest(private val theme: ThemeMode, private val ligh
     @Test
     @Config(qualifiers = PhoneQualifiers)
     fun home() = shot("home") {
-        val glyph = plateInk(theme)
-        val environment = remember(glyph) { fixtureEnvironment(glyph) }
+        val style = plateIconStyle(theme)
+        val environment = remember(style) { fixtureEnvironment(style) }
         CompositionLocalProvider(LocalBuiltinWidgets provides environment) {
             ProductionHome(widgets = HomeBuiltins)
         }
@@ -226,8 +228,8 @@ class BuiltinWidgetScreenshotTest(private val theme: ThemeMode, private val ligh
     @Test
     @Config(qualifiers = PhoneQualifiers)
     fun homeDense() = shot("home-dense") {
-        val glyph = plateInk(theme)
-        val environment = remember(glyph) { fixtureEnvironment(glyph) }
+        val style = plateIconStyle(theme)
+        val environment = remember(style) { fixtureEnvironment(style) }
         CompositionLocalProvider(LocalBuiltinWidgets provides environment) {
             ProductionHome(widgets = HomeBuiltins, layout = HomeLayout(columns = 6, rows = 7))
         }
@@ -244,8 +246,8 @@ class BuiltinWidgetScreenshotTest(private val theme: ThemeMode, private val ligh
             onNodeWithText("Resize").performClick()
         },
     ) {
-        val glyph = plateInk(theme)
-        val environment = remember(glyph) { fixtureEnvironment(glyph) }
+        val style = plateIconStyle(theme)
+        val environment = remember(style) { fixtureEnvironment(style) }
         CompositionLocalProvider(LocalBuiltinWidgets provides environment) {
             ProductionHome(widgets = listOf(HomeBuiltins[1].copy(x = 0, spanX = 4, spanY = 2)))
         }
@@ -254,8 +256,8 @@ class BuiltinWidgetScreenshotTest(private val theme: ThemeMode, private val ligh
     @Test
     @Config(qualifiers = PhoneQualifiers)
     fun picker() = shot("picker") {
-        val glyph = plateInk(theme)
-        val environment = remember(glyph) { fixtureEnvironment(glyph) }
+        val style = plateIconStyle(theme)
+        val environment = remember(style) { fixtureEnvironment(style) }
         CompositionLocalProvider(LocalBuiltinWidgets provides environment, LocalPinnedNow provides FixtureNow) {
             ProductionHome()
             NLauncherTheme(ThemeSettings(mode = theme), surface = V2Surface.Page) {
@@ -275,8 +277,8 @@ class BuiltinWidgetScreenshotTest(private val theme: ThemeMode, private val ligh
                 .performScrollToNode(hasContentDescription("Weather", substring = true))
         },
     ) {
-        val glyph = plateInk(theme)
-        val environment = remember(glyph) { fixtureEnvironment(glyph) }
+        val style = plateIconStyle(theme)
+        val environment = remember(style) { fixtureEnvironment(style) }
         CompositionLocalProvider(LocalBuiltinWidgets provides environment, LocalPinnedNow provides FixtureNow) {
             ProductionHome()
             NLauncherTheme(ThemeSettings(mode = theme), surface = V2Surface.Page) {
@@ -304,7 +306,11 @@ private const val PhoneQualifiers = "w412dp-h915dp-mdpi"
 private const val SheetHeight = 1240
 
 /** The text ink on a widget plate in [theme], for the fixture's glyph icons. */
-private fun plateInk(theme: ThemeMode): Int = if (theme == ThemeMode.Light) 0xFF1B1B1B.toInt() else 0xFFF1F1F1.toInt()
+private fun plateIconStyle(theme: ThemeMode): IconStyle = IconStyle(
+    settings = IconSettings(themedIcons = true),
+    themedBackgroundArgb = if (theme == ThemeMode.Light) 0xFFFCFCFC.toInt() else 0xFF1B1B1B.toInt(),
+    themedForegroundArgb = if (theme == ThemeMode.Light) 0xFF1B1B1B.toInt() else 0xFFF1F1F1.toInt(),
+)
 
 /** One grid's cell size in dp: the usual 4 x 5 and the densest 6 x 7 on a 412 dp phone. */
 private data class GridCells(val width: Float, val height: Float, val gap: androidx.compose.ui.unit.Dp)
@@ -398,14 +404,14 @@ private fun artwork(): ImageBitmap {
 
 private val Favorites: List<LauncherResult> = ProdApps.values.sortedBy { app -> app.label }.take(10).map { app -> AppResult(app) }
 
-private fun fixtureRowIcons(glyph: Int) = RowIcons(
-    cached = { result, _ -> prodIcon(result.title, glyph) },
+private fun fixtureRowIcons(style: IconStyle) = RowIcons(
+    cached = { result, sizePx -> prodIcon(result.title, style, sizePx) },
     lastShown = { null },
     load = { _, _ -> null },
 )
 
-private fun fixtureEnvironment(glyph: Int) = BuiltinWidgetEnvironment(
-    favorites = FavoritesSource(rows = { Favorites }, icons = fixtureRowIcons(glyph), iconStyleKey = glyph, onLaunch = {}),
+private fun fixtureEnvironment(style: IconStyle) = BuiltinWidgetEnvironment(
+    favorites = FavoritesSource(rows = { Favorites }, icons = fixtureRowIcons(style), iconStyleKey = style, onLaunch = {}),
     calendar = null,
 )
 
