@@ -177,7 +177,7 @@ internal val LauncherResult.isAnswer: Boolean
     }
 
 /** The app an action acts on: the row's app, or the app a shortcut belongs to. */
-private fun LauncherResult.ownerApp(): InstalledApp? = when (this) {
+internal fun LauncherResult.ownerApp(): InstalledApp? = when (this) {
     is AppResult -> app
     is ShortcutResult -> app
     is SettingResult, is CommandResult, is ProviderResult, is AccessResult -> null

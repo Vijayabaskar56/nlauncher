@@ -19,14 +19,14 @@ data class RowSwipes(val right: ResultAction?, val left: ResultAction?) {
 
 /**
  * The swipes [result] answers to, or null when it answers to none. Right uses the thing, left
- * sends it: a contact is called or texted, a file shown in its folder or shared, an app starred or
- * looked up in the system's settings.
+ * sends it: a contact is called or texted, a file shown in its folder or shared, an app or a
+ * shortcut starred or its app looked up in the system's settings. A setting is only starred. Being
+ * what Enter opens changes nothing here.
  */
 fun rowSwipes(result: LauncherResult, isFavorite: Boolean = false): RowSwipes? = when (result) {
-    is AppResult -> RowSwipes(
-        right = if (isFavorite) ResultAction.RemoveFromFavourites else ResultAction.AddToFavourites,
-        left = ResultAction.AppInfo,
-    )
+    is AppResult -> RowSwipes(right = starAction(isFavorite), left = ResultAction.AppInfo)
+    is ShortcutResult -> RowSwipes(right = starAction(isFavorite), left = ResultAction.AppInfo.takeIf { result.app != null })
+    is SettingResult -> RowSwipes(right = starAction(isFavorite), left = null)
     is ContactResult -> when {
         result.contact.phones.isNotEmpty() -> RowSwipes(right = ResultAction.Call, left = ResultAction.Message)
         result.contact.emails.isNotEmpty() -> RowSwipes(right = ResultAction.Email, left = null)
@@ -39,8 +39,12 @@ fun rowSwipes(result: LauncherResult, isFavorite: Boolean = false): RowSwipes? =
     )
     is ArticleResult, is WebsiteResult -> LinkSwipes
     is CommandResult -> if (result.command is OpenLink) LinkSwipes else null
-    is ShortcutResult, is SettingResult, is NoteResult, is QuickActionResult, is AccessResult -> null
+    // A note can only be opened: starring it would store its private title.
+    is NoteResult, is QuickActionResult, is AccessResult -> null
 }
+
+private fun starAction(isFavorite: Boolean): ResultAction =
+    if (isFavorite) ResultAction.RemoveFromFavourites else ResultAction.AddToFavourites
 
 private val LinkSwipes = RowSwipes(right = ResultAction.CopyLink, left = ResultAction.Share)
 
