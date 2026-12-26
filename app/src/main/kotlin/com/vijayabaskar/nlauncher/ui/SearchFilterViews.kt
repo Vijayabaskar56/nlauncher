@@ -452,11 +452,11 @@ private const val TileTextLayouts = 12
 @Composable
 private fun TileFace(result: LauncherResult, icons: RowIcons, iconStyleKey: Any?, badgeCount: Int, showLabel: Boolean) {
     val colors = LauncherTheme.colors
-    val fillsCircle = result is AppResult || result is ShortcutResult
+    val fillsCircle = bringsOwnPlate(result)
     V2AppCircle(
         label = result.title,
         showLabel = showLabel,
-        surface = V2AppCircleSurface.Glass,
+        surface = if (fillsCircle) V2AppCircleSurface.None else V2AppCircleSurface.Glass,
         size = TileCircle,
         iconSize = if (fillsCircle) TileCircle else V2Spacing.leadingGlyph,
         compactLabel = true,
@@ -469,7 +469,7 @@ private fun TileFace(result: LauncherResult, icons: RowIcons, iconStyleKey: Any?
     ) { _ ->
         if (fillsCircle) {
             AsyncIcon(
-                key = Pair(result.id, iconStyleKey),
+                key = Triple(result.id, iconStyleKey, icons),
                 size = TileCircle,
                 load = { sizePx -> icons.load(result, sizePx) },
                 cached = { sizePx -> icons.cached(result, sizePx) },

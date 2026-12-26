@@ -169,12 +169,18 @@ private class FolderCardBounds {
     var value: Rect? = null
 }
 
-/** Where Home tiles get their icons: cached memory lookups, the last shown icon, and a load. */
+/**
+ * Where Home tiles get their icons: cached memory lookups, the last shown icon, and a load.
+ * [onCard] is the same for icons in a folder, whose plates are a shade apart from its card.
+ */
 class HomeIcons(
     val cached: (InstalledApp, sizePx: Int) -> ImageBitmap?,
     val lastShown: (InstalledApp) -> ImageBitmap?,
     val load: suspend (InstalledApp, sizePx: Int) -> ImageBitmap?,
-)
+    onCard: HomeIcons? = null,
+) {
+    val onCard: HomeIcons = onCard ?: this
+}
 
 /**
  * The Home surface: a fixed grid on a pager over [HomeSettings.pageCount] pages, page 0's header

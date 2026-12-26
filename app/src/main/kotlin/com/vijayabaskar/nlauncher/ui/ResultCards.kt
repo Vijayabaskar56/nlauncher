@@ -481,7 +481,7 @@ private fun AppTiles(
                 Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
                     SearchGridTile(
                         result = result,
-                        icons = icons,
+                        icons = if (result.id == litId) icons else icons.onCard,
                         iconStyleKey = iconStyleKey,
                         badgeCount = badgeCount(result),
                         onLaunch = onLaunch,
@@ -654,12 +654,13 @@ private fun cardSubtitle(result: LauncherResult, words: CardRowWords, isAudio: B
     else -> result.subtitle
 }
 
-/** Whether [result]'s picture or leaf takes the round plate's place. */
+/** Whether [result]'s icon, picture or leaf takes the round plate's place. */
 private fun drawsOwnShape(result: LauncherResult): Boolean = when (result) {
     is EventResult -> true
     is ContactResult -> result.hasImage
     is FileResult -> result.hasImage
-    is AppResult, is ShortcutResult, is SettingResult, is CommandResult, is AccessResult,
+    is AppResult, is ShortcutResult -> true
+    is SettingResult, is CommandResult, is AccessResult,
     is ArticleResult, is WebsiteResult, is NoteResult, is QuickActionResult -> false
 }
 
@@ -671,7 +672,8 @@ private fun CardRowLeading(result: LauncherResult, topHit: Boolean, icons: RowIc
             ResultPicture(result, V2Spacing.leadingPlate, CircleShape, icons, iconStyleKey, lit = topHit)
         result is FileResult && result.hasImage ->
             ResultPicture(result, RowPicture, LauncherTheme.shapes.row, icons, iconStyleKey, lit = topHit, modifier = Modifier.requiredSize(RowPicture))
-        else -> ProductionRowIcon(result = result, icons = icons, iconStyleKey = iconStyleKey, badgeCount = 0)
+        // The lit row is already a shade up, so its icon stands on it as on the page.
+        else -> ProductionRowIcon(result = result, icons = if (topHit) icons else icons.onCard, iconStyleKey = iconStyleKey, badgeCount = 0)
     }
 }
 
