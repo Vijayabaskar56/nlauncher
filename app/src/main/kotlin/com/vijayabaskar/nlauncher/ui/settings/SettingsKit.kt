@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
@@ -51,7 +52,7 @@ internal fun SettingsPageHeader(title: String, onBack: (() -> Unit)?, modifier: 
 /**
  * A scrolling settings page: the header, then [content] on the page ground. Content fades out at
  * whichever edge has more to scroll to, instead of being cut flat. With [onBack], the arrow stays
- * pinned and the big title scrolls under it, handing over to a small title in the bar.
+ * pinned and the big title scrolls under its bar, which then shows a small title and a hairline.
  */
 @Composable
 internal fun SettingsScrollPage(
@@ -67,7 +68,7 @@ internal fun SettingsScrollPage(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .settingsFadingEdges(scrollState)
+                    .settingsFadingEdges(scrollState, fadesTop = false)
                     .verticalScroll(scrollState)
                     .padding(horizontal = V2Spacing.pageMargin),
             ) {
@@ -95,7 +96,8 @@ internal fun SettingsScrollPage(
 /**
  * A page with a pinned [V2PageBar] over [content], which scrolls with [state] and puts the big title
  * it is given first in what it scrolls; the palette editor scrolls its own content this way. The
- * arrow and the big title sit where [SettingsPageHeader] puts them.
+ * arrow and the big title sit where [SettingsPageHeader] puts them. What scrolls ends flat at the bar:
+ * give its [settingsFadingEdges] no top fade.
  */
 @Composable
 internal fun SettingsDetailPage(
@@ -110,24 +112,26 @@ internal fun SettingsDetailPage(
         modifier = modifier
             .fillMaxSize()
             .background(LauncherTheme.colors.bg)
+            .nestedScroll(scroll.settle)
             .padding(top = V2Spacing.pageTopPadding),
     ) {
-        V2PageBar(title = title, onBack = onBack, scroll = scroll, modifier = Modifier.padding(horizontal = V2Spacing.pageMargin))
+        V2PageBar(title = title, onBack = onBack, scroll = scroll)
         content { V2PageBigTitle(title = title, scroll = scroll) }
     }
 }
 
 /**
  * Fades content to transparent at an edge that has more to scroll to. The fade grows with the first
- * [edge] of scrolling, so it never snaps on. Put it before the scroll modifier.
+ * [edge] of scrolling, so it never snaps on. Without [fadesTop] the top edge cuts flat, for a page
+ * under a [V2PageBar]. Put it before the scroll modifier.
  */
-internal fun Modifier.settingsFadingEdges(state: ScrollableState, edge: Dp = FadeEdge): Modifier =
+internal fun Modifier.settingsFadingEdges(state: ScrollableState, edge: Dp = FadeEdge, fadesTop: Boolean = true): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithContent {
             drawContent()
             val edgePx = edge.toPx().coerceAtMost(size.height / 2)
             if (edgePx <= 0f) return@drawWithContent
-            val topFade = (state.hiddenAbovePx() / edgePx).coerceIn(0f, 1f)
+            val topFade = if (fadesTop) (state.hiddenAbovePx() / edgePx).coerceIn(0f, 1f) else 0f
             val bottomFade = (state.hiddenBelowPx() / edgePx).coerceIn(0f, 1f)
             if (topFade > 0f) {
                 drawRect(
