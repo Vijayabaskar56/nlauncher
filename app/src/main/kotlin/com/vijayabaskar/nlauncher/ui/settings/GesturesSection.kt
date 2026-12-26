@@ -46,7 +46,6 @@ import com.vijayabaskar.nlauncher.ui.components.V2BottomSheet
 import com.vijayabaskar.nlauncher.ui.components.V2ChoiceRow
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupPart
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.V2SheetLayout
 import com.vijayabaskar.nlauncher.ui.components.rememberV2SheetState
@@ -140,8 +139,9 @@ internal fun GesturesSection(
     Column(modifier = Modifier.fillMaxWidth()) {
         if (needsAccess) {
             SettingsSection(title = stringResource(R.string.gesture_group_access), showTitle = showTitle, isFirst = true) {
-                V2SettingsRow(
+                SettingsRow(
                     title = stringResource(R.string.settings_lock_screen_access),
+                    about = RowAbout.GestureAccess,
                     subtitle = stringResource(R.string.settings_lock_screen_access_missing),
                     trailing = V2SettingsTrailing.None,
                     leading = { SettingsRowIcon(SettingRow.LockScreenAccess) },
@@ -163,6 +163,7 @@ internal fun GesturesSection(
                     if (index > 0) SettingsDivider()
                     NavigationRow(
                         label = stringResource(gestureLabel(gesture)),
+                        about = RowAbout.of(gesture),
                         description = stringResource(
                             R.string.gesture_row_summary,
                             actionText(home, gesture, appChoices),

@@ -46,7 +46,6 @@ import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.V2TextField
 import com.vijayabaskar.nlauncher.ui.quickActionGlyph
@@ -118,6 +117,7 @@ internal fun QuickActionsPage(
     SettingsCard {
         SwitchRow(
             label = stringResource(R.string.settings_quick_actions_show),
+            about = RowAbout.QuickActionsShown,
             description = stringResource(R.string.settings_quick_actions_show_description),
             checked = enabled,
             onCheckedChange = onEnabledChange,
@@ -131,15 +131,16 @@ internal fun QuickActionsPage(
         key = { entry -> entry.kind },
         onMove = { entry, move -> onActionMove(entry.kind, move.by) },
     ) { entry ->
-        V2SettingsRow(
+        SettingsRow(
             title = stringResource(quickActionLabel(entry.kind)),
+            about = RowAbout.of(entry.kind),
             subtitle = stringResource(quickActionWhen(entry.kind)),
             trailing = V2SettingsTrailing.Switch,
             checked = entry.enabled,
             onCheckedChange = { on -> onActionEnabledChange(entry.kind, on) },
             leading = { V2Icon(quickActionGlyph(entry.kind), V2Spacing.pageGlyph, LauncherTheme.colors.text) },
             waiting = !enabled,
-            modifier = rowModifier,
+            moves = moves,
             action = { Handle() },
         )
     }
@@ -150,15 +151,22 @@ internal fun QuickActionsPage(
         items = engines,
         key = { engine -> engine.id },
         onMove = { engine, move -> onEngineMove(engine.id, move.by) },
-        footer = { AddRow(label = stringResource(R.string.settings_web_engine_add), onClick = { editing = NEW_ENGINE }) },
+        footer = {
+            AddRow(
+                label = stringResource(R.string.settings_web_engine_add),
+                about = RowAbout.AddWebEngine,
+                onClick = { editing = NEW_ENGINE },
+            )
+        },
     ) { engine ->
-        V2SettingsRow(
+        SettingsRow(
             title = engine.name,
+            about = RowAbout.WebEngine,
             subtitle = engineDetail(engine),
             trailing = V2SettingsTrailing.None,
             onClick = { editing = engine.id },
             leading = { V2Icon(V2Glyphs.Globe, V2Spacing.pageGlyph, LauncherTheme.colors.text) },
-            modifier = rowModifier,
+            moves = moves,
             action = { Handle() },
         )
     }
@@ -202,9 +210,10 @@ internal fun QuickActionsPage(
 
 /** The row under a list that adds to it. */
 @Composable
-internal fun AddRow(label: String, onClick: () -> Unit) {
+internal fun AddRow(label: String, about: RowAbout, onClick: () -> Unit) {
     NavigationRow(
         label = label,
+        about = about,
         onClick = onClick,
         showChevron = false,
         leading = { V2Icon(V2Glyphs.Plus, V2Spacing.pageGlyph, LauncherTheme.colors.text) },

@@ -35,7 +35,6 @@ import com.vijayabaskar.nlauncher.ui.components.V2AskPillMode
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowAction
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowMenuOverlay
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import kotlin.math.roundToInt
 
@@ -109,15 +108,17 @@ internal fun SettingsMainPage(
         ) {
             SettingsPageHeader(title = stringResource(R.string.settings_title), onBack = null)
             SettingsCard {
-                V2SettingsRow(
+                SettingsRow(
                     title = stringResource(R.string.settings_section_appearance),
+                    about = RowAbout.Appearance,
                     subtitle = stringResource(R.string.settings_subtitle_appearance),
                     leading = { SettingsRowIcon(SettingRow.Appearance) },
                     onClick = onOpenAppearance,
                 )
                 SettingsDivider()
-                V2SettingsRow(
+                SettingsRow(
                     title = stringResource(R.string.settings_title_home_screen),
+                    about = RowAbout.HomeScreen,
                     subtitle = stringResource(R.string.settings_subtitle_home_screen),
                     leading = { SettingsRowIcon(SettingRow.HomeScreen) },
                     onClick = onOpenHomeScreen,
@@ -125,22 +126,25 @@ internal fun SettingsMainPage(
             }
             SettingsCardGap()
             SettingsCard {
-                V2SettingsRow(
+                SettingsRow(
                     title = stringResource(R.string.settings_section_search),
+                    about = RowAbout.Search,
                     subtitle = stringResource(R.string.settings_subtitle_search),
                     leading = { SettingsRowIcon(SettingRow.Search) },
                     onClick = onOpenSearch,
                 )
                 SettingsDivider()
-                V2SettingsRow(
+                SettingsRow(
                     title = stringResource(R.string.settings_section_gestures),
+                    about = RowAbout.Gestures,
                     subtitle = stringResource(R.string.settings_subtitle_gestures),
                     leading = { SettingsRowIcon(SettingRow.Gestures) },
                     onClick = onOpenGestures,
                 )
                 SettingsDivider()
-                V2SettingsRow(
+                SettingsRow(
                     title = stringResource(R.string.settings_section_widgets),
+                    about = RowAbout.Widgets,
                     subtitle = summary.widgetsSubtitle,
                     leading = { SettingsRowIcon(SettingRow.Widgets) },
                     onClick = onOpenWidgets,
@@ -148,8 +152,9 @@ internal fun SettingsMainPage(
             }
             SettingsCardGap()
             SettingsCard {
-                V2SettingsRow(
+                SettingsRow(
                     title = stringResource(R.string.settings_section_notifications),
+                    about = RowAbout.Notifications,
                     subtitle = stringResource(R.string.settings_subtitle_notifications),
                     trailing = if (notificationCount > 0) V2SettingsTrailing.Value else V2SettingsTrailing.Chevron,
                     value = if (notificationCount > 0) {
@@ -166,22 +171,25 @@ internal fun SettingsMainPage(
                 modifier = Modifier.onPlaced { coordinates -> hiddenAnchor = coordinates.positionInParent().y.roundToInt() },
             )
             SettingsCard {
-                V2SettingsRow(
+                SettingsRow(
                     title = stringResource(R.string.launcher_tags),
+                    about = RowAbout.Tags,
                     subtitle = stringResource(R.string.settings_subtitle_tags),
                     leading = { SettingsRowIcon(SettingRow.Tags) },
                     onClick = onOpenTags,
                 )
                 SettingsDivider()
-                V2SettingsRow(
+                SettingsRow(
                     title = stringResource(R.string.hidden_apps_title),
+                    about = RowAbout.HiddenApps,
                     subtitle = hiddenAppsSubtitle,
                     leading = { SettingsRowIcon(SettingRow.HiddenApps) },
                     onClick = onOpenHiddenApps,
                 )
                 SettingsDivider()
-                V2SettingsRow(
+                SettingsRow(
                     title = stringResource(R.string.profiles_title),
+                    about = RowAbout.Profiles,
                     subtitle = stringResource(R.string.profiles_main_subtitle),
                     leading = { SettingsRowIcon(SettingRow.Profiles) },
                     onClick = onOpenProfiles,
@@ -190,14 +198,16 @@ internal fun SettingsMainPage(
             SettingsCardGap()
             // The plain group closes the list: one-line rows, as at the foot of the system settings.
             SettingsCard {
-                V2SettingsRow(
+                SettingsRow(
                     title = stringResource(R.string.settings_section_backup),
+                    about = RowAbout.Backup,
                     leading = { SettingsRowIcon(SettingRow.Backup) },
                     onClick = onOpenBackup,
                 )
                 SettingsDivider()
-                V2SettingsRow(
+                SettingsRow(
                     title = stringResource(R.string.settings_title_about),
+                    about = RowAbout.About,
                     trailing = V2SettingsTrailing.Value,
                     value = summary.versionLabel,
                     leading = { SettingsRowIcon(SettingRow.About) },

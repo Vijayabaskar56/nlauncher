@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -175,10 +176,15 @@ private fun ScrollableState.hiddenBelowPx(): Float {
     return (last.offset + last.size - layoutInfo.viewportEndOffset + layoutInfo.afterContentPadding).toFloat()
 }
 
-/** One rounded card of settings rows. Rows sit apart by a thin cut of the page ground. */
+/**
+ * One rounded card of settings rows. Rows sit apart by a thin cut of the page ground. [link] is the
+ * card's own page in search, for a card that has one nearer than the page's ([LocalSettingsLink]).
+ */
 @Composable
-internal fun SettingsCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    V2SettingsGroupCard(modifier = modifier, content = content)
+internal fun SettingsCard(modifier: Modifier = Modifier, link: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    CompositionLocalProvider(LocalSettingsLink provides (link ?: LocalSettingsLink.current)) {
+        V2SettingsGroupCard(modifier = modifier, content = content)
+    }
 }
 
 /** The space between two cards. */

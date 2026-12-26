@@ -117,6 +117,18 @@
 
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+            <!-- A link to a part of the launcher's settings, from "Copy link" on a settings row. It only
+                 ever opens a settings page (SettingsLink). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+
+                <data
+                    android:host="settings"
+                    android:scheme="nlauncher" />
+            </intent-filter>
         </activity>
 
         <!-- The "Search" quick settings tile, which opens Search with the keyboard up. -->

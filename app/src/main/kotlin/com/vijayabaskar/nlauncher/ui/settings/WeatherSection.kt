@@ -42,6 +42,7 @@ internal fun WeatherSettingsSection(home: HomeSettings, onlineResults: Boolean, 
     SettingsCard {
         SwitchRow(
             label = stringResource(R.string.settings_weather),
+            about = RowAbout.Weather,
             description = stringResource(
                 if (onlineResults) R.string.settings_weather_description else R.string.settings_weather_needs_online,
             ),
@@ -53,6 +54,7 @@ internal fun WeatherSettingsSection(home: HomeSettings, onlineResults: Boolean, 
         SettingsDivider()
         ChoiceRow(
             label = stringResource(R.string.settings_weather_location),
+            about = RowAbout.WeatherLocation,
             options = WeatherLocationMode.entries,
             selected = weather.locationMode,
             optionLabel = { mode -> stringResource(locationModeLabel(mode)) },
@@ -67,6 +69,7 @@ internal fun WeatherSettingsSection(home: HomeSettings, onlineResults: Boolean, 
             SettingsDivider()
             NavigationRow(
                 label = stringResource(R.string.settings_weather_city),
+                about = RowAbout.WeatherCity,
                 description = weather.place?.name ?: stringResource(R.string.settings_weather_city_none),
                 onClick = { choosingCity = true },
                 // It opens a dialog, not a page.
@@ -78,6 +81,7 @@ internal fun WeatherSettingsSection(home: HomeSettings, onlineResults: Boolean, 
         SettingsDivider()
         ChoiceRow(
             label = stringResource(R.string.settings_weather_units),
+            about = RowAbout.WeatherUnits,
             options = TemperatureUnitChoice.entries,
             selected = weather.units,
             optionLabel = { choice -> unitLabel(choice, temperatureUnitFor(locale)) },

@@ -16,6 +16,7 @@ import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.icons.IconPack
 import com.vijayabaskar.nlauncher.theme.FontChoice
@@ -33,7 +34,6 @@ import com.vijayabaskar.nlauncher.ui.SettingRow
 import com.vijayabaskar.nlauncher.ui.components.V2FontTile
 import com.vijayabaskar.nlauncher.ui.components.V2FontTilesRow
 import com.vijayabaskar.nlauncher.ui.components.V2SegmentedControl
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
@@ -98,18 +98,21 @@ internal fun SettingsAppearancePage(
         modifier = modifier,
         scrollState = scrollState,
     ) {
-        SettingsSectionLabel(title = stringResource(R.string.settings_page_theme), isFirst = true)
+        val themeTitle = stringResource(R.string.settings_page_theme)
+        val themeHold = rememberRowHold(themeTitle, RowAbout.Theme, textStart = 0.dp)
+        SettingsSectionLabel(title = themeTitle, modifier = Modifier.rowActions(themeHold), isFirst = true)
         val modes = listOf(ThemeMode.Light, ThemeMode.Dark, ThemeMode.System)
         V2SegmentedControl(
             options = modes.map { mode -> themeModeLabel(mode) },
             selectedIndex = modes.indexOf(theme.mode).coerceAtLeast(0),
             onSelect = { index -> onThemeChange { current -> current.copy(mode = modes[index]) } },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().heldOverControls(themeHold),
         )
         SettingsCardGap()
         SettingsCard {
             SwitchRow(
                 label = stringResource(R.string.settings_themed_icons_v2),
+                about = RowAbout.MonochromeIcons,
                 description = stringResource(R.string.settings_themed_icons_description_v2),
                 checked = icons.themedIcons,
                 onCheckedChange = { checked -> onIconsChange { current -> current.copy(themedIcons = checked) } },
@@ -119,6 +122,7 @@ internal fun SettingsAppearancePage(
             // Made icons only stand in for missing monochrome ones, so the row waits for that switch.
             SwitchRow(
                 label = stringResource(R.string.settings_force_themed_icons),
+                about = RowAbout.ForceMonochromeIcons,
                 description = stringResource(
                     if (icons.themedIcons) R.string.settings_force_themed_icons_description else R.string.settings_force_themed_icons_needs_monochrome,
                 ),
@@ -135,6 +139,7 @@ internal fun SettingsAppearancePage(
             fun shownCorner(root: Float) = (root * root).roundToInt() * GROUP_CORNER_RATIO
             SliderRow(
                 label = stringResource(R.string.settings_corner_radius),
+                about = RowAbout.CornerRadius,
                 value = sqrt(theme.cornerRadiusDp.toFloat()),
                 valueRange = 0f..sqrt(ThemeSettings.MAX_CORNER_RADIUS_DP.toFloat()),
                 steps = 0,
@@ -149,6 +154,7 @@ internal fun SettingsAppearancePage(
             SettingsDivider()
             NavigationRow(
                 label = stringResource(R.string.settings_icon_shape),
+                about = RowAbout.IconShape,
                 description = iconShapeLabel(icons.shape),
                 onClick = { chooseShape = true },
                 showChevron = false,
@@ -156,9 +162,10 @@ internal fun SettingsAppearancePage(
             )
         }
 
+        val fontHold = rememberRowHold(stringResource(R.string.settings_font), RowAbout.Font, textStart = 0.dp)
         SettingsSectionLabel(
             title = stringResource(R.string.settings_section_text),
-            modifier = Modifier.anchor(LauncherSettingsSection.Text),
+            modifier = Modifier.anchor(LauncherSettingsSection.Text).rowActions(fontHold),
         )
         V2FontTilesRow(
             tiles = FontChoice.entries.map { font ->
@@ -173,14 +180,15 @@ internal fun SettingsAppearancePage(
                     )
                 }
             },
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().heldOverControls(fontHold),
         )
         SettingsCardGap()
-        SettingsCard {
+        SettingsCard(link = "launcher-text") {
             val minPercent = ThemeSettings.MIN_TEXT_SCALE.toPercent()
             val maxPercent = ThemeSettings.MAX_TEXT_SCALE.toPercent()
             SliderRow(
                 label = stringResource(R.string.settings_text_scale),
+                about = RowAbout.TextSize,
                 value = theme.textScale.toPercent().toFloat(),
                 valueRange = minPercent.toFloat()..maxPercent.toFloat(),
                 steps = stopsBetween(maxPercent - minPercent, PERCENT_STEP),
@@ -194,6 +202,7 @@ internal fun SettingsAppearancePage(
             SettingsDivider()
             ChoiceRow(
                 label = stringResource(R.string.settings_density),
+                about = RowAbout.Density,
                 options = LayoutDensity.entries,
                 selected = theme.density,
                 optionLabel = { density -> densityLabel(density) },
@@ -209,6 +218,7 @@ internal fun SettingsAppearancePage(
                 if (index > 0) SettingsDivider()
                 PalettePickerRow(
                     label = stringResource(if (isDark) R.string.settings_palette_dark else R.string.settings_palette_light),
+                    about = if (isDark) RowAbout.PaletteDark else RowAbout.PaletteLight,
                     choices = paletteChoices(theme = theme, isDark = isDark),
                     selectedId = if (isDark) theme.darkPaletteId else theme.lightPaletteId,
                     onSelect = { paletteId ->
@@ -230,8 +240,9 @@ internal fun SettingsAppearancePage(
                 SettingsDivider()
             } else {
                 theme.customPalettes.forEach { palette ->
-                    V2SettingsRow(
+                    SettingsRow(
                         title = palette.name,
+                        about = RowAbout.CustomPalette,
                         subtitle = stringResource(
                             if (palette.isDark) R.string.settings_custom_palette_for_dark else R.string.settings_custom_palette_for_light,
                         ),
@@ -250,6 +261,7 @@ internal fun SettingsAppearancePage(
             }
             NavigationRow(
                 label = stringResource(R.string.settings_import_palette),
+                about = RowAbout.ImportPalette,
                 description = stringResource(R.string.settings_import_palette_description),
                 onClick = onImportPalette,
                 showChevron = false,
@@ -261,9 +273,10 @@ internal fun SettingsAppearancePage(
             title = stringResource(R.string.settings_section_panel),
             modifier = Modifier.anchor(LauncherSettingsSection.Panel),
         )
-        SettingsCard {
+        SettingsCard(link = "launcher-panel") {
             SliderRow(
                 label = stringResource(R.string.settings_background_opacity),
+                about = RowAbout.BackgroundOpacity,
                 description = stringResource(R.string.settings_background_opacity_description),
                 value = theme.backgroundOpacity.toPercent().toFloat(),
                 valueRange = 0f..PERCENT.toFloat(),
@@ -279,6 +292,7 @@ internal fun SettingsAppearancePage(
             val blurSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
             SliderRow(
                 label = stringResource(R.string.settings_wallpaper_blur),
+                about = RowAbout.WallpaperBlur,
                 description = if (blurSupported) null else stringResource(R.string.settings_wallpaper_blur_unsupported),
                 value = theme.wallpaperBlurDp.toFloat(),
                 valueRange = 0f..ThemeSettings.MAX_WALLPAPER_BLUR_DP.toFloat(),
@@ -294,6 +308,7 @@ internal fun SettingsAppearancePage(
             SettingsDivider()
             SliderRow(
                 label = stringResource(R.string.settings_wallpaper_dim),
+                about = RowAbout.WallpaperDim,
                 description = stringResource(R.string.settings_wallpaper_dim_description),
                 value = theme.wallpaperDimPercent.toFloat(),
                 valueRange = 0f..ThemeSettings.MAX_WALLPAPER_DIM_PERCENT.toFloat(),
@@ -311,11 +326,12 @@ internal fun SettingsAppearancePage(
             title = stringResource(R.string.settings_section_icons),
             modifier = Modifier.anchor(LauncherSettingsSection.Icons),
         )
-        SettingsCard {
+        SettingsCard(link = "launcher-icons") {
             // With no pack to pick, only a pack that has since been removed is worth opening the list for.
             val canChoosePack = iconPacks.isNotEmpty() || icons.iconPackPackage != null
             NavigationRow(
                 label = stringResource(R.string.settings_icon_pack),
+                about = RowAbout.IconPack,
                 description = if (canChoosePack) {
                     iconPackLabel(icons.iconPackPackage, iconPacks)
                 } else {
@@ -329,6 +345,7 @@ internal fun SettingsAppearancePage(
             SettingsDivider()
             SwitchRow(
                 label = stringResource(R.string.settings_live_icons),
+                about = RowAbout.LiveIcons,
                 description = stringResource(R.string.settings_live_icons_description),
                 checked = icons.liveIcons,
                 onCheckedChange = { checked -> onIconsChange { current -> current.copy(liveIcons = checked) } },
@@ -337,6 +354,7 @@ internal fun SettingsAppearancePage(
             SettingsDivider()
             SliderRow(
                 label = stringResource(R.string.settings_legacy_icon_inset),
+                about = RowAbout.LegacyIconInset,
                 description = stringResource(R.string.settings_legacy_icon_inset_description),
                 value = icons.legacyIconInset.toFloat(),
                 valueRange = 0f..IconSettings.MAX_LEGACY_ICON_INSET.toFloat(),

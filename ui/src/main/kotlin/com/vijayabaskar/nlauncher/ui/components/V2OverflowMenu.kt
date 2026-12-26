@@ -43,6 +43,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
@@ -58,6 +59,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import com.vijayabaskar.nlauncher.uikit.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Motion
@@ -79,6 +81,9 @@ data class V2OverflowAction(
  *
  * It fades in from [V2Motion.startScale] with the button's corner as the origin. A tap outside,
  * Back, or a pull down closes it. Picking an item starts the destination while the menu closes.
+ *
+ * With [fromStart] it lines up with the anchor's start edge instead, for a held row. [title] names it
+ * to a screen reader; null calls it "More options".
  */
 @Composable
 fun V2OverflowMenuOverlay(
@@ -87,6 +92,8 @@ fun V2OverflowMenuOverlay(
     actions: List<V2OverflowAction>,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    fromStart: Boolean = false,
+    title: String? = null,
 ) {
     if (anchor == null || actions.isEmpty()) return
     val visibility = remember { MutableTransitionState(false) }
@@ -98,7 +105,8 @@ fun V2OverflowMenuOverlay(
     val currentOnDismiss by rememberUpdatedState(onDismiss)
     val enterSpec: FiniteAnimationSpec<Float> = if (disabled) snap() else V2Motion.enter()
     val exitSpec: FiniteAnimationSpec<Float> = if (disabled) snap() else V2Motion.fast()
-    val menuTitle = stringResource(R.string.launcher_more_options)
+    val menuTitle = title ?: stringResource(R.string.launcher_more_options)
+    val alignLeft = fromStart && LocalLayoutDirection.current == LayoutDirection.Ltr
     val gapPx = with(density) { V2Spacing.overflowMenuAnchorGap.roundToPx() }
     val marginPx = with(density) { V2Spacing.overflowMenuMargin.roundToPx() }
     val menuHeightPx = with(density) { popupMenuHeight(actions.size).roundToPx() }
@@ -141,10 +149,11 @@ fun V2OverflowMenuOverlay(
             boundsHeight = bounds.maxHeight,
             gap = gapPx,
             margin = marginPx,
+            alignLeft = alignLeft,
         )
         val opensAbove = place(menuWidth = 0).y + menuHeightPx <= localAnchor.top
-        // Grow from the button's corner: the trailing edge, and the menu edge nearest the button.
-        val transformOrigin = TransformOrigin(1f, if (opensAbove) 1f else 0f)
+        // Grow from the button's corner: the edge it lines up with, and the menu edge nearest the button.
+        val transformOrigin = TransformOrigin(if (alignLeft) 0f else 1f, if (opensAbove) 1f else 0f)
         AnimatedVisibility(
             visibleState = visibility,
             // The card is as wide as its longest label, so it is placed once it is measured.

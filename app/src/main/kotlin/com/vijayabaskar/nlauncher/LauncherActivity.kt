@@ -89,6 +89,7 @@ import com.vijayabaskar.nlauncher.notifications.NotifyingApp
 import com.vijayabaskar.nlauncher.settings.AppOverride
 import com.vijayabaskar.nlauncher.settings.LauncherSettings
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
+import com.vijayabaskar.nlauncher.settingsearch.SettingsLink
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherHomeTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherSearchTheme
@@ -533,7 +534,15 @@ class LauncherActivity : ComponentActivity() {
             LaunchPurpose.Home -> Unit
             LaunchPurpose.OpenSearch -> viewModel.openSearch()
             LaunchPurpose.ConfirmPin -> intent?.let(pinRequests::offer)
+            LaunchPurpose.OpenSettings -> openSettingsLink(intent)
         }
+    }
+
+    /** Opens the part of Settings a copied link names, or its top for one this build does not know. */
+    private fun openSettingsLink(intent: Intent?) {
+        // Also takes away a tag manager left open over Settings.
+        viewModel.closeSettings()
+        viewModel.openSettings(SettingsLink.sectionOf(intent?.dataString))
     }
 
     // Home pressed while the launcher is already in front arrives here, not in onCreate, and so
@@ -550,6 +559,12 @@ class LauncherActivity : ComponentActivity() {
                 viewModel.openSearch()
             }
             LaunchPurpose.ConfirmPin -> pinRequests.offer(intent)
+            LaunchPurpose.OpenSettings -> {
+                cancelSwipe()
+                pinRequests.dismiss()
+                viewModel.dismissActions()
+                openSettingsLink(intent)
+            }
         }
     }
 

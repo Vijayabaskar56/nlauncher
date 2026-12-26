@@ -263,6 +263,11 @@ hotswan reload --device <emulator serial> --module :app   # after each edit; `ho
   `search()` ranks them together. Commands are not searched: `commandsFor()` works them out from
   the query, an answer goes above the matches and web rows below, and they are never remembered
   as picks.
+- Every settings row is a `SettingsRow` (or `NavigationRow`, `SwitchRow`, `ChoiceRow`, `SliderRow`) and
+  names a `RowAbout`: the sentence or two "What is this?" shows when the row is held. Write it with the
+  row, in `strings_setting_about.xml`, saying what changes and where; `RowAboutTest` fails a page that
+  draws a bare `V2SettingsRow`. "Copy link" makes `nlauncher://settings/…` links (`SettingsLink`) from
+  the catalogue's slugs, so a shipped slug never changes.
 - While typing, `typedCards()` in `ui/ResultCardRules.kt` lays the sections out as one card per kind,
   always in `CardKind`'s order from the field upward; `ui/ResultCards.kt` draws them. A row's swipes are
   `rowSwipes()` in `ui/RowSwipeRules.kt` and its hold menu offers the same actions. The one line over the
