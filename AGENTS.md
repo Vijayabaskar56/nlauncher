@@ -306,11 +306,16 @@ hotswan reload --device <emulator serial> --module :app   # after each edit; `ho
   (`Surface.Home` or `Surface.Search`); `LauncherActivity` swaps them, with Settings above either.
   Search opens from Home's "Open search" button or a configured swipe, with the keyboard up, and
   Back or the Home button returns to Home.
-- Home is a fixed grid on a `HorizontalPager` (up to 8 pages): app tiles, 1×1 folders and widgets
-  with spans, plus a dock. `ui/home/` draws it and handles drag, edge flips, folders and the resize
-  frame. While the media card is on, page 0 keeps one row for it, `HomeSettings.mediaRow`: row 1 when a
+- Home is a fixed grid on a `HorizontalPager` (up to 8 pages): app tiles, folders of 1×1 or 2×2
+  and widgets with spans, plus a dock, where a folder is always 1×1. `ui/home/` draws it and handles
+  drag, edge flips, folders and the resize frame, which widgets and folders share. The page dots show
+  only while the pages move and 600 ms after. While the media card is on, page 0 keeps one row for it, `HomeSettings.mediaRow`: row 1 when a
   clock was set up at the top, else row 0. No item takes that row; the card moves only when the widget
   right above it is resized.
+- A folder opens out of its tile: `FolderMotion` (`ui/home/FolderMotion.kt`) is one number from 0 (the
+  tile) to 1 (the card), and the plate, icons, scrim and blur all read it while drawing. The card is
+  laid out at rest from the first frame, so its apps answer a tap at once. A gesture drives it with
+  `seek()`: `FolderBackHandler` holds it part of the way to its tile under a Back swipe, not `V2BackCard`.
 - The clock is a built-in widget, drawn straight on the wallpaper with no plate. It was a fixed header
   row: `HomeSettings.normalized()` turns a stored `showClock = true` (also the default, so a new install
   gets one) into a full-width widget at the top of page 0 and stores `showClock = false`, once. Never

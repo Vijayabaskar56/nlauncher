@@ -448,6 +448,28 @@ fun ProductionFolderOpenFixture() {
     ProductionHome(openFolderId = openFolderId, onOpenFolder = { openFolderId = it })
 }
 
+/** The shipped Home with the Work folder two cells each way, apps beside it and a small folder below them. */
+@Composable
+fun ProductionLargeFolderFixture(showLabels: Boolean = true) {
+    var openFolderId by remember { mutableStateOf<String?>(null) }
+    ProductionHome(
+        openFolderId = openFolderId,
+        onOpenFolder = { openFolderId = it },
+        layout = ProductionLayout.copy(showLabels = showLabels),
+        onHomeChanged = {},
+        arrange = { home -> home.copy(tiles = home.tiles.orEmpty().filter { tile -> tile.page == HomeTile.DOCK_PAGE } + LargeFolderTiles) },
+    )
+}
+
+private val LargeFolderTiles = listOf(
+    folderTile("work", "Work", page = 0, x = 0, y = 2, labels = FolderLabels)
+        .copy(spanX = HomeTile.LARGE_FOLDER_SPAN, spanY = HomeTile.LARGE_FOLDER_SPAN),
+    appTile("Chrome", page = 0, x = 2, y = 2),
+    appTile("Files", page = 0, x = 3, y = 2),
+    appTile("Messages", page = 0, x = 2, y = 3),
+    folderTile("tools", "Tools", page = 0, x = 3, y = 3, labels = listOf("Phone", "Docs", "Sheets", "Keep")),
+)
+
 /** The shipped Home with one widget placed on page 0, for its long-press menu. */
 @Composable
 fun ProductionHomeWidgetFixture() {
@@ -496,6 +518,30 @@ fun enterEditMode(rule: ComposeContentTestRule, emptyPoint: Offset = Offset(206f
 fun openWorkFolder(rule: ComposeContentTestRule) {
     rule.onNodeWithContentDescription("Work").performTouchInput { click() }
     rule.waitForIdle()
+}
+
+/** Taps the Work folder and stops its card [ms] into its way out of the tile. */
+fun openWorkFolderPartWay(rule: ComposeContentTestRule, ms: Long) {
+    rule.mainClock.autoAdvance = false
+    rule.onNodeWithContentDescription("Work").performTouchInput { click() }
+    rule.mainClock.advanceTimeBy(ms)
+}
+
+/** Opens the Work folder's resize frame through its long-press menu. */
+fun openFolderResize(rule: ComposeContentTestRule) {
+    openTileMenu(rule, "Work")
+    rule.onNodeWithText("Resize").performClick()
+    rule.waitForIdle()
+}
+
+/** Pulls the page about halfway to the next one and holds it there. */
+fun holdBetweenPages(rule: ComposeContentTestRule) {
+    rule.mainClock.autoAdvance = false
+    rule.onRoot().performTouchInput {
+        down(Offset(380f, 700f))
+        repeat(8) { moveBy(Offset(-25f, 0f)) }
+    }
+    rule.mainClock.advanceTimeBy(300)
 }
 
 /** Long-presses empty Home space and enters edit mode through the Home menu. */

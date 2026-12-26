@@ -49,16 +49,23 @@ class PredictiveBackScreenshotTest {
     @Test
     fun actionSheetDark() = captureSheet("back-action-sheet-dark", ThemeMode.Dark)
 
+    /** The card is part of the way back to its tile, and what is behind it is lighter but still blurred. */
     @Test
-    fun folderDark() = V2Screenshot.capture(
+    fun folderDark() = captureFolder("back-folder-dark") { ProductionFolderOpenFixture() }
+
+    @Test
+    fun largeFolderDark() = captureFolder("back-folder-large-dark") { ProductionLargeFolderFixture() }
+
+    private fun captureFolder(screen: String, content: @Composable () -> Unit) = V2Screenshot.capture(
         rule = composeRule,
-        screen = "back-folder-dark",
+        screen = screen,
         interact = {
             openWorkFolder(this)
             waitForIdle()
             holdBackSwipe()
         },
-    ) { ProductionFolderOpenFixture() }
+        content = content,
+    )
 
     private fun captureSettings(screen: String, mode: ThemeMode, edge: Int = BackEventCompat.EDGE_LEFT, dragPx: Float = 0f) =
         V2Screenshot.capture(

@@ -43,6 +43,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -54,6 +55,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.AppShortcut
@@ -69,9 +71,8 @@ import com.vijayabaskar.nlauncher.ui.AsyncIcon
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircle
 import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
 import com.vijayabaskar.nlauncher.ui.components.V2FocusRing
-import com.vijayabaskar.nlauncher.ui.components.V2FolderSize
 import com.vijayabaskar.nlauncher.ui.components.V2FolderTile
-import com.vijayabaskar.nlauncher.ui.components.folderTileSlot
+import com.vijayabaskar.nlauncher.ui.components.v2FolderGrid
 import com.vijayabaskar.nlauncher.ui.components.V2HapticType
 import com.vijayabaskar.nlauncher.ui.components.V2LiftState
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
@@ -93,6 +94,8 @@ internal sealed interface HomeTileView {
         val folder: HomeFolder,
         val previewMembers: List<InstalledApp?>,
         val memberApps: List<InstalledApp>,
+        /** It holds more apps than its tile shows. */
+        val hasMore: Boolean,
     ) : HomeTileView {
         override val key: HomeItemKey = HomeItemKey.Folder(folder.id)
     }
@@ -124,17 +127,19 @@ internal fun homeTileView(
     }
     TileKind.Folder -> {
         val folder = tile.folder ?: return null
-        if (apps == null) {
-            HomeTileView.Folder(tile, folder, folder.appIds.take(PREVIEW_MEMBER_LIMIT).map { null }, emptyList())
-        } else {
-            val members = visibleFolderMembers(folder, apps, hiddenApps)
-            if (members.isEmpty()) return null
-            HomeTileView.Folder(tile, folder, members.take(PREVIEW_MEMBER_LIMIT), members)
-        }
+        val members = if (apps == null) null else visibleFolderMembers(folder, apps, hiddenApps)
+        if (members != null && members.isEmpty()) return null
+        val count = members?.size ?: folder.appIds.size
+        val shown = folderPreviewCount(count, tile.isLargeFolder)
+        HomeTileView.Folder(
+            tile = tile,
+            folder = folder,
+            previewMembers = members?.take(shown) ?: List(shown) { null },
+            memberApps = members.orEmpty(),
+            hasMore = count > shown,
+        )
     }
 }
-
-internal const val PREVIEW_MEMBER_LIMIT = 4
 
 /** The folder's apps that are installed and not hidden, in the folder's order. */
 internal fun visibleFolderMembers(
@@ -166,10 +171,12 @@ internal class HomeTileActions(
 )
 
 /**
- * One 1x1 app or folder tile: a glass app circle (or folder tile) at [iconSize], optional label,
+ * One app or folder tile: a glass app circle (or folder tile) at [iconSize], optional label,
  * notification badge, tap and long-press drag. In edit mode it also draws its remove badge and
- * selected frame. The cell fills whatever bounds the page layout gives it. [onCard] tiles sit in an
- * open folder's card instead of on the wallpaper.
+ * selected frame. The cell fills whatever bounds the page layout gives it: one cell, or a large
+ * folder's four. [onCard] tiles sit in an open folder's card instead of on the wallpaper, and
+ * [cardPlace] brings them there from the folder's tile, which leaves its icon to them for as long as
+ * [folderMotion] says so.
  */
 @Composable
 internal fun HomeTileCell(
@@ -192,6 +199,9 @@ internal fun HomeTileCell(
     // Where the icon is in the window, told just before a tap opens what it stands for.
     onOpenFrom: (Rect) -> Unit = {},
     dragState: HomeDragState? = null,
+    folderMotion: FolderMotion? = null,
+    cardPlace: FolderCardPlace? = null,
+    dockIconSize: Dp = iconSize,
 ) {
     val folderDefault = stringResource(R.string.home_folder_default)
     val app = (view as? HomeTileView.App)?.app
@@ -209,6 +219,8 @@ internal fun HomeTileCell(
     }
     val coordinates = remember { ItemCoordinates() }
     val iconCoordinates = remember { ItemCoordinates() }
+    val circleAtRest = remember { ItemCoordinates() }
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val clickAction: () -> Unit = {
         if (editing) {
             onSelect?.invoke()
@@ -267,7 +279,14 @@ internal fun HomeTileCell(
         onDragStart = { windowPosition ->
             val place = coordinates.value?.itemPlace()
             place != null && gestureHandlers.onDragStart(
-                DragReplica(key = view.key, label = label, place = place) { replicaOnCard, lift ->
+                DragReplica(
+                    key = view.key,
+                    label = label,
+                    place = place,
+                    spanX = view.tile.spanX,
+                    spanY = view.tile.spanY,
+                    dockScale = dockIconSize / iconSize,
+                ) { replicaOnCard, lift ->
                     HomeTileFace(
                         view = view,
                         label = label,
@@ -363,9 +382,38 @@ internal fun HomeTileCell(
             onCard = onCard,
             modifier = Modifier.graphicsLayer { alpha = if (held || dragState?.litKey?.invoke() == view.key) 0f else 1f },
             iconModifier = Modifier
-                .onPlaced { icon -> iconCoordinates.value = icon }
-                .folderPlate { folderIntent.value }
+                .then(
+                    if (cardPlace != null) {
+                        // Outside the layer, so it is where the circle rests and not where it is drawn.
+                        Modifier
+                            .onPlaced { circle -> circleAtRest.value = circle }
+                            .graphicsLayer {
+                                with(cardPlace.motion) { leaveSlot(cardPlace.index, cardPlace.count, circleAtRest.value, rtl) }
+                            }
+                    } else {
+                        Modifier
+                    },
+                )
+                .onPlaced { icon ->
+                    iconCoordinates.value = icon
+                    if (folder != null) folderMotion?.onTilePlaced(folder.id, icon)
+                }
+                .then(
+                    if (folder != null && folderMotion != null) {
+                        Modifier.graphicsLayer { alpha = if (folderMotion.standsFor(folder.id)) 0f else 1f }
+                    } else {
+                        Modifier
+                    },
+                )
+                .folderPlate(if (folder != null) view.iconShape() else homeFolderShape()) { folderIntent.value }
                 .indication(interactions, V2FocusRing(view.iconShape())),
+            labelModifier = if (cardPlace != null) {
+                Modifier.graphicsLayer {
+                    with(cardPlace.motion) { labelUnderCircle(cardPlace.index, cardPlace.count, circleAtRest.value, rtl) }
+                }
+            } else {
+                Modifier
+            },
         ) {
             // The lifted copy has no edit chrome, so the chrome fades back in once it has landed.
             EditChromeVisibility(visible = editing && selected && !held, animationsDisabled) {
@@ -387,7 +435,7 @@ internal fun HomeTileCell(
 }
 
 @Composable
-private fun HomeTileView.iconShape(): Shape = if (this is HomeTileView.Folder) homeFolderShape() else CircleShape
+private fun HomeTileView.iconShape(): Shape = if (this is HomeTileView.Folder) homeFolderShape(tile.isLargeFolder) else CircleShape
 
 /**
  * What a tile looks like: its circle or folder, its badge and its label. The page, the dock, an open
@@ -407,6 +455,7 @@ private fun HomeTileFace(
     onCard: Boolean,
     modifier: Modifier = Modifier,
     iconModifier: Modifier = Modifier,
+    labelModifier: Modifier = Modifier,
     lift: V2LiftState? = null,
     chrome: @Composable BoxScope.() -> Unit = {},
 ) {
@@ -451,13 +500,12 @@ private fun HomeTileFace(
                                     member = member,
                                     icons = icons.onCard,
                                     iconStyleKey = iconStyleKey,
-                                    size = folderTileSlot(iconSize),
+                                    size = v2FolderGrid(folderSize(view.tile.isLargeFolder), iconSize).cell,
                                 )
                             }
                         },
-                        size = V2FolderSize.OneByOne,
-                        showMore = view.memberApps.size > view.previewMembers.size ||
-                            view.previewMembers.any { member -> member == null },
+                        size = folderSize(view.tile.isLargeFolder),
+                        showMore = view.hasMore,
                         tileSize = iconSize,
                         shape = iconShape,
                     )
@@ -490,7 +538,7 @@ private fun HomeTileFace(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
-                modifier = Modifier
+                modifier = labelModifier
                     .fillMaxWidth()
                     .clearAndSetSemantics {},
             )

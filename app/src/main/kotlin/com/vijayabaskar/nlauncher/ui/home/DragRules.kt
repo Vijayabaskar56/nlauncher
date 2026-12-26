@@ -1,7 +1,10 @@
 package com.vijayabaskar.nlauncher.ui.home
 
+import com.vijayabaskar.nlauncher.homegrid.CellRect
 import com.vijayabaskar.nlauncher.homegrid.HomeGrid
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
+import com.vijayabaskar.nlauncher.homegrid.overlaps
+import com.vijayabaskar.nlauncher.homegrid.rect
 import com.vijayabaskar.nlauncher.homegrid.tileKey
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.HomeTile
@@ -196,7 +199,7 @@ internal fun dropOutcome(
     target: DropTarget,
     drawn: (HomeTile) -> Boolean = { true },
 ): DropOutcome {
-    val under = (target as? DropTarget.Cell)?.let { cell -> home.tileAt(cell) }?.takeIf(drawn)?.let(::tileKey)
+    val under = (target as? DropTarget.Cell)?.let { cell -> home.tileAt(cell, except = key) }?.takeIf(drawn)?.let(::tileKey)
     val ownPlace = if (fromFolderId != null) under == HomeItemKey.Folder(fromFolderId) else isDropOnSource(home, key, target)
     return when {
         ownPlace -> DropOutcome.PutBack
@@ -224,7 +227,7 @@ internal fun homeAfterDrop(
         val moved = homeAfterDrop(cleared, key, fromFolderId, target, newFolderId)
         return if (moved == cleared) home else HomeGrid.guardedDrop(home, aside.fold(moved, HomeGrid::restoringTile))
     }
-    val under = (target as? DropTarget.Cell)?.let { cell -> home.tileAt(cell) }?.let(::tileKey)
+    val under = (target as? DropTarget.Cell)?.let { cell -> home.tileAt(cell, except = key) }?.let(::tileKey)
     val after = when {
         fromFolderId != null -> (key as? HomeItemKey.App)?.let { member ->
             dropFromFolder(home, fromFolderId, member.appId, target, under, newFolderId)
@@ -239,21 +242,28 @@ internal fun homeAfterDrop(
     return HomeGrid.guardedDrop(home, after)
 }
 
-private fun HomeSettings.tileAt(cell: DropTarget.Cell): HomeTile? = tiles.orEmpty()
-    .firstOrNull { tile -> tile.page == cell.page && tile.x == cell.x && tile.y == cell.y }
+/** The tile over [cell], other than [except] itself: a large folder may move onto its own cells. */
+private fun HomeSettings.tileAt(cell: DropTarget.Cell, except: HomeItemKey): HomeTile? = tiles.orEmpty()
+    .firstOrNull { tile -> tile.page == cell.page && tile.rect.overlaps(CellRect(cell.x, cell.y)) && tileKey(tile) != except }
 
 /** The tiles, other than [key]'s own, in the cells or dock slot [key] would cover on [target]. */
 private fun HomeSettings.tilesUnder(key: HomeItemKey, target: DropTarget): List<HomeTile> {
-    val widget = (key as? HomeItemKey.Widget)?.let { held -> widgets.firstOrNull { it.appWidgetId == held.appWidgetId } }
-    val (page, x, y) = when (target) {
-        is DropTarget.Cell -> Triple(target.page, target.x, target.y)
-        is DropTarget.Dock -> Triple(HomeTile.DOCK_PAGE, target.slot, 0)
+    val (page, covered) = when (target) {
+        is DropTarget.Cell -> {
+            val (spanX, spanY) = spanOf(key)
+            target.page to CellRect(target.x, target.y, spanX, spanY)
+        }
+        is DropTarget.Dock -> HomeTile.DOCK_PAGE to CellRect(target.slot, 0)
         else -> return emptyList()
     }
-    val columns = x until x + (widget?.spanX ?: 1)
-    val rows = y until y + (widget?.spanY ?: 1)
-    return tiles.orEmpty().filter { tile -> tile.page == page && tile.x in columns && tile.y in rows && tileKey(tile) != key }
+    return tiles.orEmpty().filter { tile -> tile.page == page && tile.rect.overlaps(covered) && tileKey(tile) != key }
 }
+
+/** How many cells [key] covers across and down on a page. One each for an item that is not placed, such as a folder's member. */
+internal fun HomeSettings.spanOf(key: HomeItemKey): Pair<Int, Int> = when (key) {
+    is HomeItemKey.Widget -> widgets.firstOrNull { widget -> widget.appWidgetId == key.appWidgetId }?.let { widget -> widget.spanX to widget.spanY }
+    else -> tiles.orEmpty().firstOrNull { tile -> tileKey(tile) == key }?.let { tile -> tile.spanX to tile.spanY }
+} ?: (1 to 1)
 
 /** A page flip asked for by dwelling in an edge band. */
 internal enum class EdgeFlip { Previous, Next }
@@ -326,21 +336,14 @@ internal class EdgeFlipRules(
 internal object ResizeRules {
     /**
      * The span a resize becomes after dragging [deltaCells] cells in one axis: rounded at half a
-     * cell, then clamped to [minSpan]..[maxSpan] and the grid's [gridSpan]. The grid wins when a
-     * provider's minimum is larger than it.
+     * cell, then clamped to [spans].
      */
-    fun spanFor(
-        startSpan: Int,
-        deltaCells: Float,
-        minSpan: Int = 1,
-        maxSpan: Int = Int.MAX_VALUE,
-        gridSpan: Int = maxSpan,
-    ): Int {
-        val rounded = (startSpan + deltaCells).roundToInt()
-        val lower = minSpan.coerceAtLeast(1)
-        val upper = maxSpan.coerceAtLeast(lower)
-        val grid = gridSpan.coerceAtLeast(1)
-        return rounded.coerceIn(lower, upper).coerceIn(1, grid)
+    fun spanFor(startSpan: Int, deltaCells: Float, spans: IntRange): Int = (startSpan + deltaCells).roundToInt().coerceIn(spans)
+
+    /** [spans] cut to the [room] cells left on the grid, which wins over a minimum larger than it. */
+    fun spansWithin(spans: IntRange, room: Int): IntRange {
+        val most = room.coerceAtLeast(1)
+        return spans.first.coerceIn(1, most)..spans.last.coerceIn(1, most)
     }
 
     /**

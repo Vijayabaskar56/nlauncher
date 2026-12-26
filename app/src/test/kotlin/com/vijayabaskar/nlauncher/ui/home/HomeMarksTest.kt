@@ -7,6 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
@@ -148,6 +149,59 @@ class HomeMarksTest {
     }
 
     private fun dots(): Rect? = rule.onAllNodesWithTag("home_page_dots").fetchSemanticsNodes().singleOrNull()?.boundsInRoot
+
+    @Test
+    fun theDotsShowOnlyWhileThePagesMoveAndAMomentAfter() {
+        count = 3
+        var moving by mutableStateOf(false)
+        show {
+            HomePageDots(
+                count = count,
+                position = { position },
+                label = "Page 1 of 3",
+                shown = rememberShownWhileMoving { moving },
+            )
+        }
+        step(1000)
+        assertEquals("nothing at rest", emptyList<IntRange>(), litRuns())
+        val place = dots()
+        assertTrue("TalkBack still finds the page", place != null)
+
+        moving = true
+        step(200)
+        val swiping = litRuns()
+        assertEquals(listOf(16, 6, 6), swiping.map(::widthOf))
+        moving = false
+        step(500)
+        assertEquals("they linger", swiping, litRuns())
+
+        // The next swipe starts before they have gone: they stay, and the wait starts over.
+        moving = true
+        step(300)
+        assertEquals(swiping, litRuns())
+        moving = false
+        step(500)
+        assertEquals(swiping, litRuns())
+        step(400)
+        assertEquals("then leave", emptyList<IntRange>(), litRuns())
+        assertEquals("and moved nothing", place, dots())
+    }
+
+    @Test
+    fun aFlickThatIsOverAtOnceStillShowsTheDotsWhole() {
+        count = 3
+        var moving by mutableStateOf(false)
+        show {
+            HomePageDots(count = count, position = { position }, label = "Page 1 of 3", shown = rememberShownWhileMoving { moving })
+        }
+        moving = true
+        frame()
+        moving = false
+        step(200)
+        assertEquals(listOf(16, 6, 6), litRuns().map(::widthOf))
+        step(800)
+        assertEquals(emptyList<IntRange>(), litRuns())
+    }
 
     @Test
     fun aPageAddedOrRemovedChangesTheDotsInOneFrame() {

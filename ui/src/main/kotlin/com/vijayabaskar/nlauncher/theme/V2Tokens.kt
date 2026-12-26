@@ -193,12 +193,15 @@ object V2Spacing {
     val dotChartSize = 6.dp
     val dotChartGap = 4.dp
     val metaGap = 8.dp
-    val folderGridGapLarge = 12.dp
+    // A 2x2 folder's circles are the app circle at 45 dp, glyph and all, so an app keeps its look as
+    // it moves between the tile and the open folder.
+    val folderGridGapLarge = 8.dp
     val folderGridGapSmall = 8.dp
-    val folderGridPaddingLarge = 16.dp
+    val folderGridPaddingLarge = 12.dp
     val folderGridPaddingSmall = 10.dp
     val folderGridIconLarge = 17.dp
     val folderGridIconSmall = 13.dp
+    val folderMoreMark = 18.dp
     val pagePreviewGap = 10.dp
 
     /** Control diameters, named by height. */

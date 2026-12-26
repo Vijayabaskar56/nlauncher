@@ -145,9 +145,9 @@ object HomeMetrics {
     val resizeHandle = 16.dp
     val resizeHandleStroke = 3.dp
 
-    /** The open folder card: 380 wide at most, 60% of the screen tall, corner 32. */
+    /** The open folder card: three apps across, 60% of the screen tall at most. */
     const val folderMaxHeightFraction = 0.6f
-    val folderCardWidth = 380.dp
+    val folderCardWidth = 320.dp
     val folderCardPadding = 20.dp
     val folderCardBottomPadding = 18.dp
     val folderTitleMinHeight = 42.dp

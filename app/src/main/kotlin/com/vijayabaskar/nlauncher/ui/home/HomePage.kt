@@ -28,6 +28,8 @@ import com.vijayabaskar.nlauncher.homegrid.CellRect
 import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
 import com.vijayabaskar.nlauncher.homegrid.HomeGrid
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
+import com.vijayabaskar.nlauncher.homegrid.rect
+import com.vijayabaskar.nlauncher.homegrid.tileKey
 import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.HomeTile
@@ -72,11 +74,12 @@ internal fun HomePage(
     onOpenFolder: (HomeFolder) -> Unit,
     tileGestureHandlers: HomeTileGestureHandlers,
     widgetGestureHandlers: HomeWidgetGestureHandlers,
-    resizeWidgetId: Int?,
+    /** The widget or folder in the resize frame. */
+    resizeKey: HomeItemKey?,
     onWidgetMenuRequested: (Int) -> Unit,
-    onResize: (appWidgetId: Int, spanX: Int, spanY: Int) -> Boolean,
+    onResize: (key: HomeItemKey, spanX: Int, spanY: Int) -> Boolean,
     modifier: Modifier = Modifier,
-    resizing: Boolean = resizeWidgetId != null,
+    resizing: Boolean = resizeKey != null,
     onResizeDone: () -> Unit = {},
     onResizeHidden: () -> Unit = {},
     editing: Boolean = false,
@@ -88,13 +91,13 @@ internal fun HomePage(
     onTileBounds: (HomeItemKey, Rect) -> Unit = { _, _ -> },
     onOpenFrom: (HomeItemKey, Rect) -> Unit = { _, _ -> },
     itemMotions: HomeItemMotions? = null,
+    folderMotion: FolderMotion? = null,
     widgetLabel: (appWidgetId: Int) -> String = { "" },
     isShowing: () -> Boolean = { true },
 ) {
     val columns = home.layout.columns
     val rows = home.layout.rows
     val showLabels = home.layout.showLabels
-    val iconSize = metrics.iconSize.dp
     val animationsDisabled = rememberAnimationsDisabled()
     val pinnedShortcuts = LocalHomeShortcuts.current.byId
     val pageTiles = remember(home.tiles, page) {
@@ -136,14 +139,15 @@ internal fun HomePage(
             add(
                 HomePageItem(
                     key = key,
-                    rect = CellRect(x = tile.x, y = tile.y),
+                    rect = tile.rect,
                 ) {
                     HomeTileCell(
                         view = view,
                         icons = icons,
                         iconStyleKey = iconStyleKey,
                         badgeCount = badgeCount,
-                        iconSize = iconSize,
+                        iconSize = metrics.iconSizeOf(tile).dp,
+                        dockIconSize = metrics.iconSize.dp,
                         showLabels = showLabels,
                         onLaunch = onLaunch,
                         onOpenFolder = onOpenFolder,
@@ -155,6 +159,7 @@ internal fun HomePage(
                         onBounds = { rect -> onTileBounds(view.key, rect) },
                         onOpenFrom = { rect -> onOpenFrom(view.key, rect) },
                         dragState = dragState,
+                        folderMotion = folderMotion,
                         modifier = Modifier.itemMotion(itemMotions, view.key),
                     )
                 },
@@ -269,19 +274,21 @@ internal fun HomePage(
             )
         }
 
-        val resizingWidget = resizeWidgetId?.let { id -> pageWidgets.firstOrNull { widget -> widget.appWidgetId == id } }
-        if (resizingWidget != null) {
+        val resizingWidget = pageWidgets.firstOrNull { widget -> HomeItemKey.Widget(widget.appWidgetId) == resizeKey }
+        val resizingFolder = pageTiles.firstOrNull { tile -> tile.folder != null && tileKey(tile) == resizeKey }
+        if (resizeKey != null && (resizingWidget != null || resizingFolder != null)) {
             add(
                 HomePageItem(
-                    key = "resize:${resizingWidget.appWidgetId}",
+                    key = "resize:$resizeKey",
                     rect = CellRect(x = 0, y = 0, spanX = columns, spanY = rows),
                 ) {
-                    WidgetResizeOverlay(
-                        widget = resizingWidget,
+                    val item = resizingWidget?.let { widget -> resizableWidget(widget, metrics, columns, rows) }
+                        ?: resizingFolder?.let { tile -> resizableFolder(home, tile) }
+                        ?: return@HomePageItem
+                    ItemResizeOverlay(
+                        item = item,
                         metrics = metrics,
-                        columns = columns,
-                        rows = rows,
-                        onResize = { spanX, spanY -> onResize(resizingWidget.appWidgetId, spanX, spanY) },
+                        onResize = { spanX, spanY -> onResize(resizeKey, spanX, spanY) },
                         onDone = onResizeDone,
                         visible = resizing,
                         onHidden = onResizeHidden,
