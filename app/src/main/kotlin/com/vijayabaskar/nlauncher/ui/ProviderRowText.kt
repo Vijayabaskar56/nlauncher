@@ -40,7 +40,7 @@ internal fun quickActionGlyph(kind: QuickActionKind): ImageVector = when (kind) 
     QuickActionKind.StartTimer -> V2Glyphs.Timer
     QuickActionKind.ScheduleEvent -> V2Glyphs.Calendar
     QuickActionKind.ShowOnMap -> V2Glyphs.Map
-    QuickActionKind.Share -> V2Glyphs.Send
+    QuickActionKind.Share -> V2Glyphs.Share
     QuickActionKind.SearchWeb -> CommandGlyphs.Web
     QuickActionKind.OpenLink -> CommandGlyphs.Link
     QuickActionKind.SearchInApp -> V2Glyphs.Search

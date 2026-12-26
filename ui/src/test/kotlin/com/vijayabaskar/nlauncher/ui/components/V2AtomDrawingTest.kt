@@ -80,17 +80,15 @@ class V2AtomDrawingTest {
     }
 
     @Test
-    fun theOnlyRedInATypingPillIsItsMark() {
+    fun aTypingPillWithNothingToEnterHasNoRed() {
         show {
             V2AskPill(Modifier.width(300.dp).testTag("pill"), mode = V2AskPillMode.Typing, query = "ch", showEnter = false)
         }
-        val red = redColumns()
-        assertTrue("the mark's centre is red", red.isNotEmpty())
-        assertTrue("the cursor is ink, not red: $red", red.all { it < 60 })
+        assertEquals("the magnifier and the cursor are ink", emptyList<Int>(), redColumns())
     }
 
     @Test
-    fun theMarkGivesItsRedToEnter() {
+    fun enterIsATypingPillsOnlyRed() {
         show {
             V2AskPill(Modifier.width(300.dp).testTag("pill"), mode = V2AskPillMode.Typing, query = "ch", showEnter = true)
         }

@@ -307,7 +307,7 @@ internal fun ResultAction.glyph(): ImageVector = when (this) {
     ResultAction.Call -> V2Glyphs.Phone
     ResultAction.Message -> V2Glyphs.Message
     ResultAction.Email -> V2Glyphs.Mail
-    ResultAction.Share -> V2Glyphs.Send
+    ResultAction.Share -> V2Glyphs.Share
     ResultAction.ShowInFolder -> V2Glyphs.Folder
     ResultAction.CopyLink -> CommandGlyphs.Link
     ResultAction.Directions -> V2Glyphs.Navigation

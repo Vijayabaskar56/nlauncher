@@ -1404,7 +1404,6 @@ fun HomeScreen(
                                     .padding(horizontal = HomeMetrics.padH)
                                     .graphicsLayer { alpha = 1f - editMotion.fraction },
                                 mode = V2AskPillMode.Resting,
-                                markCentre = LauncherTheme.colors.text2,
                                 placeholder = stringResource(R.string.home_search_placeholder),
                                 onOverflowClick = if (!editing) ({ overflowOpen = true }) else null,
                                 onOverflowAnchor = { anchor -> overflowAnchor = anchor },
@@ -1573,13 +1572,13 @@ fun HomeScreen(
                         shortcuts = menuShortcuts.take(MaxPopupShortcuts).map { shortcut ->
                             HomePopupAction(
                                 label = shortcut.label,
-                                glyph = V2Glyphs.Send,
+                                glyph = V2Glyphs.Shortcut,
                                 icon = { size ->
                                     ShortcutTileIcon(
                                         shortcut = shortcut,
                                         shortcuts = homeShortcuts,
                                         size = size,
-                                        placeholder = { V2Icon(V2Glyphs.Send, size, colors.text2) },
+                                        placeholder = { V2Icon(V2Glyphs.Shortcut, size, colors.text2) },
                                     )
                                 },
                             ) {

@@ -224,10 +224,14 @@ hotswan reload --device <emulator serial> --module :app   # after each edit; `ho
   launcher's `ui` package sits beside it. The kit takes a plain `ThemeSpec` and never reads
   settings; the launcher maps its `ThemeSettings` to one in `app/…/theme/LauncherThemeSettings.kt`.
   Its unit tests run in `:ui`; its Roborazzi baselines stay in `app`.
+- Every glyph the launcher, Settings and Notes draw comes from `V2Glyphs` in `:ui`: Lucide's icons at one 1.5
+  stroke, no fills. Add a missing one there from Lucide, never in a screen; `GlyphSetTest` checks. The
+  `*Glyphs.kt` files in `app` and `notes` only say which one stands for what. `glyphs-light.png` and
+  `glyphs-dark.png` show the whole set.
 - The launcher depends on `:ui`'s release build, pinned by an attribute on the dependency in
   `app/build.gradle.kts`. HotSwan instruments a debug library module from the app, and its
   desktop-JVM interpreter then passes a null receiver into kit methods (`PaletteColors.copy`,
-  `v2Glyph`) and fails launcher unit tests. `ui/catalog` (`:ui:catalog`) is a gallery app on the
+  `V2Glyphs`) and fails launcher unit tests. `ui/catalog` (`:ui:catalog`) is a gallery app on the
   kit's debug build, for hot-reloading kit work: a Live page of working components and a Reference
   page of the sample boards. Add a new component to `LiveSamples.kt`. To judge motion on a phone,
   build `:ui:catalog:assembleStaging` (R8, no HotSwan).

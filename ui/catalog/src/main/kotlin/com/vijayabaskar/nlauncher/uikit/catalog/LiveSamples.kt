@@ -290,7 +290,7 @@ private fun Fields() {
 private fun SearchParts(state: LiveCatalogState) {
     var query by remember { mutableStateOf("") }
     LauncherGround {
-        V2ResultRow("Chrome", kind = "Open", topHit = true, glyph = V2Glyphs.Chrome, onClick = {}, modifier = Modifier.fillMaxWidth())
+        V2ResultRow("Chrome", kind = "Open", topHit = true, glyph = V2Glyphs.Globe, onClick = {}, modifier = Modifier.fillMaxWidth())
         V2ResultRow("Camera", kind = "App", glyph = V2Glyphs.Camera, onClick = {}, modifier = Modifier.fillMaxWidth())
         V2AskPill(
             modifier = Modifier.fillMaxWidth(),
