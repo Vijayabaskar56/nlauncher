@@ -34,7 +34,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
-import com.vijayabaskar.nlauncher.ui.components.V2KeycapHint
 import com.vijayabaskar.nlauncher.ui.components.currentV2TextLayouts
 
 private const val KindSeparator = "·"
@@ -44,10 +43,11 @@ private const val OwnRowTextLayouts = 24
 
 /**
  * A Search result row's body: the same 56 dp row [com.vijayabaskar.nlauncher.ui.components.V2ResultRow]
- * draws (leading plate, title, a second line with the kind and any subtitle, the top hit's keycap
- * hint or [trailing] buttons), laid out by one node instead of nested rows and columns, with its
- * texts laid out through the shared text layouts. Each text keeps its own semantics node, so
- * TalkBack and UI tests read the same texts as before.
+ * draws (leading plate, title, a second line with the kind and any subtitle, [trailing] buttons),
+ * laid out by one node instead of nested rows and columns, with its texts laid out through the
+ * shared text layouts. Each text keeps its own semantics node, so TalkBack and UI tests read the
+ * same texts as before. The top hit has a plate and no keycap: the button in the search field is
+ * the one place that shows what Enter does.
  */
 @Composable
 internal fun SearchResultRowBody(
@@ -59,7 +59,7 @@ internal fun SearchResultRowBody(
     leading: @Composable () -> Unit,
     trailing: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
-    /** The app's notifications, as a number before the hint or the buttons; 0 draws none. */
+    /** The app's notifications, as a number before the buttons; 0 draws none. */
     count: Int = 0,
     /** The row lies on a card: its plate steps up a shade, and the lit row has the card's corners. */
     inCard: Boolean = false,
@@ -89,7 +89,7 @@ internal fun SearchResultRowBody(
         glass -> modifier.background(colors.glass, shape).border(V2Spacing.hairline, colors.glassLine, shape)
         else -> modifier.background(colors.tile2, shape)
     }
-    val hasTrailing = trailing != null || topHit || count > 0
+    val hasTrailing = trailing != null || count > 0
     val hasKind = kind != null && liveSubtitle == null
     val hasSubtitle = subtitle != null || liveSubtitle != null
     val policy = remember(hasKind, hasSubtitle, hasTrailing, growsWithFont) {
@@ -128,13 +128,7 @@ internal fun SearchResultRowBody(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     if (count > 0) RowCount(count)
-                    when {
-                        // Buttons take the hint's place: beside them it would squeeze the subtitle, and the
-                        // search pill already names what Enter opens.
-                        trailing != null -> trailing()
-                        // Decorative: its glyph carries no description and the row's second line speaks kind.
-                        topHit -> V2KeycapHint()
-                    }
+                    trailing?.invoke()
                 }
             }
         },

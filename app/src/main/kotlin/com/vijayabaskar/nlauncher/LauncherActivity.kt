@@ -3,6 +3,10 @@ package com.vijayabaskar.nlauncher
 import com.vijayabaskar.nlauncher.calendar.CalendarSource
 import com.vijayabaskar.nlauncher.localsearch.ContextPermissionChecker
 import com.vijayabaskar.nlauncher.ui.SheetAnswer
+import com.vijayabaskar.nlauncher.ui.components.V2BackCardHandler
+import com.vijayabaskar.nlauncher.ui.components.rememberV2BackCard
+import com.vijayabaskar.nlauncher.ui.components.v2BackBeneath
+import com.vijayabaskar.nlauncher.ui.components.v2BackCard
 import com.vijayabaskar.nlauncher.ui.isHiddenBy
 import com.vijayabaskar.nlauncher.ui.home.builtin.BuiltinWidgetEnvironment
 import com.vijayabaskar.nlauncher.ui.home.builtin.CalendarAgendaSource
@@ -60,7 +64,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toAndroidRect
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -84,11 +87,14 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vijayabaskar.nlauncher.backup.BackupController
 import com.vijayabaskar.nlauncher.icons.IconStyle
+import com.vijayabaskar.nlauncher.icons.iconStyleFor
 import com.vijayabaskar.nlauncher.notifications.NotificationState
 import com.vijayabaskar.nlauncher.notifications.NotifyingApp
 import com.vijayabaskar.nlauncher.settings.AppOverride
 import com.vijayabaskar.nlauncher.settings.LauncherSettings
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
+import com.vijayabaskar.nlauncher.settingsearch.SettingsLink
+import com.vijayabaskar.nlauncher.theme.LauncherColors
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherHomeTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherSearchTheme
@@ -244,7 +250,7 @@ class LauncherActivity : ComponentActivity() {
                     val appearanceIsDark = LauncherTheme.colors.isDark
                     SideEffect { viewModel.setAppearanceDark(appearanceIsDark) }
                     val density = LocalDensity.current
-                    val rowIconSizePx = with(density) { LauncherTheme.metrics.rowIconSize.roundToPx() }
+                    val rowIconSizePx = with(density) { V2Spacing.leadingPlate.roundToPx() }
                     val gridIconSizePx = with(density) { gridIconSizeDp(settings.home).dp.roundToPx() }
                     LaunchedEffect(Unit) {
                         withFrameNanos { }
@@ -266,6 +272,8 @@ class LauncherActivity : ComponentActivity() {
                     val settingsPresence = remember {
                         Animatable(if (viewModel.isSettingsOpen) 1f else 0f)
                     }
+                    val settingsBack = rememberV2BackCard()
+                    val tagManagerBack = rememberV2BackCard()
                     var settingsComposed by remember { mutableStateOf(viewModel.isSettingsOpen) }
                     var settingsAtRoot by remember { mutableStateOf(true) }
 
@@ -284,10 +292,18 @@ class LauncherActivity : ComponentActivity() {
                         settingsAtRoot = true
                         if (viewModel.isSettingsOpen) {
                             settingsComposed = true
+                            launch { settingsBack.settleBack() }
                             settingsPresence.animateTo(1f, if (disabled) snap() else V2Motion.settle())
                         } else {
-                            settingsPresence.animateTo(0f, if (disabled) snap() else V2Motion.fast())
+                            // Swiped away, Settings goes on to the side from where the finger let it go.
+                            if (settingsBack.isActive && !disabled) {
+                                settingsBack.leave()
+                                settingsPresence.snapTo(0f)
+                            } else {
+                                settingsPresence.animateTo(0f, if (disabled) snap() else V2Motion.fast())
+                            }
                             settingsComposed = false
+                            settingsBack.reset()
                         }
                     }
                     // Predictive back from Search drags the return: progress drives the same
@@ -317,24 +333,14 @@ class LauncherActivity : ComponentActivity() {
                     // Back at the Home root is a no-op rather than finishing the Home activity.
                     BackHandler(enabled = viewModel.surface == Surface.Home && !viewModel.isSettingsOpen) { }
 
-                    // Predictive back from the Settings root takes the whole Settings surface away
-                    // with the finger and cancels cleanly.
-                    PredictiveBackHandler(enabled = viewModel.isSettingsOpen && settingsAtRoot) { backProgress ->
-                        var completed = false
-                        try {
-                            backProgress.collect { event ->
-                                settingsPresence.snapTo((1f - event.progress).coerceIn(0f, 1f))
-                            }
-                            completed = true
-                        } finally {
-                            if (completed) {
-                                viewModel.closeSettings()
-                            } else if (viewModel.isSettingsOpen) {
-                                // Not when the Home button ended the gesture: Settings is on its way out then.
-                                scope.launch { settingsPresence.animateTo(1f, if (disabled) snap() else V2Motion.settle()) }
-                            }
-                        }
-                    }
+                    // A Back swipe from the Settings root holds the whole of Settings as a card over
+                    // Home or Search. Not returned when the Home button ended it: Settings is on its way out then.
+                    V2BackCardHandler(
+                        card = settingsBack,
+                        enabled = viewModel.isSettingsOpen && settingsAtRoot,
+                        canReturn = { viewModel.isSettingsOpen },
+                        onBack = viewModel::closeSettings,
+                    )
 
                     // Everything a pin request's sheet opens over: Home, Search or Settings. It blurs
                     // and dims while the sheet is up, as a surface does under Search's sheets.
@@ -349,6 +355,7 @@ class LauncherActivity : ComponentActivity() {
                                 // Under Settings, neither a screen reader nor a keyboard reaches it.
                                 modifier = Modifier
                                     .fillMaxSize()
+                                    .v2BackBeneath(settingsBack)
                                     .then(if (viewModel.isSettingsOpen) Modifier.clearAndSetSemantics {} else Modifier)
                                     .v2FocusCoveredBy(settingsFocus.takeIf { settingsComposed && viewModel.isSettingsOpen }),
                                 onPullDismiss = viewModel::closeSearch,
@@ -425,6 +432,7 @@ class LauncherActivity : ComponentActivity() {
                                         alpha = presence
                                         translationY = (1f - presence) * V2Motion.slide.toPx()
                                     }
+                                    .v2BackCard(settingsBack)
                                     .focusRequester(settingsFocus)
                                     .v2ModalFocus(open = viewModel.isSettingsOpen, onlyFromKeys = true),
                             ) {
@@ -433,6 +441,7 @@ class LauncherActivity : ComponentActivity() {
                                 key(viewModel.settingsSession) {
                                     CompositionLocalProvider(LocalHomeShortcuts provides homeShortcuts) {
                                     SettingsScreen(
+                                        modifier = Modifier.v2BackBeneath(tagManagerBack),
                                         settings = settings,
                                         iconPacks = iconPacks,
                                         initialSection = viewModel.settingsSection,
@@ -458,6 +467,7 @@ class LauncherActivity : ComponentActivity() {
                                 SettingsOverlayPage(
                                     visible = viewModel.isTagManagerOverSettings,
                                     onBack = viewModel::closeTagManagerOverSettings,
+                                    card = tagManagerBack,
                                 ) {
                                     TagManagerPanel(viewModel, settings, onBack = viewModel::closeTagManagerOverSettings)
                                 }
@@ -539,7 +549,15 @@ class LauncherActivity : ComponentActivity() {
             LaunchPurpose.Home -> Unit
             LaunchPurpose.OpenSearch -> viewModel.openSearch()
             LaunchPurpose.ConfirmPin -> intent?.let(pinRequests::offer)
+            LaunchPurpose.OpenSettings -> openSettingsLink(intent)
         }
+    }
+
+    /** Opens the part of Settings a copied link names, or its top for one this build does not know. */
+    private fun openSettingsLink(intent: Intent?) {
+        // Also takes away a tag manager left open over Settings.
+        viewModel.closeSettings()
+        viewModel.openSettings(SettingsLink.sectionOf(intent?.dataString))
     }
 
     // Home pressed while the launcher is already in front arrives here, not in onCreate, and so
@@ -556,6 +574,12 @@ class LauncherActivity : ComponentActivity() {
                 viewModel.openSearch()
             }
             LaunchPurpose.ConfirmPin -> pinRequests.offer(intent)
+            LaunchPurpose.OpenSettings -> {
+                cancelSwipe()
+                pinRequests.dismiss()
+                viewModel.dismissActions()
+                openSettingsLink(intent)
+            }
         }
     }
 
@@ -644,39 +668,26 @@ private data class IconReloadKey(
     val iconDay: Long,
 )
 
-/** How icons are drawn under the current settings and theme. */
+/** How icons are drawn under the current settings and theme; see [iconStyleFor] for [onCard]. */
 @Composable
-private fun rememberIconStyle(settings: LauncherSettings): IconStyle {
+private fun rememberIconStyle(settings: LauncherSettings, onCard: Boolean): IconStyle {
     val colors = LauncherTheme.colors
-    return remember(settings.icons, colors) {
-        IconStyle(
-            settings = settings.icons,
-            themedBackgroundArgb = colors.backgroundSecondary.toArgb(),
-            themedForegroundArgb = colors.text.toArgb(),
-        )
-    }
+    return remember(settings.icons, colors, onCard) { iconStyleFor(settings.icons, colors, onCard) }
 }
 
-@Composable
-private fun rememberIconReloadKey(viewModel: LauncherViewModel, settings: LauncherSettings, style: IconStyle): IconReloadKey =
-    remember(style, settings.appOverrides, viewModel.appListGeneration, viewModel.iconDay) {
-        IconReloadKey(
-            style = style,
-            appOverrides = settings.appOverrides,
-            appListGeneration = viewModel.appListGeneration,
-            iconDay = viewModel.iconDay,
-        )
-    }
+private fun LauncherViewModel.rowIcons(style: IconStyle, onCard: RowIcons? = null) = RowIcons(
+    cached = { result, sizePx -> cachedRowIcon(result, sizePx, style) },
+    lastShown = ::lastShownRowIcon,
+    load = { result, sizePx -> loadRowIcon(result, sizePx, style) },
+    onCard = onCard,
+)
 
-/** Home's icons in [style]. */
-@Composable
-private fun rememberHomeIcons(viewModel: LauncherViewModel, style: IconStyle): HomeIcons = remember(viewModel, style) {
-    HomeIcons(
-        cached = { app, sizePx -> viewModel.cachedIcon(app, sizePx, style) },
-        lastShown = viewModel::lastShownIcon,
-        load = { app, sizePx -> viewModel.loadIcon(app, sizePx, style) },
-    )
-}
+private fun LauncherViewModel.homeIcons(style: IconStyle, onCard: HomeIcons? = null) = HomeIcons(
+    cached = { app, sizePx -> cachedIcon(app, sizePx, style) },
+    lastShown = ::lastShownIcon,
+    load = { app, sizePx -> loadIcon(app, sizePx, style) },
+    onCard = onCard,
+)
 
 /** The shortcuts pinned to Home. */
 @Composable
@@ -696,12 +707,14 @@ private fun rememberHomeShortcuts(viewModel: LauncherViewModel): HomeShortcuts {
 @Composable
 private fun rememberHomePreview(viewModel: LauncherViewModel, settings: LauncherSettings): HomePreviewSource {
     val apps by viewModel.homeApps.collectAsStateWithLifecycle()
-    val iconStyle = rememberIconStyle(settings)
-    val icons = rememberHomeIcons(viewModel, iconStyle)
-    val iconReloadKey = rememberIconReloadKey(viewModel, settings, iconStyle)
     val wallpaper = rememberWallpaperLook()
-    return remember(apps, settings.hiddenApps, icons, iconReloadKey, wallpaper) {
-        HomePreviewSource(apps, settings.hiddenApps, icons, iconReloadKey, wallpaper)
+    val iconStyleKey = listOf(settings.icons, settings.appOverrides, viewModel.appListGeneration, viewModel.iconDay)
+    return remember(viewModel, apps, settings.hiddenApps, iconStyleKey, wallpaper) {
+        fun iconsFor(colors: LauncherColors): HomeIcons {
+            val onCard = viewModel.homeIcons(iconStyleFor(settings.icons, colors, onCard = true))
+            return viewModel.homeIcons(iconStyleFor(settings.icons, colors, onCard = false), onCard)
+        }
+        HomePreviewSource(apps, settings.hiddenApps, ::iconsFor, iconStyleKey, wallpaper)
     }
 }
 
@@ -717,7 +730,7 @@ private fun rememberProfilesUi(viewModel: LauncherViewModel): ProfilesUi {
 private fun rememberGestureAppChoices(viewModel: LauncherViewModel, settings: LauncherSettings): GestureAppChoices {
     val apps by viewModel.apps.collectAsStateWithLifecycle()
     val shortcuts by viewModel.shortcuts.collectAsStateWithLifecycle()
-    val iconStyle = rememberIconStyle(settings)
+    val iconStyle = rememberIconStyle(settings, onCard = true)
     return remember(apps, shortcuts, iconStyle) {
         GestureAppChoices(
             apps = apps,
@@ -734,7 +747,7 @@ private fun rememberGestureAppChoices(viewModel: LauncherViewModel, settings: La
 @Composable
 private fun rememberSearchAppChoices(viewModel: LauncherViewModel, settings: LauncherSettings): SearchAppChoices {
     val allApps by viewModel.allApps.collectAsStateWithLifecycle()
-    val iconStyle = rememberIconStyle(settings)
+    val iconStyle = rememberIconStyle(settings, onCard = true)
     return remember(allApps, iconStyle) {
         SearchAppChoices(
             installed = allApps,
@@ -750,14 +763,10 @@ private fun rememberSearchAppChoices(viewModel: LauncherViewModel, settings: Lau
 private fun rememberHiddenApps(viewModel: LauncherViewModel, settings: LauncherSettings): HiddenApps {
     val allApps by viewModel.allApps.collectAsStateWithLifecycle()
     val lookup by viewModel.markedResults.collectAsStateWithLifecycle()
-    val iconStyle = rememberIconStyle(settings)
+    val iconStyle = rememberIconStyle(settings, onCard = true)
     val resources = LocalContext.current.resources
     val rowIcons = remember(viewModel, iconStyle) {
-        RowIcons(
-            cached = { result, sizePx -> viewModel.cachedRowIcon(result, sizePx, iconStyle) },
-            lastShown = viewModel::lastShownRowIcon,
-            load = { result, sizePx -> viewModel.loadRowIcon(result, sizePx, iconStyle) },
-        )
+        viewModel.rowIcons(iconStyle)
     }
     return remember(allApps, settings.hiddenApps, settings.hiddenResults, lookup, iconStyle, rowIcons) {
         HiddenApps(
@@ -787,7 +796,7 @@ private fun rememberHiddenApps(viewModel: LauncherViewModel, settings: LauncherS
 @Composable
 private fun rememberBuiltinWidgets(viewModel: LauncherViewModel, settings: LauncherSettings): BuiltinWidgetEnvironment {
     val context = LocalContext.current
-    val iconStyle = rememberIconStyle(settings)
+    val iconStyle = rememberIconStyle(settings, onCard = true)
     val currentSettings by rememberUpdatedState(settings)
     return remember(viewModel, iconStyle, context) {
         val calendarSource = CalendarSource(context.contentResolver, ContextPermissionChecker(context))
@@ -816,11 +825,7 @@ private fun rememberBuiltinWidgets(viewModel: LauncherViewModel, settings: Launc
                         lookup.resolveAll(marks.favoriteResults).filterNot { row -> row.isHiddenBy(marks.hiddenApps, marks.hiddenResults) }
                     }
                 },
-                icons = RowIcons(
-                    cached = { result, sizePx -> viewModel.cachedRowIcon(result, sizePx, iconStyle) },
-                    lastShown = viewModel::lastShownRowIcon,
-                    load = { result, sizePx -> viewModel.loadRowIcon(result, sizePx, iconStyle) },
-                ),
+                icons = viewModel.rowIcons(iconStyle),
                 iconStyleKey = iconStyle,
                 onLaunch = viewModel::launch,
             ),
@@ -852,9 +857,17 @@ private fun HomeSurface(
     onSwipeUpFollow: (Float) -> Unit = {},
     onSwipeUpRelease: (commit: Boolean, speed: Float) -> Unit = { _, _ -> },
 ) {
-    val iconStyle = rememberIconStyle(settings)
-    val iconReloadKey = rememberIconReloadKey(viewModel, settings, iconStyle)
-    val icons = rememberHomeIcons(viewModel, iconStyle)
+    val iconStyle = rememberIconStyle(settings, onCard = false)
+    val cardIconStyle = rememberIconStyle(settings, onCard = true)
+    val iconReloadKey = remember(iconStyle, settings.appOverrides, viewModel.appListGeneration, viewModel.iconDay) {
+        IconReloadKey(
+            style = iconStyle,
+            appOverrides = settings.appOverrides,
+            appListGeneration = viewModel.appListGeneration,
+            iconDay = viewModel.iconDay,
+        )
+    }
+    val icons = remember(viewModel, iconStyle, cardIconStyle) { viewModel.homeIcons(iconStyle, onCard = viewModel.homeIcons(cardIconStyle)) }
     val apps by viewModel.homeApps.collectAsStateWithLifecycle()
     // Collected as a State but read only inside the badge leaves, so a badge change never
     // recomposes HomeScreen. Off means no collection at all.
@@ -981,7 +994,7 @@ private fun TagManagerPanel(viewModel: LauncherViewModel, settings: LauncherSett
     val pickable by viewModel.pickResults.collectAsStateWithLifecycle()
     val lookup by viewModel.markedResults.collectAsStateWithLifecycle()
     val pickQuery = viewModel.pickQuery
-    val iconStyle = rememberIconStyle(settings)
+    val iconStyle = rememberIconStyle(settings, onCard = true)
     val iconReloadKey = remember(iconStyle, settings.appOverrides, viewModel.appListGeneration, viewModel.iconDay) {
         IconReloadKey(
             style = iconStyle,
@@ -991,11 +1004,7 @@ private fun TagManagerPanel(viewModel: LauncherViewModel, settings: LauncherSett
         )
     }
     val rowIcons = remember(viewModel, iconStyle) {
-        RowIcons(
-            cached = { result, sizePx -> viewModel.cachedRowIcon(result, sizePx, iconStyle) },
-            lastShown = viewModel::lastShownRowIcon,
-            load = { result, sizePx -> viewModel.loadRowIcon(result, sizePx, iconStyle) },
-        )
+        viewModel.rowIcons(iconStyle)
     }
     val content = remember(settings.tagList, settings.resultTags, settings.favoriteResults, lookup, pickable, pickQuery) {
         val tags = settings.effectiveTags()
@@ -1027,7 +1036,8 @@ private fun Launcher(
 ) {
     // Read only in the Search branch below, so new sections recompose that branch, not the panels and sheets.
     val shownState = viewModel.sections.collectAsStateWithLifecycle()
-    val iconStyle = rememberIconStyle(settings)
+    val iconStyle = rememberIconStyle(settings, onCard = false)
+    val cardIconStyle = rememberIconStyle(settings, onCard = true)
     val iconReloadKey = remember(iconStyle, settings.appOverrides, viewModel.appListGeneration, viewModel.iconDay) {
         IconReloadKey(
             style = iconStyle,
@@ -1036,13 +1046,7 @@ private fun Launcher(
             iconDay = viewModel.iconDay,
         )
     }
-    val rowIcons = remember(viewModel, iconStyle) {
-        RowIcons(
-            cached = { result, sizePx -> viewModel.cachedRowIcon(result, sizePx, iconStyle) },
-            lastShown = viewModel::lastShownRowIcon,
-            load = { result, sizePx -> viewModel.loadRowIcon(result, sizePx, iconStyle) },
-        )
-    }
+    val rowIcons = remember(viewModel, iconStyle, cardIconStyle) { viewModel.rowIcons(iconStyle, onCard = viewModel.rowIcons(cardIconStyle)) }
 
     val badges by NotificationState.badges.collectAsStateWithLifecycle()
     val showBadges = settings.home.showBadges
@@ -1123,36 +1127,17 @@ private fun Launcher(
     val allAppsOverflowActions = listOf(settingsAction, wallpaperAction, hiddenAppsAction, tagsAction)
 
     val scope = rememberCoroutineScope()
-    val disabled = rememberAnimationsDisabled()
-    val panelBack = remember { Animatable(0f) }
-    PredictiveBackHandler(
+    val panelBack = rememberV2BackCard()
+    V2BackCardHandler(
+        card = panelBack,
         enabled = viewModel.searchPanel != SearchPanel.Search && !viewModel.isSettingsOpen,
-    ) { backProgress ->
-        var completed = false
-        try {
-            backProgress.collect { event ->
-                panelBack.snapTo(event.progress.coerceIn(0f, 1f))
-            }
-            completed = true
-        } finally {
-            if (completed) viewModel.closeSearchPanel()
-            // In the same call as the panel closing, so Search is in place on its first frame.
-            scope.launch(start = CoroutineStart.UNDISPATCHED) {
-                if (completed || disabled) panelBack.snapTo(0f)
-                else panelBack.animateTo(0f, V2Motion.settle())
-            }
-        }
+    ) {
+        viewModel.closeSearchPanel()
+        // In the same call as the panel closing, so Search is in place on its first frame.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { panelBack.reset() }
     }
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .graphicsLayer {
-                val back = panelBack.value.coerceIn(0f, 1f)
-                val scale = 1f - 0.04f * back
-                scaleX = scale
-                scaleY = scale
-                translationY = back * size.height * 0.12f
-            },
+        modifier = Modifier.fillMaxSize().v2BackCard(panelBack),
     ) {
         CompositionLocalProvider(LocalResultRowActions provides rowActions, LocalRowFavorites provides rowFavorites) {
         RecomposedAlone {

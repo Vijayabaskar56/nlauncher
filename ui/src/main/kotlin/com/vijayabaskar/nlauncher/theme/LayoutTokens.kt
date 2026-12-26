@@ -154,11 +154,9 @@ object HomeMetrics {
     val folderChipGap = 8.dp
     val folderBottomInset = 100.dp
 
-    /** Dock slot, home icon glyph and top/bottom bands around the pager. */
+    /** Dock slot and top/bottom bands around the pager. */
     val dockSlotWidth = 72.dp
     val dockSlotInset = 4.dp
-    val appGlyph = 24.dp
-    val folderMiniGlyph = 13.dp
     val topBand = 10.dp
     val bottomBand = 10.dp
 }

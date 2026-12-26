@@ -36,7 +36,6 @@ import com.vijayabaskar.nlauncher.ui.AsyncIcon
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.V2Message
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupPart
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 
@@ -171,7 +170,7 @@ internal fun <T> HiddenAppsList(
     // part of the card, since a lazy list cannot wrap its rows in one clipped column.
     // The note fades in when the last app is unhidden, not when the page opens on an empty list: the page itself is moving then.
     val openedEmpty = remember { items.isEmpty() }
-    LazyColumn(state = listState, modifier = modifier.fillMaxWidth().settingsFadingEdges(listState)) {
+    LazyColumn(state = listState, modifier = modifier.fillMaxWidth().settingsFadingEdges(listState, fadesTop = false)) {
         if (bigTitle != null) {
             item(key = "title", contentType = "title") {
                 Box(modifier = Modifier.padding(horizontal = V2Spacing.pageMargin)) { bigTitle() }
@@ -251,8 +250,9 @@ private fun HiddenAppItem(
         }
     }
     V2SettingsGroupPart(isFirst = isFirst, isLast = isLast, modifier = modifier.padding(horizontal = V2Spacing.pageMargin)) {
-        V2SettingsRow(
+        SettingsRow(
             title = label,
+            about = RowAbout.HiddenItem,
             trailing = V2SettingsTrailing.None,
             leading = icon,
             leadingSize = V2Spacing.leadingPlate,

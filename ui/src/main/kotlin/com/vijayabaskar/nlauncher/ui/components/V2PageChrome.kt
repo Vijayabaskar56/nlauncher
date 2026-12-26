@@ -1,19 +1,24 @@
 package com.vijayabaskar.nlauncher.ui.components
 
-import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.DecayAnimationSpec
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateDecay
+import androidx.compose.animation.core.calculateTargetValue
+import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.computedStateOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.layout.onSizeChanged
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import androidx.compose.foundation.layout.Arrangement
@@ -58,6 +63,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.uikit.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
@@ -116,48 +122,109 @@ fun V2PageHeader(
     }
 }
 
-/** How far the bar's small title rises as it fades in. */
-private val BarTitleRise = 4.dp
+/** How far a page scrolls, once its big title is gone, while the small one fades in. */
+private val TitleHandover = 12.dp
+
+/** The space between the bar and the page's first item once the header has collapsed. */
+val V2CollapsedHeaderGap = V2Spacing.pageTitleBottomGap - TitleHandover
 
 /**
- * How far a page's big title has gone under its [V2PageBar], from its page's [state]. The big title
- * must be the first thing the state scrolls: the first child of a scrolled column, or a lazy list's
- * first item.
+ * How a page's header follows its scrolling [state]. The big title must be the first thing the state
+ * scrolls: the first child of a scrolled column, or a lazy list's first item. Put [settle] on a
+ * parent of what scrolls, so a page that is let go never rests with its title cut in half.
  */
 @Stable
-class V2PageScroll internal constructor(private val state: ScrollableState) {
+class V2PageScroll internal constructor(
+    private val state: ScrollableState,
+    private val handoverPx: Int,
+    private val decay: DecayAnimationSpec<Float>,
+    private val isInstant: Boolean,
+) {
     internal var titleHeightPx by mutableIntStateOf(0)
 
-    /** 0 while the big title is whole, 1 once it has scrolled under the bar. Read it while drawing. */
-    val collapse: Float
-        get() {
-            val height = titleHeightPx
-            if (height <= 0) return 0f
-            val scrolled = when (state) {
-                is ScrollState -> state.value.toFloat()
-                is LazyListState -> if (state.firstVisibleItemIndex > 0) Float.MAX_VALUE else state.firstVisibleItemScrollOffset.toFloat()
-                else -> 0f
-            }
-            return (scrolled / height).coerceIn(0f, 1f)
+    private val geometry get() = V2PageHeaderGeometry(titleHeightPx, handoverPx)
+
+    /** How far the page is from its top, or endless where a lazy list no longer has the title. */
+    private val scrolled: Float
+        get() = when (state) {
+            is ScrollState -> state.value.toFloat()
+            is LazyListState -> if (state.firstVisibleItemIndex > 0) Float.POSITIVE_INFINITY else state.firstVisibleItemScrollOffset.toFloat()
+            else -> 0f
         }
 
-    /** Brings the page back to its top, gliding there unless [instant]. */
-    suspend fun scrollToTop(instant: Boolean = false) {
+    /** 0 until the big title is wholly under the bar, then up to 1 as the page scrolls on. Read it while drawing. */
+    val barTitle: Float get() = geometry.barTitleAt(scrolled)
+
+    /** Brings the page back to its top, gliding there unless animations are off. */
+    suspend fun scrollToTop() {
         when (state) {
-            is ScrollState -> if (instant) state.scrollTo(0) else state.animateScrollTo(0)
-            is LazyListState -> if (instant) state.scrollToItem(0) else state.animateScrollToItem(0)
+            is ScrollState -> if (isInstant) state.scrollTo(0) else state.animateScrollTo(0)
+            is LazyListState -> if (isInstant) state.scrollToItem(0) else state.animateScrollToItem(0)
         }
+    }
+
+    /** Lands a fling at one end of the header when it would have stopped part way through it. */
+    val settle: NestedScrollConnection = object : NestedScrollConnection {
+        override suspend fun onPreFling(available: Velocity): Velocity {
+            if (isInstant) return Velocity.Zero
+            return if (settleFrom(velocity = -available.y)) Velocity(0f, available.y) else Velocity.Zero
+        }
+
+        // A lazy list cannot say how far off its title is until it is back, so a long fling ends here.
+        override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
+            settleFrom(velocity = 0f)
+            return Velocity.Zero
+        }
+    }
+
+    /** Takes over a page let go at [velocity], if it would rest part way through the header. */
+    private suspend fun settleFrom(velocity: Float): Boolean {
+        val from = scrolled
+        val header = geometry
+        val coast = decay.calculateTargetValue(0f, velocity)
+        val rest = header.restFor(landing = from + coast) ?: return false
+        // A page too short to collapse can only show its last rows from here.
+        val isAtEnd = !state.canScrollForward && velocity >= 0f
+        if (isAtEnd) return false
+        val distance = rest - from
+        state.scroll {
+            var moved = 0f
+            fun moveTo(position: Float) {
+                scrollBy(position - moved)
+                moved = position
+            }
+            when {
+                isInstant -> moveTo(distance)
+                header.isLongFling(coast) -> {
+                    val stretch = distance / coast
+                    AnimationState(initialValue = 0f, initialVelocity = velocity).animateDecay(decay) { moveTo(value * stretch) }
+                }
+                else -> animate(
+                    initialValue = 0f,
+                    targetValue = distance,
+                    initialVelocity = velocity,
+                    animationSpec = V2Motion.settle(visibilityThreshold = 1f),
+                ) { position, _ -> moveTo(position) }
+            }
+        }
+        return true
     }
 }
 
 @Composable
-fun rememberV2PageScroll(state: ScrollableState): V2PageScroll = remember(state) { V2PageScroll(state) }
+fun rememberV2PageScroll(state: ScrollableState): V2PageScroll {
+    val handoverPx = with(LocalDensity.current) { TitleHandover.roundToPx() }
+    val decay = rememberSplineBasedDecay<Float>()
+    val isInstant = rememberAnimationsDisabled()
+    return remember(state, handoverPx, decay, isInstant) { V2PageScroll(state, handoverPx, decay, isInstant) }
+}
 
 /**
- * A page's pinned bar: the back arrow, and the title in small dots that fades in beside it once the
- * big title ([V2PageBigTitle]) has scrolled under the bar, and out as soon as it comes back.
- * While it shows, a tap on it scrolls the page back to the top. The big title stays the page's
- * heading for screen readers; the small one is announced only as that button.
+ * A page's pinned bar, as wide as the page: the back arrow, and beside it the title in small dots.
+ * The small title and the bar's hairline fade in with the scroll itself once the big title
+ * ([V2PageBigTitle]) is wholly under the bar. While the small title shows, a tap on it scrolls the
+ * page back to the top. The big title stays the page's heading for screen readers; the small one is
+ * announced only as that button.
  */
 @Composable
 fun V2PageBar(
@@ -167,19 +234,24 @@ fun V2PageBar(
     modifier: Modifier = Modifier,
     backDescription: String = "",
 ) {
-    val collapsed by remember(scroll) { computedStateOf { scroll.collapse >= 1f } }
-    val shown = remember(scroll) { Animatable(if (collapsed) 1f else 0f) }
-    val disabled = rememberAnimationsDisabled()
-    LaunchedEffect(collapsed, disabled) {
-        val target = if (collapsed) 1f else 0f
-        if (disabled) shown.snapTo(target) else shown.animateTo(target, if (collapsed) V2Motion.enter() else V2Motion.fast())
-    }
+    val showsTitle by remember(scroll) { derivedStateOf { scroll.barTitle > 0f } }
+    val line = LauncherTheme.colors.line
     // The arrow, not its touch target, lines up with the title.
     val touchOverhang = (V2Spacing.touchTarget - BackArrow) / 2
     Row(
         modifier = modifier
             .fillMaxWidth()
             .height(V2Spacing.touchTarget)
+            .drawBehind {
+                val thickness = V2Spacing.hairline.toPx()
+                drawRect(
+                    color = line,
+                    topLeft = Offset(0f, size.height - thickness),
+                    size = Size(size.width, thickness),
+                    alpha = scroll.barTitle,
+                )
+            }
+            .padding(horizontal = V2Spacing.pageMargin)
             .offset(x = V2Spacing.pageTitleInset - touchOverhang),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -194,16 +266,12 @@ fun V2PageBar(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .weight(1f)
-                .graphicsLayer {
-                    val progress = shown.value
-                    alpha = progress
-                    translationY = (1f - progress) * BarTitleRise.toPx()
-                }
+                .graphicsLayer { alpha = scroll.barTitle }
                 .then(
-                    if (collapsed) {
+                    if (showsTitle) {
                         Modifier.v2NamedButton(
                             label = toTop,
-                            onClickAction = { scope.launch { scroll.scrollToTop(instant = disabled) } },
+                            onClickAction = { scope.launch { scroll.scrollToTop() } },
                             indication = null,
                         )
                     } else {
@@ -216,7 +284,8 @@ fun V2PageBar(
 
 /**
  * The big dot title under a [V2PageBar], first in the page's scrolled content, then
- * [V2Spacing.pageTitleBottomGap] whatever comes next. It fades as it scrolls under the bar.
+ * [V2Spacing.pageTitleBottomGap] whatever comes next. It scrolls with the page at full ink, and the
+ * page's own clip cuts it at the bar.
  */
 @Composable
 fun V2PageBigTitle(title: String, scroll: V2PageScroll, modifier: Modifier = Modifier) {
@@ -227,7 +296,6 @@ fun V2PageBigTitle(title: String, scroll: V2PageScroll, modifier: Modifier = Mod
             maxLines = 2,
             modifier = Modifier
                 .onSizeChanged { size -> scroll.titleHeightPx = size.height }
-                .graphicsLayer { alpha = 1f - scroll.collapse }
                 .padding(start = V2Spacing.pageTitleInset, end = V2Spacing.pageTitleInset, top = V2Spacing.backTitleGap),
         )
     }

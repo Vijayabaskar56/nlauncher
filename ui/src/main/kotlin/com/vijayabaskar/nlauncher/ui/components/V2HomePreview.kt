@@ -171,7 +171,7 @@ fun V2HomePreview(
                     )
                     Spacer(Modifier.height(HomeMetrics.bottomBand))
                     Box(Modifier.height(HomeMetrics.searchButton).padding(horizontal = HomeMetrics.padH)) {
-                        V2AskPill(modifier = Modifier.fillMaxWidth(), placeholder = searchHint, markCentre = LauncherTheme.colors.text2)
+                        V2AskPill(modifier = Modifier.fillMaxWidth(), placeholder = searchHint)
                     }
                     Spacer(Modifier.height(V2Spacing.gestureBarHeight))
                 }

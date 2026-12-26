@@ -32,6 +32,7 @@ import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.settings.TileKind
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
+import com.vijayabaskar.nlauncher.theme.LauncherColors
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherHomeTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
@@ -68,7 +69,8 @@ class HomePreviewSource(
     /** Installed apps by id; null until they are read, which leaves placeholders. */
     val apps: Map<String, InstalledApp>?,
     val hiddenApps: Set<String>,
-    val icons: HomeIcons,
+    /** Home's icons under the colours of the theme they are drawn in. */
+    val icons: (LauncherColors) -> HomeIcons,
     val iconStyleKey: Any,
     /** Null when Android publishes no colours for the wallpaper; the previews then sit on the page's own ground. */
     val wallpaper: WallpaperLook?,
@@ -78,7 +80,7 @@ class HomePreviewSource(
         val None = HomePreviewSource(
             apps = null,
             hiddenApps = emptySet(),
-            icons = HomeIcons(cached = { _, _ -> null }, lastShown = { null }, load = { _, _ -> null }),
+            icons = { HomeIcons(cached = { _, _ -> null }, lastShown = { null }, load = { _, _ -> null }) },
             iconStyleKey = Unit,
             wallpaper = null,
         )
@@ -216,7 +218,7 @@ private fun PieceContent(piece: PreviewPiece, home: HomeSettings, source: HomePr
             BuiltinWidgetKind.Clock -> PreviewClock(home, frame, piece.item.spanY)
             // Another app's widget can only be drawn by its host, on Home itself.
             null -> WallpaperPlate(LauncherTheme.shapes.widget, Modifier.fillMaxSize()) {
-                V2Icon(builtinWidgetGlyph(null), HomeMetrics.appGlyph, LauncherTheme.colors.text2, Modifier.align(Alignment.Center))
+                V2Icon(builtinWidgetGlyph(null), V2Spacing.appIcon, LauncherTheme.colors.text2, Modifier.align(Alignment.Center))
             }
             else -> BuiltinWidgetPreview(kind, WidgetCells(piece.item.spanX, piece.item.spanY))
         }
@@ -224,16 +226,17 @@ private fun PieceContent(piece: PreviewPiece, home: HomeSettings, source: HomePr
 }
 
 @Composable
-private fun PreviewTile(view: HomeTileView, source: HomePreviewSource, iconSize: Dp, showLabel: Boolean) {
+private fun PreviewTile(view: HomeTileView, source: HomePreviewSource, iconSize: Dp, showLabel: Boolean, onCard: Boolean = false) {
+    val colors = LauncherTheme.colors
     HomeTileFace(
         view = view,
         label = view.label(),
-        icons = source.icons,
-        iconStyleKey = source.iconStyleKey,
+        icons = remember(source, colors) { source.icons(colors) },
+        iconStyleKey = source.iconStyleKey to colors,
         badgeCount = { 0 },
         iconSize = iconSize,
         showLabels = showLabel,
-        onCard = false,
+        onCard = onCard,
     )
 }
 
@@ -287,7 +290,7 @@ internal fun SettingsAppearancePreview(
             wallpaper = wallpaper.color,
             description = stringResource(R.string.settings_appearance_preview),
             modifier = modifier,
-            leading = { size -> PreviewTile(tiles.firstOrNull { it is HomeTileView.App } ?: tiles.first(), source, size, showLabel = false) },
+            leading = { size -> PreviewTile(tiles.firstOrNull { it is HomeTileView.App } ?: tiles.first(), source, size, showLabel = false, onCard = true) },
             icons = tiles.map { view -> { PreviewTile(view, source, HomeMetrics.baseIcon, showLabel = true) } },
         )
     }

@@ -54,6 +54,40 @@ internal class FittedDrawable(private val inner: Drawable, private val share: Fl
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 }
 
+/** Draws [inner] at [placement] in an adaptive layer, at its own resolution, so a vector stays sharp. */
+internal class PlacedDrawable(private val inner: Drawable, private val placement: GlyphPlacement) : Drawable() {
+    override fun draw(canvas: Canvas) {
+        val layerSide = bounds.width()
+        val side = (layerSide * placement.side).roundToInt()
+        val left = bounds.left + (layerSide * placement.left).roundToInt()
+        val top = bounds.top + (layerSide * placement.top).roundToInt()
+        inner.setBounds(left, top, left + side, top + side)
+        inner.draw(canvas)
+    }
+
+    override fun setAlpha(alpha: Int) = inner.setAlpha(alpha)
+
+    override fun setColorFilter(colorFilter: ColorFilter?) {
+        inner.colorFilter = colorFilter
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+}
+
+/** Finds the mark in a one-tone drawing by drawing it once, small. */
+internal object GlyphMeter {
+    /** Fine enough to place a mark within half a percent, and quick to scan. */
+    private const val SIDE = 192
+
+    fun measure(drawing: Drawable): ExtractedGlyph? {
+        val bitmap = Bitmap.createBitmap(SIDE, SIDE, Bitmap.Config.ARGB_8888)
+        drawing.setBounds(0, 0, SIDE, SIDE)
+        drawing.draw(Canvas(bitmap))
+        return glyphIn(bitmap.pixels().also { bitmap.recycle() }, SIDE, SIDE)
+    }
+}
+
 /** A bitmap stretched over the drawable's bounds, as an adaptive layer. */
 private class BitmapLayer(private val bitmap: Bitmap) : Drawable() {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
@@ -154,15 +188,20 @@ private class InitialDrawable(label: String, inkArgb: Int) : Drawable() {
     override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 
     private companion object {
-        const val INITIAL_SHARE = 0.46f
+        /** Text size; a capital is about seven tenths of it, the size of the glyphs around it. */
+        const val INITIAL_SHARE = 0.54f
     }
 }
 
 /** The clock app's and calendar app's icons, drawn for the moment they are asked for. */
 internal object LiveIconArt {
+    /** A themed clock's face shrinks to about half the plate, near the glyphs beside it; its dots still show. */
+    private const val THEMED_CLOCK_SHARE = 0.7f
+
     fun clock(time: LocalTime, style: IconStyle): IconArt.Adaptive {
         val (plate, ink) = colours(style)
-        return IconPainter.plate(ClockFaceDrawable(clockHands(time), ink), plate)
+        val share = if (style.settings.themedIcons) THEMED_CLOCK_SHARE else 1f
+        return IconPainter.plate(ClockFaceDrawable(clockHands(time), ink, share), plate)
     }
 
     fun calendar(face: CalendarFace, style: IconStyle, dayTypeface: Typeface?): IconArt.Adaptive {
@@ -178,8 +217,8 @@ internal object LiveIconArt {
     }
 }
 
-/** Twelve dots and two hands, in the visible middle of an adaptive layer. */
-private class ClockFaceDrawable(private val hands: ClockHands, inkArgb: Int) : Drawable() {
+/** Twelve dots and two hands, over [share] of the visible middle of an adaptive layer. */
+private class ClockFaceDrawable(private val hands: ClockHands, inkArgb: Int, private val share: Float) : Drawable() {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = inkArgb }
     private val hand = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = inkArgb
@@ -188,7 +227,7 @@ private class ClockFaceDrawable(private val hands: ClockHands, inkArgb: Int) : D
     }
 
     override fun draw(canvas: Canvas) {
-        val radius = bounds.width() / ADAPTIVE_LAYER_SIDE / 2f
+        val radius = bounds.width() / ADAPTIVE_LAYER_SIDE / 2f * share
         val cx = bounds.exactCenterX()
         val cy = bounds.exactCenterY()
         for (hour in 0 until HOURS) {

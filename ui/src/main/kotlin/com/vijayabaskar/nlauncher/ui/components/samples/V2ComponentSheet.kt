@@ -93,7 +93,7 @@ fun V2ComponentSheet() {
                     V2ResultRow(
                         title = "Chrome",
                         kind = "Open",
-                        glyph = V2Glyphs.Chrome,
+                        glyph = V2Glyphs.Globe,
                         topHit = true,
                         surface = V2ResultSurface.Solid,
                         showHint = true,

@@ -95,6 +95,7 @@ internal fun SettingsHomeScreenPage(
         SettingsCard {
             ChoiceRow(
                 label = stringResource(R.string.settings_home_columns),
+                about = RowAbout.Columns,
                 options = ColumnChoices,
                 selected = layout.columns,
                 optionLabel = { columns -> columns.toString() },
@@ -104,6 +105,7 @@ internal fun SettingsHomeScreenPage(
             SettingsDivider()
             ChoiceRow(
                 label = stringResource(R.string.settings_home_rows),
+                about = RowAbout.Rows,
                 options = RowChoices,
                 selected = layout.rows,
                 optionLabel = { rows -> rows.toString() },
@@ -113,6 +115,7 @@ internal fun SettingsHomeScreenPage(
             SettingsDivider()
             SliderRow(
                 label = stringResource(R.string.settings_home_icon_size),
+                about = RowAbout.IconSize,
                 value = layout.iconScalePercent.toFloat(),
                 valueRange = HomeLayout.MIN_ICON_SCALE.toFloat()..HomeLayout.MAX_ICON_SCALE.toFloat(),
                 steps = (HomeLayout.MAX_ICON_SCALE - HomeLayout.MIN_ICON_SCALE) / HomeLayout.ICON_SCALE_STEP - 1,
@@ -132,6 +135,7 @@ internal fun SettingsHomeScreenPage(
             SettingsDivider()
             SwitchRow(
                 label = stringResource(R.string.settings_home_app_labels),
+                about = RowAbout.AppLabels,
                 description = stringResource(R.string.settings_subtitle_app_labels),
                 checked = layout.showLabels,
                 onCheckedChange = { isOn ->
@@ -147,6 +151,7 @@ internal fun SettingsHomeScreenPage(
         SettingsCard {
             ChoiceRow(
                 label = stringResource(R.string.settings_home_clock_face),
+                about = RowAbout.ClockFace,
                 options = ClockFace.entries,
                 selected = home.clockFace,
                 optionLabel = { face -> stringResource(clockFaceLabel(face)) },
@@ -156,6 +161,7 @@ internal fun SettingsHomeScreenPage(
             SettingsDivider()
             SwitchRow(
                 label = stringResource(R.string.settings_home_next_alarm),
+                about = RowAbout.NextAlarm,
                 description = stringResource(R.string.settings_home_next_alarm_description),
                 checked = home.showNextAlarm,
                 onCheckedChange = { isOn -> onHomeChange { current -> current.copy(showNextAlarm = isOn) } },
@@ -164,6 +170,7 @@ internal fun SettingsHomeScreenPage(
             SettingsDivider()
             SwitchRow(
                 label = stringResource(R.string.settings_home_battery),
+                about = RowAbout.ClockBattery,
                 description = stringResource(R.string.settings_home_battery_description),
                 checked = home.showBattery,
                 onCheckedChange = { isOn -> onHomeChange { current -> current.copy(showBattery = isOn) } },
@@ -173,6 +180,7 @@ internal fun SettingsHomeScreenPage(
         SettingsSection(title = stringResource(R.string.settings_section_home)) {
             SwitchRow(
                 label = stringResource(R.string.settings_home_hide_status_bar),
+                about = RowAbout.HideStatusBar,
                 description = stringResource(R.string.settings_home_hide_status_bar_description),
                 checked = home.hideStatusBar,
                 onCheckedChange = { isOn -> onHomeChange { current -> current.copy(hideStatusBar = isOn) } },
@@ -182,6 +190,7 @@ internal fun SettingsHomeScreenPage(
         SettingsSection(title = stringResource(R.string.builtin_widget_calendar)) {
             SwitchRow(
                 label = stringResource(R.string.settings_home_all_day_events),
+                about = RowAbout.AllDayEvents,
                 description = stringResource(R.string.settings_home_all_day_events_description),
                 checked = home.showAllDayEvents,
                 onCheckedChange = { isOn -> onHomeChange { current -> current.copy(showAllDayEvents = isOn) } },

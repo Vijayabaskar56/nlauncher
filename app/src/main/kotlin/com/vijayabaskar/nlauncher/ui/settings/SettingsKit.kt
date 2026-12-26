@@ -32,8 +32,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -41,6 +43,7 @@ import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.SettingRow
 import com.vijayabaskar.nlauncher.ui.SettingRowGlyphs
+import com.vijayabaskar.nlauncher.ui.components.V2CollapsedHeaderGap
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2PageBar
 import com.vijayabaskar.nlauncher.ui.components.V2PageBigTitle
@@ -64,8 +67,8 @@ internal fun SettingsPageHeader(title: String, onBack: (() -> Unit)?, modifier: 
 /**
  * A scrolling settings page: the header, then [content] on the page ground. Content fades out at
  * whichever edge has more to scroll to, instead of being cut flat. With [onBack], the arrow stays
- * pinned and the big title scrolls under it, handing over to a small title in the bar. An item
- * [pinned] with [pin] stays in sight below it.
+ * pinned and the big title scrolls under its bar, which then shows a small title and a hairline. An
+ * item [pinned] with [pin] stays in sight under that bar.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -84,7 +87,7 @@ internal fun SettingsScrollPage(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .settingsFadingEdges(scrollState, topRoom = { pin?.roomAbove ?: Float.MAX_VALUE })
+                        .settingsFadingEdges(scrollState, fadesTop = false)
                         .verticalScroll(scrollState)
                         .padding(horizontal = V2Spacing.pageMargin),
                 ) {
@@ -113,7 +116,8 @@ internal fun SettingsScrollPage(
 /**
  * A page with a pinned [V2PageBar] over [content], which scrolls with [state] and puts the big title
  * it is given first in what it scrolls; the palette editor scrolls its own content this way. The
- * arrow and the big title sit where [SettingsPageHeader] puts them.
+ * arrow and the big title sit where [SettingsPageHeader] puts them. What scrolls ends flat at the bar:
+ * give its [settingsFadingEdges] no top fade.
  */
 @Composable
 internal fun SettingsDetailPage(
@@ -128,40 +132,36 @@ internal fun SettingsDetailPage(
         modifier = modifier
             .fillMaxSize()
             .background(LauncherTheme.colors.bg)
+            .nestedScroll(scroll.settle)
             .padding(top = V2Spacing.pageTopPadding),
     ) {
-        V2PageBar(title = title, onBack = onBack, scroll = scroll, modifier = Modifier.padding(horizontal = V2Spacing.pageMargin))
+        V2PageBar(title = title, onBack = onBack, scroll = scroll)
         content { V2PageBigTitle(title = title, scroll = scroll) }
     }
 }
 
 /**
  * Fades content to transparent at an edge that has more to scroll to. The fade grows with the first
- * [edge] of scrolling, so it never snaps on. The top one reaches no further than [topRoom], in pixels.
- * Put it before the scroll modifier.
+ * [edge] of scrolling, so it never snaps on. Without [fadesTop] the top edge cuts flat, for a page
+ * under a [V2PageBar]. Put it before the scroll modifier.
  */
-internal fun Modifier.settingsFadingEdges(
-    state: ScrollableState,
-    edge: Dp = FadeEdge,
-    topRoom: () -> Float = { Float.MAX_VALUE },
-): Modifier =
+internal fun Modifier.settingsFadingEdges(state: ScrollableState, edge: Dp = FadeEdge, fadesTop: Boolean = true): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .drawWithContent {
             drawContent()
             val edgePx = edge.toPx().coerceAtMost(size.height / 2)
             if (edgePx <= 0f) return@drawWithContent
-            val topFade = (state.hiddenAbovePx() / edgePx).coerceIn(0f, 1f)
+            val topFade = if (fadesTop) (state.hiddenAbovePx() / edgePx).coerceIn(0f, 1f) else 0f
             val bottomFade = (state.hiddenBelowPx() / edgePx).coerceIn(0f, 1f)
-            val topEdgePx = edgePx.coerceAtMost(topRoom())
-            if (topFade > 0f && topEdgePx > 0f) {
+            if (topFade > 0f) {
                 drawRect(
                     brush = Brush.verticalGradient(
                         0f to Color.Black.copy(alpha = 1f - topFade),
                         1f to Color.Black,
                         startY = 0f,
-                        endY = topEdgePx,
+                        endY = edgePx,
                     ),
-                    size = Size(size.width, topEdgePx),
+                    size = Size(size.width, edgePx),
                     blendMode = BlendMode.DstIn,
                 )
             }
@@ -194,38 +194,44 @@ internal class SettingsPin(private val scroll: ScrollState) : BringIntoViewSpec 
     private var top by mutableIntStateOf(0)
     private var height by mutableIntStateOf(0)
 
+    /** The space kept between the page's bar and the item. */
+    var gap by mutableIntStateOf(0)
+        private set
+
     private val holds: Boolean get() = height > 0 && height <= scroll.viewportSize * MaxPinnedShare
 
     /** What it covers at the top of the page once it is held. */
-    val coveredHeight: Int get() = if (holds) height else 0
+    val coveredHeight: Int get() = if (holds) gap + height else 0
 
     /** How far it has to move down its page to stay in sight. */
-    val shift: Int get() = if (holds) (scroll.value - top).coerceAtLeast(0) else 0
+    val shift: Int get() = if (holds) (scroll.value - (top - gap)).coerceAtLeast(0) else 0
 
-    /** The room left over it for the page's top fade, which would otherwise fade the item itself. */
-    val roomAbove: Float get() = if (holds) (top - scroll.value).coerceAtLeast(0).toFloat() else Float.MAX_VALUE
-
-    fun placedAt(top: Int, height: Int) {
+    fun placedAt(top: Int, height: Int, gap: Int) {
         this.top = top
         this.height = height
+        this.gap = gap
     }
 
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
         super.calculateScrollDistance(offset - coveredHeight, size, containerSize - coveredHeight)
 }
 
-/** Keeps this in sight at the top of its page: it scrolls up to there, and the rest goes on under it. */
+/**
+ * Keeps this, the first item of its page, in sight under the bar: it scrolls up with the big title, comes
+ * to rest where the collapsed header leaves it, and the rest of the page goes on under it.
+ */
 @Composable
 internal fun Modifier.pinned(pin: SettingsPin): Modifier {
     val ground = LauncherTheme.colors.bg
+    val gap = with(LocalDensity.current) { V2CollapsedHeaderGap.roundToPx() }
     return this
         .zIndex(1f)
-        .onPlaced { coordinates -> pin.placedAt(coordinates.positionInParent().y.roundToInt(), coordinates.size.height) }
+        .onPlaced { coordinates -> pin.placedAt(coordinates.positionInParent().y.roundToInt(), coordinates.size.height, gap) }
         .graphicsLayer { translationY = pin.shift.toFloat() }
         .drawBehind {
             if (pin.shift == 0) return@drawBehind
             val fade = V2Spacing.pageGroupGap.toPx()
-            drawRect(ground)
+            drawRect(ground, topLeft = Offset(0f, -pin.gap.toFloat()), size = Size(size.width, pin.gap + size.height))
             drawRect(
                 brush = Brush.verticalGradient(listOf(ground, ground.copy(alpha = 0f)), startY = size.height, endY = size.height + fade),
                 topLeft = Offset(0f, size.height),
@@ -252,10 +258,15 @@ private fun ScrollableState.hiddenBelowPx(): Float {
     return (last.offset + last.size - layoutInfo.viewportEndOffset + layoutInfo.afterContentPadding).toFloat()
 }
 
-/** One rounded card of settings rows. Rows sit apart by a thin cut of the page ground. */
+/**
+ * One rounded card of settings rows. Rows sit apart by a thin cut of the page ground. [link] is the
+ * card's own page in search, for a card that has one nearer than the page's ([LocalSettingsLink]).
+ */
 @Composable
-internal fun SettingsCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    V2SettingsGroupCard(modifier = modifier, content = content)
+internal fun SettingsCard(modifier: Modifier = Modifier, link: String? = null, content: @Composable ColumnScope.() -> Unit) {
+    CompositionLocalProvider(LocalSettingsLink provides (link ?: LocalSettingsLink.current)) {
+        V2SettingsGroupCard(modifier = modifier, content = content)
+    }
 }
 
 /** The space between two cards. */

@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What "What is this?" says when a settings row is held: what the setting changes and where that shows. One or two plain sentences, saying more than the row does. -->
+<resources>
+    <string name="setting_about_action">What is this?</string>
+    <string name="setting_copy_link">Copy link</string>
+    <string name="setting_link_copied">Link copied</string>
+    <!-- The name of the row of font cards, which shows none of its own. -->
+    <string name="settings_font">Font</string>
+    <string name="setting_link_clip_label">NLauncher setting</string>
+    <!-- Spoken after "double tap and hold to". -->
+    <string name="setting_row_menu">show options</string>
+
+    <!-- Settings -->
+    <string name="about_appearance">How the launcher looks: light or dark, colours, corners, text and app icons. Changes show at once on Home, in Search and here.</string>
+    <string name="about_home_screen">Everything about your home pages: the grid, icon size, names under icons, the clock and the weather.</string>
+    <string name="about_search">What Search looks through, how it ranks what it finds, and how the All apps list is laid out.</string>
+    <string name="about_gestures">Chooses what a swipe, tap, pinch or press of the Home button does on Home.</string>
+    <string name="about_widgets">Lists every widget on your home pages. Add one, change its size, move it to another page or remove it.</string>
+    <string name="about_notifications">Badges on app icons and the media card on Home. Both need notification access, which you give here.</string>
+    <string name="about_tags">Tags group apps, contacts, files and settings under a name you choose. Type the name in Search to find the whole group.</string>
+    <string name="about_hidden_apps">Everything you hid from the app list and Search. Hidden apps stay installed, and you can bring them back here.</string>
+    <string name="about_profiles">Shows the work profile and private space on this phone. Pause or lock them, and choose whether Search lists their apps.</string>
+    <string name="about_backup">Saves your launcher settings to a file, or brings them back from one, such as on a new phone.</string>
+    <string name="about_about">The version you have, and buttons that put the look and the icons back to how they came.</string>
+
+    <!-- Appearance -->
+    <string name="about_theme">Keeps the launcher light or dark, or follows the phone when set to System. Each look has its own palette, chosen further down.</string>
+    <string name="about_monochrome_icons">Draws app icons in a single tone on Home and in Search. Apps that offer no such icon keep their own, unless you also turn on the switch below.</string>
+    <string name="about_force_monochrome_icons">Makes a single-tone icon for apps that do not offer one, so every icon matches. A few may be harder to recognise.</string>
+    <string name="about_corner_radius">Sets how round cards, rows and panels are across the launcher. App icons have their own shape setting.</string>
+    <string name="about_icon_shape">Cuts every app icon to the shape you pick, on Home and in Search. System uses the shape your phone uses.</string>
+    <string name="about_font">The typeface for the text on the launcher\'s own screens. Other apps are not changed.</string>
+    <string name="about_text_size">Makes the launcher\'s text larger or smaller. It works on top of the text size set in the phone\'s settings.</string>
+    <string name="about_density">Chooses how tightly rows are packed. Most screens use one fixed spacing for now, so you may see no change.</string>
+    <string name="about_palette_dark">The colours used while the launcher is dark. Swipe through the cards and tap one, or duplicate it to make your own.</string>
+    <string name="about_palette_light">The colours used while the launcher is light. Swipe through the cards and tap one, or duplicate it to make your own.</string>
+    <string name="about_custom_palette">A palette you made or imported. Open it to rename it, change its colours, share it or delete it.</string>
+    <string name="about_import_palette">Reads a palette from the text you last copied and adds it to your own palettes. Nothing else on the clipboard is used.</string>
+    <string name="about_background_opacity">Was made to let the wallpaper show through the launcher. No screen uses it at the moment, so moving it changes nothing you can see.</string>
+    <string name="about_wallpaper_blur">Sets how soft the wallpaper looks behind Search. At Off, Search keeps its usual light blur.</string>
+    <string name="about_wallpaper_dim">Lays a dark layer over the wallpaper behind Home and Search, so what is on it is easier to read. The wallpaper itself is not changed.</string>
+    <string name="about_icon_pack">Swaps app icons for the ones in an icon pack you installed. Apps the pack leaves out keep their own icon.</string>
+    <string name="about_live_icons">Keeps the clock icon on the current time and the calendar icon on today\'s date, on Home and in Search.</string>
+    <string name="about_legacy_icon_inset">Older apps have icons that do not fill the shape, so they sit on a white plate. This sets how much of the plate shows around them.</string>
+
+    <!-- Home screen -->
+    <string name="about_columns">How many icons fit side by side on a home page. Fewer columns give each icon more room; items that no longer fit move to a later page.</string>
+    <string name="about_rows">How many rows of icons a home page holds. With fewer rows, items that no longer fit move to a later page.</string>
+    <string name="about_icon_size">Makes the icons on your home pages larger or smaller. The grid itself stays the same.</string>
+    <string name="about_app_labels">Shows or hides the names under apps and folders on your home pages. Search always shows names.</string>
+    <string name="about_clock_face">Picks how the Clock widget on Home draws the time: in dots, as a dial with hands, or in plain figures.</string>
+    <string name="about_next_alarm">Adds the time of your next alarm next to the date on the Clock widget. Nothing shows while no alarm is set.</string>
+    <string name="about_clock_battery">Adds the battery percentage next to the date on the Clock widget. It is handy with the status bar hidden.</string>
+    <string name="about_hide_status_bar">Hides the time, signal and battery along the top while Home is showing. They come back in apps, in Search and in Settings.</string>
+    <string name="about_all_day_events">Lets the Calendar widget list birthdays, holidays and other events with no set time. Search finds them either way.</string>
+    <string name="about_weather">Lets the Weather widget fetch a forecast. Add the widget itself from Widgets.</string>
+    <string name="about_weather_location">Chooses where the forecast is for: wherever your phone is, or one city that stays the same when you travel.</string>
+    <string name="about_weather_city">The city the Weather widget shows when Location is set to a city. Tap to search for another.</string>
+    <string name="about_weather_units">Shows temperatures in the Weather widget in Celsius or Fahrenheit. Auto follows the region set on your phone.</string>
+
+    <!-- Search -->
+    <string name="about_search_engine">The website that opens when you search the web from Search. Your own web engines are under Quick actions.</string>
+    <string name="about_quick_actions">Actions Search offers for what you type, such as calling a number or setting an alarm. Choose which ones show and in what order.</string>
+    <string name="about_app_order">The order of the full app list in All apps. Search results are ranked on their own.</string>
+    <string name="about_all_apps_layout">Shows All apps as a list with one app per line, or as a grid of icons.</string>
+    <string name="about_app_grid_columns">How many icons sit side by side in the All apps grid. Home has its own setting for this.</string>
+    <string name="about_learn_from_usage">Remembers which results you open so your usual ones come first. The history stays on this phone; when off, nothing is recorded and what was learned is ignored.</string>
+    <string name="about_search_keyboard">Brings the keyboard up as soon as Search opens, so you can type at once. Turn it off to see your apps and suggestions first.</string>
+    <string name="about_default_filters">Chooses which kinds of result show when you open Search. The filters in Search can still change that for a single search.</string>
+    <string name="about_contacts_search">Lets Search find people in your contacts. It needs contacts access, and nothing leaves the phone.</string>
+    <string name="about_calendar_search">Lets Search find events in your calendar by name. It needs calendar access, and nothing leaves the phone.</string>
+    <string name="about_files_search">Lets Search find files on this phone by name. It needs access to them, and documents such as PDFs need access to all files.</string>
+    <string name="about_notes_search">Lets Search find your notes by what you wrote in them. Notes stay on this phone.</string>
+    <string name="about_search_access_row">When Search cannot look somewhere yet, it shows one row that offers to allow it. Turn it off if you would rather not be asked there.</string>
+    <string name="about_online_results">The main switch for everything in the launcher that goes online. While it is off, nothing you type is sent and the weather is not updated.</string>
+    <string name="about_wikipedia_search">Shows the start of a matching article under your results. What you type is sent to the wiki to find it.</string>
+    <string name="about_wiki_address">The wiki that Search asks for articles. Leave it on Wikipedia, or enter the address of another site that runs MediaWiki.</string>
+    <string name="about_website_previews">Shows the title and description of a site when you type its address. The site is contacted to get them.</string>
+    <string name="about_currency_rates">Fetches the day\'s exchange rates so Search can answer sums such as 20 usd in eur.</string>
+    <string name="about_search_tile">Adds a button to the quick settings panel, the one you pull down from the top. Tapping it opens Search from any app.</string>
+    <string name="about_clear_usage">Forgets which results you opened, so ranking and suggestions start again. Settings, favourites and tags are kept.</string>
+
+    <!-- Quick actions -->
+    <string name="about_quick_actions_shown">Shows or hides every action Search offers under what you type. Your choices below are kept while it is off.</string>
+    <string name="about_action_open_link">Offers to open a web address you type or paste into Search in your browser.</string>
+    <string name="about_action_call">Offers to call when you type a phone number into Search. Your phone app opens with the number filled in.</string>
+    <string name="about_action_message">Offers to text a phone number you type into Search. Your messages app opens with the number filled in.</string>
+    <string name="about_action_email">Offers to write to an email address you type into Search. Your mail app opens with the address filled in.</string>
+    <string name="about_action_add_contact">Offers to save a number or email address you type into Search as a contact. Your contacts app opens so you can add the name.</string>
+    <string name="about_action_set_alarm">Offers to set an alarm in your clock app when you type a time into Search.</string>
+    <string name="about_action_start_timer">Offers to start a timer in your clock app when you type a length of time into Search.</string>
+    <string name="about_action_schedule_event">Offers to add what you type into Search to your calendar. Your calendar app opens so you can check it and save.</string>
+    <string name="about_action_search_web">Offers to look up what you type with your default search engine.</string>
+    <string name="about_action_show_on_map">Offers to find what you type in your maps app.</string>
+    <string name="about_action_share">Offers to send the text you typed to another app through the share sheet.</string>
+    <string name="about_action_search_in_app">Offers to search inside other apps for what you type, one row per app. Add the apps further down this page.</string>
+    <string name="about_action_custom_intent">Offers the custom actions you set up further down this page.</string>
+    <string name="about_action_new_note">Offers to save what you type into Search as a new note.</string>
+    <string name="about_web_engine">A site you can search from Search. Type its prefix and then your words, or pick it from the rows under your results.</string>
+    <string name="about_add_web_engine" formatted="false">Adds a site of your own to search. You need its search address, with %s where the words go.</string>
+    <string name="about_search_app">Search offers to look inside this app for what you type. Drag it to change the order, or remove it.</string>
+    <string name="about_add_search_app">Picks an app that Search can look inside. Only apps that accept a search from outside are listed.</string>
+    <string name="about_custom_action">An action you made. It opens its address with what you typed put in place of the query.</string>
+    <string name="about_add_custom_action">Makes an action of your own, such as opening a page or an app with the words you typed.</string>
+
+    <!-- Gestures -->
+    <string name="about_gesture_access">Android asks for this before an app can lock the screen, show recent apps or open the power menu. The launcher uses it only for those and cannot read your screen.</string>
+    <string name="about_swipe_up">Runs when you swipe up on a home page. Tap to choose what it does.</string>
+    <string name="about_swipe_down">Runs when you swipe down on a home page. Tap to choose what it does.</string>
+    <string name="about_swipe_right">Runs when you swipe right on the first home page, where there is no page before it. On other pages the swipe turns the page.</string>
+    <string name="about_swipe_left">Runs when you swipe left on the last home page, where there is no page after it. On other pages the swipe turns the page.</string>
+    <string name="about_swipe_from_left_edge">Runs when you swipe in from the left edge of Home, around the middle of the screen.</string>
+    <string name="about_swipe_from_right_edge">Runs when you swipe in from the right edge of Home, around the middle of the screen.</string>
+    <string name="about_double_tap">Runs when you tap an empty part of a home page twice. Locking the screen is a common choice.</string>
+    <string name="about_long_press">Runs when you hold an empty part of a home page. Holding an app or a widget still picks that item up.</string>
+    <string name="about_home_button">Runs when you press Home while the first home page is already showing. From anywhere else the button just takes you Home.</string>
+    <string name="about_two_finger_swipe_up">Runs when you swipe up on Home with two fingers. Tap to choose what it does.</string>
+    <string name="about_two_finger_swipe_down">Runs when you swipe down on Home with two fingers. Tap to choose what it does.</string>
+    <string name="about_pinch_in">Runs when you bring two fingers together on Home. Tap to choose what it does.</string>
+
+    <!-- Widgets -->
+    <string name="about_placed_widget">A widget on this home page, with its size and place on the grid. You can also hold it on Home to move or resize it.</string>
+    <string name="about_widget_width">How many columns the widget covers on Home. It stops where the widget or the grid allows no more.</string>
+    <string name="about_widget_height">How many rows the widget covers on Home. It stops where the widget or the grid allows no more.</string>
+    <string name="about_add_widget">Puts a widget on one of your home pages. You choose which widget and which page.</string>
+    <string name="about_glass_widgets">Gives the built-in widgets a frosted look made from your wallpaper instead of a plain background. Widgets from other apps look the same as before.</string>
+    <string name="about_wallpaper_access">Android lets an app see your wallpaper only if it can also see your files. The launcher reads the wallpaper to blur it, and nothing is sent.</string>
+
+    <!-- Notifications -->
+    <string name="about_notification_access">Lets the launcher count notifications for the badges and see what is playing. It never stores what a notification says.</string>
+    <string name="about_badges">Puts a small count on an app icon while the app has notifications waiting. Clearing them clears the count.</string>
+    <string name="about_media_card">Shows a card on Home while music or a video plays, with play and skip buttons. It goes away when nothing is playing.</string>
+    <string name="about_music_players">Chooses which apps the media card and the Music widget follow. Turn off a video app, say, to keep them for music.</string>
+
+    <!-- Backup -->
+    <string name="about_save_backup">Writes your launcher settings to one file, in a place you choose. Keep it to restore them later or to move to another phone.</string>
+    <string name="about_restore_backup">Reads a file saved here before and replaces your current settings with it. You see what is in it and confirm first.</string>
+
+    <!-- About -->
+    <string name="about_version">The version of NLauncher on this phone. Mention it when you report a problem.</string>
+    <string name="about_reset_appearance">Puts the theme, colours, corners, text and wallpaper effects back to how they came. Palettes you made are kept.</string>
+    <string name="about_reset_icons">Turns off the icon pack and puts the icon style and shape back to how they came. Icons you chose for single apps are kept.</string>
+
+    <!-- Palette editor -->
+    <string name="about_use_palette">Makes this the palette the launcher uses in that look. A palette is for light or for dark, never both.</string>
+    <string name="about_role_background">The colour of the page behind everything on launcher screens such as Settings.</string>
+    <string name="about_role_background_secondary">The colour of cards and panels, such as the ones the settings rows sit on.</string>
+    <string name="about_role_text">The colour of titles and icons. Fainter text is a softer version of it.</string>
+    <string name="about_role_selection">The colour behind something that is picked or held, such as the chosen part of a switch between options.</string>
+    <string name="about_role_accent">The one strong colour, used for small marks and for actions that delete or reset something.</string>
+    <string name="about_role_hue">One of seven extra colours a palette carries. For now you see it only in the palette previews.</string>
+    <string name="about_share_palette">Copies this palette as text, ready to paste into a message. Someone else can add it with Import from clipboard.</string>
+    <string name="about_delete_palette">Removes this palette for good. If it is in use, the launcher goes back to a built-in one.</string>
+
+    <!-- Hidden items, tags and profiles -->
+    <string name="about_hidden_item">This is hidden from the app list and Search. Unhide it to see it there again.</string>
+    <string name="about_favourites">Your favourites, in the order the Favourites widget and Search show them. Open it to reorder or remove them.</string>
+    <string name="about_tag">One of your tags. Open it to see what it holds, rename it, delete it or show it on Search.</string>
+    <string name="about_new_tag">Makes a new, empty tag. You then pick what goes in it.</string>
+    <string name="about_rename_tag">Changes the name of this tag everywhere. With the name of another tag, the two are merged after you confirm.</string>
+    <string name="about_pin_tag">Puts this tag at the top of Search before you type, so one tap shows everything in it.</string>
+    <string name="about_tagged_item">This has the tag, so it shows when you open the tag in Search. Removing it here takes off the tag and nothing else.</string>
+    <string name="about_favourite_item">One of your favourites. Removing it here takes it out of the favourites and nothing else.</string>
+    <string name="about_add_tag_items">Finds apps, contacts, files or settings and gives them this tag.</string>
+    <string name="about_delete_tag">Removes the tag from everything that has it. The apps, contacts and files themselves are not touched.</string>
+    <string name="about_personal_profile">Your own apps and accounts. This profile is always on.</string>
+    <string name="about_work_profile">Apps your workplace manages, kept apart from your own. Pausing it stops them and their notifications until you resume.</string>
+    <string name="about_private_profile">A locked space for apps you want kept out of sight. While it is locked, its apps do not show anywhere in the launcher.</string>
+    <string name="about_work_in_search">Includes work apps in Search and in All apps. Turn it off to keep work out of your results.</string>
+    <string name="about_private_in_search">Includes the apps in your private space in Search while the space is unlocked. When it locks, they are gone from Search again.</string>
+</resources>

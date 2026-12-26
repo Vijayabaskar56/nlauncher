@@ -3,6 +3,8 @@ package com.vijayabaskar.nlauncher.v2
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
 import android.graphics.Rect
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.BitmapDrawable
@@ -15,7 +17,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.assertIsDisplayed
@@ -26,6 +27,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import com.vijayabaskar.nlauncher.icons.IconArt
 import com.vijayabaskar.nlauncher.icons.IconPainter
+import com.vijayabaskar.nlauncher.icons.IconStyle
+import com.vijayabaskar.nlauncher.icons.iconStyleFor
 import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
 import com.vijayabaskar.nlauncher.settings.ClockFace
 import com.vijayabaskar.nlauncher.settings.HomeFolder
@@ -178,31 +181,34 @@ private fun home(layout: HomeLayout) = HomeSettings(
     ),
 )
 
-/** [prodIcon]s in one tone when [settings] ask for it, else white on a colour of the app's own in the chosen shape. */
-@Composable
-private fun source(settings: IconSettings, wallpaper: Color?): HomePreviewSource {
-    val ink = LauncherTheme.colors.text.toArgb()
-    fun icon(label: String): ImageBitmap = if (settings.themedIcons) prodIcon(label, ink) else colourIcon(label, settings.shape)
-    return HomePreviewSource(
-        apps = ProdApps,
-        hiddenApps = emptySet(),
-        icons = HomeIcons(cached = { app, _ -> icon(app.label) }, lastShown = { null }, load = { _, _ -> null }),
-        iconStyleKey = settings to ink,
-        wallpaper = wallpaper?.let { color -> WallpaperLook(hints = null, primary = color) },
-    )
-}
+/** The apps' themed icons when [settings] ask for them, else their marks on a colour of each app's own, in the chosen shape. */
+private fun source(settings: IconSettings, wallpaper: Color?) = HomePreviewSource(
+    apps = ProdApps,
+    hiddenApps = emptySet(),
+    icons = { colors -> fixtureIcons(iconStyleFor(settings, colors, onCard = false), fixtureIcons(iconStyleFor(settings, colors, onCard = true))) },
+    iconStyleKey = settings,
+    wallpaper = wallpaper?.let { color -> WallpaperLook(hints = null, primary = color) },
+)
+
+private fun fixtureIcons(style: IconStyle, onCard: HomeIcons? = null) = HomeIcons(
+    cached = { app, sizePx -> if (style.settings.themedIcons) prodIcon(app.label, style, sizePx) else colourIcon(app.label, style.settings.shape, sizePx) },
+    lastShown = { null },
+    load = { _, _ -> null },
+    onCard = onCard,
+)
 
 private val AppColours = listOf(0xFF1A73E8, 0xFFD93025, 0xFF188038, 0xFFE37400, 0xFF9334E6).map(Long::toInt)
 
-private const val ICON_PX = 96
+/** An adaptive icon's layer, of which the shape shows the middle two thirds. */
+private const val LAYER_PX = 432
 
-private fun colourIcon(label: String, shape: IconShape): ImageBitmap {
-    val layer = Bitmap.createBitmap(ICON_PX * 3 / 2, ICON_PX * 3 / 2, Bitmap.Config.ARGB_8888)
-    val inset = ICON_PX * 7 / 16
-    Canvas(layer).drawBitmap(prodIcon(label, Color.White.toArgb()).asAndroidBitmap(), null, Rect(inset, inset, layer.width - inset, layer.height - inset), Paint(Paint.FILTER_BITMAP_FLAG))
+private fun colourIcon(label: String, shape: IconShape, sizePx: Int): ImageBitmap {
+    val layer = Bitmap.createBitmap(LAYER_PX, LAYER_PX, Bitmap.Config.ARGB_8888)
+    val white = Paint(Paint.FILTER_BITMAP_FLAG).apply { colorFilter = PorterDuffColorFilter(Color.White.toArgb(), PorterDuff.Mode.SRC_IN) }
+    val inset = LAYER_PX * 3 / 10
+    Canvas(layer).drawBitmap(prodGlyph(label), null, Rect(inset, inset, LAYER_PX - inset, LAYER_PX - inset), white)
     val background = ColorDrawable(AppColours[label.length % AppColours.size])
-    val art = IconArt.Adaptive(AdaptiveIconDrawable(background, BitmapDrawable(null, layer)))
-    return IconPainter.render(art, ICON_PX, shape).asImageBitmap()
+    return IconPainter.render(IconArt.Adaptive(AdaptiveIconDrawable(background, BitmapDrawable(null, layer))), sizePx, shape).asImageBitmap()
 }
 
 @Composable
