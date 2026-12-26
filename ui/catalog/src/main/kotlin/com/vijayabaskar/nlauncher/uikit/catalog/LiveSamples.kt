@@ -62,7 +62,11 @@ import com.vijayabaskar.nlauncher.ui.components.V2FontTilesRow
 import com.vijayabaskar.nlauncher.ui.components.V2GestureBar
 import com.vijayabaskar.nlauncher.ui.components.V2GlassCard
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
-import com.vijayabaskar.nlauncher.ui.components.V2HomePreviewCard
+import com.vijayabaskar.nlauncher.ui.components.V2HomePreview
+import com.vijayabaskar.nlauncher.ui.components.V2HomePreviewState
+import com.vijayabaskar.nlauncher.ui.components.V2PreviewStage
+import com.vijayabaskar.nlauncher.ui.components.V2PreviewItem
+import com.vijayabaskar.nlauncher.ui.components.V2PreviewGrid
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2IconButton
 import com.vijayabaskar.nlauncher.ui.components.V2IconPlate
@@ -405,8 +409,34 @@ private fun PageParts() {
             }
         },
     )
-    V2HomePreviewCard(kicker = "Page 1 of 2", description = "Clock, dock and search", modifier = Modifier.fillMaxWidth())
+    HomePreviewSample()
     V2GestureBar()
+}
+
+/** The live miniature of Home, with a control for the columns to see it spring to a new grid. */
+@Composable
+private fun HomePreviewSample() {
+    val columnChoices = listOf(3, 4, 5, 6)
+    var chosen by remember { mutableIntStateOf(1) }
+    val columns = columnChoices[chosen]
+    val cellWidth = (364.dp - 12.dp * (columns - 1)) / columns
+    val iconSize = minOf(64.dp, cellWidth - 8.dp)
+    val icon = V2PreviewItem(key = "icon", x = columns - 1, y = 1, isIcon = true)
+    val page = V2PreviewGrid(columns, 5, cellWidth, 100.dp, 12.dp, 12.dp, iconSize, labelBlock = 0.dp, items = listOf(icon))
+    val state = V2HomePreviewState(
+        screenWidth = 412.dp,
+        screenHeight = 832.dp,
+        page = page,
+        dock = page.copy(rows = 1, items = listOf(icon.copy(key = "docked", x = 0, y = 0))),
+        showStatusBar = true,
+    )
+    val wallpaper = LauncherTheme.colors.bg
+    V2PreviewStage {
+        V2HomePreview(state, wallpaper, "Search", "Home in miniature", Modifier.height(V2Spacing.homePreviewHeight)) {
+            V2AppCircle(size = iconSize) { tint -> V2Icon(V2Glyphs.Star, V2Spacing.appIcon, tint) }
+        }
+    }
+    V2SegmentedControl(columnChoices.map(Int::toString), chosen, onSelect = { chosen = it }, modifier = Modifier.fillMaxWidth())
 }
 
 /** The sheets, dialog, menu and message pill the live samples open. Goes over the page, not in it. */

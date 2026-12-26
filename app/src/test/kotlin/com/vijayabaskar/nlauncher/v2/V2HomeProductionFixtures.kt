@@ -120,7 +120,7 @@ private val GlyphReach = mapOf("Camera" to 1.5f, "Maps" to 1.1f, "Calendar" to 0
 /** Marks drawn filled, which read heavier than the outlines beside them. */
 private val SolidGlyphs = setOf("Camera", "Messages", "Mail")
 
-private fun prodGlyph(label: String): Bitmap {
+internal fun prodGlyph(label: String): Bitmap {
     val size = 288
     val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)

@@ -50,7 +50,7 @@ private fun stopsBetween(range: Int, step: Int = 1): Int = range / step - 1
 
 private fun Float.toPercent(): Int = (this * PERCENT).roundToInt()
 
-/** The Appearance page: theme, monochrome icons, shape, text, palettes, panel and icons. */
+/** The Appearance page: a live preview that stays in sight, theme, monochrome icons, shape, text, palettes, panel and icons. */
 @Composable
 internal fun SettingsAppearancePage(
     settings: LauncherSettings,
@@ -63,11 +63,15 @@ internal fun SettingsAppearancePage(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     initialAnchor: LauncherSettingsSection? = null,
+    preview: HomePreviewSource = HomePreviewSource.None,
 ) {
     val theme = settings.theme
+    // The theme as the sliders have it under the finger, which the preview follows before it is saved.
+    val shownTheme = remember(theme) { mutableStateOf(theme) }
     val icons = settings.icons
     val resources = LocalResources.current
     val scrollState = rememberScrollState()
+    val pin = remember(scrollState) { SettingsPin(scrollState) }
     var chooseShape by rememberSaveable { mutableStateOf(false) }
     var chooseIconPack by rememberSaveable { mutableStateOf(false) }
     var targetY by remember { mutableStateOf<Int?>(null) }
@@ -75,7 +79,7 @@ internal fun SettingsAppearancePage(
     LaunchedEffect(targetY) {
         val target = targetY
         if (initialAnchor != null && !didScroll && target != null) {
-            scrollState.scrollTo(target)
+            scrollState.scrollTo(target - pin.coveredHeight)
             didScroll = true
         }
     }
@@ -97,10 +101,17 @@ internal fun SettingsAppearancePage(
         onBack = onBack,
         modifier = modifier,
         scrollState = scrollState,
+        pin = pin,
     ) {
+        SettingsAppearancePreview(
+            home = settings.home,
+            theme = { shownTheme.value },
+            source = preview,
+            modifier = Modifier.pinned(pin),
+        )
         val themeTitle = stringResource(R.string.settings_page_theme)
         val themeHold = rememberRowHold(themeTitle, RowAbout.Theme, textStart = 0.dp)
-        SettingsSectionLabel(title = themeTitle, modifier = Modifier.rowActions(themeHold), isFirst = true)
+        SettingsSectionLabel(title = themeTitle, modifier = Modifier.rowActions(themeHold))
         val modes = listOf(ThemeMode.Light, ThemeMode.Dark, ThemeMode.System)
         V2SegmentedControl(
             options = modes.map { mode -> themeModeLabel(mode) },
@@ -137,6 +148,7 @@ internal fun SettingsAppearancePage(
         SettingsCard {
             // A square-root scale: it keeps the whole 0..max range, and the default lights 10 of 13 dots.
             fun shownCorner(root: Float) = (root * root).roundToInt() * GROUP_CORNER_RATIO
+            fun savedCorner(root: Float) = (root * root).roundToInt().coerceIn(0, ThemeSettings.MAX_CORNER_RADIUS_DP)
             SliderRow(
                 label = stringResource(R.string.settings_corner_radius),
                 about = RowAbout.CornerRadius,
@@ -145,9 +157,9 @@ internal fun SettingsAppearancePage(
                 steps = 0,
                 valueText = { root -> dpText(shownCorner(root)) },
                 spokenValue = { root -> dpSpoken(shownCorner(root)) },
+                onValueChange = { root -> shownTheme.value = theme.copy(cornerRadiusDp = savedCorner(root)) },
                 onValueChangeFinished = { root ->
-                    val next = (root * root).roundToInt().coerceIn(0, ThemeSettings.MAX_CORNER_RADIUS_DP)
-                    onThemeChange { current -> current.copy(cornerRadiusDp = next) }
+                    onThemeChange { current -> current.copy(cornerRadiusDp = savedCorner(root)) }
                 },
                 leading = { SettingsRowIcon(SettingRow.CornerRadius) },
             )
@@ -194,6 +206,7 @@ internal fun SettingsAppearancePage(
                 steps = stopsBetween(maxPercent - minPercent, PERCENT_STEP),
                 valueText = ::percentText,
                 spokenValue = ::percentSpoken,
+                onValueChange = { percent -> shownTheme.value = theme.copy(textScale = percent.roundToInt() / PERCENT.toFloat()) },
                 onValueChangeFinished = { percent ->
                     onThemeChange { current -> current.copy(textScale = percent.roundToInt() / PERCENT.toFloat()) }
                 },
@@ -315,6 +328,7 @@ internal fun SettingsAppearancePage(
                 steps = stopsBetween(ThemeSettings.MAX_WALLPAPER_DIM_PERCENT),
                 valueText = { percent -> offOr(percent, ::percentText) },
                 spokenValue = { percent -> offOr(percent, ::percentSpoken) },
+                onValueChange = { percent -> shownTheme.value = theme.copy(wallpaperDimPercent = percent.roundToInt()) },
                 onValueChangeFinished = { percent ->
                     onThemeChange { current -> current.copy(wallpaperDimPercent = percent.roundToInt()) }
                 },

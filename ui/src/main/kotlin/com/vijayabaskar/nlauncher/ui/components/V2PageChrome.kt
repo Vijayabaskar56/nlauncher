@@ -8,7 +8,6 @@ import androidx.compose.animation.core.calculateTargetValue
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Stable
@@ -68,7 +67,6 @@ import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.uikit.R
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
-import com.vijayabaskar.nlauncher.theme.V2Radii
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 
 /** The back arrow's visible size inside its 48 dp touch target. */
@@ -126,6 +124,9 @@ fun V2PageHeader(
 
 /** How far a page scrolls, once its big title is gone, while the small one fades in. */
 private val TitleHandover = 12.dp
+
+/** The space between the bar and the page's first item once the header has collapsed. */
+val V2CollapsedHeaderGap = V2Spacing.pageTitleBottomGap - TitleHandover
 
 /**
  * How a page's header follows its scrolling [state]. The big title must be the first thing the state
@@ -440,79 +441,5 @@ fun V2FontTilesRow(
         horizontalArrangement = Arrangement.spacedBy(V2Spacing.fontTileGap),
     ) {
         tiles.forEach { tile -> tile(Modifier.weight(1f)) }
-    }
-}
-
-/**
- * The Home screen page's mini Home preview: a phone-shaped diagram and its page caption. The
- * diagram uses the page tokens and the miniature clock in the dot face.
- */
-@Composable
-fun V2HomePreviewCard(
-    kicker: String,
-    description: String,
-    modifier: Modifier = Modifier,
-) {
-    val colors = LauncherTheme.colors
-    val typography = LauncherTheme.typography
-    val cardShape = LauncherTheme.shapes.group
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(cardShape)
-            .background(colors.tile, cardShape)
-            .padding(horizontal = V2Spacing.pageRowPadding, vertical = V2Spacing.pageRowVerticalPadding),
-        horizontalArrangement = Arrangement.spacedBy(V2Spacing.previewGap),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        MiniHomePhone()
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(V2Spacing.pagePreviewGap),
-        ) {
-            Text(
-                text = kicker.uppercase(),
-                style = typography.section,
-                color = colors.text2,
-                maxLines = 1,
-                modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(kicker) },
-            )
-            Text(
-                text = description,
-                style = typography.paragraph,
-                color = colors.text2,
-            )
-        }
-    }
-}
-
-@Composable
-private fun MiniHomePhone() {
-    val colors = LauncherTheme.colors
-    val typography = LauncherTheme.typography
-    val phoneShape = RoundedCornerShape(V2Radii.preview)
-    val tile = colors.tile3
-    Box(
-        modifier = Modifier
-            .size(V2Spacing.previewPhoneWidth, V2Spacing.previewPhoneHeight)
-            .clip(phoneShape)
-            .background(colors.bg, phoneShape)
-            .border(V2Spacing.hairline, colors.line, phoneShape)
-            .clearAndSetSemantics {},
-    ) {
-        Text(
-            text = "12:45",
-            style = typography.previewFigure,
-            color = colors.text,
-            maxLines = 1,
-            modifier = Modifier.offset(x = 9.dp, y = 10.dp),
-        )
-        Box(Modifier.offset(x = 9.dp, y = 40.dp).size(66.dp, 10.dp).background(tile, RoundedCornerShape(5.dp)))
-        Box(Modifier.offset(x = 9.dp, y = 56.dp).size(31.dp).background(tile, RoundedCornerShape(8.dp)))
-        Box(Modifier.offset(x = 44.dp, y = 56.dp).size(31.dp).background(tile, RoundedCornerShape(8.dp)))
-        Box(Modifier.offset(x = 9.dp, y = 92.dp).size(31.dp, 14.dp).background(tile, RoundedCornerShape(7.dp)))
-        Box(Modifier.offset(x = 46.dp, y = 92.dp).size(13.dp).background(tile, RoundedCornerShape(50)))
-        Box(Modifier.offset(x = 62.dp, y = 92.dp).size(13.dp).background(tile, RoundedCornerShape(50)))
-        Box(Modifier.offset(x = 9.dp, y = 128.dp).size(66.dp, 13.dp).background(colors.text, RoundedCornerShape(7.dp)))
     }
 }

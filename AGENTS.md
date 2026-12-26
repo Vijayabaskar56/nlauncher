@@ -334,6 +334,10 @@ hotswan reload --device <emulator serial> --module :app   # after each edit; `ho
   later page, dock seeding from favourites and the migration from the old widget list. Nothing the
   user placed is dropped; an item with no room stays unplaced so the next read retries it. The
   drop and drag rules in `ui/home/*Rules.kt` are plain Kotlin too. Change a rule test-first.
+- The live previews on Settings' Home screen and Appearance pages (`ui/settings/LivePreviews.kt`, rules in
+  `HomePreviewRules.kt`) draw Home's own parts, `HomeTileFace`, the clock faces and `measureHomeFrame()`, inside the
+  kit's `V2HomePreview`. A new setting on either page has to show in its preview; a slider tells it of a drag
+  through `SliderRow`'s `onValueChange`. Their shots are `LivePreviewScreenshotTest`.
 - `settings/HomeSettings.kt` stores Home: the switches, the grid layout, the tiles, the placed
   widgets (one flat list with page, cell and span) and what each gesture does. `SettingsJson.kt`
   salvages it entry by entry, so one bad tile, widget or gesture does not lose the rest.

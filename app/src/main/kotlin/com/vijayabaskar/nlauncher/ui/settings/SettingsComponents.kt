@@ -315,6 +315,8 @@ private val CountableSliderDots = 8..20
  * on, is the nearest of [steps] stops between the ends of [valueRange]; 0 steps leaves it
  * continuous, for a caller that rounds. Each dot is one stop where that makes a readable scale.
  *
+ * [onValueChange] hears each stop the finger passes, for a preview to follow it.
+ *
  * While [enabled] is false, [description] stays readable to say why.
  */
 @Composable
@@ -331,6 +333,7 @@ internal fun SliderRow(
     description: String? = null,
     enabled: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
+    onValueChange: (Float) -> Unit = {},
 ) {
     // What the finger is on, and after it the stop it let go at, until the save comes back as [value].
     var draggedValue by remember(value) { mutableStateOf<Float?>(null) }
@@ -352,7 +355,11 @@ internal fun SliderRow(
         value = (((draggedValue ?: value) - valueRange.start) / span).coerceIn(0f, 1f),
         steps = if (stops in CountableSliderDots) stops else DefaultSliderDots,
         leading = leading,
-        onValueChange = { fraction -> draggedValue = valueRange.start + fraction * span },
+        onValueChange = { fraction ->
+            val dragged = valueRange.start + fraction * span
+            draggedValue = dragged
+            onValueChange(nearestStop(dragged))
+        },
         onValueChangeFinished = { fraction ->
             val finalValue = nearestStop(valueRange.start + fraction * span)
             draggedValue = finalValue

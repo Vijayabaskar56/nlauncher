@@ -1,7 +1,10 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -15,7 +18,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -25,12 +33,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.SettingRow
 import com.vijayabaskar.nlauncher.ui.SettingRowGlyphs
+import com.vijayabaskar.nlauncher.ui.components.V2CollapsedHeaderGap
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2PageBar
 import com.vijayabaskar.nlauncher.ui.components.V2PageBigTitle
@@ -40,6 +53,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
 import com.vijayabaskar.nlauncher.ui.components.V2SectionTone
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsDivider
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupCard
+import kotlin.math.roundToInt
 
 /** How far scrolled content fades out at the page's top and bottom edges. */
 private val FadeEdge = 28.dp
@@ -53,29 +67,34 @@ internal fun SettingsPageHeader(title: String, onBack: (() -> Unit)?, modifier: 
 /**
  * A scrolling settings page: the header, then [content] on the page ground. Content fades out at
  * whichever edge has more to scroll to, instead of being cut flat. With [onBack], the arrow stays
- * pinned and the big title scrolls under its bar, which then shows a small title and a hairline.
+ * pinned and the big title scrolls under its bar, which then shows a small title and a hairline. An
+ * item [pinned] with [pin] stays in sight under that bar.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun SettingsScrollPage(
     title: String,
     onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     scrollState: ScrollState = rememberScrollState(),
+    pin: SettingsPin? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     if (onBack != null) {
         SettingsDetailPage(title = title, onBack = onBack, state = scrollState, modifier = modifier) { bigTitle ->
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .settingsFadingEdges(scrollState, fadesTop = false)
-                    .verticalScroll(scrollState)
-                    .padding(horizontal = V2Spacing.pageMargin),
-            ) {
-                bigTitle()
-                content()
-                Spacer(Modifier.height(V2Spacing.pageTailSection))
+            CompositionLocalProvider(LocalBringIntoViewSpec provides (pin ?: LocalBringIntoViewSpec.current)) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .settingsFadingEdges(scrollState, fadesTop = false)
+                        .verticalScroll(scrollState)
+                        .padding(horizontal = V2Spacing.pageMargin),
+                ) {
+                    bigTitle()
+                    content()
+                    Spacer(Modifier.height(V2Spacing.pageTailSection))
+                }
             }
         }
         return
@@ -161,6 +180,65 @@ internal fun Modifier.settingsFadingEdges(state: ScrollableState, edge: Dp = Fad
                 )
             }
         }
+
+/** The most of a page a [pinned] item may cover. On a shorter one, as on its side, it scrolls away. */
+private const val MaxPinnedShare = 0.4f
+
+/**
+ * Where the one [pinned] item of a page that scrolls with [scroll] rests, and how far it is held back.
+ * As the page's [BringIntoViewSpec] it brings a focused row out from under that item, not just on screen.
+ */
+@Stable
+@OptIn(ExperimentalFoundationApi::class)
+internal class SettingsPin(private val scroll: ScrollState) : BringIntoViewSpec {
+    private var top by mutableIntStateOf(0)
+    private var height by mutableIntStateOf(0)
+
+    /** The space kept between the page's bar and the item. */
+    var gap by mutableIntStateOf(0)
+        private set
+
+    private val holds: Boolean get() = height > 0 && height <= scroll.viewportSize * MaxPinnedShare
+
+    /** What it covers at the top of the page once it is held. */
+    val coveredHeight: Int get() = if (holds) gap + height else 0
+
+    /** How far it has to move down its page to stay in sight. */
+    val shift: Int get() = if (holds) (scroll.value - (top - gap)).coerceAtLeast(0) else 0
+
+    fun placedAt(top: Int, height: Int, gap: Int) {
+        this.top = top
+        this.height = height
+        this.gap = gap
+    }
+
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+        super.calculateScrollDistance(offset - coveredHeight, size, containerSize - coveredHeight)
+}
+
+/**
+ * Keeps this, the first item of its page, in sight under the bar: it scrolls up with the big title, comes
+ * to rest where the collapsed header leaves it, and the rest of the page goes on under it.
+ */
+@Composable
+internal fun Modifier.pinned(pin: SettingsPin): Modifier {
+    val ground = LauncherTheme.colors.bg
+    val gap = with(LocalDensity.current) { V2CollapsedHeaderGap.roundToPx() }
+    return this
+        .zIndex(1f)
+        .onPlaced { coordinates -> pin.placedAt(coordinates.positionInParent().y.roundToInt(), coordinates.size.height, gap) }
+        .graphicsLayer { translationY = pin.shift.toFloat() }
+        .drawBehind {
+            if (pin.shift == 0) return@drawBehind
+            val fade = V2Spacing.pageGroupGap.toPx()
+            drawRect(ground, topLeft = Offset(0f, -pin.gap.toFloat()), size = Size(size.width, pin.gap + size.height))
+            drawRect(
+                brush = Brush.verticalGradient(listOf(ground, ground.copy(alpha = 0f)), startY = size.height, endY = size.height + fade),
+                topLeft = Offset(0f, size.height),
+                size = Size(size.width, fade),
+            )
+        }
+}
 
 /** How much content is scrolled off the top, or "plenty" where the state cannot say. */
 private fun ScrollableState.hiddenAbovePx(): Float = when {
