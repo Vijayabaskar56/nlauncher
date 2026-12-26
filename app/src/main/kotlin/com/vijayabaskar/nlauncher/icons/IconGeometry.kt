@@ -1,6 +1,8 @@
 package com.vijayabaskar.nlauncher.icons
 
 import com.vijayabaskar.nlauncher.settings.IconShape
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.sqrt
 
 private const val PERCENT = 100f
@@ -32,6 +34,37 @@ internal fun inscribedSquareFraction(shape: IconShape): Float = when (shape) {
  */
 private fun roundedSquareInscribedFraction(cornerFraction: Float): Float =
     1f - cornerFraction * (2f - sqrt(2f))
+
+/** A small mark grows at most this much, so a speck never becomes the whole icon. */
+private const val MAX_GLYPH_GROWTH = 2f
+
+/** Where to lay a square drawing in an adaptive layer, in shares of the layer's side. */
+internal data class GlyphPlacement(val side: Float, val left: Float, val top: Float)
+
+/**
+ * Lays a drawing so that [glyph], the mark found in it, sits in the middle of the icon at
+ * [glyphScaleFor]'s size, whatever room its designer left around it. [shippedSide] is the side the
+ * drawing would have had, as a share of the layer: 1 for a whole monochrome layer. A drawing that
+ * reaches past the visible icon on every side is a picture rather than a mark, and stays as it came.
+ */
+internal fun placeGlyph(glyph: ExtractedGlyph, shippedSide: Float): GlyphPlacement {
+    val left = glyph.bounds.left / glyph.width.toFloat()
+    val right = glyph.bounds.right / glyph.width.toFloat()
+    val top = glyph.bounds.top / glyph.height.toFloat()
+    val bottom = glyph.bounds.bottom / glyph.height.toFloat()
+
+    val visibleFrom = ADAPTIVE_LAYER_OVERHANG / ADAPTIVE_LAYER_SIDE
+    val visibleTo = 1f - visibleFrom
+    val shippedAt = (1f - shippedSide) / 2f
+    fun shipped(share: Float) = shippedAt + share * shippedSide
+    val coversIcon = shipped(left) <= visibleFrom && shipped(top) <= visibleFrom &&
+        shipped(right) >= visibleTo && shipped(bottom) >= visibleTo
+    if (coversIcon) return GlyphPlacement(shippedSide, shippedAt, shippedAt)
+
+    val wantedSide = glyphScaleFor(glyph) / ADAPTIVE_LAYER_SIDE / max(right - left, bottom - top)
+    val side = min(wantedSide, shippedSide * MAX_GLYPH_GROWTH)
+    return GlyphPlacement(side, 0.5f - side * (left + right) / 2f, 0.5f - side * (top + bottom) / 2f)
+}
 
 /** An icon pack image is never decoded to more pixels than this (16 MB at four bytes a pixel). */
 internal const val MAX_DECODED_PIXELS = 4_000_000L

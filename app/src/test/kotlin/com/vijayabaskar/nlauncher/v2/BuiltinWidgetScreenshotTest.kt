@@ -308,7 +308,7 @@ private const val SheetHeight = 1240
 /** The text ink on a widget plate in [theme], for the fixture's glyph icons. */
 private fun plateIconStyle(theme: ThemeMode): IconStyle = IconStyle(
     settings = IconSettings(themedIcons = true),
-    themedBackgroundArgb = if (theme == ThemeMode.Light) 0xFFFCFCFC.toInt() else 0xFF1B1B1B.toInt(),
+    themedBackgroundArgb = if (theme == ThemeMode.Light) 0xFFEAEAEA.toInt() else 0xFF303030.toInt(),
     themedForegroundArgb = if (theme == ThemeMode.Light) 0xFF1B1B1B.toInt() else 0xFFF1F1F1.toInt(),
 )
 

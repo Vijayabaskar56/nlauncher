@@ -37,6 +37,7 @@ import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
 import com.vijayabaskar.nlauncher.icons.IconPainter
 import com.vijayabaskar.nlauncher.icons.IconStyle
+import com.vijayabaskar.nlauncher.icons.iconStyleFor
 import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.settings.HomeSettings
@@ -93,19 +94,17 @@ internal val ProdApps: Map<String, InstalledApp> = AllLabels.associateWith { lab
 private fun app(label: String): InstalledApp = ProdApps.values.first { it.label == label }
 
 /** Themed icons as a real device draws them, through the launcher's own painter. */
-private fun prodIcons(style: IconStyle) = HomeIcons(
+private fun prodIcons(style: IconStyle, onCard: HomeIcons? = null): HomeIcons = HomeIcons(
     cached = { app, sizePx -> prodIcon(app.label, style, sizePx) },
     lastShown = { null },
     load = { _, _ -> null },
+    onCard = onCard,
 )
 
 /** The themed icon style the launcher derives from the theme it draws in. */
 @Composable
-internal fun fixtureIconStyle(): IconStyle = IconStyle(
-    settings = IconSettings(themedIcons = true),
-    themedBackgroundArgb = LauncherTheme.colors.tile.toArgb(),
-    themedForegroundArgb = LauncherTheme.colors.text.toArgb(),
-)
+internal fun fixtureIconStyle(onCard: Boolean = false): IconStyle =
+    iconStyleFor(IconSettings(themedIcons = true), LauncherTheme.colors, onCard)
 
 private val iconCache = HashMap<Triple<String, IconStyle, Int>, ImageBitmap>()
 
@@ -319,7 +318,8 @@ internal fun ProductionHome(
     val pinnedClock = if (clockFace == ClockFace.DotAnalog) AnalogClock else WidestClock
     ProductionLauncherFrame(pinnedClock) {
         val style = fixtureIconStyle()
-        val icons = remember(style) { prodIcons(style) }
+        val cardStyle = fixtureIconStyle(onCard = true)
+        val icons = remember(style, cardStyle) { prodIcons(style, onCard = prodIcons(cardStyle)) }
         HomeScreen(
             home = home,
             apps = ProdApps,

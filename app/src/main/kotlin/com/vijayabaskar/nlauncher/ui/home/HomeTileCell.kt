@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -70,7 +71,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2AppCircleSurface
 import com.vijayabaskar.nlauncher.ui.components.V2FocusRing
 import com.vijayabaskar.nlauncher.ui.components.V2FolderSize
 import com.vijayabaskar.nlauncher.ui.components.V2FolderTile
-import com.vijayabaskar.nlauncher.ui.components.folderTileShrink
+import com.vijayabaskar.nlauncher.ui.components.folderTileSlot
 import com.vijayabaskar.nlauncher.ui.components.V2HapticType
 import com.vijayabaskar.nlauncher.ui.components.V2LiftState
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
@@ -419,25 +420,26 @@ private fun HomeTileFace(
             Box(modifier = if (lift != null) Modifier.liftShadow(lift, iconShape) else Modifier) {
                 when (view) {
                     is HomeTileView.App -> V2AppCircle(
-                        surface = if (onCard) V2AppCircleSurface.OnGlass else V2AppCircleSurface.Glass,
+                        // The icon brings its own plate, in the shape the user chose.
+                        surface = V2AppCircleSurface.None,
                         size = iconSize,
-                        iconSize = HomeMetrics.appGlyph,
+                        iconSize = iconSize,
                         icon = { _ ->
                             val shortcut = view.shortcut
                             if (shortcut != null) {
                                 ShortcutTileIcon(
                                     shortcut = shortcut,
                                     shortcuts = homeShortcuts,
-                                    size = HomeMetrics.appGlyph,
-                                    placeholder = { IconPlate(size = HomeMetrics.appGlyph) },
+                                    size = iconSize,
+                                    placeholder = { IconPlate(size = iconSize, onCard = onCard) },
                                 )
                             } else {
                                 AppIcon(
                                     app = view.app,
-                                    icons = icons,
+                                    icons = if (onCard) icons.onCard else icons,
                                     iconStyleKey = iconStyleKey,
-                                    size = HomeMetrics.appGlyph,
-                                    placeholderModifier = Modifier.align(Alignment.Center),
+                                    size = iconSize,
+                                    onCard = onCard,
                                 )
                             }
                         },
@@ -447,9 +449,9 @@ private fun HomeTileFace(
                             { _ ->
                                 FolderPreviewSlotContent(
                                     member = member,
-                                    icons = icons,
+                                    icons = icons.onCard,
                                     iconStyleKey = iconStyleKey,
-                                    size = HomeMetrics.folderMiniGlyph * folderTileShrink(iconSize),
+                                    size = folderTileSlot(iconSize),
                                 )
                             }
                         },
@@ -502,10 +504,10 @@ private fun AppIcon(
     icons: HomeIcons,
     iconStyleKey: Any,
     size: Dp,
-    placeholderModifier: Modifier = Modifier,
+    onCard: Boolean,
 ) {
     if (app == null) {
-        IconPlate(size = size, modifier = placeholderModifier)
+        IconPlate(size = size, onCard = onCard)
         return
     }
     AsyncIcon(
@@ -514,7 +516,7 @@ private fun AppIcon(
         load = { sizePx -> icons.load(app, sizePx) },
         cached = { sizePx -> icons.cached(app, sizePx) },
         lastShown = { icons.lastShown(app) },
-        placeholder = { IconPlate(size = size) },
+        placeholder = { IconPlate(size = size, onCard = onCard) },
     )
 }
 
@@ -525,27 +527,26 @@ private fun FolderPreviewSlotContent(
     iconStyleKey: Any,
     size: Dp,
 ) {
-    if (member == null) {
-        IconPlate(size = size)
-        return
-    }
+    // The slot's plate shows until the icon, which has its own, covers it.
+    if (member == null) return
     AsyncIcon(
         key = "folder:" + member.id to iconStyleKey,
         size = size,
+        modifier = Modifier.requiredSize(size),
         load = { sizePx -> icons.load(member, sizePx) },
         cached = { sizePx -> icons.cached(member, sizePx) },
         lastShown = { icons.lastShown(member) },
-        placeholder = { IconPlate(size = size) },
     )
 }
 
+/** The bare plate of an app whose icon is still on its way. */
 @Composable
-private fun IconPlate(size: Dp, modifier: Modifier = Modifier) {
+private fun IconPlate(size: Dp, onCard: Boolean) {
     Box(
-        modifier = modifier
+        modifier = Modifier
             .size(size)
             .clip(LauncherTheme.shapes.chip)
-            .background(LauncherTheme.colors.tile2),
+            .background(if (onCard) LauncherTheme.colors.tile2 else LauncherTheme.colors.tile),
     )
 }
 

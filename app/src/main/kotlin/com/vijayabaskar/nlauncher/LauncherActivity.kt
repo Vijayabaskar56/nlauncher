@@ -60,7 +60,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toAndroidRect
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -84,6 +83,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vijayabaskar.nlauncher.backup.BackupController
 import com.vijayabaskar.nlauncher.icons.IconStyle
+import com.vijayabaskar.nlauncher.icons.iconStyleFor
 import com.vijayabaskar.nlauncher.notifications.NotificationState
 import com.vijayabaskar.nlauncher.notifications.NotifyingApp
 import com.vijayabaskar.nlauncher.settings.AppOverride
@@ -242,7 +242,7 @@ class LauncherActivity : ComponentActivity() {
                     val appearanceIsDark = LauncherTheme.colors.isDark
                     SideEffect { viewModel.setAppearanceDark(appearanceIsDark) }
                     val density = LocalDensity.current
-                    val rowIconSizePx = with(density) { LauncherTheme.metrics.rowIconSize.roundToPx() }
+                    val rowIconSizePx = with(density) { V2Spacing.leadingPlate.roundToPx() }
                     val gridIconSizePx = with(density) { gridIconSizeDp(settings.home).dp.roundToPx() }
                     LaunchedEffect(Unit) {
                         withFrameNanos { }
@@ -638,18 +638,26 @@ private data class IconReloadKey(
     val iconDay: Long,
 )
 
-/** How icons are drawn under the current settings and theme. */
+/** How icons are drawn under the current settings and theme; see [iconStyleFor] for [onCard]. */
 @Composable
-private fun rememberIconStyle(settings: LauncherSettings): IconStyle {
+private fun rememberIconStyle(settings: LauncherSettings, onCard: Boolean): IconStyle {
     val colors = LauncherTheme.colors
-    return remember(settings.icons, colors) {
-        IconStyle(
-            settings = settings.icons,
-            themedBackgroundArgb = colors.backgroundSecondary.toArgb(),
-            themedForegroundArgb = colors.text.toArgb(),
-        )
-    }
+    return remember(settings.icons, colors, onCard) { iconStyleFor(settings.icons, colors, onCard) }
 }
+
+private fun LauncherViewModel.rowIcons(style: IconStyle, onCard: RowIcons? = null) = RowIcons(
+    cached = { result, sizePx -> cachedRowIcon(result, sizePx, style) },
+    lastShown = ::lastShownRowIcon,
+    load = { result, sizePx -> loadRowIcon(result, sizePx, style) },
+    onCard = onCard,
+)
+
+private fun LauncherViewModel.homeIcons(style: IconStyle, onCard: HomeIcons? = null) = HomeIcons(
+    cached = { app, sizePx -> cachedIcon(app, sizePx, style) },
+    lastShown = ::lastShownIcon,
+    load = { app, sizePx -> loadIcon(app, sizePx, style) },
+    onCard = onCard,
+)
 
 /** The profiles and their lock and pause action, for Settings → Profiles. */
 @Composable
@@ -663,7 +671,7 @@ private fun rememberProfilesUi(viewModel: LauncherViewModel): ProfilesUi {
 private fun rememberGestureAppChoices(viewModel: LauncherViewModel, settings: LauncherSettings): GestureAppChoices {
     val apps by viewModel.apps.collectAsStateWithLifecycle()
     val shortcuts by viewModel.shortcuts.collectAsStateWithLifecycle()
-    val iconStyle = rememberIconStyle(settings)
+    val iconStyle = rememberIconStyle(settings, onCard = true)
     return remember(apps, shortcuts, iconStyle) {
         GestureAppChoices(
             apps = apps,
@@ -680,7 +688,7 @@ private fun rememberGestureAppChoices(viewModel: LauncherViewModel, settings: La
 @Composable
 private fun rememberSearchAppChoices(viewModel: LauncherViewModel, settings: LauncherSettings): SearchAppChoices {
     val allApps by viewModel.allApps.collectAsStateWithLifecycle()
-    val iconStyle = rememberIconStyle(settings)
+    val iconStyle = rememberIconStyle(settings, onCard = true)
     return remember(allApps, iconStyle) {
         SearchAppChoices(
             installed = allApps,
@@ -696,14 +704,10 @@ private fun rememberSearchAppChoices(viewModel: LauncherViewModel, settings: Lau
 private fun rememberHiddenApps(viewModel: LauncherViewModel, settings: LauncherSettings): HiddenApps {
     val allApps by viewModel.allApps.collectAsStateWithLifecycle()
     val lookup by viewModel.markedResults.collectAsStateWithLifecycle()
-    val iconStyle = rememberIconStyle(settings)
+    val iconStyle = rememberIconStyle(settings, onCard = true)
     val resources = LocalContext.current.resources
     val rowIcons = remember(viewModel, iconStyle) {
-        RowIcons(
-            cached = { result, sizePx -> viewModel.cachedRowIcon(result, sizePx, iconStyle) },
-            lastShown = viewModel::lastShownRowIcon,
-            load = { result, sizePx -> viewModel.loadRowIcon(result, sizePx, iconStyle) },
-        )
+        viewModel.rowIcons(iconStyle)
     }
     return remember(allApps, settings.hiddenApps, settings.hiddenResults, lookup, iconStyle, rowIcons) {
         HiddenApps(
@@ -733,7 +737,7 @@ private fun rememberHiddenApps(viewModel: LauncherViewModel, settings: LauncherS
 @Composable
 private fun rememberBuiltinWidgets(viewModel: LauncherViewModel, settings: LauncherSettings): BuiltinWidgetEnvironment {
     val context = LocalContext.current
-    val iconStyle = rememberIconStyle(settings)
+    val iconStyle = rememberIconStyle(settings, onCard = true)
     val currentSettings by rememberUpdatedState(settings)
     return remember(viewModel, iconStyle, context) {
         val calendarSource = CalendarSource(context.contentResolver, ContextPermissionChecker(context))
@@ -762,11 +766,7 @@ private fun rememberBuiltinWidgets(viewModel: LauncherViewModel, settings: Launc
                         lookup.resolveAll(marks.favoriteResults).filterNot { row -> row.isHiddenBy(marks.hiddenApps, marks.hiddenResults) }
                     }
                 },
-                icons = RowIcons(
-                    cached = { result, sizePx -> viewModel.cachedRowIcon(result, sizePx, iconStyle) },
-                    lastShown = viewModel::lastShownRowIcon,
-                    load = { result, sizePx -> viewModel.loadRowIcon(result, sizePx, iconStyle) },
-                ),
+                icons = viewModel.rowIcons(iconStyle),
                 iconStyleKey = iconStyle,
                 onLaunch = viewModel::launch,
             ),
@@ -798,7 +798,8 @@ private fun HomeSurface(
     onSwipeUpFollow: (Float) -> Unit = {},
     onSwipeUpRelease: (commit: Boolean, speed: Float) -> Unit = { _, _ -> },
 ) {
-    val iconStyle = rememberIconStyle(settings)
+    val iconStyle = rememberIconStyle(settings, onCard = false)
+    val cardIconStyle = rememberIconStyle(settings, onCard = true)
     val iconReloadKey = remember(iconStyle, settings.appOverrides, viewModel.appListGeneration, viewModel.iconDay) {
         IconReloadKey(
             style = iconStyle,
@@ -807,13 +808,7 @@ private fun HomeSurface(
             iconDay = viewModel.iconDay,
         )
     }
-    val icons = remember(viewModel, iconStyle) {
-        HomeIcons(
-            cached = { app, sizePx -> viewModel.cachedIcon(app, sizePx, iconStyle) },
-            lastShown = viewModel::lastShownIcon,
-            load = { app, sizePx -> viewModel.loadIcon(app, sizePx, iconStyle) },
-        )
-    }
+    val icons = remember(viewModel, iconStyle, cardIconStyle) { viewModel.homeIcons(iconStyle, onCard = viewModel.homeIcons(cardIconStyle)) }
     val apps by viewModel.homeApps.collectAsStateWithLifecycle()
     // Collected as a State but read only inside the badge leaves, so a badge change never
     // recomposes HomeScreen. Off means no collection at all.
@@ -948,7 +943,7 @@ private fun TagManagerPanel(viewModel: LauncherViewModel, settings: LauncherSett
     val pickable by viewModel.pickResults.collectAsStateWithLifecycle()
     val lookup by viewModel.markedResults.collectAsStateWithLifecycle()
     val pickQuery = viewModel.pickQuery
-    val iconStyle = rememberIconStyle(settings)
+    val iconStyle = rememberIconStyle(settings, onCard = true)
     val iconReloadKey = remember(iconStyle, settings.appOverrides, viewModel.appListGeneration, viewModel.iconDay) {
         IconReloadKey(
             style = iconStyle,
@@ -958,11 +953,7 @@ private fun TagManagerPanel(viewModel: LauncherViewModel, settings: LauncherSett
         )
     }
     val rowIcons = remember(viewModel, iconStyle) {
-        RowIcons(
-            cached = { result, sizePx -> viewModel.cachedRowIcon(result, sizePx, iconStyle) },
-            lastShown = viewModel::lastShownRowIcon,
-            load = { result, sizePx -> viewModel.loadRowIcon(result, sizePx, iconStyle) },
-        )
+        viewModel.rowIcons(iconStyle)
     }
     val content = remember(settings.tagList, settings.resultTags, settings.favoriteResults, lookup, pickable, pickQuery) {
         val tags = settings.effectiveTags()
@@ -994,7 +985,8 @@ private fun Launcher(
 ) {
     // Read only in the Search branch below, so new sections recompose that branch, not the panels and sheets.
     val shownState = viewModel.sections.collectAsStateWithLifecycle()
-    val iconStyle = rememberIconStyle(settings)
+    val iconStyle = rememberIconStyle(settings, onCard = false)
+    val cardIconStyle = rememberIconStyle(settings, onCard = true)
     val iconReloadKey = remember(iconStyle, settings.appOverrides, viewModel.appListGeneration, viewModel.iconDay) {
         IconReloadKey(
             style = iconStyle,
@@ -1003,13 +995,7 @@ private fun Launcher(
             iconDay = viewModel.iconDay,
         )
     }
-    val rowIcons = remember(viewModel, iconStyle) {
-        RowIcons(
-            cached = { result, sizePx -> viewModel.cachedRowIcon(result, sizePx, iconStyle) },
-            lastShown = viewModel::lastShownRowIcon,
-            load = { result, sizePx -> viewModel.loadRowIcon(result, sizePx, iconStyle) },
-        )
-    }
+    val rowIcons = remember(viewModel, iconStyle, cardIconStyle) { viewModel.rowIcons(iconStyle, onCard = viewModel.rowIcons(cardIconStyle)) }
 
     val badges by NotificationState.badges.collectAsStateWithLifecycle()
     val showBadges = settings.home.showBadges

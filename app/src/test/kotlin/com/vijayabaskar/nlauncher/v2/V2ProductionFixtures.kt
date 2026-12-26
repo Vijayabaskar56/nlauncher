@@ -76,11 +76,15 @@ private class ProductionApps {
     )
 
     /** The same apps with themed icons on, which the painter plates in the theme's colours. */
-    fun themedIcons(style: IconStyle): RowIcons = RowIcons(
-        cached = { result, sizePx -> prodIcon(result.title, style, sizePx) },
-        lastShown = { null },
-        load = { _, _ -> null },
-    )
+    fun themedIcons(style: IconStyle, cardStyle: IconStyle): RowIcons {
+        fun drawnIn(style: IconStyle, onCard: RowIcons? = null) = RowIcons(
+            cached = { result, sizePx -> prodIcon(result.title, style, sizePx) },
+            lastShown = { null },
+            load = { _, _ -> null },
+            onCard = onCard,
+        )
+        return drawnIn(style, onCard = drawnIn(cardStyle))
+    }
 }
 
 private fun setting(id: String, title: String, category: SettingCategory): SettingResult = SettingResult(
@@ -149,12 +153,13 @@ fun SearchEmptyProductionFixture(themedIcons: Boolean = false) {
     )
     LauncherTheme {
         val style = fixtureIconStyle()
+        val cardStyle = fixtureIconStyle(onCard = true)
         LauncherScreen(
             query = "",
             sections = sections,
             onQueryChange = {},
             onLaunch = {},
-            icons = remember(style) { if (themedIcons) apps.themedIcons(style) else apps.icons() },
+            icons = remember(style) { if (themedIcons) apps.themedIcons(style, cardStyle) else apps.icons() },
             iconStyleKey = 0,
             onOpenSettings = {},
             onShowActions = {},
@@ -326,12 +331,13 @@ fun SearchResultsProductionFixture(resultCount: Int = Int.MAX_VALUE, themedIcons
     )
     LauncherTheme {
         val style = fixtureIconStyle()
+        val cardStyle = fixtureIconStyle(onCard = true)
         LauncherScreen(
             query = "ch",
             sections = results,
             onQueryChange = {},
             onLaunch = {},
-            icons = remember(style) { if (themedIcons) apps.themedIcons(style) else apps.icons() },
+            icons = remember(style) { if (themedIcons) apps.themedIcons(style, cardStyle) else apps.icons() },
             iconStyleKey = 0,
             onOpenSettings = {},
             onShowActions = {},
@@ -466,11 +472,12 @@ fun AllAppsProductionFixture(layout: AllAppsLayout = AllAppsLayout.List, themedI
     )
     LauncherTheme {
         val style = fixtureIconStyle()
+        val cardStyle = fixtureIconStyle(onCard = true)
         AllAppsScreenV2(
             apps = all,
             tags = listOf("Work", "Games", "Media"),
             appTags = appTags,
-            icons = remember(style) { if (themedIcons) apps.themedIcons(style) else apps.icons() },
+            icons = remember(style) { if (themedIcons) apps.themedIcons(style, cardStyle) else apps.icons() },
             iconStyleKey = 0,
             badgeCount = { 0 },
             onLaunch = {},

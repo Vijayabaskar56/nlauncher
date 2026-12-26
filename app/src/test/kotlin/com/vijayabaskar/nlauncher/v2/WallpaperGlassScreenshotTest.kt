@@ -59,7 +59,7 @@ class WallpaperGlassScreenshotTest(private val theme: ThemeMode, private val lig
     ) {
         val glass = remember { wallpaperGlassFrom(requireNotNull(fixtureWallpaper(lightWallpaper))).copy(dim = FixtureDim) }
         NLauncherHomeTheme(ThemeSettings(mode = theme), fixtureTone(lightWallpaper, mixed = null)) {
-            val style = fixtureIconStyle()
+            val style = fixtureIconStyle(onCard = true)
             val environment = remember(style) { favourites(style) }
             CompositionLocalProvider(
                 LocalWallpaperGlass provides glass,

@@ -201,6 +201,9 @@ enum class V2AppCircleSurface {
 
     /** v2-glass-2 circle sitting on a glass card such as an open folder. */
     OnGlass,
+
+    /** No circle: the icon is drawn on a plate of its own, and [V2AppCircle] neither fills nor clips behind it. */
+    None,
 }
 
 /**
@@ -229,6 +232,7 @@ fun V2AppCircle(
         V2AppCircleSurface.Solid -> colors.tile
         V2AppCircleSurface.Glass -> colors.glass
         V2AppCircleSurface.OnGlass -> colors.glass2
+        V2AppCircleSurface.None -> Color.Transparent
     }
     val selection = rememberV2RareFraction(selected)
     val glyphTint = if (selection.isMostlyOn) colors.onInverse else colors.text
@@ -248,13 +252,15 @@ fun V2AppCircle(
         columnModifier = columnModifier.semantics { this.selected = true }
     }
     Column(modifier = columnModifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        var circleModifier = Modifier
-            .size(size)
-            .clip(shape)
-            .drawBehind {
-                // The same outline the clip cuts to, so its edge is smoothed once more, as a background's is.
-                drawOutline(shape.createOutline(this.size, layoutDirection, this), lerp(plate, colors.inverse, selection.value))
-            }
+        var circleModifier = Modifier.size(size)
+        if (surface != V2AppCircleSurface.None) {
+            circleModifier = circleModifier
+                .clip(shape)
+                .drawBehind {
+                    // The same outline the clip cuts to, so its edge is smoothed once more, as a background's is.
+                    drawOutline(shape.createOutline(this.size, layoutDirection, this), lerp(plate, colors.inverse, selection.value))
+                }
+        }
         if (!selected && surface == V2AppCircleSurface.Glass) {
             circleModifier = circleModifier.border(V2Spacing.hairline, colors.glassLine, shape)
         }
@@ -369,6 +375,12 @@ fun V2FolderTile(
 
 /** How much a 1x1 folder's mini grid shrinks at [tileSize]: 1 at the app circle's size and above. */
 fun folderTileShrink(tileSize: Dp): Float = (tileSize / V2Spacing.appCircle).coerceAtMost(1f)
+
+/** The side of one mini circle in a 1x1 folder at [tileSize], for an icon that fills it. */
+fun folderTileSlot(tileSize: Dp): Dp {
+    val shrink = folderTileShrink(tileSize)
+    return (tileSize - V2Spacing.folderGridPaddingSmall * shrink * 2 - V2Spacing.folderGridGapSmall * shrink) / 2
+}
 
 /** The brief card: glass, corner 16, a mark, a title with detail and a 48 dp inner action target. */
 @Composable

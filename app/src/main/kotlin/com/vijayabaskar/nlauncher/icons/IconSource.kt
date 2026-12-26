@@ -1,9 +1,11 @@
 package com.vijayabaskar.nlauncher.icons
 
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.settings.IconRef
 import com.vijayabaskar.nlauncher.settings.IconSettings
+import com.vijayabaskar.nlauncher.theme.LauncherColors
 import kotlinx.coroutines.flow.Flow
 
 /** An installed icon pack. */
@@ -28,6 +30,17 @@ data class IconStyle(
         const val DEFAULT_THEMED_FOREGROUND_ARGB = 0xFFF4F4F5.toInt()
     }
 }
+
+/**
+ * The style for icons under [colors]. A themed icon's plate has to stand out from what it lies on:
+ * the tile colour over the wallpaper or a page, and a shade more [onCard], where the card already
+ * has the tile colour. Other icons bring their own background, so both grounds share one bitmap.
+ */
+fun iconStyleFor(settings: IconSettings, colors: LauncherColors, onCard: Boolean): IconStyle = IconStyle(
+    settings = settings,
+    themedBackgroundArgb = (if (onCard && settings.themedIcons) colors.tile2 else colors.tile).toArgb(),
+    themedForegroundArgb = colors.text.toArgb(),
+)
 
 interface IconSource {
     /** Installed icon packs, sorted by label. Emits again when a pack is installed or removed. */
