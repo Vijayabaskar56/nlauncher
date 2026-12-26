@@ -473,6 +473,16 @@ fun openWorkFolder(rule: ComposeContentTestRule) {
     rule.waitForIdle()
 }
 
+/** Pulls the page about halfway to the next one and holds it there. */
+fun holdBetweenPages(rule: ComposeContentTestRule) {
+    rule.mainClock.autoAdvance = false
+    rule.onRoot().performTouchInput {
+        down(Offset(380f, 700f))
+        repeat(8) { moveBy(Offset(-25f, 0f)) }
+    }
+    rule.mainClock.advanceTimeBy(300)
+}
+
 /** Long-presses empty Home space and enters edit mode through the Home menu. */
 fun openEditMode(rule: ComposeContentTestRule) {
     enterEditMode(rule)

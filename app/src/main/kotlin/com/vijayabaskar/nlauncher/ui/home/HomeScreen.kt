@@ -1738,6 +1738,7 @@ private fun HomePageIndicator(
             count = pageCount,
             position = { pagerState.currentPage + pagerState.currentPageOffsetFraction },
             label = stringResource(R.string.home_page_of, pagerState.currentPage + 1, pageCount),
+            shown = rememberShownWhileMoving { pagerState.isScrollInProgress },
         )
     }
 }

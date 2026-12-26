@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.ui.home
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,8 +11,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,11 +48,16 @@ import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
+import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2FocusRing
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
+import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.dropWhile
 import kotlin.math.abs
 
 /** How far a folder's rounded corner sits in from its bounding square, where its badge centres. */
@@ -193,10 +202,17 @@ internal fun V2RemoveBadge(
  * Home's page dots, in the wallpaper's ink. They take [position], a page and the share of the next one
  * the finger has pulled in, so the wide dot slides over with the page; the kit's `V2PageDots` only
  * knows whole pages. [position] is read while drawing, so a frame of a swipe only redraws. A page
- * added or removed changes the dots at once; one page alone shows none.
+ * added or removed changes the dots at once; one page alone shows none. [shown] fades the drawing
+ * alone: TalkBack still finds the dots, and hears the page change, when they are not to be seen.
  */
 @Composable
-internal fun HomePageDots(count: Int, position: () -> Float, label: String, modifier: Modifier = Modifier) {
+internal fun HomePageDots(
+    count: Int,
+    position: () -> Float,
+    label: String,
+    modifier: Modifier = Modifier,
+    shown: () -> Float = { 1f },
+) {
     if (count <= 1) return
     val active = LauncherTheme.homeInk.ink
     val inactive = LauncherTheme.homeInk.pageDotOff
@@ -210,6 +226,8 @@ internal fun HomePageDots(count: Int, position: () -> Float, label: String, modi
             }
             .size(width, V2Spacing.pageDotSize)
             .drawBehind {
+                val alpha = shown()
+                if (alpha <= 0f) return@drawBehind
                 val at = position()
                 val dot = V2Spacing.pageDotSize.toPx()
                 var start = 0f
@@ -222,11 +240,40 @@ internal fun HomePageDots(count: Int, position: () -> Float, label: String, modi
                         topLeft = Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - start - dotWidth else start, 0f),
                         size = Size(dotWidth, dot),
                         cornerRadius = CornerRadius(dot / 2f),
+                        alpha = alpha,
                     )
                     start += dotWidth + V2Spacing.pageDotGap.toPx()
                 }
             },
     )
+}
+
+/** How long the page dots stay once the page has come to rest: time to read them, then Home is clean. */
+private const val PageDotsLingerMs = 600L
+
+/**
+ * How visible something is that shows only [whileMoving], from 0 to 1: it fades in as the movement
+ * starts and out a moment after it ends. Moving again before then keeps it. Read it while drawing.
+ */
+@Composable
+internal fun rememberShownWhileMoving(whileMoving: () -> Boolean): () -> Float {
+    val moving by rememberUpdatedState(whileMoving)
+    val animationsDisabled = rememberAnimationsDisabled()
+    val presence = remember { Animatable(0f) }
+    LaunchedEffect(presence, animationsDisabled) {
+        suspend fun fadeTo(target: Float) {
+            if (animationsDisabled) presence.snapTo(target) else presence.animateTo(target, V2Motion.fast())
+        }
+        snapshotFlow { moving() }.dropWhile { isMoving -> !isMoving }.collectLatest { isMoving ->
+            // Even a flick that is over within the fade shows them whole.
+            fadeTo(1f)
+            if (!isMoving) {
+                delay(PageDotsLingerMs)
+                fadeTo(0f)
+            }
+        }
+    }
+    return remember(presence) { { presence.value } }
 }
 
 /** The white 1.5 dp frame around the selected tile in edit mode. */

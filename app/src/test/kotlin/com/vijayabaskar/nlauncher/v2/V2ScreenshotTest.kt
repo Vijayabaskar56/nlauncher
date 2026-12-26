@@ -330,6 +330,14 @@ class V2ScreenshotTest {
         ) { ProductionFolderOpenFixture() }
     }
 
+    /** The page dots show only while the pages move. */
+    @Test
+    fun homeBetweenPages() {
+        V2Screenshot.capture(rule = composeRule, screen = "home-between-pages-prod", interact = { holdBetweenPages(this) }) {
+            ProductionHomeFixture()
+        }
+    }
+
     @Test
     @Config(qualifiers = "w1700dp-h937dp-mdpi")
     fun componentSheet() {
