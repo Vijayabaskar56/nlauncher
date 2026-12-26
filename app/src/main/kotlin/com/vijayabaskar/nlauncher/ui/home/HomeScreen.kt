@@ -170,12 +170,18 @@ private class FolderCardBounds {
     var value: Rect? = null
 }
 
-/** Where Home tiles get their icons: cached memory lookups, the last shown icon, and a load. */
+/**
+ * Where Home tiles get their icons: cached memory lookups, the last shown icon, and a load.
+ * [onCard] is the same for icons in a folder, whose plates are a shade apart from its card.
+ */
 class HomeIcons(
     val cached: (InstalledApp, sizePx: Int) -> ImageBitmap?,
     val lastShown: (InstalledApp) -> ImageBitmap?,
     val load: suspend (InstalledApp, sizePx: Int) -> ImageBitmap?,
-)
+    onCard: HomeIcons? = null,
+) {
+    val onCard: HomeIcons = onCard ?: this
+}
 
 /**
  * The Home surface: a fixed grid on a pager over [HomeSettings.pageCount] pages, page 0's header
@@ -1058,7 +1064,12 @@ fun HomeScreen(
         editing = false
         selectedKey = null
     }
-    BackHandler(enabled = backEnabled && openFolderId != null) { onOpenFolder(null) }
+    FolderBackHandler(
+        motion = folderMotion,
+        enabled = backEnabled && openFolderId != null,
+        openFolderId = { currentOpenFolderId.value },
+        onBack = { onOpenFolder(null) },
+    )
     BackHandler(enabled = backEnabled && menuVisible) { menuVisible = false }
     BackHandler(enabled = backEnabled && resizing) { resizing = false }
     BackHandler(enabled = backEnabled && widgetMenuVisible && widgetMenuId != null) { widgetMenuVisible = false }
@@ -1417,7 +1428,6 @@ fun HomeScreen(
                                     .padding(horizontal = HomeMetrics.padH)
                                     .graphicsLayer { alpha = 1f - editMotion.fraction },
                                 mode = V2AskPillMode.Resting,
-                                markCentre = LauncherTheme.colors.text2,
                                 placeholder = stringResource(R.string.home_search_placeholder),
                                 onOverflowClick = if (!editing) ({ overflowOpen = true }) else null,
                                 onOverflowAnchor = { anchor -> overflowAnchor = anchor },
@@ -1468,12 +1478,14 @@ fun HomeScreen(
                     val cardMotion = remember(folderMotion, renderedFolder.id, large, tileSize, tileShape) {
                         FolderCardMotion(folderMotion, renderedFolder.id, FolderTileLook(large, tileSize, tileShape))
                     }
-                    val presence = { if (cardMotion.isDrawn) cardMotion.fraction else 0f }
-                    V2BackdropCover(presence)
+                    val shown = { if (cardMotion.isDrawn) cardMotion.fraction else 0f }
+                    // The page lights up under a Back swipe, and only comes into focus once it is let go of.
+                    V2BackdropCover(presence = shown)
+                    V2BackdropCover(dims = false) { if (cardMotion.isDrawn) cardMotion.presence else 0f }
                     V2Scrim(
                         modifier = Modifier.bleedIntoSystemBars(),
                         onDismiss = if (isOpen) ({ onOpenFolder(null) }) else null,
-                        alpha = presence,
+                        alpha = shown,
                     )
                     Box(
                         modifier = Modifier
@@ -1587,13 +1599,13 @@ fun HomeScreen(
                         shortcuts = menuShortcuts.take(MaxPopupShortcuts).map { shortcut ->
                             HomePopupAction(
                                 label = shortcut.label,
-                                glyph = V2Glyphs.Send,
+                                glyph = V2Glyphs.Shortcut,
                                 icon = { size ->
                                     ShortcutTileIcon(
                                         shortcut = shortcut,
                                         shortcuts = homeShortcuts,
                                         size = size,
-                                        placeholder = { V2Icon(V2Glyphs.Send, size, colors.text2) },
+                                        placeholder = { V2Icon(V2Glyphs.Shortcut, size, colors.text2) },
                                     )
                                 },
                             ) {

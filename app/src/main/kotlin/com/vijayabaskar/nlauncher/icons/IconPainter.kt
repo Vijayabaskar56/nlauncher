@@ -12,7 +12,6 @@ import android.graphics.Shader
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.InsetDrawable
 import android.os.Build
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
@@ -26,11 +25,11 @@ import com.vijayabaskar.nlauncher.settings.IconShape
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-/**
- * Lawnicons insets its own monochrome layer by 28% of the adaptive layer, so a bare glyph drawn
- * with this inset matches what Android 13+ shows for the same icon.
- */
-private const val THEMED_GLYPH_LAYER_INSET = 0.28f
+/** Lawnicons insets its own monochrome layer by 28% of the adaptive layer on each side. */
+private const val BARE_GLYPH_LAYER_SIDE = 1f - 2 * 0.28f
+
+/** A monochrome layer or a pack's foreground is drawn over the whole adaptive layer. */
+private const val WHOLE_LAYER_SIDE = 1f
 
 /** Android's own launcher puts legacy icons on white, the background they were designed against. */
 private const val LEGACY_PLATE_ARGB = Color.WHITE
@@ -47,11 +46,11 @@ internal fun Drawable.toArt(): IconArt = if (this is AdaptiveIconDrawable) IconA
 
 /** Turns drawables into the bitmaps the launcher shows. Every call draws into a new bitmap. */
 internal object IconPainter {
-    /** The drawable's monochrome layer, tinted on a plate. Null below Android 13 or without one. */
+    /** The drawable's monochrome layer, sized and tinted on a plate. Null below Android 13, or when it has none or an empty one. */
     fun monochromeArt(drawable: Drawable, style: IconStyle): IconArt? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || drawable !is AdaptiveIconDrawable) return null
         val monochrome = drawable.monochrome ?: return null
-        return plate(tinted(monochrome, style.themedForegroundArgb), style)
+        return sizedGlyph(monochrome, WHOLE_LAYER_SIDE, style)
     }
 
     /**
@@ -61,13 +60,19 @@ internal object IconPainter {
     fun themedPackArt(drawable: Drawable, style: IconStyle): IconArt {
         monochromeArt(drawable, style)?.let { return it }
         val foreground = (drawable as? AdaptiveIconDrawable)?.foreground
-        if (foreground != null) return plate(tinted(foreground, style.themedForegroundArgb), style)
+        foreground?.let { layer -> sizedGlyph(layer, WHOLE_LAYER_SIDE, style) }?.let { return it }
         return glyphArt(drawable, style)
     }
 
-    /** A bare monochrome glyph, tinted and centred on a plate. */
+    /** A bare monochrome glyph, sized, tinted and centred on a plate; an empty one leaves the plate bare. */
     fun glyphArt(glyph: Drawable, style: IconStyle): IconArt =
-        plate(InsetDrawable(tinted(glyph, style.themedForegroundArgb), THEMED_GLYPH_LAYER_INSET), style)
+        sizedGlyph(glyph, BARE_GLYPH_LAYER_SIDE, style) ?: plate(tinted(glyph, style.themedForegroundArgb), style)
+
+    private fun sizedGlyph(drawing: Drawable, shippedSide: Float, style: IconStyle): IconArt? {
+        val tinted = tinted(drawing, style.themedForegroundArgb)
+        val glyph = GlyphMeter.measure(tinted) ?: return null
+        return plate(PlacedDrawable(tinted, placeGlyph(glyph, shippedSide)), style)
+    }
 
     /**
      * Draws [art] at [sizePx]. [IconShape.System] draws it as the device would; any other shape clips

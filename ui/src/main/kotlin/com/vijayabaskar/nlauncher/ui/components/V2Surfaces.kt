@@ -203,6 +203,9 @@ enum class V2AppCircleSurface {
 
     /** v2-glass-2 circle sitting on a glass card such as an open folder. */
     OnGlass,
+
+    /** No circle: the icon is drawn on a plate of its own, and [V2AppCircle] neither fills nor clips behind it. */
+    None,
 }
 
 /**
@@ -231,6 +234,7 @@ fun V2AppCircle(
         V2AppCircleSurface.Solid -> colors.tile
         V2AppCircleSurface.Glass -> colors.glass
         V2AppCircleSurface.OnGlass -> colors.glass2
+        V2AppCircleSurface.None -> Color.Transparent
     }
     val selection = rememberV2RareFraction(selected)
     val glyphTint = if (selection.isMostlyOn) colors.onInverse else colors.text
@@ -250,13 +254,15 @@ fun V2AppCircle(
         columnModifier = columnModifier.semantics { this.selected = true }
     }
     Column(modifier = columnModifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        var circleModifier = Modifier
-            .size(size)
-            .clip(shape)
-            .drawBehind {
-                // The same outline the clip cuts to, so its edge is smoothed once more, as a background's is.
-                drawOutline(shape.createOutline(this.size, layoutDirection, this), lerp(plate, colors.inverse, selection.value))
-            }
+        var circleModifier = Modifier.size(size)
+        if (surface != V2AppCircleSurface.None) {
+            circleModifier = circleModifier
+                .clip(shape)
+                .drawBehind {
+                    // The same outline the clip cuts to, so its edge is smoothed once more, as a background's is.
+                    drawOutline(shape.createOutline(this.size, layoutDirection, this), lerp(plate, colors.inverse, selection.value))
+                }
+        }
         if (!selected && surface == V2AppCircleSurface.Glass) {
             circleModifier = circleModifier.border(V2Spacing.hairline, colors.glassLine, shape)
         }
@@ -302,8 +308,9 @@ internal data class LabelledRingShape(private val shape: Shape) : Shape {
 enum class V2FolderSize { OneByOne, TwoByTwo }
 
 /**
- * Where a [V2FolderTile] puts its mini circles: [columns] each way, [cell] wide, with an icon of
- * [iconSize] in each. Whatever moves an icon out of the tile asks here for the place it leaves.
+ * Where a [V2FolderTile] puts its mini circles: [columns] each way, [cell] wide, with a glyph of
+ * [iconSize] in each. An app icon brings a plate of its own and fills the [cell]. Whatever moves an
+ * icon out of the tile asks here for the place it leaves.
  */
 @Immutable
 class V2FolderGrid internal constructor(

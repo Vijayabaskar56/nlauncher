@@ -415,8 +415,8 @@ class SettingsSharedPartsTest {
         rule.setContent {
             NLauncherTheme(ThemeSettings(mode = ThemeMode.Light), surface = V2Surface.Page) {
                 Column {
-                    SwitchRow(label = "Weather", checked = false, onCheckedChange = { calls += "switch" }, description = "Turn on online results", enabled = false)
-                    NavigationRow(label = "City", onClick = { calls += "open" }, enabled = false)
+                    SwitchRow(label = "Weather", about = RowAbout.Weather, checked = false, onCheckedChange = { calls += "switch" }, description = "Turn on online results", enabled = false)
+                    NavigationRow(label = "City", about = RowAbout.WeatherCity, onClick = { calls += "open" }, enabled = false)
                     SettingsNote("Only a note")
                 }
             }
@@ -436,10 +436,11 @@ class SettingsSharedPartsTest {
         rule.setContent {
             NLauncherTheme(ThemeSettings(mode = ThemeMode.Light), surface = V2Surface.Page) {
                 Column {
-                    SwitchRow(label = "Weather", checked = false, onCheckedChange = { calls += "switch" }, waiting = true)
-                    NavigationRow(label = "City", onClick = { calls += "open" }, waiting = true)
+                    SwitchRow(label = "Weather", about = RowAbout.Weather, checked = false, onCheckedChange = { calls += "switch" }, waiting = true)
+                    NavigationRow(label = "City", about = RowAbout.WeatherCity, onClick = { calls += "open" }, waiting = true)
                     ChoiceRow(
                         label = "Units",
+                        about = RowAbout.WeatherUnits,
                         options = listOf("Metric", "Imperial"),
                         selected = "Metric",
                         optionLabel = { it },

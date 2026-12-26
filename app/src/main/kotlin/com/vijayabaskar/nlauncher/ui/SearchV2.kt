@@ -406,6 +406,8 @@ data class V2GridApp(
     val label: String,
     val glyph: ImageVector? = null,
     val icon: (@Composable (Color) -> Unit)? = null,
+    /** Whether [icon] is drawn on a plate of its own and fills the circle. */
+    val bringsOwnPlate: Boolean = false,
 )
 
 private const val GridColumns = 5
@@ -488,9 +490,9 @@ internal fun V2FavouritesCard(
                                         if (app != null) {
                                             V2AppCircle(
                                                 label = app.label,
-                                                surface = V2AppCircleSurface.OnGlass,
+                                                surface = if (app.bringsOwnPlate) V2AppCircleSurface.None else V2AppCircleSurface.OnGlass,
                                                 size = V2Spacing.folderCircle,
-                                                iconSize = V2Spacing.overviewIcon,
+                                                iconSize = if (app.bringsOwnPlate) V2Spacing.folderCircle else V2Spacing.overviewIcon,
                                                 compactLabel = true,
                                                 labelGap = V2Spacing.overviewLabelGap,
                                                 onClick = { onAppClick(app) },
@@ -877,11 +879,13 @@ internal fun SearchTagsScreenV2(
                     icon = {
                         ProductionRowIcon(
                             result = result,
-                            icons = icons,
+                            icons = icons.onCard,
                             iconStyleKey = iconStyleKey,
                             badgeCount = badgeCount(result),
+                            plateSize = V2Spacing.folderCircle,
                         )
                     },
+                    bringsOwnPlate = bringsOwnPlate(result),
                 )
             },
             showProfiles = false,

@@ -46,7 +46,6 @@ import com.vijayabaskar.nlauncher.settings.AppListOrder
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.accessTitle
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.V2HapticType
 import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
@@ -102,6 +101,7 @@ internal fun SearchSection(
     SettingsSection(title = stringResource(R.string.settings_section_search), showTitle = showTitle) {
         NavigationRow(
             label = stringResource(R.string.settings_search_engine),
+            about = RowAbout.SearchEngine,
             description = searchEngine.displayName,
             onClick = { isChoosing = true },
             // It opens a sheet, not a page.
@@ -112,6 +112,7 @@ internal fun SearchSection(
             SettingsDivider()
             NavigationRow(
                 label = stringResource(R.string.settings_quick_actions_title),
+                about = RowAbout.QuickActions,
                 description = stringResource(R.string.settings_quick_actions_summary),
                 onClick = onOpenQuickActions,
                 leading = { SettingsRowIcon(SettingRow.QuickActions) },
@@ -120,6 +121,7 @@ internal fun SearchSection(
         SettingsDivider()
         ChoiceRow(
             label = stringResource(R.string.settings_app_order),
+            about = RowAbout.AppOrder,
             options = AppListOrder.entries,
             selected = appListOrder,
             optionLabel = { order -> appListOrderLabel(order) },
@@ -129,6 +131,7 @@ internal fun SearchSection(
         SettingsDivider()
         ChoiceRow(
             label = stringResource(R.string.settings_all_apps_layout),
+            about = RowAbout.AllAppsLayout,
             options = AllAppsLayout.entries,
             selected = allAppsLayout,
             optionLabel = { layout -> allAppsLayoutLabel(layout) },
@@ -139,6 +142,7 @@ internal fun SearchSection(
             SettingsDivider()
             ChoiceRow(
                 label = stringResource(R.string.settings_app_grid_columns),
+                about = RowAbout.AppGridColumns,
                 options = GridColumnChoices,
                 selected = gridColumns,
                 optionLabel = { columns -> columns.toString() },
@@ -150,6 +154,7 @@ internal fun SearchSection(
         SettingsDivider()
         SwitchRow(
             label = stringResource(R.string.settings_learn_usage),
+            about = RowAbout.LearnFromUsage,
             description = stringResource(R.string.settings_learn_usage_description),
             checked = learnFromUsage,
             onCheckedChange = onLearnFromUsageChange,
@@ -159,6 +164,7 @@ internal fun SearchSection(
             SettingsDivider()
             SwitchRow(
                 label = stringResource(R.string.settings_search_opens_keyboard),
+                about = RowAbout.SearchKeyboard,
                 description = stringResource(R.string.settings_search_opens_keyboard_description),
                 checked = opensKeyboard,
                 onCheckedChange = onOpensKeyboardChange,
@@ -181,6 +187,7 @@ internal fun SearchSection(
                 SettingsDivider()
                 SwitchRow(
                     label = stringResource(R.string.settings_search_access_row),
+                    about = RowAbout.SearchAccessRow,
                     description = stringResource(R.string.settings_search_access_row_description),
                     checked = accessRowShown,
                     onCheckedChange = onAccessRowShownChange,
@@ -194,6 +201,7 @@ internal fun SearchSection(
         SettingsCard {
             SwitchRow(
                 label = stringResource(R.string.settings_online_results),
+                about = RowAbout.OnlineResults,
                 description = stringResource(R.string.settings_online_results_description),
                 checked = onlineResults,
                 onCheckedChange = onOnlineResultsChange,
@@ -215,6 +223,7 @@ internal fun SearchSection(
     SettingsCard {
         NavigationRow(
             label = stringResource(R.string.settings_clear_usage),
+            about = RowAbout.ClearUsage,
             onClick = { isConfirmingClear = true },
             showChevron = false,
             labelColor = colors.accent,
@@ -320,11 +329,14 @@ private fun DefaultFiltersCard(filtersOff: Set<String>, hasNotes: Boolean, onCha
     val messages = LocalSettingsMessages.current
     val haptic = LocalHapticFeedback.current
     val lastKind = stringResource(R.string.settings_default_filters_last)
-    SettingsSectionLabel(title = stringResource(R.string.settings_default_filters))
+    val title = stringResource(R.string.settings_default_filters)
+    val hold = rememberRowHold(title, RowAbout.DefaultFilters, textStart = V2Spacing.pageRowPadding)
+    SettingsSectionLabel(title = title, modifier = Modifier.rowActions(hold))
     SettingsCard {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .heldOverControls(hold)
                 .padding(horizontal = V2Spacing.pageRowPadding, vertical = V2Spacing.pageRowVerticalPadding),
             verticalArrangement = Arrangement.spacedBy(V2Spacing.stackGap),
         ) {
@@ -400,8 +412,9 @@ private fun ProviderRow(
         ProviderState.NeedsOnline -> stringResource(R.string.settings_provider_needs_online)
         ProviderState.Ready, ProviderState.Off -> stringResource(providerDescription(id))
     }
-    V2SettingsRow(
+    SettingsRow(
         title = stringResource(providerLabel(id)),
+        about = RowAbout.of(id),
         subtitle = description,
         trailing = V2SettingsTrailing.Switch,
         checked = state != ProviderState.Off,
@@ -421,7 +434,6 @@ private fun ProviderRow(
         } else {
             null
         },
-        modifier = Modifier.fillMaxWidth(),
     )
 }
 

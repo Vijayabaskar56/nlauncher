@@ -220,7 +220,7 @@ internal fun FolderCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = HomeMetrics.folderTitleMinHeight)
-                            .graphicsLayer { alpha = motion.detail },
+                            .graphicsLayer { with(motion) { fitHeader() } },
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(HomeMetrics.folderHeadGap),
                     ) {
@@ -347,7 +347,7 @@ private fun LeavingMoreMark(motion: FolderCardMotion) {
         modifier = Modifier
             .offset(x = slot.x - grid.cell / 2, y = slot.y - grid.cell / 2)
             .size(grid.cell)
-            .graphicsLayer { alpha = if (motion.plate() == null) 0f else 1f - motion.fraction },
+            .graphicsLayer { alpha = motion.tileMark },
         contentAlignment = Alignment.Center,
     ) {
         V2FolderMoreMark()

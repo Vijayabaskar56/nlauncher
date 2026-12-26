@@ -40,6 +40,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -212,6 +213,64 @@ class V2RowsTest {
         setContent { V2SettingsRow("Icons", trailing = V2SettingsTrailing.Switch, modifier = Modifier.testTag("row")) }
         rule.onNodeWithTag("row").performClick()
         assertEquals(listOf(HapticFeedbackType.ToggleOn), felt)
+    }
+
+    @Test
+    fun aHeldRowRunsItsHoldOnceAndNotItsTap() {
+        val calls = mutableListOf<String>()
+        setContent {
+            Column {
+                V2SettingsRow("Opens", onClick = { calls += "tap" }, onLongClick = { calls += "opens" })
+                V2SettingsRow("Switches", trailing = V2SettingsTrailing.Switch, onCheckedChange = { calls += "tap" }, onLongClick = { calls += "switches" })
+                V2SettingsRow("Says", trailing = V2SettingsTrailing.None, onLongClick = { calls += "says" })
+                V2SettingsRow("Waits", onClick = { calls += "tap" }, enabled = false, onLongClick = { calls += "waits" })
+            }
+        }
+        for (title in listOf("Opens", "Switches", "Says", "Waits")) {
+            felt.clear()
+            rule.onNodeWithText(title).performTouchInput { longClick() }
+            rule.waitForIdle()
+            assertEquals("$title is felt once", 1, felt.size)
+        }
+        assertEquals(listOf("opens", "switches", "says", "waits"), calls)
+    }
+
+    @Test
+    fun aSwitchRowThatCanBeHeldIsStillASwitch() {
+        val checked = mutableStateOf(false)
+        setContent {
+            V2SettingsRow(
+                "Icons",
+                trailing = V2SettingsTrailing.Switch,
+                checked = checked.value,
+                onCheckedChange = { checked.value = it },
+                onLongClick = {},
+                modifier = Modifier.testTag("row"),
+            )
+        }
+        rule.onNodeWithTag("row").assertIsOff().assert(hasRole(Role.Switch)).performClick()
+        rule.onNodeWithTag("row").assertIsOn()
+        assertEquals(listOf(HapticFeedbackType.ToggleOn), felt)
+    }
+
+    @Test
+    fun aHoldThatMovesOrLiftsEarlyIsNoHold() {
+        var holds = 0
+        setContent { Box(Modifier.size(200.dp).testTag("held").v2Hold { holds++ }) }
+        rule.onNodeWithTag("held").performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis / 2)
+            up()
+        }
+        rule.onNodeWithTag("held").performTouchInput {
+            down(center)
+            moveBy(Offset(0f, viewConfiguration.touchSlop * 2))
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis * 2)
+            up()
+        }
+        rule.waitForIdle()
+        assertEquals(0, holds)
+        assertTrue(felt.isEmpty())
     }
 
     @Test

@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.commands.Calculation
 import com.vijayabaskar.nlauncher.commands.WebSearch
+import com.vijayabaskar.nlauncher.icons.IconStyle
 import com.vijayabaskar.nlauncher.settings.AllAppsLayout
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
@@ -73,6 +74,17 @@ private class ProductionApps {
         lastShown = { null },
         load = { _, _ -> null },
     )
+
+    /** The same apps with themed icons on, which the painter plates in the theme's colours. */
+    fun themedIcons(style: IconStyle, cardStyle: IconStyle): RowIcons {
+        fun drawnIn(style: IconStyle, onCard: RowIcons? = null) = RowIcons(
+            cached = { result, sizePx -> prodIcon(result.title, style, sizePx) },
+            lastShown = { null },
+            load = { _, _ -> null },
+            onCard = onCard,
+        )
+        return drawnIn(style, onCard = drawnIn(cardStyle))
+    }
 }
 
 private fun setting(id: String, title: String, category: SettingCategory): SettingResult = SettingResult(
@@ -114,7 +126,7 @@ private fun productionApps(): ProductionApps = ProductionApps().apply {
 }
 
 @Composable
-fun SearchEmptyProductionFixture() {
+fun SearchEmptyProductionFixture(themedIcons: Boolean = false) {
     val apps = productionApps()
     val chrome = apps.app("chrome", "Chrome", 0xFF4285F4.toInt())
     val maps = apps.app("maps", "Maps", 0xFF34A853.toInt())
@@ -140,12 +152,14 @@ fun SearchEmptyProductionFixture() {
         ),
     )
     LauncherTheme {
+        val style = fixtureIconStyle()
+        val cardStyle = fixtureIconStyle(onCard = true)
         LauncherScreen(
             query = "",
             sections = sections,
             onQueryChange = {},
             onLaunch = {},
-            icons = apps.icons(),
+            icons = remember(style) { if (themedIcons) apps.themedIcons(style, cardStyle) else apps.icons() },
             iconStyleKey = 0,
             onOpenSettings = {},
             onShowActions = {},
@@ -296,7 +310,7 @@ private fun FixtureKeyboard(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun SearchResultsProductionFixture(resultCount: Int = Int.MAX_VALUE) {
+fun SearchResultsProductionFixture(resultCount: Int = Int.MAX_VALUE, themedIcons: Boolean = false) {
     val apps = productionApps()
     val chrome = apps.app("chrome", "Chrome", 0xFF4285F4.toInt())
     val clock = apps.app("clock", "Clock", 0xFF202124.toInt())
@@ -316,12 +330,14 @@ fun SearchResultsProductionFixture(resultCount: Int = Int.MAX_VALUE) {
         ResultSection(ResultSectionKind.Web, listOf(webSearch("ch"))),
     )
     LauncherTheme {
+        val style = fixtureIconStyle()
+        val cardStyle = fixtureIconStyle(onCard = true)
         LauncherScreen(
             query = "ch",
             sections = results,
             onQueryChange = {},
             onLaunch = {},
-            icons = apps.icons(),
+            icons = remember(style) { if (themedIcons) apps.themedIcons(style, cardStyle) else apps.icons() },
             iconStyleKey = 0,
             onOpenSettings = {},
             onShowActions = {},
@@ -433,7 +449,7 @@ fun SearchTagsProductionFixture() {
 }
 
 @Composable
-fun AllAppsProductionFixture(layout: AllAppsLayout = AllAppsLayout.List) {
+fun AllAppsProductionFixture(layout: AllAppsLayout = AllAppsLayout.List, themedIcons: Boolean = false) {
     val apps = productionApps()
     val (_, tags) = favourites(apps)
     val all = listOf(
@@ -455,11 +471,13 @@ fun AllAppsProductionFixture(layout: AllAppsLayout = AllAppsLayout.List) {
         all[1].app.id to listOf("Media"),
     )
     LauncherTheme {
+        val style = fixtureIconStyle()
+        val cardStyle = fixtureIconStyle(onCard = true)
         AllAppsScreenV2(
             apps = all,
             tags = listOf("Work", "Games", "Media"),
             appTags = appTags,
-            icons = apps.icons(),
+            icons = remember(style) { if (themedIcons) apps.themedIcons(style, cardStyle) else apps.icons() },
             iconStyleKey = 0,
             badgeCount = { 0 },
             onLaunch = {},

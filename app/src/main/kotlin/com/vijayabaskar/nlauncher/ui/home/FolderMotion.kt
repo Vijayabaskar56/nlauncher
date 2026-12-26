@@ -1,11 +1,14 @@
 package com.vijayabaskar.nlauncher.ui.home
 
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -16,6 +19,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
@@ -25,11 +29,14 @@ import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.util.lerp
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
-import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2FolderSize
+import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
+import com.vijayabaskar.nlauncher.ui.components.v2BackEase
 import com.vijayabaskar.nlauncher.ui.components.v2FolderGrid
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 /**
  * How far a folder is open: 0 is its tile on Home, 1 its card at rest. One number drives the plate,
@@ -38,9 +45,8 @@ import com.vijayabaskar.nlauncher.ui.components.v2FolderGrid
  * While [standsFor] a folder, its card is drawn and its tile's icon is not: the two trade places in
  * one frame. Read [fraction] only while drawing.
  *
- * A Back swipe can drive it: call [seek] with 1 less the swipe's share for each event, then [open]
- * again if the swipe is let go of early. A swipe that commits only has to close the folder, which
- * goes on from where the finger left it.
+ * A finger can hold it anywhere on the way with [seek]; [open] and [close] go on from there.
+ * [FolderBackHandler] does that for a Back swipe.
  */
 @Stable
 internal class FolderMotion(openFolderId: String?) {
@@ -52,6 +58,23 @@ internal class FolderMotion(openFolderId: String?) {
 
     val fraction: Float get() = if (folderId == null) 0f else progress.value.coerceIn(0f, 1f)
 
+    /** Where a finger last held it, until it is open again. */
+    private var heldAt = 1f
+
+    /**
+     * [fraction] for what a finger does not thin out, and only goes once it lets go: the blur, whose
+     * radius is costly to change on every move, and a card with no tile to go back to.
+     */
+    val presence: Float
+        get() {
+            val at = fraction
+            return when {
+                folderId == null -> 0f
+                at >= heldAt -> 1f
+                else -> at / heldAt
+            }
+        }
+
     // Not state: read while drawing, where the frame that moves a tile also draws it again.
     private val tiles = HashMap<String, LayoutCoordinates>()
 
@@ -61,9 +84,11 @@ internal class FolderMotion(openFolderId: String?) {
     suspend fun open(id: String, animated: Boolean) {
         if (folderId != id) {
             progress.snapTo(0f)
+            heldAt = 1f
             folderId = id
         }
         if (animated) progress.animateTo(1f, V2Motion.expand()) else progress.snapTo(1f)
+        heldAt = 1f
     }
 
     /** Springs the folder back into its tile. */
@@ -76,6 +101,7 @@ internal class FolderMotion(openFolderId: String?) {
     /** Holds the open folder at [fraction], for a finger that drives it. */
     suspend fun seek(fraction: Float) {
         progress.snapTo(fraction.coerceIn(0f, 1f))
+        heldAt = progress.value
     }
 
     /** Puts the tile back at once, for a folder nobody will see close. */
@@ -95,6 +121,42 @@ internal class FolderMotion(openFolderId: String?) {
         val root = plate.findRootCoordinates()
         val screen = Rect(root.localToWindow(Offset.Zero), root.localToWindow(Offset(root.size.width.toFloat(), root.size.height.toFloat())))
         return bounds.takeIf { screen.contains(bounds.center) }
+    }
+}
+
+/**
+ * How far open a Back swipe at [progress] holds a folder it caught [caughtAt] open. It gives way as
+ * every surface under a Back swipe does, but only part of the way to its tile: letting go does the rest.
+ */
+internal fun folderBackFraction(caughtAt: Float, progress: Float): Float = caughtAt * (1f - HeldGive * v2BackEase(progress))
+
+/** How much of the way to its tile a whole swipe takes a folder. */
+private const val HeldGive = 0.4f
+
+/**
+ * Back for the open folder: a swipe draws its card toward its tile, and letting go calls [onBack],
+ * which closes it from there. Called off, the card springs open again, unless something else closed
+ * the folder under the finger: [openFolderId] is then null. With animations off nothing moves before [onBack].
+ */
+@Composable
+internal fun FolderBackHandler(motion: FolderMotion, enabled: Boolean, openFolderId: () -> String?, onBack: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val animationsDisabled by rememberUpdatedState(rememberAnimationsDisabled())
+    val currentOpenFolderId by rememberUpdatedState(openFolderId)
+    val currentOnBack by rememberUpdatedState(onBack)
+    PredictiveBackHandler(enabled = enabled) { swipe ->
+        var caughtAt: Float? = null
+        try {
+            swipe.collect { event ->
+                if (animationsDisabled || currentOpenFolderId() == null) return@collect
+                val from = caughtAt ?: motion.fraction.also { fraction -> caughtAt = fraction }
+                motion.seek(folderBackFraction(from, event.progress))
+            }
+        } catch (cancelled: CancellationException) {
+            currentOpenFolderId()?.let { id -> scope.launch { motion.open(id, animated = !animationsDisabled) } }
+            throw cancelled
+        }
+        currentOnBack()
     }
 }
 
@@ -142,9 +204,13 @@ internal class FolderCardMotion(private val motion: FolderMotion, private val fo
 
     val isDrawn: Boolean get() = motion.standsFor(folderId)
     val fraction: Float get() = motion.fraction
+    val presence: Float get() = motion.presence
 
     /** The share of the way in for [DetailStart]'s late arrivals. */
     val detail: Float get() = ((fraction - DetailStart) / (1f - DetailStart)).coerceIn(0f, 1f)
+
+    /** What is left of a mark that only the tile has: it is gone before [detail] arrives, or with no tile. */
+    val tileMark: Float get() = if (plate() == null) 0f else (1f - fraction / DetailStart).coerceIn(0f, 1f)
 
     /** The tile's plate, or null when it is off screen: then the card has nothing to grow out of. */
     fun plate(): Rect? {
@@ -159,7 +225,7 @@ internal class FolderCardMotion(private val motion: FolderMotion, private val fo
     fun GraphicsLayerScope.arriveWithoutTile() {
         val progress = fraction
         if (progress == 1f || plate() != null) return
-        alpha = progress
+        alpha = presence
         scaleX = popScale(progress)
         scaleY = scaleX
     }
@@ -190,19 +256,24 @@ internal class FolderCardMotion(private val motion: FolderMotion, private val fo
     /** Fades app [index]'s label in under its circle, wherever [leaveSlot] has the circle by then. */
     fun GraphicsLayerScope.labelUnderCircle(index: Int, count: Int, icon: LayoutCoordinates?, rtl: Boolean) {
         leaveSlot(index, count, icon, rtl)
+        // A smaller circle ends higher up.
+        if (icon != null) translationY -= (1f - scaleY) * icon.size.height / 2f
         scaleX = 1f
         scaleY = 1f
         alpha = detail
     }
 
-    /**
-     * What an app's glyph takes on top of its circle's scale. A small folder's mini circles hold a
-     * larger glyph for their size than the card's do.
-     */
-    fun glyphScale(): Float {
-        val onTile = look.grid.iconSize / look.grid.cell
-        val onCard = HomeMetrics.appGlyph / V2Spacing.appCircle
-        return if (plate() == null) 1f else lerp(onTile / onCard, 1f, fraction)
+    /** Fades the card's top row in, scaled to the width the plate has so far, so nothing in it is cut off. */
+    fun GraphicsLayerScope.fitHeader() {
+        alpha = detail
+        val progress = fraction
+        if (progress == 1f) return
+        val rest = card?.takeIf { it.isAttached }?.size?.width ?: return
+        val plate = plate() ?: return
+        val padding = rest - size.width
+        transformOrigin = TransformOrigin(0f, 0f)
+        scaleX = ((lerp(plate.width, rest.toFloat(), progress) - padding) / size.width).coerceAtLeast(0f)
+        scaleY = scaleX
     }
 }
 

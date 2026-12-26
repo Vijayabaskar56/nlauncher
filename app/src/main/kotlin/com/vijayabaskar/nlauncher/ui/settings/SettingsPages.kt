@@ -14,7 +14,6 @@ import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.settings.resetAppearance
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.ui.SettingRow
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 
 /** A settings page with a back header and scrolled content. */
@@ -47,8 +46,9 @@ internal fun SettingsAboutPage(
         modifier = modifier,
     ) {
         SettingsSection(title = stringResource(R.string.settings_title_about), showTitle = false) {
-            V2SettingsRow(
+            SettingsRow(
                 title = stringResource(R.string.settings_about_version),
+                about = RowAbout.Version,
                 subtitle = stringResource(R.string.app_name),
                 trailing = V2SettingsTrailing.ValueOnly,
                 value = versionLabel,
@@ -58,6 +58,7 @@ internal fun SettingsAboutPage(
         SettingsSection(title = stringResource(R.string.settings_section_reset), showTitle = true) {
             NavigationRow(
                 label = stringResource(R.string.settings_reset_appearance),
+                about = RowAbout.ResetAppearance,
                 onClick = { pendingReset = PendingReset.Appearance },
                 showChevron = false,
                 labelColor = colors.accent,
@@ -66,6 +67,7 @@ internal fun SettingsAboutPage(
             SettingsDivider()
             NavigationRow(
                 label = stringResource(R.string.settings_reset_icons),
+                about = RowAbout.ResetIcons,
                 onClick = { pendingReset = PendingReset.Icons },
                 showChevron = false,
                 labelColor = colors.accent,

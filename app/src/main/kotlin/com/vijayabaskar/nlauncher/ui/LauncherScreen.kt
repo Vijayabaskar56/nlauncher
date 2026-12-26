@@ -144,14 +144,21 @@ private fun Modifier.resultRowFeedback(dragGuard: DragSlopGuard, shape: Shape): 
 /**
  * Where result rows get their icons: a memory lookup cheap enough to call while composing, the
  * icon a row showed last, and a load for a miss. Build one per icon style, so rows can skip
- * recomposing when nothing about their icon changed.
+ * recomposing when nothing about their icon changed. [onCard] is the same for icons lying on a card,
+ * whose plates are a shade apart from it.
  */
 @Immutable
 class RowIcons(
     val cached: (LauncherResult, sizePx: Int) -> ImageBitmap?,
     val lastShown: (LauncherResult) -> ImageBitmap?,
     val load: suspend (LauncherResult, sizePx: Int) -> ImageBitmap?,
-)
+    onCard: RowIcons? = null,
+) {
+    val onCard: RowIcons = onCard ?: this
+}
+
+/** Whether [result]'s icon comes with its own plate, so it fills the slot other rows draw a plate in. */
+internal fun bringsOwnPlate(result: LauncherResult): Boolean = result is AppResult || result is ShortcutResult
 
 /**
  * The Search surface: a v2 pill at the bottom above the keyboard, with the results, answers and
@@ -801,10 +808,12 @@ internal fun ProductionResultRow(
                 kind = kind.takeIf { showKind },
                 topHit = topHit,
                 highlight = highlight,
+                drawsPlate = !bringsOwnPlate(result),
                 leading = {
                     ProductionRowIcon(
                         result = result,
-                        icons = icons,
+                        // The lit row is already a shade up, so its icon stands on it as on the page.
+                        icons = if (topHit) icons else icons.onCard,
                         iconStyleKey = iconStyleKey,
                         // The count stands at the end of the row, so the icon keeps only its profile mark.
                         badgeCount = 0,
@@ -825,6 +834,8 @@ internal fun ProductionRowIcon(
     icons: RowIcons,
     iconStyleKey: Any?,
     badgeCount: Int,
+    /** The slot an app's own icon fills. */
+    plateSize: Dp = V2Spacing.leadingPlate,
 ) {
     val colors = LauncherTheme.colors
     when (result) {
@@ -848,10 +859,10 @@ internal fun ProductionRowIcon(
             }
         }
         is AppResult, is ShortcutResult -> {
-            Box(modifier = Modifier.size(AppIconSize)) {
+            Box(modifier = Modifier.size(plateSize)) {
                 AsyncIcon(
-                    key = Pair(result.id, iconStyleKey),
-                    size = AppIconSize,
+                    key = Triple(result.id, iconStyleKey, icons),
+                    size = plateSize,
                     load = { sizePx -> icons.load(result, sizePx) },
                     cached = { sizePx -> icons.cached(result, sizePx) },
                     lastShown = { icons.lastShown(result) },

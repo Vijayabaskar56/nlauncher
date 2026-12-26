@@ -17,7 +17,7 @@ internal data class MenuPlacement(val x: Int, val y: Int)
 /**
  * Anchors an overflow menu to its button: the menu's trailing edge lines up with the button's,
  * it opens above the button when there is room, else below it, and it stays [margin] inside the
- * bounds. Positions are whole pixels.
+ * bounds. With [alignLeft] the left edges line up instead. Positions are whole pixels.
  */
 internal fun overflowMenuPlacement(
     anchor: PixelRect,
@@ -27,9 +27,10 @@ internal fun overflowMenuPlacement(
     boundsHeight: Int,
     gap: Int,
     margin: Int,
+    alignLeft: Boolean = false,
 ): MenuPlacement {
     val maxX = max(margin, boundsWidth - margin - menuWidth)
-    val x = (anchor.right - menuWidth).coerceIn(margin, maxX)
+    val x = (if (alignLeft) anchor.left else anchor.right - menuWidth).coerceIn(margin, maxX)
     val above = anchor.top - gap - menuHeight
     val below = anchor.bottom + gap
     val y = when {

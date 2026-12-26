@@ -97,8 +97,9 @@ class HomeDragTest {
     private val mail = app("Mail")
     private val notes = app("Notes")
 
-    private val icon = ImageBitmap(24, 24).also { bitmap ->
-        Canvas(bitmap).drawRect(0f, 0f, 24f, 24f, Paint().apply { color = Color.Magenta })
+    /** An icon on a round plate of its own, as the painter draws one. */
+    private val icon = ImageBitmap(64, 64).also { bitmap ->
+        Canvas(bitmap).drawCircle(Offset(32f, 32f), 32f, Paint().apply { color = Color.Magenta })
     }
 
     private var home by mutableStateOf(HomeSettings())
