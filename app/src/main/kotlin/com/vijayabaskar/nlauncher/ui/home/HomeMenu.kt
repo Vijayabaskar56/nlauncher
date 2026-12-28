@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.HomeSettings
+import com.vijayabaskar.nlauncher.theme.V2BackdropCover
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2MenuPill
@@ -97,6 +98,7 @@ internal fun HomeMenu(
                 margin = V2Spacing.overflowMenuMargin.toPx(),
             )
         }
+        V2BackdropCover(dims = false) { pop.fraction * (1f - pull.fraction) }
         // Only the open scrim takes taps, so Home answers again while the menu leaves.
         V2Scrim(
             modifier = Modifier.bleedIntoSystemBars(),

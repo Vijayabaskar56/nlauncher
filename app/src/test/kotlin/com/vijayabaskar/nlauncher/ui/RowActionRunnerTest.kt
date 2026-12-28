@@ -14,6 +14,7 @@ import android.database.MatrixCursor
 import android.net.Uri
 import android.os.UserHandle
 import android.provider.DocumentsContract
+import com.vijayabaskar.nlauncher.apps.AppShortcut
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.commands.OpenLink
 import com.vijayabaskar.nlauncher.commands.QuickAction
@@ -83,6 +84,7 @@ class RowActionRunnerTest {
             ContactItem(lookupKey = "s", lookupUri = "content://contacts/s", name = "Sam", phones = listOf("+44 20 7946 0958", "+44 20 7946 0142"), emails = listOf("sam@example.com")),
         )
         val maps = AppResult(InstalledApp(ComponentName("com.example.maps", ".Main"), UserHandle.getUserHandleForUid(0), userSerial = 0L, label = "Maps"))
+        val home = ShortcutResult(AppShortcut("com.example.maps", "home", maps.app.user, 0L, "Home", maps.app.component), maps.app)
 
         actions.run(sam, ResultAction.Call, null)
         actions.run(sam, ResultAction.Message, "+44 20 7946 0142")
@@ -90,6 +92,8 @@ class RowActionRunnerTest {
         actions.run(maps, ResultAction.AddToFavourites, null)
         actions.run(maps, ResultAction.RemoveFromFavourites, null)
         actions.run(maps, ResultAction.AppInfo, null)
+        actions.run(home, ResultAction.AddToFavourites, null)
+        actions.run(home, ResultAction.AppInfo, null)
         val own = listOf(ResultAction.Share, ResultAction.ShowInFolder, ResultAction.CopyLink, ResultAction.Directions)
         for (action in own) actions.run(file, action, null)
 
@@ -100,6 +104,8 @@ class RowActionRunnerTest {
                 QuickAction.Email("sam@example.com").toString(),
                 "favourite Maps true",
                 "favourite Maps false",
+                "info Maps",
+                "favourite Home true",
                 "info Maps",
             ) + own.map { action -> "${action.name} Lease.pdf" },
             asked,

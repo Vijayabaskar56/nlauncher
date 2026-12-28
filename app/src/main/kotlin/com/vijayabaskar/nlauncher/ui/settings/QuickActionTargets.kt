@@ -35,7 +35,6 @@ import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.V2TextField
 import java.util.UUID
@@ -95,12 +94,13 @@ internal fun SearchAppsSection(
         val app = choices.appFor(packageName)
         val label = app?.label ?: packageName
         val removed = stringResource(R.string.home_removed, label)
-        V2SettingsRow(
+        SettingsRow(
             title = label,
+            about = RowAbout.SearchApp,
             trailing = V2SettingsTrailing.None,
             leading = { AppIcon(app, choices) },
             leadingSize = V2Spacing.leadingPlate,
-            modifier = rowModifier,
+            moves = moves,
             action = {
                 Row {
                     ListRemoveButton(
@@ -118,7 +118,13 @@ internal fun SearchAppsSection(
     }
     // Its own card: a glyph row beside the apps' larger icons would break their text column.
     SettingsCardGap()
-    SettingsCard { AddRow(label = stringResource(R.string.settings_search_apps_add), onClick = { picking = true }) }
+    SettingsCard {
+        AddRow(
+            label = stringResource(R.string.settings_search_apps_add),
+            about = RowAbout.AddSearchApp,
+            onClick = { picking = true },
+        )
+    }
     SettingsNote(text = stringResource(R.string.settings_search_apps_note))
 
     if (picking) {
@@ -190,15 +196,22 @@ internal fun CustomActionsSection(
         items = actions,
         key = { action -> action.id },
         onMove = { action, move -> onMove(action.id, move.by) },
-        footer = { AddRow(label = stringResource(R.string.settings_custom_actions_add), onClick = { editing = NEW_ACTION }) },
+        footer = {
+            AddRow(
+                label = stringResource(R.string.settings_custom_actions_add),
+                about = RowAbout.AddCustomAction,
+                onClick = { editing = NEW_ACTION },
+            )
+        },
     ) { action ->
-        V2SettingsRow(
+        SettingsRow(
             title = action.label,
+            about = RowAbout.CustomAction,
             subtitle = action.uriTemplate,
             trailing = V2SettingsTrailing.None,
             onClick = { editing = action.id },
             leading = { V2Icon(V2Glyphs.Bulb, V2Spacing.pageGlyph, LauncherTheme.colors.text) },
-            modifier = rowModifier,
+            moves = moves,
             action = { Handle() },
         )
     }

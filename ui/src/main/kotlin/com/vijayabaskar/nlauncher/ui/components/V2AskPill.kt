@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -57,7 +56,7 @@ import com.vijayabaskar.nlauncher.theme.V2Surface
 
 /** The three v2 states of the search pill. */
 enum class V2AskPillMode {
-    /** Over the launcher: glass pill with a solid inverse trailing circle holding the overflow dots. */
+    /** Over the launcher: glass pill with a solid inverse trailing circle holding the overflow glyph. */
     Resting,
 
     /** Keyboard up with nothing to run: solid inverse pill, muted placeholder, overflow dots. */
@@ -68,8 +67,7 @@ enum class V2AskPillMode {
 }
 
 /**
- * The search pill. It carries one red at a time: the mark's centre, until a red Enter shows and
- * the centre turns grey. The change is a cut, since red never animates.
+ * The search pill: a magnifier, the field, and the overflow button or Enter. Enter is its only red.
  */
 @Composable
 fun V2AskPill(
@@ -86,8 +84,6 @@ fun V2AskPill(
     onOverflowAnchor: (Rect) -> Unit = {},
     onPillClick: (() -> Unit)? = null,
     contentDescription: String? = null,
-    /** The centre dot of the leading mark; Home, which carries no red, passes a grey. */
-    markCentre: Color = LauncherTheme.colors.accent,
     /** When set, the field is a live text input the user can type into. */
     onQueryChange: ((String) -> Unit)? = null,
     onGo: (() -> Unit)? = null,
@@ -111,7 +107,6 @@ fun V2AskPill(
     val shape = shapes.pill
     val resting = mode == V2AskPillMode.Resting
     val active = activePillColors()
-    val onInverse = !resting && active.inverse
     val disabled = rememberAnimationsDisabled()
     val density = LocalDensity.current
     val borderStroke = remember(density) { Stroke(width = with(density) { V2Spacing.hairline.toPx() }) }
@@ -177,7 +172,7 @@ fun V2AskPill(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (compact) V2Spacing.askPillCompactContentGap else ContentGap),
         ) {
-            Spacer(Modifier.size(V2Spacing.markSize))
+            V2Icon(V2Glyphs.Search, V2Spacing.leadingGlyph, if (resting) colors.text else active.ink)
             if (onQueryChange != null) {
                 AskPillField(
                     query = query,
@@ -311,22 +306,11 @@ fun V2AskPill(
                                 .then(if (resting) Modifier.background(colors.inverse) else Modifier),
                             contentAlignment = Alignment.Center,
                         ) {
-                            V2Icon(V2Glyphs.MoreDots, V2Spacing.pageGlyph, if (resting) colors.onInverse else active.ink)
+                            V2Icon(V2Glyphs.MoreVertical, V2Spacing.pageGlyph, if (resting) colors.onInverse else active.ink)
                         }
                     }
                 }
             }
-        }
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .padding(start = contentStart)
-                .size(V2Spacing.markSize)
-                .clearAndSetSemantics {},
-            contentAlignment = Alignment.Center,
-        ) {
-            val enterHoldsTheRed = mode == V2AskPillMode.Typing && showEnter
-            V2AiMark(onInverse = onInverse, centre = if (enterHoldsTheRed) active.ink2 else markCentre)
         }
     }
 }

@@ -6,7 +6,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -17,7 +16,6 @@ import com.vijayabaskar.nlauncher.settings.TemperatureUnitChoice
 import com.vijayabaskar.nlauncher.settings.WeatherLocationMode
 import com.vijayabaskar.nlauncher.settings.WeatherSettings
 import com.vijayabaskar.nlauncher.ui.SettingRow
-import com.vijayabaskar.nlauncher.ui.components.v2Glyph
 import com.vijayabaskar.nlauncher.ui.home.builtin.WeatherService
 import com.vijayabaskar.nlauncher.weather.TemperatureUnit
 import com.vijayabaskar.nlauncher.weather.temperatureUnitFor
@@ -42,6 +40,7 @@ internal fun WeatherSettingsSection(home: HomeSettings, onlineResults: Boolean, 
     SettingsCard {
         SwitchRow(
             label = stringResource(R.string.settings_weather),
+            about = RowAbout.Weather,
             description = stringResource(
                 if (onlineResults) R.string.settings_weather_description else R.string.settings_weather_needs_online,
             ),
@@ -53,6 +52,7 @@ internal fun WeatherSettingsSection(home: HomeSettings, onlineResults: Boolean, 
         SettingsDivider()
         ChoiceRow(
             label = stringResource(R.string.settings_weather_location),
+            about = RowAbout.WeatherLocation,
             options = WeatherLocationMode.entries,
             selected = weather.locationMode,
             optionLabel = { mode -> stringResource(locationModeLabel(mode)) },
@@ -67,6 +67,7 @@ internal fun WeatherSettingsSection(home: HomeSettings, onlineResults: Boolean, 
             SettingsDivider()
             NavigationRow(
                 label = stringResource(R.string.settings_weather_city),
+                about = RowAbout.WeatherCity,
                 description = weather.place?.name ?: stringResource(R.string.settings_weather_city_none),
                 onClick = { choosingCity = true },
                 // It opens a dialog, not a page.
@@ -78,6 +79,7 @@ internal fun WeatherSettingsSection(home: HomeSettings, onlineResults: Boolean, 
         SettingsDivider()
         ChoiceRow(
             label = stringResource(R.string.settings_weather_units),
+            about = RowAbout.WeatherUnits,
             options = TemperatureUnitChoice.entries,
             selected = weather.units,
             optionLabel = { choice -> unitLabel(choice, temperatureUnitFor(locale)) },
@@ -117,20 +119,4 @@ private fun unitLabel(choice: TemperatureUnitChoice, localeUnit: TemperatureUnit
 private fun unitSymbol(unit: TemperatureUnit): Int = when (unit) {
     TemperatureUnit.Celsius -> R.string.settings_weather_units_celsius
     TemperatureUnit.Fahrenheit -> R.string.settings_weather_units_fahrenheit
-}
-
-/** A thermometer with two marks: the temperature units. */
-internal val ThermometerGlyph: ImageVector = v2Glyph("setting_thermometer") {
-    moveTo(9.5f, 13.6f)
-    lineTo(9.5f, 5.5f)
-    arcToRelative(2.5f, 2.5f, 0f, false, true, 5f, 0f)
-    lineTo(14.5f, 13.6f)
-    arcToRelative(4f, 4f, 0f, true, true, -5f, 0f)
-    close()
-    moveTo(12f, 9f)
-    lineTo(12f, 17f)
-    moveTo(17.5f, 6f)
-    lineTo(19.5f, 6f)
-    moveTo(17.5f, 9.5f)
-    lineTo(19.5f, 9.5f)
 }

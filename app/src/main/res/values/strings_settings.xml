@@ -197,8 +197,10 @@
         <item quantity="other">%1$d active on %2$d pages</item>
     </plurals>
     <string name="settings_widgets_summary_none">No widgets yet</string>
-    <string name="settings_home_preview_page">Page %1$d of %2$d</string>
-    <string name="settings_home_preview_description">Clock on top, your tiles in the middle and search under your thumb.</string>
+    <string name="settings_home_preview">Preview of Home, %1$d columns by %2$d rows</string>
+    <string name="settings_appearance_preview">Preview of icons and text</string>
+    <string name="settings_appearance_preview_title">Good morning</string>
+    <string name="settings_appearance_preview_text">3 events today, the first at 9:30</string>
     <string name="settings_home_app_labels">App labels</string>
     <string name="settings_palettes_section">Palettes</string>
 </resources>

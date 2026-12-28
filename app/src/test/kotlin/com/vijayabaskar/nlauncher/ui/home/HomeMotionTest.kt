@@ -51,6 +51,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2LiftState
 import com.vijayabaskar.nlauncher.ui.components.V2PageDots
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -385,8 +386,90 @@ class HomeMotionTest {
         widgets = emptyList(),
     )
 
+    /** A folder motion and a way to run its springs, on a clock the test steps. */
+    private fun folderMotion(): Pair<FolderMotion, CoroutineScope> {
+        lateinit var scope: CoroutineScope
+        val motion = FolderMotion(openFolderId = null)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { scope = rememberCoroutineScope() }
+        frame()
+        return motion to scope
+    }
+
     @Test
-    fun aFolderClosedWhileItFadesInIsGoneAndOpensAgain() {
+    fun aFolderTurnedRoundHalfWayGoesOnFromWhereItIs() {
+        val (motion, scope) = folderMotion()
+        rule.runOnIdle { scope.launch { motion.open("f", animated = true) } }
+        step(96)
+        val opening = motion.fraction
+        assertTrue("part way: $opening", opening > 0.05f && opening < 0.95f)
+
+        rule.runOnIdle { scope.launch { motion.close(animated = true) } }
+        frame()
+        assertEquals("no jump", opening, motion.fraction, 0.15f)
+        step(64)
+        val closing = motion.fraction
+        assertTrue("still on its way: $closing", motion.standsFor("f") && closing > 0f)
+
+        rule.runOnIdle { scope.launch { motion.open("f", animated = true) } }
+        frame()
+        assertEquals("nor on the way back", closing, motion.fraction, 0.15f)
+        step(1000)
+        assertEquals(1f, motion.fraction, 0f)
+        rule.runOnIdle { scope.launch { motion.close(animated = true) } }
+        step(1000)
+        assertFalse("the tile is back", motion.standsFor("f"))
+        assertEquals(0f, motion.fraction, 0f)
+    }
+
+    @Test
+    fun aBackSwipeCanHoldAFolderAndLetItGoEitherWay() {
+        val (motion, scope) = folderMotion()
+        rule.runOnIdle { scope.launch { motion.open("f", animated = false) } }
+        frame()
+        assertEquals(1f, motion.fraction, 0f)
+        rule.runOnIdle { scope.launch { motion.seek(0.7f) } }
+        frame()
+        assertEquals("under the finger", 0.7f, motion.fraction, 0.001f)
+        step(500)
+        assertEquals("and it waits there", 0.7f, motion.fraction, 0.001f)
+
+        rule.runOnIdle { scope.launch { motion.open("f", animated = true) } }
+        step(1000)
+        assertEquals("let go of early", 1f, motion.fraction, 0f)
+
+        rule.runOnIdle { scope.launch { motion.seek(0.6f) } }
+        frame()
+        rule.runOnIdle { scope.launch { motion.close(animated = true) } }
+        frame()
+        assertTrue("closes from the finger", motion.fraction in 0.4f..0.6f)
+        step(1000)
+        assertFalse(motion.standsFor("f"))
+    }
+
+    @Test
+    fun anotherFolderOpensFromItsOwnTile() {
+        val (motion, scope) = folderMotion()
+        rule.runOnIdle { scope.launch { motion.open("f", animated = false) } }
+        frame()
+        rule.runOnIdle { scope.launch { motion.close(animated = true) } }
+        step(48)
+        rule.runOnIdle { scope.launch { motion.open("g", animated = true) } }
+        frame()
+        assertTrue(motion.standsFor("g") && !motion.standsFor("f"))
+        assertTrue("from the start: ${motion.fraction}", motion.fraction < 0.1f)
+        step(1000)
+        assertEquals(1f, motion.fraction, 0f)
+    }
+
+    @Test
+    fun aLargeFolderKeepsItsLastSlotForMore() {
+        assertEquals(listOf(0, 1, 4, 4, 4), listOf(0, 1, 4, 5, 20).map { count -> folderPreviewCount(count, large = false) })
+        assertEquals(listOf(0, 4, 9, 8, 8), listOf(0, 4, 9, 10, 20).map { count -> folderPreviewCount(count, large = true) })
+    }
+
+    @Test
+    fun aFolderClosedWhileItOpensGoesBackAndOpensAgain() {
         val open = mutableStateOf<String?>(null)
         rule.mainClock.autoAdvance = false
         showHome(home = ::folderHome, openFolder = { open.value })
@@ -402,12 +485,17 @@ class HomeMotionTest {
         open.value = null
         Snapshot.sendApplyNotifications()
         frame()
-        rule.onNodeWithTag("folder_card", useUnmergedTree = true).assertDoesNotExist()
+        rule.onNodeWithTag("folder_card").assertDoesNotExist()
 
         open.value = "f"
         Snapshot.sendApplyNotifications()
         frame()
-        rule.onNodeWithTag("folder_card", useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag("folder_card").assertExists()
+
+        open.value = null
+        Snapshot.sendApplyNotifications()
+        step(1000)
+        rule.onNodeWithTag("folder_card", useUnmergedTree = true).assertDoesNotExist()
     }
 
     @Test

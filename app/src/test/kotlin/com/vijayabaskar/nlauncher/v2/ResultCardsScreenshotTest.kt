@@ -1,7 +1,12 @@
 package com.vijayabaskar.nlauncher.v2
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.performTouchInput
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -43,6 +48,20 @@ class ResultCardsScreenshotTest {
     fun person() = search("cards-person") { CardsPersonFixture() }
 
     @Test
+    fun litShortcutDark() = search("cards-lit-shortcut-dark") { CardsLitShortcutFixture(dark = true) }
+
+    @Test
+    fun litShortcutLight() = search("cards-lit-shortcut-light") { CardsLitShortcutFixture(dark = false) }
+
+    /** The lit row answers to a swipe as its neighbours do. */
+    @Test
+    fun litShortcutSwiped() = swiped("cards-lit-shortcut-swiped", hasText("Maya Patel") and isSelected()) { CardsLitShortcutFixture(dark = false) }
+
+    /** Half a card is wide enough for the plate and its word. */
+    @Test
+    fun oneAppShortcutSwiped() = swiped("cards-one-app-swiped", hasText("Home")) { CardsOneAppFixture() }
+
+    @Test
     fun notesDark() = search("cards-notes-dark") { CardsNotesFixture(dark = true) }
 
     @Test
@@ -80,6 +99,21 @@ class ResultCardsScreenshotTest {
 
     @Test
     fun noFile() = search("cards-no-file") { CardsNoMatchFixture(filtered = true) }
+
+    /** [row] held far enough to the right that letting go runs its action. */
+    private fun swiped(screen: String, row: SemanticsMatcher, content: @Composable () -> Unit) = V2Screenshot.capture(
+        rule = composeRule,
+        screen = screen,
+        wallpaper = true,
+        blurredWallpaper = true,
+        interact = {
+            onNode(row).performTouchInput {
+                down(center)
+                repeat(10) { moveBy(Offset(14f, 0f)) }
+            }
+        },
+        content = content,
+    )
 
     private fun search(screen: String, content: @Composable () -> Unit) {
         V2Screenshot.capture(rule = composeRule, screen = screen, wallpaper = true, blurredWallpaper = true, content = content)

@@ -10,7 +10,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.toArgb
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.vijayabaskar.nlauncher.apps.AppRepository
@@ -37,6 +36,7 @@ import com.vijayabaskar.nlauncher.homegrid.HomeResult
 import com.vijayabaskar.nlauncher.icons.IconPack
 import com.vijayabaskar.nlauncher.icons.IconStyle
 import com.vijayabaskar.nlauncher.icons.LauncherIconSource
+import com.vijayabaskar.nlauncher.icons.iconStyleFor
 import com.vijayabaskar.nlauncher.plugins.SiblingApps
 import com.vijayabaskar.nlauncher.search.ProviderRequest
 import com.vijayabaskar.nlauncher.search.ResultCaps
@@ -71,6 +71,7 @@ import com.vijayabaskar.nlauncher.system.Permissions
 import com.vijayabaskar.nlauncher.system.SystemActions
 import com.vijayabaskar.nlauncher.system.attemptSystemCall
 import com.vijayabaskar.nlauncher.system.systemCallOr
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.ui.tags.MarkedResults
 import com.vijayabaskar.nlauncher.ui.tags.effectiveTags
@@ -82,7 +83,6 @@ import com.vijayabaskar.nlauncher.ui.tags.toSavedResult
 import com.vijayabaskar.nlauncher.ui.tags.withFavorite
 import com.vijayabaskar.nlauncher.ui.tags.withHidden
 import com.vijayabaskar.nlauncher.ui.tags.withItemTags
-import com.vijayabaskar.nlauncher.theme.metricsFor
 import com.vijayabaskar.nlauncher.settings.paletteIdFor
 import com.vijayabaskar.nlauncher.theme.resolvePalette
 import com.vijayabaskar.nlauncher.theme.resolveTokens
@@ -819,6 +819,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** What the warm-up derives off the main thread before scheduling the icon loads. */
     private class IconWarmPlan(
         val iconStyle: IconStyle,
+        val rowIconStyle: IconStyle,
         val gridSizePx: Int,
         val rowSizePx: Int,
         val key: IconWarmKey,
@@ -848,14 +849,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     isDark = isDark,
                 )
                 val colors = resolveTokens(palette, theme, isDark = isDark, surface = V2Surface.Launcher).colors
-                val iconStyle = IconStyle(
-                    settings = currentSettings.icons,
-                    themedBackgroundArgb = colors.backgroundSecondary.toArgb(),
-                    themedForegroundArgb = colors.text.toArgb(),
-                )
+                val iconStyle = iconStyleFor(currentSettings.icons, colors, onCard = false)
                 val gridSizePx = (gridIconSizeDp(currentSettings.home) * density).roundToInt()
                     .takeIf { size -> size > 0 } ?: gridIconSizePx
-                val rowSizePx = (metricsFor(currentSettings.theme.density).rowIconSize.value * density).roundToInt()
+                val rowSizePx = (V2Spacing.leadingPlate.value * density).roundToInt()
                     .takeIf { size -> size > 0 } ?: rowIconSizePx
                 val apps = installed.withOverriddenLabels(currentSettings.appOverrides)
                 val key = IconWarmKey(
@@ -867,6 +864,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 val appsById = apps.associateBy { app -> app.id }
                 IconWarmPlan(
                     iconStyle = iconStyle,
+                    rowIconStyle = iconStyleFor(currentSettings.icons, colors, onCard = true),
                     gridSizePx = gridSizePx,
                     rowSizePx = rowSizePx,
                     key = key,
@@ -881,7 +879,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     iconWarmJob?.cancel()
                     iconWarmJob = viewModelScope.launch {
                         warmInOrder(apps = plan.gridApps, sizePx = plan.gridSizePx, style = plan.iconStyle)
-                        warmIcons(plan.visibleApps, plan.rowSizePx, plan.iconStyle)
+                        warmIcons(plan.visibleApps, plan.rowSizePx, plan.rowIconStyle)
                         startSectionsWarm()
                     }
                 }

@@ -109,6 +109,8 @@ internal data class DragReplica(
     val bitmap: ImageBitmap? = null,
     val spanX: Int = 1,
     val spanY: Int = 1,
+    /** What the item shrinks to over the dock, where a large folder is one slot like the rest. */
+    val dockScale: Float = 1f,
     /** The open folder a member was dragged out of; null for items already on Home. */
     val fromFolderId: String? = null,
     /** The middle of that folder's tile, where the member goes back once the card has closed. */
@@ -221,7 +223,7 @@ internal class HomeDragState {
     private var pageZoom by mutableFloatStateOf(1f)
 
     /** The size of whatever the replica is over; [surfaceScale] springs to it. */
-    val surfaceScaleTarget: Float get() = if (overPage) pageZoom else 1f
+    val surfaceScaleTarget: Float get() = if (overPage) pageZoom else replica?.dockScale ?: 1f
 
     /** Starts at the size the item had when lifted; a new one per lift. Read its value in draw only. */
     var surfaceScale by mutableStateOf(Animatable(1f))

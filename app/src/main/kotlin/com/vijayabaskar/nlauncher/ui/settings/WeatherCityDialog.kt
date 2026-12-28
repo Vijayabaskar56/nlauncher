@@ -24,6 +24,8 @@ import com.vijayabaskar.nlauncher.settings.WeatherPlace
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
+import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
+import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.V2TextField
 import com.vijayabaskar.nlauncher.weather.PlaceMatch
 import com.vijayabaskar.nlauncher.weather.typedCoordinates
@@ -129,11 +131,12 @@ private fun CityResults(state: CitySearch, onUse: (WeatherPlace) -> Unit) {
         SettingsCard {
             state.matches.forEachIndexed { index, match ->
                 if (index > 0) SettingsDivider()
-                NavigationRow(
-                    label = match.title,
-                    description = match.detail.ifEmpty { null },
+                V2SettingsRow(
+                    title = match.title,
+                    subtitle = match.detail.ifEmpty { null },
+                    trailing = V2SettingsTrailing.None,
                     onClick = { onUse(match.place) },
-                    showChevron = false,
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }

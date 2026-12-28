@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -71,12 +72,19 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.homegrid.CellRect
 import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
+import com.vijayabaskar.nlauncher.homegrid.HomeGrid
+import com.vijayabaskar.nlauncher.homegrid.rect
 import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
+import com.vijayabaskar.nlauncher.settings.HomeSettings
+import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.theme.HomeMetrics
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
@@ -95,6 +103,7 @@ import com.vijayabaskar.nlauncher.ui.home.builtin.builtinSpanRanges
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
 import com.vijayabaskar.nlauncher.widgets.WidgetSizeDp
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /** The key of a widget's item on Home. */
@@ -421,41 +430,30 @@ private class PinnedDragHandle {
 /** Holds an [android.appwidget.AppWidgetHostView] clipped to the widget shape. */
 private class WidgetFrameLayout(context: Context) : FrameLayout(context)
 
-/**
- * The frame a widget is resized in: an outline in the wallpaper ink, with a handle on each edge its
- * provider lets move. A drag steps the outline a cell at a time, on a spring its handles ride along
- * with. Letting go asks [onResize] for the new size: the widget takes it, or, when something is in the
- * way, the outline springs back. The frame stays for the next edge until [onDone], which its button
- * and a tap outside call; once it is not [visible] it fades out and reports [onHidden]. It fills the
- * whole page cell area it is placed in.
- */
+/** What the resize frame needs to know about the item in it. */
+@Immutable
+internal class ResizableItem(
+    /** The cells the item covers now. */
+    val rect: CellRect,
+    /** The spans each axis can take from here; an axis with one has no handle. */
+    val spansX: IntRange,
+    val spansY: IntRange,
+    val canResizeX: Boolean,
+    val canResizeY: Boolean,
+    /** Both axes step together, by one handle on the corner. */
+    val square: Boolean = false,
+    /** How far the item is drawn past its cells. */
+    val outset: DpOffset = DpOffset.Zero,
+    /** The cells it would cover at a size. */
+    val placeAt: (spanX: Int, spanY: Int) -> CellRect,
+)
+
+/** [widget] in the resize frame: its handles and limits are what its provider, or its built-in kind, allows. */
 @Composable
-internal fun WidgetResizeOverlay(
-    widget: PlacedWidget,
-    metrics: HomeCellMetrics,
-    columns: Int,
-    rows: Int,
-    onResize: (spanX: Int, spanY: Int) -> Boolean,
-    onDone: () -> Unit,
-    visible: Boolean,
-    onHidden: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+internal fun resizableWidget(widget: PlacedWidget, metrics: HomeCellMetrics, columns: Int, rows: Int): ResizableItem {
     val host = LocalWidgetHost.current
     val info = remember(host, widget.appWidgetId) { host?.infoFor(widget.appWidgetId) }
     val density = LocalDensity.current
-    val haptics = LocalHapticFeedback.current
-    val strideXDp = metrics.cellWidth + metrics.gap
-    val strideYDp = metrics.cellHeight + metrics.gap
-    val strideXPx = with(density) { strideXDp.dp.toPx() }
-    val strideYPx = with(density) { strideYDp.dp.toPx() }
-    var previewSpanX by remember(widget.appWidgetId) { mutableIntStateOf(widget.spanX) }
-    var previewSpanY by remember(widget.appWidgetId) { mutableIntStateOf(widget.spanY) }
-    // The drag in progress on each axis: how far it has gone, and the span it started from.
-    val dragTotal = remember(widget.appWidgetId) { floatArrayOf(0f, 0f) }
-    val dragFrom = remember(widget.appWidgetId) { intArrayOf(widget.spanX, widget.spanY) }
-    val openedWith = remember(widget.appWidgetId) { widget.spanX to widget.spanY }
-
     val resizeMode = info?.resizeMode ?: AppWidgetProviderInfo.RESIZE_BOTH
     val providerInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) info else null
     val builtinRanges = builtinSpanRanges(widget, columns, rows)
@@ -463,7 +461,7 @@ internal fun WidgetResizeOverlay(
         minResizePx = providerInfo?.minResizeWidth ?: 0,
         maxResizePx = providerInfo?.maxResizeWidth ?: 0,
         gapDp = metrics.gap,
-        strideDp = strideXDp,
+        strideDp = metrics.cellWidth + metrics.gap,
         density = density.density,
         gridSpan = columns,
     )
@@ -471,21 +469,83 @@ internal fun WidgetResizeOverlay(
         minResizePx = providerInfo?.minResizeHeight ?: 0,
         maxResizePx = providerInfo?.maxResizeHeight ?: 0,
         gapDp = metrics.gap,
-        strideDp = strideYDp,
+        strideDp = metrics.cellHeight + metrics.gap,
         density = density.density,
         gridSpan = rows,
     )
-    // A built-in kind with one fixed span on an axis offers no handle there.
-    val canResizeX = resizeMode and AppWidgetProviderInfo.RESIZE_HORIZONTAL != 0 && (builtinRanges == null || spanRangeX.first < spanRangeX.last)
-    val canResizeY = resizeMode and AppWidgetProviderInfo.RESIZE_VERTICAL != 0 && (builtinRanges == null || spanRangeY.first < spanRangeY.last)
-    val minSpanX = spanRangeX.first
-    val maxSpanX = spanRangeX.last
-    val minSpanY = spanRangeY.first
-    val maxSpanY = spanRangeY.last
+    return ResizableItem(
+        rect = CellRect(widget.x, widget.y, widget.spanX, widget.spanY),
+        spansX = ResizeRules.spansWithin(spanRangeX, columns - widget.x),
+        spansY = ResizeRules.spansWithin(spanRangeY, rows - widget.y),
+        // A built-in kind with one fixed span on an axis offers no handle there.
+        canResizeX = resizeMode and AppWidgetProviderInfo.RESIZE_HORIZONTAL != 0 && (builtinRanges == null || spanRangeX.first < spanRangeX.last),
+        canResizeY = resizeMode and AppWidgetProviderInfo.RESIZE_VERTICAL != 0 && (builtinRanges == null || spanRangeY.first < spanRangeY.last),
+        outset = widget.frameOutset,
+        placeAt = { spanX, spanY -> CellRect(widget.x, widget.y, spanX, spanY) },
+    )
+}
+
+/**
+ * A folder's [tile] in the resize frame: one cell, or two each way. It grows over the free cells
+ * [HomeGrid.folderRect] finds; with none, the frame still follows the finger and springs back.
+ */
+internal fun resizableFolder(home: HomeSettings, tile: HomeTile): ResizableItem {
+    val folderId = checkNotNull(tile.folder).id
+    val spans = 1..HomeTile.LARGE_FOLDER_SPAN
+    return ResizableItem(
+        rect = tile.rect,
+        spansX = spans,
+        spansY = spans,
+        canResizeX = true,
+        canResizeY = true,
+        square = true,
+        placeAt = { span, _ ->
+            HomeGrid.folderRect(home, folderId, span) ?: CellRect(
+                x = tile.x.coerceAtMost(home.layout.columns - span),
+                y = tile.y.coerceAtMost(home.layout.rows - span),
+                spanX = span,
+                spanY = span,
+            )
+        },
+    )
+}
+
+/**
+ * The frame a widget or folder is resized in: an outline in the wallpaper ink, with a handle on each
+ * edge that can move, or on the corner of a [ResizableItem.square] one. A drag steps the outline a cell
+ * at a time, on a spring its handles ride along with. Letting go asks [onResize] for the new size: the
+ * item takes it, or, when something is in the way, the outline springs back. The frame stays for the
+ * next edge until [onDone], which its button and a tap outside call; once it is not [visible] it fades
+ * out and reports [onHidden]. It fills the whole page cell area it is placed in, and is composed anew
+ * for each item.
+ */
+@Composable
+internal fun ItemResizeOverlay(
+    item: ResizableItem,
+    metrics: HomeCellMetrics,
+    onResize: (spanX: Int, spanY: Int) -> Boolean,
+    onDone: () -> Unit,
+    visible: Boolean,
+    onHidden: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val density = LocalDensity.current
+    val haptics = LocalHapticFeedback.current
+    val rect = item.rect
+    val strideXDp = metrics.cellWidth + metrics.gap
+    val strideYDp = metrics.cellHeight + metrics.gap
+    val strideXPx = with(density) { strideXDp.dp.toPx() }
+    val strideYPx = with(density) { strideYDp.dp.toPx() }
+    var previewSpanX by remember { mutableIntStateOf(rect.spanX) }
+    var previewSpanY by remember { mutableIntStateOf(rect.spanY) }
+    // The drag in progress on each axis: how far it has gone, and the span it started from.
+    val dragTotal = remember { floatArrayOf(0f, 0f) }
+    val dragFrom = remember { intArrayOf(rect.spanX, rect.spanY) }
+    val openedWith = remember { rect.spanX to rect.spanY }
 
     val animationsDisabled = rememberAnimationsDisabled()
-    val presence = remember(widget.appWidgetId) { Animatable(if (animationsDisabled) 1f else 0f) }
-    LaunchedEffect(widget.appWidgetId, visible, animationsDisabled) {
+    val presence = remember { Animatable(if (animationsDisabled) 1f else 0f) }
+    LaunchedEffect(visible, animationsDisabled) {
         when {
             animationsDisabled -> presence.snapTo(if (visible) 1f else 0f)
             visible -> presence.animateTo(1f, V2Motion.enter())
@@ -495,30 +555,56 @@ internal fun WidgetResizeOverlay(
     }
     // Read while laying out only, so a step moves the outline without recomposing the frame.
     val outlineSpring: AnimationSpec<Float> = if (animationsDisabled) snap() else V2Motion.settle(visibilityThreshold = 0.1f)
+    val outlineAt = item.placeAt(previewSpanX, previewSpanY)
+    val outlineX = animateFloatAsState(outlineAt.x * strideXDp, outlineSpring, label = "resizeX")
+    val outlineY = animateFloatAsState(outlineAt.y * strideYDp, outlineSpring, label = "resizeY")
     val outlineWidth = animateFloatAsState(metrics.widgetWidth(previewSpanX), outlineSpring, label = "resizeWidth")
     val outlineHeight = animateFloatAsState(metrics.widgetHeight(previewSpanY), outlineSpring, label = "resizeHeight")
-    val outset = widget.frameOutset
+    val outset = item.outset
     val done = {
-        if (openedWith != widget.spanX to widget.spanY) haptics.performV2Haptic(V2HapticType.Drop)
+        if (openedWith != rect.spanX to rect.spanY) haptics.performV2Haptic(V2HapticType.Drop)
         onDone()
     }
-    val backToWidget = {
-        previewSpanX = widget.spanX
-        previewSpanY = widget.spanY
+    val backToItem = {
+        previewSpanX = rect.spanX
+        previewSpanY = rect.spanY
     }
     val letGo = {
-        val changed = previewSpanX != widget.spanX || previewSpanY != widget.spanY
+        val changed = previewSpanX != rect.spanX || previewSpanY != rect.spanY
         if (changed && !onResize(previewSpanX, previewSpanY)) {
             haptics.performV2Haptic(V2HapticType.Reject)
-            backToWidget()
+            backToItem()
         }
+    }
+
+    /** The spans [deltaX] and [deltaY] cells away from [fromX] and [fromY]; a square item goes by the longer way. */
+    fun spansFrom(fromX: Int, fromY: Int, deltaX: Float, deltaY: Float): Pair<Int, Int> {
+        val both = if (abs(deltaX) > abs(deltaY)) deltaX else deltaY
+        return ResizeRules.spanFor(fromX, if (item.square) both else deltaX, item.spansX) to
+            ResizeRules.spanFor(fromY, if (item.square) both else deltaY, item.spansY)
+    }
+
+    fun startDrag() {
+        dragTotal.fill(0f)
+        dragFrom[0] = previewSpanX
+        dragFrom[1] = previewSpanY
+    }
+
+    /** Follows the finger by [deltaX] and [deltaY] pixels; a handle for one axis leaves the other at 0. */
+    fun drag(deltaX: Float, deltaY: Float) {
+        dragTotal[0] += deltaX
+        dragTotal[1] += deltaY
+        val (spanX, spanY) = spansFrom(dragFrom[0], dragFrom[1], dragTotal[0] / strideXPx, dragTotal[1] / strideYPx)
+        if (spanX == previewSpanX && spanY == previewSpanY) return
+        previewSpanX = spanX
+        previewSpanY = spanY
+        haptics.performV2Haptic(V2HapticType.Tick)
     }
 
     /** One step of [deltaX] or [deltaY] cells, for TalkBack's actions and the arrow keys. */
     fun step(deltaX: Int, deltaY: Int): Boolean {
-        // From the size asked for last: the widget itself may not have been stored at it yet.
-        val spanX = ResizeRules.spanFor(previewSpanX, deltaX.toFloat(), minSpanX, maxSpanX, columns - widget.x)
-        val spanY = ResizeRules.spanFor(previewSpanY, deltaY.toFloat(), minSpanY, maxSpanY, rows - widget.y)
+        // From the size asked for last: the item itself may not have been stored at it yet.
+        val (spanX, spanY) = spansFrom(previewSpanX, previewSpanY, deltaX.toFloat(), deltaY.toFloat())
         if (spanX == previewSpanX && spanY == previewSpanY || !onResize(spanX, spanY)) {
             haptics.performV2Haptic(V2HapticType.Reject)
             return false
@@ -529,7 +615,7 @@ internal fun WidgetResizeOverlay(
         return true
     }
     val resizeLabel = stringResource(R.string.home_widget_resize)
-    val sizeLabel = stringResource(R.string.home_widget_size, widget.spanX, widget.spanY)
+    val sizeLabel = stringResource(R.string.home_widget_size, rect.spanX, rect.spanY)
     val doneLabel = stringResource(R.string.home_widget_resize_done)
     val wider = stringResource(R.string.home_widget_wider)
     val narrower = stringResource(R.string.home_widget_narrower)
@@ -562,15 +648,15 @@ internal fun WidgetResizeOverlay(
             modifier = Modifier.layout { measurable, constraints ->
                 val pill = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
                 val top = ResizeRules.donePillTop(
-                    widgetTop = ((widget.y * strideYDp).dp - outset.y).toPx(),
-                    widgetBottom = ((widget.y * strideYDp + outlineHeight.value).dp + outset.y).toPx(),
+                    widgetTop = (outlineY.value.dp - outset.y).toPx(),
+                    widgetBottom = ((outlineY.value + outlineHeight.value).dp + outset.y).toPx(),
                     handleReach = (V2Spacing.touchTarget / 2).toPx(),
                     pillHeight = pill.height.toFloat(),
                     gap = HomeMetrics.labelGap.toPx(),
                     areaHeight = constraints.maxHeight.toFloat(),
                 )
                 val start = ResizeRules.donePillStart(
-                    widgetStart = (widget.x * strideXDp).dp.toPx(),
+                    widgetStart = outlineX.value.dp.toPx(),
                     pillWidth = pill.width.toFloat(),
                     areaWidth = constraints.maxWidth.toFloat(),
                 )
@@ -581,10 +667,7 @@ internal fun WidgetResizeOverlay(
         )
         Box(
             modifier = Modifier
-                .offset(
-                    x = (widget.x * strideXDp).dp,
-                    y = (widget.y * strideYDp).dp,
-                )
+                .offset { IntOffset(outlineX.value.dp.roundToPx(), outlineY.value.dp.roundToPx()) }
                 .layout { measurable, _ ->
                     val outline = measurable.measure(
                         Constraints.fixed(outlineWidth.value.dp.roundToPx(), outlineHeight.value.dp.roundToPx()),
@@ -594,10 +677,10 @@ internal fun WidgetResizeOverlay(
                 .testTag("home_resize_outline")
                 .onKeyEvent { event ->
                     val (deltaX, deltaY) = when (event.key) {
-                        Key.DirectionRight if canResizeX -> 1 to 0
-                        Key.DirectionLeft if canResizeX -> -1 to 0
-                        Key.DirectionDown if canResizeY -> 0 to 1
-                        Key.DirectionUp if canResizeY -> 0 to -1
+                        Key.DirectionRight if item.canResizeX -> 1 to 0
+                        Key.DirectionLeft if item.canResizeX -> -1 to 0
+                        Key.DirectionDown if item.canResizeY -> 0 to 1
+                        Key.DirectionUp if item.canResizeY -> 0 to -1
                         else -> return@onKeyEvent false
                     }
                     if (event.type == KeyEventType.KeyDown) step(deltaX, deltaY)
@@ -608,11 +691,12 @@ internal fun WidgetResizeOverlay(
                     contentDescription = resizeLabel
                     stateDescription = sizeLabel
                     customActions = buildList {
-                        if (canResizeX) {
+                        if (item.canResizeX) {
                             add(CustomAccessibilityAction(wider) { step(1, 0) })
                             add(CustomAccessibilityAction(narrower) { step(-1, 0) })
                         }
-                        if (canResizeY) {
+                        // A square item has the one pair: taller would do what wider does.
+                        if (item.canResizeY && !item.square) {
                             add(CustomAccessibilityAction(taller) { step(0, 1) })
                             add(CustomAccessibilityAction(shorter) { step(0, -1) })
                         }
@@ -621,73 +705,57 @@ internal fun WidgetResizeOverlay(
         ) {
             // A child of its own, under the handles: as this box's border it would be drawn over them.
             Box(Modifier.matchParentSize().outset(outset).border(HomeMetrics.selectedStroke, LauncherTheme.homeInk.ink, LauncherTheme.shapes.widget))
-            if (canResizeX) {
+            val arriving = Modifier.graphicsLayer {
+                scaleX = lerp(V2Motion.startScale, 1f, presence.value)
+                scaleY = scaleX
+            }
+            val reach = V2Spacing.touchTarget / 2
+            if (item.square) {
+                V2ResizeHandle(
+                    axis = ResizeHandleAxis.Free,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .offset(x = reach - CornerHandleInset, y = reach - CornerHandleInset)
+                        .then(arriving),
+                    onDragStart = ::startDrag,
+                    onDrag = ::drag,
+                    onDragEnd = letGo,
+                    onDragCancel = backToItem,
+                )
+                return@Box
+            }
+            if (item.canResizeX) {
                 V2ResizeHandle(
                     axis = ResizeHandleAxis.Horizontal,
                     modifier = Modifier
                         .align(Alignment.CenterEnd)
-                        .offset(x = V2Spacing.touchTarget / 2 + outset.x)
-                        .graphicsLayer {
-                            scaleX = lerp(V2Motion.startScale, 1f, presence.value)
-                            scaleY = scaleX
-                        },
-                    onDragStart = {
-                        dragTotal[0] = 0f
-                        dragFrom[0] = previewSpanX
-                    },
-                    onDrag = { deltaX, _ ->
-                        dragTotal[0] += deltaX
-                        val span = ResizeRules.spanFor(
-                            startSpan = dragFrom[0],
-                            deltaCells = dragTotal[0] / strideXPx,
-                            minSpan = minSpanX,
-                            maxSpan = maxSpanX,
-                            gridSpan = columns - widget.x,
-                        )
-                        if (span != previewSpanX) {
-                            previewSpanX = span
-                            haptics.performV2Haptic(V2HapticType.Tick)
-                        }
-                    },
+                        .offset(x = reach + outset.x)
+                        .then(arriving),
+                    onDragStart = ::startDrag,
+                    onDrag = { deltaX, _ -> drag(deltaX, 0f) },
                     onDragEnd = letGo,
-                    onDragCancel = backToWidget,
+                    onDragCancel = backToItem,
                 )
             }
-            if (canResizeY) {
+            if (item.canResizeY) {
                 V2ResizeHandle(
                     axis = ResizeHandleAxis.Vertical,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .offset(y = V2Spacing.touchTarget / 2 + outset.y)
-                        .graphicsLayer {
-                            scaleX = lerp(V2Motion.startScale, 1f, presence.value)
-                            scaleY = scaleX
-                        },
-                    onDragStart = {
-                        dragTotal[1] = 0f
-                        dragFrom[1] = previewSpanY
-                    },
-                    onDrag = { _, deltaY ->
-                        dragTotal[1] += deltaY
-                        val span = ResizeRules.spanFor(
-                            startSpan = dragFrom[1],
-                            deltaCells = dragTotal[1] / strideYPx,
-                            minSpan = minSpanY,
-                            maxSpan = maxSpanY,
-                            gridSpan = rows - widget.y,
-                        )
-                        if (span != previewSpanY) {
-                            previewSpanY = span
-                            haptics.performV2Haptic(V2HapticType.Tick)
-                        }
-                    },
+                        .offset(y = reach + outset.y)
+                        .then(arriving),
+                    onDragStart = ::startDrag,
+                    onDrag = { _, deltaY -> drag(0f, deltaY) },
                     onDragEnd = letGo,
-                    onDragCancel = backToWidget,
+                    onDragCancel = backToItem,
                 )
             }
         }
     }
 }
+
+/** How far in from the frame's square corner the corner handle sits, so it rides the rounded line. */
+private val CornerHandleInset = 8.dp
 
 /** A rounded-rectangle outline with [shape]'s top-start corner, which the row shapes use all round. */
 private class ShapeOutline(private val shape: CornerBasedShape, private val density: Density) : ViewOutlineProvider() {

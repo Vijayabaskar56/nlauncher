@@ -112,6 +112,7 @@ private fun CustomPalette.toChoice(context: Context, theme: ThemeSettings) = Pal
 @Composable
 internal fun PalettePickerRow(
     label: String,
+    about: RowAbout,
     choices: List<PaletteChoice>,
     selectedId: String,
     onSelect: (String) -> Unit,
@@ -122,14 +123,16 @@ internal fun PalettePickerRow(
 ) {
     // An id that no longer exists shows as its appearance's built-in palette, as the theme does.
     val selected = choices.firstOrNull { choice -> choice.id == selectedId } ?: choices.first()
+    val hold = rememberRowHold(label, about)
 
     Column(
         modifier = modifier
             .fillMaxWidth()
+            .heldOverControls(hold)
             .padding(top = V2Spacing.pageNotePadding, bottom = V2Spacing.pageNotePadding),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = V2Spacing.pageRowPadding),
+            modifier = Modifier.rowActions(hold).padding(horizontal = V2Spacing.pageRowPadding),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageRowGap),
         ) {

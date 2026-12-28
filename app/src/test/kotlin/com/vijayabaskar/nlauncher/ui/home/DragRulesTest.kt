@@ -338,19 +338,26 @@ class DragRulesTest {
 
     @Test
     fun `spanFor rounds at half a cell`() {
-        assertEquals(1, ResizeRules.spanFor(1, 0.49f, minSpan = 1, maxSpan = 8, gridSpan = 8))
-        assertEquals(2, ResizeRules.spanFor(1, 0.5f, minSpan = 1, maxSpan = 8, gridSpan = 8))
-        assertEquals(2, ResizeRules.spanFor(2, -0.5f, minSpan = 1, maxSpan = 8, gridSpan = 8))
-        assertEquals(1, ResizeRules.spanFor(2, -0.51f, minSpan = 1, maxSpan = 8, gridSpan = 8))
-        assertEquals(4, ResizeRules.spanFor(2, 1.5f, minSpan = 1, maxSpan = 8, gridSpan = 8))
+        assertEquals(1, ResizeRules.spanFor(1, 0.49f, spans = 1..8))
+        assertEquals(2, ResizeRules.spanFor(1, 0.5f, spans = 1..8))
+        assertEquals(2, ResizeRules.spanFor(2, -0.5f, spans = 1..8))
+        assertEquals(1, ResizeRules.spanFor(2, -0.51f, spans = 1..8))
+        assertEquals(4, ResizeRules.spanFor(2, 1.5f, spans = 1..8))
     }
 
     @Test
     fun `spanFor clamps to the provider limits and the grid`() {
-        assertEquals(4, ResizeRules.spanFor(1, 5f, minSpan = 2, maxSpan = 4, gridSpan = 6))
-        assertEquals(2, ResizeRules.spanFor(3, -5f, minSpan = 2, maxSpan = 4, gridSpan = 6))
-        assertEquals(3, ResizeRules.spanFor(2, 5f, minSpan = 1, maxSpan = 8, gridSpan = 3))
-        assertEquals(3, ResizeRules.spanFor(1, 9f, maxSpan = 3))
+        assertEquals(4, ResizeRules.spanFor(1, 5f, ResizeRules.spansWithin(2..4, room = 6)))
+        assertEquals(2, ResizeRules.spanFor(3, -5f, ResizeRules.spansWithin(2..4, room = 6)))
+        assertEquals(3, ResizeRules.spanFor(2, 5f, ResizeRules.spansWithin(1..8, room = 3)))
+    }
+
+    @Test
+    fun `spansWithin leaves what the grid has room for, over the provider's minimum`() {
+        assertEquals(1..3, ResizeRules.spansWithin(1..8, room = 3))
+        assertEquals(2..4, ResizeRules.spansWithin(2..4, room = 6))
+        assertEquals(2..2, ResizeRules.spansWithin(3..5, room = 2))
+        assertEquals(1..1, ResizeRules.spansWithin(1..4, room = 0))
     }
 
     @Test

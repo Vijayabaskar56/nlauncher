@@ -177,7 +177,7 @@ internal val LauncherResult.isAnswer: Boolean
     }
 
 /** The app an action acts on: the row's app, or the app a shortcut belongs to. */
-private fun LauncherResult.ownerApp(): InstalledApp? = when (this) {
+internal fun LauncherResult.ownerApp(): InstalledApp? = when (this) {
     is AppResult -> app
     is ShortcutResult -> app
     is SettingResult, is CommandResult, is ProviderResult, is AccessResult -> null
@@ -307,7 +307,7 @@ internal fun ResultAction.glyph(): ImageVector = when (this) {
     ResultAction.Call -> V2Glyphs.Phone
     ResultAction.Message -> V2Glyphs.Message
     ResultAction.Email -> V2Glyphs.Mail
-    ResultAction.Share -> V2Glyphs.Send
+    ResultAction.Share -> V2Glyphs.Share
     ResultAction.ShowInFolder -> V2Glyphs.Folder
     ResultAction.CopyLink -> CommandGlyphs.Link
     ResultAction.Directions -> V2Glyphs.Navigation

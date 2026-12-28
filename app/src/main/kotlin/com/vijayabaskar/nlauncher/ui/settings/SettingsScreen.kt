@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +55,7 @@ import com.vijayabaskar.nlauncher.theme.SystemBarsEffect
 import com.vijayabaskar.nlauncher.ui.components.V2HapticType
 import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
 import com.vijayabaskar.nlauncher.ui.restingSystemBars
+import com.vijayabaskar.nlauncher.ui.tags.withFavorite
 import kotlinx.coroutines.launch
 
 private enum class SettingsPage {
@@ -106,6 +108,26 @@ private val SettingsPage.depth: Int
         SettingsPage.ColorEditor -> 3
     }
 
+/** The page in search a row's link opens, by its slug, when the row has none of its own. Null where search cannot open the page. */
+private val SettingsPage.link: String?
+    get() = when (this) {
+        SettingsPage.Appearance -> "launcher-appearance"
+        SettingsPage.HomeScreen -> "launcher-home"
+        SettingsPage.Search -> "launcher-search"
+        SettingsPage.Gestures -> "launcher-gestures"
+        SettingsPage.Widgets -> "launcher-widgets"
+        SettingsPage.Notifications -> "launcher-notifications"
+        SettingsPage.Backup -> "launcher-backup"
+        SettingsPage.Main,
+        SettingsPage.About,
+        SettingsPage.PaletteEditor,
+        SettingsPage.ColorEditor,
+        SettingsPage.HiddenApps,
+        SettingsPage.QuickActions,
+        SettingsPage.Profiles,
+        -> null
+    }
+
 /**
  * What [SettingsPageHost] draws: the page, with the editor's palette and role carried on it.
  * An outgoing editor keeps rendering its last content while the ids that opened it are cleared.
@@ -147,6 +169,7 @@ fun SettingsScreen(
     profiles: ProfilesUi = ProfilesUi(),
     gestureApps: GestureAppChoices = GestureAppChoices.None,
     searchApps: SearchAppChoices = SearchAppChoices.None,
+    homePreview: HomePreviewSource = HomePreviewSource.None,
 ) {
     SystemBarsEffect()
     val rootPage = rememberSaveable { mutableStateOf(rootPageFor(initialSection)) }
@@ -311,8 +334,16 @@ fun SettingsScreen(
         versionLabel = versionLabel,
     )
 
-    Scaffold(
+    SettingsRowMenuHost(
+        messages = messages,
         modifier = modifier.fillMaxSize(),
+        favourites = settings.favoriteResults,
+        onFavouriteChange = { key, saved, isFavourite ->
+            onSettingsChange { current -> current.withFavorite(key, isFavourite, saved) }
+        },
+    ) {
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
         containerColor = colors.bg,
         contentColor = colors.text,
         // Home may have hidden the status bar, which comes back as Settings opens.
@@ -322,7 +353,7 @@ fun SettingsScreen(
             .padding(innerPadding)
             .consumeWindowInsets(innerPadding)
             .imePadding()
-        SettingsMessageHost(messages = messages, modifier = pageModifier.fillMaxSize()) {
+        SettingsMessageHost(messages = messages, modifier = Modifier.fillMaxSize(), messageModifier = pageModifier) {
         SettingsPageHost(
             page = pageTarget.page,
             state = pageTarget,
@@ -330,7 +361,9 @@ fun SettingsScreen(
             depthOf = { it.depth },
             back = beneath?.let { target -> SettingsPageBack(target.page, target, onBack = ::goUp) },
             modifier = Modifier.fillMaxSize(),
+            contentModifier = pageModifier,
         ) { target ->
+        CompositionLocalProvider(LocalSettingsLink provides target.page.link) {
         when (target.page) {
             SettingsPage.Main -> SettingsMainPage(
                 summary = mainSummary,
@@ -374,14 +407,17 @@ fun SettingsScreen(
                 onBack = ::goUp,
                 modifier = Modifier.fillMaxSize(),
                 initialAnchor = initialAnchor,
+                preview = homePreview,
             )
             SettingsPage.HomeScreen -> SettingsHomeScreenPage(
                 home = settings.home,
+                theme = settings.theme,
                 onHomeChange = ::changeHome,
                 onBack = ::goUp,
                 modifier = Modifier.fillMaxSize(),
                 initialScrollToClock = initialHomeScroll,
                 onlineResults = settings.onlineResults,
+                preview = homePreview,
             )
             SettingsPage.Search -> SettingsSectionPage(
                 title = stringResource(R.string.settings_section_search),
@@ -513,5 +549,7 @@ fun SettingsScreen(
         }
         }
         }
+        }
+    }
     }
 }

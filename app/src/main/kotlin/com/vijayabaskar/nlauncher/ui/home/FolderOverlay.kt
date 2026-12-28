@@ -6,14 +6,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
@@ -65,7 +67,7 @@ import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2FocusRing
-import com.vijayabaskar.nlauncher.ui.components.V2GlassCard
+import com.vijayabaskar.nlauncher.ui.components.V2FolderMoreMark
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2IconButton
@@ -75,17 +77,20 @@ import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.v2PressScale
 import com.vijayabaskar.nlauncher.ui.components.v2ModalFocus
 
-private const val FOLDER_COLUMNS = 4
+/** As many as a large folder's tile has, so opening one only spreads its rows. */
+private const val FOLDER_COLUMNS = 3
 
 /**
- * The open folder card: a glass card anchored near the bottom, at most 380 dp wide and scrolling
- * past 60% of the height. It holds the serif title, which its pencil renames, the app count and a
- * four-column grid of the folder's installed apps.
+ * The open folder card: a solid card anchored near the bottom, scrolling past 60% of the height. It
+ * holds the title, which its pencil renames, the app count and a grid of the folder's installed apps.
+ *
+ * [motion] draws it growing out of the folder's tile and back into it, app by app, while it is laid
+ * out at rest all along.
  *
  * With [onDismiss], a close button sits in the header. A pull down started anywhere on the card (its
  * grid hands over once scrolled to the top) follows the finger, and past its distance calls
- * [onPulledClosed] and leaves the card where the finger let go. A name being typed is kept however
- * the card goes away, as soon as it is no longer [open].
+ * [onPulledClosed] and leaves the card where the finger let go, to close from there. A name being
+ * typed is kept however the card goes away, as soon as it is no longer [open].
  */
 @Composable
 internal fun FolderCard(
@@ -104,6 +109,7 @@ internal fun FolderCard(
     onMemberDragEnd: () -> Unit,
     onMemberDragCancel: () -> Unit,
     onCardBounds: (Rect?) -> Unit,
+    motion: FolderCardMotion,
     dragState: HomeDragState,
     itemMotions: HomeItemMotions? = null,
     memberActionsFor: (HomeTile, HomeItemKey) -> HomeTileActions = { _, _ -> HomeTileActions() },
@@ -141,7 +147,7 @@ internal fun FolderCard(
     // Only Done and Back may clear a name: an empty field on the way out is more likely a name half retyped.
     val keepName by rememberUpdatedState { if (draft.isNotBlank()) commitRename() else isEditing = false }
     LaunchedEffect(open) {
-        // Opened again before a pull had faded it: the card comes back to its place.
+        // Opened again before a pulled card had closed: it comes back to its place.
         if (open) pull.settle(scope, animationsDisabled) else keepName()
     }
     DisposableEffect(folder.id) {
@@ -185,28 +191,36 @@ internal fun FolderCard(
                         },
                     ),
             ) {
-            V2GlassCard(
+            Box(
                 modifier = Modifier
                     .testTag("folder_card")
                     .v2ModalFocus(open = open, onlyFromKeys = true)
-                    .graphicsLayer { translationY = pull.offsetPx }
+                    .graphicsLayer {
+                        with(motion) { arriveWithoutTile() }
+                        translationY = pull.offsetPx
+                    }
+                    .onPlaced { card -> motion.card = card }
+                    .folderCardPlate(motion, LauncherTheme.shapes.widget)
                     .width(cardWidth)
                     .heightIn(max = cardMaxHeight),
-                shape = LauncherTheme.shapes.widget,
-                solid = true,
-                contentPadding = PaddingValues(
-                    start = HomeMetrics.folderCardPadding,
-                    top = HomeMetrics.folderCardPadding,
-                    end = HomeMetrics.folderCardPadding,
-                    bottom = HomeMetrics.folderCardBottomPadding,
-                ),
             ) {
                 Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        // Inside the scroll, whose edge would otherwise cut the apps on their way in.
+                        .padding(
+                            start = HomeMetrics.folderCardPadding,
+                            top = HomeMetrics.folderCardPadding,
+                            end = HomeMetrics.folderCardPadding,
+                            bottom = HomeMetrics.folderCardBottomPadding,
+                        ),
                     verticalArrangement = Arrangement.spacedBy(HomeMetrics.folderGap),
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = HomeMetrics.folderTitleMinHeight),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = HomeMetrics.folderTitleMinHeight)
+                            .graphicsLayer { with(motion) { fitHeader() } },
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(HomeMetrics.folderHeadGap),
                     ) {
@@ -284,7 +298,7 @@ internal fun FolderCard(
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(HomeMetrics.folderGap)) {
-                        for (row in members.chunked(FOLDER_COLUMNS)) {
+                        for ((rowIndex, row) in members.chunked(FOLDER_COLUMNS).withIndex()) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -294,8 +308,10 @@ internal fun FolderCard(
                                     if (app == null) {
                                         Spacer(modifier = Modifier.width(V2Spacing.appCircle + V2Spacing.stackGap))
                                     } else {
+                                        val index = rowIndex * FOLDER_COLUMNS + column
                                         Box(modifier = Modifier.width(V2Spacing.appCircle + V2Spacing.stackGap)) {
                                             FolderMemberTile(
+                                                place = remember(motion, index, members.size) { FolderCardPlace(motion, index, members.size) },
                                                 app = app,
                                                 icons = icons,
                                                 iconStyleKey = iconStyleKey,
@@ -313,14 +329,34 @@ internal fun FolderCard(
                         }
                     }
                 }
+                if (motion.look.large && members.size > folderPreviewCount(members.size, large = true)) {
+                    LeavingMoreMark(motion)
+                }
             }
             }
         }
     }
 }
 
+/** The tile's "more" mark, which the card has no place for: it goes as the apps behind it come out. */
+@Composable
+private fun LeavingMoreMark(motion: FolderCardMotion) {
+    val grid = motion.look.grid
+    val slot = grid.slotCentre(grid.slots - 1)
+    Box(
+        modifier = Modifier
+            .offset(x = slot.x - grid.cell / 2, y = slot.y - grid.cell / 2)
+            .size(grid.cell)
+            .graphicsLayer { alpha = motion.tileMark },
+        contentAlignment = Alignment.Center,
+    ) {
+        V2FolderMoreMark()
+    }
+}
+
 @Composable
 private fun FolderMemberTile(
+    place: FolderCardPlace,
     app: InstalledApp,
     icons: HomeIcons,
     iconStyleKey: Any,
@@ -354,5 +390,6 @@ private fun FolderMemberTile(
         onOpenFrom = onOpenFrom,
         onCard = true,
         dragState = dragState,
+        cardPlace = place,
     )
 }

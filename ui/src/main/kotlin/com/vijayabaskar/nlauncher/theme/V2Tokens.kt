@@ -18,6 +18,9 @@ enum class V2Surface {
 object V2Blur {
     const val glass = 28
     const val backdrop = 30
+
+    /** The page behind one that a Back swipe is taking away: soft, but still that page. */
+    const val beneath = 12
 }
 
 /**
@@ -29,7 +32,6 @@ object V2Radii {
     val card = 18.dp
     val group = 16.dp
     val bubble = 14.dp
-    val preview = 12.dp
     val row = 12.dp
     /** A sheet or dialog: a card's 16 and the 12 between the card and the edge, so the two corners share a centre. */
     val sheet = 28.dp
@@ -58,9 +60,8 @@ object V2Spacing {
     val fontTileGap = 12.dp
     val fontTilePaddingVertical = 14.dp
     val fontTilePaddingHorizontal = 18.dp
-    val previewPhoneWidth = 84.dp
-    val previewPhoneHeight = 150.dp
-    val previewGap = 20.dp
+    val previewStagePadding = 14.dp
+    val homePreviewHeight = 300.dp
     val pageTailMain = 99.dp
     val pageTailHome = 55.dp
     val pageNotePadding = 14.dp
@@ -190,13 +191,15 @@ object V2Spacing {
     val dotChartSize = 6.dp
     val dotChartGap = 4.dp
     val metaGap = 8.dp
-    val folderGridGapLarge = 12.dp
+    // A 2x2 folder's circles are the app circle at 45 dp, glyph and all, so an app keeps its look as
+    // it moves between the tile and the open folder.
+    val folderGridGapLarge = 8.dp
     val folderGridGapSmall = 8.dp
-    val folderGridPaddingLarge = 16.dp
+    val folderGridPaddingLarge = 12.dp
     val folderGridPaddingSmall = 10.dp
     val folderGridIconLarge = 17.dp
     val folderGridIconSmall = 13.dp
-    val pagePreviewGap = 10.dp
+    val folderMoreMark = 18.dp
 
     /** Control diameters, named by height. */
     val leadingPlate = 40.dp

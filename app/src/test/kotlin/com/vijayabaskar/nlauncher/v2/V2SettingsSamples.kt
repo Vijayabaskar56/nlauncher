@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,6 +33,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupCard
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.V2StatusBar
+import com.vijayabaskar.nlauncher.ui.home.LocalPinnedClock
 import com.vijayabaskar.nlauncher.ui.settings.SettingsAppearancePage
 import com.vijayabaskar.nlauncher.ui.settings.SettingsHomeScreenPage
 import com.vijayabaskar.nlauncher.ui.settings.SettingsMainPage
@@ -115,10 +117,10 @@ fun V2SettingsHomeScreenSample() {
         layout = HomeLayout(columns = 4, rows = 6, showLabels = false),
     )
     PageFixture {
-        NLauncherTheme(lightTheme(), surface = V2Surface.Page) {
-            val colors = LauncherTheme.colors
+        CompositionLocalProvider(LocalPinnedClock provides FixtureClock) {
             SettingsHomeScreenPage(
                 home = home,
+                theme = lightTheme(),
                 onHomeChange = {},
                 onBack = {},
                 modifier = Modifier.fillMaxSize(),
@@ -198,15 +200,18 @@ fun V2SettingsProductionAppearanceDark() = V2SettingsProductionAppearance(dark =
 @Composable
 private fun V2SettingsProductionHomeScreen(dark: Boolean) {
     ProductionPage(dark) {
-        SettingsHomeScreenPage(
-            home = HomeSettings(
-                pageCount = 3,
-                layout = HomeLayout(columns = 4, rows = 6, showLabels = false),
-            ),
-            onHomeChange = {},
-            onBack = {},
-            modifier = Modifier.fillMaxSize(),
-        )
+        CompositionLocalProvider(LocalPinnedClock provides FixtureClock) {
+            SettingsHomeScreenPage(
+                home = HomeSettings(
+                    pageCount = 3,
+                    layout = HomeLayout(columns = 4, rows = 6, showLabels = false),
+                ),
+                theme = ThemeSettings(mode = if (dark) ThemeMode.Dark else ThemeMode.Light),
+                onHomeChange = {},
+                onBack = {},
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
     }
 }
 

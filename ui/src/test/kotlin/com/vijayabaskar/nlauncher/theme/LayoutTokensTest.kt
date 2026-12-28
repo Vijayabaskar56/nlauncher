@@ -34,7 +34,6 @@ class LayoutTokensTest {
         section, accessory, caption, railLetter, eventTime, data,
         clock, clockPage, answerValue, answerFigure, statusValue, widgetFigure, compactFigure, miniFigure,
         pageTitle, pageTitleCompact, folderTitle, sheetTitle, cardHeader, widgetTitle, smallTitle,
-        previewFigure,
     )
 
     @Test

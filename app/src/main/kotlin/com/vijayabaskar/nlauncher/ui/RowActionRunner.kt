@@ -22,7 +22,7 @@ internal fun resultRowActions(
         ResultAction.Call, ResultAction.Message, ResultAction.Email ->
             (result as? ContactResult)?.let { found -> contactQuickActionResult(found.contact, action, number) }?.let(onQuickAction)
         ResultAction.AddToFavourites, ResultAction.RemoveFromFavourites -> onSetFavorite(result, action == ResultAction.AddToFavourites)
-        ResultAction.AppInfo -> (result as? AppResult)?.let { found -> onAppInfo(found.app) }
+        ResultAction.AppInfo -> result.ownerApp()?.let(onAppInfo)
         else -> onOwnAction(result, action)
     }
 }

@@ -1,10 +1,13 @@
 package com.vijayabaskar.nlauncher.tear
 
+import com.vijayabaskar.nlauncher.homegrid.CellRect
 import com.vijayabaskar.nlauncher.homegrid.GridSpec
 import com.vijayabaskar.nlauncher.homegrid.HomeGrid
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
 import com.vijayabaskar.nlauncher.homegrid.HomeResult
 import com.vijayabaskar.nlauncher.homegrid.normalized
+import com.vijayabaskar.nlauncher.homegrid.overlaps
+import com.vijayabaskar.nlauncher.homegrid.rect
 import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.HomeTile
@@ -94,6 +97,14 @@ class HomeGridHost : TearHostApp {
             "resize" -> {
                 val widget = before.widgets.getOrNull(a.int("widget")) ?: return skipped()
                 HomeGrid.resizingWidget(before, widget.appWidgetId, a.int("spanX"), a.int("spanY"))
+            }
+            "resizeFolder" -> {
+                val folder = folderAt(before, a.int("folder")) ?: return skipped()
+                // The frame shows where the folder would go, so what it shows must happen.
+                val shown = HomeGrid.folderRect(before, folder.id, a.int("span"))
+                val now = before.tiles.orEmpty().single { it.folder?.id == folder.id }.rect
+                offered = shown != null && shown != now
+                HomeGrid.resizingFolder(before, folder.id, a.int("span"))
             }
             "grid" -> when (val r = HomeGrid.withGrid(before, a.int("columns"), a.int("rows"))) {
                 is HomeResult.Placed -> r.home
@@ -193,6 +204,7 @@ internal fun HomeSettings.describe(): String = buildString {
     tiles.orEmpty().forEach { tile ->
         val name = if (tile.kind == TileKind.App) tile.appId else "folder${tile.folder?.appIds}"
         append(" $name@${tile.page}:(${tile.x},${tile.y})")
+        if (tile.isLargeFolder) append("${tile.spanX}x${tile.spanY}")
     }
     widgets.forEach { w -> append(" w${w.appWidgetId}@${w.page}:(${w.x},${w.y})${w.spanX}x${w.spanY}") }
 }
@@ -204,14 +216,14 @@ private fun folderAt(home: HomeSettings, index: Int) =
 private fun isEmptyCell(home: HomeSettings, page: Int, x: Int, y: Int): Boolean {
     val spec = GridSpec.of(home)
     if (page !in 0 until home.pageCount || x !in 0 until spec.columns || y !in 0 until spec.rows || !spec.takesRows(page, y)) return false
-    val tileThere = home.tiles.orEmpty().any { it.page == page && it.x == x && it.y == y }
+    val tileThere = tileKeyAt(home, page, x, y) != null
     val widgetThere = home.widgets.any { w -> w.page == page && x in w.x until w.x + w.spanX && y in w.y until w.y + w.spanY }
     return !tileThere && !widgetThere
 }
 
-/** HomeScreen.tileKeyAt: the tile on that cell, if any. */
+/** The tile over that cell, if any, as DragRules looks it up: a large folder covers four. */
 private fun tileKeyAt(home: HomeSettings, page: Int, x: Int, y: Int): HomeItemKey? =
-    home.tiles.orEmpty().firstOrNull { it.page == page && it.x == x && it.y == y }?.let(::tileKey)
+    home.tiles.orEmpty().firstOrNull { it.page == page && it.rect.overlaps(CellRect(x, y)) }?.let(::tileKey)
 
 /** Every item on Home in a stable order: tiles first, then widgets. */
 internal fun itemKey(home: HomeSettings, index: Int): HomeItemKey? {

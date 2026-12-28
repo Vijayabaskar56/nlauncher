@@ -92,9 +92,10 @@ class RowCountTest {
     }
 
     @Test
-    fun theLitRowKeepsItsCountBeforeTheEnterHint() {
+    fun theLitRowsCountStandsAtTheEndLikeAnyOther() {
         showRows(Triple("Messages", 12, true), Triple("Mail", 4, false))
-        assertTrue(boundsOfCount("12 notifications").right < boundsOfCount("4 notifications").left)
+        // The search field's button is the one place that shows what Enter does.
+        assertEquals(boundsOfCount("4 notifications").right, boundsOfCount("12 notifications").right, 0.6f)
     }
 
     @Test

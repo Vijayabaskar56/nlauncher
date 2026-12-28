@@ -96,8 +96,9 @@ data class HomeLayout(
 enum class TileKind { App, Folder }
 
 /**
- * One 1x1 icon on a page or in the dock. [kind], [page], [x] and [y] have no default, so a bad
- * or unknown one drops only this entry when the settings are salvaged.
+ * One icon on a page or in the dock. [kind], [page], [x] and [y] have no default, so a bad
+ * or unknown one drops only this entry when the settings are salvaged. An app and a docked folder
+ * take one cell; a folder on a page takes one, or [LARGE_FOLDER_SPAN] each way.
  */
 @Serializable
 data class HomeTile(
@@ -110,9 +111,15 @@ data class HomeTile(
     val appId: String? = null,
     /** Folder: the folder's apps and title. */
     val folder: HomeFolder? = null,
+    val spanX: Int = 1,
+    val spanY: Int = 1,
 ) {
+    /** A folder big enough to show a 3x3 grid of its icons. */
+    val isLargeFolder: Boolean get() = kind == TileKind.Folder && spanX == LARGE_FOLDER_SPAN && spanY == LARGE_FOLDER_SPAN
+
     companion object {
         const val DOCK_PAGE = -1
+        const val LARGE_FOLDER_SPAN = 2
     }
 }
 

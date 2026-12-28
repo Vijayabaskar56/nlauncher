@@ -543,7 +543,7 @@ private fun Tools(viewModel: NotesViewModel, ids: Set<String>, onShare: (List<No
     ) {
         val isOn = ids.isNotEmpty()
         Tool(if (unpins) NoteGlyphs.Unpin else NoteGlyphs.Pin, stringResource(if (unpins) R.string.action_unpin else R.string.action_pin), isOn, Modifier.weight(1f)) { viewModel.togglePins(ids) }
-        Tool(V2Glyphs.Send, stringResource(R.string.note_action_share), isOn, Modifier.weight(1f)) { onShare(viewModel.written.filter { note -> note.id in ids }) }
+        Tool(V2Glyphs.Share, stringResource(R.string.note_action_share), isOn, Modifier.weight(1f)) { onShare(viewModel.written.filter { note -> note.id in ids }) }
         Tool(NoteGlyphs.Pile, stringResource(R.string.action_tear_off), isOn, Modifier.weight(1f)) { viewModel.tearOff(ids) }
         Tool(V2Glyphs.Trash, stringResource(R.string.action_delete), isOn, Modifier.weight(1f)) { viewModel.deletePicked() }
     }

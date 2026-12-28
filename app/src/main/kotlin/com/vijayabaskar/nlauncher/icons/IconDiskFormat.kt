@@ -34,7 +34,8 @@ internal object IconDiskKeys {
      */
     // 2: work and private apps carry NLauncher's own profile badge instead of the system's.
     // 3: legacy icons sit on a plate for every shape, and suspended apps are greyed with a pause badge.
-    const val RENDER_VERSION = 3
+    // 4: themed glyphs are measured and drawn at one size, and icons on a card take their own plate.
+    const val RENDER_VERSION = 4
     private const val BUILD_FOLDER_LENGTH = 16
 
     /** A file name for [key]'s rendered icon. Any change to an input gives a different name. */

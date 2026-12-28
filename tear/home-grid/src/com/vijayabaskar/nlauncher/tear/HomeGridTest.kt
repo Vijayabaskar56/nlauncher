@@ -93,6 +93,7 @@ class HomeGridTest : TearTest<Unit> {
         if (folders > 0) {
             val folder = "folder" to g.int(0, folders - 1)
             val member = "member" to g.int(0, 1)
+            out += Choice.generated("resizeFolder", op("resizeFolder", folder, "span" to g.int(1, 2)), 4)
             out += Choice.generated("removeFromFolder", op("removeFromFolder", folder, member))
             out += Choice.generated(
                 "folderOut",
@@ -165,7 +166,8 @@ internal fun checkLayout(home: HomeSettings) {
     }
     home.tiles.orEmpty().forEach { tile ->
         val name = if (tile.kind == TileKind.App) "app ${tile.appId}" else "folder ${tile.folder?.appIds}"
-        claim(name, tile.page, tile.x, tile.y, 1, 1)
+        claim(name, tile.page, tile.x, tile.y, tile.spanX, tile.spanY)
+        assertCond(tile.spanX == 1 && tile.spanY == 1 || tile.isLargeFolder, "tile-size", "$name is ${tile.spanX}x${tile.spanY}")
         if (tile.kind == TileKind.Folder) {
             assertCond((tile.folder?.appIds?.size ?: 0) >= 2, "folder-size", "$name has under 2 apps")
         }
