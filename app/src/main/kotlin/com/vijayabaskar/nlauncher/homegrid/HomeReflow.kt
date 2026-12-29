@@ -106,7 +106,12 @@ object HomeReflow {
             if (placed.appWidgetId != key.appWidgetId) {
                 placed
             } else {
-                placed.copy(spanX = newSpanX, spanY = newSpanY, heightDp = syncedHeightDp(newSpanY))
+                placed.copy(
+                    spanX = newSpanX,
+                    spanY = newSpanY,
+                    heightDp = syncedHeightDp(newSpanY),
+                    shape = BuiltinWidgetShapes.sanitized(placed.shape, newSpanX, newSpanY),
+                )
             }
         }
         return moved.copy(widgets = widgets, mediaRow = mediaRow)
@@ -216,6 +221,7 @@ object HomeReflow {
                 y = move.rect.y,
                 spanX = move.rect.spanX,
                 spanY = move.rect.spanY,
+                shape = BuiltinWidgetShapes.sanitized(widget.shape, move.rect.spanX, move.rect.spanY),
             )
         }
         return home.copy(tiles = tiles, widgets = widgets)
