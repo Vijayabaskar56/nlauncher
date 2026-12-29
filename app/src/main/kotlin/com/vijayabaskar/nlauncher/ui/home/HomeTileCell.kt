@@ -207,10 +207,13 @@ internal fun HomeTileCell(
     val pinnedShortcut = (view as? HomeTileView.App)?.shortcut
     val homeShortcuts = LocalHomeShortcuts.current
     val folder = (view as? HomeTileView.Folder)?.folder
+    val landing = LocalHomeLanding.current
     val label = view.label()
     val enabled = view !is HomeTileView.App || app != null || pinnedShortcut != null
-    val launchClick: () -> Unit = when (view) {
-        is HomeTileView.App -> { { app?.let(onLaunch) ?: pinnedShortcut?.let(homeShortcuts.launch) } }
+    val launchClick: (Rect?) -> Unit = when (view) {
+        is HomeTileView.App -> { icon ->
+            app?.let(onLaunch) ?: pinnedShortcut?.let { shortcut -> homeShortcuts.launch(shortcut, icon) }
+        }
         is HomeTileView.Folder -> { { onOpenFolder(view.folder) } }
     }
     val coordinates = remember { ItemCoordinates() }
@@ -221,8 +224,9 @@ internal fun HomeTileCell(
         if (editing) {
             onSelect?.invoke()
         } else {
-            iconCoordinates.value?.takeIf { icon -> icon.isAttached }?.let { icon -> onOpenFrom(icon.itemPlace().bounds) }
-            launchClick()
+            val icon = iconCoordinates.value?.takeIf { coordinates -> coordinates.isAttached }?.let { coordinates -> coordinates.itemPlace().bounds }
+            if (icon != null) onOpenFrom(icon)
+            launchClick(icon)
         }
     }
     val tileActions = gestureHandlers.actionsFor(view.tile, view.key)
@@ -402,7 +406,12 @@ internal fun HomeTileCell(
                     },
                 )
                 .folderPlate(if (folder != null) view.iconShape() else homeFolderShape()) { folderIntent.value }
-                .indication(interactions, V2FocusRing(view.iconShape())),
+                .indication(interactions, V2FocusRing(view.iconShape()))
+                .graphicsLayer {
+                    val scale = landing?.iconScale(view.key) ?: 1f
+                    scaleX = scale
+                    scaleY = scale
+                },
             labelModifier = if (cardPlace != null) {
                 Modifier.graphicsLayer {
                     with(cardPlace.motion) { labelUnderCircle(cardPlace.index, cardPlace.count, circleAtRest.value, rtl) }

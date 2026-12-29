@@ -27,10 +27,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -341,7 +346,7 @@ internal fun SearchGridLine(
     icons: RowIcons,
     iconStyleKey: Any?,
     badgeCount: (LauncherResult) -> Int,
-    onLaunch: (LauncherResult) -> Unit,
+    onLaunch: (LauncherResult, icon: Rect?) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
     /** Goes around a result's whole cell, such as the edge dial's dimming. */
     cellModifier: (LauncherResult) -> Modifier = { Modifier },
@@ -371,7 +376,7 @@ private val GridTilePadding = PaddingValues(horizontal = V2Spacing.hairline * 2,
 @Composable
 internal fun ResultTile(
     result: LauncherResult,
-    onLaunch: (LauncherResult) -> Unit,
+    onLaunch: (LauncherResult, icon: Rect?) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
@@ -379,8 +384,10 @@ internal fun ResultTile(
 ) {
     val shape = LauncherTheme.shapes.card
     val actionsLabel = stringResource(R.string.launcher_show_actions)
+    val iconBounds = remember { mutableStateOf<Rect?>(null) }
     Box(
         modifier = modifier
+            .onGloballyPositioned { coordinates -> iconBounds.value = coordinates.boundsInWindow() }
             .v2PressScale()
             .combinedClickable(
                 interactionSource = null,
@@ -389,7 +396,7 @@ internal fun ResultTile(
                 onClickLabel = stringResource(launchVerb(result)),
                 onLongClickLabel = actionsLabel,
                 onLongClick = { onShowActions(result) },
-                onClick = { onLaunch(result) },
+                onClick = { onLaunch(result, iconBounds.value) },
             )
             .semantics {
                 customActions = listOf(
@@ -409,7 +416,7 @@ internal fun SearchGridTile(
     icons: RowIcons,
     iconStyleKey: Any?,
     badgeCount: Int,
-    onLaunch: (LauncherResult) -> Unit,
+    onLaunch: (LauncherResult, icon: Rect?) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
     /** The one Enter opens, on a plate of its own. */
     lit: Boolean = false,

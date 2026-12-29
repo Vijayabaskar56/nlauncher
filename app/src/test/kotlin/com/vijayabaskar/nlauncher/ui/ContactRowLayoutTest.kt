@@ -59,7 +59,7 @@ class ContactRowLayoutTest {
                     sections = sections(),
                     sectionsQuery = "gp",
                     onQueryChange = {},
-                    onLaunch = {},
+                    onLaunch = { _, _ -> },
                     icons = emptyIcons,
                     iconStyleKey = 0,
                     onOpenSettings = {},

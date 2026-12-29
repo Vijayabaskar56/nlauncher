@@ -67,7 +67,7 @@ class ResultPressTest {
             icons = icons,
             iconStyleKey = 0,
             badgeCount = 0,
-            onLaunch = { onLaunch() },
+            onLaunch = { _, _ -> onLaunch() },
             onShowActions = { onShowActions() },
         )
     }
@@ -79,7 +79,7 @@ class ResultPressTest {
             icons = icons,
             iconStyleKey = 0,
             badgeCount = { 0 },
-            onLaunch = {},
+            onLaunch = { _, _ -> },
             onShowActions = { onShowActions() },
         )
     }
