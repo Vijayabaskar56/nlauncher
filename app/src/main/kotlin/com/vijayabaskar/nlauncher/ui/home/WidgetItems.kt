@@ -101,6 +101,7 @@ import com.vijayabaskar.nlauncher.ui.home.builtin.LocalBuiltinWidgets
 import com.vijayabaskar.nlauncher.ui.home.builtin.LocalBuiltinWidgetSnapshots
 import com.vijayabaskar.nlauncher.ui.home.builtin.builtinWidgetLabel
 import com.vijayabaskar.nlauncher.ui.home.builtin.builtinSpanRanges
+import com.vijayabaskar.nlauncher.ui.home.clock.ClockFaceTap
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
 import com.vijayabaskar.nlauncher.widgets.WidgetSizeDp
 import kotlinx.coroutines.launch
@@ -226,7 +227,7 @@ internal fun WidgetCell(
     canStartDrag: () -> Boolean = { true },
     onHeld: (Boolean) -> Unit = {},
     onSelect: (() -> Unit)? = null,
-    clock: @Composable (ClockFace, Boolean) -> Unit = { _, _ -> },
+    clock: @Composable (ClockFace, Boolean, ClockFaceTap?) -> Unit = { _, _, _ -> },
     clockDefault: ClockFace = ClockFace.DotDigital,
     onCycleFace: () -> Unit = {},
     clockTapWaitsForDoubleTap: Boolean = false,

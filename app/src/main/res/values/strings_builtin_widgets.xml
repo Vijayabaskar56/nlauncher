@@ -12,6 +12,7 @@
     <string name="builtin_widget_allow">Allow</string>
     <!-- A tap on a widget body cycles it to its next face; spoken for TalkBack. -->
     <string name="builtin_widget_next_face">Next face</string>
+    <string name="builtin_widget_clock_change_face">Change clock face</string>
     <string name="builtin_widget_settings_subtitle">Shape and face</string>
     <string name="builtin_widget_shape">Shape</string>
     <string name="builtin_widget_shape_auto">Auto</string>

@@ -243,7 +243,7 @@ internal fun HomePage(
                             onMenuRequested = { onWidgetMenuRequested(widget.appWidgetId) },
                             onSelect = if (editing) ({ onSelectTile(widgetKey) }) else null,
                             canStartDrag = widgetGestureHandlers.canStartDrag,
-                            clock = { face, fitToPlate ->
+                            clock = { face, fitToPlate, tap ->
                                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                                     HomeClock(
                                         face = face,
@@ -253,6 +253,7 @@ internal fun HomePage(
                                         rowHeight = maxHeight,
                                         editFraction = editFraction,
                                         fitToPlate = fitToPlate,
+                                        tap = tap,
                                     )
                                 }
                             },

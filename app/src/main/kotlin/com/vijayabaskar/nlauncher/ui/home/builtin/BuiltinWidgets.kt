@@ -35,9 +35,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -60,6 +57,7 @@ import com.vijayabaskar.nlauncher.theme.glass
 import com.vijayabaskar.nlauncher.ui.LauncherResult
 import com.vijayabaskar.nlauncher.ui.RowIcons
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
+import com.vijayabaskar.nlauncher.ui.home.clock.ClockFaceTap
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -241,17 +239,9 @@ internal fun Modifier.cyclesWidgetFace(onCycleFace: (() -> Unit)?): Modifier {
 @Composable
 internal fun Modifier.cyclesClockFace(onCycleFace: (() -> Unit)?, waitMs: Long): Modifier {
     if (onCycleFace == null) return this
-    val label = stringResource(R.string.builtin_widget_next_face)
     val currentOnCycle by rememberUpdatedState(onCycleFace)
     val currentWait by rememberUpdatedState(waitMs)
     return this
-        .semantics {
-            role = Role.Button
-            onClick(label = label) {
-                currentOnCycle()
-                true
-            }
-        }
         .pointerInput(Unit) {
             coroutineScope {
                 var pending: Job? = null
@@ -296,7 +286,7 @@ internal fun Modifier.cyclesClockFace(onCycleFace: (() -> Unit)?, waitMs: Long):
 internal fun BuiltinWidget(
     widget: PlacedWidget,
     modifier: Modifier = Modifier,
-    clock: @Composable (ClockFace, Boolean) -> Unit,
+    clock: @Composable (ClockFace, Boolean, ClockFaceTap?) -> Unit,
     clockDefault: ClockFace = ClockFace.DotDigital,
     onCycleFace: () -> Unit = {},
     clockTapWaitsForDoubleTap: Boolean = false,
@@ -319,10 +309,13 @@ internal fun BuiltinWidget(
                 0L
             }
             val tapModifier = Modifier.cyclesClockFace(cycle, doubleTapWait)
+            val faceTap = cycle?.let { action ->
+                ClockFaceTap(label = stringResource(R.string.builtin_widget_clock_change_face), onClick = action)
+            }
             if (storedShape == WidgetShape.Auto) {
                 Box(modifier.fillMaxSize().then(tapModifier)) {
                     WidgetFaceMorph(face = clockFace, modifier = Modifier.fillMaxSize()) { shown ->
-                        clock(shown as ClockFace, false)
+                        clock(shown as ClockFace, false, faceTap)
                     }
                 }
             } else {
@@ -337,7 +330,7 @@ internal fun BuiltinWidget(
                     padding = clockPadding,
                 ) {
                     WidgetFaceMorph(face = clockFace, modifier = Modifier.fillMaxSize()) { shown ->
-                        clock(shown as ClockFace, true)
+                        clock(shown as ClockFace, true, faceTap)
                     }
                 }
             }
