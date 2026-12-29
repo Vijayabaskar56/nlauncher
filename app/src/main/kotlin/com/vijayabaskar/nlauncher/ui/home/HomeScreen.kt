@@ -231,6 +231,8 @@ fun HomeScreen(
     onOpenFolder: (String?) -> Unit,
     /** Opens an app; `icon` is where its tapped icon is in the window. */
     onLaunch: (InstalledApp, icon: Rect?) -> Unit,
+    /** Opens an app from an open folder's card; the folder's tile is where Home lands. */
+    onLaunchFromFolder: ((InstalledApp, icon: Rect?, folderId: String) -> Unit)? = null,
     onOpenSearch: () -> Unit,
     onHomeChange: ((HomeSettings) -> HomeSettings) -> Unit,
     onAppInfo: (InstalledApp) -> Unit,
@@ -313,6 +315,10 @@ fun HomeScreen(
     val tileBounds = remember { HashMap<HomeItemKey, Rect>() }
     // Where each icon was when it was last tapped: what its app grows out of.
     val openedFrom = remember { HashMap<HomeItemKey, Rect>() }
+    LaunchedEffect(home) {
+        tileBounds.keys.retainAll { key -> home.shows(key) }
+        openedFrom.keys.retainAll { key -> home.shows(key) }
+    }
     val rememberOpenedFrom: (HomeItemKey, Rect) -> Unit = remember { { key, icon -> openedFrom[key] = icon } }
     val currentOnLaunch by rememberUpdatedState(onLaunch)
     val launchApp: (InstalledApp) -> Unit = remember {
@@ -1643,7 +1649,12 @@ fun HomeScreen(
                                 closeTappedFolder()
                                 // The app opens over the card, so nothing is left to close.
                                 folderMotion.cut()
-                                launchApp(app)
+                                val fromFolder = onLaunchFromFolder
+                                if (fromFolder != null) {
+                                    fromFolder(app, openedFrom[HomeItemKey.App(app.id)], renderedFolder.id)
+                                } else {
+                                    launchApp(app)
+                                }
                             },
                             onOpenFrom = rememberOpenedFrom,
                             onRename = { title ->

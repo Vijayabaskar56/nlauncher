@@ -45,6 +45,7 @@ import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -53,6 +54,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -300,26 +302,43 @@ internal fun HomeTileCell(
     }
     val folderView = view as? HomeTileView.Folder
     val launchMember = onLaunchMemberFrom
+    val folderSemanticsLabel = if (folderView != null) {
+        val count = folderView.memberApps.size.takeIf { it > 0 } ?: folderView.folder.appIds.size
+        pluralStringResource(R.plurals.home_folder_semantics, count, label, count)
+    } else {
+        label
+    }
+    // Direct slot launches need each slot's own 48 dp target; dense grids keep the whole tile as
+    // one folder target.
+    val directFolderSlots = folderView != null && launchMember != null && folderView.tile.isLargeFolder &&
+        !onCard && !editing && v2FolderGrid(folderSize(true), iconSize).canUseSlotTargets
     // A large folder's icons are each their own tap target; tapping the plate between them opens
     // the folder through the tile's own interaction layer.
-    val folderSlotModifiers: List<Modifier> = if (
-        folderView != null && launchMember != null && folderView.tile.isLargeFolder && !onCard && !editing
-    ) {
+    val folderSlotModifiers: List<Modifier> = if (directFolderSlots) {
         val count = folderView.previewMembers.size
         val modifiers = arrayOfNulls<Modifier>(count)
         for (index in 0 until count) {
             val member = folderView.previewMembers[index] ?: continue
             key(index) {
-                modifiers[index] = folderMemberSlotInteraction(
-                    app = member,
-                    dragKey = view.key,
-                    cellCoordinates = coordinates,
-                    onLaunchMemberFrom = launchMember,
-                    onDragStart = startDrag,
-                    onDrag = gestureHandlers.onDragMove,
-                    onDragEnd = gestureHandlers.onDragEnd,
-                    onDragCancel = gestureHandlers.onDragCancel,
-                )
+                val memberKey = HomeItemKey.App(member.id)
+                modifiers[index] = Modifier
+                    .graphicsLayer {
+                        val scale = landing?.iconScale(memberKey) ?: 1f
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .then(
+                        folderMemberSlotInteraction(
+                            app = member,
+                            dragKey = view.key,
+                            cellCoordinates = coordinates,
+                            onLaunchMemberFrom = launchMember,
+                            onDragStart = startDrag,
+                            onDrag = gestureHandlers.onDragMove,
+                            onDragEnd = gestureHandlers.onDragEnd,
+                            onDragCancel = gestureHandlers.onDragCancel,
+                        ),
+                    )
             }
         }
         modifiers.map { it ?: Modifier }
@@ -344,15 +363,34 @@ internal fun HomeTileCell(
     )
 
     val animationsDisabled = rememberAnimationsDisabled()
-    val tileSemantics = if (enabled) {
-        Modifier.clearAndSetSemantics {
-            if (label.isNotEmpty()) contentDescription = label
+    // With per-slot buttons inside it, the folder is an accessible container so its node and the
+    // slots nest instead of two overlapping sibling buttons.
+    val folderContainerSemantics = if (enabled && directFolderSlots) {
+        Modifier.semantics {
+            contentDescription = folderSemanticsLabel
             role = Role.Button
             onClick {
                 clickAction()
                 true
             }
             if (accessibilityActions.isNotEmpty()) customActions = accessibilityActions
+        }
+    } else {
+        Modifier
+    }
+    val tileSemantics = if (enabled) {
+        if (directFolderSlots) {
+            Modifier.clearAndSetSemantics {}
+        } else {
+            Modifier.clearAndSetSemantics {
+                if (folderSemanticsLabel.isNotEmpty()) contentDescription = folderSemanticsLabel
+                role = Role.Button
+                onClick {
+                    clickAction()
+                    true
+                }
+                if (accessibilityActions.isNotEmpty()) customActions = accessibilityActions
+            }
         }
     } else {
         Modifier
@@ -374,7 +412,8 @@ internal fun HomeTileCell(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .v2PressScale(enabled = enabled),
+            .v2PressScale(enabled = enabled)
+            .then(folderContainerSemantics),
         contentAlignment = Alignment.Center,
     ) {
         // The tile's own tap and drag live on a leaf layer behind the visuals so the remove badge
@@ -417,6 +456,7 @@ internal fun HomeTileCell(
             onCard = onCard,
             modifier = Modifier.graphicsLayer { alpha = if (held || dragState?.litKey?.invoke() == view.key) 0f else 1f },
             slotModifier = slotModifier,
+            slotTargets = directFolderSlots,
             iconModifier = Modifier
                 .then(
                     if (cardPlace != null) {
@@ -504,6 +544,7 @@ internal fun HomeTileFace(
     onCard: Boolean,
     modifier: Modifier = Modifier,
     slotModifier: (Int) -> Modifier = { Modifier },
+    slotTargets: Boolean = false,
     iconModifier: Modifier = Modifier,
     labelModifier: Modifier = Modifier,
     lift: V2LiftState? = null,
@@ -559,6 +600,7 @@ internal fun HomeTileFace(
                         tileSize = iconSize,
                         shape = iconShape,
                         slotModifier = slotModifier,
+                        slotTargets = slotTargets,
                     )
                 }
             }

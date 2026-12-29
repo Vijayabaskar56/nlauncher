@@ -36,8 +36,11 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -147,6 +150,9 @@ private const val MinorDotAlpha = 0.3f
  * ([editFraction] towards 1) the face dims slightly and keeps its date and alarm; it reads
  * [editFraction] only while drawing, so entering edit mode never recomposes the face.
  */
+/** The click action and spoken label of a clock that changes face when tapped. */
+class ClockFaceTap(val label: String, val onClick: () -> Unit)
+
 @Composable
 fun HomeClockFace(
     face: ClockFace,
@@ -155,11 +161,21 @@ fun HomeClockFace(
     modifier: Modifier = Modifier,
     editFraction: () -> Float = { 0f },
     fitToPlate: Boolean = false,
+    tap: ClockFaceTap? = null,
 ) {
     val faceModifier = modifier
         .fillMaxWidth()
         .height(rowHeight)
-        .clearAndSetSemantics { contentDescription = model.description }
+        .clearAndSetSemantics {
+            contentDescription = model.description
+            tap?.let { action ->
+                role = Role.Button
+                onClick(label = action.label) {
+                    action.onClick()
+                    true
+                }
+            }
+        }
         .graphicsLayer {
             val f = editFraction().coerceIn(0f, 1f)
             alpha = 1f - (1f - EditDimAlpha) * f

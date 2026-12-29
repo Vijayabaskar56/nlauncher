@@ -534,7 +534,7 @@ private fun ClockLook(
                 face = face,
             ),
             modifier = Modifier.fillMaxSize(),
-            clock = { clockFace, fitToPlate ->
+            clock = { clockFace, fitToPlate, _ ->
                 BoxWithConstraints(Modifier.fillMaxSize()) {
                     HomeClockFace(face = clockFace, model = model, rowHeight = maxHeight, fitToPlate = fitToPlate)
                 }

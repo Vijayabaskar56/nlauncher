@@ -24,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.down
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
@@ -590,22 +591,29 @@ fun enterEditMode(rule: ComposeContentTestRule, emptyPoint: Offset = Offset(206f
     rule.waitForIdle()
 }
 
+/** The folder tile or app tile named [label]; folders also name their app count. */
+fun nodeLabel(rule: ComposeContentTestRule, label: String): SemanticsNodeInteraction {
+    val exact = rule.onAllNodesWithContentDescription(label).fetchSemanticsNodes()
+    if (exact.size == 1) return rule.onNodeWithContentDescription(label)
+    return rule.onNodeWithContentDescription("Folder $label,", substring = true)
+}
+
 /** Taps the page's Work folder tile to open it. */
 fun openWorkFolder(rule: ComposeContentTestRule) {
-    rule.onNodeWithContentDescription("Work").performTouchInput { click() }
+    nodeLabel(rule, "Work").performTouchInput { click() }
     rule.waitForIdle()
 }
 
 /** Taps the Work folder and stops its card [ms] into its way out of the tile. */
 fun openWorkFolderPartWay(rule: ComposeContentTestRule, ms: Long) {
     rule.mainClock.autoAdvance = false
-    rule.onNodeWithContentDescription("Work").performTouchInput { click() }
+    nodeLabel(rule, "Work").performTouchInput { click() }
     rule.mainClock.advanceTimeBy(ms)
 }
 
 /** Taps a large folder's plate outside its icon slots, opening the folder. */
 fun openLargeFolder(rule: ComposeContentTestRule, label: String) {
-    rule.onNodeWithContentDescription(label).performTouchInput { click(Offset(4f, 4f)) }
+    nodeLabel(rule, label).performTouchInput { click(Offset(4f, 4f)) }
     rule.waitForIdle()
 }
 
@@ -615,7 +623,7 @@ fun openLargeWorkFolder(rule: ComposeContentTestRule) = openLargeFolder(rule, "W
 /** Opens a large Work folder and stops its card [ms] into its way out of the tile. */
 fun openLargeWorkFolderPartWay(rule: ComposeContentTestRule, ms: Long) {
     rule.mainClock.autoAdvance = false
-    rule.onNodeWithContentDescription("Work").performTouchInput { click(Offset(4f, 4f)) }
+    nodeLabel(rule, "Work").performTouchInput { click(Offset(4f, 4f)) }
     rule.mainClock.advanceTimeBy(ms)
 }
 
@@ -639,7 +647,7 @@ fun holdBetweenPages(rule: ComposeContentTestRule) {
 /** Long-presses empty Home space and enters edit mode through the Home menu. */
 fun openEditMode(rule: ComposeContentTestRule) {
     enterEditMode(rule)
-    rule.onNodeWithContentDescription("Work").performClick()
+    nodeLabel(rule, "Work").performClick()
     rule.waitForIdle()
 }
 
@@ -666,7 +674,7 @@ fun openClockResize(rule: ComposeContentTestRule) {
 
 /** Long-presses the app called [label], by default the dock's Maps, to open its menu. */
 fun openTileMenu(rule: ComposeContentTestRule, label: String = "Maps") {
-    rule.onNodeWithContentDescription(label).performTouchInput {
+    nodeLabel(rule, label).performTouchInput {
         down(center)
         advanceEventTime(1_000)
         // The drag detector reports its end after a tiny move; under slop it is still a long press.

@@ -94,7 +94,7 @@ class ClockShapeLayoutTest {
                             face = WidgetFace.ClockMinimal,
                         ),
                         modifier = Modifier.fillMaxSize(),
-                        clock = { clockFace, fitToPlate ->
+                        clock = { clockFace, fitToPlate, _ ->
                             BoxWithConstraints(Modifier.fillMaxSize()) {
                                 HomeClockFace(
                                     face = clockFace,

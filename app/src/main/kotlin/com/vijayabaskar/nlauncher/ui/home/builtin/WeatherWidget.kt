@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -249,9 +250,11 @@ private fun NowContent(
  */
 private val SwipeCycleThreshold = 28.dp
 
+@Composable
 private fun Modifier.cycleFaceOnSwipeUp(enabled: Boolean, onCycle: () -> Unit): Modifier {
     if (!enabled) return this
-    return pointerInput(onCycle) {
+    val currentOnCycle by rememberUpdatedState(onCycle)
+    return pointerInput(Unit) {
         val threshold = SwipeCycleThreshold.toPx()
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
@@ -265,7 +268,7 @@ private fun Modifier.cycleFaceOnSwipeUp(enabled: Boolean, onCycle: () -> Unit): 
                 if (!fired && totalDy < -threshold) {
                     fired = true
                     change.consume()
-                    onCycle()
+                    currentOnCycle()
                 } else if (fired) {
                     change.consume()
                 }

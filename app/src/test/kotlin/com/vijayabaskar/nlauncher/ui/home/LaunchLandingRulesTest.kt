@@ -79,4 +79,35 @@ class LaunchLandingRulesTest {
 
         assertEquals(LaunchLanding(other), rules.onHomeReturned(nowMs = 5_000, homeShowing = true, motionAllowed = true))
     }
+
+    @Test
+    fun aFocusRegainWithoutAStopDoesNotConsumeTheLanding() {
+        val rules = LaunchLandingRules()
+        rules.onLaunch(icon, nowMs = 1_000)
+
+        assertNull(rules.onFocusGained(nowMs = 5_000, homeShowing = true, motionAllowed = true))
+        assertEquals(
+            "the pending launch still lands on resume",
+            LaunchLanding(icon),
+            rules.onHomeReturned(nowMs = 5_100, homeShowing = true, motionAllowed = true),
+        )
+    }
+
+    @Test
+    fun aFocusRegainAfterTheLauncherStoppedLands() {
+        val rules = LaunchLandingRules()
+        rules.onLaunch(icon, nowMs = 1_000)
+        rules.onStop()
+
+        assertEquals(LaunchLanding(icon), rules.onFocusGained(nowMs = 5_000, homeShowing = true, motionAllowed = true))
+    }
+
+    @Test
+    fun aStopBeforeTheLaunchIsNotAReturnFromIt() {
+        val rules = LaunchLandingRules()
+        rules.onStop()
+        rules.onLaunch(icon, nowMs = 1_000)
+
+        assertNull(rules.onFocusGained(nowMs = 5_000, homeShowing = true, motionAllowed = true))
+    }
 }

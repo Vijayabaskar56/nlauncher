@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.homegrid.BuiltinWidgetFaces
 import com.vijayabaskar.nlauncher.homegrid.BuiltinWidgetShapes
+import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
 import com.vijayabaskar.nlauncher.settings.ClockFace
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.settings.WidgetFace
@@ -45,8 +46,9 @@ internal fun WidgetSettingsSheet(
     val sheet = rememberV2SheetState()
     val shapes = BuiltinWidgetShapes.allowed(widget.spanX, widget.spanY)
     val currentShape = BuiltinWidgetShapes.sanitized(widget.shape, widget.spanX, widget.spanY)
-    val faces = BuiltinWidgetFaces.facesFor(kind)
+    val faces = BuiltinWidgetFaces.sheetFacesFor(kind)
     val currentFace = BuiltinWidgetFaces.effective(kind, widget.face, clockFace)
+    val explicitClockFace = widget.face.takeIf { face -> face in BuiltinWidgetFaces.facesFor(BuiltinWidgetKind.Clock) }
     SettingsSheet(onDismiss = onDismiss) {
         V2BottomSheet(onDismiss = onDismiss, state = sheet, title = title) {
             V2SheetLayout(title = title, subtitle = subtitle) {
@@ -73,11 +75,20 @@ internal fun WidgetSettingsSheet(
                     V2SettingsGroupCard(Modifier.selectableGroup()) {
                         faces.forEachIndexed { index, face ->
                             if (index > 0) V2SettingsDivider()
-                            val label = faceLabel(face, clockFace)
+                            val label = if (kind == BuiltinWidgetKind.Clock && face == WidgetFace.Auto) {
+                                R.string.builtin_widget_face_follow_home
+                            } else {
+                                faceLabel(face, clockFace)
+                            }
+                            val selected = if (kind == BuiltinWidgetKind.Clock) {
+                                if (face == WidgetFace.Auto) explicitClockFace == null else explicitClockFace == face
+                            } else {
+                                face == currentFace
+                            }
                             V2ChoiceRow(
                                 title = stringResource(label),
-                                selected = face == currentFace,
-                                onClick = { onFace(face) },
+                                selected = selected,
+                                onClick = { if (!selected) onFace(face) },
                             )
                         }
                     }

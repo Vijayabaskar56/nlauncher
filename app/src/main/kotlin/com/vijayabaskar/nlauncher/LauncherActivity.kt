@@ -159,6 +159,7 @@ import com.vijayabaskar.nlauncher.ui.home.HomeIcons
 import com.vijayabaskar.nlauncher.ui.home.HomeNotices
 import com.vijayabaskar.nlauncher.ui.home.HomeScreen
 import com.vijayabaskar.nlauncher.ui.home.LocalHomeLanding
+import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
 import com.vijayabaskar.nlauncher.ui.home.HideStatusBarEffect
 import com.vijayabaskar.nlauncher.ui.home.HomeSystemBarsEffect
 import com.vijayabaskar.nlauncher.ui.home.WallpaperDimLayer
@@ -615,7 +616,7 @@ class LauncherActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) viewModel.onHomeReturned()
+        if (hasFocus) viewModel.onHomeWindowFocusGained()
         if (!hasFocus || !leftWithKeyboardUp) return
         leftWithKeyboardUp = false
         // Search is still open after a permission prompt, say, and so is its keyboard; a launch closed both.
@@ -639,6 +640,7 @@ class LauncherActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        viewModel.onHomeStopped()
         widgetHost.stopListening()
         val power = getSystemService(PowerManager::class.java)
         if (!isChangingConfigurations && (power == null || power.isInteractive) && !isInMultiWindowMode) {
@@ -936,6 +938,13 @@ private fun HomeSurface(
         onOpenFolder = viewModel::onOpenFolder,
         onLaunch = { app, icon ->
             viewModel.launchApp(app, icon?.let { launchOrigin(view, it.roundToIntRect().toAndroidRect(), animationsDisabled) })
+        },
+        onLaunchFromFolder = { app, icon, folderId ->
+            viewModel.launchApp(
+                app,
+                icon?.let { launchOrigin(view, it.roundToIntRect().toAndroidRect(), animationsDisabled) },
+                landingIcon = HomeItemKey.Folder(folderId),
+            )
         },
         onOpenSearch = viewModel::openSearch,
         onHomeChange = { transform -> viewModel.updateSettings { current -> current.copy(home = transform(current.home)) } },

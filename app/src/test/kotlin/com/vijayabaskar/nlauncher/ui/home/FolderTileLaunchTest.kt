@@ -17,6 +17,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -35,7 +37,11 @@ import com.vijayabaskar.nlauncher.settings.TileKind
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.theme.V2Surface
+import com.vijayabaskar.nlauncher.ui.components.V2FolderSize
+import com.vijayabaskar.nlauncher.ui.components.v2FolderGrid
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -75,13 +81,18 @@ class FolderTileLaunchTest {
     private var launched = mutableListOf<Pair<String, Rect?>>()
     private var opened = mutableListOf<String?>()
 
-    private fun showFolder(span: Int, appLabels: List<String> = labels) {
+    private fun showFolder(
+        span: Int,
+        appLabels: List<String> = labels,
+        columns: Int = 4,
+        rows: Int = 5,
+    ) {
         val folder = HomeFolder(id = "f", title = "Google", appIds = appLabels.map { app(it).id })
         val home = HomeSettings(
             showClock = false,
             showMedia = false,
             pageCount = 1,
-            layout = HomeLayout(columns = 4, rows = 5, iconScalePercent = 100, showLabels = false),
+            layout = HomeLayout(columns = columns, rows = rows, iconScalePercent = 100, showLabels = false),
             tiles = listOf(
                 HomeTile(
                     kind = TileKind.Folder,
@@ -138,13 +149,30 @@ class FolderTileLaunchTest {
         rule.mainClock.advanceTimeBy(ms)
     }
 
+    private fun folderLabel(title: String, count: Int) = "Folder $title, $count apps"
+
     private fun boundsOf(label: String): Rect =
         rule.onNodeWithContentDescription(label).fetchSemanticsNode().boundsInRoot
+
+    private fun semanticsOf(label: String) = rule.onNodeWithContentDescription(label).fetchSemanticsNode()
 
     private fun tap(at: Offset) {
         rule.onRoot().performTouchInput { click(at) }
         step(100)
     }
+
+    /** The centre of slot [index] of the square folder plate inside [tile]. */
+    private fun slotCentre(tile: Rect, index: Int): Offset {
+        val side = with(rule.density) { tile.width.toDp() }
+        val grid = v2FolderGrid(V2FolderSize.TwoByTwo, side)
+        val centreDp = grid.slotCentre(index)
+        val centre = with(rule.density) { Offset(centreDp.x.toPx(), centreDp.y.toPx()) }
+        val topLeft = Offset(tile.center.x - tile.width / 2f, tile.center.y - tile.width / 2f)
+        return topLeft + centre
+    }
+
+    private fun overlaps(a: Rect, b: Rect): Boolean =
+        a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 
     private fun replica(): Rect? = rule.onAllNodesWithTag("home_drag_replica", useUnmergedTree = true)
         .fetchSemanticsNodes().singleOrNull()?.boundsInRoot
@@ -158,7 +186,7 @@ class FolderTileLaunchTest {
         rule.onNodeWithContentDescription("Maps").assertDoesNotExist()
         rule.onNodeWithContentDescription("Keep").assertDoesNotExist()
 
-        val tile = boundsOf("Google")
+        val tile = boundsOf(folderLabel("Google", labels.size))
         val icon = boundsOf("Mail")
         rule.onNodeWithContentDescription("Mail").performTouchInput { click() }
         step(100)
@@ -243,9 +271,48 @@ class FolderTileLaunchTest {
     fun aSmallFolderKeepsOneTileTargetAndItsIconsAreNotSeparateTargets() {
         showFolder(span = 1)
         rule.onAllNodesWithContentDescription("Mail").assertCountEquals(0)
-        rule.onNodeWithContentDescription("Google").performTouchInput { click() }
+        rule.onNodeWithContentDescription(folderLabel("Google", labels.size)).performTouchInput { click() }
         step(100)
         assertEquals(listOf("f"), opened)
         assertTrue(launched.isEmpty())
+    }
+
+    @Test
+    fun onATypicalGridEverySlotIsA48dpTargetInsideTheFolderNode() {
+        showFolder(span = 2)
+        val folder = semanticsOf(folderLabel("Google", labels.size))
+        assertNotNull("the folder node opens the folder", folder.config.getOrNull(SemanticsActions.OnClick))
+
+        val shown = labels.take(8)
+        val slotBounds = shown.map { label ->
+            val slot = semanticsOf(label)
+            assertNotNull("$label is its own button", slot.config.getOrNull(SemanticsActions.OnClick))
+            val rect = slot.boundsInRoot
+            assertTrue("$label is at least 48 dp wide: ${rect.width}", rect.width >= 48f - 0.5f)
+            assertTrue("$label is at least 48 dp tall: ${rect.height}", rect.height >= 48f - 0.5f)
+            assertTrue("$label stays inside the folder tile", rect.left >= folder.boundsInRoot.left - 0.5f)
+            assertTrue("$label stays inside the folder tile", rect.right <= folder.boundsInRoot.right + 0.5f)
+            assertTrue("$label stays inside the folder tile", rect.top >= folder.boundsInRoot.top - 0.5f)
+            assertTrue("$label stays inside the folder tile", rect.bottom <= folder.boundsInRoot.bottom + 0.5f)
+            label to rect
+        }
+        for (i in slotBounds.indices) for (j in i + 1 until slotBounds.size) {
+            val (a, ra) = slotBounds[i]
+            val (b, rb) = slotBounds[j]
+            assertFalse("$a and $b overlap", overlaps(ra, rb))
+        }
+    }
+
+    @Test
+    fun onADenseGridSlotsAreNotSeparateTargetsAndTappingOneOpensTheFolder() {
+        showFolder(span = 2, columns = 6)
+        val folder = semanticsOf(folderLabel("Google", labels.size))
+        assertNotNull("the folder node opens the folder", folder.config.getOrNull(SemanticsActions.OnClick))
+        for (label in labels.take(9)) {
+            rule.onAllNodesWithContentDescription(label).assertCountEquals(0)
+        }
+        tap(slotCentre(folder.boundsInRoot, 0))
+        assertEquals("the folder opened", listOf("f"), opened)
+        assertTrue("nothing launched", launched.isEmpty())
     }
 }

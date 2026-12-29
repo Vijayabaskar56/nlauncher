@@ -12,6 +12,8 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
 import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
 import com.vijayabaskar.nlauncher.settings.GestureAction
 import com.vijayabaskar.nlauncher.settings.HomeGesture
@@ -23,6 +25,7 @@ import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.theme.V2Surface
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -116,5 +119,14 @@ class ClockWidgetTest {
         rule.mainClock.advanceTimeBy(500)
         rule.waitForIdle()
         assertEquals(com.vijayabaskar.nlauncher.settings.WidgetFace.ClockDotAnalog, home.widgets.single().face)
+    }
+
+    @Test
+    fun `the clock's time description and face change are one node`() {
+        show()
+        val node = rule.onNode(clock).fetchSemanticsNode()
+        val click = node.config.getOrNull(SemanticsActions.OnClick)
+        assertNotNull("the node that names the time has the click action", click)
+        assertEquals("Change clock face", click!!.label)
     }
 }

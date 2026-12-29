@@ -7,6 +7,7 @@ import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.settings.TileKind
+import com.vijayabaskar.nlauncher.settings.WidgetShape
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,7 +35,14 @@ class HomeReflowTest {
         folder = HomeFolder(id = id, title = null, appIds = apps.toList()),
     )
 
-    private fun widget(id: Int, x: Int, y: Int, spanX: Int = 2, spanY: Int = 2) = PlacedWidget(
+    private fun widget(
+        id: Int,
+        x: Int,
+        y: Int,
+        spanX: Int = 2,
+        spanY: Int = 2,
+        shape: WidgetShape = WidgetShape.Auto,
+    ) = PlacedWidget(
         appWidgetId = id,
         provider = "com.example/.Widget",
         heightDp = 176,
@@ -43,6 +51,7 @@ class HomeReflowTest {
         y = y,
         spanX = spanX,
         spanY = spanY,
+        shape = shape,
     )
 
     private fun home(
@@ -215,6 +224,14 @@ class HomeReflowTest {
                 HomeReflow.resize(start, HomeItemKey.Widget(7), spanX, spanY),
             )
         }
+    }
+
+    @Test
+    fun `resizing a circle to a wide flat span falls back to Auto`() {
+        val start = home(tiles = emptyList(), widgets = listOf(widget(7, 0, 0, shape = WidgetShape.Circle)))
+        val after = HomeReflow.resize(start, HomeItemKey.Widget(7), spanX = 4, spanY = 1)!!
+        assertEquals(listOf(4, 1), listOf(after.widget(7).spanX, after.widget(7).spanY))
+        assertEquals(WidgetShape.Auto, after.widget(7).shape)
     }
 
     @Test

@@ -567,6 +567,8 @@ object HomeGrid {
         val widget = base.widgets[index]
         val allowed = widget.builtinKind?.let(BuiltinWidgetFaces::facesFor).orEmpty()
         if (face != WidgetFace.Auto && face !in allowed) return home
+        // Picking the face already shown keeps an Auto clock following Home's clock.
+        if (face == BuiltinWidgetFaces.effective(widget.builtinKind, widget.face, base.clockFace)) return home
         val updated = widget.copy(face = face)
         if (updated == widget) return home
         val widgets = base.widgets.toMutableList().also { list -> list[index] = updated }
