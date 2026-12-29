@@ -3,6 +3,8 @@ package com.vijayabaskar.nlauncher.ui.home.builtin
 import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,7 +19,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -50,7 +52,12 @@ import androidx.core.os.ConfigurationCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.homegrid.BuiltinWidgetFaces
+import com.vijayabaskar.nlauncher.homegrid.BuiltinWidgetShapes
 import com.vijayabaskar.nlauncher.search.RequiredAccess
+import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
+import com.vijayabaskar.nlauncher.settings.WidgetFace
+import com.vijayabaskar.nlauncher.settings.WidgetShape
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.WallpaperPlate
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
@@ -83,7 +90,14 @@ import java.util.Locale
  * two cells wide, else the widget's rounded square), so the frame around it adds none.
  */
 @Composable
-fun WeatherWidget(modifier: Modifier, spanW: Int, spanH: Int) {
+fun WeatherWidget(
+    modifier: Modifier,
+    spanW: Int,
+    spanH: Int,
+    shape: WidgetShape = WidgetShape.Auto,
+    face: WidgetFace = WidgetFace.WeatherNow,
+    onCycleFace: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val service = remember(context) { WeatherService.get(context) }
     val snapshot by service.snapshot.collectAsStateWithLifecycle(initialValue = null)
@@ -126,6 +140,9 @@ fun WeatherWidget(modifier: Modifier, spanW: Int, spanH: Int) {
             onSetCity = { choosingCity = true },
             onRetry = { scope.launch { service.refresh(force = true) } },
         ),
+        face = face,
+        shape = shape,
+        onCycleFace = onCycleFace,
         modifier = modifier,
     )
     if (choosingCity) {
@@ -169,12 +186,18 @@ internal fun WeatherWidgetContent(
     spanH: Int,
     format: WeatherFormat,
     actions: WeatherActions,
+    face: WidgetFace = WidgetFace.WeatherNow,
+    shape: WidgetShape = WidgetShape.Auto,
+    onCycleFace: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val layout = weatherLayoutFor(spanW, spanH)
+    val resolvedShape = BuiltinWidgetShapes.resolved(BuiltinWidgetKind.Weather, shape, spanW, spanH)
+    val shownFace = BuiltinWidgetFaces.effective(BuiltinWidgetKind.Weather, face) ?: WidgetFace.WeatherNow
     val ready = state as? WeatherWidgetState.Ready
     val spoken = ready?.let { spokenWeather(it, unit) }
     val openLabel = stringResource(R.string.weather_open)
+    val nextFaceLabel = stringResource(R.string.builtin_widget_next_face)
     val plateSemantics = if (ready != null && spoken != null) {
         Modifier
             .clickable(onClickLabel = openLabel, role = Role.Button) { actions.onOpen(ready.cell) }
@@ -186,40 +209,199 @@ internal fun WeatherWidgetContent(
                     true
                 }
             }
+            .cycleFaceOnSwipeUp(enabled = onCycleFace != null) { onCycleFace?.invoke() }
     } else {
         Modifier
     }
-    Plate(layout, modifier, plateSemantics) { plateSize ->
+    Plate(layout, resolvedShape, modifier, plateSemantics) { plateSize ->
         when {
             ready == null -> MessageContent(state, layout, plateSize, actions)
-            layout == WeatherLayout.Blob -> BlobContent(ready, unit, plateSize)
-            layout == WeatherLayout.Strip -> StripContent(ready, unit)
-            else -> FullContent(ready, unit, format, spanW, daysWanted = layout == WeatherLayout.Days)
+            else -> WidgetFaceMorph(face = shownFace, modifier = Modifier.fillMaxSize()) { shown ->
+                if (shown == WidgetFace.WeatherHours && ready.report.hours.isNotEmpty()) {
+                    HoursContent(ready, unit, format, spanW)
+                } else {
+                    NowContent(ready, unit, format, layout, spanW, plateSize)
+                }
+            }
         }
     }
 }
 
-/** The plate in the app theme, or glass: a circle for the blob, the widget's rounded square otherwise. */
+@Composable
+private fun NowContent(
+    ready: WeatherWidgetState.Ready,
+    unit: TemperatureUnit,
+    format: WeatherFormat,
+    layout: WeatherLayout,
+    spanW: Int,
+    plateSize: Dp,
+) {
+    when (layout) {
+        WeatherLayout.Blob -> BlobContent(ready, unit, plateSize)
+        WeatherLayout.Strip -> StripContent(ready, unit)
+        WeatherLayout.Hours, WeatherLayout.Days -> FullContent(ready, unit, format, spanW, daysWanted = layout == WeatherLayout.Days)
+    }
+}
+
+/**
+ * The gesture that reaches a widget's other face where a tap already belongs to the app: a short
+ * upward swipe on the plate, consumed once it crosses [SwipeCycleThreshold] so a tap still opens.
+ */
+private val SwipeCycleThreshold = 28.dp
+
+private fun Modifier.cycleFaceOnSwipeUp(enabled: Boolean, onCycle: () -> Unit): Modifier {
+    if (!enabled) return this
+    return pointerInput(onCycle) {
+        val threshold = SwipeCycleThreshold.toPx()
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            var totalDy = 0f
+            var fired = false
+            while (true) {
+                val event = awaitPointerEvent()
+                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                if (!change.pressed) break
+                totalDy += change.position.y - change.previousPosition.y
+                if (!fired && totalDy < -threshold) {
+                    fired = true
+                    change.consume()
+                    onCycle()
+                } else if (fired) {
+                    change.consume()
+                }
+            }
+        }
+    }
+}
+
+/** The plate in the chosen [shape], in the app theme or glass. */
 @Composable
 private fun Plate(
     layout: WeatherLayout,
+    shape: WidgetShape,
     modifier: Modifier,
     plateModifier: Modifier,
     content: @Composable (plateSize: Dp) -> Unit,
 ) {
     BoxWithConstraints(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val shortSide = min(maxWidth, maxHeight)
-        val isBlob = layout == WeatherLayout.Blob
+        val isCircle = shape == WidgetShape.Circle
+        val centered = isCircle || layout == WeatherLayout.Blob
         WallpaperPlate(
-            shape = if (isBlob) CircleShape else LauncherTheme.shapes.widget,
-            modifier = if (isBlob) Modifier.size(shortSide) else Modifier.fillMaxSize(),
+            shape = shape.plateShape(),
+            modifier = if (isCircle) Modifier.size(shortSide) else Modifier.fillMaxSize(),
             plain = Modifier.background(LauncherTheme.colors.tile),
         ) {
             Box(
-                modifier = Modifier.fillMaxSize().then(plateModifier).padding(if (isBlob) 0.dp else PlatePadding),
-                contentAlignment = if (isBlob) Alignment.Center else Alignment.TopStart,
-            ) { content(shortSide) }
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(plateModifier)
+                    .padding(if (isCircle) 0.dp else PlatePadding),
+                contentAlignment = if (centered) Alignment.Center else Alignment.TopStart,
+            ) {
+                WidgetShapeContent(shape) { content(shortSide) }
+            }
         }
+    }
+}
+
+/** The next hours on their own face: a row on one-row and wide widgets, a short list in a narrow one. */
+@Composable
+private fun HoursContent(
+    ready: WeatherWidgetState.Ready,
+    unit: TemperatureUnit,
+    format: WeatherFormat,
+    spanW: Int,
+) {
+    val colors = LauncherTheme.colors
+    val hours = ready.report.hours
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val width = maxWidth
+        val height = maxHeight
+        when {
+            width < NarrowWidth -> Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.SpaceEvenly,
+            ) {
+                val rows = (height / HourRowHeight).toInt().coerceIn(2, 5)
+                hours.take(rows).forEach { hour -> HourRow(hour, unit, format) }
+            }
+            height < CompactHeight -> Row(
+                modifier = Modifier.fillMaxSize(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                hours.take(hourCountFor(spanW)).forEach { hour ->
+                    HourColumn(hour, unit, format, glyphHeight = 24.dp, compact = true)
+                }
+            }
+            else -> Column(
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = stringResource(R.string.builtin_weather_next_hours).uppercase(format.locale),
+                    style = dotLabelStyle(),
+                    color = colors.text2,
+                    maxLines = 1,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    hours.take(hourCountFor(spanW)).forEach { hour ->
+                        HourColumn(hour, unit, format, glyphHeight = 40.dp, compact = false)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val HourRowHeight = 34.dp
+
+@Composable
+private fun HourColumn(hour: HourForecast, unit: TemperatureUnit, format: WeatherFormat, glyphHeight: Dp, compact: Boolean) {
+    val colors = LauncherTheme.colors
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(SmallGap)) {
+        Text(
+            text = format.hour(hour.time),
+            style = if (compact) LauncherTheme.typography.caption else LauncherTheme.typography.section,
+            color = colors.text3,
+            maxLines = 1,
+        )
+        DotMatrix(art = WeatherDots.glyph(hour.symbol.glyph), lit = colors.text2, modifier = Modifier.height(glyphHeight))
+        Text(
+            text = temperatureText(displayDegrees(hour.temperatureC, unit)),
+            style = if (compact) LauncherTheme.typography.data else LauncherTheme.typography.subtitle,
+            color = colors.text,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun HourRow(hour: HourForecast, unit: TemperatureUnit, format: WeatherFormat) {
+    val colors = LauncherTheme.colors
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = format.hour(hour.time),
+            style = LauncherTheme.typography.section,
+            color = colors.text3,
+            maxLines = 1,
+        )
+        DotMatrix(art = WeatherDots.glyph(hour.symbol.glyph), lit = colors.text2, modifier = Modifier.height(24.dp))
+        Text(
+            text = temperatureText(displayDegrees(hour.temperatureC, unit)),
+            style = LauncherTheme.typography.subtitle,
+            color = colors.text,
+            maxLines = 1,
+        )
     }
 }
 

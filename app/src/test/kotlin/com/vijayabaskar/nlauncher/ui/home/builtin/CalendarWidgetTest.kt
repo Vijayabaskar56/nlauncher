@@ -8,16 +8,20 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.calendar.AgendaDay
 import com.vijayabaskar.nlauncher.calendar.CalendarEvent
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
+import com.vijayabaskar.nlauncher.settings.WidgetFace
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.ThemeMode
 import java.time.LocalDate
@@ -135,6 +139,42 @@ class CalendarWidgetTest {
         setWidget(ready())
         rule.onNodeWithText("Nothing in the next week").performClick()
         assertEquals(1, dayOpens)
+    }
+
+    @Test
+    fun tappingThePlateCyclesToBigDateWhileTheDateAndEventsStillOpen() {
+        val face = mutableStateOf(WidgetFace.CalendarAgenda)
+        rule.setContent {
+            NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark)) {
+                Box(Modifier.size(364.dp, 220.dp)) {
+                    CalendarWidgetContent(
+                        state = ready(event(1, "Lunch", LocalTime.of(13, 30))),
+                        format = format,
+                        onAllow = {},
+                        onOpen = { opened += it },
+                        onOpenDay = { dayOpens++ },
+                        face = face.value,
+                        onCycleFace = {
+                            face.value = if (face.value == WidgetFace.CalendarAgenda) WidgetFace.CalendarDate else WidgetFace.CalendarAgenda
+                        },
+                    )
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("SUNDAY").performClick()
+        assertEquals(1, dayOpens)
+        assertEquals(WidgetFace.CalendarAgenda, face.value)
+        rule.onNodeWithContentDescription("Lunch, Today 13:30").performClick()
+        assertEquals(listOf("Lunch"), opened.map(CalendarEvent::title))
+        assertEquals(WidgetFace.CalendarAgenda, face.value)
+
+        rule.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(350f, 210f)) }
+        rule.waitForIdle()
+        assertEquals(WidgetFace.CalendarDate, face.value)
+        rule.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(180f, 110f)) }
+        rule.waitForIdle()
+        assertEquals(WidgetFace.CalendarAgenda, face.value)
     }
 
     @Test

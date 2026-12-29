@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
+import com.vijayabaskar.nlauncher.settings.WidgetShape
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.LauncherResult
@@ -54,10 +55,10 @@ private val TallPadding = 10.dp
  * swipe meant for Home.
  */
 @Composable
-internal fun FavoritesWidget(modifier: Modifier = Modifier) {
+internal fun FavoritesWidget(modifier: Modifier = Modifier, shape: WidgetShape = WidgetShape.Auto) {
     val source = LocalBuiltinWidgets.current?.favorites
     if (source == null) {
-        FavoritesWidgetContent(rows = emptyList(), icons = null, iconStyleKey = null, onLaunch = {}, modifier = modifier)
+        FavoritesWidgetContent(rows = emptyList(), icons = null, iconStyleKey = null, onLaunch = {}, modifier = modifier, shape = shape)
         return
     }
     FavoritesWidgetContent(
@@ -66,6 +67,7 @@ internal fun FavoritesWidget(modifier: Modifier = Modifier) {
         iconStyleKey = source.iconStyleKey,
         onLaunch = source.onLaunch,
         modifier = modifier,
+        shape = shape,
     )
 }
 
@@ -76,7 +78,9 @@ internal fun FavoritesWidgetContent(
     iconStyleKey: Any?,
     onLaunch: (LauncherResult) -> Unit,
     modifier: Modifier = Modifier,
+    shape: WidgetShape = WidgetShape.Auto,
 ) {
+    val plateShape = if (shape == WidgetShape.Auto) WidgetShape.RoundedSquare else shape
     if (rows.isEmpty() || icons == null) {
         WidgetMessage(
             glyph = V2Glyphs.Star,
@@ -84,32 +88,35 @@ internal fun FavoritesWidgetContent(
             hint = stringResource(R.string.builtin_favorites_empty_hint),
             modifier = modifier,
             narrowTitle = stringResource(R.string.builtin_favorites_empty_short),
+            shape = plateShape,
         )
         return
     }
     BoxWithConstraints(modifier = modifier) {
         // Less than the other widgets' padding: each icon already stands clear of its own cell's edge.
         val padding = if (maxHeight < CompactHeight) V2Spacing.stackGap else TallPadding
-        val innerWidth = maxWidth - padding * 2
-        val innerHeight = maxHeight - padding * 2
-        val labelledRows = (innerHeight / LabelledItemHeight).toInt()
-        val showLabels = labelledRows >= 1
-        val columns = (innerWidth / if (showLabels) MinLabelledWidth else MinBareWidth).toInt().coerceAtLeast(1)
-        val gridRows = if (showLabels) labelledRows else (innerHeight / BareItemHeight).toInt().coerceAtLeast(1)
-        val itemHeight = innerHeight / gridRows
-        val iconSize = minOf(MaxIconSize, itemHeight - if (showLabels) 26.dp else 8.dp, innerWidth / columns - 12.dp)
-        val shown = rows.take(columns * gridRows)
-        BuiltinPlate(padding = PaddingValues(padding)) {
-            Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
-                shown.chunked(columns).forEach { line ->
-                    Row(modifier = Modifier.fillMaxWidth().height(itemHeight)) {
-                        line.forEach { result ->
-                            key(result.id) {
-                                FavoriteItem(result, icons, iconStyleKey, iconSize, showLabels, onLaunch, Modifier.weight(1f))
+        BuiltinPlate(shape = plateShape, padding = PaddingValues(padding)) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val innerWidth = maxWidth
+                val innerHeight = maxHeight
+                val labelledRows = (innerHeight / LabelledItemHeight).toInt()
+                val showLabels = labelledRows >= 1
+                val columns = (innerWidth / if (showLabels) MinLabelledWidth else MinBareWidth).toInt().coerceAtLeast(1)
+                val gridRows = if (showLabels) labelledRows else (innerHeight / BareItemHeight).toInt().coerceAtLeast(1)
+                val itemHeight = innerHeight / gridRows
+                val iconSize = minOf(MaxIconSize, itemHeight - if (showLabels) 26.dp else 8.dp, innerWidth / columns - 12.dp)
+                val shown = rows.take(columns * gridRows)
+                Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.SpaceEvenly) {
+                    shown.chunked(columns).forEach { line ->
+                        Row(modifier = Modifier.fillMaxWidth().height(itemHeight)) {
+                            line.forEach { result ->
+                                key(result.id) {
+                                    FavoriteItem(result, icons, iconStyleKey, iconSize, showLabels, onLaunch, Modifier.weight(1f))
+                                }
                             }
+                            // Keep a short last row aligned to the columns above it.
+                            repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
                         }
-                        // Keep a short last row aligned to the columns above it.
-                        repeat(columns - line.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }

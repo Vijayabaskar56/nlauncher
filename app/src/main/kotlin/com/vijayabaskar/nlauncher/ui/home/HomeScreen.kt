@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
@@ -78,8 +79,10 @@ import com.vijayabaskar.nlauncher.ui.components.v2MessageWindowMs
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.InstalledApp
+import com.vijayabaskar.nlauncher.homegrid.BuiltinWidgetShapes
 import com.vijayabaskar.nlauncher.homegrid.HomeGrid
 import com.vijayabaskar.nlauncher.homegrid.normalized
+import com.vijayabaskar.nlauncher.notifications.NotificationState
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
 import com.vijayabaskar.nlauncher.homegrid.holds
 import com.vijayabaskar.nlauncher.homegrid.measureHomeFrame
@@ -93,6 +96,7 @@ import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
+import com.vijayabaskar.nlauncher.settings.WidgetShape
 import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.settings.TileKind
@@ -114,6 +118,8 @@ import com.vijayabaskar.nlauncher.ui.home.builtin.LocalBuiltinWidgetSnapshots
 import com.vijayabaskar.nlauncher.ui.home.builtin.LocalWidgetLanding
 import com.vijayabaskar.nlauncher.ui.home.builtin.WidgetLandingEffect
 import com.vijayabaskar.nlauncher.ui.home.builtin.builtinWidgetLabel
+import com.vijayabaskar.nlauncher.ui.home.builtin.openCalendarAt
+import com.vijayabaskar.nlauncher.ui.home.builtin.plateShape
 import com.vijayabaskar.nlauncher.widgets.WidgetLog
 import com.vijayabaskar.nlauncher.widgets.describeCells
 import androidx.lifecycle.Lifecycle
@@ -126,6 +132,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.layout.layout
+import java.time.Instant
 import java.util.UUID
 import kotlin.math.roundToInt
 
@@ -269,6 +276,8 @@ fun HomeScreen(
     var widgetMenuId by remember { mutableStateOf<Int?>(null) }
     var widgetMenuLabel by remember { mutableStateOf("") }
     var widgetMenuVisible by remember { mutableStateOf(false) }
+    var widgetSettingsId by remember { mutableStateOf<Int?>(null) }
+    val context = LocalContext.current
     var tileMenuVisible by remember { mutableStateOf(false) }
     var menuVisible by remember { mutableStateOf(false) }
     var menuAnchor by remember { mutableStateOf<Offset?>(null) }
@@ -377,6 +386,7 @@ fun HomeScreen(
             if (event == Lifecycle.Event.ON_STOP) {
                 resizing = false
                 widgetMenuVisible = false
+                widgetSettingsId = null
                 // Frames stop with Home, so the rest of a close would play when it comes back.
                 if (currentOpenFolderId.value == null) folderMotion.cut()
             }
@@ -557,6 +567,7 @@ fun HomeScreen(
         resizing = false
         widgetMenuId = null
         widgetMenuVisible = false
+        widgetSettingsId = null
         editing = false
         selectedKey = null
         tileMenu = null
@@ -1040,7 +1051,7 @@ fun HomeScreen(
     val accessibilityActions = gestureAccessibilityActions(gestureActions, handleGesture)
     // Search, Settings, a folder or a menu over Home: Back must work at the screen edges again.
     val homeCovered = !backEnabled || overlayOpen || shownFolderId != null || menuVisible || tileMenuVisible ||
-        widgetMenuVisible || overflowOpen
+        widgetMenuVisible || widgetSettingsId != null || overflowOpen
     // The Home button runs its gesture only when Home rests on page 0 with nothing open. Read here,
     // in the composition the press arrives in, before the reset that came with it clears menus.
     val nothingOpen = !editing && !menuVisible && !tileMenuVisible && !widgetMenuVisible && !overflowOpen && !overlayOpen &&
@@ -1219,6 +1230,12 @@ fun HomeScreen(
                                 resizeKey = resizeKey,
                                 onWidgetMenuRequested = { appWidgetId ->
                                     if (editing) selectItem(HomeItemKey.Widget(appWidgetId)) else openWidgetMenu(appWidgetId)
+                                },
+                                onCycleWidgetFace = { appWidgetId ->
+                                    onHomeChange { current -> HomeGrid.cyclingWidgetFace(current, appWidgetId) }
+                                },
+                                clockTapWaitsForDoubleTap = gestureActions[HomeGesture.DoubleTap].let { action ->
+                                    action != null && action != GestureAction.None
                                 },
                                 onResize = { key, spanX, spanY ->
                                     fun resize(settings: HomeSettings): HomeSettings = when (key) {
@@ -1696,26 +1713,83 @@ fun HomeScreen(
                 }
                 if (widgetMenuWidget != null) {
                     val widgetKey = HomeItemKey.Widget(widgetMenuWidget.appWidgetId)
+                    val builtinKind = widgetMenuWidget.builtinKind
+                    val openAction = when (builtinKind) {
+                        BuiltinWidgetKind.Music -> NotificationState.nowPlaying.value?.let { playing ->
+                            HomePopupAction(stringResource(R.string.media_open_player), V2Glyphs.ArrowUpRight) {
+                                widgetMenuVisible = false
+                                openPlayer(context, playing)
+                            }
+                        }
+                        BuiltinWidgetKind.Calendar -> HomePopupAction(stringResource(R.string.builtin_calendar_open), V2Glyphs.Calendar) {
+                            widgetMenuVisible = false
+                            openCalendarAt(context, Instant.now())
+                        }
+                        else -> null
+                    }
+                    val settingsAction = if (widgetMenuWidget.isBuiltin && builtinKind != null) {
+                        HomePopupAction(stringResource(R.string.home_widget_settings), V2Glyphs.Settings) {
+                            widgetMenuVisible = false
+                            widgetSettingsId = widgetMenuWidget.appWidgetId
+                        }
+                    } else {
+                        null
+                    }
+                    val storedShape = BuiltinWidgetShapes.sanitized(
+                        widgetMenuWidget.shape,
+                        widgetMenuWidget.spanX,
+                        widgetMenuWidget.spanY,
+                    )
+                    val resolvedShape = BuiltinWidgetShapes.resolved(
+                        builtinKind,
+                        widgetMenuWidget.shape,
+                        widgetMenuWidget.spanX,
+                        widgetMenuWidget.spanY,
+                    )
+                    val cutShape = if (builtinKind != null && !(builtinKind == BuiltinWidgetKind.Clock && storedShape == WidgetShape.Auto)) {
+                        resolvedShape.plateShape()
+                    } else {
+                        LauncherTheme.shapes.widget
+                    }
                     HomeItemPopup(
                         title = widgetMenuLabel,
                         itemBounds = boundsInRoot(widgetKey),
-                        actions = listOf(
+                        actions = listOfNotNull(
+                            openAction,
                             HomePopupAction(stringResource(R.string.home_widget_resize), V2Glyphs.Resize) {
                                 widgetMenuVisible = false
                                 resizeKey = widgetKey
                                 resizing = true
                             },
+                            settingsAction,
                             HomePopupAction(stringResource(R.string.home_drag_remove), V2Glyphs.CircleMinus) {
                                 widgetMenuVisible = false
                                 removeKey(widgetKey)
                             },
                         ),
-                        spotlight = if (editing) null else ItemSpotlight.Cut(LauncherTheme.shapes.widget),
+                        spotlight = if (editing) null else ItemSpotlight.Cut(cutShape),
                         onDismiss = { widgetMenuVisible = false },
                         visible = widgetMenuVisible,
                         onHidden = {
                             if (widgetMenuId == widgetMenuWidget.appWidgetId) widgetMenuId = null
                         },
+                    )
+                }
+                val widgetSettingsWidget = widgetSettingsId?.let { id ->
+                    home.widgets.firstOrNull { widget -> widget.appWidgetId == id }
+                }
+                if (widgetSettingsWidget != null) {
+                    val settingsId = widgetSettingsWidget.appWidgetId
+                    WidgetSettingsSheet(
+                        widget = widgetSettingsWidget,
+                        clockFace = home.clockFace,
+                        onShape = { shape ->
+                            onHomeChange { current -> HomeGrid.changingWidgetShape(current, settingsId, shape) }
+                        },
+                        onFace = { face ->
+                            onHomeChange { current -> HomeGrid.changingWidgetFace(current, settingsId, face) }
+                        },
+                        onDismiss = { widgetSettingsId = null },
                     )
                 }
                 V2OverflowMenuOverlay(

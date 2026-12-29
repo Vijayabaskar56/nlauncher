@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -104,5 +105,16 @@ class ClockWidgetTest {
         rule.onNode(clock).performTouchInput { doubleClick() }
         rule.waitForIdle()
         assertEquals(listOf(HomeGesture.DoubleTap), gestures)
+    }
+
+    @Test
+    fun `tapping the clock cycles its face after the double tap window`() {
+        show()
+        val before = home.widgets.single().face
+        assertEquals(com.vijayabaskar.nlauncher.settings.WidgetFace.Auto, before)
+        rule.onNode(clock).performTouchInput { click() }
+        rule.mainClock.advanceTimeBy(500)
+        rule.waitForIdle()
+        assertEquals(com.vijayabaskar.nlauncher.settings.WidgetFace.ClockDotAnalog, home.widgets.single().face)
     }
 }

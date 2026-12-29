@@ -1,6 +1,7 @@
 package com.vijayabaskar.nlauncher.ui.home
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
@@ -77,6 +78,8 @@ internal fun HomePage(
     /** The widget or folder in the resize frame. */
     resizeKey: HomeItemKey?,
     onWidgetMenuRequested: (Int) -> Unit,
+    onCycleWidgetFace: (Int) -> Unit = {},
+    clockTapWaitsForDoubleTap: Boolean = false,
     onResize: (key: HomeItemKey, spanX: Int, spanY: Int) -> Boolean,
     modifier: Modifier = Modifier,
     resizing: Boolean = resizeKey != null,
@@ -222,16 +225,21 @@ internal fun HomePage(
                             onMenuRequested = { onWidgetMenuRequested(widget.appWidgetId) },
                             onSelect = if (editing) ({ onSelectTile(widgetKey) }) else null,
                             canStartDrag = widgetGestureHandlers.canStartDrag,
-                            clock = {
-                                HomeClock(
-                                    face = home.clockFace,
-                                    showNextAlarm = home.showNextAlarm,
-                                    showBattery = home.showBattery,
-                                    isShowing = isShowing,
-                                    rowHeight = metrics.widgetHeight(widget.spanY).dp,
-                                    editFraction = editFraction,
-                                )
+                            clock = { face ->
+                                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                                    HomeClock(
+                                        face = face,
+                                        showNextAlarm = home.showNextAlarm,
+                                        showBattery = home.showBattery,
+                                        isShowing = isShowing,
+                                        rowHeight = maxHeight,
+                                        editFraction = editFraction,
+                                    )
+                                }
                             },
+                            clockDefault = home.clockFace,
+                            onCycleFace = { onCycleWidgetFace(widget.appWidgetId) },
+                            clockTapWaitsForDoubleTap = clockTapWaitsForDoubleTap,
                             onHeld = { held ->
                                 pressed = held
                                 widgetGestureHandlers.onHeld(held)
