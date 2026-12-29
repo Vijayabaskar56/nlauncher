@@ -231,6 +231,8 @@ fun HomeScreen(
     onOpenFolder: (String?) -> Unit,
     /** Opens an app; `icon` is where its tapped icon is in the window. */
     onLaunch: (InstalledApp, icon: Rect?) -> Unit,
+    /** Opens an app from an open folder's card; the folder's tile is where Home lands. */
+    onLaunchFromFolder: ((InstalledApp, icon: Rect?, folderId: String) -> Unit)? = null,
     onOpenSearch: () -> Unit,
     onHomeChange: ((HomeSettings) -> HomeSettings) -> Unit,
     onAppInfo: (InstalledApp) -> Unit,
@@ -1647,7 +1649,12 @@ fun HomeScreen(
                                 closeTappedFolder()
                                 // The app opens over the card, so nothing is left to close.
                                 folderMotion.cut()
-                                launchApp(app)
+                                val fromFolder = onLaunchFromFolder
+                                if (fromFolder != null) {
+                                    fromFolder(app, openedFrom[HomeItemKey.App(app.id)], renderedFolder.id)
+                                } else {
+                                    launchApp(app)
+                                }
                             },
                             onOpenFrom = rememberOpenedFrom,
                             onRename = { title ->

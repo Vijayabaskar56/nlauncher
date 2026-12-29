@@ -310,16 +310,25 @@ internal fun HomeTileCell(
         for (index in 0 until count) {
             val member = folderView.previewMembers[index] ?: continue
             key(index) {
-                modifiers[index] = folderMemberSlotInteraction(
-                    app = member,
-                    dragKey = view.key,
-                    cellCoordinates = coordinates,
-                    onLaunchMemberFrom = launchMember,
-                    onDragStart = startDrag,
-                    onDrag = gestureHandlers.onDragMove,
-                    onDragEnd = gestureHandlers.onDragEnd,
-                    onDragCancel = gestureHandlers.onDragCancel,
-                )
+                val memberKey = HomeItemKey.App(member.id)
+                modifiers[index] = Modifier
+                    .graphicsLayer {
+                        val scale = landing?.iconScale(memberKey) ?: 1f
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .then(
+                        folderMemberSlotInteraction(
+                            app = member,
+                            dragKey = view.key,
+                            cellCoordinates = coordinates,
+                            onLaunchMemberFrom = launchMember,
+                            onDragStart = startDrag,
+                            onDrag = gestureHandlers.onDragMove,
+                            onDragEnd = gestureHandlers.onDragEnd,
+                            onDragCancel = gestureHandlers.onDragCancel,
+                        ),
+                    )
             }
         }
         modifiers.map { it ?: Modifier }
