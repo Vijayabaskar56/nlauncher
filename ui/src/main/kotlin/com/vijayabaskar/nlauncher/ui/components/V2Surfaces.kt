@@ -361,6 +361,8 @@ fun V2FolderTile(
     onClick: (() -> Unit)? = null,
     tileSize: Dp = if (size == V2FolderSize.TwoByTwo) V2Spacing.twoCellTile else V2Spacing.homeCell,
     shape: Shape = LauncherTheme.shapes.widget,
+    /** Extra behaviour for the app in slot [index], such as a tap target that launches it directly. */
+    slotModifier: (Int) -> Modifier = { Modifier },
 ) {
     val colors = LauncherTheme.colors
     val grid = v2FolderGrid(size, tileSize)
@@ -389,7 +391,9 @@ fun V2FolderTile(
                     val cellModifier = Modifier.size(grid.cell)
                     if (index < apps.size) {
                         Box(
-                            modifier = cellModifier.background(colors.glass2, LauncherTheme.shapes.pill),
+                            modifier = cellModifier
+                                .then(slotModifier(index))
+                                .background(colors.glass2, LauncherTheme.shapes.pill),
                             contentAlignment = Alignment.Center,
                         ) {
                             Box(Modifier.size(grid.iconSize), contentAlignment = Alignment.Center) {

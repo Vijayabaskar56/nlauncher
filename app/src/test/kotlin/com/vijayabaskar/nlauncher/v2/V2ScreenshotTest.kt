@@ -332,7 +332,7 @@ class V2ScreenshotTest {
 
     /** The card on its way out of a large folder's tile: every icon between its slot and its place. */
     @Test
-    fun largeFolderOpening() = largeFolder("folder-large-opening-prod") { openWorkFolderPartWay(this, ms = 120) }
+    fun largeFolderOpening() = largeFolder("folder-large-opening-prod") { openLargeWorkFolderPartWay(this, ms = 120) }
 
     @Test
     fun smallFolderOpening() {

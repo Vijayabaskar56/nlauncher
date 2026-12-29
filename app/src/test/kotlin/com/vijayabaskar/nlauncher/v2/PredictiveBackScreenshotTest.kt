@@ -54,13 +54,13 @@ class PredictiveBackScreenshotTest {
     fun folderDark() = captureFolder("back-folder-dark") { ProductionFolderOpenFixture() }
 
     @Test
-    fun largeFolderDark() = captureFolder("back-folder-large-dark") { ProductionLargeFolderFixture() }
+    fun largeFolderDark() = captureFolder("back-folder-large-dark", large = true) { ProductionLargeFolderFixture() }
 
-    private fun captureFolder(screen: String, content: @Composable () -> Unit) = V2Screenshot.capture(
+    private fun captureFolder(screen: String, large: Boolean = false, content: @Composable () -> Unit) = V2Screenshot.capture(
         rule = composeRule,
         screen = screen,
         interact = {
-            openWorkFolder(this)
+            if (large) openLargeWorkFolder(this) else openWorkFolder(this)
             waitForIdle()
             holdBackSwipe()
         },
