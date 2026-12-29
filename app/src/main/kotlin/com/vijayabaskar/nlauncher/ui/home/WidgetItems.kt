@@ -83,6 +83,7 @@ import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
 import com.vijayabaskar.nlauncher.homegrid.HomeGrid
 import com.vijayabaskar.nlauncher.homegrid.rect
 import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
+import com.vijayabaskar.nlauncher.settings.ClockFace
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
@@ -225,7 +226,10 @@ internal fun WidgetCell(
     canStartDrag: () -> Boolean = { true },
     onHeld: (Boolean) -> Unit = {},
     onSelect: (() -> Unit)? = null,
-    clock: @Composable () -> Unit = {},
+    clock: @Composable (ClockFace, Boolean) -> Unit = { _, _ -> },
+    clockDefault: ClockFace = ClockFace.DotDigital,
+    onCycleFace: () -> Unit = {},
+    clockTapWaitsForDoubleTap: Boolean = false,
 ) {
     val host = LocalWidgetHost.current
     val placeholderLabel = stringResource(R.string.home_widget_placeholder)
@@ -298,7 +302,14 @@ internal fun WidgetCell(
                     drawLayer(drawing)
                 },
         ) {
-            BuiltinWidget(widget, Modifier.fillMaxSize(), clock)
+            BuiltinWidget(
+                widget = widget,
+                modifier = Modifier.fillMaxSize(),
+                clock = clock,
+                clockDefault = clockDefault,
+                onCycleFace = onCycleFace,
+                clockTapWaitsForDoubleTap = clockTapWaitsForDoubleTap,
+            )
             if (onSelect != null) WidgetSelectLayer(label, onSelect)
         }
         return

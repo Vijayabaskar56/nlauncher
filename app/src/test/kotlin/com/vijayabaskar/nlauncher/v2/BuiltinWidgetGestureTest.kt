@@ -12,6 +12,8 @@ import androidx.compose.ui.test.performTouchInput
 import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
+import com.vijayabaskar.nlauncher.settings.WidgetFace
+import com.vijayabaskar.nlauncher.settings.WidgetShape
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -46,10 +48,10 @@ class BuiltinWidgetGestureTest {
         spanY = 2,
     )
 
-    private fun showHome() {
+    private fun showHome(widget: PlacedWidget = music) {
         rule.setContent {
             V2Screenshot.Frame(V2Screenshot.SCREEN_WIDTH_DP, V2Screenshot.SCREEN_HEIGHT_DP, wallpaper = false) {
-                ProductionEditableHomeFixture(extraWidgets = listOf(music)) { home -> latest = home }
+                ProductionEditableHomeFixture(extraWidgets = listOf(widget)) { home -> latest = home }
             }
         }
         rule.waitForIdle()
@@ -63,7 +65,23 @@ class BuiltinWidgetGestureTest {
         rule.onNodeWithContentDescription("Music").performTouchInput { longClick() }
         rule.waitForIdle()
         assertNotNull(rule.onNodeWithText("Resize").fetchSemanticsNode())
+        assertNotNull(rule.onNodeWithText("Widget settings").fetchSemanticsNode())
         assertNotNull(rule.onNodeWithText("Remove").fetchSemanticsNode())
+    }
+
+    @Test
+    fun theWidgetSettingsSheetStoresTheShapeAndFace() {
+        showHome(music.copy(spanX = 2, spanY = 2))
+        rule.onNodeWithContentDescription("Music").performTouchInput { longClick() }
+        rule.waitForIdle()
+        rule.onNodeWithText("Widget settings").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Circle").performClick()
+        rule.waitForIdle()
+        assertEquals(WidgetShape.Circle, placedMusic()!!.shape)
+        rule.onNodeWithText("Album art").performClick()
+        rule.waitForIdle()
+        assertEquals(WidgetFace.MusicArtwork, placedMusic()!!.face)
     }
 
     @Test

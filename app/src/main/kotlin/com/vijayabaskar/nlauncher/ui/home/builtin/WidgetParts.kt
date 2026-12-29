@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
+import com.vijayabaskar.nlauncher.settings.WidgetShape
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
@@ -54,11 +55,12 @@ internal fun WidgetMessage(
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
     narrowTitle: String = title,
+    shape: WidgetShape = WidgetShape.Auto,
 ) {
     BoxWithConstraints(modifier = modifier) {
         val width = maxWidth
         val height = maxHeight
-        BuiltinPlate(padding = PaddingValues(0.dp)) {
+        BuiltinPlate(shape = shape, padding = PaddingValues(0.dp)) {
             WidgetMessageBody(width, height, glyph, title, hint, actionLabel, onAction, narrowTitle)
         }
     }

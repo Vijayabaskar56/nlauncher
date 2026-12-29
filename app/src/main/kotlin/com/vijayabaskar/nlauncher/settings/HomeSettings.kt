@@ -71,6 +71,32 @@ enum class ClockFace {
     Minimal,
 }
 
+/** The outlines a built-in widget's plate may take. */
+@Serializable
+enum class WidgetShape {
+    /** The kind's own outline for its span. */
+    Auto,
+    RoundedSquare,
+    Circle,
+    Pill,
+}
+
+/** The faces built-in widgets show, cycled by a tap on the widget body. */
+@Serializable
+enum class WidgetFace {
+    /** The kind's own first face, or the clock face setting for the clock. */
+    Auto,
+    MusicPlayer,
+    MusicArtwork,
+    ClockDotDigital,
+    ClockDotAnalog,
+    ClockMinimal,
+    WeatherNow,
+    WeatherHours,
+    CalendarAgenda,
+    CalendarDate,
+}
+
 /** The grid and icon sizing of the home pages. */
 @Serializable
 data class HomeLayout(
@@ -169,6 +195,10 @@ data class PlacedWidget(
     val y: Int = UNPLACED,
     val spanX: Int = 1,
     val spanY: Int = 1,
+    /** The outline a built-in widget draws its plate in; only shapes that fit its span are kept. */
+    val shape: WidgetShape = WidgetShape.Auto,
+    /** The face a built-in widget shows; [WidgetFace.Auto] follows the kind's default. */
+    val face: WidgetFace = WidgetFace.Auto,
 ) {
     /** True for a widget the launcher draws, even of a kind this build does not know. The system holds no id for it. */
     val isBuiltin: Boolean get() = provider.startsWith(BUILTIN_PROVIDER_PREFIX)

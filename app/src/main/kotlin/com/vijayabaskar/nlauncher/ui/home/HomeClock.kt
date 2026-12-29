@@ -95,10 +95,11 @@ fun HomeClock(
     showBattery: Boolean = false,
     isShowing: () -> Boolean = { true },
     editFraction: () -> Float = { 0f },
+    fitToPlate: Boolean = false,
 ) {
     val pinned = LocalPinnedClock.current
     if (pinned != null) {
-        HomeClockFace(face, pinned, rowHeight, modifier, editFraction)
+        HomeClockFace(face, pinned, rowHeight, modifier, editFraction, fitToPlate)
         return
     }
     val context = LocalContext.current
@@ -108,7 +109,7 @@ fun HomeClock(
     val is24Hour = DateFormat.is24HourFormat(context)
     val model = remember(now, alarmAt, locale, is24Hour) { clockModel(now, alarmAt, locale, is24Hour) }
     val battery = if (showBattery) batteryNow(context, isShowing()) else null
-    HomeClockFace(face, if (battery == null) model else model.withBattery(battery), rowHeight, modifier, editFraction)
+    HomeClockFace(face, if (battery == null) model else model.withBattery(battery), rowHeight, modifier, editFraction, fitToPlate)
 }
 
 /**
