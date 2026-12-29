@@ -234,8 +234,13 @@ class HomeDragTest {
 
     private fun frame() = step(16)
 
-    private fun boundsOf(name: String): Rect =
-        rule.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot
+    private fun boundsOf(name: String): Rect {
+        val exact = rule.onAllNodesWithContentDescription(name).fetchSemanticsNodes()
+        if (exact.size == 1) return exact.single().boundsInRoot
+        val folder = rule.onAllNodesWithContentDescription("Folder $name, ", substring = true).fetchSemanticsNodes()
+        if (folder.size == 1) return folder.single().boundsInRoot
+        return rule.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot
+    }
 
     private fun replica(): Rect? = rule.onAllNodesWithTag("home_drag_replica", useUnmergedTree = true)
         .fetchSemanticsNodes().singleOrNull()?.boundsInRoot

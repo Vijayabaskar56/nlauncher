@@ -50,7 +50,7 @@ class HomeEditTapTest {
         }
         rule.waitForIdle()
         // The widget fills columns 1-2 of rows 3-4; the cell under Work, at (0, 3), stays empty.
-        val work = rule.onNodeWithContentDescription("Work").getUnclippedBoundsInRoot()
+        val work = nodeLabel(rule, "Work").getUnclippedBoundsInRoot()
         val underWork = Offset(
             x = ((work.left + work.right) / 2).value,
             y = (work.bottom + (work.bottom - work.top) / 2).value,
@@ -72,11 +72,11 @@ class HomeEditTapTest {
     fun tappingAFolderInEditModeKeepsIt() {
         showEditableHome()
 
-        rule.onNodeWithContentDescription("Work").performTouchInput { click(center) }
+        nodeLabel(rule, "Work").performTouchInput { click(center) }
         rule.waitForIdle()
 
         assertNull("a tap wrote a change: ${latest?.tiles}", latest)
-        assertNotNull(rule.onNodeWithContentDescription("Work").fetchSemanticsNode())
+        assertNotNull(nodeLabel(rule, "Work").fetchSemanticsNode())
     }
 
     @Test
@@ -104,7 +104,7 @@ class HomeEditTapTest {
         showEditableHome(withWidget = true, layout = DensestSmallLayout, widgetSpan = 1)
 
         listOf("Work", "Chrome", "Widget").forEach { label ->
-            rule.onNodeWithContentDescription(label).performTouchInput { click(center) }
+            nodeLabel(rule, label).performTouchInput { click(center) }
             rule.waitForIdle()
             assertNull("a tap on $label wrote a change", latest)
         }
