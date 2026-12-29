@@ -129,7 +129,7 @@ private const val GlyphHaloStrength = 0.45f
 /** The minimal face's largest time size on one grid row. */
 private val MaxMinimalTime = 88.dp
 
-/** The share of the box the minimal time may fill, keeping a clear margin at every span. */
+/** The share of the box the minimal time may fill inside a shaped plate, keeping a clear margin. */
 private const val MinimalFitShare = 0.94f
 
 /** Large enough that rounding to whole pixels does not show in the ratio it gives. */
@@ -154,6 +154,7 @@ fun HomeClockFace(
     rowHeight: Dp,
     modifier: Modifier = Modifier,
     editFraction: () -> Float = { 0f },
+    fitToPlate: Boolean = false,
 ) {
     val faceModifier = modifier
         .fillMaxWidth()
@@ -168,7 +169,7 @@ fun HomeClockFace(
     when (face) {
         ClockFace.DotDigital -> DotDigitalFace(model, rowHeight, faceModifier)
         ClockFace.DotAnalog -> DotAnalogFace(model, rowHeight, faceModifier)
-        ClockFace.Minimal -> MinimalFace(model, rowHeight, faceModifier)
+        ClockFace.Minimal -> MinimalFace(model, rowHeight, faceModifier, fitToPlate)
     }
 }
 
@@ -438,7 +439,7 @@ private fun DotDial(hour: Int, minute: Int, modifier: Modifier = Modifier) {
  * tiles below, and from its own width, so it never runs past narrow cells.
  */
 @Composable
-private fun MinimalFace(model: ClockModel, rowHeight: Dp, modifier: Modifier) {
+private fun MinimalFace(model: ClockModel, rowHeight: Dp, modifier: Modifier, fitToPlate: Boolean) {
     val ink = LauncherTheme.homeInk
     val density = LocalDensity.current
     val dateStyle = LauncherTheme.typography.body.copy(fontFamily = LauncherFonts.ui)
@@ -462,7 +463,8 @@ private fun MinimalFace(model: ClockModel, rowHeight: Dp, modifier: Modifier) {
         },
         figure = {
             BoxWithConstraints {
-                val room = min(min(maxHeight / heightRatio, maxWidth / widthRatio), largestFor(MaxMinimalTime, rowHeight)) * MinimalFitShare
+                val fit = if (fitToPlate) MinimalFitShare else 1f
+                val room = min(min(maxHeight / heightRatio, maxWidth / widthRatio), largestFor(MaxMinimalTime, rowHeight)) * fit
                 val timeSize = (room.value / density.fontScale).sp
                 Text(
                     text = model.time,

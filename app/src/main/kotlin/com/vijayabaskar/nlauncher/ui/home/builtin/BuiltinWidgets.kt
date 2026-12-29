@@ -294,7 +294,7 @@ internal fun Modifier.cyclesClockFace(onCycleFace: (() -> Unit)?, waitMs: Long):
 internal fun BuiltinWidget(
     widget: PlacedWidget,
     modifier: Modifier = Modifier,
-    clock: @Composable (ClockFace) -> Unit,
+    clock: @Composable (ClockFace, Boolean) -> Unit,
     clockDefault: ClockFace = ClockFace.DotDigital,
     onCycleFace: () -> Unit = {},
     clockTapWaitsForDoubleTap: Boolean = false,
@@ -320,7 +320,7 @@ internal fun BuiltinWidget(
             if (storedShape == WidgetShape.Auto) {
                 Box(modifier.fillMaxSize().then(tapModifier)) {
                     WidgetFaceMorph(face = clockFace, modifier = Modifier.fillMaxSize()) { shown ->
-                        clock(shown as ClockFace)
+                        clock(shown as ClockFace, false)
                     }
                 }
             } else {
@@ -335,7 +335,7 @@ internal fun BuiltinWidget(
                     padding = clockPadding,
                 ) {
                     WidgetFaceMorph(face = clockFace, modifier = Modifier.fillMaxSize()) { shown ->
-                        clock(shown as ClockFace)
+                        clock(shown as ClockFace, true)
                     }
                 }
             }

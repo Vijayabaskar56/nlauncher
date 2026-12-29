@@ -105,7 +105,7 @@ import androidx.compose.ui.test.performTouchInput
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 // Taller than a phone, so a whole sheet of widgets fits one capture; Home shots stay phone-sized.
-@Config(sdk = [35], qualifiers = "w412dp-h1240dp-mdpi")
+@Config(sdk = [35], qualifiers = "w412dp-h1640dp-mdpi")
 class BuiltinWidgetScreenshotTest(private val theme: ThemeMode, private val lightWallpaper: Boolean) {
     @get:Rule
     val composeRule = createComposeRule()
@@ -534,9 +534,9 @@ private fun ClockLook(
                 face = face,
             ),
             modifier = Modifier.fillMaxSize(),
-            clock = { clockFace ->
+            clock = { clockFace, fitToPlate ->
                 BoxWithConstraints(Modifier.fillMaxSize()) {
-                    HomeClockFace(face = clockFace, model = model, rowHeight = maxHeight)
+                    HomeClockFace(face = clockFace, model = model, rowHeight = maxHeight, fitToPlate = fitToPlate)
                 }
             },
         )

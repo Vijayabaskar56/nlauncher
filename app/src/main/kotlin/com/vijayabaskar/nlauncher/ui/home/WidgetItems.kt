@@ -226,7 +226,7 @@ internal fun WidgetCell(
     canStartDrag: () -> Boolean = { true },
     onHeld: (Boolean) -> Unit = {},
     onSelect: (() -> Unit)? = null,
-    clock: @Composable (ClockFace) -> Unit = { _ -> },
+    clock: @Composable (ClockFace, Boolean) -> Unit = { _, _ -> },
     clockDefault: ClockFace = ClockFace.DotDigital,
     onCycleFace: () -> Unit = {},
     clockTapWaitsForDoubleTap: Boolean = false,
