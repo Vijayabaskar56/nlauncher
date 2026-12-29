@@ -60,7 +60,7 @@ class HomeChromeScreenshotTest(
     fun largeFolder() = shot("folder-large") { ProductionLargeFolderFixture() }
 
     @Test
-    fun largeFolderOpen() = shot("folder-large-open", interact = { openWorkFolder(this) }) { ProductionLargeFolderFixture() }
+    fun largeFolderOpen() = shot("folder-large-open", interact = { openLargeWorkFolder(this) }) { ProductionLargeFolderFixture() }
 
     @Test
     fun editUndo() = shot("edit-undo", interact = { removeTileForUndo(this) }) { ProductionHomeEditFixture() }

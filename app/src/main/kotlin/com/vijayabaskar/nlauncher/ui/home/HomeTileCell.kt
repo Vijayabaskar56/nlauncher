@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.computedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -198,6 +199,9 @@ internal fun HomeTileCell(
     onBounds: (Rect) -> Unit = {},
     // Where the icon is in the window, told just before a tap opens what it stands for.
     onOpenFrom: (Rect) -> Unit = {},
+    // A large folder's members launch straight from their tile slot; null keeps the whole tile
+    // opening the folder instead. `rect` is that slot's window bounds.
+    onLaunchMemberFrom: ((InstalledApp, Rect?) -> Unit)? = null,
     dragState: HomeDragState? = null,
     folderMotion: FolderMotion? = null,
     cardPlace: FolderCardPlace? = null,
@@ -268,6 +272,62 @@ internal fun HomeTileCell(
         },
     )
 
+    val startDrag: (Offset) -> Boolean = { windowPosition ->
+        val place = coordinates.value?.itemPlace()
+        place != null && gestureHandlers.onDragStart(
+            DragReplica(
+                key = view.key,
+                label = label,
+                place = place,
+                spanX = view.tile.spanX,
+                spanY = view.tile.spanY,
+                dockScale = dockIconSize / iconSize,
+            ) { replicaOnCard, lift ->
+                HomeTileFace(
+                    view = view,
+                    label = label,
+                    icons = icons,
+                    iconStyleKey = iconStyleKey,
+                    badgeCount = badgeCount,
+                    iconSize = iconSize,
+                    showLabels = showLabels,
+                    onCard = replicaOnCard,
+                    lift = lift,
+                )
+            },
+            windowPosition,
+        )
+    }
+    val folderView = view as? HomeTileView.Folder
+    val launchMember = onLaunchMemberFrom
+    // A large folder's icons are each their own tap target; tapping the plate between them opens
+    // the folder through the tile's own interaction layer.
+    val folderSlotModifiers: List<Modifier> = if (
+        folderView != null && launchMember != null && folderView.tile.isLargeFolder && !onCard && !editing
+    ) {
+        val count = folderView.previewMembers.size
+        val modifiers = arrayOfNulls<Modifier>(count)
+        for (index in 0 until count) {
+            val member = folderView.previewMembers[index] ?: continue
+            key(index) {
+                modifiers[index] = folderMemberSlotInteraction(
+                    app = member,
+                    dragKey = view.key,
+                    cellCoordinates = coordinates,
+                    onLaunchMemberFrom = launchMember,
+                    onDragStart = startDrag,
+                    onDrag = gestureHandlers.onDragMove,
+                    onDragEnd = gestureHandlers.onDragEnd,
+                    onDragCancel = gestureHandlers.onDragCancel,
+                )
+            }
+        }
+        modifiers.map { it ?: Modifier }
+    } else {
+        emptyList()
+    }
+    val slotModifier: (Int) -> Modifier = { index -> folderSlotModifiers.getOrElse(index) { Modifier } }
+
     // The tap layer fills the whole cell, so the icon shows the focus it takes.
     val interactions = remember { MutableInteractionSource() }
     val interactionModifier = tileInteraction(
@@ -276,32 +336,7 @@ internal fun HomeTileCell(
         dragKey = view.key,
         enabled = enabled,
         onClick = clickAction,
-        onDragStart = { windowPosition ->
-            val place = coordinates.value?.itemPlace()
-            place != null && gestureHandlers.onDragStart(
-                DragReplica(
-                    key = view.key,
-                    label = label,
-                    place = place,
-                    spanX = view.tile.spanX,
-                    spanY = view.tile.spanY,
-                    dockScale = dockIconSize / iconSize,
-                ) { replicaOnCard, lift ->
-                    HomeTileFace(
-                        view = view,
-                        label = label,
-                        icons = icons,
-                        iconStyleKey = iconStyleKey,
-                        badgeCount = badgeCount,
-                        iconSize = iconSize,
-                        showLabels = showLabels,
-                        onCard = replicaOnCard,
-                        lift = lift,
-                    )
-                },
-                windowPosition,
-            )
-        },
+        onDragStart = startDrag,
         onDrag = gestureHandlers.onDragMove,
         onDragEnd = gestureHandlers.onDragEnd,
         onDragCancel = gestureHandlers.onDragCancel,
@@ -381,6 +416,7 @@ internal fun HomeTileCell(
             showLabels = showLabels,
             onCard = onCard,
             modifier = Modifier.graphicsLayer { alpha = if (held || dragState?.litKey?.invoke() == view.key) 0f else 1f },
+            slotModifier = slotModifier,
             iconModifier = Modifier
                 .then(
                     if (cardPlace != null) {
@@ -467,6 +503,7 @@ internal fun HomeTileFace(
     showLabels: Boolean,
     onCard: Boolean,
     modifier: Modifier = Modifier,
+    slotModifier: (Int) -> Modifier = { Modifier },
     iconModifier: Modifier = Modifier,
     labelModifier: Modifier = Modifier,
     lift: V2LiftState? = null,
@@ -521,6 +558,7 @@ internal fun HomeTileFace(
                         showMore = view.hasMore,
                         tileSize = iconSize,
                         shape = iconShape,
+                        slotModifier = slotModifier,
                     )
                 }
             }
@@ -631,6 +669,73 @@ internal class ItemCoordinates {
     var value: LayoutCoordinates? = null
 }
 
+/**
+ * The long-press drag on one tile or one slot of it. [gestureCoordinates] converts the local touch
+ * position into window pixels; a large folder's slot has its own, while the drag it starts still
+ * belongs to the folder's whole cell.
+ */
+@Composable
+private fun rememberTileDragModifier(
+    dragKey: Any,
+    gestureCoordinates: ItemCoordinates,
+    enabled: Boolean,
+    onDragStart: (Offset) -> Boolean,
+    onDrag: (Offset) -> Unit,
+    onDragEnd: () -> Unit,
+    onDragCancel: () -> Unit,
+): Modifier {
+    if (!enabled) return Modifier
+    val currentOnDragStart by rememberUpdatedState(onDragStart)
+    val currentOnDrag by rememberUpdatedState(onDrag)
+    val currentOnDragEnd by rememberUpdatedState(onDragEnd)
+    val currentOnDragCancel by rememberUpdatedState(onDragCancel)
+    val haptic = LocalHapticFeedback.current
+    val pinnableContainer = LocalPinnableContainer.current
+    return Modifier.pointerInput(dragKey) {
+        val owner = DragGestureOwner()
+        var pinned: PinnableContainer.PinnedHandle? = null
+        fun releasePin() {
+            pinned?.release()
+            pinned = null
+        }
+        detectDragGesturesAfterLongPress(
+            onDragStart = { local ->
+                // Through the layout: edit mode zooms the page, and local is unzoomed.
+                val window = gestureCoordinates.value?.localToWindow(local) ?: local
+                val handle = pinnableContainer?.pin()
+                if (owner.onDragStart(currentOnDragStart(window))) {
+                    pinned = handle
+                    haptic.performV2Haptic(V2HapticType.Lift)
+                } else {
+                    handle?.release()
+                }
+            },
+            onDrag = { change, _ ->
+                if (owner.ownsDrag) {
+                    change.consume()
+                    currentOnDrag(gestureCoordinates.value?.localToWindow(change.position) ?: change.position)
+                }
+            },
+            onDragEnd = {
+                val owned = owner.onDragEnd()
+                try {
+                    if (owned) currentOnDragEnd()
+                } finally {
+                    releasePin()
+                }
+            },
+            onDragCancel = {
+                val owned = owner.onDragCancel()
+                try {
+                    if (owned) currentOnDragCancel()
+                } finally {
+                    releasePin()
+                }
+            },
+        )
+    }
+}
+
 @Composable
 private fun tileInteraction(
     coordinates: ItemCoordinates,
@@ -646,61 +751,16 @@ private fun tileInteraction(
 ): Modifier {
     if (!enabled) return Modifier
     val currentOnClick by rememberUpdatedState(onClick)
-    val currentOnDragStart by rememberUpdatedState(onDragStart)
-    val currentOnDrag by rememberUpdatedState(onDrag)
-    val currentOnDragEnd by rememberUpdatedState(onDragEnd)
-    val currentOnDragCancel by rememberUpdatedState(onDragCancel)
-    val haptic = LocalHapticFeedback.current
     val currentOnBounds by rememberUpdatedState(onBounds)
-    val pinnableContainer = LocalPinnableContainer.current
-    val dragModifier = Modifier
-        .onGloballyPositioned { layout ->
-            coordinates.value = layout
-            currentOnBounds(layout.boundsInWindow())
-        }
-        .pointerInput(dragKey) {
-            val owner = DragGestureOwner()
-            var pinned: PinnableContainer.PinnedHandle? = null
-            fun releasePin() {
-                pinned?.release()
-                pinned = null
-            }
-            detectDragGesturesAfterLongPress(
-                onDragStart = { local ->
-                    // Through the layout: edit mode zooms the page, and local is unzoomed.
-                    val window = coordinates.value?.localToWindow(local) ?: local
-                    val handle = pinnableContainer?.pin()
-                    if (owner.onDragStart(currentOnDragStart(window))) {
-                        pinned = handle
-                        haptic.performV2Haptic(V2HapticType.Lift)
-                    } else {
-                        handle?.release()
-                    }
-                },
-                onDrag = { change, _ ->
-                    if (owner.ownsDrag) {
-                        change.consume()
-                        currentOnDrag(coordinates.value?.localToWindow(change.position) ?: change.position)
-                    }
-                },
-                onDragEnd = {
-                    val owned = owner.onDragEnd()
-                    try {
-                        if (owned) currentOnDragEnd()
-                    } finally {
-                        releasePin()
-                    }
-                },
-                onDragCancel = {
-                    val owned = owner.onDragCancel()
-                    try {
-                        if (owned) currentOnDragCancel()
-                    } finally {
-                        releasePin()
-                    }
-                },
-            )
-        }
+    val dragModifier = rememberTileDragModifier(
+        dragKey = dragKey,
+        gestureCoordinates = coordinates,
+        enabled = enabled,
+        onDragStart = onDragStart,
+        onDrag = onDrag,
+        onDragEnd = onDragEnd,
+        onDragCancel = onDragCancel,
+    )
     val clickModifier = Modifier.clickable(
         interactionSource = interactions,
         // The shrink answers a press; the icon draws the keyboard's focus ring.
@@ -710,6 +770,63 @@ private fun tileInteraction(
     )
     // The drag is innermost, so it takes the release of a held tile before the click can: a long
     // press let go without moving would otherwise also open the app.
-    return clickModifier.then(dragModifier)
+    return clickModifier
+        .onGloballyPositioned { layout ->
+            coordinates.value = layout
+            currentOnBounds(layout.boundsInWindow())
+        }
+        .then(dragModifier)
+}
+
+/**
+ * One member of a large folder's tile: its own tap target and accessibility node. A tap launches
+ * the member from the slot's window bounds; a long press still drags the folder itself.
+ */
+@Composable
+private fun folderMemberSlotInteraction(
+    app: InstalledApp,
+    dragKey: Any,
+    cellCoordinates: ItemCoordinates,
+    onLaunchMemberFrom: (InstalledApp, Rect?) -> Unit,
+    onDragStart: (Offset) -> Boolean,
+    onDrag: (Offset) -> Unit,
+    onDragEnd: () -> Unit,
+    onDragCancel: () -> Unit,
+): Modifier {
+    val slotCoordinates = remember { ItemCoordinates() }
+    val currentOnLaunch by rememberUpdatedState(onLaunchMemberFrom)
+    val currentApp by rememberUpdatedState(app)
+    val launch: () -> Unit = {
+        val rect = slotCoordinates.value?.takeIf { it.isAttached }?.itemPlace()?.bounds
+            ?: cellCoordinates.value?.takeIf { it.isAttached }?.itemPlace()?.bounds
+        currentOnLaunch(currentApp, rect)
+    }
+    val dragModifier = rememberTileDragModifier(
+        dragKey = dragKey,
+        gestureCoordinates = slotCoordinates,
+        enabled = true,
+        onDragStart = onDragStart,
+        onDrag = onDrag,
+        onDragEnd = onDragEnd,
+        onDragCancel = onDragCancel,
+    )
+    val label = app.label
+    return Modifier
+        .onGloballyPositioned { layout -> slotCoordinates.value = layout }
+        .clickable(
+            interactionSource = null,
+            indication = null,
+            role = Role.Button,
+            onClick = launch,
+        )
+        .then(dragModifier)
+        .clearAndSetSemantics {
+            contentDescription = label
+            role = Role.Button
+            onClick {
+                launch()
+                true
+            }
+        }
 }
 

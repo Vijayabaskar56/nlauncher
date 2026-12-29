@@ -470,6 +470,30 @@ private val LargeFolderTiles = listOf(
     folderTile("tools", "Tools", page = 0, x = 3, y = 3, labels = listOf("Phone", "Docs", "Sheets", "Keep")),
 )
 
+/** The shipped Home with a large 2x2 "Google" folder holding [count] apps. */
+@Composable
+fun ProductionLargeFolderAppsFixture(count: Int) {
+    var openFolderId by remember { mutableStateOf<String?>(null) }
+    ProductionHome(
+        openFolderId = openFolderId,
+        onOpenFolder = { openFolderId = it },
+        layout = ProductionLayout.copy(showLabels = true),
+        onHomeChanged = {},
+        arrange = { home ->
+            home.copy(
+                tiles = home.tiles.orEmpty().filter { tile -> tile.page == HomeTile.DOCK_PAGE } + listOf(
+                    folderTile("google", "Google", page = 0, x = 0, y = 2, labels = AllLabels.take(count))
+                        .copy(spanX = HomeTile.LARGE_FOLDER_SPAN, spanY = HomeTile.LARGE_FOLDER_SPAN),
+                    appTile("Chrome", page = 0, x = 2, y = 2),
+                    appTile("Files", page = 0, x = 3, y = 2),
+                    appTile("Messages", page = 0, x = 2, y = 3),
+                    folderTile("tools", "Tools", page = 0, x = 3, y = 3, labels = listOf("Phone", "Docs", "Sheets", "Keep")),
+                ),
+            )
+        },
+    )
+}
+
 /** The shipped Home with one widget placed on page 0, for its long-press menu. */
 @Composable
 fun ProductionHomeWidgetFixture() {
@@ -524,6 +548,22 @@ fun openWorkFolder(rule: ComposeContentTestRule) {
 fun openWorkFolderPartWay(rule: ComposeContentTestRule, ms: Long) {
     rule.mainClock.autoAdvance = false
     rule.onNodeWithContentDescription("Work").performTouchInput { click() }
+    rule.mainClock.advanceTimeBy(ms)
+}
+
+/** Taps a large folder's plate outside its icon slots, opening the folder. */
+fun openLargeFolder(rule: ComposeContentTestRule, label: String) {
+    rule.onNodeWithContentDescription(label).performTouchInput { click(Offset(4f, 4f)) }
+    rule.waitForIdle()
+}
+
+/** Taps a large Work folder's plate outside its icon slots, opening the folder. */
+fun openLargeWorkFolder(rule: ComposeContentTestRule) = openLargeFolder(rule, "Work")
+
+/** Opens a large Work folder and stops its card [ms] into its way out of the tile. */
+fun openLargeWorkFolderPartWay(rule: ComposeContentTestRule, ms: Long) {
+    rule.mainClock.autoAdvance = false
+    rule.onNodeWithContentDescription("Work").performTouchInput { click(Offset(4f, 4f)) }
     rule.mainClock.advanceTimeBy(ms)
 }
 
