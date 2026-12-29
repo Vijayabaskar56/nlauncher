@@ -71,6 +71,16 @@ class V2ScreenshotTest {
         V2Screenshot.capture(rule = composeRule, screen = "home-prod") { ProductionHomeFixture() }
     }
 
+    /** Mid-drag: the page card shrunk, a neighbour peeking, and the other items reflowed around the held widget. */
+    @Test
+    fun productionHomeDragReflow() {
+        V2Screenshot.capture(
+            rule = composeRule,
+            screen = "home-drag-reflow-prod",
+            interact = { holdWidgetDrag(this, "Widget", "Chrome") },
+        ) { ProductionHomeDragFixture() }
+    }
+
     @Test
     fun productionHomeClockMoved() {
         V2Screenshot.capture(rule = composeRule, screen = "home-clock-moved") { ProductionHomeClockAtFixture(x = 0, y = 4, spanX = 4, spanY = 1) }

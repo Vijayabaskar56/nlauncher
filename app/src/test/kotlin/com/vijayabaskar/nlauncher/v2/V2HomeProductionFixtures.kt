@@ -17,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.Modifier
@@ -24,14 +25,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.down
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.moveBy
+import androidx.compose.ui.test.moveTo
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import com.vijayabaskar.nlauncher.ui.home.EditCardScale
 import com.vijayabaskar.nlauncher.apps.AppShortcut
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
@@ -474,6 +479,53 @@ private val LargeFolderTiles = listOf(
 @Composable
 fun ProductionHomeWidgetFixture() {
     ProductionHome(widgets = listOf(ProductionWidget))
+}
+
+/** The shipped Home with a widget, page-0 apps and a page 1 to peek from, for a drag in flight. */
+@Composable
+fun ProductionHomeDragFixture() {
+    ProductionHome(
+        widgets = listOf(ProductionWidget),
+        extraTiles = listOf(
+            appTile("Camera", page = 1, x = 0, y = 0),
+            appTile("Phone", page = 1, x = 0, y = 1),
+        ),
+    )
+}
+
+/**
+ * Long-presses [fromLabel] and drags it onto [toLabel], leaving the finger down with the drag
+ * and its reflow settled, for a screenshot of the held state.
+ */
+fun holdWidgetDrag(rule: ComposeContentTestRule, fromLabel: String, toLabel: String) {
+    val from = rule.onNodeWithContentDescription(fromLabel).fetchSemanticsNode().boundsInRoot
+    val press = from.topLeft + Offset(from.width * 0.15f, from.height * 0.15f)
+    val start = press + Offset(30f, 30f)
+    val grab = start - from.center
+    rule.mainClock.autoAdvance = false
+    rule.onRoot().performTouchInput { down(press) }
+    repeat(50) {
+        Snapshot.sendApplyNotifications()
+        rule.mainClock.advanceTimeBy(16)
+    }
+    rule.onRoot().performTouchInput { moveTo(start) }
+    repeat(30) {
+        Snapshot.sendApplyNotifications()
+        rule.mainClock.advanceTimeBy(16)
+    }
+    val target = rule.onNodeWithContentDescription(toLabel).fetchSemanticsNode().boundsInRoot
+    // Slightly past the cell's middle picks the 2x2 spot with the tile as its top-left.
+    rule.onRoot().performTouchInput { moveTo(target.center + grab * EditCardScale + Offset(16f, 16f)) }
+    Snapshot.sendApplyNotifications()
+    rule.mainClock.advanceTimeBy(16)
+    // Let the reflow preview settle while the finger stays down.
+    rule.mainClock.autoAdvance = true
+    rule.waitForIdle()
+    repeat(40) {
+        Snapshot.sendApplyNotifications()
+        rule.mainClock.advanceTimeBy(16)
+    }
+    rule.waitForIdle()
 }
 
 private val ProductionWidget = PlacedWidget(

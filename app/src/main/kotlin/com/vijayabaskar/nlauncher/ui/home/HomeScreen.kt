@@ -48,6 +48,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntOffset
@@ -79,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.homegrid.HomeGrid
+import com.vijayabaskar.nlauncher.homegrid.HomeReflow
 import com.vijayabaskar.nlauncher.homegrid.normalized
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
 import com.vijayabaskar.nlauncher.homegrid.holds
@@ -133,6 +136,21 @@ private const val FolderDragOutPollMs = 16L
 private const val EdgeDwellPollMs = 50L
 private const val MaxPopupShortcuts = 4
 private const val NoPage = -1
+
+/** How far a neighbour page slides in behind the current page's edge while an item is dragged. */
+private fun neighbourPeekShift(
+    scale: Float,
+    peek: Float,
+    pageWidth: Float,
+    cardOutset: Float,
+    contentInset: Float,
+    gap: Float,
+): Float {
+    if (peek <= 0f || pageWidth <= 0f) return 0f
+    val inset = (1f - scale) / 2f * pageWidth
+    val full = 2f * inset - cardOutset + contentInset * scale - gap
+    return (peek * full).coerceAtLeast(0f)
+}
 
 private data class PageScrollRequest(val page: Int, val sequence: Int)
 
@@ -277,6 +295,9 @@ fun HomeScreen(
     // by how open they are, and the page column blurs by the strongest of them.
     val homeBackdrop = rememberV2BackdropState()
     val editMotion = rememberEditMotionState()
+    val dragCardMotion = remember { EditMotionState() }
+    val reflow = remember { HomeReflowState() }
+    val cardFraction: () -> Float = { maxOf(editMotion.fraction, dragCardMotion.fraction) }
     val tileBounds = remember { HashMap<HomeItemKey, Rect>() }
     // Where each icon was when it was last tapped: what its app grows out of.
     val openedFrom = remember { HashMap<HomeItemKey, Rect>() }
@@ -305,6 +326,10 @@ fun HomeScreen(
         if (editing) editBarShown = true
         editMotion.animateTo(editing, animationsDisabled)
         if (!editing) editBarShown = false
+    }
+    val dragCardHeld = dragState.isDragging && dragState.folderDragId == null
+    LaunchedEffect(dragCardHeld, animationsDisabled) {
+        dragCardMotion.animateTo(dragCardHeld, animationsDisabled)
     }
     var overflowOpen by remember { mutableStateOf(false) }
     var overflowAnchor by remember { mutableStateOf<Rect?>(null) }
@@ -444,6 +469,7 @@ fun HomeScreen(
         val hadPendingPage = pending != null && pending == pageCount && !pendingPageCommitted
         val held = dragState.replica.takeIf { dragState.isDragging }
         dragState.cancel()
+        dragState.setPageRestScale(editCardScale(if (editing) 1f else 0f))
         if (hadPendingPage) {
             pendingPageIndex = null
             pendingPageCommitted = false
@@ -588,7 +614,8 @@ fun HomeScreen(
         } else {
             null
         }
-        dragState.setPageScale(editCardScale(editMotion.fraction))
+        dragState.setPageLayoutScale(editCardScale(cardFraction()))
+        dragState.setPageRestScale(editCardScale(if (replica.fromFolderId == null || editing) 1f else 0f))
         val started = dragState.start(
             replica = replica,
             windowPosition = windowPosition,
@@ -805,6 +832,53 @@ fun HomeScreen(
 
     fun isDrawn(tile: HomeTile): Boolean = homeTileView(tile, apps, hiddenApps, homeShortcuts.byId) != null
 
+    val basePlacements = remember(home) { homePlacements(home) }
+    val keepDropPreview = remember { booleanArrayOf(false) }
+    LaunchedEffect(home, animationsDisabled) {
+        reflow.setBase(basePlacements, scope, animationsDisabled)
+    }
+    LaunchedEffect(dragState, home, animationsDisabled) {
+        snapshotFlow {
+            if (!dragState.isDragging) {
+                null
+            } else {
+                dragState.replica?.let { replica -> dragState.hover to dragState.outcome }
+            }
+        }.collect { state ->
+            val held = dragState.replica
+            if (state == null || held == null) {
+                if (keepDropPreview[0]) {
+                    keepDropPreview[0] = false
+                } else {
+                    reflow.clear(basePlacements, scope, animationsDisabled)
+                }
+                return@collect
+            }
+            val (target, outcome) = state
+            val placements = if (outcome is DropOutcome.Accepted && target is DropTarget.Cell) {
+                dropPreviewPlacements(home, held.key, held.fromFolderId, target, newFolderId = "preview", drawn = ::isDrawn)
+                    ?.filterKeys { key -> key != held.key }
+                    ?: emptyMap()
+            } else {
+                emptyMap()
+            }
+            reflow.show(placements, basePlacements, scope, animationsDisabled)
+        }
+    }
+    LaunchedEffect(dragState, animationsDisabled) {
+        // Follow the page card while a drag and its settle are in flight: the replica matches the
+        // page it rides on as the card returns to full size.
+        snapshotFlow {
+            if (dragState.isDragging || dragState.replica != null) editCardScale(cardFraction()) else null
+        }
+            .filterNotNull()
+            .distinctUntilChanged()
+            .collect { scale ->
+                dragState.setPageLayoutScale(scale)
+                if (dragState.isDragging) dragState.refreshTarget()
+            }
+    }
+
     /** What dropping [held] on [target] would do to the Home that shows now. */
     fun judgeDrop(held: DragReplica, target: DropTarget): DropOutcome {
         // The page under an open card is not a drop surface: the card must have closed after the
@@ -878,8 +952,8 @@ fun HomeScreen(
     }
 
     fun handleDragMove(windowPosition: Offset) {
-        // Edit mode may still be zooming the page when the drag starts.
-        dragState.setPageScale(editCardScale(editMotion.fraction))
+        // Edit mode or the drag's page card may still be moving when the drag starts.
+        dragState.setPageLayoutScale(editCardScale(cardFraction()))
         val flip = dragState.move(
             windowPosition = windowPosition,
             pageCount = pageCount,
@@ -889,28 +963,8 @@ fun HomeScreen(
         if (flip != null) startPageFlip(flip)
     }
 
-    fun targetCenter(target: DropTarget, spanX: Int, spanY: Int): Offset? {
-        val layout = dragState.dropLayout
-        return when (target) {
-            is DropTarget.Cell -> {
-                if (layout.cellWidth <= 0f || layout.cellHeight <= 0f) return null
-                val width = spanX * layout.cellWidth + (spanX - 1) * layout.gap
-                val height = spanY * layout.cellHeight + (spanY - 1) * layout.gap
-                Offset(
-                    layout.pageLeft + target.x * (layout.cellWidth + layout.gap) + width / 2f,
-                    layout.pageTop + target.y * (layout.cellHeight + layout.gap) + height / 2f,
-                )
-            }
-            is DropTarget.Dock -> {
-                if (layout.dockSlotWidth <= 0f) return null
-                Offset(
-                    layout.dockLeft + target.slot * layout.dockCellPitch + layout.dockSlotWidth / 2f,
-                    layout.dockTop + layout.dockHeight / 2f,
-                )
-            }
-            else -> null
-        }
-    }
+    fun targetCenter(target: DropTarget, spanX: Int, spanY: Int): Offset? =
+        dragState.targetCenter(target, spanX, spanY, editCardScale(if (editing) 1f else 0f))
 
     val finishDrag: () -> Unit = {
         val pending = pendingPageIndex
@@ -933,8 +987,11 @@ fun HomeScreen(
             val before = latestHome
             val landed: suspend () -> Unit = { snapshotFlow { latestHome }.first { now -> now != before } }
             dragState.finishDrop { dropped, target ->
+                // The page card starts back to its resting zoom as the copy lands.
+                dragState.setPageRestScale(editCardScale(if (editing) 1f else 0f))
                 val landedOnPending = hadPendingPage && target is DropTarget.Cell && target.page == pending
                 val outcome = judgeDrop(dropped, target)
+                if (outcome is DropOutcome.Accepted && target is DropTarget.Cell) keepDropPreview[0] = true
                 if (outcome is DropOutcome.Accepted) commitDrop(dropped, target, outcome.joins)
                 if (target is DropTarget.Bar) performDropBarAction(dropped, target.action)
                 if (landedOnPending && outcome is DropOutcome.Accepted) {
@@ -1139,6 +1196,10 @@ fun HomeScreen(
                     reservedRow = HomeGrid.reservedRow(home),
                 )
             }
+            val pageWidthPx = with(density) { widthDp.dp.toPx() }
+            val cardOutsetPx = with(density) { EditCardOutset.toPx() }
+            val peekContentInsetPx = with(density) { HomeMetrics.padH.toPx() + 28.dp.toPx() }
+            val peekGapPx = with(density) { 2.dp.toPx() }
 
                 Column(
                     modifier = Modifier
@@ -1151,7 +1212,7 @@ fun HomeScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .onGloballyPositioned { coordinates ->
-                                // Unscaled bounds: the drag maps them through the edit zoom itself.
+                                // Unscaled bounds: the drag maps them through the page card zoom itself.
                                 val position = coordinates.positionInWindow()
                                 dragState.updatePageFrame(
                                     left = position.x,
@@ -1160,14 +1221,20 @@ fun HomeScreen(
                                     height = coordinates.size.height.toFloat(),
                                     padH = with(density) { HomeMetrics.padH.toPx() },
                                 )
-                            }
+                            },
+                    ) {
+                    // The page card behind the current page: its outline, fill and zoom. The pages
+                    // themselves scale in their own layers so a neighbour can peek past the card's edge.
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
                             .graphicsLayer {
-                                val scale = editCardScale(editMotion.fraction)
+                                val scale = editCardScale(cardFraction())
                                 scaleX = scale
                                 scaleY = scale
                             }
-                            .editPageCard(LauncherTheme.homeInk.ink) { editMotion.fraction },
-                    ) {
+                            .editPageCard(LauncherTheme.homeInk.ink) { cardFraction() },
+                    )
                     HorizontalPager(
                         state = pagerState,
                         modifier = Modifier
@@ -1221,21 +1288,83 @@ fun HomeScreen(
                                     if (editing) selectItem(HomeItemKey.Widget(appWidgetId)) else openWidgetMenu(appWidgetId)
                                 },
                                 onResize = { key, spanX, spanY ->
-                                    fun resize(settings: HomeSettings): HomeSettings = when (key) {
-                                        is HomeItemKey.Widget -> HomeGrid.resizingWidget(settings, key.appWidgetId, spanX, spanY)
-                                        is HomeItemKey.Folder -> HomeGrid.resizingFolder(settings, key.folderId, spanX)
-                                        is HomeItemKey.App -> settings
-                                    }
+                                    val before = latestHome
+                                    val after = HomeReflow.resize(before, key, spanX, spanY)
                                     // The grid hands Home back unchanged when the size does not fit.
-                                    val fits = resize(latestHome).spanOf(key) != latestHome.spanOf(key)
-                                    if (fits) onHomeChange(::resize)
+                                    val fits = after != null && after.spanOf(key) != before.spanOf(key)
+                                    if (fits) {
+                                        val placements = resizePreviewPlacements(before, key, spanX, spanY)
+                                            ?.filterKeys { itemKey -> itemKey != key }
+                                            ?: emptyMap()
+                                        reflow.show(placements, homePlacements(before), scope, animationsDisabled)
+                                        onHomeChange { current -> HomeReflow.resize(current, key, spanX, spanY) ?: current }
+                                    }
                                     fits
+                                },
+                                onResizePreview = { key, spanX, spanY ->
+                                    val before = latestHome
+                                    val placements = resizePreviewPlacements(before, key, spanX, spanY)
+                                        ?.filterKeys { itemKey -> itemKey != key }
+                                        ?: emptyMap()
+                                    reflow.show(placements, homePlacements(before), scope, animationsDisabled)
                                 },
                                 resizing = resizing,
                                 onResizeDone = { resizing = false },
                                 onResizeHidden = { resizeKey = null },
                                 modifier = Modifier
                                     .fillMaxSize()
+                                    .graphicsLayer {
+                                        val scale = editCardScale(cardFraction())
+                                        scaleX = scale
+                                        scaleY = scale
+                                        val peek = dragCardMotion.fraction
+                                        if (peek > 0f) {
+                                            val shift = neighbourPeekShift(
+                                                scale = scale,
+                                                peek = peek,
+                                                pageWidth = pageWidthPx,
+                                                cardOutset = cardOutsetPx,
+                                                contentInset = peekContentInsetPx,
+                                                gap = peekGapPx,
+                                            )
+                                            val position = page - (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+                                            translationX = -position * shift
+                                        }
+                                    }
+                                    .drawWithContent {
+                                        val peek = dragCardMotion.fraction
+                                        val scale = editCardScale(cardFraction())
+                                        val position = page - (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+                                        if (peek > 0f && position != 0f) {
+                                            val width = size.width
+                                            val shift = neighbourPeekShift(
+                                                scale = scale,
+                                                peek = peek,
+                                                pageWidth = width,
+                                                cardOutset = cardOutsetPx,
+                                                contentInset = peekContentInsetPx,
+                                                gap = peekGapPx,
+                                            )
+                                            val translation = -position * shift
+                                            val inset = (1f - scale) / 2f * width
+                                            val parentX = position * width
+                                            fun localForScreen(screenX: Float): Float =
+                                                width / 2f + (screenX - parentX - width / 2f - translation) / scale
+                                            if (position > 0f) {
+                                                val left = localForScreen(width - inset + cardOutsetPx).coerceIn(0f, width)
+                                                clipRect(left = left, top = 0f, right = width, bottom = size.height) {
+                                                    this@drawWithContent.drawContent()
+                                                }
+                                            } else {
+                                                val right = localForScreen(inset - cardOutsetPx).coerceIn(0f, width)
+                                                clipRect(left = 0f, top = 0f, right = right, bottom = size.height) {
+                                                    this@drawWithContent.drawContent()
+                                                }
+                                            }
+                                        } else {
+                                            drawContent()
+                                        }
+                                    }
                                     .endsNoteWriting()
                                     .homePageGestures(
                                         gestures = when {
@@ -1261,6 +1390,7 @@ fun HomeScreen(
                                 onSelectTile = ::selectItem,
                                 onRemoveTile = { key -> removeKey(key) },
                                 dragState = dragState,
+                                reflow = reflow,
                                 onTileBounds = { key, rect -> tileBounds[key] = rect },
                                 onOpenFrom = rememberOpenedFrom,
                                 itemMotions = itemMotions,

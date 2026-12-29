@@ -42,7 +42,7 @@ import kotlin.math.roundToInt
 internal const val EditCardScale = 0.88f
 
 private val EditCardRadius = 28.dp
-private val EditCardOutset = 8.dp
+internal val EditCardOutset = 8.dp
 private const val EditCardStrokeAlpha = 0.3f
 private const val EditCardFillAlpha = 0.05f
 private val DockPadding = 6.dp

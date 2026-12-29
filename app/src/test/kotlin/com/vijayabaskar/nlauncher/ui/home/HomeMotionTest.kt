@@ -680,25 +680,24 @@ class HomeMotionTest {
         }
         step(100)
         val chromeBounds = rule.onNodeWithContentDescription("Chrome").fetchSemanticsNode().boundsInRoot
-        val chrome = rule.onNodeWithContentDescription("Chrome")
-        chrome.performTouchInput { down(center) }
+        val root = rule.onRoot()
+        root.performTouchInput { down(chromeBounds.center) }
         step(800)
         assertTrue("long press lifts with haptic", haptics.contains(HapticFeedbackType.LongPress))
 
-        chrome.performTouchInput { moveBy(Offset(40f, 120f)) }
+        root.performTouchInput { moveBy(Offset(40f, 120f)) }
         frame()
         rule.onNodeWithTag("home_drag_replica", useUnmergedTree = true).assertExists()
-        // The bar slides in on this first move.
-        step(250)
+        // The bar slides in on this first move, and the page card settles back.
+        step(600)
 
         val binCenter = rule.onNodeWithTag("home_drag_remove_target", useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot.center
-        val local = binCenter - chromeBounds.topLeft
-        chrome.performTouchInput { moveTo(local) }
+        root.performTouchInput { moveTo(binCenter) }
         frame()
         assertTrue("hovering the remove target gives a threshold haptic", haptics.contains(HapticFeedbackType.GestureThresholdActivate))
 
-        chrome.performTouchInput { up() }
+        root.performTouchInput { up() }
         frame()
         assertTrue("dropping on the bin removes the tile", homeState.tiles.orEmpty().none { it.appId == app("Chrome").id })
         step(400)
