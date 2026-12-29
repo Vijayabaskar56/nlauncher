@@ -313,6 +313,10 @@ fun HomeScreen(
     val tileBounds = remember { HashMap<HomeItemKey, Rect>() }
     // Where each icon was when it was last tapped: what its app grows out of.
     val openedFrom = remember { HashMap<HomeItemKey, Rect>() }
+    LaunchedEffect(home) {
+        tileBounds.keys.retainAll { key -> home.shows(key) }
+        openedFrom.keys.retainAll { key -> home.shows(key) }
+    }
     val rememberOpenedFrom: (HomeItemKey, Rect) -> Unit = remember { { key, icon -> openedFrom[key] = icon } }
     val currentOnLaunch by rememberUpdatedState(onLaunch)
     val launchApp: (InstalledApp) -> Unit = remember {
