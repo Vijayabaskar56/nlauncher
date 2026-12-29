@@ -1,6 +1,8 @@
 package com.vijayabaskar.nlauncher.ui.home
 
+import com.vijayabaskar.nlauncher.apps.parseShortcutTileId
 import com.vijayabaskar.nlauncher.homegrid.CellRect
+import com.vijayabaskar.nlauncher.homegrid.HomeReflow
 import com.vijayabaskar.nlauncher.homegrid.HomeGrid
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
 import com.vijayabaskar.nlauncher.homegrid.overlaps
@@ -201,10 +203,19 @@ internal fun dropOutcome(
 ): DropOutcome {
     val under = (target as? DropTarget.Cell)?.let { cell -> home.tileAt(cell, except = key) }?.takeIf(drawn)?.let(::tileKey)
     val ownPlace = if (fromFolderId != null) under == HomeItemKey.Folder(fromFolderId) else isDropOnSource(home, key, target)
+    if (ownPlace) return DropOutcome.PutBack
+    // Only an app that can make or join a folder announces a join; every other item over a
+    // covered cell reflows it out of the way.
+    val joins = when {
+        under == null -> null
+        key !is HomeItemKey.App -> null
+        parseShortcutTileId(key.appId) != null -> null
+        under is HomeItemKey.App && parseShortcutTileId(under.appId) != null -> null
+        else -> under
+    }
     return when {
-        ownPlace -> DropOutcome.PutBack
         homeAfterDrop(home, key, fromFolderId, target, drawn = drawn) == home -> DropOutcome.Refused
-        else -> DropOutcome.Accepted(joins = under)
+        else -> DropOutcome.Accepted(joins = joins)
     }
 }
 
@@ -228,15 +239,36 @@ internal fun homeAfterDrop(
         return if (moved == cleared) home else HomeGrid.guardedDrop(home, aside.fold(moved, HomeGrid::restoringTile))
     }
     val under = (target as? DropTarget.Cell)?.let { cell -> home.tileAt(cell, except = key) }?.let(::tileKey)
+    val joined = if (target is DropTarget.Cell && under != null && key !is HomeItemKey.Widget) {
+        HomeGrid.droppingOnTile(home, key, under, newFolderId)
+    } else {
+        home
+    }
     val after = when {
-        fromFolderId != null -> (key as? HomeItemKey.App)?.let { member ->
-            dropFromFolder(home, fromFolderId, member.appId, target, under, newFolderId)
-        } ?: home
+        fromFolderId != null -> {
+            val member = key as? HomeItemKey.App
+            when {
+                member == null -> home
+                target is DropTarget.Cell && under != null ->
+                    dropFromFolder(home, fromFolderId, member.appId, target, under, newFolderId)
+                target is DropTarget.Cell -> HomeReflow.drop(
+                    home = home,
+                    key = key,
+                    fromFolderId = fromFolderId,
+                    page = target.page,
+                    target = CellRect(target.x, target.y, 1, 1),
+                ) ?: home
+                target is DropTarget.Dock -> dropFromFolder(home, fromFolderId, member.appId, target, under, newFolderId)
+                else -> home
+            }
+        }
         isDropOnSource(home, key, target) -> home
+        joined != home -> joined
         target is DropTarget.Dock -> HomeGrid.moving(home, key, HomeTile.DOCK_PAGE, target.slot, 0)
-        target is DropTarget.Cell && under != null && key !is HomeItemKey.Widget ->
-            HomeGrid.droppingOnTile(home, key, under, newFolderId)
-        target is DropTarget.Cell -> HomeGrid.moving(home, key, target.page, target.x, target.y)
+        target is DropTarget.Cell -> {
+            val (spanX, spanY) = home.spanOf(key)
+            HomeReflow.drop(home, key, null, target.page, CellRect(target.x, target.y, spanX, spanY)) ?: home
+        }
         else -> home
     }
     return HomeGrid.guardedDrop(home, after)
