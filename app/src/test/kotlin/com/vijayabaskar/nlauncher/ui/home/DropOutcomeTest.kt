@@ -80,16 +80,30 @@ class DropOutcomeTest {
     }
 
     @Test
-    fun `what cannot make a folder is refused, never swapped`() {
-        assertEquals("a folder on an app", DropOutcome.Refused, outcome(HomeItemKey.Folder("f"), cell(0, 1)))
-        assertEquals("a shortcut on an app", DropOutcome.Refused, outcome(app(shortcut), cell(0, 1)))
-        assertEquals("an app on a shortcut", DropOutcome.Refused, outcome(app("a"), cell(3, 1)))
-        assertEquals("an app on a widget", DropOutcome.Refused, outcome(app("a"), cell(1, 4)))
-        assertEquals("a widget on an app", DropOutcome.Refused, outcome(HomeItemKey.Widget(7), cell(0, 1)))
+    fun `what cannot make a folder reflows the items it covers`() {
+        assertEquals("a folder on an app", DropOutcome.Accepted(), outcome(HomeItemKey.Folder("f"), cell(0, 1)))
+        assertEquals("a shortcut on an app", DropOutcome.Accepted(), outcome(app(shortcut), cell(0, 1)))
+        assertEquals("an app on a shortcut", DropOutcome.Accepted(), outcome(app("a"), cell(3, 1)))
+        assertEquals("an app on a widget", DropOutcome.Accepted(), outcome(app("a"), cell(1, 4)))
+        assertEquals("a widget on an app", DropOutcome.Accepted(), outcome(HomeItemKey.Widget(7), cell(0, 1)))
+        for ((key, target) in listOf(
+            HomeItemKey.Folder("f") to cell(0, 1),
+            app(shortcut) to cell(0, 1),
+            app("a") to cell(1, 4),
+            HomeItemKey.Widget(7) to cell(0, 1),
+        )) {
+            val after = homeAfterDrop(home, key, null, target, newFolderId = "new")
+            assertTrue("$key on $target keeps every item", HomeGrid.keepsEveryItem(home, after))
+        }
+    }
+
+    @Test
+    fun `what nothing can take is still refused`() {
         assertEquals("a widget on the dock", DropOutcome.Refused, outcome(HomeItemKey.Widget(7), DropTarget.Dock(2)))
         assertEquals("a taken dock slot", DropOutcome.Refused, outcome(app("a"), DropTarget.Dock(0)))
-        assertEquals("the clock's row", DropOutcome.Refused, outcome(app("a"), cell(0, 0)))
         assertEquals("nowhere", DropOutcome.Refused, outcome(app("a"), DropTarget.None))
+        val withClock = homeAfterDrop(home, app("a"), null, cell(0, 0), newFolderId = "new")
+        assertTrue("an app on the clock pushes it out of the way like any item", HomeGrid.keepsEveryItem(home, withClock))
     }
 
     @Test
@@ -113,7 +127,13 @@ class DropOutcomeTest {
         assertEquals(0, docked.at("a").x)
         assertEquals("it stays on the dock while there is room", HomeTile.DOCK_PAGE to 1, docked.at("d1").page to docked.at("d1").x)
 
-        assertEquals("a drawn app still refuses a widget", DropOutcome.Refused, dropOutcome(home, HomeItemKey.Widget(7), null, cell(0, 1), noB))
+        val withWidget = after(HomeItemKey.Widget(7), cell(0, 1))
+        assertEquals(
+            "a widget moves hidden and drawn apps out of the way too",
+            0 to 1,
+            withWidget.widgets.first { it.appWidgetId == 7 }.let { it.x to it.y },
+        )
+        assertTrue(HomeGrid.keepsEveryItem(home, withWidget))
     }
 
     @Test
@@ -131,8 +151,11 @@ class DropOutcomeTest {
         assertEquals(listOf("b", "a"), made.folder?.appIds)
         val fromFolder = homeAfterDrop(home, app("m1"), "f", cell(1, 1), newFolderId = "new")
         assertEquals("a member's new folder is named by the caller too", 1, fromFolder.tiles.orEmpty().count { it.folder?.id == "new" })
-        assertEquals(home, homeAfterDrop(home, app("a"), null, cell(3, 1), newFolderId = "new"))
-        assertEquals(home, homeAfterDrop(home, app("a"), null, cell(0, 1), newFolderId = "new"))
+        val onShortcut = homeAfterDrop(home, app("a"), null, cell(3, 1), newFolderId = "new")
+        assertTrue(HomeGrid.keepsEveryItem(home, onShortcut))
+        assertEquals("onto a shortcut makes no folder", null, onShortcut.tiles.orEmpty().first { it.appId == "a" }.folder)
+        assertEquals("its own place is unchanged", home, homeAfterDrop(home, app("a"), null, cell(0, 1), newFolderId = "new"))
+        assertEquals("a taken dock slot is refused", home, homeAfterDrop(home, app("a"), null, DropTarget.Dock(0), newFolderId = "new"))
         assertEquals(home, homeAfterDrop(home, app("a"), null, DropTarget.Bar(DragBarAction.Remove), newFolderId = "new"))
     }
 

@@ -130,12 +130,15 @@ class HomeGridFolderSizeTest {
     }
 
     @Test
-    fun `a large folder dropped a cell along moves, and is refused over anything else`() {
+    fun `a large folder dropped a cell along moves, reflows what it covers, and stays on the grid`() {
         val before = home(folder(0, 0, span = 2), app("a", 3, 0))
         assertEquals(DropOutcome.Accepted(), dropOutcome(before, key, null, DropTarget.Cell(0, 1, 1)))
         assertEquals(CellRect(1, 1, 2, 2), homeAfterDrop(before, key, null, DropTarget.Cell(0, 1, 1)).folderRect())
         assertEquals(DropOutcome.PutBack, dropOutcome(before, key, null, DropTarget.Cell(0, 0, 0)))
-        assertEquals(DropOutcome.Refused, dropOutcome(before, key, null, DropTarget.Cell(0, 2, 0)))
+        val reflowed = homeAfterDrop(before, key, null, DropTarget.Cell(0, 2, 0))
+        assertTrue("an app it lands on makes room", HomeGrid.keepsEveryItem(before, reflowed))
+        assertEquals(CellRect(2, 0, 2, 2), reflowed.folderRect())
+        assertEquals("off the grid", DropOutcome.Refused, dropOutcome(before, key, null, DropTarget.Cell(0, 3, 0)))
         assertEquals("a tile that is not drawn makes way", DropOutcome.Accepted(), dropOutcome(before, key, null, DropTarget.Cell(0, 2, 0)) { tile -> tile.appId != "a" })
     }
 

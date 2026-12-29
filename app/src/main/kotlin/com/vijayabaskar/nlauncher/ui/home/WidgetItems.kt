@@ -536,6 +536,7 @@ internal fun ItemResizeOverlay(
     metrics: HomeCellMetrics,
     onResize: (spanX: Int, spanY: Int) -> Boolean,
     onDone: () -> Unit,
+    onPreview: (spanX: Int, spanY: Int) -> Unit = { _, _ -> },
     visible: Boolean,
     onHidden: () -> Unit,
     modifier: Modifier = Modifier,
@@ -579,6 +580,7 @@ internal fun ItemResizeOverlay(
     val backToItem = {
         previewSpanX = rect.spanX
         previewSpanY = rect.spanY
+        onPreview(rect.spanX, rect.spanY)
     }
     val letGo = {
         val changed = previewSpanX != rect.spanX || previewSpanY != rect.spanY
@@ -609,6 +611,7 @@ internal fun ItemResizeOverlay(
         if (spanX == previewSpanX && spanY == previewSpanY) return
         previewSpanX = spanX
         previewSpanY = spanY
+        onPreview(spanX, spanY)
         haptics.performV2Haptic(V2HapticType.Tick)
     }
 

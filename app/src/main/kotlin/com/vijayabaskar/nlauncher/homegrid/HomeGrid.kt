@@ -1029,7 +1029,7 @@ private fun findAppPage(home: HomeSettings, appId: String): Int? {
     return null
 }
 
-private fun rectFitsPage(spec: GridSpec, page: Int, rect: CellRect): Boolean {
+internal fun rectFitsPage(spec: GridSpec, page: Int, rect: CellRect): Boolean {
     if (rect.spanX < 1 || rect.spanY < 1) return false
     if (page == HomeTile.DOCK_PAGE) {
         return rect.y == 0 && rect.spanY == 1 && rect.x >= 0 && rect.x + rect.spanX <= spec.columns
@@ -1038,7 +1038,7 @@ private fun rectFitsPage(spec: GridSpec, page: Int, rect: CellRect): Boolean {
     return rect.x >= 0 && rect.x + rect.spanX <= spec.columns && spec.takesRows(page, rect.y, rect.spanY)
 }
 
-private fun occupiedOn(home: HomeSettings, page: Int, exclude: HomeItemKey? = null): Set<CellRect> = buildSet {
+internal fun occupiedOn(home: HomeSettings, page: Int, exclude: HomeItemKey? = null): Set<CellRect> = buildSet {
     home.tiles.orEmpty().forEach { tile ->
         if (tile.page != page) return@forEach
         val key = tileKey(tile) ?: return@forEach

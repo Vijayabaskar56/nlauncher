@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.homegrid.CellRect
+import com.vijayabaskar.nlauncher.homegrid.GridPlacement
 import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
 import com.vijayabaskar.nlauncher.homegrid.HomeGrid
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
@@ -85,12 +86,14 @@ internal fun HomePage(
     resizing: Boolean = resizeKey != null,
     onResizeDone: () -> Unit = {},
     onResizeHidden: () -> Unit = {},
+    onResizePreview: (key: HomeItemKey, spanX: Int, spanY: Int) -> Unit = { _, _, _ -> },
     editing: Boolean = false,
     editFraction: () -> Float = { 0f },
     selectedKey: HomeItemKey? = null,
     onSelectTile: (HomeItemKey) -> Unit = {},
     onRemoveTile: (HomeItemKey) -> Unit = {},
     dragState: HomeDragState? = null,
+    reflow: HomeReflowState? = null,
     onTileBounds: (HomeItemKey, Rect) -> Unit = { _, _ -> },
     onOpenFrom: (HomeItemKey, Rect) -> Unit = { _, _ -> },
     itemMotions: HomeItemMotions? = null,
@@ -101,6 +104,8 @@ internal fun HomePage(
     val columns = home.layout.columns
     val rows = home.layout.rows
     val showLabels = home.layout.showLabels
+    val pitchX = (metrics.cellWidth + metrics.gap).dp
+    val pitchY = (metrics.cellHeight + metrics.gap).dp
     val animationsDisabled = rememberAnimationsDisabled()
     val pinnedShortcuts = LocalHomeShortcuts.current.byId
     val pageTiles = remember(home.tiles, page) {
@@ -167,7 +172,9 @@ internal fun HomePage(
                         },
                         dragState = dragState,
                         folderMotion = folderMotion,
-                        modifier = Modifier.itemMotion(itemMotions, view.key),
+                        modifier = Modifier
+                            .itemMotion(itemMotions, view.key)
+                            .reflow(reflow, view.key, GridPlacement(page, tile.rect), pitchX, pitchY),
                     )
                 },
             )
@@ -194,6 +201,13 @@ internal fun HomePage(
                             // The place it rests in: its menu must not sit off a widget that has risen.
                             .onGloballyPositioned { layout -> onTileBounds(widgetKey, layout.boundsInWindow()) }
                             .itemMotion(itemMotions, widgetKey)
+                            .reflow(
+                                reflow,
+                                widgetKey,
+                                GridPlacement(page, CellRect(widget.x, widget.y, widget.spanX, widget.spanY)),
+                                pitchX,
+                                pitchY,
+                            )
                             .widgetLanding(widgetLanding, widget.appWidgetId),
                     ) {
                         if (heldWidget && dragState?.isDragging == true) {
@@ -289,10 +303,11 @@ internal fun HomePage(
 
         val resizingWidget = pageWidgets.firstOrNull { widget -> HomeItemKey.Widget(widget.appWidgetId) == resizeKey }
         val resizingFolder = pageTiles.firstOrNull { tile -> tile.folder != null && tileKey(tile) == resizeKey }
-        if (resizeKey != null && (resizingWidget != null || resizingFolder != null)) {
+        val keyInFrame = resizeKey
+        if (keyInFrame != null && (resizingWidget != null || resizingFolder != null)) {
             add(
                 HomePageItem(
-                    key = "resize:$resizeKey",
+                    key = "resize:$keyInFrame",
                     rect = CellRect(x = 0, y = 0, spanX = columns, spanY = rows),
                 ) {
                     val item = resizingWidget?.let { widget -> resizableWidget(widget, metrics, columns, rows) }
@@ -301,7 +316,8 @@ internal fun HomePage(
                     ItemResizeOverlay(
                         item = item,
                         metrics = metrics,
-                        onResize = { spanX, spanY -> onResize(resizeKey, spanX, spanY) },
+                        onResize = { spanX, spanY -> onResize(keyInFrame, spanX, spanY) },
+                        onPreview = { spanX, spanY -> onResizePreview(keyInFrame, spanX, spanY) },
                         onDone = onResizeDone,
                         visible = resizing,
                         onHidden = onResizeHidden,
