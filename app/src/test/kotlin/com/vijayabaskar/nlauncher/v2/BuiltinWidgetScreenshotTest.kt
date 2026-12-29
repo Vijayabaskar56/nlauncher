@@ -7,9 +7,12 @@ import android.graphics.Paint
 import android.graphics.Shader
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
@@ -28,6 +31,8 @@ import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
 import com.vijayabaskar.nlauncher.settings.HomeLayout
 import com.vijayabaskar.nlauncher.settings.IconSettings
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
+import com.vijayabaskar.nlauncher.settings.WidgetFace
+import com.vijayabaskar.nlauncher.settings.WidgetShape
 import com.vijayabaskar.nlauncher.theme.ThemeMode
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
@@ -39,6 +44,7 @@ import com.vijayabaskar.nlauncher.ui.LauncherResult
 import com.vijayabaskar.nlauncher.ui.LocalPinnedNow
 import com.vijayabaskar.nlauncher.ui.RowIcons
 import com.vijayabaskar.nlauncher.ui.home.builtin.AgendaFormat
+import com.vijayabaskar.nlauncher.ui.home.builtin.BuiltinWidget
 import com.vijayabaskar.nlauncher.ui.home.builtin.BuiltinWidgetEnvironment
 import com.vijayabaskar.nlauncher.ui.home.builtin.CalendarWidgetContent
 import com.vijayabaskar.nlauncher.ui.home.builtin.CalendarWidgetState
@@ -48,8 +54,23 @@ import com.vijayabaskar.nlauncher.ui.home.builtin.LocalBuiltinWidgets
 import com.vijayabaskar.nlauncher.ui.home.builtin.MusicTrack
 import com.vijayabaskar.nlauncher.ui.home.builtin.MusicWidgetContent
 import com.vijayabaskar.nlauncher.ui.home.builtin.MusicWidgetState
+import com.vijayabaskar.nlauncher.ui.home.builtin.NotesWidgetPicture
+import com.vijayabaskar.nlauncher.ui.home.builtin.WeatherActions
+import com.vijayabaskar.nlauncher.ui.home.builtin.WeatherFormat
+import com.vijayabaskar.nlauncher.ui.home.builtin.WeatherWidgetContent
 import com.vijayabaskar.nlauncher.ui.home.MediaCard
+import com.vijayabaskar.nlauncher.ui.home.clock.ClockModel
+import com.vijayabaskar.nlauncher.ui.home.clock.HomeClockFace
 import com.vijayabaskar.nlauncher.ui.settings.WidgetPickerSheet
+import com.vijayabaskar.nlauncher.weather.HourForecast
+import com.vijayabaskar.nlauncher.weather.TemperatureUnit
+import com.vijayabaskar.nlauncher.weather.WeatherCell
+import com.vijayabaskar.nlauncher.weather.WeatherCondition
+import com.vijayabaskar.nlauncher.weather.WeatherGlyph
+import com.vijayabaskar.nlauncher.weather.WeatherNow
+import com.vijayabaskar.nlauncher.weather.WeatherReport
+import com.vijayabaskar.nlauncher.weather.WeatherSymbol
+import com.vijayabaskar.nlauncher.weather.WeatherWidgetState
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -216,6 +237,134 @@ class BuiltinWidgetScreenshotTest(private val theme: ThemeMode, private val ligh
     }
 
     @Test
+    fun musicFacesAndShapes() = shot("music-looks", heightDp = SheetHeight) {
+        WidgetSheet {
+            Labelled("2 × 2 · circle · player / album art") {
+                Row(horizontalArrangement = Arrangement.spacedBy(Grid4.gap)) {
+                    Cells(Grid4, 2, 2) { MusicWidgetContent(MusicWidgetState.Playing(track(artwork = artwork())), {}, {}, {}, shape = WidgetShape.Circle, face = WidgetFace.MusicPlayer) }
+                    Cells(Grid4, 2, 2) { MusicWidgetContent(MusicWidgetState.Playing(track(artwork = artwork())), {}, {}, {}, shape = WidgetShape.Circle, face = WidgetFace.MusicArtwork) }
+                }
+            }
+            Labelled("2 × 2 · rounded square · player / album art") {
+                Row(horizontalArrangement = Arrangement.spacedBy(Grid4.gap)) {
+                    Cells(Grid4, 2, 2) { MusicWidgetContent(MusicWidgetState.Playing(track(artwork = artwork())), {}, {}, {}, shape = WidgetShape.RoundedSquare, face = WidgetFace.MusicPlayer) }
+                    Cells(Grid4, 2, 2) { MusicWidgetContent(MusicWidgetState.Playing(track(artwork = artwork())), {}, {}, {}, shape = WidgetShape.RoundedSquare, face = WidgetFace.MusicArtwork) }
+                }
+            }
+            Labelled("4 × 1 · pill · player / album art") {
+                Cells(Grid4, 4, 1) { MusicWidgetContent(MusicWidgetState.Playing(track(artwork = artwork())), {}, {}, {}, shape = WidgetShape.Pill, face = WidgetFace.MusicPlayer) }
+                Spacer(Modifier.height(Grid4.gap))
+                Cells(Grid4, 4, 1) { MusicWidgetContent(MusicWidgetState.Playing(track(artwork = artwork())), {}, {}, {}, shape = WidgetShape.Pill, face = WidgetFace.MusicArtwork) }
+            }
+            Labelled("2 × 2 · circle · album art without a picture") {
+                Cells(Grid4, 2, 2) { MusicWidgetContent(MusicWidgetState.Playing(track(artwork = null)), {}, {}, {}, shape = WidgetShape.Circle, face = WidgetFace.MusicArtwork) }
+            }
+        }
+    }
+
+    @Test
+    fun calendarFacesAndShapes() = shot("calendar-looks", heightDp = SheetHeight) {
+        WidgetSheet {
+            Labelled("2 × 2 · rounded square · agenda / big date") {
+                Row(horizontalArrangement = Arrangement.spacedBy(Grid4.gap)) {
+                    Cells(Grid4, 2, 2) { CalendarWidgetContent(CalendarWidgetState.Ready(agenda()), Format, {}, {}, shape = WidgetShape.RoundedSquare, face = WidgetFace.CalendarAgenda) }
+                    Cells(Grid4, 2, 2) { CalendarWidgetContent(CalendarWidgetState.Ready(agenda()), Format, {}, {}, shape = WidgetShape.RoundedSquare, face = WidgetFace.CalendarDate) }
+                }
+            }
+            Labelled("2 × 2 · circle · agenda / big date") {
+                Row(horizontalArrangement = Arrangement.spacedBy(Grid4.gap)) {
+                    Cells(Grid4, 2, 2) { CalendarWidgetContent(CalendarWidgetState.Ready(agenda()), Format, {}, {}, shape = WidgetShape.Circle, face = WidgetFace.CalendarAgenda) }
+                    Cells(Grid4, 2, 2) { CalendarWidgetContent(CalendarWidgetState.Ready(agenda()), Format, {}, {}, shape = WidgetShape.Circle, face = WidgetFace.CalendarDate) }
+                }
+            }
+            Labelled("4 × 2 · rounded square · big date") {
+                Cells(Grid4, 4, 2) { CalendarWidgetContent(CalendarWidgetState.Ready(agenda()), Format, {}, {}, shape = WidgetShape.RoundedSquare, face = WidgetFace.CalendarDate) }
+            }
+        }
+    }
+
+    @Test
+    fun weatherFacesAndShapes() = shot("weather-looks", heightDp = SheetHeight) {
+        val state = sheetWeather()
+        val format = WeatherFormat(Locale.UK, Zone, is24Hour = true)
+        WidgetSheet {
+            Labelled("2 × 2 · circle · now / next hours") {
+                Row(horizontalArrangement = Arrangement.spacedBy(Grid4.gap)) {
+                    WeatherLook(Grid4, 2, 2, WidgetShape.Circle, WidgetFace.WeatherNow, state, format)
+                    WeatherLook(Grid4, 2, 2, WidgetShape.Circle, WidgetFace.WeatherHours, state, format)
+                }
+            }
+            Labelled("2 × 2 · rounded square · now / next hours") {
+                Row(horizontalArrangement = Arrangement.spacedBy(Grid4.gap)) {
+                    WeatherLook(Grid4, 2, 2, WidgetShape.RoundedSquare, WidgetFace.WeatherNow, state, format)
+                    WeatherLook(Grid4, 2, 2, WidgetShape.RoundedSquare, WidgetFace.WeatherHours, state, format)
+                }
+            }
+            Labelled("4 × 1 · pill · now / next hours") {
+                WeatherLook(Grid4, 4, 1, WidgetShape.Pill, WidgetFace.WeatherNow, state, format)
+                Spacer(Modifier.height(Grid4.gap))
+                WeatherLook(Grid4, 4, 1, WidgetShape.Pill, WidgetFace.WeatherHours, state, format)
+            }
+        }
+    }
+
+    @Test
+    fun clockFacesAndShapes() = shot("clock-looks", heightDp = SheetHeight) {
+        val model = ClockModel(
+            time = "10:10",
+            hour = 10,
+            minute = 10,
+            shortDate = "SUN 20 DEC",
+            weekday = "Sunday",
+            dayMonth = "20 December",
+            alarm = null,
+            description = "10:10, Sunday 20 December",
+        )
+        WidgetSheet {
+            Labelled("2 × 2 · circle · analog / dot") {
+                Row(horizontalArrangement = Arrangement.spacedBy(Grid4.gap)) {
+                    ClockLook(Grid4, 2, 2, WidgetShape.Circle, WidgetFace.ClockDotAnalog, model)
+                    ClockLook(Grid4, 2, 2, WidgetShape.Circle, WidgetFace.ClockDotDigital, model)
+                }
+            }
+            Labelled("2 × 2 · rounded square · analog / minimal") {
+                Row(horizontalArrangement = Arrangement.spacedBy(Grid4.gap)) {
+                    ClockLook(Grid4, 2, 2, WidgetShape.RoundedSquare, WidgetFace.ClockDotAnalog, model)
+                    ClockLook(Grid4, 2, 2, WidgetShape.RoundedSquare, WidgetFace.ClockMinimal, model)
+                }
+            }
+            Labelled("4 × 1 · pill · dot / minimal") {
+                ClockLook(Grid4, 4, 1, WidgetShape.Pill, WidgetFace.ClockDotDigital, model)
+                Spacer(Modifier.height(Grid4.gap))
+                ClockLook(Grid4, 4, 1, WidgetShape.Pill, WidgetFace.ClockMinimal, model)
+            }
+        }
+    }
+
+    @Test
+    fun favoritesAndNotesShapes() = shot("favorites-notes-looks", heightDp = SheetHeight) {
+        val style = plateIconStyle(theme)
+        val icons = remember(style) { fixtureRowIcons(style) }
+        WidgetSheet {
+            Labelled("Favourites · 2 × 2 circle / 2 × 1 pill") {
+                Row(horizontalArrangement = Arrangement.spacedBy(Grid4.gap)) {
+                    Cells(Grid4, 2, 2) { FavoritesWidgetContent(Favorites, icons, style, {}, shape = WidgetShape.Circle) }
+                    Cells(Grid4, 2, 1) { FavoritesWidgetContent(Favorites, icons, style, {}, shape = WidgetShape.Pill) }
+                }
+            }
+            Labelled("Favourites · 4 × 1 pill") {
+                Cells(Grid4, 4, 1) { FavoritesWidgetContent(Favorites, icons, style, {}, shape = WidgetShape.Pill) }
+            }
+            Labelled("Notes · 2 × 2 circle / 4 × 3 rounded square") {
+                Row(horizontalArrangement = Arrangement.spacedBy(Grid4.gap)) {
+                    Cells(Grid4, 2, 2) { NotesWidgetPicture(shape = WidgetShape.Circle) }
+                }
+                Cells(Grid4, 4, 3) { NotesWidgetPicture(shape = WidgetShape.RoundedSquare) }
+            }
+        }
+    }
+
+    @Test
     @Config(qualifiers = PhoneQualifiers)
     fun home() = shot("home") {
         val style = plateIconStyle(theme)
@@ -323,6 +472,74 @@ private fun Cells(grid: GridCells, spanX: Int, spanY: Int, content: @Composable 
     val width = grid.width * spanX + grid.gap.value * (spanX - 1)
     val height = grid.height * spanY + grid.gap.value * (spanY - 1)
     Box(Modifier.size(width.dp, height.dp)) { content() }
+}
+
+@Composable
+private fun WeatherLook(
+    grid: GridCells,
+    spanX: Int,
+    spanY: Int,
+    shape: WidgetShape,
+    face: WidgetFace,
+    state: WeatherWidgetState,
+    format: WeatherFormat,
+) {
+    Cells(grid, spanX, spanY) {
+        WeatherWidgetContent(
+            state = state,
+            unit = TemperatureUnit.Celsius,
+            spanW = spanX,
+            spanH = spanY,
+            format = format,
+            actions = WeatherActions(),
+            face = face,
+            shape = shape,
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
+}
+
+@Composable
+private fun ClockLook(
+    grid: GridCells,
+    spanX: Int,
+    spanY: Int,
+    shape: WidgetShape,
+    face: WidgetFace,
+    model: ClockModel,
+) {
+    Cells(grid, spanX, spanY) {
+        BuiltinWidget(
+            widget = PlacedWidget(
+                appWidgetId = -1,
+                provider = PlacedWidget.builtinProvider(BuiltinWidgetKind.Clock),
+                spanX = spanX,
+                spanY = spanY,
+                shape = shape,
+                face = face,
+            ),
+            modifier = Modifier.fillMaxSize(),
+            clock = { clockFace ->
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    HomeClockFace(face = clockFace, model = model, rowHeight = maxHeight)
+                }
+            },
+        )
+    }
+}
+
+private fun sheetWeather(): WeatherWidgetState.Ready {
+    val now = ZonedDateTime.of(Today.atTime(10, 0), Zone).toInstant()
+    val partly = WeatherSymbol(WeatherCondition.PartlyCloudy, WeatherGlyph.PartSun)
+    val clear = WeatherSymbol(WeatherCondition.Clear, WeatherGlyph.Sun)
+    val report = WeatherReport(
+        now = WeatherNow(now, 21.0, partly),
+        todayHighC = 24.0,
+        todayLowC = 16.0,
+        hours = (1..5).map { step -> HourForecast(now.plusSeconds(step * 3600L), 20.0 - step, if (step % 2 == 0) clear else partly) },
+        days = emptyList(),
+    )
+    return WeatherWidgetState.Ready(report, WeatherCell.of(51.51, -0.13), placeName = null, age = null)
 }
 
 @Composable
