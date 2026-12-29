@@ -39,7 +39,7 @@ import org.robolectric.annotation.GraphicsMode
 class PageHeaderScreenshotTest(private val theme: ThemeMode, private val stage: Stage) {
     enum class Stage(val scrolled: Int) {
         Top(0),
-        Mid(COLLAPSED / 2),
+        Mid(TRAVEL / 2),
         Collapsed(COLLAPSED),
         UnderBlur(COLLAPSED + 64),
     }
@@ -76,10 +76,15 @@ class PageHeaderScreenshotTest(private val theme: ThemeMode, private val stage: 
     }
 
     companion object {
-        /** The big title's height with the gap over it, at density 1. */
-        private const val TITLE_HEIGHT = 37
+        /** The big title's text height at density 1, then its gap above and the bar's half height. */
+        private const val TITLE_HEIGHT = 36
+        private const val BACK_GAP = 2
+        private const val BAR_HALF = 24
         private const val HANDOVER = 12
-        private const val COLLAPSED = TITLE_HEIGHT + HANDOVER
+
+        /** The scroll at which the title reaches the bar, and where the header's content rests. */
+        private const val TRAVEL = BACK_GAP + BAR_HALF + TITLE_HEIGHT / 2
+        private const val COLLAPSED = BACK_GAP + TITLE_HEIGHT + HANDOVER
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0} {1}")
