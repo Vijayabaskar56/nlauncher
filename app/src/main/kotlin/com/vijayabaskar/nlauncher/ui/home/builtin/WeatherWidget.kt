@@ -411,33 +411,37 @@ private fun BlobContent(ready: WeatherWidgetState.Ready, unit: TemperatureUnit, 
     val colors = LauncherTheme.colors
     val now = ready.report.now
     val roomy = diameter >= BlobWordMinDiameter
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-        modifier = Modifier.size(diameter * BlobInnerShare),
-    ) {
-        DotMatrix(
-            art = WeatherDots.glyph(now.symbol.glyph),
-            lit = colors.text,
-            modifier = Modifier.width(diameter * BlobGlyphShare),
-        )
-        Spacer(Modifier.height(diameter * BlobGapShare))
-        DotMatrix(
-            art = WeatherDots.text(temperatureText(displayDegrees(now.temperatureC, unit))),
-            lit = colors.text,
-            modifier = Modifier.height(diameter * BlobDigitShare),
-        )
-        if (roomy) {
-            Spacer(Modifier.height(diameter * BlobGapShare))
-            Text(
-                text = conditionWord(now.symbol.condition),
-                style = LauncherTheme.typography.subtitle,
-                color = colors.text2,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
+    BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val side = min(maxWidth, maxHeight)
+        val gap = side * BlobGapShare
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            DotMatrix(
+                art = WeatherDots.glyph(now.symbol.glyph),
+                lit = colors.text,
+                modifier = Modifier.width(side * BlobGlyphShare),
             )
-            AgeLine(ready.age)
+            Spacer(Modifier.height(gap))
+            DotMatrix(
+                art = WeatherDots.text(temperatureText(displayDegrees(now.temperatureC, unit))),
+                lit = colors.text,
+                modifier = Modifier.height(side * BlobGlyphShare * 7f / 15f),
+            )
+            if (roomy) {
+                Spacer(Modifier.height(gap))
+                Text(
+                    text = conditionWord(now.symbol.condition),
+                    style = LauncherTheme.typography.subtitle,
+                    color = colors.text2,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+                AgeLine(ready.age)
+            }
         }
     }
 }
@@ -795,11 +799,11 @@ private val StripDigitHeight = StripGlyphHeight * DigitToGlyph
 /** Below this the blob drops its condition word and shows the glyph and temperature only. */
 private val BlobWordMinDiameter = 120.dp
 
-/** The part of the circle content may use: the square inside it, with a margin. */
-private const val BlobInnerShare = 0.72f
-private const val BlobGlyphShare = 0.4f
+/** The blob sizes its content from the safe square its plate gives it. */
+private const val BlobGlyphShare = 0.5f
 
-/** The temperature's height at the glyph's dot pitch: 7 rows where the glyph is 15 columns wide. */
-private const val BlobDigitShare = BlobGlyphShare * 7f / 15f
 private const val BlobGapShare = 0.04f
 private const val BlobMessageGlyphShare = 0.26f
+
+/** The part of a message the circle content may use, with a margin. */
+private const val BlobInnerShare = 0.72f

@@ -129,6 +129,9 @@ private const val GlyphHaloStrength = 0.45f
 /** The minimal face's largest time size on one grid row. */
 private val MaxMinimalTime = 88.dp
 
+/** The share of the box the minimal time may fill, keeping a clear margin at every span. */
+private const val MinimalFitShare = 0.94f
+
 /** Large enough that rounding to whole pixels does not show in the ratio it gives. */
 private val ProbeSize = 100.sp
 
@@ -459,7 +462,7 @@ private fun MinimalFace(model: ClockModel, rowHeight: Dp, modifier: Modifier) {
         },
         figure = {
             BoxWithConstraints {
-                val room = min(min(maxHeight / heightRatio, maxWidth / widthRatio), largestFor(MaxMinimalTime, rowHeight))
+                val room = min(min(maxHeight / heightRatio, maxWidth / widthRatio), largestFor(MaxMinimalTime, rowHeight)) * MinimalFitShare
                 val timeSize = (room.value / density.fontScale).sp
                 Text(
                     text = model.time,

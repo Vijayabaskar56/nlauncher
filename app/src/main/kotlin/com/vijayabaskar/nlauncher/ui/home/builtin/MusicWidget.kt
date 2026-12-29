@@ -5,6 +5,7 @@ import android.os.SystemClock
 import android.text.format.DateUtils
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -189,49 +190,57 @@ internal fun MusicWidgetContent(
 ) {
     val plateShape = if (shape == WidgetShape.Auto) WidgetShape.RoundedSquare else shape
     val shownFace = BuiltinWidgetFaces.effective(BuiltinWidgetKind.Music, face) ?: WidgetFace.MusicPlayer
-    BuiltinPlate(modifier = modifier, shape = plateShape, padding = PaddingValues(0.dp)) {
+    BuiltinPlate(modifier = modifier, shape = plateShape, padding = PaddingValues(0.dp), insetContent = false) {
         val idleTap = if (state is MusicWidgetState.Playing) Modifier else Modifier.cyclesWidgetFace(onCycleFace)
         Box(modifier = Modifier.fillMaxSize().then(idleTap)) {
-            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                val width = maxWidth
-                val height = maxHeight
-                when (state) {
-                    MusicWidgetState.NoAccess -> WidgetMessageBody(
-                        width = width,
-                        height = height,
-                        glyph = V2Glyphs.Music,
-                        title = stringResource(R.string.builtin_music_access),
-                        hint = stringResource(R.string.builtin_music_access_hint),
-                        actionLabel = stringResource(R.string.builtin_widget_allow),
-                        onAction = onAllow,
-                        narrowTitle = stringResource(R.string.builtin_widget_music),
-                    )
-                    MusicWidgetState.Idle -> WidgetMessageBody(
-                        width = width,
-                        height = height,
-                        glyph = V2Glyphs.Music,
-                        title = stringResource(R.string.builtin_music_nothing),
-                        hint = stringResource(R.string.builtin_music_nothing_hint),
-                    )
-                    is MusicWidgetState.Playing -> WidgetFaceMorph(face = shownFace, modifier = Modifier.fillMaxSize()) { shown ->
-                        val tapLabel = if (onCycleFace != null) {
-                            stringResource(R.string.builtin_widget_next_face)
-                        } else {
-                            state.track.source?.let { name -> stringResource(R.string.launcher_open_app, name) }
-                                ?: stringResource(R.string.media_open_player)
+            when (state) {
+                is MusicWidgetState.Playing -> WidgetFaceMorph(face = shownFace, modifier = Modifier.fillMaxSize()) { shown ->
+                    val tapLabel = if (onCycleFace != null) {
+                        stringResource(R.string.builtin_widget_next_face)
+                    } else {
+                        state.track.source?.let { name -> stringResource(R.string.launcher_open_app, name) }
+                            ?: stringResource(R.string.media_open_player)
+                    }
+                    when (shown) {
+                        WidgetFace.MusicArtwork -> AlbumArtFace(state.track, onCycleFace ?: onOpen, tapLabel)
+                        else -> WidgetShapeContent(plateShape) {
+                            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                                NowPlayingWidget(
+                                    track = state.track,
+                                    width = maxWidth,
+                                    height = maxHeight,
+                                    onClick = onCycleFace ?: onOpen,
+                                    onClickLabel = tapLabel,
+                                    onCommand = onCommand,
+                                    circle = plateShape == WidgetShape.Circle,
+                                )
+                            }
                         }
-                        when (shown) {
-                            WidgetFace.MusicArtwork -> AlbumArtFace(state.track, onCycleFace ?: onOpen, tapLabel)
-                            else -> NowPlayingWidget(
-                                track = state.track,
-                                width = width,
-                                height = height,
-                                onClick = onCycleFace ?: onOpen,
-                                onClickLabel = tapLabel,
-                                onCommand = onCommand,
-                                circle = plateShape == WidgetShape.Circle,
-                            )
-                        }
+                    }
+                }
+                MusicWidgetState.NoAccess -> WidgetShapeContent(plateShape) {
+                    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                        WidgetMessageBody(
+                            width = maxWidth,
+                            height = maxHeight,
+                            glyph = V2Glyphs.Music,
+                            title = stringResource(R.string.builtin_music_access),
+                            hint = stringResource(R.string.builtin_music_access_hint),
+                            actionLabel = stringResource(R.string.builtin_widget_allow),
+                            onAction = onAllow,
+                            narrowTitle = stringResource(R.string.builtin_widget_music),
+                        )
+                    }
+                }
+                MusicWidgetState.Idle -> WidgetShapeContent(plateShape) {
+                    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                        WidgetMessageBody(
+                            width = maxWidth,
+                            height = maxHeight,
+                            glyph = V2Glyphs.Music,
+                            title = stringResource(R.string.builtin_music_nothing),
+                            hint = stringResource(R.string.builtin_music_nothing_hint),
+                        )
                     }
                 }
             }
@@ -239,7 +248,7 @@ internal fun MusicWidgetContent(
     }
 }
 
-/** The whole plate is the track's art, the other face of the player, with its corners cut to the shape. */
+/** The whole plate is the track's art, edge to edge, clipped by the plate's shape. */
 @Composable
 private fun AlbumArtFace(track: MusicTrack, onClick: () -> Unit, onClickLabel: String) {
     val modifier = Modifier
@@ -262,8 +271,13 @@ private fun NowPlayingWidget(
     onCommand: (MediaCommand) -> Unit,
     circle: Boolean = false,
 ) {
+    val circleCompact = circle && height < CircleFullPlayerHeight
     val compact = height < CompactHeight && !circle
-    val padding = if (compact || circle) CompactWidgetPlatePadding else WidgetPlatePadding
+    val padding = when {
+        compact -> CompactWidgetPlatePadding
+        circleCompact -> CirclePlayerPadding
+        else -> WidgetPlatePadding
+    }
     // The tap sits inside the plate: outside it, the press fill was square and lay under the glass.
     Box(
         modifier = Modifier
@@ -272,6 +286,7 @@ private fun NowPlayingWidget(
             .padding(padding),
     ) {
         when {
+            circleCompact -> CirclePlayer(track, onCommand)
             compact -> CompactPlayer(
                 track = track,
                 showArtwork = width >= NarrowWidth,
@@ -288,6 +303,29 @@ private fun NowPlayingWidget(
         }
     }
 }
+
+/** A small circle has room for the words and play only, so it never clips inside its inset square. */
+@Composable
+private fun CirclePlayer(track: MusicTrack, onCommand: (MediaCommand) -> Unit) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        WidgetText(track.title, track.subtitle ?: track.source, titleLines = 1, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(CirclePlayerGap))
+        TrackControls(
+            controls = track.controls,
+            isPlaying = track.isPlaying,
+            onCommand = onCommand,
+            showSkips = false,
+        )
+    }
+}
+
+private val CirclePlayerPadding = 10.dp
+private val CirclePlayerGap = 4.dp
+private val CircleFullPlayerHeight = 150.dp
 
 private val PlayButtonSize = V2Spacing.actionButtonHeight
 private val RowArtworkSize = 48.dp

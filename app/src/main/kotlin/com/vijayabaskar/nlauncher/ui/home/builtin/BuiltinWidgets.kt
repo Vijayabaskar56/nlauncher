@@ -74,11 +74,11 @@ internal val TinyWidth = 150.dp
 internal val WidgetPlatePadding = 16.dp
 internal val CompactWidgetPlatePadding = 12.dp
 
-/** The square inside a circle that content may use, leaving a clear rim. */
-internal const val CircleContentShare = 0.74f
+/** The square inside a circle that content may use, with a margin inside the inscribed square. */
+internal const val CircleContentShare = 0.68f
 
 /** How far a pill's content stands in from its round ends. */
-internal val PillEndPadding = 24.dp
+internal val PillEndPadding = 12.dp
 
 /**
  * The launcher's rows and actions the Favourites widget needs. [rows] is read only inside a
@@ -355,13 +355,18 @@ internal fun BuiltinPlate(
     modifier: Modifier = Modifier,
     shape: WidgetShape = WidgetShape.Auto,
     padding: PaddingValues = PaddingValues(WidgetPlatePadding),
+    insetContent: Boolean = true,
     content: @Composable BoxScope.() -> Unit,
 ) {
     if (shape == WidgetShape.Circle) {
         BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             val side = minOf(maxWidth, maxHeight)
             WallpaperPlate(shape.plateShape(), Modifier.size(side)) {
-                WidgetShapeContent(shape) {
+                if (insetContent) {
+                    WidgetShapeContent(shape) {
+                        Box(modifier = Modifier.fillMaxSize().padding(padding), content = content)
+                    }
+                } else {
                     Box(modifier = Modifier.fillMaxSize().padding(padding), content = content)
                 }
             }
@@ -369,7 +374,11 @@ internal fun BuiltinPlate(
         return
     }
     WallpaperPlate(shape.plateShape(), modifier.fillMaxSize()) {
-        WidgetShapeContent(shape) {
+        if (insetContent) {
+            WidgetShapeContent(shape) {
+                Box(modifier = Modifier.fillMaxSize().padding(padding), content = content)
+            }
+        } else {
             Box(modifier = Modifier.fillMaxSize().padding(padding), content = content)
         }
     }

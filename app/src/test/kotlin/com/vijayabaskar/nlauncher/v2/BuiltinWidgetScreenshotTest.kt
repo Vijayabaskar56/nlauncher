@@ -309,7 +309,7 @@ class BuiltinWidgetScreenshotTest(private val theme: ThemeMode, private val ligh
     }
 
     @Test
-    fun clockFacesAndShapes() = shot("clock-looks", heightDp = SheetHeight) {
+    fun clockFacesAndShapes() = shot("clock-looks", heightDp = SheetHeight + 240) {
         val model = ClockModel(
             time = "10:10",
             hour = 10,
@@ -327,10 +327,25 @@ class BuiltinWidgetScreenshotTest(private val theme: ThemeMode, private val ligh
                     ClockLook(Grid4, 2, 2, WidgetShape.Circle, WidgetFace.ClockDotDigital, model)
                 }
             }
+            Labelled("2 × 2 · circle · minimal") {
+                ClockLook(Grid4, 2, 2, WidgetShape.Circle, WidgetFace.ClockMinimal, model)
+            }
             Labelled("2 × 2 · rounded square · analog / minimal") {
                 Row(horizontalArrangement = Arrangement.spacedBy(Grid4.gap)) {
                     ClockLook(Grid4, 2, 2, WidgetShape.RoundedSquare, WidgetFace.ClockDotAnalog, model)
                     ClockLook(Grid4, 2, 2, WidgetShape.RoundedSquare, WidgetFace.ClockMinimal, model)
+                }
+            }
+            Labelled("2 × 1 · smallest rounded square · dot / minimal") {
+                Row(horizontalArrangement = Arrangement.spacedBy(Grid4.gap)) {
+                    ClockLook(Grid4, 2, 1, WidgetShape.RoundedSquare, WidgetFace.ClockDotDigital, model)
+                    ClockLook(Grid4, 2, 1, WidgetShape.RoundedSquare, WidgetFace.ClockMinimal, model)
+                }
+            }
+            Labelled("2 × 1 · smallest pill · dot / minimal") {
+                Row(horizontalArrangement = Arrangement.spacedBy(Grid4.gap)) {
+                    ClockLook(Grid4, 2, 1, WidgetShape.Pill, WidgetFace.ClockDotDigital, model)
+                    ClockLook(Grid4, 2, 1, WidgetShape.Pill, WidgetFace.ClockMinimal, model)
                 }
             }
             Labelled("4 × 1 · pill · dot / minimal") {

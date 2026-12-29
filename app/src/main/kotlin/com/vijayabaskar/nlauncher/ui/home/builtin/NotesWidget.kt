@@ -2,6 +2,7 @@ package com.vijayabaskar.nlauncher.ui.home.builtin
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -82,22 +83,28 @@ private fun NotesShaped(shape: WidgetShape, modifier: Modifier, content: @Compos
 internal fun NotesWidgetPicture(modifier: Modifier = Modifier, shape: WidgetShape = WidgetShape.Auto) {
     NotesShaped(shape, modifier) { inner ->
         val colors = LauncherTheme.colors
-        val corner = RoundedCornerShape(PictureCorner)
-        Column(inner.fillMaxSize().clip(corner).background(colors.tile)) {
-            Box(
-                Modifier.fillMaxWidth().height(PictureStrip).background(colors.tile2).drawBehind {
-                    val radius = PictureHole.toPx() / 2
-                    val inset = PictureHolesInset.toPx()
-                    val step = (size.width - 2 * inset - 2 * radius) / (PICTURE_HOLES - 1)
-                    repeat(PICTURE_HOLES) { hole -> drawCircle(colors.bg, radius, Offset(inset + radius + step * hole, size.height - radius / 2)) }
-                },
-            )
-            Column(Modifier.padding(horizontal = WidgetPlatePadding, vertical = CompactWidgetPlatePadding)) {
-                val words = LauncherTheme.typography.title.copy(fontFamily = LauncherFonts.reading)
-                Text(stringResource(R.string.builtin_notes_preview_first), style = LauncherTheme.typography.titleStrong.copy(fontFamily = LauncherFonts.reading), color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Spacer(Modifier.height(4.dp))
-                Text(stringResource(R.string.builtin_notes_preview_second), style = words, color = colors.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(stringResource(R.string.builtin_notes_preview_third), style = words, color = colors.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        BoxWithConstraints(inner.fillMaxSize()) {
+            val compact = maxHeight < CompactHeight
+            val corner = RoundedCornerShape(PictureCorner)
+            val strip = if (compact) CompactPictureStrip else PictureStrip
+            val horizontal = if (compact) 12.dp else WidgetPlatePadding
+            val vertical = if (compact) 8.dp else CompactWidgetPlatePadding
+            Column(Modifier.fillMaxSize().clip(corner).background(colors.tile)) {
+                Box(
+                    Modifier.fillMaxWidth().height(strip).background(colors.tile2).drawBehind {
+                        val radius = PictureHole.toPx() / 2
+                        val inset = PictureHolesInset.toPx()
+                        val step = (size.width - 2 * inset - 2 * radius) / (PICTURE_HOLES - 1)
+                        repeat(PICTURE_HOLES) { hole -> drawCircle(colors.bg, radius, Offset(inset + radius + step * hole, size.height - radius / 2)) }
+                    },
+                )
+                Column(Modifier.padding(horizontal = horizontal, vertical = vertical)) {
+                    val words = LauncherTheme.typography.title.copy(fontFamily = LauncherFonts.reading)
+                    Text(stringResource(R.string.builtin_notes_preview_first), style = LauncherTheme.typography.titleStrong.copy(fontFamily = LauncherFonts.reading), color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(if (compact) 2.dp else 4.dp))
+                    Text(stringResource(R.string.builtin_notes_preview_second), style = words, color = colors.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(R.string.builtin_notes_preview_third), style = words, color = colors.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }
@@ -105,6 +112,7 @@ internal fun NotesWidgetPicture(modifier: Modifier = Modifier, shape: WidgetShap
 
 private val PictureCorner = 18.dp
 private val PictureStrip = 32.dp
+private val CompactPictureStrip = 22.dp
 private val PictureHole = 7.dp
 private val PictureHolesInset = 12.dp
 private const val PICTURE_HOLES = 24
