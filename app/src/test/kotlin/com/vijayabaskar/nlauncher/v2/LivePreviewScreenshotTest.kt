@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -24,7 +25,10 @@ import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.icons.IconArt
 import com.vijayabaskar.nlauncher.icons.IconPainter
 import com.vijayabaskar.nlauncher.icons.IconStyle
@@ -134,6 +138,35 @@ class LivePreviewScreenshotTest {
             waitForIdle()
             onNodeWithContentDescription(APPEARANCE_PREVIEW).assertIsDisplayed()
             onNodeWithText("Dim wallpaper").performScrollTo()
+        },
+    ) {
+        AppearancePage(ThemeSettings(mode = ThemeMode.Light, font = FontChoice.Monospace), IconSettings(shape = IconShape.Square))
+    }
+
+    /** Rows scrolled under the bar on the page with a pinned preview, which stays crisp below them. */
+    @Test
+    fun theAppearancePageRowsScrollUnderTheBar() = capture(
+        screen = "settings-appearance-under-bar",
+        interact = {
+            val label = onNodeWithText("Themed icons for every app", useUnmergedTree = true)
+            label.performScrollTo()
+            waitForIdle()
+            // Drag with a hold before lifting so no fling carries the page on.
+            repeat(6) {
+                val top = label.getUnclippedBoundsInRoot().top
+                val remaining = top - 46.dp
+                if (remaining > 0.dp) {
+                    val dragDp = minOf(remaining + 16.dp, 220.dp)
+                    val dragPx = with(density) { dragDp.toPx() }
+                    onRoot().performTouchInput {
+                        down(Offset(centerX, height * 0.75f))
+                        repeat(8) { moveBy(Offset(0f, -dragPx / 8f), delayMillis = 20) }
+                        repeat(4) { moveBy(Offset.Zero, delayMillis = 30) }
+                        up()
+                    }
+                    waitForIdle()
+                }
+            }
         },
     ) {
         AppearancePage(ThemeSettings(mode = ThemeMode.Light, font = FontChoice.Monospace), IconSettings(shape = IconShape.Square))

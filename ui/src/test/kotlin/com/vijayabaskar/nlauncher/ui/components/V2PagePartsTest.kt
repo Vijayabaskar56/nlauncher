@@ -9,13 +9,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.test.performTouchInput
@@ -104,19 +110,41 @@ class V2PagePartsTest {
         rule.waitForIdle()
     }
 
+    /** The bounds of the bright ink drawn in a slice of the window, as left, top, right, bottom. */
+    private fun inkBounds(top: Int, bottom: Int, left: Int = 0, right: Int = 412): IntArray? {
+        val shot = windowShot()
+        var minX = right
+        var minY = bottom
+        var maxX = left - 1
+        var maxY = top - 1
+        for (y in top.coerceAtLeast(0) until bottom.coerceAtMost(shot.height)) {
+            for (x in left.coerceAtLeast(0) until right.coerceAtMost(shot.width)) {
+                if (android.graphics.Color.red(shot.getPixel(x, y)) > 150) {
+                    if (x < minX) minX = x
+                    if (x > maxX) maxX = x
+                    if (y < minY) minY = y
+                    if (y > maxY) maxY = y
+                }
+            }
+        }
+        if (maxX < minX || maxY < minY) return null
+        return intArrayOf(minX, minY, maxX, maxY)
+    }
+
     private lateinit var scroll: V2PageScroll
 
     /** The page every settings page is: a pinned bar over a title and [bodyHeight] of content. */
     @Composable
-    private fun BarPage(state: ScrollState, bodyHeight: Dp = 2000.dp) {
+    private fun BarPage(state: ScrollState, bodyHeight: Dp = 2000.dp, title: String = "Tags", firstRow: Boolean = false) {
         scroll = rememberV2PageScroll(state)
         Box(Modifier.fillMaxSize().nestedScroll(scroll.settle)) {
-            Column(Modifier.fillMaxSize().testTag("page").verticalScroll(state)) {
-                V2PageBigTitle("Tags", scroll = scroll)
+            Column(Modifier.fillMaxSize().testTag("page").verticalScroll(state).padding(horizontal = V2Spacing.pageMargin)) {
+                V2PageBigTitle(title, scroll = scroll)
+                if (firstRow) Box(Modifier.fillMaxWidth().height(60.dp).testTag("firstRow"))
                 Spacer(Modifier.height(bodyHeight))
             }
             V2PageBar(
-                "Tags",
+                title,
                 onBack = {},
                 scroll = scroll,
                 modifier = Modifier.align(Alignment.TopStart).padding(top = V2Spacing.pageTopPadding).testTag("bar"),
@@ -125,7 +153,7 @@ class V2PagePartsTest {
     }
 
     /** The offset the header rests at once collapsed. */
-    private fun collapsedAt() = scroll.titleHeightPx + 12
+    private fun collapsedAt() = scroll.headerCollapse
 
     /** Drags the page up by [px] with no fling: the finger stops before it lifts. */
     private fun dragUp(px: Float) {
@@ -149,7 +177,7 @@ class V2PagePartsTest {
         rule.onNodeWithText("Tags").assert(isHeading())
         rule.onNodeWithContentDescription("Scroll to top").assertDoesNotExist()
 
-        scrollTo(state, collapsedAt() / 2)
+        scrollTo(state, (scroll.titleTravel / 2f).toInt())
         assertEquals(0.5f, scroll.titleProgress, 0.02f)
         rule.onNodeWithContentDescription("Scroll to top").assertDoesNotExist()
 
@@ -168,8 +196,69 @@ class V2PagePartsTest {
         setContent { BarPage(state) }
         rule.waitForIdle()
         rule.mainClock.autoAdvance = false
-        rule.runOnUiThread { runBlocking { state.scrollTo(collapsedAt() / 2) } }
-        assertEquals(collapsedAt() / 2f / collapsedAt(), scroll.titleProgress, 0.001f)
+        rule.runOnUiThread { runBlocking { state.scrollTo((scroll.titleTravel / 2f).toInt()) } }
+        assertEquals(0.5f, scroll.titleProgress, 0.02f)
+    }
+
+    @Test
+    fun theDrawnTitleTracksTheScrollOneForOne() {
+        val state = ScrollState(0)
+        setContent { BarPage(state) }
+        rule.waitForIdle()
+        val placeholder = rule.onNodeWithText("Tags").fetchSemanticsNode().boundsInWindow
+        val rest = inkBounds(56, 110)!!
+        assertTrue("rest ink sits on the placeholder: ${rest.contentToString()} vs $placeholder", rest[0] >= placeholder.left.toInt() && rest[2] <= placeholder.right.toInt())
+        assertTrue("rest ink sits on the placeholder: ${rest.contentToString()} vs $placeholder", rest[1] >= placeholder.top.toInt() && rest[3] <= placeholder.bottom.toInt())
+
+        scrollTo(state, 10)
+        val moved = inkBounds(46, 110)!!
+        assertEquals("the title moves up with the scroll", 10.0, (rest[1] - moved[1]).toDouble(), 1.0)
+    }
+
+    @Test
+    fun inRtlTheTitleSitsOnItsPlaceholderAndMovesTowardTheArrowAtTheEnd() {
+        val state = ScrollState(0)
+        setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) { BarPage(state) }
+        }
+        rule.waitForIdle()
+        // At rest the title sits on the big title's box, which is right-aligned in RTL.
+        val rest = inkBounds(56, 110)
+        assertTrue("rest ink exists", rest != null)
+        assertTrue("rest ink is on the right: ${rest!!.contentToString()}", rest[2] in 370..400)
+        assertTrue("rest ink starts in the right half: ${rest.contentToString()}", rest[0] in 280..360)
+
+        scrollTo(state, collapsedAt())
+        assertEquals(1f, scroll.titleProgress, 0f)
+        // Beside the arrow at the right, leaving its touch target clear.
+        val settled = inkBounds(10, 54, left = 0, right = 362)
+        assertTrue("settled ink exists", settled != null)
+        assertTrue("settled ink ends beside the arrow: ${settled!!.contentToString()}", settled[2] in 330..365)
+        assertTrue("it mirrored toward the arrow: rest=${rest[2]} settled=${settled[2]}", rest[2] - settled[2] in 24..44)
+    }
+
+    @Test
+    fun atFontScaleTwoALongTitleWrapsTheSameInTheBarAndStaysOnItsBox() {
+        val state = ScrollState(0)
+        val title = "Appearances and"
+        rule.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f, 2f)) {
+                NLauncherTheme(ThemeSpec(mode = ThemeMode.Dark), surface = V2Surface.Page) {
+                    Box(Modifier.background(Color.Black)) { BarPage(state, title = title, firstRow = true) }
+                }
+            }
+        }
+        rule.waitForIdle()
+        val placeholder = rule.onNodeWithText(title).fetchSemanticsNode().boundsInWindow
+        val row = rule.onNodeWithTag("firstRow").fetchSemanticsNode().boundsInWindow
+        assertEquals(placeholder.height, scroll.titleHeightPx.toFloat(), 0.5f)
+        assertTrue("the reserved box is one line: ${placeholder.height}", placeholder.height < 70f)
+        assertTrue("the first row starts below the title", placeholder.bottom <= row.top)
+
+        // The title drawn by the bar stays inside the box it reserves, never over the first row.
+        val rest = inkBounds(placeholder.top.toInt() - 2, placeholder.bottom.toInt() + 2)
+        assertTrue("title ink exists", rest != null)
+        assertTrue("no ink into the first row: $rest", inkBounds(placeholder.bottom.toInt() + 1, row.bottom.toInt()) == null)
     }
 
     @Test

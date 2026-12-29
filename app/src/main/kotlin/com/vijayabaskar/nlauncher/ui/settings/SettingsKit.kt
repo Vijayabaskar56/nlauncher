@@ -45,6 +45,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2PageBar
 import com.vijayabaskar.nlauncher.ui.components.V2PageBigTitle
 import com.vijayabaskar.nlauncher.ui.components.V2PageHeader
+import com.vijayabaskar.nlauncher.ui.components.V2ProgressiveBlurTopBand
 import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
 import com.vijayabaskar.nlauncher.ui.components.V2SectionTone
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsDivider
@@ -77,12 +78,15 @@ internal fun SettingsScrollPage(
 ) {
     if (onBack != null) {
         SettingsDetailPage(title = title, onBack = onBack, state = scrollState, modifier = modifier) { bigTitle ->
+            // A pinned item rests under the bar's gap, so the top band covers that gap too and
+            // eases to clear at the item's top rather than blurring the item itself.
+            val topBand = if (pin != null) V2ProgressiveBlurTopBand + V2CollapsedHeaderGap else V2ProgressiveBlurTopBand
             CompositionLocalProvider(LocalBringIntoViewSpec provides (pin ?: LocalBringIntoViewSpec.current)) {
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .v2ProgressiveBlurEdges(scrollState)
+                        .v2ProgressiveBlurEdges(scrollState, topBand = topBand)
                         .verticalScroll(scrollState)
                         .padding(horizontal = V2Spacing.pageMargin),
                 ) {
@@ -196,11 +200,16 @@ internal fun Modifier.pinned(pin: SettingsPin): Modifier {
             if (pin.shift == 0) return@drawBehind
             val fade = V2Spacing.pageGroupGap.toPx()
             val cover = (pin.gap - barBottom).coerceAtLeast(0)
-            drawRect(ground, topLeft = Offset(0f, -cover.toFloat()), size = Size(size.width, cover + size.height))
+            val margin = V2Spacing.pageMargin.toPx()
+            drawRect(
+                ground,
+                topLeft = Offset(-margin, -cover.toFloat()),
+                size = Size(size.width + margin * 2, cover + size.height),
+            )
             drawRect(
                 brush = Brush.verticalGradient(listOf(ground, ground.copy(alpha = 0f)), startY = size.height, endY = size.height + fade),
-                topLeft = Offset(0f, size.height),
-                size = Size(size.width, fade),
+                topLeft = Offset(-margin, size.height),
+                size = Size(size.width + margin * 2, fade),
             )
         }
 }
