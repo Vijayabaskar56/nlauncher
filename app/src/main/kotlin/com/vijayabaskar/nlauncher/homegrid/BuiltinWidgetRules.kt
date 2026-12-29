@@ -87,4 +87,10 @@ object BuiltinWidgetFaces {
     }
 
     fun hasMultiple(kind: BuiltinWidgetKind?): Boolean = facesFor(kind).size > 1
+
+    /** The faces the widget settings sheet offers; the clock also offers Auto, following Home's clock. */
+    fun sheetFacesFor(kind: BuiltinWidgetKind?): List<WidgetFace> {
+        val faces = facesFor(kind)
+        return if (kind == BuiltinWidgetKind.Clock) listOf(WidgetFace.Auto) + faces else faces
+    }
 }

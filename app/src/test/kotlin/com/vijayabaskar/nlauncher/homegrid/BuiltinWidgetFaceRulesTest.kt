@@ -131,4 +131,37 @@ class BuiltinWidgetFaceRulesTest {
         assertEquals(start, HomeGrid.cyclingWidgetFace(start, -1))
         assertEquals(start, HomeGrid.cyclingWidgetFace(start, -99))
     }
+
+    @Test
+    fun `picking the face a clock already shows leaves it following the Home clock`() {
+        val start = home(clockFace = ClockFace.DotAnalog, widgets = listOf(placed(BuiltinWidgetKind.Clock)))
+        assertEquals(WidgetFace.Auto, start.widgets.single().face)
+        val same = HomeGrid.changingWidgetFace(start, -1, WidgetFace.ClockDotAnalog)
+        assertEquals("Auto stays Auto", start, same)
+        val chosen = HomeGrid.changingWidgetFace(start, -1, WidgetFace.ClockMinimal)
+        assertEquals(WidgetFace.ClockMinimal, chosen.widgets.single().face)
+        assertEquals(
+            "Follow Home clock goes back to Auto",
+            WidgetFace.Auto,
+            HomeGrid.changingWidgetFace(chosen, -1, WidgetFace.Auto).widgets.single().face,
+        )
+    }
+
+    @Test
+    fun `picking a face the widget already shows writes nothing`() {
+        val start = home(widgets = listOf(placed(BuiltinWidgetKind.Music)))
+        assertEquals(start, HomeGrid.changingWidgetFace(start, -1, WidgetFace.MusicPlayer))
+    }
+
+    @Test
+    fun `the sheet offers a clock the Follow Home clock choice`() {
+        assertEquals(
+            listOf(WidgetFace.Auto, WidgetFace.ClockDotDigital, WidgetFace.ClockDotAnalog, WidgetFace.ClockMinimal),
+            BuiltinWidgetFaces.sheetFacesFor(BuiltinWidgetKind.Clock),
+        )
+        assertEquals(
+            listOf(WidgetFace.MusicPlayer, WidgetFace.MusicArtwork),
+            BuiltinWidgetFaces.sheetFacesFor(BuiltinWidgetKind.Music),
+        )
+    }
 }
