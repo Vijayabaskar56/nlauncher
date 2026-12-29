@@ -615,7 +615,7 @@ class LauncherActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) viewModel.onHomeReturned()
+        if (hasFocus) viewModel.onHomeWindowFocusGained()
         if (!hasFocus || !leftWithKeyboardUp) return
         leftWithKeyboardUp = false
         // Search is still open after a permission prompt, say, and so is its keyboard; a launch closed both.
@@ -639,6 +639,7 @@ class LauncherActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
+        viewModel.onHomeStopped()
         widgetHost.stopListening()
         val power = getSystemService(PowerManager::class.java)
         if (!isChangingConfigurations && (power == null || power.isInteractive) && !isInMultiWindowMode) {

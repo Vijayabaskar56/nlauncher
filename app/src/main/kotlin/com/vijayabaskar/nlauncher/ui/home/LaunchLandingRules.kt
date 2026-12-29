@@ -18,10 +18,17 @@ internal class LaunchLandingRules(private val windowMs: Long = LaunchLandingWind
     private data class Launched(val icon: HomeItemKey, val atMs: Long)
 
     private var launched: Launched? = null
+    private var stoppedSinceLaunch = false
 
     /** Records that [icon]'s app is opening at [nowMs]. */
     fun onLaunch(icon: HomeItemKey, nowMs: Long) {
         launched = Launched(icon, nowMs)
+        stoppedSinceLaunch = false
+    }
+
+    /** The launcher went to the background; a window focus regain from here is a real return. */
+    fun onStop() {
+        stoppedSinceLaunch = true
     }
 
     /** A Home button pressed on a surface inside the launcher is not a return from the opened app. */
@@ -32,6 +39,15 @@ internal class LaunchLandingRules(private val windowMs: Long = LaunchLandingWind
     /** Drops a pending launch, such as one the user left by another route. */
     fun clear() {
         launched = null
+    }
+
+    /**
+     * Home's window regained focus at [nowMs]. A transient focus loss while Home stays resumed (a
+     * system dialog, a popup) is not a return from the opened app and leaves the launch pending.
+     */
+    fun onFocusGained(nowMs: Long, homeShowing: Boolean, motionAllowed: Boolean): LaunchLanding? {
+        if (launched == null || !stoppedSinceLaunch) return null
+        return onHomeReturned(nowMs, homeShowing, motionAllowed)
     }
 
     /**

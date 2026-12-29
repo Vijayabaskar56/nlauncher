@@ -943,12 +943,27 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         launchLandingRules.onHomeButton()
     }
 
+    /** The launcher went to the background, as it does when an app opens. */
+    fun onHomeStopped() {
+        launchLandingRules.onStop()
+    }
+
     /**
-     * Home has come back to the front (resume or window focus): lands from the icon of the app just
-     * opened, if one was opened, Home is showing and motion is allowed.
+     * Home has come back to the front (resume): lands from the icon of the app just opened, if one
+     * was opened, Home is showing and motion is allowed.
      */
     fun onHomeReturned() {
         val landing = launchLandingRules.onHomeReturned(
+            nowMs = SystemClock.uptimeMillis(),
+            homeShowing = surface == Surface.Home && !isSettingsOpen && openFolderId == null,
+            motionAllowed = !animationsDisabled(getApplication()),
+        ) ?: return
+        homeLanding.play(landing.icon)
+    }
+
+    /** Home's window regained focus; only lands when the launcher actually stopped since the launch. */
+    fun onHomeWindowFocusGained() {
+        val landing = launchLandingRules.onFocusGained(
             nowMs = SystemClock.uptimeMillis(),
             homeShowing = surface == Surface.Home && !isSettingsOpen && openFolderId == null,
             motionAllowed = !animationsDisabled(getApplication()),
