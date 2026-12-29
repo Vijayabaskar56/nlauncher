@@ -316,6 +316,11 @@ hotswan reload --device <emulator serial> --module :app   # after each edit; `ho
   tile) to 1 (the card), and the plate, icons, scrim and blur all read it while drawing. The card is
   laid out at rest from the first frame, so its apps answer a tap at once. A gesture drives it with
   `seek()`: `FolderBackHandler` holds it part of the way to its tile under a Back swipe, not `V2BackCard`.
+- A 2×2 folder's tile shows a 3×3 grid: `FolderSlots.kt` (plain Kotlin, JVM tests) says which apps
+  show and whether the last slot is the more mark; exactly nine apps fill all nine slots with no
+  mark. Each visible icon in a 2×2 tile launches its app directly from its own slot (origin rect and
+  accessibility label), while the plate between icons, the more mark and a 1×1 folder's icons open
+  the folder. Long press still drags the folder.
 - The clock is a built-in widget, drawn straight on the wallpaper with no plate. It was a fixed header
   row: `HomeSettings.normalized()` turns a stored `showClock = true` (also the default, so a new install
   gets one) into a full-width widget at the top of page 0 and stores `showClock = false`, once. Never
