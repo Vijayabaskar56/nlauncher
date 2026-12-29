@@ -38,6 +38,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2Message
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupPart
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
+import com.vijayabaskar.nlauncher.ui.components.v2ProgressiveBlurEdges
 
 /** A hidden result that is not an app: its key, its kind and the name to list it by. */
 @Immutable
@@ -170,7 +171,7 @@ internal fun <T> HiddenAppsList(
     // part of the card, since a lazy list cannot wrap its rows in one clipped column.
     // The note fades in when the last app is unhidden, not when the page opens on an empty list: the page itself is moving then.
     val openedEmpty = remember { items.isEmpty() }
-    LazyColumn(state = listState, modifier = modifier.fillMaxWidth().settingsFadingEdges(listState, fadesTop = false)) {
+    LazyColumn(state = listState, modifier = modifier.fillMaxWidth().v2ProgressiveBlurEdges(listState)) {
         if (bigTitle != null) {
             item(key = "title", contentType = "title") {
                 Box(modifier = Modifier.padding(horizontal = V2Spacing.pageMargin)) { bigTitle() }

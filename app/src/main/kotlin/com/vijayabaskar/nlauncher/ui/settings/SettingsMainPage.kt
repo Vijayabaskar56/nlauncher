@@ -40,6 +40,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowAction
 import com.vijayabaskar.nlauncher.ui.components.V2OverflowMenuOverlay
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
+import com.vijayabaskar.nlauncher.ui.components.v2ProgressiveBlurEdges
 import kotlin.math.roundToInt
 
 /** Dynamic copy on the main settings rows, computed by the host from stored settings. */
@@ -107,7 +108,7 @@ internal fun SettingsMainPage(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .settingsFadingEdges(scrollState)
+                .v2ProgressiveBlurEdges(scrollState)
                 .verticalScroll(scrollState)
                 .padding(start = V2Spacing.pageMargin, end = V2Spacing.pageMargin, top = V2Spacing.pageTopPadding),
         ) {

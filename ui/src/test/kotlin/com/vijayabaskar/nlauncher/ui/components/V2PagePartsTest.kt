@@ -11,9 +11,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.padding
+import com.vijayabaskar.nlauncher.theme.V2Spacing
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
@@ -96,15 +99,6 @@ class V2PagePartsTest {
         assertEquals(1, backs)
     }
 
-    /** Lit pixels in the page bar right of its arrow, where only the small title draws. */
-    private fun barInk(): Int {
-        val bar = rule.onNodeWithTag("bar").fetchSemanticsNode().boundsInWindow
-        val shot = windowShot()
-        return (bar.left.toInt() + 48 until bar.right.toInt()).sumOf { x ->
-            (bar.top.toInt() until bar.bottom.toInt()).count { y -> android.graphics.Color.red(shot.getPixel(x, y)) > 150 }
-        }
-    }
-
     private fun scrollTo(state: ScrollState, px: Int) {
         rule.runOnIdle { runBlocking { state.scrollTo(px) } }
         rule.waitForIdle()
@@ -112,16 +106,21 @@ class V2PagePartsTest {
 
     private lateinit var scroll: V2PageScroll
 
-    /** The page every settings page is: a bar over a title and [bodyHeight] of content. */
+    /** The page every settings page is: a pinned bar over a title and [bodyHeight] of content. */
     @Composable
     private fun BarPage(state: ScrollState, bodyHeight: Dp = 2000.dp) {
         scroll = rememberV2PageScroll(state)
-        Column(Modifier.fillMaxSize().nestedScroll(scroll.settle)) {
-            V2PageBar("Tags", onBack = {}, scroll = scroll, modifier = Modifier.testTag("bar"))
-            Column(Modifier.weight(1f).testTag("page").verticalScroll(state)) {
+        Box(Modifier.fillMaxSize().nestedScroll(scroll.settle)) {
+            Column(Modifier.fillMaxSize().testTag("page").verticalScroll(state)) {
                 V2PageBigTitle("Tags", scroll = scroll)
                 Spacer(Modifier.height(bodyHeight))
             }
+            V2PageBar(
+                "Tags",
+                onBack = {},
+                scroll = scroll,
+                modifier = Modifier.align(Alignment.TopStart).padding(top = V2Spacing.pageTopPadding).testTag("bar"),
+            )
         }
     }
 
@@ -141,35 +140,36 @@ class V2PagePartsTest {
     }
 
     @Test
-    fun theBarTitleShowsOnlyOnceTheBigTitleHasScrolledUnderIt() {
+    fun theTitleIsOneElementThatMorphsIntoTheBarAndBack() {
         val state = ScrollState(0)
         setContent { BarPage(state) }
         rule.waitForIdle()
-        assertEquals(0, barInk())
+        assertEquals(0f, scroll.titleProgress, 0f)
         // The big title stays the page's one heading; the bar's copy is drawn only.
         rule.onNodeWithText("Tags").assert(isHeading())
+        rule.onNodeWithContentDescription("Scroll to top").assertDoesNotExist()
 
-        scrollTo(state, scroll.titleHeightPx)
-        assertEquals("the small title waits until the big one is gone", 0, barInk())
+        scrollTo(state, collapsedAt() / 2)
+        assertEquals(0.5f, scroll.titleProgress, 0.02f)
         rule.onNodeWithContentDescription("Scroll to top").assertDoesNotExist()
 
         scrollTo(state, collapsedAt())
-        assertEquals(1f, scroll.barTitle, 0f)
-        assertTrue(barInk() > 0)
+        assertEquals(1f, scroll.titleProgress, 0f)
+        rule.onNodeWithContentDescription("Scroll to top").assertExists()
 
         scrollTo(state, 0)
-        assertEquals(0, barInk())
+        assertEquals(0f, scroll.titleProgress, 0f)
         rule.onNodeWithContentDescription("Scroll to top").assertDoesNotExist()
     }
 
     @Test
-    fun theBarTitleFollowsTheScrollWithNoTimeOfItsOwn() {
+    fun theTitleFollowsTheScrollWithNoTimeOfItsOwn() {
         val state = ScrollState(0)
         setContent { BarPage(state) }
         rule.waitForIdle()
         rule.mainClock.autoAdvance = false
-        rule.runOnUiThread { runBlocking { state.scrollTo(scroll.titleHeightPx + 6) } }
-        assertEquals(0.5f, scroll.barTitle, 0f)
+        rule.runOnUiThread { runBlocking { state.scrollTo(collapsedAt() / 2) } }
+        assertEquals(collapsedAt() / 2f / collapsedAt(), scroll.titleProgress, 0.001f)
     }
 
     @Test

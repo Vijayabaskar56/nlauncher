@@ -49,6 +49,7 @@ import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.V2TextField
+import com.vijayabaskar.nlauncher.ui.components.v2ProgressiveBlurEdges
 
 @Composable
 internal fun paletteRoleName(role: PaletteRole): String = stringResource(
@@ -88,7 +89,7 @@ internal fun PaletteEditorPage(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .settingsFadingEdges(scrollState, fadesTop = false)
+            .v2ProgressiveBlurEdges(scrollState)
             .verticalScroll(scrollState)
             .padding(horizontal = V2Spacing.pageMargin),
     ) {
@@ -250,7 +251,7 @@ internal fun ColorEditorPage(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .settingsFadingEdges(scrollState, fadesTop = false)
+            .v2ProgressiveBlurEdges(scrollState)
             .verticalScroll(scrollState)
             .padding(horizontal = V2Spacing.pageMargin),
     ) {

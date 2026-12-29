@@ -29,14 +29,20 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The header every settings page shares, as the page scrolls: whole, cut by the bar, just gone, half
- * way into the small title, and collapsed. No shot may show two titles.
+ * The header every settings page shares, as the page scrolls: the title is one element that shrinks
+ * into the bar: whole at the top, half way, settled beside the arrow, and with content scrolling
+ * under the progressive blur band.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w412dp-h915dp-mdpi")
 class PageHeaderScreenshotTest(private val theme: ThemeMode, private val stage: Stage) {
-    enum class Stage(val scrolled: Int) { Top(0), Mid(MID), Gone(TITLE_HEIGHT), Handover(TITLE_HEIGHT + 6), Collapsed(TITLE_HEIGHT + 12) }
+    enum class Stage(val scrolled: Int) {
+        Top(0),
+        Mid(COLLAPSED / 2),
+        Collapsed(COLLAPSED),
+        UnderBlur(COLLAPSED + 64),
+    }
 
     @get:Rule
     val composeRule = createComposeRule()
@@ -72,7 +78,8 @@ class PageHeaderScreenshotTest(private val theme: ThemeMode, private val stage: 
     companion object {
         /** The big title's height with the gap over it, at density 1. */
         private const val TITLE_HEIGHT = 37
-        private const val MID = 20
+        private const val HANDOVER = 12
+        private const val COLLAPSED = TITLE_HEIGHT + HANDOVER
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0} {1}")
