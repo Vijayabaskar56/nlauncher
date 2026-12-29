@@ -3,20 +3,26 @@ package com.vijayabaskar.nlauncher.ui.components
 import kotlin.math.abs
 
 /**
- * Where a page's header is at each scroll offset, in pixels. The big title takes the first
- * [titleHeight] of scrolling to pass under the bar; only then does the small one fade in, over the
- * next [handover]. So the two are never on screen together.
+ * Where a page's header is at each scroll offset, in pixels. The title stays whole at rest and
+ * morphs into the small title beside the bar over [collapsedAt]: its scale and offset follow the
+ * scroll one for one, then stay pinned.
  */
 internal data class V2PageHeaderGeometry(val titleHeight: Int, val handover: Int) {
-    /** The offset at which the small title is whole. */
+    /** The offset at which the title has settled beside the bar. */
     val collapsedAt: Int get() = titleHeight + handover
 
-    /** How much of the bar's small title and hairline shows with the page scrolled by [scrolled], 0 to 1. */
-    fun barTitleAt(scrolled: Float): Float = when {
-        scrolled <= titleHeight -> 0f
+    /** How far the title has morphed into the bar title with the page scrolled by [scrolled], 0 to 1. */
+    fun titleProgressAt(scrolled: Float): Float = when {
+        scrolled <= 0f -> 0f
         scrolled >= collapsedAt -> 1f
-        else -> (scrolled - titleHeight) / handover
+        else -> (scrolled / collapsedAt).coerceIn(0f, 1f)
     }
+
+    /** The title's scale at [progress]: 1 at the top, [barScale] beside the bar. */
+    fun titleScaleAt(progress: Float, barScale: Float): Float = 1f - (1f - barScale) * progress
+
+    /** How far the title is shifted from its rest place at [progress], falling to zero in the bar. */
+    fun titleShiftAt(progress: Float, restShift: Float): Float = restShift * (1f - progress)
 
     /** Where a page about to stop at [landing] should stop instead: the nearer end of the header, or null if it can stop there. */
     fun restFor(landing: Float): Int? = when {
