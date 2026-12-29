@@ -200,7 +200,7 @@ fun WorkBadgedRowFixture(mode: ThemeMode) {
                 ),
             ),
             onQueryChange = {},
-            onLaunch = {},
+            onLaunch = { _, _ -> },
             icons = icons,
             iconStyleKey = 0,
             onOpenSettings = {},

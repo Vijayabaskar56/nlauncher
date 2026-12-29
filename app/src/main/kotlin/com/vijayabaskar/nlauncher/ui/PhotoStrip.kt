@@ -23,6 +23,7 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -68,7 +69,7 @@ internal fun PhotoStrip(
     litId: String?,
     icons: RowIcons,
     iconStyleKey: Any?,
-    onLaunch: (LauncherResult) -> Unit,
+    onLaunch: (LauncherResult, icon: Rect?) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
     onShareMore: (() -> Unit)?,
 ) {
@@ -90,7 +91,7 @@ internal fun PhotoGridLine(
     marks: TitleMarks,
     icons: RowIcons,
     iconStyleKey: Any?,
-    onLaunch: (LauncherResult) -> Unit,
+    onLaunch: (LauncherResult, icon: Rect?) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
     onShareMore: (() -> Unit)?,
 ) {
@@ -115,7 +116,7 @@ private fun RowScope.PhotoTile(
     lit: Boolean,
     icons: RowIcons,
     iconStyleKey: Any?,
-    onLaunch: (LauncherResult) -> Unit,
+    onLaunch: (LauncherResult, icon: Rect?) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
     ratio: Float,
     marks: TitleMarks? = null,

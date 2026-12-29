@@ -15,8 +15,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -57,7 +62,7 @@ private val TallPadding = 10.dp
 internal fun FavoritesWidget(modifier: Modifier = Modifier) {
     val source = LocalBuiltinWidgets.current?.favorites
     if (source == null) {
-        FavoritesWidgetContent(rows = emptyList(), icons = null, iconStyleKey = null, onLaunch = {}, modifier = modifier)
+        FavoritesWidgetContent(rows = emptyList(), icons = null, iconStyleKey = null, onLaunch = { _, _ -> }, modifier = modifier)
         return
     }
     FavoritesWidgetContent(
@@ -74,7 +79,7 @@ internal fun FavoritesWidgetContent(
     rows: List<LauncherResult>,
     icons: RowIcons?,
     iconStyleKey: Any?,
-    onLaunch: (LauncherResult) -> Unit,
+    onLaunch: (LauncherResult, icon: Rect?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     if (rows.isEmpty() || icons == null) {
@@ -124,9 +129,10 @@ private fun FavoriteItem(
     iconStyleKey: Any?,
     iconSize: Dp,
     showLabel: Boolean,
-    onLaunch: (LauncherResult) -> Unit,
+    onLaunch: (LauncherResult, icon: Rect?) -> Unit,
     modifier: Modifier,
 ) {
+    val iconBounds = remember { mutableStateOf<Rect?>(null) }
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -135,19 +141,22 @@ private fun FavoriteItem(
                 interactionSource = null,
                 indication = V2FocusRing(LauncherTheme.shapes.row),
                 role = Role.Button,
-            ) { onLaunch(result) }
+            ) { onLaunch(result, iconBounds.value) }
             .clearAndSetSemantics {
                 contentDescription = result.title
                 role = Role.Button
                 onClick {
-                    onLaunch(result)
+                    onLaunch(result, iconBounds.value)
                     true
                 }
             },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Box(contentAlignment = Alignment.Center) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier.onGloballyPositioned { coordinates -> iconBounds.value = coordinates.boundsInWindow() },
+        ) {
             ResultIcon(result = result, size = iconSize, icons = icons, iconStyleKey = iconStyleKey)
         }
         if (showLabel) {

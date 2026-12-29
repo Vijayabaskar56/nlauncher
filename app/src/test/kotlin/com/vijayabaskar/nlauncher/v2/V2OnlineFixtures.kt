@@ -147,7 +147,7 @@ private fun OnlineSearch(dark: Boolean, query: String, sections: List<ResultSect
                 query = query,
                 sections = sections,
                 onQueryChange = {},
-                onLaunch = {},
+                onLaunch = { _, _ -> },
                 icons = icons,
                 iconStyleKey = 0,
                 onOpenSettings = {},

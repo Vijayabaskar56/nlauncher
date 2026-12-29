@@ -165,7 +165,7 @@ class SheetKeyboardTest {
                     query = "",
                     sections = listOf(ResultSection(ResultSectionKind.Applications, listOf(AppResult(calculator)))),
                     onQueryChange = {},
-                    onLaunch = {},
+                    onLaunch = { _, _ -> },
                     icons = icons,
                     iconStyleKey = 0,
                     onOpenSettings = {},

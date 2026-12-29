@@ -55,7 +55,7 @@ class ResultCardsTypingTest {
                     sections = shown.sections,
                     sectionsQuery = shown.query,
                     onQueryChange = {},
-                    onLaunch = {},
+                    onLaunch = { _, _ -> },
                     icons = icons,
                     iconStyleKey = 0,
                     onOpenSettings = {},

@@ -197,19 +197,19 @@ class BuiltinWidgetScreenshotTest(private val theme: ThemeMode, private val ligh
         WidgetSheet {
             Labelled("2 × 1 · 4 × 1") {
                 Row(horizontalArrangement = Arrangement.spacedBy(Grid4.gap)) {
-                    Cells(Grid4, 2, 1) { FavoritesWidgetContent(Favorites, icons, style, {}) }
-                    Cells(Grid4, 2, 1) { FavoritesWidgetContent(emptyList(), icons, style, {}) }
+                    Cells(Grid4, 2, 1) { FavoritesWidgetContent(Favorites, icons, style, { _, _ -> }) }
+                    Cells(Grid4, 2, 1) { FavoritesWidgetContent(emptyList(), icons, style, { _, _ -> }) }
                 }
             }
-            Cells(Grid4, 4, 1) { FavoritesWidgetContent(Favorites, icons, style, {}) }
+            Cells(Grid4, 4, 1) { FavoritesWidgetContent(Favorites, icons, style, { _, _ -> }) }
             Labelled("4 × 2") {
-                Cells(Grid4, 4, 2) { FavoritesWidgetContent(Favorites, icons, style, {}) }
+                Cells(Grid4, 4, 2) { FavoritesWidgetContent(Favorites, icons, style, { _, _ -> }) }
             }
-            Cells(Grid4, 4, 1) { FavoritesWidgetContent(emptyList(), icons, style, {}) }
+            Cells(Grid4, 4, 1) { FavoritesWidgetContent(emptyList(), icons, style, { _, _ -> }) }
             Labelled("6 × 7 grid, 2 × 1 · 4 × 2") {
                 Row(horizontalArrangement = Arrangement.spacedBy(Dense.gap)) {
-                    Cells(Dense, 2, 1) { FavoritesWidgetContent(Favorites, icons, style, {}) }
-                    Cells(Dense, 4, 2) { FavoritesWidgetContent(Favorites, icons, style, {}) }
+                    Cells(Dense, 2, 1) { FavoritesWidgetContent(Favorites, icons, style, { _, _ -> }) }
+                    Cells(Dense, 4, 2) { FavoritesWidgetContent(Favorites, icons, style, { _, _ -> }) }
                 }
             }
         }
@@ -411,7 +411,7 @@ private fun fixtureRowIcons(style: IconStyle) = RowIcons(
 )
 
 private fun fixtureEnvironment(style: IconStyle) = BuiltinWidgetEnvironment(
-    favorites = FavoritesSource(rows = { Favorites }, icons = fixtureRowIcons(style), iconStyleKey = style, onLaunch = {}),
+    favorites = FavoritesSource(rows = { Favorites }, icons = fixtureRowIcons(style), iconStyleKey = style, onLaunch = { _, _ -> }),
     calendar = null,
 )
 

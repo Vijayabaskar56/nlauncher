@@ -62,6 +62,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toAndroidRect
 import androidx.compose.ui.platform.LocalContext
@@ -157,6 +158,7 @@ import com.vijayabaskar.nlauncher.ui.gridIconSizeDp
 import com.vijayabaskar.nlauncher.ui.home.HomeIcons
 import com.vijayabaskar.nlauncher.ui.home.HomeNotices
 import com.vijayabaskar.nlauncher.ui.home.HomeScreen
+import com.vijayabaskar.nlauncher.ui.home.LocalHomeLanding
 import com.vijayabaskar.nlauncher.ui.home.HideStatusBarEffect
 import com.vijayabaskar.nlauncher.ui.home.HomeSystemBarsEffect
 import com.vijayabaskar.nlauncher.ui.home.WallpaperDimLayer
@@ -591,12 +593,18 @@ class LauncherActivity : ComponentActivity() {
         // Only the Home button itself, never an icon launch, and only over bare Home.
         val homeButtonOnHome = wasShowingHome && intent.hasCategory(Intent.CATEGORY_HOME) && !viewModel.isSettingsOpen &&
             !pinRequests.isOpen && viewModel.actionTarget == null
+        if (wasShowingHome) viewModel.onHomeButtonInsideLauncher()
         viewModel.clearQuery()
         viewModel.dismissActions()
         viewModel.stopCustomizing()
         viewModel.closeSettings()
         backupController.cancelPending()
         viewModel.onHomePressed(wasShowingHome, homeButtonOnHome)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.onHomeReturned()
     }
 
     override fun onPause() {
@@ -607,6 +615,7 @@ class LauncherActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) viewModel.onHomeReturned()
         if (!hasFocus || !leftWithKeyboardUp) return
         leftWithKeyboardUp = false
         // Search is still open after a permission prompt, say, and so is its keyboard; a launch closed both.
@@ -693,10 +702,17 @@ private fun LauncherViewModel.homeIcons(style: IconStyle, onCard: HomeIcons? = n
 @Composable
 private fun rememberHomeShortcuts(viewModel: LauncherViewModel): HomeShortcuts {
     val pinnedShortcuts by viewModel.homeShortcuts.collectAsStateWithLifecycle()
-    return remember(pinnedShortcuts) {
+    val view = LocalView.current
+    val animationsDisabled = rememberAnimationsDisabled()
+    return remember(pinnedShortcuts, viewModel, view, animationsDisabled) {
         HomeShortcuts(
             byId = pinnedShortcuts,
-            launch = viewModel::launchShortcut,
+            launch = { shortcut, icon ->
+                viewModel.launchShortcut(
+                    shortcut,
+                    icon?.roundToIntRect()?.toAndroidRect()?.let { launchOrigin(view, it, animationsDisabled) },
+                )
+            },
             load = viewModel::loadShortcutIcon,
             cached = viewModel::cachedShortcutIcon,
         )
@@ -796,9 +812,11 @@ private fun rememberHiddenApps(viewModel: LauncherViewModel, settings: LauncherS
 @Composable
 private fun rememberBuiltinWidgets(viewModel: LauncherViewModel, settings: LauncherSettings): BuiltinWidgetEnvironment {
     val context = LocalContext.current
+    val view = LocalView.current
+    val animationsDisabled = rememberAnimationsDisabled()
     val iconStyle = rememberIconStyle(settings, onCard = true)
     val currentSettings by rememberUpdatedState(settings)
-    return remember(viewModel, iconStyle, context) {
+    return remember(viewModel, iconStyle, context, view, animationsDisabled) {
         val calendarSource = CalendarSource(context.contentResolver, ContextPermissionChecker(context))
         val systemActions = SystemActions(context)
         BuiltinWidgetEnvironment(
@@ -827,7 +845,12 @@ private fun rememberBuiltinWidgets(viewModel: LauncherViewModel, settings: Launc
                 },
                 icons = viewModel.rowIcons(iconStyle),
                 iconStyleKey = iconStyle,
-                onLaunch = viewModel::launch,
+                onLaunch = { result, icon ->
+                    viewModel.launch(
+                        result,
+                        origin = icon?.roundToIntRect()?.toAndroidRect()?.let { launchOrigin(view, it, animationsDisabled) },
+                    )
+                },
             ),
             calendar = CalendarAgendaSource(
                 upcoming = { calendarSource.upcoming(days = CALENDAR_WIDGET_DAYS, limit = CALENDAR_WIDGET_READ_LIMIT) },
@@ -880,6 +903,7 @@ private fun HomeSurface(
     val adder = LocalWidgetAdder.current
     val context = LocalContext.current
     val view = LocalView.current
+    val animationsDisabled = rememberAnimationsDisabled()
     val shortcuts by viewModel.shortcuts.collectAsStateWithLifecycle()
     val homeShortcuts = rememberHomeShortcuts(viewModel)
     var pickerPage by remember { mutableStateOf<Int?>(null) }
@@ -888,7 +912,11 @@ private fun HomeSurface(
     val homeBackdrop = rememberV2BackdropState()
     val widgetLanding = remember { WidgetLanding() }
 
-    CompositionLocalProvider(LocalHomeShortcuts provides homeShortcuts, LocalWidgetLanding provides widgetLanding) {
+    CompositionLocalProvider(
+        LocalHomeShortcuts provides homeShortcuts,
+        LocalWidgetLanding provides widgetLanding,
+        LocalHomeLanding provides viewModel.homeLanding,
+    ) {
     HomeScreen(
         home = settings.home,
         apps = apps,
@@ -907,7 +935,7 @@ private fun HomeSurface(
         onPageSettled = viewModel::onHomePageSettled,
         onOpenFolder = viewModel::onOpenFolder,
         onLaunch = { app, icon ->
-            viewModel.launchApp(app, icon?.let { launchOrigin(view, it.roundToIntRect().toAndroidRect()) })
+            viewModel.launchApp(app, icon?.let { launchOrigin(view, it.roundToIntRect().toAndroidRect(), animationsDisabled) })
         },
         onOpenSearch = viewModel::openSearch,
         onHomeChange = { transform -> viewModel.updateSettings { current -> current.copy(home = transform(current.home)) } },
@@ -936,7 +964,9 @@ private fun HomeSurface(
         shortcutsFor = { app ->
             shortcuts.filter { shortcut -> shortcut.belongsTo(app) }
         },
-        onLaunchShortcut = viewModel::launchShortcut,
+        onLaunchShortcut = { shortcut, icon ->
+            viewModel.launchShortcut(shortcut, icon?.let { launchOrigin(view, it.roundToIntRect().toAndroidRect(), animationsDisabled) })
+        },
         onSwipeUpFollow = onSwipeUpFollow,
         onSwipeUpRelease = onSwipeUpRelease,
         homeButtonPresses = viewModel.homeButtonPresses,
@@ -1107,9 +1137,17 @@ private fun Launcher(
         }
     }
     val sheetAnswer = remember { SheetAnswer() }
-    val launch:(LauncherResult) -> Unit = remember(viewModel, fail) {
-        { result ->
-            if (!sheetAnswer.isDoubleTap()) viewModel.launch(result, onUnavailable = { fail(R.string.action_app_unavailable) })
+    val view = LocalView.current
+    val animationsDisabled = rememberAnimationsDisabled()
+    val launch:(LauncherResult, Rect?) -> Unit = remember(viewModel, fail, view, animationsDisabled) {
+        { result, icon ->
+            if (!sheetAnswer.isDoubleTap()) {
+                viewModel.launch(
+                    result,
+                    origin = icon?.roundToIntRect()?.toAndroidRect()?.let { launchOrigin(view, it, animationsDisabled) },
+                    onUnavailable = { fail(R.string.action_app_unavailable) },
+                )
+            }
         }
     }
     val settingsLabel = stringResource(R.string.launcher_settings)

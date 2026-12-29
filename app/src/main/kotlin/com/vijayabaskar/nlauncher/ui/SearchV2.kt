@@ -659,7 +659,7 @@ internal fun AllAppsScreenV2(
     icons: RowIcons,
     iconStyleKey: Any?,
     badgeCount: (LauncherResult) -> Int,
-    onLaunch: (LauncherResult) -> Unit,
+    onLaunch: (LauncherResult, icon: Rect?) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
     onEditTags: () -> Unit,
     modifier: Modifier = Modifier,
@@ -815,7 +815,7 @@ internal fun SearchTagsScreenV2(
     icons: RowIcons,
     iconStyleKey: Any?,
     badgeCount: (LauncherResult) -> Int,
-    onLaunch: (LauncherResult) -> Unit,
+    onLaunch: (LauncherResult, icon: Rect?) -> Unit,
     onEditTags: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenSettings: (() -> Unit)? = null,
@@ -890,7 +890,7 @@ internal fun SearchTagsScreenV2(
             },
             showProfiles = false,
             onAppClick = { app ->
-                shown.firstOrNull { it.title == app.label }?.let(onLaunch)
+                shown.firstOrNull { it.title == app.label }?.let { result -> onLaunch(result, null) }
             },
             emptyTitle = if (selectedIndex == 0) {
                 stringResource(R.string.launcher_favourites_empty)

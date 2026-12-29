@@ -219,7 +219,8 @@ fun HomeScreen(
     onOpenAllApps: () -> Unit = {},
     onOpenTags: () -> Unit = {},
     shortcutsFor: (InstalledApp) -> List<AppShortcut> = { emptyList() },
-    onLaunchShortcut: (AppShortcut) -> Unit = {},
+    /** Opens a pinned shortcut; `icon` is where its tapped tile is in the window. */
+    onLaunchShortcut: (AppShortcut, icon: Rect?) -> Unit = { _, _ -> },
     onSwipeUpFollow: ((Float) -> Unit)? = null,
     onSwipeUpRelease: ((commit: Boolean, speed: Float) -> Unit)? = null,
     /** Bumped by each Home button press that found Home already showing; see [HomeGesture.HomeButton]. */
@@ -277,6 +278,8 @@ fun HomeScreen(
     // by how open they are, and the page column blurs by the strongest of them.
     val homeBackdrop = rememberV2BackdropState()
     val editMotion = rememberEditMotionState()
+    val landing = LocalHomeLanding.current
+    HomeLandingEffect(landing)
     val tileBounds = remember { HashMap<HomeItemKey, Rect>() }
     // Where each icon was when it was last tapped: what its app grows out of.
     val openedFrom = remember { HashMap<HomeItemKey, Rect>() }
@@ -372,9 +375,10 @@ fun HomeScreen(
     }
     val currentOpenFolderId = rememberUpdatedState(openFolderId)
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
+    DisposableEffect(lifecycleOwner, landing) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_STOP) {
+                landing?.cut()
                 resizing = false
                 widgetMenuVisible = false
                 // Frames stop with Home, so the rest of a close would play when it comes back.
@@ -1079,6 +1083,11 @@ fun HomeScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
+            .graphicsLayer {
+                val scale = landing?.homeScale() ?: 1f
+                scaleX = scale
+                scaleY = scale
+            }
             .windowInsetsPadding(restingSystemBars())
             .onGloballyPositioned { coordinates ->
                 rootOrigin.value = coordinates.positionInWindow()
@@ -1589,7 +1598,7 @@ fun HomeScreen(
                                 },
                             ) {
                                 endTileMenu()
-                                onLaunchShortcut(shortcut)
+                                onLaunchShortcut(shortcut, member?.bounds ?: tileBounds[menuKey])
                             }
                         },
                         spotlight = shownMenu.face?.let { face ->
