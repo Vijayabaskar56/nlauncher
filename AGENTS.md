@@ -116,6 +116,12 @@ E2E_FULL=1 npx e2e run               # the whole suite, once, at the end
 - The whole suite takes about 30 minutes on the Mac emulator (measured 2026-12-23). While working, run only the file you are changing, or
   one test with `npx e2e run tests/<file> --grep "<test name>"`. Run the whole suite once, when
   the work is otherwise done, to catch what the change broke elsewhere.
+- After a whole-suite run with failures, rerun only the files that failed, by name, until each
+  one passes. The last report already lists them, so never rerun the whole suite to find out what
+  still fails. One exception: when most files failed from one shared cause (a helper, the build,
+  the device), fix it, pass one file, then run the whole suite once more. After that run the rule
+  above applies again, with no second exception. A failed per-merge or single-file run never
+  turns into a whole-suite run; fix it and rerun those same files.
 - After each merge into an integration branch: the gate, then `tests/smoke.e2e.ts` and
   `tests/home.e2e.ts`, then at most three files for the flow that merge changed. Merge several
   small branches before one such run. Never the whole suite per merge: "changed" runs grew to 10–12
