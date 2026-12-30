@@ -1,6 +1,7 @@
 package com.vijayabaskar.nlauncher.ui.home
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
@@ -25,9 +26,12 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.homegrid.CellRect
+import com.vijayabaskar.nlauncher.homegrid.GridPlacement
 import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
 import com.vijayabaskar.nlauncher.homegrid.HomeGrid
 import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
+import com.vijayabaskar.nlauncher.homegrid.rect
+import com.vijayabaskar.nlauncher.homegrid.tileKey
 import com.vijayabaskar.nlauncher.settings.HomeFolder
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.HomeTile
@@ -72,29 +76,36 @@ internal fun HomePage(
     onOpenFolder: (HomeFolder) -> Unit,
     tileGestureHandlers: HomeTileGestureHandlers,
     widgetGestureHandlers: HomeWidgetGestureHandlers,
-    resizeWidgetId: Int?,
+    /** The widget or folder in the resize frame. */
+    resizeKey: HomeItemKey?,
     onWidgetMenuRequested: (Int) -> Unit,
-    onResize: (appWidgetId: Int, spanX: Int, spanY: Int) -> Boolean,
+    onCycleWidgetFace: (Int) -> Unit = {},
+    clockTapWaitsForDoubleTap: Boolean = false,
+    onResize: (key: HomeItemKey, spanX: Int, spanY: Int) -> Boolean,
     modifier: Modifier = Modifier,
-    resizing: Boolean = resizeWidgetId != null,
+    resizing: Boolean = resizeKey != null,
     onResizeDone: () -> Unit = {},
     onResizeHidden: () -> Unit = {},
+    onResizePreview: (key: HomeItemKey, spanX: Int, spanY: Int) -> Unit = { _, _, _ -> },
     editing: Boolean = false,
     editFraction: () -> Float = { 0f },
     selectedKey: HomeItemKey? = null,
     onSelectTile: (HomeItemKey) -> Unit = {},
     onRemoveTile: (HomeItemKey) -> Unit = {},
     dragState: HomeDragState? = null,
+    reflow: HomeReflowState? = null,
     onTileBounds: (HomeItemKey, Rect) -> Unit = { _, _ -> },
     onOpenFrom: (HomeItemKey, Rect) -> Unit = { _, _ -> },
     itemMotions: HomeItemMotions? = null,
+    folderMotion: FolderMotion? = null,
     widgetLabel: (appWidgetId: Int) -> String = { "" },
     isShowing: () -> Boolean = { true },
 ) {
     val columns = home.layout.columns
     val rows = home.layout.rows
     val showLabels = home.layout.showLabels
-    val iconSize = metrics.iconSize.dp
+    val pitchX = (metrics.cellWidth + metrics.gap).dp
+    val pitchY = (metrics.cellHeight + metrics.gap).dp
     val animationsDisabled = rememberAnimationsDisabled()
     val pinnedShortcuts = LocalHomeShortcuts.current.byId
     val pageTiles = remember(home.tiles, page) {
@@ -136,14 +147,15 @@ internal fun HomePage(
             add(
                 HomePageItem(
                     key = key,
-                    rect = CellRect(x = tile.x, y = tile.y),
+                    rect = tile.rect,
                 ) {
                     HomeTileCell(
                         view = view,
                         icons = icons,
                         iconStyleKey = iconStyleKey,
                         badgeCount = badgeCount,
-                        iconSize = iconSize,
+                        iconSize = metrics.iconSizeOf(tile).dp,
+                        dockIconSize = metrics.iconSize.dp,
                         showLabels = showLabels,
                         onLaunch = onLaunch,
                         onOpenFolder = onOpenFolder,
@@ -154,8 +166,15 @@ internal fun HomePage(
                         onRemove = { onRemoveTile(view.key) },
                         onBounds = { rect -> onTileBounds(view.key, rect) },
                         onOpenFrom = { rect -> onOpenFrom(view.key, rect) },
+                        onLaunchMemberFrom = { app, rect ->
+                            if (rect != null) onOpenFrom(HomeItemKey.App(app.id), rect)
+                            onLaunch(app)
+                        },
                         dragState = dragState,
-                        modifier = Modifier.itemMotion(itemMotions, view.key),
+                        folderMotion = folderMotion,
+                        modifier = Modifier
+                            .itemMotion(itemMotions, view.key)
+                            .reflow(reflow, view.key, GridPlacement(page, tile.rect), pitchX, pitchY),
                     )
                 },
             )
@@ -182,6 +201,13 @@ internal fun HomePage(
                             // The place it rests in: its menu must not sit off a widget that has risen.
                             .onGloballyPositioned { layout -> onTileBounds(widgetKey, layout.boundsInWindow()) }
                             .itemMotion(itemMotions, widgetKey)
+                            .reflow(
+                                reflow,
+                                widgetKey,
+                                GridPlacement(page, CellRect(widget.x, widget.y, widget.spanX, widget.spanY)),
+                                pitchX,
+                                pitchY,
+                            )
                             .widgetLanding(widgetLanding, widget.appWidgetId),
                     ) {
                         if (heldWidget && dragState?.isDragging == true) {
@@ -217,16 +243,23 @@ internal fun HomePage(
                             onMenuRequested = { onWidgetMenuRequested(widget.appWidgetId) },
                             onSelect = if (editing) ({ onSelectTile(widgetKey) }) else null,
                             canStartDrag = widgetGestureHandlers.canStartDrag,
-                            clock = {
-                                HomeClock(
-                                    face = home.clockFace,
-                                    showNextAlarm = home.showNextAlarm,
-                                    showBattery = home.showBattery,
-                                    isShowing = isShowing,
-                                    rowHeight = metrics.widgetHeight(widget.spanY).dp,
-                                    editFraction = editFraction,
-                                )
+                            clock = { face, fitToPlate, tap ->
+                                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                                    HomeClock(
+                                        face = face,
+                                        showNextAlarm = home.showNextAlarm,
+                                        showBattery = home.showBattery,
+                                        isShowing = isShowing,
+                                        rowHeight = maxHeight,
+                                        editFraction = editFraction,
+                                        fitToPlate = fitToPlate,
+                                        tap = tap,
+                                    )
+                                }
                             },
+                            clockDefault = home.clockFace,
+                            onCycleFace = { onCycleWidgetFace(widget.appWidgetId) },
+                            clockTapWaitsForDoubleTap = clockTapWaitsForDoubleTap,
                             onHeld = { held ->
                                 pressed = held
                                 widgetGestureHandlers.onHeld(held)
@@ -269,19 +302,23 @@ internal fun HomePage(
             )
         }
 
-        val resizingWidget = resizeWidgetId?.let { id -> pageWidgets.firstOrNull { widget -> widget.appWidgetId == id } }
-        if (resizingWidget != null) {
+        val resizingWidget = pageWidgets.firstOrNull { widget -> HomeItemKey.Widget(widget.appWidgetId) == resizeKey }
+        val resizingFolder = pageTiles.firstOrNull { tile -> tile.folder != null && tileKey(tile) == resizeKey }
+        val keyInFrame = resizeKey
+        if (keyInFrame != null && (resizingWidget != null || resizingFolder != null)) {
             add(
                 HomePageItem(
-                    key = "resize:${resizingWidget.appWidgetId}",
+                    key = "resize:$keyInFrame",
                     rect = CellRect(x = 0, y = 0, spanX = columns, spanY = rows),
                 ) {
-                    WidgetResizeOverlay(
-                        widget = resizingWidget,
+                    val item = resizingWidget?.let { widget -> resizableWidget(widget, metrics, columns, rows) }
+                        ?: resizingFolder?.let { tile -> resizableFolder(home, tile) }
+                        ?: return@HomePageItem
+                    ItemResizeOverlay(
+                        item = item,
                         metrics = metrics,
-                        columns = columns,
-                        rows = rows,
-                        onResize = { spanX, spanY -> onResize(resizingWidget.appWidgetId, spanX, spanY) },
+                        onResize = { spanX, spanY -> onResize(keyInFrame, spanX, spanY) },
+                        onPreview = { spanX, spanY -> onResizePreview(keyInFrame, spanX, spanY) },
                         onDone = onResizeDone,
                         visible = resizing,
                         onHidden = onResizeHidden,

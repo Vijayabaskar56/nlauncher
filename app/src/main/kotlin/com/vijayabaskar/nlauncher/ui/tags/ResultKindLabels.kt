@@ -30,13 +30,13 @@ fun kindLabelOf(kind: ResultKind): Int = when (kind) {
 /** The glyph a placeholder row shows for a marked result that cannot be drawn now. */
 internal fun kindGlyph(kind: ResultKind): ImageVector = when (kind) {
     ResultKind.App -> V2Glyphs.Grid
-    ResultKind.Shortcut -> V2Glyphs.Send
+    ResultKind.Shortcut -> V2Glyphs.Shortcut
     ResultKind.Setting -> V2Glyphs.Settings
     ResultKind.Contact -> V2Glyphs.Contact
     ResultKind.Event -> V2Glyphs.Calendar
     ResultKind.File -> V2Glyphs.Document
     ResultKind.Article -> V2Glyphs.Book
     ResultKind.Website -> SettingRowGlyphs.Browser
-    ResultKind.QuickAction -> V2Glyphs.Bulb
+    ResultKind.QuickAction -> V2Glyphs.Bolt
     ResultKind.Note -> V2Glyphs.Note
 }

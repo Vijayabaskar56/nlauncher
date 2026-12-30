@@ -13,6 +13,9 @@ enum class LaunchPurpose {
 
     /** An app asks to pin a shortcut or a widget; the launcher asks the user first. */
     ConfirmPin,
+
+    /** A link that a settings row's "Copy link" made, tapped somewhere else: open that part of Settings. */
+    OpenSettings,
 }
 
 /** Plain strings, so the rule needs no Android classes; the activity passes `intent.action`. */
@@ -28,10 +31,14 @@ object LaunchActions {
 
     /** `LauncherApps.ACTION_CONFIRM_PIN_APPWIDGET`. */
     const val CONFIRM_PIN_APPWIDGET = "android.content.pm.action.CONFIRM_PIN_APPWIDGET"
+
+    /** `Intent.ACTION_VIEW`. The manifest takes it for `nlauncher://settings` links only. */
+    const val VIEW = "android.intent.action.VIEW"
 }
 
 fun launchPurpose(action: String?): LaunchPurpose = when (action) {
     LaunchActions.OPEN_SEARCH, LaunchActions.ASSIST -> LaunchPurpose.OpenSearch
     LaunchActions.CONFIRM_PIN_SHORTCUT, LaunchActions.CONFIRM_PIN_APPWIDGET -> LaunchPurpose.ConfirmPin
+    LaunchActions.VIEW -> LaunchPurpose.OpenSettings
     else -> LaunchPurpose.Home
 }

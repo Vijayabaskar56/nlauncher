@@ -2,7 +2,9 @@ package com.vijayabaskar.nlauncher.ui.home.builtin
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +25,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.notes.NotesWidgetPad
+import com.vijayabaskar.nlauncher.settings.WidgetShape
 import com.vijayabaskar.nlauncher.theme.LauncherFonts
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
@@ -33,8 +36,8 @@ import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
  * notes are the launcher's, so a change shows as it is made.
  */
 @Composable
-internal fun NotesWidget(modifier: Modifier = Modifier) {
-    val source = LocalBuiltinWidgets.current?.notes ?: return NotesWidgetPicture(modifier)
+internal fun NotesWidget(modifier: Modifier = Modifier, shape: WidgetShape = WidgetShape.Auto) {
+    val source = LocalBuiltinWidgets.current?.notes ?: return NotesWidgetPicture(modifier, shape)
     val self = remember { Any() }
     LaunchedEffect(source, source.shownBy) { if (source.shownBy == null) source.shownBy = self }
     DisposableEffect(source) {
@@ -45,10 +48,30 @@ internal fun NotesWidget(modifier: Modifier = Modifier) {
         }
     }
     when (source.shownBy) {
-        self -> NotesWidgetPad(source.viewModel, onOpenNotes = source.onOpen, onWriting = { stop -> source.stopWriting = stop }, modifier = modifier)
+        self -> NotesShaped(shape, modifier) { inner ->
+            NotesWidgetPad(source.viewModel, onOpenNotes = source.onOpen, onWriting = { stop -> source.stopWriting = stop }, modifier = inner)
+        }
         // Until the pad is this widget's to show.
         null -> Unit
-        else -> WidgetMessage(V2Glyphs.Note, title = stringResource(R.string.builtin_notes_second), hint = stringResource(R.string.builtin_notes_second_hint), modifier = modifier)
+        else -> WidgetMessage(
+            V2Glyphs.Note,
+            title = stringResource(R.string.builtin_notes_second),
+            hint = stringResource(R.string.builtin_notes_second_hint),
+            modifier = modifier,
+            shape = shape,
+        )
+    }
+}
+
+/** A note pad fills its rounded square itself; a circle or pill keeps the pad inside a plate of its shape. */
+@Composable
+private fun NotesShaped(shape: WidgetShape, modifier: Modifier, content: @Composable (Modifier) -> Unit) {
+    if (shape == WidgetShape.Auto || shape == WidgetShape.RoundedSquare) {
+        content(modifier.fillMaxSize())
+        return
+    }
+    BuiltinPlate(modifier = modifier, shape = shape, padding = PaddingValues(0.dp)) {
+        content(Modifier.fillMaxSize())
     }
 }
 
@@ -57,30 +80,39 @@ internal fun NotesWidget(modifier: Modifier = Modifier) {
  * It follows the pad's look only as far as a picture needs.
  */
 @Composable
-internal fun NotesWidgetPicture(modifier: Modifier = Modifier) {
-    val colors = LauncherTheme.colors
-    val shape = RoundedCornerShape(PictureCorner)
-    Column(modifier.fillMaxSize().clip(shape).background(colors.tile)) {
-        Box(
-            Modifier.fillMaxWidth().height(PictureStrip).background(colors.tile2).drawBehind {
-                val radius = PictureHole.toPx() / 2
-                val inset = PictureHolesInset.toPx()
-                val step = (size.width - 2 * inset - 2 * radius) / (PICTURE_HOLES - 1)
-                repeat(PICTURE_HOLES) { hole -> drawCircle(colors.bg, radius, Offset(inset + radius + step * hole, size.height - radius / 2)) }
-            },
-        )
-        Column(Modifier.padding(horizontal = WidgetPlatePadding, vertical = CompactWidgetPlatePadding)) {
-            val words = LauncherTheme.typography.title.copy(fontFamily = LauncherFonts.reading)
-            Text(stringResource(R.string.builtin_notes_preview_first), style = LauncherTheme.typography.titleStrong.copy(fontFamily = LauncherFonts.reading), color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(4.dp))
-            Text(stringResource(R.string.builtin_notes_preview_second), style = words, color = colors.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(stringResource(R.string.builtin_notes_preview_third), style = words, color = colors.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+internal fun NotesWidgetPicture(modifier: Modifier = Modifier, shape: WidgetShape = WidgetShape.Auto) {
+    NotesShaped(shape, modifier) { inner ->
+        val colors = LauncherTheme.colors
+        BoxWithConstraints(inner.fillMaxSize()) {
+            val compact = maxHeight < CompactHeight
+            val corner = RoundedCornerShape(PictureCorner)
+            val strip = if (compact) CompactPictureStrip else PictureStrip
+            val horizontal = if (compact) 12.dp else WidgetPlatePadding
+            val vertical = if (compact) 8.dp else CompactWidgetPlatePadding
+            Column(Modifier.fillMaxSize().clip(corner).background(colors.tile)) {
+                Box(
+                    Modifier.fillMaxWidth().height(strip).background(colors.tile2).drawBehind {
+                        val radius = PictureHole.toPx() / 2
+                        val inset = PictureHolesInset.toPx()
+                        val step = (size.width - 2 * inset - 2 * radius) / (PICTURE_HOLES - 1)
+                        repeat(PICTURE_HOLES) { hole -> drawCircle(colors.bg, radius, Offset(inset + radius + step * hole, size.height - radius / 2)) }
+                    },
+                )
+                Column(Modifier.padding(horizontal = horizontal, vertical = vertical)) {
+                    val words = LauncherTheme.typography.title.copy(fontFamily = LauncherFonts.reading)
+                    Text(stringResource(R.string.builtin_notes_preview_first), style = LauncherTheme.typography.titleStrong.copy(fontFamily = LauncherFonts.reading), color = colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(if (compact) 2.dp else 4.dp))
+                    Text(stringResource(R.string.builtin_notes_preview_second), style = words, color = colors.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(stringResource(R.string.builtin_notes_preview_third), style = words, color = colors.text2, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
     }
 }
 
 private val PictureCorner = 18.dp
 private val PictureStrip = 32.dp
+private val CompactPictureStrip = 22.dp
 private val PictureHole = 7.dp
 private val PictureHolesInset = 12.dp
 private const val PICTURE_HOLES = 24

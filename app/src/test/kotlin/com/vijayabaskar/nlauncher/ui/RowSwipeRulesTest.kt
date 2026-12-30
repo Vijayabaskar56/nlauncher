@@ -2,6 +2,7 @@ package com.vijayabaskar.nlauncher.ui
 
 import android.content.ComponentName
 import android.os.UserHandle
+import com.vijayabaskar.nlauncher.apps.AppShortcut
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.apps.ProfileKind
 import com.vijayabaskar.nlauncher.commands.Calculation
@@ -14,6 +15,10 @@ import com.vijayabaskar.nlauncher.search.EventItem
 import com.vijayabaskar.nlauncher.search.FileItem
 import com.vijayabaskar.nlauncher.search.RequiredAccess
 import com.vijayabaskar.nlauncher.search.WebsiteItem
+import com.vijayabaskar.nlauncher.settingsearch.LauncherSettingsSection
+import com.vijayabaskar.nlauncher.settingsearch.SettingCategory
+import com.vijayabaskar.nlauncher.settingsearch.SettingDestination
+import com.vijayabaskar.nlauncher.settingsearch.SettingTarget
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -61,6 +66,24 @@ class RowSwipeRulesTest {
     }
 
     @Test
+    fun aShortcutIsStarredOrUnstarredAndItsAppLookedUp() {
+        val owner = app().app
+        val shortcut = ShortcutResult(AppShortcut(owner.component.packageName, "home", owner.user, 0L, "Home", owner.component), owner)
+        assertEquals(RowSwipes(ResultAction.AddToFavourites, ResultAction.AppInfo), rowSwipes(shortcut))
+        assertEquals(RowSwipes(ResultAction.RemoveFromFavourites, ResultAction.AppInfo), rowSwipes(shortcut, isFavorite = true))
+        assertEquals("no app in the list to look up", RowSwipes(ResultAction.AddToFavourites, null), rowSwipes(shortcut.copy(app = null)))
+    }
+
+    @Test
+    fun aSettingIsStarredOrUnstarred() {
+        val setting = SettingResult(
+            SettingDestination("setting:wifi", "Wi-Fi", emptyList(), SettingTarget.Launcher(LauncherSettingsSection.Search), SettingCategory.Network),
+        )
+        assertEquals(RowSwipes(ResultAction.AddToFavourites, null), rowSwipes(setting))
+        assertEquals(RowSwipes(ResultAction.RemoveFromFavourites, null), rowSwipes(setting, isFavorite = true))
+    }
+
+    @Test
     fun aFileShowsItsFolderAndAnEventItsPlace_andBothAreShared() {
         val file = FileResult(FileItem(contentUri = "content://media/external/file/1", name = "Lease.pdf"))
         assertEquals(RowSwipes(ResultAction.ShowInFolder, ResultAction.Share), rowSwipes(file))
@@ -83,7 +106,8 @@ class RowSwipeRulesTest {
     }
 
     @Test
-    fun answersQuickActionsAndTheAccessRowDoNotSwipe() {
+    fun answersNotesQuickActionsAndTheAccessRowDoNotSwipe() {
+        assertNull("starring a note would store its title", rowSwipes(NoteResult("com.example.notes", "1", "Market list", null)))
         assertNull(rowSwipes(CommandResult(Calculation("6 × 7", "42"))))
         assertNull(rowSwipes(QuickActionResult(QuickAction.Call(mobile.number), mobile.number)))
         assertNull(rowSwipes(AccessResult(listOf(RequiredAccess.Contacts))))

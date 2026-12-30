@@ -97,8 +97,9 @@ class HomeDragTest {
     private val mail = app("Mail")
     private val notes = app("Notes")
 
-    private val icon = ImageBitmap(24, 24).also { bitmap ->
-        Canvas(bitmap).drawRect(0f, 0f, 24f, 24f, Paint().apply { color = Color.Magenta })
+    /** An icon on a round plate of its own, as the painter draws one. */
+    private val icon = ImageBitmap(64, 64).also { bitmap ->
+        Canvas(bitmap).drawCircle(Offset(32f, 32f), 32f, Paint().apply { color = Color.Magenta })
     }
 
     private var home by mutableStateOf(HomeSettings())
@@ -233,8 +234,13 @@ class HomeDragTest {
 
     private fun frame() = step(16)
 
-    private fun boundsOf(name: String): Rect =
-        rule.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot
+    private fun boundsOf(name: String): Rect {
+        val exact = rule.onAllNodesWithContentDescription(name).fetchSemanticsNodes()
+        if (exact.size == 1) return exact.single().boundsInRoot
+        val folder = rule.onAllNodesWithContentDescription("Folder $name, ", substring = true).fetchSemanticsNodes()
+        if (folder.size == 1) return folder.single().boundsInRoot
+        return rule.onNodeWithContentDescription(name).fetchSemanticsNode().boundsInRoot
+    }
 
     private fun replica(): Rect? = rule.onAllNodesWithTag("home_drag_replica", useUnmergedTree = true)
         .fetchSemanticsNodes().singleOrNull()?.boundsInRoot
@@ -297,7 +303,12 @@ class HomeDragTest {
         val grip = grabShare(moved, held)
         assertEquals(0.2f, grip.x, 0.03f)
         assertEquals(0.3f, grip.y, 0.03f)
-        assertEquals("lifted by the token", rest.width * V2Motion.dragLiftScale, held.width, 1.5f)
+        assertEquals(
+            "lifted by the token, on the page card's zoom",
+            rest.width * EditCardScale * V2Motion.dragLiftScale,
+            held.width,
+            1.5f,
+        )
         release()
     }
 
@@ -425,7 +436,7 @@ class HomeDragTest {
         assertTrue("the folder shows its apps at rest", atRest > 50)
         val held = holdInTheMiddle("Tools")
         val lifted = iconPixels(held)
-        assertTrue("the held folder shows them too: $lifted of $atRest", lifted >= atRest)
+        assertTrue("the held folder shows them too at the page card's zoom: $lifted of $atRest", lifted >= atRest * 0.7f)
         assertEquals("and its place on the page is empty", 0, iconPixels(rest))
         release()
     }
@@ -488,23 +499,129 @@ class HomeDragTest {
         moveTo(Offset(320f, 400f))
         step(300)
         assertTrue("an empty cell lights up", hasPreview())
-        val corner = plateCorner(rest)
+        // The page card has shrunk: measure the tile where it is drawn while dragging.
+        val drawn = boundsOf("Maps")
+        val corner = plateCorner(drawn)
         val before = brightness(corner)
 
         // Held low on the tile, so the copy leaves the plate's corner in view.
-        moveTo(rest.center + Offset(28f, 40f))
+        moveTo(drawn.center + Offset(28f, 40f))
         step(64)
         val midway = brightness(corner)
         step(400)
         val shown = brightness(corner)
         assertTrue("the plate fades in: $before, $midway, $shown", before > midway && midway > shown)
-        assertEquals("the tile makes no room", rest, boundsOf("Maps"))
+        assertEquals("the tile makes no room", drawn, boundsOf("Maps"))
         assertTrue("a tile is not an empty cell", !hasPreview())
 
         moveTo(Offset(320f, 400f))
         step(400)
         assertEquals("and the plate goes when the finger leaves", before, brightness(corner), 0.005f)
         release()
+        step(600)
+    }
+
+    @Test
+    fun aHeldWidgetPreviewsTheReflowAndCancelPutsItAllBack() {
+        showHome()
+        val before = home
+        val widgetRest = boundsOf("Widget")
+        val chromeRest = boundsOf("Chrome")
+        val pressPoint = widgetRest.topLeft + Offset(20f, 20f)
+        val grab = pressPoint - widgetRest.center
+        press(pressPoint)
+        step(700)
+        moveTo(widgetRest.topLeft + Offset(40f, 40f))
+        step(400)
+        val chromeDuring = boundsOf("Chrome")
+        // Put the widget's middle over Chrome's cell, wherever the page card now draws it.
+        moveTo(chromeDuring.center + grab * EditCardScale)
+        step(500)
+        val chromeMoved = boundsOf("Chrome")
+        assertTrue(
+            "the app under the held widget makes room: $chromeDuring -> $chromeMoved",
+            (chromeMoved.center - chromeDuring.center).getDistance() > 20f,
+        )
+        assertTrue("the placeholder shows the widget's cell", hasPreview())
+
+        rule.runOnUiThread { back.onBackPressed() }
+        release()
+        step(1200)
+        assertEquals("nothing is written on cancel", before, home)
+        assertSamePlace("the reflowed app springs home", chromeRest, boundsOf("Chrome"))
+        assertSamePlace("the page card returns to full size", widgetRest, boundsOf("Widget"))
+    }
+
+    @Test
+    fun releasingAHeldWidgetCommitsTheArrangementItPreviewed() {
+        showHome()
+        val widgetRest = boundsOf("Widget")
+        val chromeRest = boundsOf("Chrome")
+        val pressPoint = widgetRest.topLeft + Offset(20f, 20f)
+        val grab = pressPoint - widgetRest.center
+        press(pressPoint)
+        step(700)
+        moveTo(widgetRest.topLeft + Offset(40f, 40f))
+        step(400)
+        moveTo(boundsOf("Chrome").center + grab * EditCardScale)
+        step(500)
+        val chromePreview = boundsOf("Chrome")
+        assertTrue("Chrome was pushed out of its cell while the widget hovered there", chromePreview != chromeRest)
+        release()
+        step(1500)
+        val placedWidget = home.widgets.first { it.appWidgetId == 7 }
+        assertEquals("the widget took the cell it previewed", 0 to 0, placedWidget.x to placedWidget.y)
+        val chromeTile = home.tiles.orEmpty().first { it.appId == chrome.id }
+        assertEquals("Chrome landed where the preview drew it", 0 to 2, chromeTile.x to chromeTile.y)
+        assertEquals("one write per drop", 1, changes)
+    }
+
+    @Test
+    fun aDragShrinksThePageIntoACardAndLetsTheNeighbourPeek() {
+        val base = homeWithEverything()
+        showHome(base.copy(pageCount = 2, tiles = base.tiles.orEmpty() + tile(notes, x = 0, y = 0, page = 1)))
+        val toolsRest = boundsOf("Tools")
+        press(boundsOf("Chrome").center)
+        firstLiftedFrame()
+        step(500)
+        val toolsDuring = boundsOf("Tools")
+        assertTrue(
+            "the page card shrinks: ${toolsDuring.width} against ${toolsRest.width}",
+            toolsDuring.width < toolsRest.width * 0.92f,
+        )
+        val neighbourDuring = rule.onAllNodesWithContentDescription("Notes").fetchSemanticsNodes()
+            .map { it.boundsInRoot }.maxByOrNull { it.left }!!
+        assertTrue(
+            "the neighbour page peeks in from the right: $neighbourDuring",
+            neighbourDuring.width > 0f && neighbourDuring.left < 412f - 10f,
+        )
+
+        rule.runOnUiThread { back.onBackPressed() }
+        release()
+        step(1200)
+        assertSamePlace("the page card returns to full size", toolsRest, boundsOf("Tools"))
+    }
+
+    @Test
+    fun resizingPreviewsTheNeighbourReflowAndCommitsIt() {
+        val base = homeWithEverything()
+        showHome(base.copy(tiles = base.tiles.orEmpty().filter { placed -> placed.appId != files.id } + tile(files, x = 2, y = 2)))
+        val filesRest = boundsOf("Files")
+        startResize()
+        val rest = outline()
+        dragEndEdge(column())
+        step(500)
+        assertEquals("nothing is written under the finger", 0, changes)
+        val filesDuring = boundsOf("Files")
+        assertTrue(
+            "the covered app is drawn in the free cell near the widget: $filesRest -> $filesDuring",
+            (filesDuring.center - filesRest.center).getDistance() > 20f,
+        )
+        release()
+        step(600)
+        assertEquals(3, widget().spanX)
+        assertEquals("the app moved where the preview drew it", 2 to 1, home.tiles.orEmpty().first { it.appId == files.id }.let { it.x to it.y })
+        assertEquals("nothing left the preview's place", filesDuring.left, boundsOf("Files").left, 2f)
     }
 
     @Test
@@ -519,7 +636,7 @@ class HomeDragTest {
         frame()
         frame()
         val first = boundsOf("Folder")
-        assertEquals("starts a little small", rest.width * V2Motion.startScale, first.width, 2.5f)
+        assertEquals("starts a little small", rest.width * EditCardScale * V2Motion.startScale, first.width, 3f)
         step(64)
         assertTrue("grows from there", boundsOf("Folder").width > first.width)
         step(1500)
@@ -532,23 +649,24 @@ class HomeDragTest {
     }
 
     @Test
-    fun aFolderHeldOverAnAppPromisesNothingAndGoesHome() {
+    fun aFolderHeldOverAnAppMakesRoomAndLandsThere() {
         showHome(homeWithTwoApps())
         val before = home
         val rest = boundsOf("Maps")
         val from = boundsOf("Tools")
-        val corner = plateCorner(rest)
-        val bare = brightness(corner)
         press(from.center)
         firstLiftedFrame()
-        moveTo(rest.center + Offset(28f, 40f))
+        moveTo(rest.center + Offset(0f, 40f))
         step(400)
-        assertEquals("no folder plate", bare, brightness(corner), 0.005f)
-        assertTrue("no lit cell", !hasPreview())
-        assertEquals("no swap", rest, boundsOf("Maps"))
+        assertTrue("an occupied cell takes the folder too", hasPreview())
+        val drawn = boundsOf("Maps")
+        assertTrue("the app it covers makes room", drawn != rest)
         release()
-        assertSamePlace("the folder goes home", from, lastReplica())
-        assertEquals(before, home)
+        step(1500)
+        assertEquals("one write per drop", 1, changes)
+        assertTrue("the folder landed on the app's cell", home.tiles.orEmpty().any { tile -> tile.folder?.id == "f" && tile.x == 1 && tile.y == 1 })
+        assertTrue("the app moved out of the way", home.tiles.orEmpty().any { tile -> tile.appId == maps.id && (tile.x to tile.y) != (1 to 1) })
+        assertTrue("everything stays", home.tiles.orEmpty().map { it.appId ?: it.folder?.id }.toSet() == before.tiles.orEmpty().map { it.appId ?: it.folder?.id }.toSet())
     }
 
     private fun previewBounds(): Rect =
@@ -582,7 +700,12 @@ class HomeDragTest {
         assertEquals("and it stays as it is", lit, edgeDots())
 
         moveTo(nextCell)
-        assertTrue("the preview moved", previewBounds().left > first.right)
+        step(300)
+        val movedPreview = previewBounds()
+        assertTrue(
+            "the preview moved, springing to the next cell: first=$first moved=$movedPreview",
+            movedPreview.center.x > first.center.x + 20f,
+        )
         assertTrue("lit at once too", edgeDots() > 0)
         assertEquals("a tick for each", 2, ticks())
         release()
@@ -661,16 +784,16 @@ class HomeDragTest {
         repeat(6) { i -> moveTo(emptyCell + Offset(i * 3f, i * 2f)) }
         assertEquals("one cell, one tick", 1, ticks())
         moveTo(boundsOf("Maps").center)
-        assertEquals("a folder cannot go on an app", 1, ticks())
+        assertEquals("a folder on an app reflows it too", 2, ticks())
         moveTo(nextCell)
-        assertEquals(2, ticks())
+        assertEquals(3, ticks())
         release()
-        step(600)
+        step(1200)
 
         press(boundsOf("Chrome").center)
         firstLiftedFrame()
         moveTo(boundsOf("Maps").center)
-        assertEquals("an app on an app makes a folder", 3, ticks())
+        assertEquals("an app on an app makes a folder", 4, ticks())
         release()
     }
 
@@ -747,9 +870,10 @@ class HomeDragTest {
         showHome()
         press(boundsOf("Chrome").center)
         firstLiftedFrame()
-        moveTo(boundsOf("Widget").center)
+        // A taken dock slot takes nothing.
+        moveTo(boundsOf("Maps").center)
         release()
-        assertEquals("an app cannot go on a widget", 1, count(HapticFeedbackType.Reject))
+        assertEquals("an app cannot go on a taken dock slot", 1, count(HapticFeedbackType.Reject))
         assertEquals(0, count(HapticFeedbackType.Confirm))
         lastReplica()
 
@@ -1234,26 +1358,49 @@ class HomeDragTest {
     private fun cardShown(): Boolean = rule.onAllNodesWithTag("folder_card").fetchSemanticsNodes().isNotEmpty()
 
     @Test
-    fun aFolderOpensInPlaceAndItsAppsAnswerWhileItFadesIn() {
+    fun aFolderGrowsOutOfItsTileAndItsAppsAnswerMeanwhile() {
         showHome()
         tap(boundsOf("Tools").center)
         frame()
         val first = boundsOf("Mail")
         val icon = Rect(first.center - Offset(4f, 20f), first.center + Offset(4f, 0f))
         step(32)
-        assertEquals("still fading in", 0, iconPixels(icon))
+        assertEquals("still on its way", 0, iconPixels(icon))
         tap(first.center)
         assertEquals(listOf("Mail"), launched)
 
         frame()
         tap(boundsOf("Tools").center)
-        step(200)
-        assertEquals("in its place from the first frame", first, boundsOf("Mail"))
+        step(600)
+        assertEquals("laid out in its place from the first frame", first, boundsOf("Mail"))
         assertTrue("and all there", iconPixels(icon) > 0)
     }
 
     @Test
-    fun aFolderIsGoneInTheNextFrameHoweverItCloses() {
+    fun aFoldersAppsLeaveItsTileAndComeBackToIt() {
+        showHome()
+        val tile = boundsOf("Tools")
+        val atRest = iconPixels(tile)
+        assertTrue("the tile shows its apps", atRest > 0)
+        tap(tile.center)
+        step(600)
+        assertEquals("they are in the card, and nowhere else", 0, iconPixels(tile))
+
+        rule.runOnUiThread { back.onBackPressed() }
+        frame()
+        var nearlyBack = 0
+        repeat(120) {
+            if (rule.onAllNodesWithTag("folder_card", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty()) {
+                nearlyBack = iconPixels(tile)
+                frame()
+            }
+        }
+        assertTrue("the card ends on the tile: $nearlyBack of $atRest", nearlyBack > atRest / 2)
+        assertEquals("and the tile takes over", atRest, iconPixels(tile))
+    }
+
+    @Test
+    fun aFolderLetsGoOfHomeInTheNextFrameHoweverItCloses() {
         showHome()
         fun open() {
             tap(boundsOf("Tools").center)
@@ -1269,17 +1416,18 @@ class HomeDragTest {
         frame()
         assertTrue("on a tap outside", !cardShown())
         open()
-        val notes = boundsOf("Notes").center
+        val covered = boundsOf("Maps").center
+        assertTrue("the card is over the dock", rule.onNodeWithTag("folder_card").fetchSemanticsNode().boundsInRoot.contains(covered))
         tap(boundsOf("Mail").center)
         frame()
         assertTrue("on a launch", !cardShown())
-        tap(notes)
+        tap(covered)
         frame()
         assertEquals("a second tap opens nothing, not even what the card covered", listOf("Mail"), launched)
         step(400)
-        tap(notes)
+        tap(covered)
         frame()
-        assertEquals("a later tap does", 2, launched.size)
+        assertEquals("a later tap does", listOf("Mail", "Maps"), launched)
     }
 
     @Test
@@ -1312,7 +1460,7 @@ class HomeDragTest {
     }
 
     @Test
-    fun aFolderPulledClosedFadesWhereItWasLetGoAndTakesNoTouch() {
+    fun aFolderPulledClosedLeavesFromWhereItWasLetGoAndTakesNoTouch() {
         showHome()
         val dockItem = boundsOf("Maps").center
         pullFolderOverTheDock()
@@ -1322,17 +1470,17 @@ class HomeDragTest {
         release()
         assertEquals(null, openFolder)
         step(32)
-        val fading = rule.onRoot().captureToImage().toPixelMap()[spot.x.toInt(), spot.y.toInt()]
+        val leaving = rule.onRoot().captureToImage().toPixelMap()[spot.x.toInt(), spot.y.toInt()]
         tap(dockItem)
         assertEquals("the tap goes to what is under it", listOf("Maps"), launched)
-        step(300)
+        step(600)
         assertTrue("closed", !cardShown())
         val bare = rule.onRoot().captureToImage().toPixelMap()[spot.x.toInt(), spot.y.toInt()]
-        assertTrue("it was still to be seen: $fading, then $bare", fading != bare)
+        assertTrue("it was still to be seen: $leaving, then $bare", leaving != bare)
     }
 
     @Test
-    fun aFolderOpenedAgainWhileItFadesComesBackWhole() {
+    fun aFolderOpenedAgainWhileItClosesComesBackWhole() {
         showHome()
         tap(boundsOf("Tools").center)
         step(300)
@@ -1348,7 +1496,7 @@ class HomeDragTest {
     }
 
     @Test
-    fun aFolderStillFadingWhenAnAppCoversHomeIsGoneOnReturn() {
+    fun aFolderStillClosingWhenAnAppCoversHomeIsGoneOnReturn() {
         showHome()
         pullFolderOverTheDock()
         release()
@@ -1459,8 +1607,114 @@ class HomeDragTest {
         assertEquals(1, count(HapticFeedbackType.Reject))
     }
 
-    private fun startResize() {
-        openPopup("Widget")
+    private fun folder(): HomeTile = home.tiles.orEmpty().single { placed -> placed.folder != null }
+
+    /** Drags the frame's corner handle by [by], leaving the finger down. */
+    private fun dragCorner(by: Offset) {
+        val from = outline().bottomRight - Offset(8f, 8f)
+        press(from)
+        moveTo(from + Offset(30f, 30f))
+        moveTo(from + by)
+    }
+
+    @Test
+    fun aFolderIsMadeLargeByItsCornerAndSmallAgain() {
+        showHome()
+        val small = boundsOf("Tools")
+        startResize("Tools")
+        val rest = outline()
+        dragCorner(Offset(column(), column()))
+        assertEquals("one tick, though both ways grow", 1, count(HapticFeedbackType.SegmentTick))
+        step(600)
+        assertEquals("two columns across", rest.width + column(), outline().width, 2f)
+        assertTrue("and two rows down", outline().height > rest.height * 1.9f)
+        assertEquals("nothing is written under the finger", 0, changes)
+        release()
+        step(600)
+        assertEquals(2 to 2, folder().spanX to folder().spanY)
+        assertEquals("from its own cell", 2 to 0, folder().x to folder().y)
+        assertTrue("its tile grew with it", boundsOf("Tools").width > small.width * 1.9f)
+
+        dragCorner(Offset(-column(), -column()))
+        release()
+        step(600)
+        assertEquals(1 to 1, folder().spanX to folder().spanY)
+        rule.onNodeWithText("Done").performClick()
+        step(600)
+        rule.onNodeWithTag("home_resize_outline").assertDoesNotExist()
+        assertEquals("as it was", small, boundsOf("Tools"))
+    }
+
+    @Test
+    fun aFolderGrowsByMovingItsNeighbourIntoAFreeCell() {
+        val base = homeWithEverything()
+        val page = base.tiles.orEmpty().filter { placed -> placed.page != HomeTile.DOCK_PAGE }
+        showHome(base.copy(tiles = page + tile(files, x = 3, y = 1) + tile(maps, x = 1, y = 1)))
+        startResize("Tools")
+        val rest = outline()
+        dragCorner(Offset(column(), column()))
+        step(600)
+        assertEquals("the outline grows to the new span", rest.width + column(), outline().width, 2f)
+        assertEquals("nothing is written under the finger", 0, changes)
+        release()
+        step(600)
+        assertEquals(2 to 2, folder().spanX to folder().spanY)
+        assertEquals("from its own cell", 2 to 0, folder().x to folder().y)
+        assertEquals("one write", 1, changes)
+        assertEquals(
+            "the covered tile moved to the free cell below it",
+            3 to 2,
+            home.tiles.orEmpty().first { it.appId == files.id }.let { it.x to it.y },
+        )
+        assertEquals(0, count(HapticFeedbackType.Reject))
+    }
+
+    /** Fills every free page cell around [occupied] with plain tiles, so a resize has nowhere to move neighbours. */
+    private fun fillPage(base: HomeSettings, occupied: Set<Pair<Int, Int>>): HomeSettings {
+        val columns = base.layout.columns
+        val rows = base.layout.rows
+        val extras = buildList {
+            for (y in 0 until rows) for (x in 0 until columns) {
+                if ((x to y) in occupied) continue
+                if (base.tiles.orEmpty().any { it.page == 0 && it.x == x && it.y == y }) continue
+                if (base.widgets.any { it.page == 0 && x in it.x until it.x + it.spanX && y in it.y until it.y + it.spanY }) continue
+                add(HomeTile(kind = TileKind.App, page = 0, x = x, y = y, appId = "filler-$x-$y"))
+            }
+        }
+        return base.copy(tiles = base.tiles.orEmpty() + extras)
+    }
+
+    @Test
+    fun aFolderIsResizedWithoutDragging() {
+        showHome()
+        startResize("Tools")
+        fun actions() = rule.onNodeWithTag("home_resize_outline").fetchSemanticsNode().config[SemanticsActions.CustomActions]
+        assertEquals("one pair, for both ways", listOf("Wider", "Narrower"), actions().map { action -> action.label })
+        actions().first().action()
+        step(600)
+        assertEquals(2 to 2, folder().spanX to folder().spanY)
+        rule.onNodeWithTag("home_resize_outline").performSemanticsAction(SemanticsActions.RequestFocus)
+        rule.onNodeWithTag("home_resize_outline").performKeyInput { pressKey(Key.DirectionUp) }
+        step(600)
+        assertEquals(1 to 1, folder().spanX to folder().spanY)
+    }
+
+    @Test
+    fun onlyAFolderOnAPageOffersResize() {
+        val base = homeWithEverything()
+        showHome(base.copy(tiles = base.tiles.orEmpty().map { placed -> if (placed.folder == null) placed else placed.copy(page = HomeTile.DOCK_PAGE, x = 3) }))
+        openPopup("Tools")
+        rule.onNodeWithText("Edit Home").assertExists()
+        rule.onNodeWithText("Resize").assertDoesNotExist()
+        tap(Offset(200f, 60f))
+        step(1500)
+        openPopup("Chrome")
+        rule.onNodeWithText("Edit Home").assertExists()
+        rule.onNodeWithText("Resize").assertDoesNotExist()
+    }
+
+    private fun startResize(name: String = "Widget") {
+        openPopup(name)
         rule.onNodeWithText("Resize").performClick()
         step(600)
         haptics.clear()
@@ -1520,7 +1774,8 @@ class HomeDragTest {
     @Test
     fun aResizeWithNoRoomIsRefusedAndSpringsBack() {
         val base = homeWithEverything()
-        showHome(base.copy(tiles = base.tiles.orEmpty().filter { placed -> placed.appId != files.id } + tile(files, x = 2, y = 2)))
+        val widgetCells = (0 until 2).flatMap { y -> (0 until 2).map { x -> (x to (2 + y)) } }.toSet()
+        showHome(fillPage(base, widgetCells))
         startResize()
         val rest = outline()
         dragEndEdge(column())

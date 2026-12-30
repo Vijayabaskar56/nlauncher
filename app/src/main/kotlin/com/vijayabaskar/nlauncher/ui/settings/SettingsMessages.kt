@@ -86,13 +86,15 @@ internal val LocalSettingsMessages = staticCompositionLocalOf { SettingsMessages
 internal fun SettingsMessageHost(
     modifier: Modifier = Modifier,
     messages: SettingsMessages = remember { SettingsMessages() },
+    /** Keeps the message clear of the system bars, where [content] runs under them. */
+    messageModifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     DisposableEffect(messages) { onDispose(messages::clear) }
     CompositionLocalProvider(LocalSettingsMessages provides messages) {
         Box(modifier = modifier) {
             content()
-            CurrentMessage(messages, Modifier.align(Alignment.BottomCenter).padding(V2Spacing.pageMargin))
+            CurrentMessage(messages, Modifier.align(Alignment.BottomCenter).then(messageModifier).padding(V2Spacing.pageMargin))
         }
     }
 }

@@ -2,9 +2,7 @@ package com.vijayabaskar.nlauncher.ui.settings
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
@@ -23,7 +21,6 @@ import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2HapticType
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.performV2Haptic
 
@@ -67,6 +64,7 @@ internal fun ColumnScope.ProfilesSection(
                 SettingsDivider()
                 SwitchRow(
                     label = stringResource(R.string.profiles_show_in_search),
+                    about = if (profile.kind == ProfileKind.Private) RowAbout.PrivateInSearch else RowAbout.WorkInSearch,
                     description = stringResource(showInSearchDescription(profile.kind)),
                     checked = ProfileRules.isSearchable(profile.kind, hiddenFromSearch),
                     onCheckedChange = { shown -> onShowInSearchChange(profile.kind, shown) },
@@ -90,8 +88,9 @@ internal fun ColumnScope.ProfilesSection(
 private fun ProfileStateRow(profile: LauncherProfile, onToggleLock: () -> Unit) {
     val name = stringResource(profileName(profile.kind))
     val action = lockActionLabel(profile)
-    V2SettingsRow(
+    SettingsRow(
         title = name,
+        about = RowAbout.of(profile.kind),
         subtitle = stringResource(stateLabel(profile)),
         trailing = V2SettingsTrailing.None,
         leading = { V2Icon(ProfileGlyphs.forKind(profile.kind), V2Spacing.pageGlyph, LauncherTheme.colors.text) },
@@ -110,7 +109,6 @@ private fun ProfileStateRow(profile: LauncherProfile, onToggleLock: () -> Unit) 
                 )
             }
         },
-        modifier = Modifier.fillMaxWidth(),
     )
 }
 
@@ -125,8 +123,9 @@ internal fun SearchTileSection() {
     SettingsSectionLabel(title = stringResource(R.string.search_tile_section))
     SettingsCard {
         val title = stringResource(R.string.search_tile_row_title)
-        V2SettingsRow(
+        SettingsRow(
             title = title,
+            about = RowAbout.SearchTile,
             subtitle = stringResource(if (canAsk) R.string.search_tile_row_subtitle else R.string.search_tile_row_subtitle_manual),
             trailing = V2SettingsTrailing.None,
             leading = { SettingsRowIcon(SettingRow.SearchTile) },

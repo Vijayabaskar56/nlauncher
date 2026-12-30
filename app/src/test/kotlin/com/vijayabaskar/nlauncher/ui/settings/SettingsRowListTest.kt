@@ -2,6 +2,7 @@ package com.vijayabaskar.nlauncher.ui.settings
 
 import android.provider.Settings
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.SemanticsActions
@@ -85,11 +86,13 @@ class SettingsRowListTest {
                             if (answersAtOnce) answer(move)
                         },
                     ) { label ->
-                        V2SettingsRow(
+                        SettingsRow(
                             title = label,
+                            about = RowAbout.Tag,
                             trailing = V2SettingsTrailing.None,
                             onClick = { taps++ },
-                            modifier = rowModifier.testTag("row $label"),
+                            modifier = Modifier.testTag("row $label"),
+                            moves = moves,
                             action = { Handle() },
                         )
                     }

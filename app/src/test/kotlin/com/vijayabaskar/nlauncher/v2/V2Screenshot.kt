@@ -48,10 +48,11 @@ object V2Screenshot {
 
     /**
      * The baselines are recorded on a Mac and must match exactly there. GitHub checks them on Linux,
-     * which rounds shadows and blends up to 5 of 255 away per channel.
+     * which rounds shadows and blends up to 7 of 255 away per channel (the live Home preview's
+     * small glyphs reached 7 on 2026-12-26).
      */
     private val compareOptions = if (System.getProperty("os.name") == "Linux") {
-        RoborazziOptions.CompareOptions(imageComparator = ChannelComparator(tolerance = 6))
+        RoborazziOptions.CompareOptions(imageComparator = ChannelComparator(tolerance = 8))
     } else {
         RoborazziOptions.CompareOptions()
     }

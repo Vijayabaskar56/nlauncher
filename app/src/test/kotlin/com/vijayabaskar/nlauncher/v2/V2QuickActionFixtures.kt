@@ -94,7 +94,7 @@ internal fun QuickActionSearch(
             query = query,
             sections = sections,
             onQueryChange = {},
-            onLaunch = {},
+            onLaunch = { _, _ -> },
             icons = icons,
             iconStyleKey = 0,
             onOpenSettings = {},

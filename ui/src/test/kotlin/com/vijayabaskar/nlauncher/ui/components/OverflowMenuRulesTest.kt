@@ -57,6 +57,24 @@ class OverflowMenuRulesTest {
     }
 
     @Test
+    fun aHeldRowsMenuLinesUpWithItsLeftEdge() {
+        val row = PixelRect(left = 70, top = 400, right = 396, bottom = 452)
+
+        val placement = overflowMenuPlacement(
+            anchor = row,
+            menuWidth = 240,
+            menuHeight = 162,
+            boundsWidth = 412,
+            boundsHeight = 915,
+            gap = 8,
+            margin = 16,
+            alignLeft = true,
+        )
+
+        assertEquals(MenuPlacement(x = 70, y = 230), placement)
+    }
+
+    @Test
     fun aMenuWiderThanTheBoundsStillStartsAtTheMargin() {
         val placement = overflowMenuPlacement(
             anchor = button,

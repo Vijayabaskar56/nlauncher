@@ -11,7 +11,6 @@ import com.vijayabaskar.nlauncher.search.SearchProviderId
 import java.util.Locale
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -57,8 +56,6 @@ private const val SAVED_TITLE_KEY = "title"
 private const val PROFILES_HIDDEN_FROM_SEARCH_KEY = "profilesHiddenFromSearch"
 private const val SEARCH_FILTERS_OFF_KEY = "searchFiltersOff"
 private const val APP_GRID_COLUMNS_KEY = "appGridColumns"
-
-private val appIdList = ListSerializer(String.serializer())
 
 /** Thrown when stored text is not a settings document at all, so nothing in it can be kept. */
 class UnreadableSettingsException(message: String, cause: Throwable? = null) : Exception(message, cause)
@@ -117,12 +114,6 @@ object SettingsJson {
             ?.mapNotNull { (appId, value) -> decodeOrNull(AppOverride.serializer(), value)?.let { appId to it } }
             ?.toMap()
             .orEmpty()
-        val favorites = root[FAVORITE_APPS_KEY]?.let { element -> decodeOrNull(appIdList, element) }.orEmpty()
-        val hidden = root[HIDDEN_APPS_KEY]?.let { element -> decodeOrNull(appIdList, element) }.orEmpty()
-        val tags = (root[APP_TAGS_KEY] as? JsonObject)
-            ?.mapNotNull { (appId, value) -> decodeOrNull(appIdList, value)?.let { appId to it } }
-            ?.toMap()
-            .orEmpty()
         val searchEngine = root[SEARCH_ENGINE_KEY]
             ?.let { element -> decodeOrNull(SearchEngine.serializer(), element) }
             ?: SearchEngine.Google
@@ -149,10 +140,6 @@ object SettingsJson {
         val webEngines = (root[WEB_ENGINES_KEY] as? JsonArray)
             ?.mapNotNull { element -> decodeOrNull(WebEngine.serializer(), element) }
             .orEmpty()
-        val resultTags = (root[RESULT_TAGS_KEY] as? JsonObject)
-            ?.mapNotNull { (key, value) -> decodeOrNull(appIdList, value)?.let { key to it } }
-            ?.toMap()
-            .orEmpty()
         val quickActions = (root[QUICK_ACTIONS_KEY] as? JsonArray)
             ?.mapNotNull { element -> decodeOrNull(QuickActionEntry.serializer(), element) }
             .orEmpty()
@@ -177,9 +164,9 @@ object SettingsJson {
             theme = theme,
             icons = icons,
             appOverrides = overrides,
-            favoriteApps = favorites,
-            hiddenApps = hidden.toSet(),
-            appTags = tags,
+            favoriteApps = salvageStrings(root[FAVORITE_APPS_KEY]),
+            hiddenApps = salvageStrings(root[HIDDEN_APPS_KEY]).toSet(),
+            appTags = salvageTags(root[APP_TAGS_KEY]),
             searchEngine = searchEngine,
             appListOrder = appListOrder,
             allAppsLayout = allAppsLayout,
@@ -188,7 +175,7 @@ object SettingsJson {
             searchProviders = searchProviders,
             onlineResults = onlineResults,
             webEngines = webEngines,
-            resultTags = resultTags,
+            resultTags = salvageTags(root[RESULT_TAGS_KEY]),
             favoriteResults = salvageStrings(root[FAVORITE_RESULTS_KEY]),
             hiddenResults = salvageStrings(root[HIDDEN_RESULTS_KEY]).toSet(),
             quickActions = quickActions,
@@ -264,6 +251,10 @@ object SettingsJson {
     /** Every string in [element] when it is an array, skipping entries that are not strings. */
     private fun salvageStrings(element: JsonElement?): List<String> =
         (element as? JsonArray)?.mapNotNull { entry -> decodeOrNull(String.serializer(), entry) }.orEmpty()
+
+    /** The tags under each key of [element]. A key left with none is dropped by [sanitized]. */
+    private fun salvageTags(element: JsonElement?): Map<String, List<String>> =
+        (element as? JsonObject)?.mapValues { (_, tags) -> salvageStrings(tags) }.orEmpty()
 
     /** Keeps each field that reads on its own. Only valid for classes whose every field has a default. */
     private fun <T> salvageFields(source: JsonObject, serializer: KSerializer<T>): T {

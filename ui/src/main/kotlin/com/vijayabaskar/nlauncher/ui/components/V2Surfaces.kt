@@ -26,6 +26,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.getValue
@@ -64,6 +65,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -201,6 +203,9 @@ enum class V2AppCircleSurface {
 
     /** v2-glass-2 circle sitting on a glass card such as an open folder. */
     OnGlass,
+
+    /** No circle: the icon is drawn on a plate of its own, and [V2AppCircle] neither fills nor clips behind it. */
+    None,
 }
 
 /**
@@ -229,6 +234,7 @@ fun V2AppCircle(
         V2AppCircleSurface.Solid -> colors.tile
         V2AppCircleSurface.Glass -> colors.glass
         V2AppCircleSurface.OnGlass -> colors.glass2
+        V2AppCircleSurface.None -> Color.Transparent
     }
     val selection = rememberV2RareFraction(selected)
     val glyphTint = if (selection.isMostlyOn) colors.onInverse else colors.text
@@ -248,13 +254,15 @@ fun V2AppCircle(
         columnModifier = columnModifier.semantics { this.selected = true }
     }
     Column(modifier = columnModifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        var circleModifier = Modifier
-            .size(size)
-            .clip(shape)
-            .drawBehind {
-                // The same outline the clip cuts to, so its edge is smoothed once more, as a background's is.
-                drawOutline(shape.createOutline(this.size, layoutDirection, this), lerp(plate, colors.inverse, selection.value))
-            }
+        var circleModifier = Modifier.size(size)
+        if (surface != V2AppCircleSurface.None) {
+            circleModifier = circleModifier
+                .clip(shape)
+                .drawBehind {
+                    // The same outline the clip cuts to, so its edge is smoothed once more, as a background's is.
+                    drawOutline(shape.createOutline(this.size, layoutDirection, this), lerp(plate, colors.inverse, selection.value))
+                }
+        }
         if (!selected && surface == V2AppCircleSurface.Glass) {
             circleModifier = circleModifier.border(V2Spacing.hairline, colors.glassLine, shape)
         }
@@ -300,6 +308,62 @@ internal data class LabelledRingShape(private val shape: Shape) : Shape {
 enum class V2FolderSize { OneByOne, TwoByTwo }
 
 /**
+ * Where a [V2FolderTile] puts its mini circles: [columns] each way, [cell] wide, with a glyph of
+ * [iconSize] in each. An app icon brings a plate of its own and fills the [cell]. Whatever moves an
+ * icon out of the tile asks here for the place it leaves.
+ */
+@Immutable
+class V2FolderGrid internal constructor(
+    val columns: Int,
+    val padding: Dp,
+    val gap: Dp,
+    val cell: Dp,
+    val iconSize: Dp,
+) {
+    val slots: Int get() = columns * columns
+
+    /** The distance between neighbouring slot centres. */
+    val pitch: Dp get() = cell + gap
+
+    /**
+     * Whether each slot can have its own 48 dp touch area without overlapping its neighbours or
+     * leaving the tile. Dense grids cannot, so their whole tile opens as one target.
+     */
+    val canUseSlotTargets: Boolean
+        get() = cell >= V2Spacing.touchTarget ||
+            (pitch >= V2Spacing.touchTarget && padding + cell / 2 >= V2Spacing.touchTarget / 2)
+
+    /** The square touch target centred on a slot, extended into the gaps where the grid allows. */
+    val slotTouch: Dp
+        get() = if (canUseSlotTargets) maxOf(cell, V2Spacing.touchTarget) else cell
+
+    /** The middle of slot [index], from the tile's top start. */
+    fun slotCentre(index: Int): DpOffset = DpOffset(along(index % columns), along(index / columns))
+
+    private fun along(position: Int): Dp = padding + (cell + gap) * position + cell / 2
+}
+
+/**
+ * The grid of a folder tile [tileSize] wide. A 2x2 one keeps its proportions at any size. A 1x1 one
+ * smaller than the app circle (a small icon size, a dense grid) shrinks its mini grid with it, so the
+ * slots never get smaller than the glyphs inside them.
+ */
+fun v2FolderGrid(size: V2FolderSize, tileSize: Dp): V2FolderGrid {
+    val large = size == V2FolderSize.TwoByTwo
+    val scale = if (large) tileSize / V2Spacing.twoCellTile else (tileSize / V2Spacing.appCircle).coerceAtMost(1f)
+    val columns = if (large) 3 else 2
+    val padding = (if (large) V2Spacing.folderGridPaddingLarge else V2Spacing.folderGridPaddingSmall) * scale
+    val gap = (if (large) V2Spacing.folderGridGapLarge else V2Spacing.folderGridGapSmall) * scale
+    return V2FolderGrid(
+        columns = columns,
+        padding = padding,
+        gap = gap,
+        cell = (tileSize - padding * 2 - gap * (columns - 1)) / columns,
+        iconSize = (if (large) V2Spacing.folderGridIconLarge else V2Spacing.folderGridIconSmall) * scale,
+    )
+}
+
+/**
  * A glass folder tile: 176 dp for 2x2 (9 mini circles), or 82 dp for 1x1 (2x2 mini circles).
  * Home passes its app circle size as [tileSize], so a folder lines up with the apps beside it.
  */
@@ -312,16 +376,13 @@ fun V2FolderTile(
     onClick: (() -> Unit)? = null,
     tileSize: Dp = if (size == V2FolderSize.TwoByTwo) V2Spacing.twoCellTile else V2Spacing.homeCell,
     shape: Shape = LauncherTheme.shapes.widget,
+    /** Extra behaviour for the app in slot [index], such as a tap target that launches it directly. */
+    slotModifier: (Int) -> Modifier = { Modifier },
+    /** Whether [slotModifier] lays out separate touch targets over the slots. */
+    slotTargets: Boolean = false,
 ) {
     val colors = LauncherTheme.colors
-    // A 1x1 tile smaller than the app circle (a small icon size, a dense grid) shrinks its mini
-    // grid with it, so the slots never get smaller than the glyphs inside them.
-    val shrink = if (size == V2FolderSize.TwoByTwo) 1f else folderTileShrink(tileSize)
-    val padding = if (size == V2FolderSize.TwoByTwo) V2Spacing.folderGridPaddingLarge else V2Spacing.folderGridPaddingSmall * shrink
-    val gap = if (size == V2FolderSize.TwoByTwo) V2Spacing.folderGridGapLarge else V2Spacing.folderGridGapSmall * shrink
-    val columns = if (size == V2FolderSize.TwoByTwo) 3 else 2
-    val cell = (tileSize - padding * 2 - gap * (columns - 1)) / columns
-    val iconSize = if (size == V2FolderSize.TwoByTwo) V2Spacing.folderGridIconLarge else V2Spacing.folderGridIconSmall * shrink
+    val grid = v2FolderGrid(size, tileSize)
     var tileModifier = modifier
         .size(tileSize)
         .v2PressScale(enabled = onClick != null)
@@ -336,39 +397,57 @@ fun V2FolderTile(
             onClick = onClick,
         )
     }
-    Column(
-        modifier = tileModifier.padding(padding),
-        verticalArrangement = Arrangement.spacedBy(gap),
-    ) {
-        for (row in 0 until columns) {
-            Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                for (col in 0 until columns) {
-                    val index = row * columns + col
-                    val cellModifier = Modifier.size(cell)
-                    if (index < apps.size) {
-                        Box(
-                            modifier = cellModifier.background(colors.glass2, LauncherTheme.shapes.pill),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Box(Modifier.size(iconSize), contentAlignment = Alignment.Center) {
-                                apps[index](colors.text)
+    Box(modifier = tileModifier) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(grid.padding),
+            verticalArrangement = Arrangement.spacedBy(grid.gap),
+        ) {
+            for (row in 0 until grid.columns) {
+                Row(horizontalArrangement = Arrangement.spacedBy(grid.gap)) {
+                    for (col in 0 until grid.columns) {
+                        val index = row * grid.columns + col
+                        val cellModifier = Modifier.size(grid.cell)
+                        if (index < apps.size) {
+                            Box(
+                                modifier = cellModifier.background(colors.glass2, LauncherTheme.shapes.pill),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Box(Modifier.size(grid.iconSize), contentAlignment = Alignment.Center) {
+                                    apps[index](colors.text)
+                                }
                             }
+                        } else if (index == apps.size && showMore) {
+                            Box(cellModifier, contentAlignment = Alignment.Center) {
+                                V2FolderMoreMark()
+                            }
+                        } else {
+                            Spacer(cellModifier)
                         }
-                    } else if (index == apps.size && showMore) {
-                        Box(cellModifier, contentAlignment = Alignment.Center) {
-                            V2Icon(V2Glyphs.MoreDots, 18.dp, colors.text)
-                        }
-                    } else {
-                        Spacer(cellModifier)
                     }
+                }
+            }
+        }
+        if (slotTargets) {
+            Box(modifier = Modifier.matchParentSize()) {
+                for (index in 0 until apps.size) {
+                    val centre = grid.slotCentre(index)
+                    Box(
+                        modifier = Modifier
+                            .offset(x = centre.x - grid.slotTouch / 2, y = centre.y - grid.slotTouch / 2)
+                            .size(grid.slotTouch)
+                            .then(slotModifier(index)),
+                    )
                 }
             }
         }
     }
 }
 
-/** How much a 1x1 folder's mini grid shrinks at [tileSize]: 1 at the app circle's size and above. */
-fun folderTileShrink(tileSize: Dp): Float = (tileSize / V2Spacing.appCircle).coerceAtMost(1f)
+/** The dots in a folder tile's last slot: more apps are inside than it has room to show. */
+@Composable
+fun V2FolderMoreMark(modifier: Modifier = Modifier) {
+    V2Icon(V2Glyphs.MoreDots, V2Spacing.folderMoreMark, LauncherTheme.colors.text, modifier)
+}
 
 /** The brief card: glass, corner 16, a mark, a title with detail and a 48 dp inner action target. */
 @Composable

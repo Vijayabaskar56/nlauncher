@@ -20,6 +20,9 @@ import androidx.compose.ui.unit.dp
  * finger moved it: on the paths used all day it cuts; elsewhere it gets one short fade ([fast] or
  * [enter]). Nothing the user asked for waits for any of it, and nothing bounces.
  *
+ * One thing breaks that rule on purpose: a folder grows out of its tile and goes back into it
+ * ([expand]), so its apps are seen to be the ones that were on the tile.
+ *
  * With system animations off, callers ask
  * [com.vijayabaskar.nlauncher.ui.components.animationsDisabled] and go straight to the end.
  */
@@ -59,6 +62,12 @@ object V2Motion {
     /** [settle] for a size. */
     val settleSize: SpringSpec<IntSize> =
         spring(dampingRatio = 1f, stiffness = Spring.StiffnessMedium, visibilityThreshold = IntSize.VisibilityThreshold)
+
+    /**
+     * A tile that grows into what it holds, and back: nine tenths of the way in 200 ms. Slower than
+     * [settle], because every icon in it travels and the eye has to follow them.
+     */
+    fun expand(): SpringSpec<Float> = spring(dampingRatio = 1f, stiffness = Spring.StiffnessMediumLow, visibilityThreshold = 0.001f)
 
     // How much a thing under the finger changes. Not timing.
 

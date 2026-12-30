@@ -90,7 +90,7 @@ class SettingsRowsTest {
         rule.setContent {
             NLauncherTheme(ThemeSettings(mode = ThemeMode.Light), surface = V2Surface.Page) {
                 // Drawn from the unsaved settings, as while the write is running.
-                SettingsHomeScreenPage(home = home, onHomeChange = { transform -> saved.value = transform(saved.value) }, onBack = {})
+                SettingsHomeScreenPage(home = home, theme = ThemeSettings(mode = ThemeMode.Light), onHomeChange = { transform -> saved.value = transform(saved.value) }, onBack = {})
             }
         }
 

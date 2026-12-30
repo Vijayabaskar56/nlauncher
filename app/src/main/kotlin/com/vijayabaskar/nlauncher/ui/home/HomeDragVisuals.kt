@@ -54,8 +54,7 @@ internal fun OriginPlaceholder(
  * it with [shown]. It has a folder tile's own fill and edge, so the new folder takes over from it.
  */
 @Composable
-internal fun Modifier.folderPlate(shown: () -> Float): Modifier {
-    val shape = homeFolderShape()
+internal fun Modifier.folderPlate(shape: Shape = homeFolderShape(), shown: () -> Float): Modifier {
     val fill = LauncherTheme.colors.glass
     val edge = LauncherTheme.colors.glassLine
     return drawBehind {

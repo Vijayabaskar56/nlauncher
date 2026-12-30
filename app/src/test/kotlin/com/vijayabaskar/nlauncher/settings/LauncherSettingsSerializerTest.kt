@@ -10,6 +10,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -563,5 +564,130 @@ class LauncherSettingsSerializerTest {
         assertEquals(AppListOrder.Alphabetical, settings.appListOrder)
         assertEquals(true, settings.learnFromUsage)
         assertEquals(listOf("a"), settings.favoriteApps)
+    }
+
+    @Test
+    fun anObjectWhereASearchEngineBelongsCostsOnlyThatField() {
+        val settings = read("""{"searchEngine":{},"theme":{"mode":"Dark"},"favoriteApps":["a"],"hiddenResults":["1:file:f"]}""")
+
+        assertEquals(SearchEngine.Google, settings.searchEngine)
+        assertEquals(ThemeMode.Dark, settings.theme.mode)
+        assertEquals(listOf("a"), settings.favoriteApps)
+        assertEquals(setOf("1:file:f"), settings.hiddenResults)
+    }
+
+    @Test
+    fun aListWhereASingleValueBelongsCostsOnlyThatField() {
+        val settings = read(
+            """
+            {"learnFromUsage":[],"appGridColumns":[6],"wikipediaUrl":[[]],"appListOrder":["MostUsed"],
+             "theme":{"mode":[],"cornerRadiusDp":20},"icons":{"shape":[],"themedIcons":true},
+             "allAppsLayout":"Grid","favoriteApps":["a"]}
+            """.trimIndent(),
+        )
+
+        assertEquals(true, settings.learnFromUsage)
+        assertEquals(LauncherSettings.DEFAULT_APP_GRID_COLUMNS, settings.appGridColumns)
+        assertEquals("", settings.wikipediaUrl)
+        assertEquals(AppListOrder.Alphabetical, settings.appListOrder)
+        assertEquals(ThemeSettings(cornerRadiusDp = 20), settings.theme)
+        assertEquals(IconSettings(themedIcons = true), settings.icons)
+        assertEquals(AllAppsLayout.Grid, settings.allAppsLayout)
+        assertEquals(listOf("a"), settings.favoriteApps)
+    }
+
+    @Test
+    fun aNestedListInAListOfResultKeysCostsOnlyThatItem() {
+        val onlyBad = read("""{"hiddenResults":[[]],"searchEngine":"duckduckgo"}""")
+        assertEquals(emptySet<String>(), onlyBad.hiddenResults)
+        assertEquals(SearchEngine.DuckDuckGo, onlyBad.searchEngine)
+
+        val mixed = read("""{"hiddenResults":["1:file:f",[],{}],"favoriteResults":[["x"],"1:file:g"]}""")
+        assertEquals(setOf("1:file:f"), mixed.hiddenResults)
+        assertEquals(listOf("1:file:g"), mixed.favoriteResults)
+    }
+
+    @Test
+    fun aNestedListInAListOfAppsOrTagsCostsOnlyThatItem() {
+        val settings = read(
+            """
+            {"favoriteApps":["a",[],"b"],"hiddenApps":[{},"c"],
+             "appTags":{"a":["work",[]],"b":{}},"resultTags":{"1:file:f":[[],"tax"],"1:file:g":7}}
+            """.trimIndent(),
+        )
+
+        assertEquals(listOf("a", "b"), settings.favoriteApps)
+        assertEquals(setOf("c"), settings.hiddenApps)
+        assertEquals(mapOf("a" to listOf("work")), settings.appTags)
+        assertEquals(mapOf("1:file:f" to listOf("tax")), settings.resultTags)
+    }
+
+    @Test
+    fun aSingleValueWhereAnObjectBelongsCostsOnlyThatField() {
+        val settings = read(
+            """
+            {"theme":7,"icons":"round","appOverrides":true,"resultTags":"work","home":{"layout":4,"weather":"sunny","showBadges":false},
+             "searchEngine":"duckduckgo","favoriteApps":["a"]}
+            """.trimIndent(),
+        )
+
+        assertEquals(ThemeSettings(), settings.theme)
+        assertEquals(IconSettings(), settings.icons)
+        assertEquals(emptyMap<String, AppOverride>(), settings.appOverrides)
+        assertEquals(emptyMap<String, List<String>>(), settings.resultTags)
+        assertEquals(HomeLayout(), settings.home.layout)
+        assertEquals(WeatherSettings(), settings.home.weather)
+        assertEquals(false, settings.home.showBadges)
+        assertEquals(SearchEngine.DuckDuckGo, settings.searchEngine)
+        assertEquals(listOf("a"), settings.favoriteApps)
+
+        val brokenHome = read("""{"home":7,"favoriteApps":["a"]}""")
+        assertEquals(1, brokenHome.home.pageCount)
+        assertEquals(listOf("a"), brokenHome.favoriteApps)
+    }
+
+    @Test
+    fun wrongShapesInsideHomeCostOnlyTheirOwnTileWidgetOrGesture() {
+        val settings = read(
+            """
+            {"searchEngine":"duckduckgo",
+             "home":{"showClock":false,"showMedia":false,"showBadges":[],"glassWidgets":true,
+               "tiles":[{"kind":"App","page":0,"x":0,"y":4,"appId":"a"},
+                        {"kind":{},"page":0,"x":1,"y":4,"appId":"b"},
+                        {"kind":"App","page":[],"x":1,"y":4,"appId":"c"},
+                        {"kind":"App","page":0,"x":1,"y":4,"appId":{}},
+                        {"kind":"Folder","page":0,"x":1,"y":4,"folder":7},
+                        {"kind":"Folder","page":0,"x":1,"y":4,"folder":{"id":[],"appIds":["a","b"]}},
+                        [],7],
+               "widgets":[{"appWidgetId":{},"provider":"a/b"},{"appWidgetId":2,"provider":[]},
+                          {"appWidgetId":3,"provider":"a/b","x":0,"y":0,"spanX":2,"spanY":2},[],"clock"],
+               "gestures":{"PullDown":"QuickSettings","DoubleTap":{},"SwipeUp":[],"LongPress":7},
+               "gestureTargets":{"PullDown":"1:app:a","DoubleTap":{},"SwipeUp":[[]]}}}
+            """.trimIndent(),
+        )
+
+        assertEquals(listOf(HomeTile(kind = TileKind.App, page = 0, x = 0, y = 4, appId = "a")), settings.home.tiles)
+        assertEquals(listOf(3), settings.home.widgets.map(PlacedWidget::appWidgetId))
+        assertEquals(mapOf(HomeGesture.PullDown to GestureAction.QuickSettings), settings.home.gestures)
+        assertEquals(mapOf(HomeGesture.PullDown to "1:app:a"), settings.home.gestureTargets)
+        assertEquals(true, settings.home.showBadges)
+        assertEquals(true, settings.home.glassWidgets)
+        assertEquals(SearchEngine.DuckDuckGo, settings.searchEngine)
+    }
+
+    /** Covers fields added later too: every top-level field in turn, holding each shape it may not expect. */
+    @Test
+    fun noTopLevelFieldOfAnyWrongShapeChangesAnotherField() {
+        val stored = SettingsJson.json.parseToJsonElement(SettingsJson.encode(customised)) as JsonObject
+        val shapes = listOf("{}", "[]", "[[]]", "[{}]", """{"a":{}}""", """{"a":[[]]}""", "7", "\"text\"", "true", "null")
+
+        for (field in stored.keys) {
+            for (shape in shapes) {
+                val broken = JsonObject(stored + (field to SettingsJson.json.parseToJsonElement(shape)))
+                val readBack = SettingsJson.json.parseToJsonElement(SettingsJson.encode(read(broken.toString()))) as JsonObject
+
+                assertEquals("$field as $shape", JsonObject(stored - field), JsonObject(readBack - field))
+            }
+        }
     }
 }

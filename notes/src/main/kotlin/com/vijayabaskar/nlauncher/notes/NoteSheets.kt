@@ -84,7 +84,7 @@ internal fun ActionsSheet(note: Note, hidesContent: Boolean, actions: NoteAction
                 V2RoundActions(
                     listOf(
                         V2RoundAction(stringResource(if (note.pinned) R.string.action_unpin else R.string.action_pin), if (note.pinned) NoteGlyphs.Unpin else NoteGlyphs.Pin) { state.closeThen(actions.onPin) },
-                        V2RoundAction(stringResource(R.string.note_action_share), V2Glyphs.Send) { state.closeThen(actions.onShare) },
+                        V2RoundAction(stringResource(R.string.note_action_share), V2Glyphs.Share) { state.closeThen(actions.onShare) },
                         V2RoundAction(stringResource(R.string.action_find), V2Glyphs.Search) { state.closeThen(actions.onFind) },
                         V2RoundAction(stringResource(R.string.note_action_copy), V2Glyphs.Copy) { state.closeThen(actions.onCopy) },
                     ),
@@ -105,7 +105,7 @@ internal fun ActionsSheet(note: Note, hidesContent: Boolean, actions: NoteAction
             V2SettingsGroupCard {
                 V2SettingsRow(
                     title = stringResource(R.string.note_action_hide),
-                    leading = { V2Icon(NoteGlyphs.Eye, V2Spacing.pageGlyph, LauncherTheme.colors.text) },
+                    leading = { V2Icon(NoteGlyphs.Hide, V2Spacing.pageGlyph, LauncherTheme.colors.text) },
                     trailing = V2SettingsTrailing.Switch,
                     checked = hidesContent,
                     onCheckedChange = actions.onHide,

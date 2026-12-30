@@ -23,18 +23,24 @@ private const val MAX_COVERAGE = 0.5f
 /** A bare logo, not a plate: its silhouette covers less than this. */
 private const val BARE_LOGO_COVERAGE = 0.45f
 
-/** Ink this faint counts towards the bounds. */
-private const val BOUNDS_INK = 0.08f
+/** Ink this strong counts towards the bounds; anything fainter is a shadow, not the mark. */
+private const val BOUNDS_INK = 0.25f
 
 /** Colours are pooled by their top 4 bits per channel to find an edge's main colour. */
 private const val COLOUR_BUCKET_SHIFT = 4
 
-/** The glyph's longer side, as a share of the icon: like a monochrome layer's mark. */
-private const val LINE_GLYPH_SCALE = 0.54f
+/**
+ * The longer side of an outline glyph, as a share of the plate. Nothing Launcher's glyphs measure
+ * 0.31 to 0.46 of their plate, 0.37 in the middle, on Home, in folders and in its app list alike.
+ */
+private const val LINE_GLYPH_SCALE = 0.42f
 
 /** A glyph that fills its box (a disc, a square) reads heavier, so it is drawn smaller. */
-private const val SOLID_GLYPH_SCALE = 0.44f
-private const val SOLID_FILL = 0.7f
+private const val SOLID_GLYPH_SCALE = 0.36f
+
+/** How much of its box an outline glyph fills at most, and a solid one at least; between, the size slides. */
+private const val LINE_FILL = 0.4f
+private const val SOLID_FILL = 0.8f
 
 private val MAX_RGB_DISTANCE = sqrt(3f)
 
@@ -101,8 +107,19 @@ fun extractGlyph(foreground: IntArray, background: IntArray?, width: Int, height
     return null
 }
 
+/** The mark in [pixels], a drawing that is all one tone, such as a monochrome layer. Null when it is empty. */
+fun glyphIn(pixels: IntArray, width: Int, height: Int): ExtractedGlyph? {
+    require(pixels.size == width * height) { "pixels are not $width by $height" }
+    val ink = FloatArray(pixels.size) { i -> alphaOf(pixels[i]) }
+    val bounds = boundsOf(ink, width, height) ?: return null
+    return ExtractedGlyph(width, height, ink, bounds)
+}
+
 /** The glyph's longer side as a share of the icon's side: smaller for a solid shape, so every glyph reads at one weight. */
-fun glyphScaleFor(glyph: ExtractedGlyph): Float = if (glyph.fill > SOLID_FILL) SOLID_GLYPH_SCALE else LINE_GLYPH_SCALE
+fun glyphScaleFor(glyph: ExtractedGlyph): Float {
+    val solidity = ((glyph.fill - LINE_FILL) / (SOLID_FILL - LINE_FILL)).coerceIn(0f, 1f)
+    return LINE_GLYPH_SCALE + (SOLID_GLYPH_SCALE - LINE_GLYPH_SCALE) * solidity
+}
 
 private fun againstLayer(foreground: IntArray, background: IntArray): FloatArray = FloatArray(foreground.size) { i ->
     solid(alphaOf(foreground[i])) * contrast(colourDistance(foreground[i], background[i]))

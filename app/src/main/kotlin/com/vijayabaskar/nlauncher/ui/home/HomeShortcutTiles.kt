@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.unit.Dp
 import com.vijayabaskar.nlauncher.apps.AppShortcut
@@ -17,13 +18,14 @@ import com.vijayabaskar.nlauncher.ui.AsyncIcon
 @Stable
 internal class HomeShortcuts(
     val byId: Map<String, AppShortcut>?,
-    val launch: (AppShortcut) -> Unit,
+    /** Opens a pinned shortcut; `icon` is where its tapped tile is in the window. */
+    val launch: (AppShortcut, icon: Rect?) -> Unit,
     val load: suspend (AppShortcut, Int) -> ImageBitmap?,
     val cached: (AppShortcut, Int) -> ImageBitmap?,
 ) {
     companion object {
         /** Previews and tests: nothing pinned is known, so pinned tiles wait as placeholders. */
-        val None = HomeShortcuts(byId = null, launch = {}, load = { _, _ -> null }, cached = { _, _ -> null })
+        val None = HomeShortcuts(byId = null, launch = { _, _ -> }, load = { _, _ -> null }, cached = { _, _ -> null })
     }
 }
 

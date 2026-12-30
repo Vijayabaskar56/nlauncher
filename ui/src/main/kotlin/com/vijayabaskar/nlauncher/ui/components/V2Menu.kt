@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.ui.components
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -29,6 +30,10 @@ import com.vijayabaskar.nlauncher.theme.inSheet
 private const val DarkMenuDim = 0.6f
 private const val LightMenuDim = 0.32f
 
+/** Over a blurred page, which already parts the menu from it. */
+private const val DarkBlurredMenuDim = 0.4f
+private const val LightBlurredMenuDim = 0.16f
+
 /**
  * A menu's colours: its plate is `tile` and what lies on the plate `tile2`. They are a sheet's, one
  * step up in dark mode, so a menu stands off the page and its cards without an outline.
@@ -39,9 +44,16 @@ fun menuColors(): LauncherColors {
     return remember(colors) { colors.inSheet() }
 }
 
-/** The dim behind a menu that covers Home. Menus dim; only sheets, dialogs and folders blur. */
+/** The dim behind a menu that covers Home. */
 @Composable
 fun menuDimColor(): Color = with(LauncherTheme.colors) { scrim.copy(alpha = if (isDark) DarkMenuDim else LightMenuDim) }
+
+/** The dim behind a menu whose page blurs: lighter than [menuDimColor], which stands in for the blur where there is none. */
+@Composable
+internal fun menuBackdropDimColor(): Color {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return menuDimColor()
+    return with(LauncherTheme.colors) { scrim.copy(alpha = if (isDark) DarkBlurredMenuDim else LightBlurredMenuDim) }
+}
 
 /** A menu's plate in [shape], with a soft shadow at [elevation] where nothing dims the page behind it. */
 @Composable

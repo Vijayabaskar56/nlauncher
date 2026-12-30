@@ -37,6 +37,7 @@ internal fun BackupSection(backup: BackupUi, showTitle: Boolean = true) {
     SettingsSection(title = stringResource(R.string.settings_section_backup), showTitle = showTitle) {
         NavigationRow(
             label = stringResource(R.string.backup_save),
+            about = RowAbout.SaveBackup,
             description = stringResource(R.string.backup_save_description),
             enabled = !backup.isBusy,
             onClick = backup.onSave,
@@ -46,6 +47,7 @@ internal fun BackupSection(backup: BackupUi, showTitle: Boolean = true) {
         SettingsDivider()
         NavigationRow(
             label = stringResource(R.string.backup_restore),
+            about = RowAbout.RestoreBackup,
             description = stringResource(R.string.backup_restore_description),
             enabled = !backup.isBusy,
             onClick = backup.onRestore,

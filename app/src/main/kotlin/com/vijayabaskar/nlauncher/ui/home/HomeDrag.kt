@@ -42,6 +42,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
@@ -49,6 +50,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.center
@@ -72,6 +74,7 @@ import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
 import com.vijayabaskar.nlauncher.ui.components.rememberV2LiftState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -109,6 +112,8 @@ internal data class DragReplica(
     val bitmap: ImageBitmap? = null,
     val spanX: Int = 1,
     val spanY: Int = 1,
+    /** What the item shrinks to over the dock, where a large folder is one slot like the rest. */
+    val dockScale: Float = 1f,
     /** The open folder a member was dragged out of; null for items already on Home. */
     val fromFolderId: String? = null,
     /** The middle of that folder's tile, where the member goes back once the card has closed. */
@@ -218,10 +223,13 @@ internal class HomeDragState {
 
     /** The replica follows the page's zoom while it is over the page, and has none over the dock. */
     private var overPage by mutableStateOf(true)
+    /** The page's current zoom, for mapping fingers to cells. */
     private var pageZoom by mutableFloatStateOf(1f)
+    /** The page's resting zoom, which the replica scales to while it rides the page. */
+    private var pageRest by mutableFloatStateOf(1f)
 
     /** The size of whatever the replica is over; [surfaceScale] springs to it. */
-    val surfaceScaleTarget: Float get() = if (overPage) pageZoom else 1f
+    val surfaceScaleTarget: Float get() = if (overPage) pageRest else replica?.dockScale ?: 1f
 
     /** Starts at the size the item had when lifted; a new one per lift. Read its value in draw only. */
     var surfaceScale by mutableStateOf(Animatable(1f))
@@ -565,9 +573,21 @@ internal class HomeDragState {
 
     /** The zoom edit mode applies to the page, about its centre; read when a drag starts and moves. */
     fun setPageScale(scale: Float) {
+        setPageLayoutScale(scale)
+        setPageRestScale(scale)
+    }
+
+    /** The page's zoom for hit-testing while its card is still moving; leaves the replica's target zoom alone. */
+    fun setPageLayoutScale(scale: Float) {
         if (scale == pageZoom) return
         pageZoom = scale
         rebuildPageLayout()
+    }
+
+    /** The zoom the page card will rest at while the replica rides it. */
+    fun setPageRestScale(scale: Float) {
+        if (scale == pageRest) return
+        pageRest = scale
     }
 
     private fun rebuildPageLayout() {
@@ -582,6 +602,32 @@ internal class HomeDragState {
             rows = pageCells.rows,
             reservedRow = pageCells.reservedRow,
         )
+    }
+
+    /**
+     * The middle of [target] in window coordinates when the page card is at [scale]: the scale
+     * the page will rest at when the replica lands, not the scale it is leaving.
+     */
+    fun targetCenter(target: DropTarget, spanX: Int, spanY: Int, scale: Float = pageZoom): Offset? = when (target) {
+        is DropTarget.Cell -> {
+            val grid = scaledPageGrid(pageFrame, pageCells, scale)
+            if (grid.cellWidth <= 0f || grid.cellHeight <= 0f) return null
+            val width = spanX * grid.cellWidth + (spanX - 1) * grid.gap
+            val height = spanY * grid.cellHeight + (spanY - 1) * grid.gap
+            Offset(
+                grid.left + target.x * (grid.cellWidth + grid.gap) + width / 2f,
+                grid.top + target.y * (grid.cellHeight + grid.gap) + height / 2f,
+            )
+        }
+        is DropTarget.Dock -> {
+            val layout = dropLayout
+            if (layout.dockSlotWidth <= 0f) return null
+            Offset(
+                layout.dockLeft + target.slot * layout.dockCellPitch + layout.dockSlotWidth / 2f,
+                layout.dockTop + layout.dockHeight / 2f,
+            )
+        }
+        else -> null
     }
 
     fun updateDock(left: Float, top: Float, cellPitch: Float, slots: Int, dockHeight: Float, slotWidth: Float = 0f) {
@@ -864,43 +910,74 @@ private fun DropBarPill(
     }
 }
 
+private data class DropPreviewBox(val left: Float, val top: Float, val width: Float, val height: Float)
+
 @Composable
 private fun DropTargetHighlight(state: HomeDragState) {
     // Only cells that would take the item light up. A tile that would take it shows a folder plate.
-    if (state.outcome != DropOutcome.Accepted()) return
     val layout = state.dropLayout
-    val replica = state.replica ?: return
-    if (layout.cellWidth <= 0f || layout.cellHeight <= 0f) return
+    val replica = state.replica
+    val outcome = state.outcome
     val origin = state.overlayOriginInWindow
-    val density = LocalDensity.current
-    val spanX = replica.spanX.coerceAtLeast(1)
-    val spanY = replica.spanY.coerceAtLeast(1)
-    val bounds: Pair<Offset, Pair<Int, Int>> = when (val target = state.hover) {
-        is DropTarget.Cell -> {
-            if (target.page != layout.page) return
-            val left = layout.pageLeft + target.x * (layout.cellWidth + layout.gap) - origin.x
-            val top = layout.pageTop + target.y * (layout.cellHeight + layout.gap) - origin.y
-            val width = spanX * layout.cellWidth + (spanX - 1) * layout.gap
-            val height = spanY * layout.cellHeight + (spanY - 1) * layout.gap
-            Offset(left, top) to (width.roundToInt() to height.roundToInt())
+    val bounds: DropPreviewBox? = if (
+        outcome == DropOutcome.Accepted() && replica != null && layout.cellWidth > 0f && layout.cellHeight > 0f
+    ) {
+        val spanX = replica.spanX.coerceAtLeast(1)
+        val spanY = replica.spanY.coerceAtLeast(1)
+        when (val target = state.hover) {
+            is DropTarget.Cell -> if (target.page != layout.page) {
+                null
+            } else {
+                val left = layout.pageLeft + target.x * (layout.cellWidth + layout.gap) - origin.x
+                val top = layout.pageTop + target.y * (layout.cellHeight + layout.gap) - origin.y
+                val width = spanX * layout.cellWidth + (spanX - 1) * layout.gap
+                val height = spanY * layout.cellHeight + (spanY - 1) * layout.gap
+                DropPreviewBox(left, top, width, height)
+            }
+            is DropTarget.Dock -> {
+                val left = layout.dockLeft + target.slot * layout.dockCellPitch - origin.x
+                val top = layout.dockTop - origin.y
+                DropPreviewBox(left, top, layout.dockSlotWidth, layout.dockHeight)
+            }
+            DropTarget.None, is DropTarget.Bar -> null
         }
-        is DropTarget.Dock -> {
-            val left = layout.dockLeft + target.slot * layout.dockCellPitch - origin.x
-            val top = layout.dockTop - origin.y
-            val height = layout.dockHeight.roundToInt()
-            Offset(left, top) to (layout.dockSlotWidth.roundToInt() to height)
-        }
-        DropTarget.None, is DropTarget.Bar -> return
+    } else {
+        null
     }
-    val (position, size) = bounds
+    val animationsDisabled = rememberAnimationsDisabled()
+    val left = remember { Animatable(0f) }
+    val top = remember { Animatable(0f) }
+    val width = remember { Animatable(0f) }
+    val height = remember { Animatable(0f) }
+    var placed by remember { mutableStateOf(false) }
+    LaunchedEffect(bounds, animationsDisabled) {
+        val target = bounds ?: return@LaunchedEffect
+        if (!placed || animationsDisabled) {
+            left.snapTo(target.left)
+            top.snapTo(target.top)
+            width.snapTo(target.width)
+            height.snapTo(target.height)
+            placed = true
+            return@LaunchedEffect
+        }
+        coroutineScope {
+            launch { left.animateTo(target.left, V2Motion.settle(visibilityThreshold = 0.5f)) }
+            launch { top.animateTo(target.top, V2Motion.settle(visibilityThreshold = 0.5f)) }
+            launch { width.animateTo(target.width, V2Motion.settle(visibilityThreshold = 0.5f)) }
+            launch { height.animateTo(target.height, V2Motion.settle(visibilityThreshold = 0.5f)) }
+        }
+    }
+    bounds ?: return
     DropCellPreview(
         shape = LauncherTheme.shapes.widget,
         modifier = Modifier
-            .offset { IntOffset(position.x.roundToInt(), position.y.roundToInt()) }
-            .size(
-                width = with(density) { size.first.toDp() },
-                height = with(density) { size.second.toDp() },
-            )
+            .offset { IntOffset(left.value.roundToInt(), top.value.roundToInt()) }
+            .layout { measurable, _ ->
+                val w = width.value.roundToInt().coerceAtLeast(0)
+                val h = height.value.roundToInt().coerceAtLeast(0)
+                val placeable = measurable.measure(Constraints.fixed(w, h))
+                layout(w, h) { placeable.placeRelative(0, 0) }
+            }
             .testTag("home_drop_preview"),
     )
 }

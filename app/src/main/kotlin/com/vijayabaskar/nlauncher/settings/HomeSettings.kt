@@ -71,6 +71,32 @@ enum class ClockFace {
     Minimal,
 }
 
+/** The outlines a built-in widget's plate may take. */
+@Serializable
+enum class WidgetShape {
+    /** The kind's own outline for its span. */
+    Auto,
+    RoundedSquare,
+    Circle,
+    Pill,
+}
+
+/** The faces built-in widgets show, cycled by a tap on the widget body. */
+@Serializable
+enum class WidgetFace {
+    /** The kind's own first face, or the clock face setting for the clock. */
+    Auto,
+    MusicPlayer,
+    MusicArtwork,
+    ClockDotDigital,
+    ClockDotAnalog,
+    ClockMinimal,
+    WeatherNow,
+    WeatherHours,
+    CalendarAgenda,
+    CalendarDate,
+}
+
 /** The grid and icon sizing of the home pages. */
 @Serializable
 data class HomeLayout(
@@ -96,8 +122,9 @@ data class HomeLayout(
 enum class TileKind { App, Folder }
 
 /**
- * One 1x1 icon on a page or in the dock. [kind], [page], [x] and [y] have no default, so a bad
- * or unknown one drops only this entry when the settings are salvaged.
+ * One icon on a page or in the dock. [kind], [page], [x] and [y] have no default, so a bad
+ * or unknown one drops only this entry when the settings are salvaged. An app and a docked folder
+ * take one cell; a folder on a page takes one, or [LARGE_FOLDER_SPAN] each way.
  */
 @Serializable
 data class HomeTile(
@@ -110,9 +137,15 @@ data class HomeTile(
     val appId: String? = null,
     /** Folder: the folder's apps and title. */
     val folder: HomeFolder? = null,
+    val spanX: Int = 1,
+    val spanY: Int = 1,
 ) {
+    /** A folder big enough to show a 3x3 grid of its icons. */
+    val isLargeFolder: Boolean get() = kind == TileKind.Folder && spanX == LARGE_FOLDER_SPAN && spanY == LARGE_FOLDER_SPAN
+
     companion object {
         const val DOCK_PAGE = -1
+        const val LARGE_FOLDER_SPAN = 2
     }
 }
 
@@ -162,6 +195,10 @@ data class PlacedWidget(
     val y: Int = UNPLACED,
     val spanX: Int = 1,
     val spanY: Int = 1,
+    /** The outline a built-in widget draws its plate in; only shapes that fit its span are kept. */
+    val shape: WidgetShape = WidgetShape.Auto,
+    /** The face a built-in widget shows; [WidgetFace.Auto] follows the kind's default. */
+    val face: WidgetFace = WidgetFace.Auto,
 ) {
     /** True for a widget the launcher draws, even of a kind this build does not know. The system holds no id for it. */
     val isBuiltin: Boolean get() = provider.startsWith(BUILTIN_PROVIDER_PREFIX)

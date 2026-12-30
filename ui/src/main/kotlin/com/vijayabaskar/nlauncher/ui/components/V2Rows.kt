@@ -5,6 +5,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,9 +60,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
@@ -336,6 +340,8 @@ private val IconRowVerticalPadding = 8.dp
  * - [action] is a control of its own after the trailing part, such as a [V2Stepper] or a remove
  *   button. It never makes the row taller. [actionLeads] puts it before the trailing part, so a
  *   switch keeps its place in the column of switches.
+ * - [onLongClick] runs on a hold, with a haptic, on a disabled row too: that is where a hint helps most.
+ *   A button in the row keeps its own touches. [onLongClickLabel] says what the hold does.
  *
  * A row that does nothing itself is read as one, and a button in it stays a stop of its own.
  */
@@ -358,23 +364,61 @@ fun V2SettingsRow(
     leadingSize: Dp = V2Spacing.pageGlyph,
     interactionSource: MutableInteractionSource? = null,
     actionLeads: Boolean = false,
+    onLongClick: (() -> Unit)? = null,
+    onLongClickLabel: String? = null,
     action: (@Composable () -> Unit)? = null,
 ) {
     val colors = LauncherTheme.colors
     val haptic = LocalHapticFeedback.current
     val switchStateText = stringResource(if (checked) R.string.v2_on else R.string.v2_off)
+    val isSwitch = trailing == V2SettingsTrailing.Switch
+    val onToggle = { next: Boolean ->
+        haptic.performV2Haptic(if (next) V2HapticType.ToggleOn else V2HapticType.ToggleOff)
+        onCheckedChange?.invoke(next)
+        Unit
+    }
+    // Only a row that answers a tap has a clickable to take the hold as well. On any other the hold goes
+    // inside: a disabled clickable takes the touch from whatever is around it.
+    val isTapped = enabled && (isSwitch || onClick != null)
+    val hold = if (onLongClick == null || isTapped) {
+        Modifier
+    } else {
+        Modifier.v2Hold(onHold = onLongClick).semantics {
+            onLongClick(onLongClickLabel) {
+                onLongClick()
+                true
+            }
+        }
+    }
     val rowModifier = when {
-        trailing == V2SettingsTrailing.Switch -> modifier
+        onLongClick != null && isTapped -> modifier
+            .combinedClickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                role = if (isSwitch) Role.Switch else Role.Button,
+                onLongClickLabel = onLongClickLabel,
+                // Compose adds the haptic of a long press itself.
+                onLongClick = onLongClick,
+                onClick = { if (isSwitch) onToggle(!checked) else onClick?.invoke() },
+            )
+            .then(
+                if (isSwitch) {
+                    Modifier.semantics {
+                        toggleableState = ToggleableState(checked)
+                        stateDescription = switchStateText
+                    }
+                } else {
+                    Modifier
+                },
+            )
+        isSwitch -> modifier
             .toggleable(
                 value = checked,
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
                 enabled = enabled,
                 role = Role.Switch,
-                onValueChange = { next ->
-                    haptic.performV2Haptic(if (next) V2HapticType.ToggleOn else V2HapticType.ToggleOff)
-                    onCheckedChange?.invoke(next)
-                },
+                onValueChange = onToggle,
             )
             .semantics { stateDescription = switchStateText }
         onClick != null -> modifier.clickable(
@@ -385,7 +429,7 @@ fun V2SettingsRow(
             onClick = onClick,
         )
         else -> modifier.semantics(mergeDescendants = true) { if (!enabled) disabled() }
-    }
+    }.then(hold)
     val shownValue = value?.takeIf { trailing == V2SettingsTrailing.Value || trailing == V2SettingsTrailing.ValueOnly }
     val hasChevron = onClick != null &&
         (trailing == V2SettingsTrailing.Chevron || (trailing == V2SettingsTrailing.Value && value != null))
@@ -758,7 +802,8 @@ fun V2SegmentedControl(
  * A settings row with a dot slider on a line of its own, so neither the title nor [subtitle] is cut
  * to make room for it, and the mono value at the title's end. [steps] is the number of dots.
  *
- * [enabled] false dims it, all but [subtitle], and stops it answering.
+ * [enabled] false dims it, all but [subtitle], and stops it answering. [titleModifier] goes on the
+ * title's line, which a screen reader stops on apart from the slider.
  */
 @Composable
 fun V2DotSliderRow(
@@ -774,6 +819,7 @@ fun V2DotSliderRow(
     sliderDescription: String? = null,
     sliderStateDescription: String? = null,
     enabled: Boolean = true,
+    titleModifier: Modifier = Modifier,
 ) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
@@ -792,7 +838,7 @@ fun V2DotSliderRow(
         }
         Column(modifier = Modifier.weight(1f)) {
             Row(
-                modifier = Modifier.v2DisabledAlpha(enabledFraction),
+                modifier = titleModifier.v2DisabledAlpha(enabledFraction),
                 horizontalArrangement = Arrangement.spacedBy(V2Spacing.pageRowGap),
             ) {
                 Text(
@@ -845,7 +891,7 @@ private fun RowsDarkPreview() {
                 title = "Chrome",
                 kind = "Open",
                 topHit = true,
-                glyph = V2Glyphs.Chrome,
+                glyph = V2Glyphs.Globe,
                 modifier = Modifier.fillMaxWidth(),
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

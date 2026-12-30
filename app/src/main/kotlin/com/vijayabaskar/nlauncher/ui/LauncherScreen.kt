@@ -42,12 +42,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
@@ -144,14 +147,21 @@ private fun Modifier.resultRowFeedback(dragGuard: DragSlopGuard, shape: Shape): 
 /**
  * Where result rows get their icons: a memory lookup cheap enough to call while composing, the
  * icon a row showed last, and a load for a miss. Build one per icon style, so rows can skip
- * recomposing when nothing about their icon changed.
+ * recomposing when nothing about their icon changed. [onCard] is the same for icons lying on a card,
+ * whose plates are a shade apart from it.
  */
 @Immutable
 class RowIcons(
     val cached: (LauncherResult, sizePx: Int) -> ImageBitmap?,
     val lastShown: (LauncherResult) -> ImageBitmap?,
     val load: suspend (LauncherResult, sizePx: Int) -> ImageBitmap?,
-)
+    onCard: RowIcons? = null,
+) {
+    val onCard: RowIcons = onCard ?: this
+}
+
+/** Whether [result]'s icon comes with its own plate, so it fills the slot other rows draw a plate in. */
+internal fun bringsOwnPlate(result: LauncherResult): Boolean = result is AppResult || result is ShortcutResult
 
 /**
  * The Search surface: a v2 pill at the bottom above the keyboard, with the results, answers and
@@ -163,7 +173,7 @@ fun LauncherScreen(
     query: String,
     sections: List<ResultSection>,
     onQueryChange: (String) -> Unit,
-    onLaunch: (LauncherResult) -> Unit,
+    onLaunch: (LauncherResult, icon: Rect?) -> Unit,
     icons: RowIcons,
     iconStyleKey: Any?,
     onOpenSettings: () -> Unit,
@@ -240,11 +250,11 @@ fun LauncherScreen(
     val requestAccess = rememberAccessListRequester()
     val heldEnter = remember { HeldEnter(SystemClock::uptimeMillis) }
     // The access row asks for its permissions here; the view model has nothing to open for it.
-    val onLaunchRow: (LauncherResult) -> Unit = remember(onLaunch, requestAccess) {
-        { result ->
+    val onLaunchRow: (LauncherResult, Rect?) -> Unit = remember(onLaunch, requestAccess) {
+        { result, icon ->
             // Whatever opens now is what was asked for last.
             heldEnter.drop()
-            if (result is AccessResult) requestAccess(result.accesses) else onLaunch(result)
+            if (result is AccessResult) requestAccess(result.accesses) else onLaunch(result, icon)
         }
     }
     val listMode = searchListMode(query, sections)
@@ -253,12 +263,12 @@ fun LauncherScreen(
     heldEnter.show(query, target.armed, isAnswered = sectionsAnswerQuery(query, sections, sectionsQuery))
     if (heldEnter.isHeld) {
         if (!focusReady) heldEnter.drop()
-        SideEffect { heldEnter.takeHeld(view.isKeyboardUp())?.let(onLaunchRow) }
+        SideEffect { heldEnter.takeHeld(view.isKeyboardUp())?.let { result -> onLaunchRow(result, null) } }
     }
     // A press the app is stopped on must not open something when it comes back.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { heldEnter.drop() }
     // Both read [heldEnter] when run, so the field and the Enter button keep one callback across keystrokes.
-    val pressEnter = remember(onLaunchRow, view) { { heldEnter.press(view.isKeyboardUp())?.let(onLaunchRow); Unit } }
+    val pressEnter = remember(onLaunchRow, view) { { heldEnter.press(view.isKeyboardUp())?.let { result -> onLaunchRow(result, null) }; Unit } }
     val lineChoice = remember { FieldLineChoice() }
     val numberChoice = remember { NumberChoice() }
     // Search stays composed behind Home: coming back must not find an old question.
@@ -530,7 +540,7 @@ private fun BrowseList(
     icons: RowIcons,
     iconStyleKey: Any?,
     badgeCount: (LauncherResult) -> Int,
-    onLaunch: (LauncherResult) -> Unit,
+    onLaunch: (LauncherResult, icon: Rect?) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
     gridColumns: Int? = null,
     anchorTop: Boolean = false,
@@ -649,7 +659,7 @@ private fun BrowseRow(
     icons: RowIcons,
     iconStyleKey: Any?,
     badgeCount: (LauncherResult) -> Int,
-    onLaunch: (LauncherResult) -> Unit,
+    onLaunch: (LauncherResult, icon: Rect?) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -728,6 +738,11 @@ private class ConstraintsMark {
     var value: Constraints? = null
 }
 
+/** The latest window bounds of a row or its icon, read only when a tap launches from it. */
+private class RectMark {
+    var value: Rect? = null
+}
+
 @Composable
 internal fun ProductionResultRow(
     result: LauncherResult,
@@ -736,7 +751,7 @@ internal fun ProductionResultRow(
     icons: RowIcons,
     iconStyleKey: Any?,
     badgeCount: Int,
-    onLaunch: (LauncherResult) -> Unit,
+    onLaunch: (LauncherResult, icon: Rect?) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
     highlight: Boolean = topHit,
     showKind: Boolean = true,
@@ -756,10 +771,13 @@ internal fun ProductionResultRow(
     val rowActions = LocalResultRowActions.current
     val rowFavorites = LocalRowFavorites.current
     val resources = LocalResources.current
+    val rowBounds = remember { RectMark() }
+    val iconBounds = remember { RectMark() }
     RowSwipe(result = result, ground = swipeGround, shape = swipeShape) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .onGloballyPositioned { coordinates -> rowBounds.value = coordinates.boundsInWindow() }
             .resultRowFeedback(dragGuard, shape)
             // V2ResultRow paints its own top-hit plate; the online bodies have none, so the row does.
             .then(if (highlight && (result is ArticleResult || result is WebsiteResult)) Modifier.topHitPlate(shape, inCard = card != null) else Modifier)
@@ -770,7 +788,7 @@ internal fun ProductionResultRow(
                 onClickLabel = openLabel,
                 onLongClickLabel = actionsLabel,
                 onLongClick = { onShowActions(result) },
-                onClick = { if (!dragGuard.dragged) onLaunch(result) },
+                onClick = { if (!dragGuard.dragged) onLaunch(result, iconBounds.value ?: rowBounds.value) },
             )
             .semantics {
                 if (isHighlighted) selected = true
@@ -794,6 +812,7 @@ internal fun ProductionResultRow(
                 icons = icons,
                 iconStyleKey = iconStyleKey,
                 badgeCount = badgeCount,
+                onLeadingBounds = { bounds -> iconBounds.value = bounds },
             )
             else -> SearchResultRowBody(
                 title = result.title,
@@ -801,14 +820,18 @@ internal fun ProductionResultRow(
                 kind = kind.takeIf { showKind },
                 topHit = topHit,
                 highlight = highlight,
+                drawsPlate = !bringsOwnPlate(result),
                 leading = {
-                    ProductionRowIcon(
-                        result = result,
-                        icons = icons,
-                        iconStyleKey = iconStyleKey,
-                        // The count stands at the end of the row, so the icon keeps only its profile mark.
-                        badgeCount = 0,
-                    )
+                    Box(Modifier.onGloballyPositioned { coordinates -> iconBounds.value = coordinates.boundsInWindow() }) {
+                        ProductionRowIcon(
+                            result = result,
+                            // The lit row is already a shade up, so its icon stands on it as on the page.
+                            icons = if (topHit) icons else icons.onCard,
+                            iconStyleKey = iconStyleKey,
+                            // The count stands at the end of the row, so the icon keeps only its profile mark.
+                            badgeCount = 0,
+                        )
+                    }
                 },
                 count = badgeCount,
                 trailing = null,
@@ -825,6 +848,8 @@ internal fun ProductionRowIcon(
     icons: RowIcons,
     iconStyleKey: Any?,
     badgeCount: Int,
+    /** The slot an app's own icon fills. */
+    plateSize: Dp = V2Spacing.leadingPlate,
 ) {
     val colors = LauncherTheme.colors
     when (result) {
@@ -848,10 +873,10 @@ internal fun ProductionRowIcon(
             }
         }
         is AppResult, is ShortcutResult -> {
-            Box(modifier = Modifier.size(AppIconSize)) {
+            Box(modifier = Modifier.size(plateSize)) {
                 AsyncIcon(
-                    key = Pair(result.id, iconStyleKey),
-                    size = AppIconSize,
+                    key = Triple(result.id, iconStyleKey, icons),
+                    size = plateSize,
                     load = { sizePx -> icons.load(result, sizePx) },
                     cached = { sizePx -> icons.cached(result, sizePx) },
                     lastShown = { icons.lastShown(result) },
@@ -869,7 +894,7 @@ internal fun ProductionAnswerCard(
     result: LauncherResult,
     command: Command,
     isHighlighted: Boolean,
-    onLaunch: (LauncherResult) -> Unit,
+    onLaunch: (LauncherResult, icon: Rect?) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
 ) {
     val colors = LauncherTheme.colors
@@ -901,7 +926,7 @@ internal fun ProductionAnswerCard(
         }
     }
     val copy = {
-        onLaunch(result)
+        onLaunch(result, null)
         haptics.performV2Haptic(V2HapticType.Drop)
         copies.intValue++
         Unit

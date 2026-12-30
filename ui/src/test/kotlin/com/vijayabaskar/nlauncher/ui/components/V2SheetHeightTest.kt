@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.ui.components
 
+import android.provider.Settings
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
@@ -31,6 +32,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -154,6 +156,29 @@ class V2SheetHeightTest {
         rule.waitForIdle()
         assertEquals(opened, top, 1f)
         assertEquals(0, dismissed)
+    }
+
+    @Test
+    fun withAnimationsOffTheSheetStaysPutUntilTheSwipeIsLetGo() {
+        val resolver = RuntimeEnvironment.getApplication().contentResolver
+        val previousScale = Settings.Global.getFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        try {
+            setSheet()
+            val opened = top
+            val dispatcher = rule.activity.onBackPressedDispatcher
+            rule.runOnUiThread {
+                dispatcher.dispatchOnBackStarted(back(0f))
+                dispatcher.dispatchOnBackProgressed(back(0.5f))
+            }
+            rule.waitForIdle()
+            assertEquals(opened, top, 0f)
+            rule.runOnUiThread { dispatcher.onBackPressed() }
+            rule.waitForIdle()
+            assertEquals(1, dismissed)
+        } finally {
+            Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, previousScale)
+        }
     }
 
     @Test

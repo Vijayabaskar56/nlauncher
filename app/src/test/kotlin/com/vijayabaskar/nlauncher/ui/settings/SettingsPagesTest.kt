@@ -367,7 +367,7 @@ class SettingsPagesTest {
         val home = mutableStateOf(crowded)
         setPage {
             SettingsMessageHost(modifier = Modifier.fillMaxSize()) {
-                SettingsHomeScreenPage(home = home.value, onHomeChange = { transform -> home.value = transform(home.value) }, onBack = {})
+                SettingsHomeScreenPage(home = home.value, theme = light, onHomeChange = { transform -> home.value = transform(home.value) }, onBack = {})
             }
         }
 
@@ -383,7 +383,7 @@ class SettingsPagesTest {
     fun homesSwitchesEachSaveTheirOwnSetting() {
         val home = mutableStateOf(HomeSettings())
         setPage {
-            SettingsHomeScreenPage(home = home.value, onHomeChange = { transform -> home.value = transform(home.value) }, onBack = {})
+            SettingsHomeScreenPage(home = home.value, theme = light, onHomeChange = { transform -> home.value = transform(home.value) }, onBack = {})
         }
         listOf("Battery", "Hide status bar", "Show all-day events").forEach { label ->
             rule.onNodeWithText(label).performScrollTo().performClick()

@@ -55,7 +55,6 @@ import com.vijayabaskar.nlauncher.ui.components.V2BottomSheet
 import com.vijayabaskar.nlauncher.ui.components.V2ChoiceRow
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
-import com.vijayabaskar.nlauncher.ui.components.V2SettingsRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.V2SheetLayout
 import com.vijayabaskar.nlauncher.ui.components.V2Stepper
@@ -220,6 +219,7 @@ private fun GlassWidgetsCard(isOn: Boolean, onChange: (Boolean) -> Unit) {
     SettingsCard {
         SwitchRow(
             label = stringResource(R.string.widgets_glass),
+            about = RowAbout.GlassWidgets,
             description = stringResource(R.string.widgets_glass_description),
             checked = isOn,
             onCheckedChange = onChange,
@@ -229,8 +229,9 @@ private fun GlassWidgetsCard(isOn: Boolean, onChange: (Boolean) -> Unit) {
         if (isOn && !hasAccess) {
             SettingsDivider()
             val title = stringResource(R.string.widgets_glass_access)
-            V2SettingsRow(
+            SettingsRow(
                 title = title,
+                about = RowAbout.WallpaperAccess,
                 subtitle = stringResource(R.string.widgets_glass_access_description),
                 trailing = V2SettingsTrailing.None,
                 leading = { SettingsRowIcon(SettingRow.WallpaperAccess) },
@@ -249,7 +250,6 @@ private fun GlassWidgetsCard(isOn: Boolean, onChange: (Boolean) -> Unit) {
                         compact = true,
                     )
                 },
-                modifier = Modifier.fillMaxWidth(),
             )
         }
     }
@@ -259,6 +259,7 @@ private fun GlassWidgetsCard(isOn: Boolean, onChange: (Boolean) -> Unit) {
 private fun AddWidgetRow(onClick: () -> Unit) {
     NavigationRow(
         label = stringResource(R.string.widgets_add),
+        about = RowAbout.AddWidget,
         description = stringResource(R.string.widgets_add_description),
         onClick = onClick,
         showChevron = false,
@@ -304,8 +305,9 @@ private fun PlacedWidgetRow(
     val spokenDetail = stringResource(R.string.widgets_placed_detail_spoken, widget.spanX, widget.spanY, widget.y + 1, widget.x + 1)
 
     Column {
-        V2SettingsRow(
+        SettingsRow(
             title = label,
+            about = RowAbout.PlacedWidget,
             subtitle = detail,
             trailing = V2SettingsTrailing.None,
             leading = {
@@ -337,6 +339,7 @@ private fun PlacedWidgetRow(
         )
         SpanRow(
             label = stringResource(R.string.widgets_width),
+            about = RowAbout.WidgetWidth,
             span = widget.spanX,
             range = widthRange,
             spokenDecrease = stringResource(R.string.widgets_width_decrease_spoken, label),
@@ -345,6 +348,7 @@ private fun PlacedWidgetRow(
         )
         SpanRow(
             label = stringResource(R.string.widgets_height),
+            about = RowAbout.WidgetHeight,
             span = widget.spanY,
             range = heightRange,
             spokenDecrease = stringResource(R.string.widgets_height_decrease_spoken, label),
@@ -369,14 +373,16 @@ private fun PlacedWidgetRow(
 @Composable
 private fun SpanRow(
     label: String,
+    about: RowAbout,
     span: Int,
     range: IntRange,
     spokenDecrease: String,
     spokenIncrease: String,
     onChange: (Int) -> Unit,
 ) {
-    V2SettingsRow(
+    SettingsRow(
         title = label,
+        about = about,
         trailing = V2SettingsTrailing.None,
         // Holds the glyph's column open.
         leading = {},

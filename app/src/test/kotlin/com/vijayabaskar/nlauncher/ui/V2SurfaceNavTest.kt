@@ -714,7 +714,7 @@ class V2SurfaceNavTest {
                             query = "",
                             sections = listOf(ResultSection(ResultSectionKind.Applications, apps)),
                             onQueryChange = {},
-                            onLaunch = {},
+                            onLaunch = { _, _ -> },
                             icons = RowIcons(cached = { _, _ -> null }, lastShown = { null }, load = { _, _ -> null }),
                             iconStyleKey = 0,
                             onOpenSettings = {},

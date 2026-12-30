@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The Search tile's icon: the same line magnifier as V2Glyphs.Search. Quick settings tints it. -->
+<!-- The Search tile's icon: V2Glyphs.Search at Lucide's own weight of 2, as heavy as the tiles beside it. Quick settings tints it. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:pathData="M10.2,3.8 a6.4,6.4 0,1 1,0 12.8 a6.4,6.4 0,1 1,0 -12.8 M15,15 L20.5,20.5"
+        android:pathData="M21,21l-4.34,-4.34M3,11a8,8 0,1 0,16 0a8,8 0,1 0,-16 0"
         android:strokeColor="#FFFFFFFF"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"

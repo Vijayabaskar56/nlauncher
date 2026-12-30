@@ -21,6 +21,11 @@ class LaunchIntentsTest {
     }
 
     @Test
+    fun aTappedLinkOpensSettings() {
+        assertEquals(LaunchPurpose.OpenSettings, launchPurpose("android.intent.action.VIEW"))
+    }
+
+    @Test
     fun aPlainStartOrAnUnknownActionGoesHome() {
         assertEquals(LaunchPurpose.Home, launchPurpose("android.intent.action.MAIN"))
         assertEquals(LaunchPurpose.Home, launchPurpose(null))

@@ -58,8 +58,12 @@ import com.vijayabaskar.nlauncher.calendar.AgendaDay
 import com.vijayabaskar.nlauncher.calendar.CalendarEvent
 import com.vijayabaskar.nlauncher.calendar.agendaDays
 import com.vijayabaskar.nlauncher.calendar.fitAgenda
+import com.vijayabaskar.nlauncher.homegrid.BuiltinWidgetFaces
 import com.vijayabaskar.nlauncher.localsearch.formatTimeOfDay
 import com.vijayabaskar.nlauncher.search.RequiredAccess
+import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
+import com.vijayabaskar.nlauncher.settings.WidgetFace
+import com.vijayabaskar.nlauncher.settings.WidgetShape
 import com.vijayabaskar.nlauncher.system.Permissions
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
@@ -129,7 +133,12 @@ internal fun agendaRefreshDelayMs(now: Instant, zone: ZoneId): Long {
  * flow Search uses, and reads again once access arrives.
  */
 @Composable
-internal fun CalendarWidget(modifier: Modifier = Modifier) {
+internal fun CalendarWidget(
+    modifier: Modifier = Modifier,
+    shape: WidgetShape = WidgetShape.Auto,
+    face: WidgetFace = WidgetFace.CalendarAgenda,
+    onCycleFace: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val source = LocalBuiltinWidgets.current?.calendar
     val permissions = remember(context) { Permissions.getInstance(context) }
@@ -175,11 +184,14 @@ internal fun CalendarWidget(modifier: Modifier = Modifier) {
         onOpen = { event -> source?.onOpen?.invoke(event) },
         modifier = modifier,
         onOpenDay = { openCalendarAt(context, Instant.now()) },
+        shape = shape,
+        face = face,
+        onCycleFace = onCycleFace,
     )
 }
 
 /** Opens the calendar app on the day of [time]; says so when no app takes it. */
-private fun openCalendarAt(context: Context, time: Instant) {
+internal fun openCalendarAt(context: Context, time: Instant) {
     val day = CalendarContract.CONTENT_URI.buildUpon().appendPath("time")
     ContentUris.appendId(day, time.toEpochMilli())
     try {
@@ -198,24 +210,39 @@ internal fun CalendarWidgetContent(
     onOpen: (CalendarEvent) -> Unit,
     modifier: Modifier = Modifier,
     onOpenDay: () -> Unit = {},
+    shape: WidgetShape = WidgetShape.Auto,
+    face: WidgetFace = WidgetFace.CalendarAgenda,
+    onCycleFace: (() -> Unit)? = null,
 ) {
-    BoxWithConstraints(modifier = modifier) {
-        val width = maxWidth
-        val height = maxHeight
-        BuiltinPlate(padding = PaddingValues(0.dp)) {
-            if (state == CalendarWidgetState.NoAccess) {
-                WidgetMessageBody(
-                    width = width,
-                    height = height,
-                    glyph = V2Glyphs.Calendar,
-                    title = stringResource(R.string.builtin_calendar_access),
-                    hint = stringResource(R.string.builtin_calendar_access_hint),
-                    actionLabel = stringResource(R.string.builtin_widget_allow),
-                    onAction = onAllow,
-                    narrowTitle = stringResource(R.string.builtin_widget_calendar),
-                )
-            } else {
-                AgendaContent((state as? CalendarWidgetState.Ready)?.days, format, width, height, onOpen, onOpenDay)
+    val plateShape = if (shape == WidgetShape.Auto) WidgetShape.RoundedSquare else shape
+    val shownFace = BuiltinWidgetFaces.effective(BuiltinWidgetKind.Calendar, face) ?: WidgetFace.CalendarAgenda
+    val noAccessTap = if (state == CalendarWidgetState.NoAccess) Modifier.cyclesWidgetFace(onCycleFace) else Modifier
+    BuiltinPlate(modifier = modifier, shape = plateShape, padding = PaddingValues(0.dp)) {
+        Box(modifier = Modifier.fillMaxSize().then(noAccessTap)) {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val width = maxWidth
+                val height = maxHeight
+                if (state == CalendarWidgetState.NoAccess) {
+                    WidgetMessageBody(
+                        width = width,
+                        height = height,
+                        glyph = V2Glyphs.Calendar,
+                        title = stringResource(R.string.builtin_calendar_access),
+                        hint = stringResource(R.string.builtin_calendar_access_hint),
+                        actionLabel = stringResource(R.string.builtin_widget_allow),
+                        onAction = onAllow,
+                        narrowTitle = stringResource(R.string.builtin_widget_calendar),
+                    )
+                } else {
+                    val today = format.now.atZone(format.zone).toLocalDate()
+                    WidgetFaceMorph(face = shownFace, modifier = Modifier.fillMaxSize()) { shown ->
+                        if (shown == WidgetFace.CalendarDate) {
+                            BigDateContent(today, format, onCycleFace)
+                        } else {
+                            AgendaContent((state as? CalendarWidgetState.Ready)?.days, format, width, height, onOpen, onOpenDay, onCycleFace)
+                        }
+                    }
+                }
             }
         }
     }
@@ -230,6 +257,7 @@ private fun AgendaContent(
     height: Dp,
     onOpen: (CalendarEvent) -> Unit,
     onOpenDay: () -> Unit,
+    onCycleFace: (() -> Unit)?,
 ) {
     val today = format.now.atZone(format.zone).toLocalDate()
     // Too narrow for a time column beside the title: each event takes two lines instead.
@@ -239,7 +267,12 @@ private fun AgendaContent(
     val showDate = height >= DateHeaderMinHeight && (height - ListChrome - DateHeaderHeight) / rowHeight >= MIN_LIST_LINES
     val isEmptyWeek = days?.isEmpty() == true
     val openLabel = stringResource(R.string.builtin_calendar_open)
-    val plateTap = if (isEmptyWeek) Modifier.clickable(role = Role.Button, onClickLabel = openLabel, onClick = onOpenDay) else Modifier
+    val nextFaceLabel = stringResource(R.string.builtin_widget_next_face)
+    val plateTap = when {
+        onCycleFace != null -> Modifier.clickable(role = Role.Button, onClickLabel = nextFaceLabel, onClick = onCycleFace)
+        isEmptyWeek -> Modifier.clickable(role = Role.Button, onClickLabel = openLabel, onClick = onOpenDay)
+        else -> Modifier
+    }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -266,11 +299,16 @@ private fun AgendaContent(
             when {
                 days == null -> Unit
                 days.isEmpty() -> Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomStart) {
+                    val messageTap = if (onCycleFace != null) {
+                        Modifier.clickable(role = Role.Button, onClickLabel = openLabel, onClick = onOpenDay)
+                    } else {
+                        Modifier
+                    }
                     Text(
                         text = stringResource(R.string.builtin_calendar_empty),
                         style = LauncherTheme.typography.subtitle,
                         color = LauncherTheme.colors.text2,
-                        modifier = Modifier.padding(bottom = WidgetPlatePadding - ListBottomPadding),
+                        modifier = Modifier.then(messageTap).padding(bottom = WidgetPlatePadding - ListBottomPadding),
                     )
                 }
                 else -> {
@@ -280,6 +318,53 @@ private fun AgendaContent(
                 }
             }
         }
+    }
+}
+
+/** Today's date alone, huge in the widget's dot digits, with the weekday and month around it. */
+@Composable
+private fun BigDateContent(today: LocalDate, format: AgendaFormat, onCycleFace: (() -> Unit)?) {
+    val colors = LauncherTheme.colors
+    val locale = format.locale
+    val dayOfMonth = today.dayOfMonth.toString()
+    val art = remember(dayOfMonth) { WeatherDots.text(dayOfMonth) }
+    val weekdayFormat = remember(locale) { DateTimeFormatter.ofPattern("EEEE", locale) }
+    val monthFormat = remember(locale) { DateTimeFormatter.ofPattern("MMMM", locale) }
+    val nextFaceLabel = stringResource(R.string.builtin_widget_next_face)
+    val tap = if (onCycleFace != null) {
+        Modifier.clickable(role = Role.Button, onClickLabel = nextFaceLabel, onClick = onCycleFace)
+    } else {
+        Modifier
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .then(tap)
+            .padding(horizontal = WidgetPlatePadding, vertical = CompactWidgetPlatePadding),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = weekdayFormat.format(today).uppercase(locale),
+            style = dotLabelStyle(),
+            color = colors.text2,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(4.dp))
+        BoxWithConstraints(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            val aspect = art.columns.toFloat() / art.rows
+            val figureHeight = minOf(maxHeight, maxWidth / aspect)
+            DotFigure(art = art, color = colors.text, modifier = Modifier.height(figureHeight))
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = monthFormat.format(today).uppercase(locale),
+            style = dotLabelStyle(),
+            color = colors.text2,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

@@ -267,8 +267,6 @@ data class LauncherTypography(
     val paragraph: TextStyle,
     /** A font sample tile's sample line: ui 28, 36 line height. */
     val fontSample: TextStyle,
-    /** The mini home preview's clock: Doto 800 20, 24 line height. */
-    val previewFigure: TextStyle,
 )
 
 @Immutable

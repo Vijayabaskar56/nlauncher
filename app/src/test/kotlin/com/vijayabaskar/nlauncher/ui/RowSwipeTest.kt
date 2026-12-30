@@ -44,6 +44,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import com.vijayabaskar.nlauncher.apps.AppShortcut
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.search.ContactItem
 import com.vijayabaskar.nlauncher.search.ContactNumber
@@ -57,6 +58,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2PullDismissState
 import com.vijayabaskar.nlauncher.ui.components.v2PullToDismiss
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -122,7 +124,7 @@ class RowSwipeTest {
         icons = icons,
         iconStyleKey = 0,
         badgeCount = 0,
-        onLaunch = { events += "open ${it.title}" },
+        onLaunch = { result, _ -> events += "open ${result.title}" },
         onShowActions = { events += "menu ${it.title}" },
     )
 
@@ -137,7 +139,7 @@ class RowSwipeTest {
             sections = listOf(ResultSection(ResultSectionKind.Results, results.toList())),
             sectionsQuery = query(),
             onQueryChange = onQueryChange,
-            onLaunch = { events += "open ${it.title}" },
+            onLaunch = { result, _ -> events += "open ${result.title}" },
             icons = icons,
             iconStyleKey = 0,
             onOpenSettings = {},
@@ -404,6 +406,39 @@ class RowSwipeTest {
         rest()
         assertEquals(listOf("Call Anna"), events)
         assertEquals(1, compositions)
+    }
+
+    // Which rows.
+
+    private val phone = InstalledApp(ComponentName("com.example.phone", ".Main"), UserHandle.getUserHandleForUid(0), userSerial = 0L, label = "Phone")
+
+    private fun shortcut(name: String) = ShortcutResult(AppShortcut("com.example.phone", name, phone.user, 0L, name, phone.component), phone)
+
+    private fun isLit(title: String) = rule.onNodeWithText(title).fetchSemanticsNode().config.getOrNull(SemanticsProperties.Selected) == true
+
+    @Test
+    fun theLitRowSwipesLikeTheRowsAroundIt() {
+        showSearch(shortcut("Mum"), shortcut("Office"))
+        assertTrue(isLit("Mum"))
+        assertFalse(isLit("Office"))
+        for (name in listOf("Mum", "Office")) {
+            swipe(name, 120f)
+            rest()
+            swipe(name, -120f)
+            rest()
+        }
+        assertEquals(listOf("AddToFavourites Mum", "AppInfo Mum", "AddToFavourites Office", "AppInfo Office"), events)
+    }
+
+    @Test
+    fun theOnlyAppsShortcutsSwipeSideBySide() {
+        showSearch(AppResult(phone), shortcut("Mum"), shortcut("Office"))
+        swipe("Mum", 120f)
+        rest()
+        swipe("Office", -120f)
+        rest()
+        assertEquals(listOf("AddToFavourites Mum", "AppInfo Office"), events)
+        assertTrue("Add to favourites" in spokenActions("Mum"))
     }
 
     // Several numbers.

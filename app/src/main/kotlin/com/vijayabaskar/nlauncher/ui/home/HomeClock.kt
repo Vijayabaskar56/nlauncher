@@ -21,11 +21,13 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.settings.ClockFace
 import com.vijayabaskar.nlauncher.ui.home.clock.ClockBattery
+import com.vijayabaskar.nlauncher.ui.home.clock.ClockFaceTap
 import com.vijayabaskar.nlauncher.ui.home.clock.ClockModel
 import com.vijayabaskar.nlauncher.ui.home.clock.HomeClockFace
 import com.vijayabaskar.nlauncher.ui.home.clock.clockBattery
 import com.vijayabaskar.nlauncher.ui.home.clock.nextAlarmText
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -94,10 +96,12 @@ fun HomeClock(
     showBattery: Boolean = false,
     isShowing: () -> Boolean = { true },
     editFraction: () -> Float = { 0f },
+    fitToPlate: Boolean = false,
+    tap: ClockFaceTap? = null,
 ) {
     val pinned = LocalPinnedClock.current
     if (pinned != null) {
-        HomeClockFace(face, pinned, rowHeight, modifier, editFraction)
+        HomeClockFace(face, pinned, rowHeight, modifier, editFraction, fitToPlate, tap)
         return
     }
     val context = LocalContext.current
@@ -107,8 +111,32 @@ fun HomeClock(
     val is24Hour = DateFormat.is24HourFormat(context)
     val model = remember(now, alarmAt, locale, is24Hour) { clockModel(now, alarmAt, locale, is24Hour) }
     val battery = if (showBattery) batteryNow(context, isShowing()) else null
-    HomeClockFace(face, if (battery == null) model else model.withBattery(battery), rowHeight, modifier, editFraction)
+    HomeClockFace(face, if (battery == null) model else model.withBattery(battery), rowHeight, modifier, editFraction, fitToPlate, tap)
 }
+
+/**
+ * The Home clock for a preview in Settings. An alarm or battery that is switched on always shows, with
+ * a made-up one while the phone has no alarm set, so the switch is seen to do something.
+ */
+@Composable
+internal fun HomeClockPreview(face: ClockFace, showNextAlarm: Boolean, showBattery: Boolean, rowHeight: Dp, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val locale = ConfigurationCompat.getLocales(LocalConfiguration.current)[0] ?: Locale.getDefault()
+    val now = rememberClockTime(context)
+    val alarmAt = nextAlarm(context) ?: now.plusDays(1).with(SampleAlarm)
+    val is24Hour = DateFormat.is24HourFormat(context)
+    val model = LocalPinnedClock.current ?: remember(now, alarmAt, locale, is24Hour) { clockModel(now, alarmAt, locale, is24Hour) }
+    val battery = batteryNow(context, isShowing = true) ?: SampleBattery
+    HomeClockFace(
+        face = face,
+        model = model.copy(alarm = model.alarm.takeIf { showNextAlarm }, battery = (model.battery ?: battery).takeIf { showBattery }),
+        rowHeight = rowHeight,
+        modifier = modifier,
+    )
+}
+
+private val SampleAlarm: LocalTime = LocalTime.of(7, 0)
+private val SampleBattery = ClockBattery(percent = 80, charging = false)
 
 /** The clock with [battery] on its date line and at the end of what a screen reader says. */
 @Composable

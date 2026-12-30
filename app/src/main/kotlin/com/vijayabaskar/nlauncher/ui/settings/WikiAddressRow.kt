@@ -31,6 +31,7 @@ internal fun WikiAddressRow(url: String, waiting: Boolean, onChange: (String) ->
     var isEditing by rememberSaveable { mutableStateOf(false) }
     NavigationRow(
         label = stringResource(R.string.settings_wiki_address),
+        about = RowAbout.WikiAddress,
         description = url.ifBlank { stringResource(R.string.settings_wiki_address_default) },
         onClick = { isEditing = true },
         // It opens a dialog, not a page.
