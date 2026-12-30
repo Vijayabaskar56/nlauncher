@@ -112,6 +112,7 @@ import com.vijayabaskar.nlauncher.theme.V2Surface
 import com.vijayabaskar.nlauncher.ui.ActionGlyphs
 import com.vijayabaskar.nlauncher.ui.ResultAction
 import com.vijayabaskar.nlauncher.ui.SettingRowGlyphs
+import com.vijayabaskar.nlauncher.ui.WhatIsThisHomeDialog
 import com.vijayabaskar.nlauncher.ui.restingSystemBars
 import com.vijayabaskar.nlauncher.ui.takesEveryTouch
 import com.vijayabaskar.nlauncher.ui.uninstallAction
@@ -298,6 +299,7 @@ fun HomeScreen(
     var widgetMenuLabel by remember { mutableStateOf("") }
     var widgetMenuVisible by remember { mutableStateOf(false) }
     var widgetSettingsId by remember { mutableStateOf<Int?>(null) }
+    var infoDialog by remember { mutableStateOf<Pair<String, String>?>(null) }
     val context = LocalContext.current
     var tileMenuVisible by remember { mutableStateOf(false) }
     var menuVisible by remember { mutableStateOf(false) }
@@ -1741,6 +1743,15 @@ fun HomeScreen(
                                     onUninstall(app)
                                 }
                             },
+                            HomePopupAction(stringResource(R.string.what_is_this), V2Glyphs.Info) {
+                                val title = shownMenu.label
+                                val body = resources.getString(
+                                    if (menuKey is HomeItemKey.Folder) R.string.what_is_home_folder else R.string.what_is_home_app,
+                                    title,
+                                )
+                                endTileMenu()
+                                infoDialog = title to body
+                            },
                         ),
                         shortcuts = menuShortcuts.take(MaxPopupShortcuts).map { shortcut ->
                             HomePopupAction(
@@ -1916,6 +1927,12 @@ fun HomeScreen(
                                 widgetMenuVisible = false
                                 removeKey(widgetKey)
                             },
+                            HomePopupAction(stringResource(R.string.what_is_this), V2Glyphs.Info) {
+                                val title = widgetMenuLabel
+                                val body = resources.getString(R.string.what_is_home_widget, title)
+                                widgetMenuVisible = false
+                                infoDialog = title to body
+                            },
                         ),
                         spotlight = if (editing) null else ItemSpotlight.Cut(cutShape),
                         onDismiss = { widgetMenuVisible = false },
@@ -1949,6 +1966,13 @@ fun HomeScreen(
                     onDismiss = { overflowOpen = false },
                     modifier = Modifier.bleedIntoSystemBars(),
                 )
+                infoDialog?.let { (title, body) ->
+                    WhatIsThisHomeDialog(
+                        title = title,
+                        body = body,
+                        onDismiss = { infoDialog = null },
+                    )
+                }
             }
         }
     }

@@ -5,6 +5,8 @@ import android.os.SystemClock
 import android.view.ViewConfiguration
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +28,8 @@ import com.vijayabaskar.nlauncher.commands.OpenLink
 import com.vijayabaskar.nlauncher.commands.WebSearch
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
+import com.vijayabaskar.nlauncher.uikit.R as KitR
+import com.vijayabaskar.nlauncher.ui.components.V2ActionButton
 import com.vijayabaskar.nlauncher.ui.components.V2BottomSheet
 import com.vijayabaskar.nlauncher.ui.components.V2Glyphs
 import com.vijayabaskar.nlauncher.ui.components.V2Icon
@@ -90,6 +94,7 @@ fun ResultActionPanel(
     val rowActions = LocalResultRowActions.current
     val sheetState = rememberV2SheetState()
     var isEditingTags by rememberSaveable(result.id) { mutableStateOf(false) }
+    var isExplaining by rememberSaveable(result.id) { mutableStateOf(false) }
     val tagEditor = rememberSaveable(result.id, saver = TagEditorState.Saver) { TagEditorState(tags) }
 
     fun answer(action: () -> Unit) = sheetState.closeThen {
@@ -121,12 +126,33 @@ fun ResultActionPanel(
     V2BottomSheet(
         onDismiss = onDismiss,
         state = sheetState,
-        title = stringResource(R.string.action_panel_label, result.title),
+        title = if (isExplaining) stringResource(R.string.what_is_this) else stringResource(R.string.action_panel_label, result.title),
     ) {
         // Inside the sheet, so it comes before the sheet's own Back. The edit stays in [tagEditor]
-        // until the sheet closes; Cancel is the way to drop it.
-        BackHandler(enabled = isEditingTags && !sheetState.isClosing) { isEditingTags = false }
-        if (isEditingTags) {
+        // until the sheet closes; Cancel is the way to drop it. Back leaves the explanation for its actions.
+        BackHandler(enabled = (isEditingTags || isExplaining) && !sheetState.isClosing) {
+            if (isExplaining) isExplaining = false else isEditingTags = false
+        }
+        if (isExplaining) {
+            V2SheetLayout(
+                title = result.title,
+                subtitle = result.subtitle,
+                buttons = {
+                    V2ActionButton(
+                        label = stringResource(KitR.string.v2_done),
+                        onClick = { isExplaining = false },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                },
+            ) {
+                Text(
+                    text = whatIsThisText(result),
+                    style = LauncherTheme.typography.paragraph,
+                    color = LauncherTheme.colors.text2,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        } else if (isEditingTags) {
             TagEditorContent(
                 itemLabel = result.title,
                 state = tagEditor,
@@ -142,6 +168,7 @@ fun ResultActionPanel(
                 subtitle = result.subtitle,
                 actions = actions,
                 onAction = ::perform,
+                onWhatIsThis = { isExplaining = true },
                 icon = { ResultIcon(result = result, size = V2Spacing.sheetIcon, icons = icons, iconStyleKey = iconStyleKey) },
             )
         }
@@ -212,6 +239,7 @@ internal fun ActionPanelContent(
     onAction: (ActionEntry) -> Unit,
     icon: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    onWhatIsThis: (() -> Unit)? = null,
 ) {
     val panelLabel = stringResource(R.string.action_panel_label, title)
     // One round button alone would read as a decoration, so it stays a row. So does an entry for one
@@ -229,6 +257,16 @@ internal fun ActionPanelContent(
         }
         ActionCard(rows, onAction)
         ActionCard(destructive, onAction)
+        if (onWhatIsThis != null) {
+            V2SettingsGroupCard {
+                V2SettingsRow(
+                    title = stringResource(R.string.what_is_this),
+                    leading = { V2Icon(V2Glyphs.Info, V2Spacing.pageGlyph, LauncherTheme.colors.text2) },
+                    trailing = V2SettingsTrailing.None,
+                    onClick = onWhatIsThis,
+                )
+            }
+        }
     }
 }
 
