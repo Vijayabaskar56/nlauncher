@@ -1743,7 +1743,7 @@ fun HomeScreen(
                                     onUninstall(app)
                                 }
                             },
-                            HomePopupAction(stringResource(R.string.what_is_this), V2Glyphs.Info) {
+                            HomePopupAction(stringResource(R.string.what_is_this), V2Glyphs.Help) {
                                 val title = shownMenu.label
                                 val body = resources.getString(
                                     if (menuKey is HomeItemKey.Folder) R.string.what_is_home_folder else R.string.what_is_home_app,
@@ -1927,7 +1927,7 @@ fun HomeScreen(
                                 widgetMenuVisible = false
                                 removeKey(widgetKey)
                             },
-                            HomePopupAction(stringResource(R.string.what_is_this), V2Glyphs.Info) {
+                            HomePopupAction(stringResource(R.string.what_is_this), V2Glyphs.Help) {
                                 val title = widgetMenuLabel
                                 val body = resources.getString(R.string.what_is_home_widget, title)
                                 widgetMenuVisible = false

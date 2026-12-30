@@ -261,7 +261,7 @@ internal fun ActionPanelContent(
             V2SettingsGroupCard {
                 V2SettingsRow(
                     title = stringResource(R.string.what_is_this),
-                    leading = { V2Icon(V2Glyphs.Info, V2Spacing.pageGlyph, LauncherTheme.colors.text2) },
+                    leading = { V2Icon(V2Glyphs.Help, V2Spacing.pageGlyph, LauncherTheme.colors.text2) },
                     trailing = V2SettingsTrailing.None,
                     onClick = onWhatIsThis,
                 )
