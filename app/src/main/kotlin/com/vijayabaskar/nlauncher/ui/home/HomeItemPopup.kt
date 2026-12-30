@@ -84,12 +84,12 @@ internal sealed interface ItemSpotlight {
     class Face(val face: @Composable () -> Unit) : ItemSpotlight
 }
 
-private val ActionMinWidth = 72.dp
+private val ActionMinWidth = 60.dp
 private val ActionMinHeight = 56.dp
 private val ActionVerticalPadding = 10.dp
 private val ActionCaptionGap = 6.dp
 private val PlateGap = 6.dp
-private val PopupMaxWidth = 320.dp
+private val PopupMaxWidth = 360.dp
 
 /** The pill's ends are round, so its first and last actions stand this far in. */
 private val ActionBarPaddingHorizontal = 8.dp

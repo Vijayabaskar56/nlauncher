@@ -560,6 +560,12 @@ object V2Glyphs {
         "M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0",
     )
     val Info: ImageVector by lucide("info", "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0", "M12 16v-4", "M12 8h.01")
+    val Help: ImageVector by lucide(
+        "circle-help",
+        "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0",
+        "M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3",
+        "M12 17h.01",
+    )
     val Bell: ImageVector by lucide(
         "bell",
         "M10.268 21a2 2 0 0 0 3.464 0",
