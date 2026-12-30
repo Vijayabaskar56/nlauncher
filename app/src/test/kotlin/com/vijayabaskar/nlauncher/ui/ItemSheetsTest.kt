@@ -146,6 +146,14 @@ class ItemSheetsTest {
     }
 
     @Test
+    fun theLongPressMenuExplainsWhatTheThingIs() {
+        rule.setContent { Themed { Panel() } }
+        tap("What is this?")
+        rule.waitForIdle()
+        rule.onNodeWithText("Calculator is an app on this phone", substring = true).assertExists()
+    }
+
+    @Test
     fun anAppThatCameWithThePhoneOffersOnlyWhatAndroidAllows() {
         var app by mutableStateOf(calculator.copy(isSystemApp = true))
         rule.setContent { Themed { key(app) { Panel(app = app) } } }

@@ -167,19 +167,6 @@ internal class FolderTileLook(val large: Boolean, val size: Dp, val shape: Corne
 
 internal fun folderSize(large: Boolean): V2FolderSize = if (large) V2FolderSize.TwoByTwo else V2FolderSize.OneByOne
 
-/**
- * How many of [count] apps a folder's tile shows: four when it is small. A [large] one shows nine, or
- * eight with its last slot kept for the mark that says there are more.
- */
-internal fun folderPreviewCount(count: Int, large: Boolean): Int = when {
-    !large -> count.coerceAtMost(SMALL_FOLDER_SLOTS)
-    count > LARGE_FOLDER_SLOTS -> LARGE_FOLDER_SLOTS - 1
-    else -> count
-}
-
-private const val SMALL_FOLDER_SLOTS = 4
-private const val LARGE_FOLDER_SLOTS = 9
-
 /** Words and marks that only the card has: they arrive over the second half of the way. */
 private const val DetailStart = 0.5f
 

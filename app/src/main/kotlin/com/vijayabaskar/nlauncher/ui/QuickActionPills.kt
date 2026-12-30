@@ -16,9 +16,14 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -45,7 +50,7 @@ import com.vijayabaskar.nlauncher.ui.tags.horizontalFadingEdges
 internal fun QuickActionPills(
     actions: List<QuickActionResult>,
     enterTarget: LauncherResult?,
-    onLaunch: (LauncherResult) -> Unit,
+    onLaunch: (LauncherResult, icon: Rect?) -> Unit,
     modifier: Modifier = Modifier,
     icons: RowIcons? = null,
 ) {
@@ -64,7 +69,7 @@ internal fun QuickActionPills(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         actions.forEach { action ->
-            QuickActionPill(action = action, isEnterTarget = action == enterTarget, icons = icons, onClick = { onLaunch(action) })
+            QuickActionPill(action = action, isEnterTarget = action == enterTarget, icons = icons, onLaunch = { icon -> onLaunch(action, icon) })
         }
     }
 }
@@ -76,12 +81,13 @@ internal fun QuickActionPills(
  * action with what it acts on, and the row says the actions are for what was typed.
  */
 @Composable
-private fun QuickActionPill(action: QuickActionResult, isEnterTarget: Boolean, icons: RowIcons?, onClick: () -> Unit) {
+private fun QuickActionPill(action: QuickActionResult, isEnterTarget: Boolean, icons: RowIcons?, onLaunch: (Rect?) -> Unit) {
     val colors = LauncherTheme.colors
     val typography = LauncherTheme.typography
     val shape = LauncherTheme.shapes.pill
     val label = quickActionTitle(action.action)
     val content = if (isEnterTarget) colors.onInverse else colors.text
+    val bounds = remember { mutableStateOf<Rect?>(null) }
     val plate = if (isEnterTarget) {
         Modifier.background(colors.inverse, shape)
     } else {
@@ -89,16 +95,17 @@ private fun QuickActionPill(action: QuickActionResult, isEnterTarget: Boolean, i
     }
     Box(
         modifier = Modifier
+            .onGloballyPositioned { coordinates -> bounds.value = coordinates.boundsInWindow() }
             .heightIn(min = V2Spacing.touchTarget)
             .v2PressScale()
-            .clickable(interactionSource = null, indication = V2FocusRing, role = Role.Button, onClick = onClick)
+            .clickable(interactionSource = null, indication = V2FocusRing, role = Role.Button, onClick = { onLaunch(bounds.value) })
             // Set on the clickable node itself: a name added beside `clickable` lands on a second,
             // unnamed-button node in the accessibility tree.
             .clearAndSetSemantics {
                 contentDescription = label
                 role = Role.Button
                 onClick {
-                    onClick()
+                    onLaunch(bounds.value)
                     true
                 }
             },

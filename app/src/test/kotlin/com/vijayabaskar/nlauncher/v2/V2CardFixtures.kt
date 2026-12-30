@@ -172,7 +172,7 @@ private fun CardSearch(
         query = query,
         sections = sections,
         onQueryChange = {},
-        onLaunch = {},
+        onLaunch = { _, _ -> },
         icons = rowIcons,
         iconStyleKey = 0,
         onOpenSettings = {},

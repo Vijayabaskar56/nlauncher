@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.vijayabaskar.nlauncher.notifications.MediaCommand
 import com.vijayabaskar.nlauncher.notifications.MediaControls
 import com.vijayabaskar.nlauncher.settings.ThemeSettings
+import com.vijayabaskar.nlauncher.settings.WidgetFace
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.NLauncherTheme
 import com.vijayabaskar.nlauncher.theme.ThemeMode
@@ -219,6 +220,40 @@ class MusicWidgetTest {
         assertEquals(0, opens)
         rule.onNodeWithTag(Tag).performTouchInput { click(androidx.compose.ui.geometry.Offset(ArtworkX.toFloat(), ArtworkY.toFloat())) }
         assertEquals(1, opens)
+    }
+
+    @Test
+    fun tappingTheBodyCyclesToAlbumArtWhilePlayStillControlsTheTrack() {
+        val face = mutableStateOf(WidgetFace.MusicPlayer)
+        rule.setContent {
+            NLauncherTheme(ThemeSettings(mode = ThemeMode.Dark)) {
+                Box(Modifier.size(364.dp, 220.dp).testTag(Tag)) {
+                    MusicWidgetContent(
+                        state = MusicWidgetState.Playing(track(artwork = picture(Red))),
+                        onAllow = {},
+                        onOpen = { opens++ },
+                        onCommand = { command -> commands += command },
+                        face = face.value,
+                        onCycleFace = {
+                            face.value = if (face.value == WidgetFace.MusicPlayer) WidgetFace.MusicArtwork else WidgetFace.MusicPlayer
+                        },
+                    )
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag(Tag).performTouchInput { click(androidx.compose.ui.geometry.Offset(ArtworkX.toFloat(), ArtworkY.toFloat())) }
+        rule.waitForIdle()
+        assertEquals(WidgetFace.MusicArtwork, face.value)
+        assertEquals(0, opens)
+
+        rule.onNodeWithContentDescription("Pause").assertDoesNotExist()
+        rule.onNodeWithTag(Tag).performTouchInput { click(androidx.compose.ui.geometry.Offset(200f, 100f)) }
+        rule.waitForIdle()
+        assertEquals(WidgetFace.MusicPlayer, face.value)
+        rule.onNodeWithContentDescription("Pause").performClick()
+        assertEquals(listOf(MediaCommand.PlayPause), commands)
+        assertEquals(WidgetFace.MusicPlayer, face.value)
     }
 
     // The progress line

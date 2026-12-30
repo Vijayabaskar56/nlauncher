@@ -8,6 +8,8 @@ import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
 import com.vijayabaskar.nlauncher.settings.TileKind
+import com.vijayabaskar.nlauncher.settings.WidgetFace
+import com.vijayabaskar.nlauncher.settings.WidgetShape
 import java.util.UUID
 
 /*
@@ -157,6 +159,7 @@ object HomeGrid {
             heightDp = widget.heightDp.coerceIn(PlacedWidget.MIN_HEIGHT_DP, PlacedWidget.MAX_HEIGHT_DP),
             spanX = spanX,
             spanY = spanY,
+            shape = BuiltinWidgetShapes.sanitized(widget.shape, spanX, spanY),
         )
         val spec = GridSpec.of(base)
         val pageCount = base.pageCount.coerceIn(1, HomeSettings.MAX_PAGES)
@@ -370,6 +373,7 @@ object HomeGrid {
             spanX = newSpanX,
             spanY = newSpanY,
             heightDp = syncedHeightDp(newSpanY),
+            shape = BuiltinWidgetShapes.sanitized(widget.shape, newSpanX, newSpanY),
         )
         val widgets = base.widgets.toMutableList().also { list -> list[index] = updatedWidget }
         return base.copy(widgets = widgets, mediaRow = mediaRow)
@@ -426,7 +430,12 @@ object HomeGrid {
             } else {
                 widget.heightDp.coerceIn(PlacedWidget.MIN_HEIGHT_DP, PlacedWidget.MAX_HEIGHT_DP)
             }
-            widget.copy(spanX = newSpanX, spanY = newSpanY, heightDp = heightDp)
+            widget.copy(
+                spanX = newSpanX,
+                spanY = newSpanY,
+                heightDp = heightDp,
+                shape = BuiltinWidgetShapes.sanitized(widget.shape, newSpanX, newSpanY),
+            )
         }
 
         val occupied = mutableMapOf<Int, MutableList<CellRect>>()
@@ -523,6 +532,47 @@ object HomeGrid {
             widgets = placedWidgets.mapNotNull { widget -> widget },
         )
         return HomeResult.Placed(result, page = 0, rect = CellRect(0, 0), addedPage = result.pageCount > base.pageCount)
+    }
+
+    /** Gives [appWidgetId] [shape], when that shape fits its span; an invalid shape stores Auto. */
+    fun changingWidgetShape(home: HomeSettings, appWidgetId: Int, shape: WidgetShape): HomeSettings {
+        val base = home.normalized(emptyList())
+        val index = base.widgets.indexOfFirst { widget -> widget.appWidgetId == appWidgetId }
+        if (index < 0) return home
+        val widget = base.widgets[index]
+        if (!widget.isBuiltin) return home
+        val updated = widget.copy(shape = BuiltinWidgetShapes.sanitized(shape, widget.spanX, widget.spanY))
+        if (updated == widget) return home
+        val widgets = base.widgets.toMutableList().also { list -> list[index] = updated }
+        return base.copy(widgets = widgets)
+    }
+
+    /** Cycles a built-in widget to its next face, following the clock setting when its face is Auto. */
+    fun cyclingWidgetFace(home: HomeSettings, appWidgetId: Int): HomeSettings {
+        val base = home.normalized(emptyList())
+        val index = base.widgets.indexOfFirst { widget -> widget.appWidgetId == appWidgetId }
+        if (index < 0) return home
+        val widget = base.widgets[index]
+        val next = BuiltinWidgetFaces.next(widget.builtinKind, widget.face, base.clockFace) ?: return home
+        if (next == widget.face) return home
+        val widgets = base.widgets.toMutableList().also { list -> list[index] = widget.copy(face = next) }
+        return base.copy(widgets = widgets)
+    }
+
+    /** Chooses a face for [appWidgetId], if the kind shows that face. */
+    fun changingWidgetFace(home: HomeSettings, appWidgetId: Int, face: WidgetFace): HomeSettings {
+        val base = home.normalized(emptyList())
+        val index = base.widgets.indexOfFirst { widget -> widget.appWidgetId == appWidgetId }
+        if (index < 0) return home
+        val widget = base.widgets[index]
+        val allowed = widget.builtinKind?.let(BuiltinWidgetFaces::facesFor).orEmpty()
+        if (face != WidgetFace.Auto && face !in allowed) return home
+        // Picking the face already shown keeps an Auto clock following Home's clock.
+        if (face == BuiltinWidgetFaces.effective(widget.builtinKind, widget.face, base.clockFace)) return home
+        val updated = widget.copy(face = face)
+        if (updated == widget) return home
+        val widgets = base.widgets.toMutableList().also { list -> list[index] = updated }
+        return base.copy(widgets = widgets)
     }
 
     /** Adds an empty page while fewer than [HomeSettings.MAX_PAGES] exist. */
@@ -914,16 +964,20 @@ private fun normalizeWidgets(source: List<PlacedWidget>, columns: Int, rows: Int
                         y = PlacedWidget.UNPLACED,
                         spanX = columns,
                         spanY = legacyRows(heightDp, rows),
+                        shape = BuiltinWidgetShapes.sanitized(widget.shape, columns, legacyRows(heightDp, rows)),
                     ),
                     legacy = true,
                 )
             } else {
+                val spanX = widget.spanX.coerceIn(1, columns)
+                val spanY = widget.spanY.coerceIn(1, rows)
                 NormalizedWidget(
                     widget = widget.copy(
                         heightDp = heightDp,
                         page = widget.page.coerceIn(0, HomeSettings.MAX_PAGES - 1),
-                        spanX = widget.spanX.coerceIn(1, columns),
-                        spanY = widget.spanY.coerceIn(1, rows),
+                        spanX = spanX,
+                        spanY = spanY,
+                        shape = BuiltinWidgetShapes.sanitized(widget.shape, spanX, spanY),
                     ),
                     legacy = false,
                 )
@@ -977,7 +1031,7 @@ private fun findAppPage(home: HomeSettings, appId: String): Int? {
     return null
 }
 
-private fun rectFitsPage(spec: GridSpec, page: Int, rect: CellRect): Boolean {
+internal fun rectFitsPage(spec: GridSpec, page: Int, rect: CellRect): Boolean {
     if (rect.spanX < 1 || rect.spanY < 1) return false
     if (page == HomeTile.DOCK_PAGE) {
         return rect.y == 0 && rect.spanY == 1 && rect.x >= 0 && rect.x + rect.spanX <= spec.columns
@@ -986,7 +1040,7 @@ private fun rectFitsPage(spec: GridSpec, page: Int, rect: CellRect): Boolean {
     return rect.x >= 0 && rect.x + rect.spanX <= spec.columns && spec.takesRows(page, rect.y, rect.spanY)
 }
 
-private fun occupiedOn(home: HomeSettings, page: Int, exclude: HomeItemKey? = null): Set<CellRect> = buildSet {
+internal fun occupiedOn(home: HomeSettings, page: Int, exclude: HomeItemKey? = null): Set<CellRect> = buildSet {
     home.tiles.orEmpty().forEach { tile ->
         if (tile.page != page) return@forEach
         val key = tileKey(tile) ?: return@forEach

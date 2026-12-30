@@ -2,6 +2,28 @@
 <resources>
     <!-- Action panel -->
     <string name="action_panel_label">Actions for %1$s</string>
+    <string name="what_is_this">What is this?</string>
+    <string name="what_is_app">%1$s is an app on this phone. Tap to open it, swipe right to add it to favourites, swipe left for app info, or hold for more actions.</string>
+    <string name="what_is_shortcut">%1$s is a shortcut published by %2$s. Tap to open it, swipe right to add it to favourites, swipe left for app info, or hold for more actions.</string>
+    <string name="what_is_shortcut_alone">%1$s is a shortcut. Tap to open it, swipe right to add it to favourites, or hold for more actions.</string>
+    <string name="what_is_setting">%1$s opens a launcher setting. Tap to open it, swipe right to add it to favourites, or hold for more actions.</string>
+    <string name="what_is_contact">%1$s is a contact from this phone. Tap to open the contact, swipe right to call, swipe left to message, or hold for more actions.</string>
+    <string name="what_is_contact_email">%1$s is a contact from this phone. Tap to open the contact, swipe right to email, or hold for more actions.</string>
+    <string name="what_is_contact_alone">%1$s is a contact from this phone. Tap to open the contact, or hold for more actions.</string>
+    <string name="what_is_event">%1$s is a calendar event. Tap to open it in your calendar, swipe right for directions, swipe left to share, or hold for more actions.</string>
+    <string name="what_is_event_alone">%1$s is a calendar event. Tap to open it in your calendar, swipe left to share, or hold for more actions.</string>
+    <string name="what_is_file">%1$s is a file on this phone. Tap to open it, swipe right to show it in its folder, swipe left to share it, or hold for more actions.</string>
+    <string name="what_is_web_result">%1$s is a result from the web. Tap to open it, swipe right to copy its link, swipe left to share it, or hold for more actions.</string>
+    <string name="what_is_note">%1$s is a note you wrote in Notes. Tap to open it; notes are private and are never tagged, favourited or remembered as a pick.</string>
+    <string name="what_is_quick_action">%1$s is an action suggested from what you typed. Tap to run it; quick actions are never remembered as picks.</string>
+    <string name="what_is_provider_result">%1$s is a match from another app or source on this phone. Tap to open it, or hold for more actions.</string>
+    <string name="what_is_access">This row asks for permission to let the launcher search a source on this phone. Tap to grant it; it is never remembered as a pick.</string>
+    <string name="what_is_answer">This is an answer worked out from what you typed. Tap to copy it to the clipboard.</string>
+    <string name="what_is_web_search">This is a web search for what you typed. Tap to search in your browser.</string>
+    <string name="what_is_link">This is a link found in what you typed. Tap to open it in your browser, swipe right to copy it, swipe left to share it, or hold for more actions.</string>
+    <string name="what_is_home_app">%1$s is an app on Home. Tap to open it, or hold to remove it, see app info and its shortcuts.</string>
+    <string name="what_is_home_folder">%1$s is a folder of apps on Home. Tap to open it and rename it, or hold to resize, edit Home or remove it.</string>
+    <string name="what_is_home_widget">%1$s is a widget on Home. Tap to use it, or hold to resize, open its settings or remove it.</string>
     <string name="action_open">Open</string>
     <string name="action_add_favourite">Add to favourites</string>
     <string name="action_remove_favourite">Remove from favourites</string>

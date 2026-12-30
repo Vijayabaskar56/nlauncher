@@ -56,7 +56,7 @@ class RowSwipeScreenshotTest {
             query = "maya",
             sections = sections,
             onQueryChange = {},
-            onLaunch = {},
+            onLaunch = { _, _ -> },
             icons = RowIcons(cached = { _, _ -> null }, lastShown = { null }, load = { _, _ -> null }),
             iconStyleKey = 0,
             onOpenSettings = {},

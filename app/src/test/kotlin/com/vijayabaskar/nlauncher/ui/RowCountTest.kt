@@ -54,7 +54,7 @@ class RowCountTest {
                                 icons = icons,
                                 iconStyleKey = 0,
                                 badgeCount = count,
-                                onLaunch = {},
+                                onLaunch = { _, _ -> },
                                 onShowActions = {},
                             )
                         }

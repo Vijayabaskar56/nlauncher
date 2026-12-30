@@ -83,6 +83,7 @@ import com.vijayabaskar.nlauncher.homegrid.HomeCellMetrics
 import com.vijayabaskar.nlauncher.homegrid.HomeGrid
 import com.vijayabaskar.nlauncher.homegrid.rect
 import com.vijayabaskar.nlauncher.settings.BuiltinWidgetKind
+import com.vijayabaskar.nlauncher.settings.ClockFace
 import com.vijayabaskar.nlauncher.settings.HomeSettings
 import com.vijayabaskar.nlauncher.settings.HomeTile
 import com.vijayabaskar.nlauncher.settings.PlacedWidget
@@ -100,6 +101,7 @@ import com.vijayabaskar.nlauncher.ui.home.builtin.LocalBuiltinWidgets
 import com.vijayabaskar.nlauncher.ui.home.builtin.LocalBuiltinWidgetSnapshots
 import com.vijayabaskar.nlauncher.ui.home.builtin.builtinWidgetLabel
 import com.vijayabaskar.nlauncher.ui.home.builtin.builtinSpanRanges
+import com.vijayabaskar.nlauncher.ui.home.clock.ClockFaceTap
 import com.vijayabaskar.nlauncher.widgets.LocalWidgetHost
 import com.vijayabaskar.nlauncher.widgets.WidgetSizeDp
 import kotlinx.coroutines.launch
@@ -225,7 +227,10 @@ internal fun WidgetCell(
     canStartDrag: () -> Boolean = { true },
     onHeld: (Boolean) -> Unit = {},
     onSelect: (() -> Unit)? = null,
-    clock: @Composable () -> Unit = {},
+    clock: @Composable (ClockFace, Boolean, ClockFaceTap?) -> Unit = { _, _, _ -> },
+    clockDefault: ClockFace = ClockFace.DotDigital,
+    onCycleFace: () -> Unit = {},
+    clockTapWaitsForDoubleTap: Boolean = false,
 ) {
     val host = LocalWidgetHost.current
     val placeholderLabel = stringResource(R.string.home_widget_placeholder)
@@ -298,7 +303,14 @@ internal fun WidgetCell(
                     drawLayer(drawing)
                 },
         ) {
-            BuiltinWidget(widget, Modifier.fillMaxSize(), clock)
+            BuiltinWidget(
+                widget = widget,
+                modifier = Modifier.fillMaxSize(),
+                clock = clock,
+                clockDefault = clockDefault,
+                onCycleFace = onCycleFace,
+                clockTapWaitsForDoubleTap = clockTapWaitsForDoubleTap,
+            )
             if (onSelect != null) WidgetSelectLayer(label, onSelect)
         }
         return
@@ -525,6 +537,7 @@ internal fun ItemResizeOverlay(
     metrics: HomeCellMetrics,
     onResize: (spanX: Int, spanY: Int) -> Boolean,
     onDone: () -> Unit,
+    onPreview: (spanX: Int, spanY: Int) -> Unit = { _, _ -> },
     visible: Boolean,
     onHidden: () -> Unit,
     modifier: Modifier = Modifier,
@@ -568,6 +581,7 @@ internal fun ItemResizeOverlay(
     val backToItem = {
         previewSpanX = rect.spanX
         previewSpanY = rect.spanY
+        onPreview(rect.spanX, rect.spanY)
     }
     val letGo = {
         val changed = previewSpanX != rect.spanX || previewSpanY != rect.spanY
@@ -598,6 +612,7 @@ internal fun ItemResizeOverlay(
         if (spanX == previewSpanX && spanY == previewSpanY) return
         previewSpanX = spanX
         previewSpanY = spanY
+        onPreview(spanX, spanY)
         haptics.performV2Haptic(V2HapticType.Tick)
     }
 

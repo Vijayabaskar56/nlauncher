@@ -101,15 +101,16 @@ internal fun SettingsMainPage(
     }
 
     val backdrop = rememberV2BackdropState()
+    val topInset = LocalSettingsTopInset.current
     Box(modifier = modifier.fillMaxSize()) {
     Column(modifier = Modifier.fillMaxSize().backdropBlur { backdrop.fraction }.background(colors.bg)) {
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .settingsFadingEdges(scrollState)
+                .settingsBlurEdges(scrollState)
                 .verticalScroll(scrollState)
-                .padding(start = V2Spacing.pageMargin, end = V2Spacing.pageMargin, top = V2Spacing.pageTopPadding),
+                .padding(start = V2Spacing.pageMargin, end = V2Spacing.pageMargin, top = topInset + V2Spacing.pageTopPadding),
         ) {
             SettingsPageHeader(title = stringResource(R.string.settings_title), onBack = null)
             SettingsCard {
@@ -222,7 +223,10 @@ internal fun SettingsMainPage(
             Spacer(Modifier.height(V2Spacing.pageTailMain))
         }
         V2AskPill(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = V2Spacing.pageMargin),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = V2Spacing.pageMargin)
+                .padding(bottom = LocalSettingsBottomInset.current),
             mode = V2AskPillMode.Resting,
             placeholder = stringResource(R.string.settings_search_placeholder),
             contentDescription = stringResource(R.string.settings_search_placeholder),

@@ -124,7 +124,7 @@ class RowSwipeTest {
         icons = icons,
         iconStyleKey = 0,
         badgeCount = 0,
-        onLaunch = { events += "open ${it.title}" },
+        onLaunch = { result, _ -> events += "open ${result.title}" },
         onShowActions = { events += "menu ${it.title}" },
     )
 
@@ -139,7 +139,7 @@ class RowSwipeTest {
             sections = listOf(ResultSection(ResultSectionKind.Results, results.toList())),
             sectionsQuery = query(),
             onQueryChange = onQueryChange,
-            onLaunch = { events += "open ${it.title}" },
+            onLaunch = { result, _ -> events += "open ${result.title}" },
             icons = icons,
             iconStyleKey = 0,
             onOpenSettings = {},

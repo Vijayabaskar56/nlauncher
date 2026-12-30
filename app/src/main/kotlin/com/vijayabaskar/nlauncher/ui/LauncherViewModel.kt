@@ -1,7 +1,7 @@
 package com.vijayabaskar.nlauncher.ui
 
 import android.app.Application
-import android.graphics.Rect
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -16,6 +16,11 @@ import com.vijayabaskar.nlauncher.apps.AppRepository
 import com.vijayabaskar.nlauncher.apps.AppShortcut
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.apps.LabelTransliterator
+import com.vijayabaskar.nlauncher.apps.LaunchOrigin
+import com.vijayabaskar.nlauncher.homegrid.HomeItemKey
+import com.vijayabaskar.nlauncher.ui.home.HomeLanding
+import com.vijayabaskar.nlauncher.ui.home.LaunchLandingRules
+import com.vijayabaskar.nlauncher.ui.components.animationsDisabled
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.ShortcutRepository
 import com.vijayabaskar.nlauncher.commands.Calculation
@@ -183,6 +188,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val iconSource = LauncherIconSource(application)
     private val shortcutRepository = ShortcutRepository(application)
     private val profileRepository = ProfileRepository(application)
+
+    /** Decides and plays Home's landing when an app opened from an icon closes back to it. */
+    private val launchLandingRules = LaunchLandingRules()
+    internal val homeLanding = HomeLanding()
 
     /** Counts app list reloads. An updated app can ship a new icon, so screens reload icons when it moves. */
     var appListGeneration by mutableIntStateOf(0)
@@ -929,18 +938,56 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         homeResets++
     }
 
+    /** A Home button pressed inside the launcher (on Search or Settings) is not a return from an app. */
+    fun onHomeButtonInsideLauncher() {
+        launchLandingRules.onHomeButton()
+    }
+
+    /** The launcher went to the background, as it does when an app opens. */
+    fun onHomeStopped() {
+        launchLandingRules.onStop()
+    }
+
+    /**
+     * Home has come back to the front (resume): lands from the icon of the app just opened, if one
+     * was opened, Home is showing and motion is allowed.
+     */
+    fun onHomeReturned() {
+        val landing = launchLandingRules.onHomeReturned(
+            nowMs = SystemClock.uptimeMillis(),
+            homeShowing = surface == Surface.Home && !isSettingsOpen && openFolderId == null,
+            motionAllowed = !animationsDisabled(getApplication()),
+        ) ?: return
+        homeLanding.play(landing.icon)
+    }
+
+    /** Home's window regained focus; only lands when the launcher actually stopped since the launch. */
+    fun onHomeWindowFocusGained() {
+        val landing = launchLandingRules.onFocusGained(
+            nowMs = SystemClock.uptimeMillis(),
+            homeShowing = surface == Surface.Home && !isSettingsOpen && openFolderId == null,
+            motionAllowed = !animationsDisabled(getApplication()),
+        ) ?: return
+        homeLanding.play(landing.icon)
+    }
+
     /**
      * Opens [result] and remembers that the user picked it for what they typed. A command is run
      * and not remembered: it is worked out from the query, so there is nothing to rank next time.
      * True when something opened, so the user is on the way out. [onUnavailable] tells them the app
-     * is not there; every other failure has been told by [SystemActions]. Home tells an app its
-     * [origin], where on the screen its icon was tapped.
+     * is not there; every other failure has been told by [SystemActions]. [origin] says where on the
+     * screen the tapped icon is, so the app window grows out of it.
      */
-    fun launch(result: LauncherResult, origin: Rect? = null,onUnavailable: () -> Unit = ::toastUnavailable): Boolean {
+    fun launch(
+        result: LauncherResult,
+        origin: LaunchOrigin? = null,
+        onUnavailable: () -> Unit = ::toastUnavailable,
+        landingIcon: HomeItemKey? = null,
+    ): Boolean {
         val typed = query
         val launched = when (result) {
             is AppResult -> appRepository.launch(result.app, origin)
-            is ShortcutResult -> shortcutRepository.launch(result.shortcut)
+            is ShortcutResult -> shortcutRepository.launch(result.shortcut, origin)
             is SettingResult -> when (val target = result.setting.target) {
                 is SettingTarget.System -> settingsCatalog.open(target)
                 is SettingTarget.Launcher -> {
@@ -961,6 +1008,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (!launched) {
             onUnavailable()
             return false
+        }
+        when (result) {
+            is AppResult -> launchLandingRules.onLaunch(
+                landingIcon ?: HomeItemKey.App(result.app.id),
+                SystemClock.uptimeMillis(),
+            )
+            is ShortcutResult -> launchLandingRules.onLaunch(HomeItemKey.App(result.shortcut.id), SystemClock.uptimeMillis())
+            else -> Unit
         }
         viewModelScope.launch {
             if (settings.value?.learnFromUsage != false) {
@@ -994,13 +1049,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     /** Launches a home tile's app, tapped at [origin], and remembers the pick, as a search row does. */
-    fun launchApp(app: InstalledApp, origin: Rect? = null) {
-        launch(AppResult(app), origin)
+    fun launchApp(app: InstalledApp, origin: LaunchOrigin? = null, landingIcon: HomeItemKey? = null) {
+        launch(AppResult(app), origin, landingIcon = landingIcon)
     }
 
-    /** Launches one of an app's shortcuts from its long-press menu. */
-    fun launchShortcut(shortcut: AppShortcut) {
-        shortcutRepository.launch(shortcut)
+    /** Launches one of an app's shortcuts from its long-press menu, growing out of [origin] when known. */
+    fun launchShortcut(shortcut: AppShortcut, origin: LaunchOrigin? = null) {
+        val launched = shortcutRepository.launch(shortcut, origin)
+        if (launched) launchLandingRules.onLaunch(HomeItemKey.App(shortcut.id), SystemClock.uptimeMillis())
     }
 
     /** A pinned shortcut's tile icon, badged for its profile like an app's. */

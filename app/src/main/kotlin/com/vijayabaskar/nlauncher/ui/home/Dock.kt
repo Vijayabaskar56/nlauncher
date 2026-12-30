@@ -121,6 +121,10 @@ internal fun Dock(
                                         onRemove = { onRemoveTile(view.key) },
                                         onBounds = { rect -> onTileBounds(view.key, rect) },
                                         onOpenFrom = { rect -> onOpenFrom(view.key, rect) },
+                                        onLaunchMemberFrom = { app, rect ->
+                                            if (rect != null) onOpenFrom(HomeItemKey.App(app.id), rect)
+                                            onLaunch(app)
+                                        },
                                         dragState = dragState,
                                         folderMotion = folderMotion,
                                         modifier = Modifier.itemMotion(itemMotions, view.key),

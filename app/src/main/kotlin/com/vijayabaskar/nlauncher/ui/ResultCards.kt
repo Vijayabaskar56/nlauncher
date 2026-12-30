@@ -29,14 +29,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
@@ -155,7 +159,7 @@ internal fun TypedQueryList(
     icons: RowIcons,
     iconStyleKey: Any?,
     badgeCount: (LauncherResult) -> Int,
-    onLaunch: (LauncherResult) -> Unit,
+    onLaunch: (LauncherResult, icon: Rect?) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
     onDismissAccessRow: () -> Unit,
     onOpenKind: ((ResultFilter) -> Unit)?,
@@ -212,7 +216,7 @@ internal fun TypedQueryList(
                 is CardEntry.FilterNote -> FilterNote(entry.kinds, onResetFilters)
                 is CardEntry.Access -> ProductionAccessRow(
                     result = entry.result,
-                    onAllow = { onLaunch(entry.result) },
+                    onAllow = { onLaunch(entry.result, null) },
                     onDismiss = onDismissAccessRow,
                 )
                 is CardEntry.Answer -> {
@@ -462,7 +466,7 @@ private fun AppTiles(
     icons: RowIcons,
     iconStyleKey: Any?,
     badgeCount: (LauncherResult) -> Int,
-    onLaunch: (LauncherResult) -> Unit,
+    onLaunch: (LauncherResult, icon: Rect?) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
 ) {
     Row(
@@ -504,7 +508,7 @@ private fun AppShortcutPair(
     marks: TitleMarks,
     icons: RowIcons,
     iconStyleKey: Any?,
-    onLaunch: (LauncherResult) -> Unit,
+    onLaunch: (LauncherResult, icon: Rect?) -> Unit,
     onShowActions: (LauncherResult) -> Unit,
 ) {
     val colors = LauncherTheme.colors
@@ -519,6 +523,7 @@ private fun AppShortcutPair(
         for (shortcut in shortcuts) {
             key(shortcut.id) {
                 val isLit = shortcut.id == litId
+                val iconBounds = remember { mutableStateOf<Rect?>(null) }
                 Box(Modifier.weight(1f)) {
                     RowSwipe(result = shortcut, ground = colors.tile, shape = shape) {
                         Row(
@@ -534,7 +539,7 @@ private fun AppShortcutPair(
                                     onClickLabel = openLabel,
                                     onLongClickLabel = actionsLabel,
                                     onLongClick = { onShowActions(shortcut) },
-                                    onClick = { onLaunch(shortcut) },
+                                    onClick = { onLaunch(shortcut, iconBounds.value) },
                                 )
                                 .semantics {
                                     if (isLit) selected = true
@@ -549,13 +554,15 @@ private fun AppShortcutPair(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(V2Spacing.searchGap),
                         ) {
-                            AsyncIcon(
-                                key = Pair(shortcut.id, iconStyleKey),
-                                size = V2Spacing.leadingGlyph,
-                                load = { sizePx -> icons.load(shortcut, sizePx) },
-                                cached = { sizePx -> icons.cached(shortcut, sizePx) },
-                                lastShown = { icons.lastShown(shortcut) },
-                            )
+                            Box(Modifier.onGloballyPositioned { coordinates -> iconBounds.value = coordinates.boundsInWindow() }) {
+                                AsyncIcon(
+                                    key = Pair(shortcut.id, iconStyleKey),
+                                    size = V2Spacing.leadingGlyph,
+                                    load = { sizePx -> icons.load(shortcut, sizePx) },
+                                    cached = { sizePx -> icons.cached(shortcut, sizePx) },
+                                    lastShown = { icons.lastShown(shortcut) },
+                                )
+                            }
                             RowText(shortcut.title, LauncherTheme.typography.option, colors.text, ellipsis = true, measurer, marks.of(shortcut.id))
                         }
                     }
@@ -578,6 +585,7 @@ internal fun CardRowBody(
     icons: RowIcons,
     iconStyleKey: Any?,
     badgeCount: Int,
+    onLeadingBounds: (Rect) -> Unit = {},
 ) {
     val elsewhere = if (card.words == CardRowWords.Elsewhere) placeToSearch(result) else null
     val isAudio = result is FileResult && kindOf(result.file) == FileKind.Audio
@@ -592,11 +600,13 @@ internal fun CardRowBody(
         topHit = topHit,
         highlight = highlight,
         leading = {
-            val glyph = elsewhere?.glyph
-            if (glyph != null) {
-                V2Icon(glyph, V2Spacing.leadingGlyph, LauncherTheme.colors.text)
-            } else {
-                CardRowLeading(result, topHit, icons, iconStyleKey)
+            Box(Modifier.onGloballyPositioned { coordinates -> onLeadingBounds(coordinates.boundsInWindow()) }) {
+                val glyph = elsewhere?.glyph
+                if (glyph != null) {
+                    V2Icon(glyph, V2Spacing.leadingGlyph, LauncherTheme.colors.text)
+                } else {
+                    CardRowLeading(result, topHit, icons, iconStyleKey)
+                }
             }
         },
         trailing = when {

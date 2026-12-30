@@ -5,6 +5,8 @@ import android.content.pm.PackageManager
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
@@ -26,6 +28,7 @@ import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.vijayabaskar.nlauncher.R
@@ -349,11 +352,25 @@ fun SettingsScreen(
         // Home may have hidden the status bar, which comes back as Settings opens.
         contentWindowInsets = WindowInsets.safeDrawing.union(restingSystemBars()),
     ) { innerPadding ->
-        val pageModifier = Modifier
+        val messageModifier = Modifier
             .padding(innerPadding)
             .consumeWindowInsets(innerPadding)
             .imePadding()
-        SettingsMessageHost(messages = messages, modifier = Modifier.fillMaxSize(), messageModifier = pageModifier) {
+        // Pages draw their ground under the system bars and scroll beneath them, so the edges' blur
+        // reaches the screen's top and bottom; each keeps its header and last row clear of them.
+        val layoutDirection = LocalLayoutDirection.current
+        val pageModifier = Modifier
+            .padding(
+                start = innerPadding.calculateStartPadding(layoutDirection),
+                end = innerPadding.calculateEndPadding(layoutDirection),
+            )
+            .consumeWindowInsets(innerPadding)
+            .imePadding()
+        CompositionLocalProvider(
+            LocalSettingsTopInset provides innerPadding.calculateTopPadding(),
+            LocalSettingsBottomInset provides innerPadding.calculateBottomPadding(),
+        ) {
+        SettingsMessageHost(messages = messages, modifier = Modifier.fillMaxSize(), messageModifier = messageModifier) {
         SettingsPageHost(
             page = pageTarget.page,
             state = pageTarget,
@@ -546,6 +563,7 @@ fun SettingsScreen(
                     HiddenAppsPage(hiddenApps = hiddenApps, modifier = Modifier.weight(1f), listState = listState, bigTitle = bigTitle)
                 }
             }
+        }
         }
         }
         }

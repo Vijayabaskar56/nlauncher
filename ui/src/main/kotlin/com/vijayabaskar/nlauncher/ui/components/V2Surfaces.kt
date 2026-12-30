@@ -322,6 +322,21 @@ class V2FolderGrid internal constructor(
 ) {
     val slots: Int get() = columns * columns
 
+    /** The distance between neighbouring slot centres. */
+    val pitch: Dp get() = cell + gap
+
+    /**
+     * Whether each slot can have its own 48 dp touch area without overlapping its neighbours or
+     * leaving the tile. Dense grids cannot, so their whole tile opens as one target.
+     */
+    val canUseSlotTargets: Boolean
+        get() = cell >= V2Spacing.touchTarget ||
+            (pitch >= V2Spacing.touchTarget && padding + cell / 2 >= V2Spacing.touchTarget / 2)
+
+    /** The square touch target centred on a slot, extended into the gaps where the grid allows. */
+    val slotTouch: Dp
+        get() = if (canUseSlotTargets) maxOf(cell, V2Spacing.touchTarget) else cell
+
     /** The middle of slot [index], from the tile's top start. */
     fun slotCentre(index: Int): DpOffset = DpOffset(along(index % columns), along(index / columns))
 
@@ -361,6 +376,10 @@ fun V2FolderTile(
     onClick: (() -> Unit)? = null,
     tileSize: Dp = if (size == V2FolderSize.TwoByTwo) V2Spacing.twoCellTile else V2Spacing.homeCell,
     shape: Shape = LauncherTheme.shapes.widget,
+    /** Extra behaviour for the app in slot [index], such as a tap target that launches it directly. */
+    slotModifier: (Int) -> Modifier = { Modifier },
+    /** Whether [slotModifier] lays out separate touch targets over the slots. */
+    slotTargets: Boolean = false,
 ) {
     val colors = LauncherTheme.colors
     val grid = v2FolderGrid(size, tileSize)
@@ -378,31 +397,46 @@ fun V2FolderTile(
             onClick = onClick,
         )
     }
-    Column(
-        modifier = tileModifier.padding(grid.padding),
-        verticalArrangement = Arrangement.spacedBy(grid.gap),
-    ) {
-        for (row in 0 until grid.columns) {
-            Row(horizontalArrangement = Arrangement.spacedBy(grid.gap)) {
-                for (col in 0 until grid.columns) {
-                    val index = row * grid.columns + col
-                    val cellModifier = Modifier.size(grid.cell)
-                    if (index < apps.size) {
-                        Box(
-                            modifier = cellModifier.background(colors.glass2, LauncherTheme.shapes.pill),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Box(Modifier.size(grid.iconSize), contentAlignment = Alignment.Center) {
-                                apps[index](colors.text)
+    Box(modifier = tileModifier) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(grid.padding),
+            verticalArrangement = Arrangement.spacedBy(grid.gap),
+        ) {
+            for (row in 0 until grid.columns) {
+                Row(horizontalArrangement = Arrangement.spacedBy(grid.gap)) {
+                    for (col in 0 until grid.columns) {
+                        val index = row * grid.columns + col
+                        val cellModifier = Modifier.size(grid.cell)
+                        if (index < apps.size) {
+                            Box(
+                                modifier = cellModifier.background(colors.glass2, LauncherTheme.shapes.pill),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Box(Modifier.size(grid.iconSize), contentAlignment = Alignment.Center) {
+                                    apps[index](colors.text)
+                                }
                             }
+                        } else if (index == apps.size && showMore) {
+                            Box(cellModifier, contentAlignment = Alignment.Center) {
+                                V2FolderMoreMark()
+                            }
+                        } else {
+                            Spacer(cellModifier)
                         }
-                    } else if (index == apps.size && showMore) {
-                        Box(cellModifier, contentAlignment = Alignment.Center) {
-                            V2FolderMoreMark()
-                        }
-                    } else {
-                        Spacer(cellModifier)
                     }
+                }
+            }
+        }
+        if (slotTargets) {
+            Box(modifier = Modifier.matchParentSize()) {
+                for (index in 0 until apps.size) {
+                    val centre = grid.slotCentre(index)
+                    Box(
+                        modifier = Modifier
+                            .offset(x = centre.x - grid.slotTouch / 2, y = centre.y - grid.slotTouch / 2)
+                            .size(grid.slotTouch)
+                            .then(slotModifier(index)),
+                    )
                 }
             }
         }

@@ -36,8 +36,11 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -129,6 +132,9 @@ private const val GlyphHaloStrength = 0.45f
 /** The minimal face's largest time size on one grid row. */
 private val MaxMinimalTime = 88.dp
 
+/** The share of the box the minimal time may fill inside a shaped plate, keeping a clear margin. */
+private const val MinimalFitShare = 0.94f
+
 /** Large enough that rounding to whole pixels does not show in the ratio it gives. */
 private val ProbeSize = 100.sp
 
@@ -144,6 +150,9 @@ private const val MinorDotAlpha = 0.3f
  * ([editFraction] towards 1) the face dims slightly and keeps its date and alarm; it reads
  * [editFraction] only while drawing, so entering edit mode never recomposes the face.
  */
+/** The click action and spoken label of a clock that changes face when tapped. */
+class ClockFaceTap(val label: String, val onClick: () -> Unit)
+
 @Composable
 fun HomeClockFace(
     face: ClockFace,
@@ -151,11 +160,22 @@ fun HomeClockFace(
     rowHeight: Dp,
     modifier: Modifier = Modifier,
     editFraction: () -> Float = { 0f },
+    fitToPlate: Boolean = false,
+    tap: ClockFaceTap? = null,
 ) {
     val faceModifier = modifier
         .fillMaxWidth()
         .height(rowHeight)
-        .clearAndSetSemantics { contentDescription = model.description }
+        .clearAndSetSemantics {
+            contentDescription = model.description
+            tap?.let { action ->
+                role = Role.Button
+                onClick(label = action.label) {
+                    action.onClick()
+                    true
+                }
+            }
+        }
         .graphicsLayer {
             val f = editFraction().coerceIn(0f, 1f)
             alpha = 1f - (1f - EditDimAlpha) * f
@@ -165,7 +185,7 @@ fun HomeClockFace(
     when (face) {
         ClockFace.DotDigital -> DotDigitalFace(model, rowHeight, faceModifier)
         ClockFace.DotAnalog -> DotAnalogFace(model, rowHeight, faceModifier)
-        ClockFace.Minimal -> MinimalFace(model, rowHeight, faceModifier)
+        ClockFace.Minimal -> MinimalFace(model, rowHeight, faceModifier, fitToPlate)
     }
 }
 
@@ -435,7 +455,7 @@ private fun DotDial(hour: Int, minute: Int, modifier: Modifier = Modifier) {
  * tiles below, and from its own width, so it never runs past narrow cells.
  */
 @Composable
-private fun MinimalFace(model: ClockModel, rowHeight: Dp, modifier: Modifier) {
+private fun MinimalFace(model: ClockModel, rowHeight: Dp, modifier: Modifier, fitToPlate: Boolean) {
     val ink = LauncherTheme.homeInk
     val density = LocalDensity.current
     val dateStyle = LauncherTheme.typography.body.copy(fontFamily = LauncherFonts.ui)
@@ -459,7 +479,8 @@ private fun MinimalFace(model: ClockModel, rowHeight: Dp, modifier: Modifier) {
         },
         figure = {
             BoxWithConstraints {
-                val room = min(min(maxHeight / heightRatio, maxWidth / widthRatio), largestFor(MaxMinimalTime, rowHeight))
+                val fit = if (fitToPlate) MinimalFitShare else 1f
+                val room = min(min(maxHeight / heightRatio, maxWidth / widthRatio), largestFor(MaxMinimalTime, rowHeight)) * fit
                 val timeSize = (room.value / density.fontScale).sp
                 Text(
                     text = model.time,

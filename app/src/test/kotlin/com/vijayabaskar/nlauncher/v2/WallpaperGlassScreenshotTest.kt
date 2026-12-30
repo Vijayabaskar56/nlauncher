@@ -94,7 +94,7 @@ class WallpaperGlassScreenshotTest(private val theme: ThemeMode, private val lig
     private fun favourites(style: IconStyle): BuiltinWidgetEnvironment {
         val apps = ProdApps.values.sortedBy { app -> app.label }.take(5).map { app -> AppResult(app) }
         val icons = RowIcons(cached = { result, sizePx -> prodIcon(result.title, style, sizePx) }, lastShown = { null }, load = { _, _ -> null })
-        return BuiltinWidgetEnvironment(FavoritesSource(rows = { apps }, icons = icons, iconStyleKey = style, onLaunch = {}), calendar = null)
+        return BuiltinWidgetEnvironment(FavoritesSource(rows = { apps }, icons = icons, iconStyleKey = style, onLaunch = { _, _ -> }), calendar = null)
     }
 
     companion object {

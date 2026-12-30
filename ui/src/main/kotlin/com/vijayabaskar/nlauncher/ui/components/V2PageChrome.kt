@@ -23,6 +23,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -31,6 +32,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
@@ -50,11 +52,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -137,12 +142,20 @@ val V2CollapsedHeaderGap = V2Spacing.pageTitleBottomGap - TitleHandover
 class V2PageScroll internal constructor(
     private val state: ScrollableState,
     private val handoverPx: Int,
+    private val backGapPx: Int,
+    private val barHalfPx: Int,
     private val decay: DecayAnimationSpec<Float>,
     private val isInstant: Boolean,
 ) {
     internal var titleHeightPx by mutableIntStateOf(0)
 
-    private val geometry get() = V2PageHeaderGeometry(titleHeightPx, handoverPx)
+    private val geometry get() = V2PageHeaderGeometry(titleHeightPx, backGapPx, barHalfPx, handoverPx)
+
+    /** How far the title travels from its rest box to the bar; the scroll at which it gets there. */
+    internal val titleTravel: Float get() = geometry.travel
+
+    /** The offset at which the header has collapsed and content below it rests under the bar. */
+    internal val headerCollapse: Int get() = geometry.collapsedAt
 
     /** How far the page is from its top, or endless where a lazy list no longer has the title. */
     private val scrolled: Float
@@ -152,8 +165,12 @@ class V2PageScroll internal constructor(
             else -> 0f
         }
 
-    /** 0 until the big title is wholly under the bar, then up to 1 as the page scrolls on. Read it while drawing. */
-    val barTitle: Float get() = geometry.barTitleAt(scrolled)
+    /** 0 at the page's top, rising to 1 as the title settles beside the bar. Read it while drawing. */
+    val titleProgress: Float get() = geometry.titleProgressAt(scrolled)
+
+    internal fun titleScale(progress: Float, barScale: Float): Float = geometry.titleScaleAt(progress, barScale)
+
+    internal fun titleShift(progress: Float, restShift: Float): Float = geometry.titleShiftAt(progress, restShift)
 
     /** Brings the page back to its top, gliding there unless animations are off. */
     suspend fun scrollToTop() {
@@ -213,18 +230,24 @@ class V2PageScroll internal constructor(
 
 @Composable
 fun rememberV2PageScroll(state: ScrollableState): V2PageScroll {
-    val handoverPx = with(LocalDensity.current) { TitleHandover.roundToPx() }
+    val density = LocalDensity.current
+    val handoverPx = with(density) { TitleHandover.roundToPx() }
+    val backGapPx = with(density) { V2Spacing.backTitleGap.roundToPx() }
+    val barHalfPx = with(density) { (V2Spacing.touchTarget / 2).roundToPx() }
     val decay = rememberSplineBasedDecay<Float>()
     val isInstant = rememberAnimationsDisabled()
-    return remember(state, handoverPx, decay, isInstant) { V2PageScroll(state, handoverPx, decay, isInstant) }
+    return remember(state, handoverPx, backGapPx, barHalfPx, decay, isInstant) {
+        V2PageScroll(state, handoverPx, backGapPx, barHalfPx, decay, isInstant)
+    }
 }
 
 /**
- * A page's pinned bar, as wide as the page: the back arrow, and beside it the title in small dots.
- * The small title and the bar's hairline fade in with the scroll itself once the big title
- * ([V2PageBigTitle]) is wholly under the bar. While the small title shows, a tap on it scrolls the
- * page back to the top. The big title stays the page's heading for screen readers; the small one is
- * announced only as that button.
+ * A page's pinned bar, as wide as the page: the back arrow, and beside it the title. The title is
+ * the page's one continuous element: at rest it sits big under the arrow, and as the page scrolls
+ * it shrinks and moves up and left until it settles exactly beside the arrow, then stays pinned.
+ * Scrolling back grows it back. Once settled, a tap on it scrolls the page back to the top. The big
+ * title ([V2PageBigTitle]) stays the page's heading for screen readers; the bar's title is
+ * announced only as that button when settled.
  */
 @Composable
 fun V2PageBar(
@@ -234,41 +257,56 @@ fun V2PageBar(
     modifier: Modifier = Modifier,
     backDescription: String = "",
 ) {
-    val showsTitle by remember(scroll) { derivedStateOf { scroll.barTitle > 0f } }
-    val line = LauncherTheme.colors.line
+    val settled by remember(scroll) { derivedStateOf { scroll.titleProgress >= 1f } }
+    val density = LocalDensity.current
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val layoutSign = if (isRtl) -1f else 1f
     // The arrow, not its touch target, lines up with the title.
     val touchOverhang = (V2Spacing.touchTarget - BackArrow) / 2
-    Row(
+    val typography = LauncherTheme.typography
+    val barScale = typography.pageBarTitle.fontSize.value / typography.pageTitleCompact.fontSize.value
+    // The arrow's touch target starts here, and the title's start edge beside it.
+    val arrowStart = V2Spacing.pageMargin + V2Spacing.pageTitleInset - touchOverhang
+    val titleStart = arrowStart + V2Spacing.touchTarget
+    // The bar's title box has the same width as the big title's reserved box, so it wraps the same
+    // way; at rest it shifts onto that box, mirroring in RTL so it moves beside the arrow there.
+    val restShiftX = with(density) { (touchOverhang - V2Spacing.touchTarget).toPx() } * layoutSign
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(V2Spacing.touchTarget)
-            .drawBehind {
-                val thickness = V2Spacing.hairline.toPx()
-                drawRect(
-                    color = line,
-                    topLeft = Offset(0f, size.height - thickness),
-                    size = Size(size.width, thickness),
-                    alpha = scroll.barTitle,
-                )
-            }
-            .padding(horizontal = V2Spacing.pageMargin)
-            .offset(x = V2Spacing.pageTitleInset - touchOverhang),
-        verticalAlignment = Alignment.CenterVertically,
+            .height(V2Spacing.touchTarget),
     ) {
-        V2BackButton(onClick = onBack, contentDescription = backDescription)
+        val titleWidth = maxWidth - (V2Spacing.pageMargin + V2Spacing.pageTitleInset) * 2
+        V2BackButton(
+            onClick = onBack,
+            contentDescription = backDescription,
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .offset(x = arrowStart),
+        )
         val scope = rememberCoroutineScope()
         val toTop = stringResource(R.string.v2_scroll_to_top)
         Text(
             text = title.uppercase(),
-            style = LauncherTheme.typography.pageBarTitle,
+            style = typography.pageTitleCompact,
             color = LauncherTheme.colors.text,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
-                .weight(1f)
-                .graphicsLayer { alpha = scroll.barTitle }
+                .align(Alignment.CenterStart)
+                .offset(x = titleStart)
+                .requiredWidth(titleWidth)
+                .graphicsLayer {
+                    val progress = scroll.titleProgress
+                    val scale = scroll.titleScale(progress, barScale)
+                    scaleX = scale
+                    scaleY = scale
+                    transformOrigin = TransformOrigin(if (isRtl) 1f else 0f, 0.5f)
+                    translationX = scroll.titleShift(progress, restShiftX)
+                    translationY = scroll.titleShift(progress, scroll.titleTravel)
+                }
                 .then(
-                    if (showsTitle) {
+                    if (settled) {
                         Modifier.v2NamedButton(
                             label = toTop,
                             onClickAction = { scope.launch { scroll.scrollToTop() } },
@@ -283,20 +321,23 @@ fun V2PageBar(
 }
 
 /**
- * The big dot title under a [V2PageBar], first in the page's scrolled content, then
- * [V2Spacing.pageTitleBottomGap] whatever comes next. It scrolls with the page at full ink, and the
- * page's own clip cuts it at the bar.
+ * The space the title takes in the page's scrolled content, then [V2Spacing.pageTitleBottomGap]
+ * whatever comes next. The title itself is drawn by [V2PageBar] and morphs into the bar; this
+ * reserves its rest height, including the bar's inset, and keeps the big title as the page's
+ * heading for screen readers.
  */
 @Composable
 fun V2PageBigTitle(title: String, scroll: V2PageScroll, modifier: Modifier = Modifier) {
-    Box(modifier = modifier.fillMaxWidth().padding(bottom = V2Spacing.pageTitleBottomGap)) {
+    Column(modifier = modifier.fillMaxWidth().padding(bottom = V2Spacing.pageTitleBottomGap)) {
+        Spacer(Modifier.height(V2Spacing.pageTopPadding + V2Spacing.touchTarget + V2Spacing.backTitleGap))
         V2PageTitle(
             title = title,
             compact = true,
             maxLines = 2,
             modifier = Modifier
                 .onSizeChanged { size -> scroll.titleHeightPx = size.height }
-                .padding(start = V2Spacing.pageTitleInset, end = V2Spacing.pageTitleInset, top = V2Spacing.backTitleGap),
+                .padding(horizontal = V2Spacing.pageTitleInset)
+                .graphicsLayer { alpha = 0f },
         )
     }
 }
