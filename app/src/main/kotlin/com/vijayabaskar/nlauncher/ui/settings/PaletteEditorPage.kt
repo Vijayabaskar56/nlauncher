@@ -1,6 +1,5 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
-import com.vijayabaskar.nlauncher.ui.SettingRow
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -47,9 +46,9 @@ import com.vijayabaskar.nlauncher.settings.parseHexColor
 import com.vijayabaskar.nlauncher.settings.withColor
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
 import com.vijayabaskar.nlauncher.theme.V2Spacing
+import com.vijayabaskar.nlauncher.ui.SettingRow
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.V2TextField
-import com.vijayabaskar.nlauncher.ui.components.v2ProgressiveBlurEdges
 
 @Composable
 internal fun paletteRoleName(role: PaletteRole): String = stringResource(
@@ -89,7 +88,7 @@ internal fun PaletteEditorPage(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .v2ProgressiveBlurEdges(scrollState)
+            .settingsBlurEdges(scrollState)
             .verticalScroll(scrollState)
             .padding(horizontal = V2Spacing.pageMargin),
     ) {
@@ -153,7 +152,7 @@ internal fun PaletteEditorPage(
                 leading = { SettingsRowIcon(SettingRow.DeletePalette, colors.accent) },
             )
         }
-        Spacer(modifier = Modifier.height(V2Spacing.pageTailSection))
+        SettingsPageTail()
     }
 
     if (confirmDelete) {
@@ -251,7 +250,7 @@ internal fun ColorEditorPage(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .v2ProgressiveBlurEdges(scrollState)
+            .settingsBlurEdges(scrollState)
             .verticalScroll(scrollState)
             .padding(horizontal = V2Spacing.pageMargin),
     ) {
@@ -283,7 +282,7 @@ internal fun ColorEditorPage(
                 },
                 onGestureFinished = { onColorChange(hsvToArgb(hsv)) },
             )
-            Spacer(modifier = Modifier.height(V2Spacing.pageTailSection))
+            SettingsPageTail()
         }
     }
 }

@@ -19,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -34,6 +35,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.vijayabaskar.nlauncher.theme.LauncherTheme
@@ -45,6 +47,7 @@ import com.vijayabaskar.nlauncher.ui.components.V2Icon
 import com.vijayabaskar.nlauncher.ui.components.V2PageBar
 import com.vijayabaskar.nlauncher.ui.components.V2PageBigTitle
 import com.vijayabaskar.nlauncher.ui.components.V2PageHeader
+import com.vijayabaskar.nlauncher.ui.components.V2ProgressiveBlurBottomBand
 import com.vijayabaskar.nlauncher.ui.components.V2ProgressiveBlurTopBand
 import com.vijayabaskar.nlauncher.ui.components.V2SectionLabelRow
 import com.vijayabaskar.nlauncher.ui.components.V2SectionTone
@@ -58,6 +61,34 @@ import kotlin.math.roundToInt
 @Composable
 internal fun SettingsPageHeader(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier) {
     V2PageHeader(title = title, onBack = onBack, modifier = modifier)
+}
+
+/**
+ * The status bar's height over a Settings page. A page draws its ground under the status bar and
+ * scrolls its content beneath it, so the top edge's blur reaches the screen's top; it puts this
+ * much space above its header itself.
+ */
+internal val LocalSettingsTopInset = compositionLocalOf { 0.dp }
+
+/** The navigation bar's height under a Settings page, which scrolls its content beneath it too. */
+internal val LocalSettingsBottomInset = compositionLocalOf { 0.dp }
+
+/**
+ * Blurs a Settings page's content where it scrolls under either system bar, with bands that reach
+ * the screen's edges. [topBand] is the band below the status bar.
+ */
+@Composable
+internal fun Modifier.settingsBlurEdges(state: ScrollableState, topBand: Dp = V2ProgressiveBlurTopBand): Modifier =
+    v2ProgressiveBlurEdges(
+        state,
+        topBand = LocalSettingsTopInset.current + topBand,
+        bottomBand = LocalSettingsBottomInset.current + V2ProgressiveBlurBottomBand,
+    )
+
+/** The space after a page's last row, which also keeps it clear of the navigation bar. */
+@Composable
+internal fun SettingsPageTail() {
+    Spacer(Modifier.height(V2Spacing.pageTailSection + LocalSettingsBottomInset.current))
 }
 
 /**
@@ -76,6 +107,7 @@ internal fun SettingsScrollPage(
     pin: SettingsPin? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val topInset = LocalSettingsTopInset.current
     if (onBack != null) {
         SettingsDetailPage(title = title, onBack = onBack, state = scrollState, modifier = modifier) { bigTitle ->
             // A pinned item rests under the bar's gap, so the top band covers that gap too and
@@ -86,13 +118,13 @@ internal fun SettingsScrollPage(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
-                        .v2ProgressiveBlurEdges(scrollState, topBand = topBand)
+                        .settingsBlurEdges(scrollState, topBand = topBand)
                         .verticalScroll(scrollState)
                         .padding(horizontal = V2Spacing.pageMargin),
                 ) {
                     bigTitle()
                     content()
-                    Spacer(Modifier.height(V2Spacing.pageTailSection))
+                    SettingsPageTail()
                 }
             }
         }
@@ -102,13 +134,13 @@ internal fun SettingsScrollPage(
         modifier = modifier
             .fillMaxSize()
             .background(LauncherTheme.colors.bg)
-            .v2ProgressiveBlurEdges(scrollState)
+            .settingsBlurEdges(scrollState)
             .verticalScroll(scrollState)
-            .padding(start = V2Spacing.pageMargin, end = V2Spacing.pageMargin, top = V2Spacing.pageTopPadding),
+            .padding(start = V2Spacing.pageMargin, end = V2Spacing.pageMargin, top = topInset + V2Spacing.pageTopPadding),
     ) {
         SettingsPageHeader(title = title, onBack = onBack)
         content()
-        Spacer(Modifier.height(V2Spacing.pageTailSection))
+        SettingsPageTail()
     }
 }
 
@@ -127,6 +159,7 @@ internal fun SettingsDetailPage(
     content: @Composable ColumnScope.(bigTitle: @Composable () -> Unit) -> Unit,
 ) {
     val scroll = rememberV2PageScroll(state)
+    val topInset = LocalSettingsTopInset.current
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -134,13 +167,18 @@ internal fun SettingsDetailPage(
             .nestedScroll(scroll.settle),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            content { V2PageBigTitle(title = title, scroll = scroll) }
+            content {
+                Column {
+                    Spacer(Modifier.height(topInset))
+                    V2PageBigTitle(title = title, scroll = scroll)
+                }
+            }
         }
         V2PageBar(
             title = title,
             onBack = onBack,
             scroll = scroll,
-            modifier = Modifier.align(Alignment.TopStart).padding(top = V2Spacing.pageTopPadding),
+            modifier = Modifier.align(Alignment.TopStart).padding(top = topInset + V2Spacing.pageTopPadding),
         )
     }
 }
@@ -190,8 +228,9 @@ internal class SettingsPin(private val scroll: ScrollState) : BringIntoViewSpec 
 internal fun Modifier.pinned(pin: SettingsPin): Modifier {
     val ground = LauncherTheme.colors.bg
     val density = LocalDensity.current
-    val barBottom = with(density) { (V2Spacing.pageTopPadding + V2Spacing.touchTarget).roundToPx() }
-    val gap = with(density) { (V2Spacing.pageTopPadding + V2Spacing.touchTarget + V2CollapsedHeaderGap).roundToPx() }
+    val topInset = LocalSettingsTopInset.current
+    val barBottom = with(density) { (topInset + V2Spacing.pageTopPadding + V2Spacing.touchTarget).roundToPx() }
+    val gap = with(density) { (topInset + V2Spacing.pageTopPadding + V2Spacing.touchTarget + V2CollapsedHeaderGap).roundToPx() }
     return this
         .zIndex(1f)
         .onPlaced { coordinates -> pin.placedAt(coordinates.positionInParent().y.roundToInt(), coordinates.size.height, gap, barBottom) }

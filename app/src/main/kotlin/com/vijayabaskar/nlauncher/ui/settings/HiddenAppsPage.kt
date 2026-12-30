@@ -1,5 +1,6 @@
 package com.vijayabaskar.nlauncher.ui.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.MutableTransitionState
@@ -12,8 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -23,22 +24,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.annotation.StringRes
 import androidx.compose.ui.res.stringResource
 import com.vijayabaskar.nlauncher.R
 import com.vijayabaskar.nlauncher.apps.InstalledApp
 import com.vijayabaskar.nlauncher.search.ResultKey
 import com.vijayabaskar.nlauncher.search.ResultKind
-import com.vijayabaskar.nlauncher.ui.LauncherResult
 import com.vijayabaskar.nlauncher.theme.V2Motion
 import com.vijayabaskar.nlauncher.theme.V2Spacing
 import com.vijayabaskar.nlauncher.ui.AsyncIcon
+import com.vijayabaskar.nlauncher.ui.LauncherResult
 import com.vijayabaskar.nlauncher.ui.components.V2ActionStyle
 import com.vijayabaskar.nlauncher.ui.components.V2Message
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsGroupPart
 import com.vijayabaskar.nlauncher.ui.components.V2SettingsTrailing
 import com.vijayabaskar.nlauncher.ui.components.rememberAnimationsDisabled
-import com.vijayabaskar.nlauncher.ui.components.v2ProgressiveBlurEdges
 
 /** A hidden result that is not an app: its key, its kind and the name to list it by. */
 @Immutable
@@ -171,7 +170,7 @@ internal fun <T> HiddenAppsList(
     // part of the card, since a lazy list cannot wrap its rows in one clipped column.
     // The note fades in when the last app is unhidden, not when the page opens on an empty list: the page itself is moving then.
     val openedEmpty = remember { items.isEmpty() }
-    LazyColumn(state = listState, modifier = modifier.fillMaxWidth().v2ProgressiveBlurEdges(listState)) {
+    LazyColumn(state = listState, modifier = modifier.fillMaxWidth().settingsBlurEdges(listState)) {
         if (bigTitle != null) {
             item(key = "title", contentType = "title") {
                 Box(modifier = Modifier.padding(horizontal = V2Spacing.pageMargin)) { bigTitle() }
@@ -228,7 +227,7 @@ internal fun <T> HiddenAppsList(
                 }
             }
         }
-        item(key = "tail", contentType = "tail") { Spacer(modifier = Modifier.height(V2Spacing.pageTailSection)) }
+        item(key = "tail", contentType = "tail") { SettingsPageTail() }
     }
 }
 
